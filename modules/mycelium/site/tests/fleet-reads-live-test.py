@@ -751,19 +751,19 @@ def test_a_plans_row_keeps_its_bars_and_its_count_and_its_title_is_cut_at_its_en
     assert not plan["count"]["cut"], "its count was cut to give its title room"
     assert plan["bars"] is not None, "its bars aren't drawn"
     assert plan["bars"][2] <= plan["count"]["box"][0], "its bars lie under its count"
-    # Each of the two it talks with most is cut at its end where the line can't hold both,
-    # so how many more and what its talk came to are always said.
+    # Each of the two it talks with most is said in its first words, cut at a word's end and
+    # whole where it is rested on, so both stand on the line with how many more they are.
     assert [each["kind"] for each in read["asides"]] == ASIDES, f"aside: {read['asides']}"
     talk = read["asides"][0]
-    assert all(each["cut"] for each in talk["names"]), (
-        f"two names of 44 characters or more fit a line, so no cut was held: {talk['names']}"
-    )
-    # And at a word's end: each shows some of its words whole, and no part of another.
+    said = [(each["words"].removesuffix("..."), each["title"] or "") for each in talk["names"]]
+    cut = [whole.startswith(f"{words} ") for words, whole in said]
+    assert all(cut), f"two names of 44 characters or more are said as {talk['names']}"
+    # And the line cuts neither again, at a desk: each shows every word it says, whole.
     faults = [fault for each in talk["names"] for fault in cut_faults(each)]
     assert faults == [], f"{faults}"
     shown = [(each["shown"], len(each["boxed"])) for each in talk["names"]]
-    assert all(0 < some < every for some, every in shown), (
-        f"of their words these are drawn whole: {shown}, so no cut between two was held"
+    assert all(0 < some == every for some, every in shown), (
+        f"of the words they say these are drawn whole: {shown}"
     )
     assert talk["said"]["words"].endswith(" notes this hour"), f"{talk['said']['words']}"
     assert talk["said"]["lines"] == 1, f"its talk takes {talk['said']['lines']} lines"

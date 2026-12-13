@@ -113,9 +113,14 @@ function stayed(way: Way, name: string, said: string): string {
   return `${nothing} ${wayWords(way)} ${name}; the keys stay on it.`;
 }
 
-/** What the page says where plus finds the view as close as it goes, and otherwise at a repeat. */
-function atClosest(said: string): string {
-  return said.startsWith("The map goes") ? "Still no closer." : "The map goes no closer.";
+/**
+ * What the page says where plus moves nothing: the view is as close as it goes, or a cell
+ * is `open`, which the view is in on until it is stepped out of. Said otherwise at a
+ * repeat, as an arrow with nothing its way is.
+ */
+function atClosest(said: string, open = false): string {
+  const why = open ? " while a cell is open" : "";
+  return `${said.startsWith("The map goes") ? "Still no closer" : "The map goes no closer"}${why}.`;
 }
 
 export { atClosest, holding, stayed, walkedOn };

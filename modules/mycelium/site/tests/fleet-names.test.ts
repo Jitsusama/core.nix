@@ -323,7 +323,7 @@ it("places the names of a fleet whose every cell needs him inside what a key may
     took.push(performance.now() - began);
   }
   // Enough of them stand for the search to have been run in earnest.
-  assert.ok(names > 15, `only ${names} of ${all.marks.size} are said`);
+  assert.ok(names > 12, `only ${names} of ${all.marks.size} are said`);
   // The quickest of eight, since a shared builder's slowest measures the builder.
   const quickest = Math.min(...took);
   assert.ok(quickest <= KEY_MS, `the quickest of eight namings took ${quickest} ms: ${took}`);

@@ -44,7 +44,7 @@ on it acts on the network.
   pointer is, a drag to move the web, a double press on open ground, and
   plus, minus and 0 by key. Closer, a mark is a little larger, lines and
   names keep their size, and more cells in sight say their names: one in
-  four a step in, every one from three times in, each where it stands
+  four two steps in, every one only at the closest, each where it stands
   clear, which until twice in is open ground and never across the web's
   lines. The view goes
   from the whole web to six times in; it is not kept in the address.

@@ -6,10 +6,41 @@
    and its plans a step smaller, and last what is said aside, who it talks
    with, where it works and its facts, a line each in the soft ink. A row
    or a line said aside is one line: what doesn't fit is cut by the layout,
-   a name at a word's end and a folder at its start, never counted out by
-   a script, so the page holds every word and a narrower window only hides
-   more of it. Loaded after site.css, whose inks and roles it draws in;
-   the list itself is outline.css's. */
+   words at a word's end and a place or a folder at its start, so a
+   narrower window only hides more of it. Loaded after site.css, whose inks
+   and roles it draws in; the list itself is outline.css's. */
+
+/* What is too long for its line is cut at a word's end: each word is a
+   box of its own, the space before it inside it (rows.ts's worded), and a
+   line that cuts hides a box whole, the ellipsis where the first one
+   hidden began. Only a word wider than the line by itself is cut inside.
+   A box is as tall as its line, so its words stand on the line's own
+   baseline. */
+.w {
+  display: inline-block;
+  overflow: hidden;
+  max-inline-size: 100%;
+  vertical-align: bottom;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+/* Words kept to two lines and cut so (rows.ts's lined): a box that starts
+   the second line would start it a space in. So the first is led by a
+   space's room too, 0.25em in the serif, every line starts alike, and the
+   lines are set that far back inside what says them, which cuts that room
+   away and stands on the edge it had. */
+.wrap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-inline-start: -0.25em;
+}
+
+.wrap > .w:first-child {
+  padding-inline-start: 0.25em;
+}
 
 .says {
   font-family: var(--serif);
@@ -75,12 +106,9 @@
 /* What the cell is for, in its quest's own words: the serif, upright,
    since it is read and not said aside, but a step under what it asks and
    its ways out, which come before it. A quest may write a paragraph, so
-   the page cuts it at two lines, as the terminal cuts it. A cell with none
-   written has no such line. */
+   the page cuts it at two lines, as the terminal cuts it, at a word's
+   end. A cell with none written has no such line. */
 .for {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
   max-inline-size: 34rem;
   margin: var(--tie) 0 var(--mark);
@@ -210,6 +238,17 @@
   color: var(--text);
 }
 
+/* One that asks, or is stuck, says so in the ink of who must act, as its
+   row in the list does, where every other row inside says its phrase in
+   the soft. */
+.kid .says.asks {
+  color: var(--asks-words);
+}
+
+.kid .says.alert {
+  color: var(--alert-words);
+}
+
 /* How far a plan has come: a bar a step, the ticked ones filled and the
    rest a rail, as a meter's is on the other pages, then the count in the
    mono, since it is a figure. They stay whole on the row's line, which is
@@ -296,8 +335,9 @@
 }
 
 /* The words between the names are a few, and each run of them is whole,
-   as is all that follows the names: only a name gives way. */
-.aside :is(i, .part, .rest) {
+   as is the dot between two names and all that follows them: only a name
+   gives way. */
+.aside :is(i, .part, .rest, .named > .sep-said) {
   flex: none;
 }
 
@@ -314,6 +354,15 @@
   cursor: pointer;
 }
 
+/* A name is as wide as the words it shows, so the dot after it and what
+   follows stand a word's room off it, and the line reads as a list. Where
+   a line is too short even so, the last name gives way first: the room a
+   cut leaves is then at the names' end, where what follows them stands
+   apart already, and never between two names. */
+.aside .named > a:last-of-type {
+  flex-shrink: 1000;
+}
+
 /* Under a finger a line that names something stands a target tall, so
    each name takes a whole target and two never share a px: the lines
    stand that far apart, and nothing is laid over a neighbour. */
@@ -323,24 +372,12 @@
   }
 }
 
-/* A name too long for the line is cut by the layout, each alike, so what
-   follows the names is always said, and at a word's end: each word is a
-   box of its own, the space before it inside it (rows.ts's worded), and
-   the line hides a box whole, the ellipsis where the first one hidden
-   began. Only a word wider than the line by itself is cut inside. */
+/* A name too long for the line is cut by the layout, so what follows the
+   names is always said, and at a word's end, as every cut here is. */
 .aside .cut {
   overflow: hidden;
   min-inline-size: 0;
   text-overflow: ellipsis;
-}
-
-.aside .w {
-  display: inline-block;
-  overflow: hidden;
-  max-inline-size: 100%;
-  vertical-align: bottom;
-  text-overflow: ellipsis;
-  white-space: pre;
 }
 
 /* The mono draws larger than the serif at one size, so it is set a little
@@ -395,12 +432,14 @@
 }
 
 /* What follows a line said aside's names never breaks, so there its note
-   wears the dot it says, as a letter. */
-.aside .sep {
+   wears the dot it says, as a letter, and so does the dot between two
+   names. A place's repository and its tree are parted by the space that
+   draws the dot, as two facts are: it is where a phone may break them. */
+.aside:not(.place) .sep {
   display: none;
 }
 
-.aside .sep-said {
+.aside:not(.place) .sep-said {
   font-size: inherit;
 }
 
@@ -492,8 +531,10 @@
    line, the mark on the first. A line said aside that names who a cell
    talks with keeps the names to one line, each cut at a word's end, and
    sets what follows them under them, whole; one that names no one breaks
-   only where it must; a place, which is identifiers, wraps as written.
-   ---- */
+   only where it must; a place breaks between its repository and its tree
+   and nowhere else, and a part too long for its line even so is cut at
+   its start, as the folder under it is, since an identifier's end is what
+   tells. ---- */
 
 @media (max-width: 40rem) {
   .kid {
@@ -528,11 +569,15 @@
   .aside.place :is(.said, .named, a, .cut) {
     display: block;
     white-space: normal;
-    overflow-wrap: anywhere;
   }
 
-  .aside.place .w {
-    display: inline;
-    white-space: normal;
+  .aside.place .part {
+    display: inline-block;
+    overflow: hidden;
+    max-inline-size: 100%;
+    vertical-align: bottom;
+    direction: rtl;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

@@ -197,6 +197,13 @@ onLinux {
   # screen reader, its outline with no part through another, nothing past
   # its side, clear of the foot and of every name, and the foot's line
   # never ending on a dot.
+  # And on that fleet gone quiet, as a real one stands most hours
+  # (names-rest-live-test.py): a name starting by no mark but its own and a
+  # line's room from every other, one mark in four named two steps closer;
+  # and on the fleet as told, a step by key one glide, plus with a cell open
+  # saying why it moved nothing, two names said aside read as a list, a
+  # plan's title, what a cell is for and a row's name and ask cut at a
+  # word's end, and a phone's place broken only between its two parts.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -218,16 +225,18 @@ onLinux {
     in
     # It launches the browsers mycelium-map-check carries, readsLive's own,
     # so the map's tests launch what a machine runs it with.
-    readsLive "mycelium-site-reads-live" {
-      MYCELIUM_SITE = "${map}";
-      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-      FLEET = "${fleet}";
-      # What stands the page up, map_live.py, is beside the test, which
-      # imports it by name and takes its fixtures from it as a plugin,
-      # loaded after live_page, which it imports.
-      PYTHONPATH = "${./tests}:${tests}";
-      PYTEST_ADDOPTS = "-p live_page -p map_live";
-    } "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py";
+    readsLive "mycelium-site-reads-live"
+      {
+        MYCELIUM_SITE = "${map}";
+        NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+        FLEET = "${fleet}";
+        # What stands the page up, map_live.py, is beside the test, which
+        # imports it by name and takes its fixtures from it as a plugin,
+        # loaded after live_page, which it imports.
+        PYTHONPATH = "${./tests}:${tests}";
+        PYTEST_ADDOPTS = "-p live_page -p map_live";
+      }
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
