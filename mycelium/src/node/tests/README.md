@@ -52,6 +52,9 @@ areas sharing one would hide one from a reader:
   machine dialled this node and its link here carries no input. A
   piece that waits at the node, no far end having said it takes
   one, is none of the count its record ends with.
+  `run_fed/waited.rs` holds the wait on a fed run's asker, for as
+  long as it comes further and no longer than a ceiling on the
+  whole, and the cases of that wait by itself.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
