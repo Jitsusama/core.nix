@@ -354,7 +354,8 @@ metadata 48 22
 give
 expect_said_once "$failed_first chunks before a fuller one was tried, so the night ends failed" \
   "a night whose wait gave way under the floor after a failed step says which step"
-if [ "$(cat "$work/status")" -ne 1 ]; then
+read -r ended <"$work/status"
+if [ "$ended" -ne 1 ]; then
   echo "a night whose wait gave way under the floor after a failed step didn't end failed"
   exit 1
 fi
