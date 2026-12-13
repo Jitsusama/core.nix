@@ -534,6 +534,7 @@ fn no_frame_is_drawn_of_a_record_s_page_until_its_screen_has_said_no_more() {
     let record = "echo all said in $1; sleep 30";
     let mut opened = recorded_by("echo the gate; sleep 30", record);
     records(&mut opened);
+    heard_out(&mut opened);
     // A quiet, and a most, that no machine is slow enough to see
     // the end of: a read of the record's screen puts the frame off
     // that long, and the window asks to be woken then.
@@ -576,4 +577,59 @@ fn no_frame_is_drawn_of_a_record_s_page_until_its_screen_has_said_no_more() {
     back_at_the_gate(&mut opened, ":q");
     let waits = opened.window.record_comes(Instant::now());
     assert_eq!(waits, None, "a frame waits on a record gone");
+}
+
+/// Hears the record shown until the window has heard every read
+/// its screen said.
+fn heard_out(opened: &mut Opened) {
+    let started = Timed::start();
+    while opened.window.read_is_unheard() {
+        assert!(
+            started.within(PATIENCE),
+            "a read was never heard: it {}",
+            started.said(PATIENCE)
+        );
+        opened.hears_for(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn no_frame_is_drawn_of_a_read_a_record_s_screen_said_that_the_window_is_yet_to_hear() {
+    let record = "echo all said in $1; read on; echo more said; sleep 30";
+    let mut opened = recorded_by("echo the gate; sleep 30", record);
+    records(&mut opened);
+    heard_out(&mut opened);
+    // A page that came long ago, under a quiet no machine is slow
+    // enough to see the end of: nothing heard puts a frame off.
+    let long = Duration::from_secs(20);
+    let pours = &mut opened.window.recorded.pours;
+    let _earlier = std::mem::take(pours);
+    (pours.quiet, pours.most) = (long, long);
+    let came = opened.window.record_comes(Instant::now());
+    assert_eq!(came, None, "a frame waits on a page that came");
+    assert!(opened.window.record_came(), "no frame of a page that came");
+    // Its screen reads more and says so on a thread of its own:
+    // the window, told nothing of it yet, draws no frame of it.
+    opened.window.joined.write(b"\n".to_vec());
+    let started = Timed::start();
+    while !opened.window.read_is_unheard() {
+        assert!(
+            started.within(PATIENCE),
+            "the record's screen never said it read: it {}",
+            started.said(PATIENCE)
+        );
+        std::thread::yield_now();
+    }
+    let before = Instant::now();
+    let comes = opened.window.record_comes(before);
+    assert_eq!(
+        comes,
+        Some(before + long),
+        "a read unheard put no frame off"
+    );
+    assert!(!opened.window.record_came(), "a frame of a read unheard");
+    // Heard, it is a read as any other, and none waits.
+    heard_out(&mut opened);
+    let heard = opened.window.record_comes(Instant::now());
+    assert!(heard.is_some(), "the read heard began no page");
 }
