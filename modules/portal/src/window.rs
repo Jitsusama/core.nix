@@ -87,7 +87,7 @@ mod selecting;
 mod typing;
 mod waiting;
 
-use finding::{Awaiting, Beheld, Finding};
+use finding::{Awaiting, Beheld, Finding, Rejoins};
 use recording::Recorded;
 use terminal_kit::layout::{one_line, width};
 use terminal_kit::{Exit, Failure};
@@ -261,11 +261,10 @@ pub struct Window<Out: Write> {
     /// is asked for in its place, with what the line says of it once
     /// that one is shown: the window ends so only where none opens.
     gone: Option<(Ended, Vec<String>)>,
-    /// The buffers whose joins ended so under this window. None is
-    /// turned to as another ends, or two that the node still lists
-    /// would be opened in turn for ever; one he opens himself is
-    /// as any other again.
-    lapsed: Vec<String>,
+    /// The buffers whose joins ended so under this window, and the
+    /// wait for the session shown to begin again where its join
+    /// ended as a session's end does (finding/rejoined.rs).
+    rejoins: Rejoins,
     /// Where what the window shows him is said to the login's journal,
     /// which is nowhere until the window is held on a terminal.
     journal: Journal,
@@ -546,7 +545,7 @@ impl<Out: Write> Window<Out> {
             went: None,
             cut: None,
             gone: None,
-            lapsed: Vec::new(),
+            rejoins: Rejoins::default(),
             journal: Journal::default(),
             join: 0,
             clipboard: pasting::Clipboard::telling(&tell, &opens.reach),
@@ -850,7 +849,7 @@ impl<Out: Write> Window<Out> {
             Told::Reach(answered) => self.answered(answered)?,
             Told::Opened(went) => self.opened(went),
             Told::Pasted(read) => self.pasted(read),
-            Told::Woke(at) => self.woke(at),
+            Told::Woke(at) => return Ok(self.woke(at)),
             Told::Took(wrote) => wrote?,
             Told::Node(Heard::Answer(answer)) => {
                 let counted = self.in_the_counts_place();
@@ -929,13 +928,7 @@ impl<Out: Write> Window<Out> {
                 self.went = status.code();
                 self.cut = shell::cut(status);
             }
-            Said::Exit => {
-                let went = Ended::Went {
-                    code: self.went,
-                    said: self.last_said(),
-                };
-                return Ok(self.outlives(went));
-            }
+            Said::Exit => return Ok(self.join_ended()),
             // The clipboard is never read out to a cell: what Joel
             // copied is his until he pastes it.
             Said::ClipboardLoad(..)

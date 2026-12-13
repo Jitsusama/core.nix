@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use terminal_kit::layout::{cut, one_line, width};
 
-use super::{UNDER, Window};
+use super::{Ended, UNDER, Window};
 
 /// What his editor's Ctrl+G says of a buffer, said of a cell: its
 /// name between quotes, how many lines it holds and how far down
@@ -108,11 +108,13 @@ impl<Out: Write> Window<Out> {
     /// what it counts on, or to look at whether a newer portal is to
     /// take its place while he is away from it (focus.rs), which a
     /// window always has a time for, or to draw a record's page
-    /// once it has come (recording/pouring.rs).
+    /// once it has come (recording/pouring.rs), or to look at the
+    /// wait for the session shown (finding/rejoined.rs).
     pub fn wakes(&self) -> Option<Instant> {
         let looks = Some(self.focus.looks());
         let comes = self.record_comes(Instant::now());
-        self.counts_on().into_iter().chain(looks).chain(comes).min()
+        let waits = self.rejoins.wakes().into_iter().chain(self.counts_on());
+        waits.chain(looks).chain(comes).min()
     }
 
     /// When the window next does something of its own that he'd
@@ -125,11 +127,14 @@ impl<Out: Write> Window<Out> {
 
     /// Takes down, at a wake-up come at `at`, what stood for a
     /// moment that has passed: the line's note and the cell's name.
-    /// What counts on is counted on.
-    pub(super) fn woke(&mut self, at: Instant) {
+    /// What counts on is counted on, and the wait for the session
+    /// shown is looked at, which may end the window as its join's
+    /// end would have.
+    pub(super) fn woke(&mut self, at: Instant) -> Option<Ended> {
         self.modes.woke(at);
         self.named_until(at);
         self.sprouts_counted(at);
+        self.waits_to_rejoin(at)
     }
 
     /// Takes the cell's name down once its moment has passed by `now`.
