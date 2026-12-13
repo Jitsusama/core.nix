@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { hosted, sessionEnv } from "../../../lib/core/session/index.ts";
 import {
+	type ConfigLoadResult,
 	getSection,
 	loadPackageConfig,
 } from "../../../lib/internal/config/loader.ts";
@@ -34,6 +35,14 @@ import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/fro
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { stewards } from "../../../lib/internal/quest/fields/orchestration.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
+import {
+	settledChangeHost,
+	whyNoChangeHost,
+} from "../../../lib/internal/workplace/change-host.ts";
+import {
+	settledTokenCommand,
+	whyNoTokenCommand,
+} from "../../../lib/internal/workplace/token-command.ts";
 import {
 	isOwnMachine,
 	type SettledWorkplace,
@@ -504,6 +513,46 @@ function hiddenSaid(
 	return `Places this machine hides of its own: ${rows}, read from ${machine.from}${found}`;
 }
 
+/**
+ * The host this machine's changes live on and the command its launcher
+ * resolves a gateway key by, as the config tells them, so the person
+ * who set them can see they took. One told nothing says what the
+ * machine then does without; a config that tried to tell one and
+ * can't be read says so, in the reader's fixed words, rather than pass
+ * for one that never named any. The fence reads the host from the home
+ * folder's own config, whatever config home pi was started with, and a
+ * host reads the command once, as it starts.
+ */
+function launcherFactsSaid(loaded: ConfigLoadResult): string[] {
+	const host = settledChangeHost(loaded);
+	const command = settledTokenCommand(loaded);
+	const said = (
+		label: string,
+		told: string | undefined,
+		without: string,
+		why: string | undefined,
+	) => {
+		if (told !== undefined) return `${label}: ${told}`;
+		return why === undefined
+			? `${label}: none told, so ${without}`
+			: `${label}: none read, since ${why}, so ${without}`;
+	};
+	return [
+		said(
+			"The change host",
+			host.value,
+			"a fenced command is handed no token for one",
+			host.unread && whyNoChangeHost(host.unread),
+		),
+		said(
+			"The launcher's key command",
+			command.value?.join(" "),
+			"a host with no key in its environment resolves none",
+			command.unread && whyNoTokenCommand(command.unread),
+		),
+	];
+}
+
 /** Report the resolved config path and effective values. */
 async function configReport(): Promise<QuestResult> {
 	const configPath = packageConfigPath();
@@ -534,6 +583,7 @@ async function configReport(): Promise<QuestResult> {
 			home,
 			askedSandbox(process.env, SANDBOX_NAMES).name !== undefined,
 		),
+		...launcherFactsSaid(loaded),
 	);
 	if (section.warning) lines.push(`Warning: ${section.warning}`);
 	lines.push(`A quest's own: ${USAGE}`);
