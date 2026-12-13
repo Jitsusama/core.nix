@@ -305,9 +305,11 @@ fn a_held_end_refuses_the_asks_of_each_end_not_known_to_be_lasting_that_didnt_ma
 // The same council: a held end that asks no quest over a link
 // nothing proves, and one that answers none to a machine beside
 // it, each said only «ask again», which works only once its node
-// answers what it guards. Each says whose answer is waited on,
-// that the end asks it at each keep and who to ask where none
-// comes, before the words a node reads such a refusal by.
+// answers what it guards. Each says whose answer is waited on and
+// who to ask where none comes, then that the end asks it at each
+// keep, before the words a node reads such a refusal by: who to
+// ask first, since a node keeps of a machine's why only its first
+// letters.
 #[test]
 fn a_held_end_that_asks_or_answers_no_quest_says_whose_answer_it_waits_on_and_who_to_ask() {
     let (unanswered, cove) = (Guarded::of_no_node(), reaches("cove"));
@@ -316,22 +318,52 @@ fn a_held_end_that_asks_or_answers_no_quest_says_whose_answer_it_waits_on_and_wh
     assert_eq!(
         asks.as_deref(),
         Some(
-            "skiff is held by its reach until skiff's node answers what networks it guards, \
-             which skiff's end asks of it at each keep of the link, and where none comes ask \
-             whoever started skiff's node; and neither a key nor a line of skiff's SSH file \
-             proves this link is tern's, so no quest is asked of it yet; ask again"
+            "skiff is held by its reach until its node says what networks it guards, and where \
+             none comes ask whoever started that node; its end asks that node at each keep of \
+             the link, and neither a key nor a line of skiff's SSH file proves this link is \
+             tern's, so no quest is asked of it yet; ask again"
         )
     );
     for proven in [false, true] {
         assert_eq!(
             beside_told(&held, proven).as_deref(),
             Some(
-                "skiff answers tern, a machine beside it, once skiff's node has answered what \
-                 networks it guards, which skiff's end asks of it at each keep of the link \
-                 until an answer comes, and where none comes ask whoever started skiff's \
-                 node; ask again"
+                "skiff answers no machine beside it until its node says what networks it \
+                 guards, and where none comes ask whoever started that node; its end asks \
+                 that node at each keep of the link; ask again"
             ),
             "proven {proven}"
+        );
+    }
+}
+
+/// The letters a node keeps of why a machine beside answered
+/// nothing, where the why says to ask again: a source case holds
+/// this to the node's own count.
+const A_NODE_KEEPS: usize = 186;
+
+// A held end's two refusals ran past the letters a node keeps of
+// one machine's why, so a session read each cut before who to ask
+// where that end's node never answers, which every refusal ends
+// by. Under names as long as machines bear, each says who to ask
+// within those letters, and ends by the words a node keeps through
+// its cut.
+#[test]
+fn a_held_ends_refusals_say_who_to_ask_within_the_letters_a_node_keeps_of_a_why() {
+    use asks::quests::{Beside, no_quest_beside};
+    let name = |first: &str| format!("{first}-{}", "n".repeat(34 - first.len()));
+    let (here, other) = (name("skiff"), name("tern"));
+    let said = [
+        sends_a_quest(Here::Held, false).refusal(&here, &other),
+        no_quest_beside(Beside::NotYet, true, &here, &other),
+    ];
+    for why in said.map(|why| why.expect("a held end refuses each")) {
+        let kept: String = why.chars().take(A_NODE_KEEPS).collect();
+        let asks_whom =
+            (kept.split("ask whoever started").nth(1)).is_some_and(|rest| rest.contains("node"));
+        assert!(
+            asks_whom && why.ends_with("; ask again"),
+            "who to ask within the letters a node keeps, and to ask again last: {why}"
         );
     }
 }
