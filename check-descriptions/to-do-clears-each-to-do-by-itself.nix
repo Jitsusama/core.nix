@@ -26,8 +26,8 @@
   256 listed in all and the journal told once a run of more, each word of an item held to
   the bound its harness says it in and an id that is no name naming nothing, a
   boot, a switch or a sign-in it waits on judged as this machine gives it only where it
-  names this machine as the node names the machine it says is here, and a file, a device or a switch to a commit never
-  looked for here, its owner said with the machine its session runs on, its check
+  names this machine as the node names the machine it says is here, and a file, a device
+  or a switch to a commit never looked for here, its owner said with the machine its session runs on, its check
   worded as its session's with no command read whatever the item says, a key the folder says
   left the folder's, what is found of one in no file and never standing for the folder's
   to-do that takes its key, one said twice heard from the session that still runs, and gone
