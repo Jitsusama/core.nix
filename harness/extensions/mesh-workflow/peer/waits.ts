@@ -7,9 +7,12 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { sessionKeyOf } from "../../../lib/core/session/identity.ts";
+import { sandboxFor } from "../../../lib/internal/sandbox/sandbox.ts";
 import { NOTED } from "../delivery.ts";
 import { settledText } from "../wait.ts";
 import type { MeshState } from "./mesh.ts";
+import { type RunsCheck, sessionCheck } from "./own-checks.ts";
 
 /** What the clocks over this peer's waits read and set. */
 export type WaitsOn = Pick<
@@ -17,7 +20,10 @@ export type WaitsOn = Pick<
 	"settleWatch" | "waitClock" | "settleClock" | "turnAsked" | "waitCheckMs"
 > & {
 	readonly pi: Pick<ExtensionAPI, "sendMessage">;
-	readonly ctx: Pick<ExtensionContext, "isIdle"> | undefined;
+	readonly ctx:
+		| (Pick<ExtensionContext, "isIdle"> &
+				Partial<Pick<ExtensionContext, "cwd" | "sessionManager">>)
+		| undefined;
 	readonly pausing: { readonly paused: boolean };
 	readonly leasing: Pick<MeshState["leasing"], "lapsed">;
 	readonly own: Pick<NonNullable<MeshState["own"]>, "leases"> | undefined;
@@ -76,9 +82,34 @@ export function createWaits(m: WaitsOn) {
 		if (turn) m.turnAsked = true;
 		m.pi.sendMessage(message, { triggerTurn: turn });
 	};
+	// The fence its commands run in, drawn once, when a check first runs.
+	let drawn: ReturnType<typeof sandboxFor> | undefined;
+	const fence = () => {
+		drawn ??= sandboxFor();
+		return drawn;
+	};
+	/** A check nothing else judges, run as this session's own command. */
+	const runs: RunsCheck = (check) => {
+		const { cwd, sessionManager } = m.ctx ?? {};
+		if (!cwd || !sessionManager) return Promise.resolve(false);
+		const session = sessionKeyOf({ sessionManager });
+		return sessionCheck({ session, cwd }, fence)(check);
+	};
+	/**
+	 * Judge its own checks as it starts and as a run of it ends
+	 * (own-checks.ts), and tell it at once of what one settled.
+	 */
+	const judgeOwn = async () => {
+		if (await m.settleWatch?.own?.look(runs)) await tellSettled();
+	};
+	/** A tick of the settle clock: its own checks if due, then the telling. */
+	const tickSettled = async () => {
+		await m.settleWatch?.own?.tick(runs);
+		await tellSettled();
+	};
 	const watchSettled = () => {
 		if (m.settleClock || !m.settleWatch?.watching()) return;
-		m.settleClock = setInterval(() => void tellSettled(), m.waitCheckMs);
+		m.settleClock = setInterval(() => void tickSettled(), m.waitCheckMs);
 		m.settleClock.unref?.();
 	};
 
@@ -90,7 +121,7 @@ export function createWaits(m: WaitsOn) {
 		m.waitClock.unref?.();
 	};
 
-	return { checkWaits, tellSettled, watchSettled, watchWaits };
+	return { checkWaits, judgeOwn, tellSettled, watchSettled, watchWaits };
 }
 
 /** What createWaits gives the modules after it. */

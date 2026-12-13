@@ -14,12 +14,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Waiting } from "../../../extensions/mesh-workflow/wait.ts";
 import {
 	judgingOwn,
 	ownChecks,
 	sessionCheck,
-} from "../../../extensions/mesh-workflow/wait-check.ts";
+} from "../../../extensions/mesh-workflow/peer/own-checks.ts";
+import type { Waiting } from "../../../extensions/mesh-workflow/wait.ts";
 import {
 	addWaiting,
 	type Knowing,
@@ -121,13 +121,12 @@ describe("a look that judges a session's own checks", () => {
 			),
 		);
 		const ran: string[] = [];
-		const look = judgingOwn(waitingOn(), async (check) => {
+		const changed = await judgingOwn(waitingOn()).look(async (check) => {
 			ran.push(check);
 			return check === "done-1" || check === "ready-3";
 		});
 
-		await look();
-
+		expect(changed, "it changed what waits").toBe(true);
 		expect(ran, "each run, in the file's order").toEqual([
 			"done-1",
 			"done-2",
@@ -146,28 +145,49 @@ describe("a look that judges a session's own checks", () => {
 		let loaded: string | undefined = QUEST;
 		let pass: (passed: boolean) => void = () => {};
 		let runs = 0;
-		const look = judgingOwn(
-			waitingOn(() => loaded),
-			() => {
-				runs += 1;
-				return new Promise((done) => {
-					pass = done;
-				});
-			},
-		);
-		const first = look();
-		await look();
-		expect(runs, "one look at a time").toBe(1);
+		const own = judgingOwn(waitingOn(() => loaded));
+		const held = () => {
+			runs += 1;
+			return new Promise<boolean>((done) => {
+				pass = done;
+			});
+		};
+		const first = own.look(held);
+		await vi.waitFor(() => expect(runs, "the first runs").toBe(1));
+		expect(await own.look(held), "one look at a time").toBe(false);
+		expect(runs, "and no second run").toBe(1);
 		loaded = undefined;
 		pass(true);
-		await first;
+		expect(await first, "nothing written").toBe(false);
 		expect(idsNow(), "kept, its quest put down").toEqual(["signed-in"]);
 
 		loaded = QUEST;
 		mkdirSync(dirname(verdictsFile(folder)), { recursive: true });
 		writeFileSync(verdictsFile(folder), JSON.stringify({ v: 1, items: {} }));
-		await look();
+		expect(await own.look(held), "the daemon's to judge").toBe(false);
 		expect(runs, "the daemon judges it").toBe(1);
+	});
+
+	it("asks again on its clock as the desktop paces its own: after a tick, doubling to ten, and from one again after a look", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		let runs = 0;
+		const never = async () => {
+			runs += 1;
+			return false;
+		};
+		const own = judgingOwn(waitingOn());
+		const ranAt: number[] = [];
+		for (let tick = 1; tick <= 36; tick += 1) {
+			const before = runs;
+			await own.tick(never);
+			if (runs > before) ranAt.push(tick);
+		}
+		expect(ranAt, "the ticks it ran at").toEqual([1, 3, 7, 15, 25, 35]);
+
+		await own.look(never);
+		const before = runs;
+		await own.tick(never);
+		expect(runs - before, "the next tick after a look").toBe(1);
 	});
 });
 
@@ -232,5 +252,36 @@ describe("a session with something waiting on its person", () => {
 		await vi.waitFor(() => expect(waits(), "found done").toEqual([]), {
 			timeout: 5000,
 		});
+	});
+
+	it("judges it on its clock too, with no run of it, and is told what settled", async () => {
+		fixture.paths = {
+			...fixture.paths,
+			waiting: join(fixture.root, "waiting"),
+		};
+		const { tools, sent } = await startSession(noNode(), {}, [], undefined, 40);
+		const mark = join(fixture.root, "he-did-it");
+		writeFileSync(mark, "");
+		await tools.get("mesh_wait")?.execute("call-w", {
+			id: "signed-in",
+			title: "Sign in to the registry",
+			why: "Only the person has the account",
+			minutes: 2,
+			steps: ["Open the page", "Sign in"],
+			doneWhen: { check: `test -e ${mark}` },
+		});
+
+		await vi.waitFor(
+			() =>
+				expect(
+					sent.map(({ message }) => String(message.content)),
+					"told once its check passed",
+				).toContainEqual(
+					expect.stringContaining(
+						"No longer waiting on the person: signed-in (Sign in to the registry). A check or the desktop found it done",
+					),
+				),
+			{ timeout: 5000 },
+		);
 	});
 });

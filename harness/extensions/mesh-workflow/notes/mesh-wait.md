@@ -23,15 +23,19 @@ says how it will be known done (`doneWhen`: a check, a signal
 such as `boot` or `switch`, or `by: person`), and may say
 what it waits for first (`readyWhen`). The daemon stops a check
 after 90 seconds, and runs none for an owner whose `sandbox` is
-`strict`, since it runs checks as the person. A sign-in signal is
-refused until something writes
+`strict`, since it runs checks as the person. A session runs that
+check itself, and every check of its own where no daemon keeps the
+folder below: as one of its own commands, in its own fence, as it
+starts, as each run ends, and between those on its settle clock,
+after a minute and doubling to ten while the check fails. A
+sign-in signal is refused until something writes
 `~/.local/state/mission/signins/<service>`. The desktop's daemon
 writes what it found in `~/.local/state/mission/verdicts.json`,
 and in `verdicts.json` in a folder it alone writes,
 `~/.local/state/mission/verdicts`, which the fence keeps
 read-only. A session reads the folder's file alone, and never the
 file beside it, since a fenced command can write that one; under a
-daemon that keeps no such folder nothing clears by itself. It
+daemon that keeps no such folder no signal clears an item. It
 applies what it read as it starts and as each run ends, so an item
 clears itself. Sealing a quest removes its file. An item
 needs its why and its steps, since it opens in a drawer of its
