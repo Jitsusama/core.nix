@@ -28,6 +28,13 @@
 # a key named here should be no other key, since it is pinned (link-keys
 # makes each realm's). NixOS and nix-darwin both keep authorized keys so.
 # What the machine lets that node do as root, by name, is acts/system.nix's.
+#
+# An end of a link ends once the account's search path names another build
+# than the one its key started, for its dialler to start that one. So the
+# build a key runs and the one that path names first are one, or each link
+# ends and begins again every minute: a machine that puts another mycelium
+# on the account's path names the same for its keys (`linkEndFrom`), and a
+# system that holds the account's home refuses the two apart.
 { mycelium }:
 {
   config,
@@ -37,7 +44,28 @@
 }:
 let
   cfg = config.jitsusama.mycelium;
-  package = mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # What a link key runs: the mycelium the machine names for the ends of
+  # links to it, or core's own.
+  endFrom = if cfg.linkEndFrom == null then mycelium else cfg.linkEndFrom;
+  package = endFrom.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # The account's home, where this system holds it, and the packages of
+  # it that say their program is mycelium, the one its search path names
+  # first leading: the lowest priority wins a name two packages hold.
+  # A package that holds the program and doesn't say so isn't seen.
+  home =
+    if cfg.account == null then null else (config.home-manager.users or { }).${cfg.account} or null;
+  priority = build: build.meta.priority or lib.meta.defaultPriority;
+  onPath = lib.sort (one: other: priority one < priority other) (
+    lib.filter (build: (build.meta.mainProgram or null) == "mycelium") (home.home.packages or [ ])
+  );
+  # The build the path names first, where it isn't the one the keys run.
+  ahead =
+    if cfg.linkedFrom == { } || home == null || onPath == [ ] then
+      null
+    else if (lib.head onPath).outPath == package.outPath then
+      null
+    else
+      lib.head onPath;
   # Never opening with a hyphen, which mycelium would read as a flag.
   name = lib.types.strMatching "[a-z0-9][a-z0-9-]*";
   # An attach joins a session, held here or reached through here, so the
@@ -58,6 +86,26 @@ in
         The account whose node the machines in `linkedFrom` link to, and on
         NixOS the account /run/mycelium is made for, the folder of the
         socket its node answers agents of another account through.
+      '';
+    };
+
+    linkEndFrom = lib.mkOption {
+      type = lib.types.nullOr lib.types.raw;
+      default = null;
+      example = lib.literalExpression "inputs.core-for-nodes.lib.myceliumNamed";
+      description = ''
+        The mycelium each key in `linkedFrom` runs, a source with its
+        builds as a flake's input is, or null for the one core holds. An
+        end of a link ends once the account's search path names another
+        build than the one its key started, for its dialler to start
+        that one. So a machine that puts another mycelium first on the
+        account's search path, as one that types its node's own build
+        does, names that source here too, or each link to it ends and
+        begins again every minute. Where this system holds the account's
+        home, a path whose first mycelium is another build than the keys
+        run is refused, as far as a package says its program is
+        mycelium; a home laid apart from its system is read by nothing
+        here.
       '';
     };
 
@@ -89,6 +137,10 @@ in
       {
         assertion = cfg.linkedFrom == { } || cfg.account != null;
         message = "jitsusama.mycelium.linkedFrom needs the account they link to, in jitsusama.mycelium.account.";
+      }
+      {
+        assertion = ahead == null;
+        message = "jitsusama.mycelium.linkedFrom: the search path of ${toString cfg.account} names the mycelium ${toString ahead} first, and the link keys run ${package}: an end of a link ends for the build the path names, so each link here would end and begin again every minute. Name in jitsusama.mycelium.linkEndFrom the source that path's mycelium is built from, or take the other mycelium off the path.";
       }
       # Both go into the key's command, so each is a plain name.
       {
