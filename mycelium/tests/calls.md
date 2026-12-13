@@ -36,6 +36,7 @@ row of a call no source names, a case no test declares, and a count of
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `places` | `a_sprout_into_a_place_nothing_names_says_the_call_that_lists_them_and_it_does` | Said by the command to the person, of a place nothing names on their machine; the case runs it as that person, naming no socket, and a stand-in at the realm's own socket answers it. |
+| `run --folder _ -- _` | `a_run_refused_at_home_says_the_call_that_names_a_folder_and_it_runs` | Said by the node that would run it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
 | `run --need machine=MACHINE -- _` | `a_session_with_no_node_socket_asks_its_run_of_the_worker_socket` | As the carry of itself above. |
 | `said` | `the_persons_words_are_refused_saying_where_they_are_read` | The command refused, said back; no call that reads them is named, since none does there. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
