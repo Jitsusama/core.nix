@@ -4,6 +4,7 @@
 
 use std::io::{self, Write};
 
+use crate::flow::Code;
 use crate::wire::{Reply, Response, Started};
 
 /// What a sprout's seed leaves out, kept to be said once its start has
@@ -233,6 +234,25 @@ impl RefusedAt {
     /// What a line says in place of a refusal that says back the
     /// quest a sprout named, which is no quest's id.
     pub const NO_QUEST: &str = "the quest it names isn't a quest's id";
+
+    /// What a line says in place of a refusal by `code`: the code's
+    /// own clause, since such a refusal says back the folder, the
+    /// place or the cell its asker named. A crossing's code is no
+    /// sprout's, and is said as that.
+    #[must_use]
+    pub const fn coded(code: Code) -> &'static str {
+        match code {
+            Code::NoWork => "it says no work",
+            Code::NotACell => Self::NO_CELL,
+            Code::NeedsFolder => "the folder it names is a home folder",
+            Code::NotHere => "the folder it names isn't one here",
+            Code::NoSuchPlace => "the place it names is none here",
+            Code::SeveralPlaces => "the place it names is several here",
+            Code::NoFlow | Code::NotText | Code::Unheard | Code::Unreached => {
+                "its code is a crossing's, which no sprout is refused by"
+            }
+        }
+    }
 
     /// The line the node's log says of a sprout refused here before
     /// its asker's hold is read: that one was refused, at which
