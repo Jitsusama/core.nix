@@ -20,7 +20,7 @@ import { Gestures } from "./gestures.ts";
 import { Glide } from "./glide.ts";
 import type { Now } from "./model.ts";
 import { Outlining } from "./outlining.ts";
-import { element, frameOf, mapParts, windowChanges } from "./page.ts";
+import { element, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
 import { asked, reachOf } from "./reach.ts";
 import { busiest } from "./said.ts";
@@ -396,12 +396,6 @@ listen({
     return control === null || control.matches("#outline .line, #outline .kid");
   },
 });
-
-/** The cell whose mark `target` is on, by its id. */
-function markAt(target: EventTarget | null): string | undefined {
-  const mark = target instanceof Element ? target.closest<SVGElement>("[data-key]") : null;
-  return mark?.dataset["key"]?.slice(2);
-}
 
 map.addEventListener("click", (event) => {
   const id = markAt(event.target);
