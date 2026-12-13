@@ -65,6 +65,88 @@ fn devices() -> Help {
         .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
         .subcommand(press())
         .subcommand(wake())
+        .subcommand(pair())
+        .subcommand(thermostat())
+}
+
+/// Pair a `HomeKit` accessory with this machine, by the code on its screen.
+fn pair() -> Help {
+    Help::new(
+        "pair",
+        "pair a HomeKit accessory with this machine, once it's in no Apple home",
+    )
+    .argument(
+        "<code>",
+        "the eight digits on its screen or label, as 123-45-678",
+    )
+    .example(
+        "net devices Hall pair 123-45-678",
+        "the thermostat pairs, and net keeps the pairing sealed",
+    )
+    .exit(
+        Exit::Usage,
+        "the code isn't eight digits, or it's already paired here",
+    )
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Refused,
+        "the code isn't its own, or it's paired with an Apple home",
+    )
+    .exit(
+        Exit::Unavailable,
+        "it didn't answer as a HomeKit accessory, or there's no record yet",
+    )
+    .exit(
+        Exit::TryAgain,
+        "it broke off, or waits after too many tries",
+    )
+    .exit(Exit::Failed, "the pairing couldn't be kept")
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// Read a paired thermostat, or set its mode or a set point.
+fn thermostat() -> Help {
+    Help::new(
+        "thermostat",
+        "what a paired thermostat reads and is set to, or set its mode or a set point",
+    )
+    .argument("[change]", "mode, heat or cool; nothing reads it")
+    .argument(
+        "[to]",
+        "off, heat, cool or auto for its mode, or °C for heat or cool",
+    )
+    .example(
+        "net devices Hall thermostat",
+        "its temperature, humidity and set points",
+    )
+    .example(
+        "net devices Hall thermostat heat 21",
+        "it heats to 21°C, or below 21°C in auto",
+    )
+    .example(
+        "net devices Hall thermostat mode auto",
+        "it heats and cools as needed",
+    )
+    .example(
+        "net devices Hall thermostat --json",
+        "the same, said as net.thermostat/1",
+    )
+    .exit(
+        Exit::Usage,
+        "it isn't paired here, isn't a thermostat, or no such change",
+    )
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Refused,
+        "it refused the change, or no longer knows this machine",
+    )
+    .exit(
+        Exit::Unavailable,
+        "it didn't answer, or there's no record yet",
+    )
+    .exit(Exit::TryAgain, "it broke off")
+    .exit(Exit::Failed, "the pairing couldn't be opened")
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 
 /// Press a key on a TV's remote, from this machine.
@@ -163,4 +245,39 @@ fn daemon() -> Help {
     .example("net daemon", "what net.service runs")
     .exit(Exit::Failed, "the record can't be written")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+#[cfg(test)]
+mod tests {
+    use terminal_kit::{Help, tree};
+
+    /// Every example a level of `help` prints, and each below it.
+    fn examples(help: &Help) -> Vec<String> {
+        let mut all: Vec<String> = help
+            .examples
+            .iter()
+            .map(|entry| entry.name.clone())
+            .collect();
+        for sub in &help.subs {
+            all.extend(examples(sub));
+        }
+        all
+    }
+
+    #[test]
+    fn every_example_the_help_prints_is_a_line_the_kit_takes() {
+        let help = super::help();
+        let lines = examples(&help);
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.ends_with("thermostat heat 21")),
+            "the thermostat's examples weren't walked"
+        );
+        for line in lines {
+            let args: Vec<String> = line.split(' ').skip(1).map(str::to_owned).collect();
+            let walked = tree::walk(&help, &args);
+            assert!(walked.is_ok(), "{line} is refused: {:?}", walked.err());
+        }
+    }
 }

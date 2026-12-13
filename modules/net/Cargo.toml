@@ -20,7 +20,12 @@ plist = { version = "1.10", default-features = false }
 # The kernel's socket diagnostics over netlink, for who fills the uplink
 # (src/uplink/diag.rs); std has no netlink socket.
 libc = "0.2"
-# A TV's certificate pinned by its SHA-256 (src/television/remote.rs).
+# The 3072-bit numbers of SRP, which HomeKit's pair-setup proves a
+# thermostat's code by (src/homekit/srp.rs); ring has no big integers.
+num-bigint = { version = "0.4", default-features = false, features = ["std"] }
+# A TV's certificate pinned by its SHA-256 (src/television/remote.rs),
+# and HomeKit's Ed25519, X25519, HKDF and ChaCha20-Poly1305
+# (src/homekit/pairing.rs).
 ring = "0.17"
 # TLS to a Samsung TV, whose remote keys go only over wss on :8002 and
 # whose certificate is its own, pinned rather than checked against roots.
