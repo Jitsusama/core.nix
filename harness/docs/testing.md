@@ -372,9 +372,12 @@ off a cloud room a named folder is refused before a room is asked,
 since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
 names its own `out` folder there for a head in a folder, so the pass
 comes back with what the run leaves and is read wherever that folder
-is carried, and its result says the pass left or that none was; a
+is carried, and its result says the pass left or that none was, and
+of a log that is no pass how it ends; a
 net names none. A kept run that ends other than 0 takes out of that
-folder whatever lies under a pass's names, and one that names the
+folder whatever lies under a pass's names, and where a name stays
+its result says so and what to take out by hand before the folder
+is read; and one that names the
 folder ends 1, as the gate does, where main moved the package while
 its gates ran. The gates take the folder's name out of the environment of what they run,
 which keeps their own tests from writing a pass by accident and holds
