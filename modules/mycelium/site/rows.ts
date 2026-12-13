@@ -147,7 +147,7 @@ function boxed(text: string, led: boolean): string {
  * draws one as.
  */
 function worded(name: string): string {
-  return boxed(name, false);
+  return boxed(name, true);
 }
 
 /**
@@ -347,7 +347,7 @@ function node(row: Line, level: number, drawing: Drawing): string {
   const when = row.when === "" ? "" : `<span class="when">${escaped(row.when)}</span>`;
   // What a cell asks is its own words, held to two lines; why a machine or a builder wants
   // tending is the page's, which is never cut, so it wraps whole.
-  const toned = lined;
+  const toned = row.kind === "cell" ? lined : escaped;
   const asked = plain || row.tone === "" ? said : toned;
   const says = `<span class="says${tone}">${asked(row.says)}</span>`;
   // What holds nothing to open, as a machine's share of the work, only says: it is no row of
