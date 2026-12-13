@@ -16,7 +16,7 @@ const ENDED: &str = "---\nstatus: concluded\n---\n# Ended\n";
 
 /// How a ledger that is there fails its read.
 #[derive(Debug, Clone, Copy)]
-enum Unread {
+pub(super) enum Unread {
     /// Text that is no ledger, which fails as it is parsed.
     Text,
     /// A folder at the ledger's name, which fails as it is read.
@@ -26,7 +26,7 @@ enum Unread {
 /// Lays `how` where `machine` keeps the ledger of `quest`, in place
 /// of any there, and holds that its read fails: as other than
 /// absent, and by a kind of `how`'s own.
-fn lay_unread(machine: &Machine, quest: &str, how: Unread) {
+pub(super) fn lay_unread(machine: &Machine, quest: &str, how: Unread) {
     let shared = machine.places.state.join("shared");
     fs::create_dir_all(&shared).expect("made");
     let ledger = shared.join(format!("{quest}.json"));
@@ -182,17 +182,35 @@ fn an_id_that_is_no_quests_has_no_ledger_to_wait_on() {
 }
 
 // A look of a quest holds or reads its ledger before it acts on the
-// quest, so it fails there by the read's own kind, whichever way the
-// README beside the ledger was taken.
+// quest, so it meets the fault there, whichever way the README
+// beside the ledger was taken, and passes the quest by: the look
+// stands, and a quest no look has said is named by its id alone, as
+// one above others and not as ended. That is a frame the other end
+// takes as any naming of a quest above: with none under it there,
+// it takes nothing up.
 #[test]
-fn a_look_of_a_quest_whose_ledger_cant_be_read_fails_at_the_ledger() {
+fn a_look_of_a_quest_whose_ledger_cant_be_read_stands_and_names_it_as_one_above() {
     let skiff = Machine::new("skiff");
     let kestrel = Machine::new("kestrel");
     skiff.write("README.md", ENDED);
     let mut near = skiff.exchange(&kestrel);
     lay_unread(&skiff, QUEST, Unread::Text);
-    let failed = near.look().map(|_| ()).expect_err("the look fails");
-    assert_eq!(failed.kind(), io::ErrorKind::InvalidData, "{failed}");
+    let says = near.look().expect("the look stands");
+    let named = Say::Shares {
+        quests: vec![QUEST.to_owned()],
+        scratch: BTreeMap::new(),
+        clones: BTreeMap::new(),
+        ended: BTreeSet::new(),
+        above: BTreeSet::from([QUEST.to_owned()]),
+        given: BTreeMap::new(),
+        reaches: BTreeMap::new(),
+    };
+    let said = std::slice::from_ref(&named);
+    assert_eq!(says, said, "its id, as one above, and nothing else of it");
+    let mut far = kestrel.exchange(&skiff);
+    far.hear(named).expect("the other end takes the frame");
+    let taken = kestrel.places.ledgers().shares(QUEST);
+    assert!(!taken, "and takes up no quest above, none under it there");
 }
 
 /// Skiff's end of its link to kestrel, a worker, the quest shared and

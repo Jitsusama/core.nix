@@ -16284,6 +16284,8 @@ mod tests {
     use rustix::io::Errno;
 
     mod ended_unread;
+    mod passed_by;
+    mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
     mod watcher_asked;
@@ -16869,7 +16871,7 @@ mod tests {
         near.watch.hear_anything();
         assert!(
             near.look().is_err(),
-            "a look that can't read its ledgers fails"
+            "a look that can't list its ledgers fails"
         );
         assert!(
             near.keeps_unsaid() && near.keeps_unsaid(),
@@ -28815,29 +28817,56 @@ mod tests {
         assert!(said.is_empty(), "and none after it does: {said:?}");
     }
 
+    /// Shares `quest` on `machine` with `notes`, a folder of its
+    /// scratch named for sharing, for [`look_failed_at`] to fail a
+    /// look by, and answers where that folder lies.
+    fn with_notes(machine: &Machine, quest: &str) -> PathBuf {
+        shared(machine, quest, "# Noted\n");
+        let notes = machine.places.scratch.join(quest).join("notes");
+        fs::create_dir_all(&notes).expect("made");
+        let offered = machine.places.offer(quest, &["notes".to_owned()]);
+        offered.expect("its notes shared");
+        notes
+    }
+
+    /// A quest shared on `skiff` after [`QUEST`] in the order of their
+    /// ids, with its notes ([`with_notes`]), and given to tern to
+    /// read.
+    fn later_with_notes(skiff: &Machine) -> PathBuf {
+        const LATER: &str = "QEST-20261013-ZZZZZZ";
+        let notes = with_notes(skiff, LATER);
+        skiff.places.give("tern", LATER).expect("given to read");
+        notes
+    }
+
+    /// Whether `near`'s look fails while `notes`, a folder named for
+    /// sharing, is a file, which fails a look for any account; it is
+    /// a folder again after. A ledger that can't be read fails no
+    /// look of a link that has said its quest.
+    fn look_failed_at(notes: &Path, near: &mut Exchange) -> bool {
+        fs::remove_dir(notes).expect("removed");
+        fs::write(notes, "no folder\n").expect("written");
+        near.watch.hear_anything();
+        let failed = near.look().is_err();
+        fs::remove_file(notes).expect("removed");
+        fs::create_dir(notes).expect("a folder again");
+        failed
+    }
+
     /// Skiff and its end of a link to tern, a worker given [`QUEST`] to
     /// read with `note.md` left home, then to write, where the look
-    /// that would say the note failed past it: a later quest's ledger
-    /// held no ledger then, which fails a look for any account.
+    /// that would say the note failed past it, at a later quest
+    /// ([`look_failed_at`]).
     fn failed_as_it_said_what_stayed_home() -> (Machine, Exchange) {
-        const LATER: &str = "QEST-20261013-ZZZZZZ";
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
-        shared(&skiff, LATER, "# Later\n");
-        skiff.places.give("tern", LATER).expect("given to read");
+        let notes = later_with_notes(&skiff);
         holds_said(&mut near);
         skiff
             .places
             .give_to_write("tern", QUEST)
             .expect("given to write");
-        let ledger = skiff.places.state.join("shared");
-        let ledger = ledger.join(format!("{LATER}.json"));
-        let kept = fs::read(&ledger).expect("kept");
-        fs::write(&ledger, "no ledger\n").expect("spoiled");
-        near.watch.hear_anything();
-        let failed = near.look();
-        fs::write(&ledger, kept).expect("mended");
         assert!(
-            failed.is_err(),
+            look_failed_at(&notes, &mut near),
             "the look fails past the quest given to write"
         );
         (skiff, near)
@@ -45312,21 +45341,13 @@ mod tests {
     // changed, with a wait for it counting them as lacking meanwhile.
     #[test]
     fn attachments_given_are_said_by_a_look_that_stands() {
-        const LATER: &str = "QEST-20261013-ZZZZZZ";
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         let large = gallery(&skiff, 1, false);
-        shared(&skiff, LATER, "# Later\n");
-        skiff.places.give("tern", LATER).expect("given to read");
+        let notes = later_with_notes(&skiff);
         holds_said(&mut near);
         gallery(&skiff, 1, true);
-        let ledger = skiff.places.state.join("shared");
-        let ledger = ledger.join(format!("{LATER}.json"));
-        let kept = fs::read(&ledger).expect("kept");
-        fs::write(&ledger, "no ledger\n").expect("spoiled");
-        near.watch.hear_anything();
-        let failed = near.look();
-        fs::write(&ledger, kept).expect("mended");
-        assert!(failed.is_err(), "the look fails past the quest given");
+        let failed = look_failed_at(&notes, &mut near);
+        assert!(failed, "the look fails past the quest given");
 
         let said = holds_said(&mut near);
         assert!(said.contains(&large), "the next says it: {said:?}");
@@ -45377,21 +45398,13 @@ mod tests {
     // are said: the twin of a writing taken back before a look stood.
     #[test]
     fn attachments_taken_back_before_a_look_stood_stay_home_until_given_again() {
-        const LATER: &str = "QEST-20261013-ZZZZZZ";
         let (skiff, mut near) = read_by_tern(&[]);
         let large = gallery(&skiff, 1, false);
-        shared(&skiff, LATER, "# Later\n");
-        skiff.places.give("tern", LATER).expect("given to read");
+        let notes = later_with_notes(&skiff);
         holds_said(&mut near);
         gallery(&skiff, 1, true);
-        let ledger = skiff.places.state.join("shared");
-        let ledger = ledger.join(format!("{LATER}.json"));
-        let kept = fs::read(&ledger).expect("kept");
-        fs::write(&ledger, "no ledger\n").expect("spoiled");
-        near.watch.hear_anything();
-        let failed = near.look();
-        fs::write(&ledger, kept).expect("mended");
-        assert!(failed.is_err(), "the look fails past the quest given");
+        let failed = look_failed_at(&notes, &mut near);
+        assert!(failed, "the look fails past the quest given");
 
         skiff.places.give("tern", QUEST).expect("taken back");
         let said = holds_said(&mut near);
