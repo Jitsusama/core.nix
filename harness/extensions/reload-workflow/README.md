@@ -292,7 +292,12 @@ loads the install and the install is `main`.
     that went under a session he was shown). Known wrong: a window
     he only watches, touching nothing, goes after the ten minutes
     all the same, and a window joined again says nothing a seat
-    reads. An idle seat waits its place in the ten-minute spread; one
+    reads. The hold is for the seat's own moment alone: an ordered
+    carry's ask to start again first is their own order and passes
+    it, the `reload` tool's answer leaves it out, since whether they
+    are there as the run ends isn't known as it is asked, and a
+    reload keeps when they were last there (the reload's slot). An
+    idle seat waits its place in the ten-minute spread; one
     whose run just ended goes at once. A run that began while the node
     was asked keeps the seat, which asks again as that run ends.
   - What it named and didn't leave by, it asks its node to take back

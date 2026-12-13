@@ -160,10 +160,10 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 	pi.on("ui_prompt_end", () => {
 		prompts = Math.max(0, prompts - 1);
 	});
-	// When its person was last at this pi's window, which a room's seat
-	// never quits under them (room.ts): heard from its terminal, for as
-	// long as this runtime listens.
-	let presentAt: number | undefined;
+	// When its person was last at this pi's window is heard from its
+	// terminal for as long as this runtime listens, and kept in the
+	// reload's slot: a room's seat never quits under them (room.ts), and
+	// the runtime a reload starts has heard no key.
 	let unhearPresent: (() => void) | undefined;
 	pi.on("agent_start", started);
 	pi.on("turn_start", started);
@@ -262,13 +262,13 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		follower = following;
 		unhearPresent?.();
 		unhearPresent = ctx.ui.onTerminalInput?.((data) => {
-			if (meansPresence(data)) presentAt = Date.now();
+			if (meansPresence(data)) reloadSlot().presentAt = Date.now();
 			return undefined;
 		});
 		laid = followLaid(pi, ctx, () => running, {
 			underWay: () => underWay,
 			prompting: () => prompts > 0,
-			presentAt: () => presentAt,
+			presentAt: () => reloadSlot().presentAt,
 			// Read with the session's next turn. Asked to start no turn, pi
 			// appends it at once where no run is under way and once the
 			// turn under way has its results where one is: handed over
