@@ -440,6 +440,7 @@ fn answer_asks(shared: &Shared, given: ManagersFile, words: Option<&str>) -> boo
         profiles: given.profiles,
         hidden: given.hidden,
         also_hidden: given.also_hidden,
+        unhidden: std::sync::Mutex::default(),
         overlays: given.overlays,
         seen: std::sync::Mutex::default(),
     };

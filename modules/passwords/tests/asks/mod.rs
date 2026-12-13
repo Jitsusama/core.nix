@@ -24,6 +24,7 @@ mod grants;
 mod history;
 mod managers;
 mod own;
+mod steered;
 mod watch;
 
 /// The one reference listed, and one that isn't.
@@ -513,8 +514,14 @@ struct Release {
 
 /// Releases a listed ask running `argv`, once Joel says yes.
 fn release(running: &Running, id: &str, argv: &[String]) -> Release {
-    put_up(
+    release_in(running, &running.folder, id, argv)
+}
+
+/// Releases a listed ask as `release` does, from the tree at `tree`.
+fn release_in(running: &Running, tree: &Path, id: &str, argv: &[String]) -> Release {
+    put_up_in(
         running,
+        tree,
         id,
         LISTED,
         &argv.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -541,6 +548,22 @@ fn releasing_saying(running: &Running, id: &str) -> Release {
 /// command ran.
 fn released_with(running: &Running, id: &str) -> Vec<String> {
     releasing_saying(running, id).args
+}
+
+/// A tree beside the home, made if it isn't there. The folder a test
+/// keeps everything in holds the home, so a command asked from it would
+/// write above every row of the machine's own, and such an ask is
+/// refused (steered.rs).
+fn beside(running: &Running) -> PathBuf {
+    let tree = running.folder.join("beside");
+    std::fs::create_dir_all(&tree).unwrap();
+    tree
+}
+
+/// Bubblewrap's arguments for a listed ask made from a tree beside the
+/// home, as `released_with` gives them for one made above it.
+fn released_beside(running: &Running, id: &str) -> Vec<String> {
+    release_in(running, &beside(running), id, &saying(&stored_bash())).args
 }
 
 /// Where in `args` these come together, in this order.
