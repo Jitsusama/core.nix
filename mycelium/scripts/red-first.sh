@@ -1077,17 +1077,16 @@ stood_unbuilt() {
   stood_said="Tests that stood, changed: ${stood_unrun}."
 }
 # A head that adds no test is built all the same for the tests that
-# stood and a `test` commit of its changed, where a commit of
-# another kind is in the range, so main's code isn't HEAD's own
-# tree, and no merge is, which no run judges. Ended below with nothing
-# built, such a head would have a test changed to pass whatever the fix
-# does never run on main's code. It is built as a head that adds a test
-# is, and ends 2 wherever that can't be done.
+# stood and a `test` commit of its changed, where the range holds a
+# commit of another kind, so main's code isn't HEAD's own tree, or a
+# merge, which no run judges: ended below with nothing built, a test
+# changed to pass whatever the fix does would never run on main's
+# code. Built as a head that adds a test is, it ends 2 where it can't.
 stood_alone=""
 if [[ -z ${names} && -z ${reads} && -n ${stood_tested} ]]; then
-  stood_merges=$(git rev-list --merges "${base}..${head}") || unlisted "${base}" "${head}"
+  stood_alone=$(git rev-list --merges "${base}..${head}") || unlisted "${base}" "${head}"
   while read -r sha subject; do
-    [[ -n ${sha} && -z ${stood_merges} ]] || continue
+    [[ -n ${sha} ]] || continue
     [[ ${subject} == test\(* || ${subject} == test:* ]] || stood_alone=1
   done <<< "${stood_commits}"
 fi
@@ -1550,6 +1549,7 @@ merges=$(git rev-list --merges "${base}..${head}")
 if [[ -n ${merges} ]]; then
   echo "Can't judge: BASE..HEAD holds merges, so no one set of commits is the change:"
   echo "${merges}"
+  echo "Lay the head's commits again on main with no merge among them, and ask again."
   exit 2
 fi
 
