@@ -20,7 +20,6 @@ import {
 	cell,
 	FIRST,
 	holding,
-	QUIET,
 	record,
 	taken,
 	UNIT,
@@ -521,7 +520,7 @@ describe("waiting on the tray", () => {
 	it("waits on past each hour where no time is named, and says nothing until word comes", async () => {
 		const slow = later();
 		const { call, finished, waited, paused, pass } = cell({
-			waits: [QUIET, slow.wait, holding(record({ seq: 9 }))],
+			waits: [{ records: [] }, slow.wait, holding(record({ seq: 9 }))],
 		});
 		await call({ action: "want", said: UNIT });
 
@@ -529,7 +528,7 @@ describe("waiting on the tray", () => {
 		await until("its second ask", () => waited().length === 2);
 		const second = await call({ action: "wait", seconds: 60 });
 		pass(3600);
-		slow.change(QUIET);
+		slow.change({ records: [] });
 		await until("the wait's word", () => finished.length > 0);
 
 		expect(answered).toMatch(
@@ -728,7 +727,9 @@ describe("a wait a move carries", () => {
 		)?.start(past.start());
 		await until("the past wait's end", () => past.finished.length > 0);
 
-		const still = cell({ waits: [QUIET, holding(record({ seq: 9 }))] });
+		const still = cell({
+			waits: [{ records: [] }, holding(record({ seq: 9 }))],
+		});
 		const standing = takeUpWait(
 			{
 				kind: "mesh-sense-wait",
