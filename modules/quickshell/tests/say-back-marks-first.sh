@@ -51,11 +51,13 @@ chmod +x "$work/bin/node"
 
 failed=0
 # What a run left: its exit, then what the node logged, then its stderr.
+# Each exit is kept as it is seen, for the help's rows to be held to.
 left() {
   local status=0
   : > "$log"
   PATH=$work/bin:$PATH LOG=$log BEFORE=$before MARK=$XDG_RUNTIME_DIR/someone-at-the-machine \
     bash "$say_back" "$@" > "$work/out" 2> "$work/err" || status=$?
+  echo "$status" >> "$work/seen"
   echo "exit $status"
   cat "$log"
   cat "$work/err"
@@ -104,6 +106,12 @@ $asked
 mark: fresh
 pi-here: a cloud machine" "$door"
 
+SAYS="back takes nothing after it" EXITS=2 holds "a door asked wrongly is passed on as well" \
+  "exit 2
+$asked
+mark: fresh
+pi-here: back takes nothing after it" "$door"
+
 touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
 holds "a door that isn't there is never run, marks nothing, says the way that works and ends \
 by the exit for what it needs not being there, not as a program that failed" \
@@ -145,15 +153,20 @@ if ! grep -q '^say-back  ' "$work/help"; then
   echo "FAIL --help didn't open with the command's name and what it does" >&2
   failed=1
 fi
-# The help's exits once drifted from the script's, one number held by
-# nothing (a council, 2026-12-13): each exit a case above saw has its
-# row, and node's own, which pass through with no row, are said.
-for code in 0 1 20 21 64 69; do
-  if ! grep -q -E "^  $code  +[^ ]" "$work/help"; then
-    echo "FAIL --help's EXIT has no row for $code, which a case here saw say-back end with" >&2
-    failed=1
-  fi
-done
+# The help's exits once drifted from the script's, and the list that
+# then held them was a third kept by hand, with no row for one number
+# and nothing asked of a row no case ended with (a council,
+# 2026-12-13). The rows are held to the exits the cases above saw, each
+# way. A row is known by its number alone, so two rows' words changed
+# about pass; and that node ends 1 or 9 is the help's sentence held to
+# itself, no node being here to ask.
+sort -un "$work/seen" > "$work/ended"
+sed -n '/^EXIT$/,$p' "$work/help" | sed -n -E 's/^  ([0-9]+) .*/\1/p' | sort -un > "$work/rows"
+if ! diff "$work/ended" "$work/rows" > "$work/drift"; then
+  echo "FAIL --help's EXIT rows (>) aren't the exits the cases here saw say-back end with (<):" >&2
+  cat "$work/drift" >&2
+  failed=1
+fi
 if ! grep -q -F 'node itself ends 1 or 9' "$work/help"; then
   echo "FAIL --help doesn't say that node's own 1 and 9 pass through where it couldn't" \
     "run the door" >&2
