@@ -1,0 +1,38 @@
+# The checks `changed-checks` leaves unbuilt before a merge for a change
+# its writers' gate speaks for (tools/changed-checks/src/left.rs).
+#
+# A change to mycelium's crate merges on its writers' gate
+# (mycelium/scripts/writers-gate.sh), which builds the library at the
+# head and runs its tests there, and on changed-checks' run, which
+# builds the crate three times more to run the same tests: optimised,
+# in dev and linked statically. Each of those chains is longer than
+# anything else the run builds. On 13 December 2026 the checks of
+# mycelium-gate.txt, built here after one line of the crate changed,
+# took 1224 s whole and 722 s without these three; with the static one
+# alone kept they took 1210 s.
+#
+# So a run leaves these unbuilt for a change that moves a path under
+# mycelium/ and none outside it, no manifest, lock, build script,
+# toolchain file, cargo configuration or file of mycelium/nix/, and no
+# line of conditional compilation in the crate's Rust but
+# `#[cfg(test)]`. Any other change has them built as before. `merge-net
+# ready` holds such a change to a gate's pass that built the library
+# (src/ready/writers.rs), and the set mycelium's keeper lays at each
+# main builds these on what merged: a red there is the lander's revert.
+#
+# What the gate doesn't speak for and a change so held could still
+# break: `mycelium-needs-no-libraries` also builds the command linked
+# statically and reads that it asks for no library, which no gate
+# builds. It is left with the tests it stands beside since keeping it
+# keeps the whole of the wait, and is found at main as they are.
+#
+# changed-checks reads this list from the change's merge base, so a
+# change can't add a name to the list that judges it: a name added here
+# is left unbuilt only by changes cut after its merge.
+#
+# A line is a check's name as the flake holds it, never a derivation's
+# own. A check the flake doesn't have fails
+# every-check-left-to-the-gate-exists.
+mycelium
+mycelium-tests-pass-in-dev
+mycelium-needs-no-libraries
