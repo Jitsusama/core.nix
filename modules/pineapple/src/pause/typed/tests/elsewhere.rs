@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::super::{elsewhere, unfinished};
 use super::state;
+use crate::pause::SAID_MOST;
 
 /// What a line of a machine owed says last: where the notes are.
 fn under(state: &Path) -> String {
@@ -105,11 +106,17 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     let stands = record("gone", None);
     let wide = " ".repeat(401);
     let padded = format!("room{}", " ".repeat(400));
+    let fits = "b".repeat(SAID_MOST);
+    let middle = "c".repeat(SAID_MOST - 1);
+    let long = format!("a{middle}z");
+    let cut = format!("'a{} ... {}z'", &middle[..SAID_MOST - 101], &middle[..99]);
     let odd = [
         "",
         " ",
         "\u{ad}",
         &wide,
+        &long,
+        &fits,
         "room",
         "room\u{200b}",
         &padded,
@@ -146,20 +153,22 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
                 under(&state)
             )],
             vec![format!(
-                "a machine with no name to go by, 'far took its end, so no machine' \
-                 and room are {owed}{}",
+                "a machine with no name to go by, {cut}, {fits}, \
+                 'far took its end, so no machine' and room are {owed}{}",
                 under(&state)
             )],
             vec![format!(
-                "a machine with no name to go by, 'far took its end, so no machine', \
-                 m0, m1, m2, m3, m4, m5 and 5 more are {owed}{}",
+                "a machine with no name to go by, {cut}, {fits}, \
+                 'far took its end, so no machine', m0, m1, m2, m3 and 7 more are {owed}{}",
                 under(&state)
             )]
         ),
         "a name nothing of which is drawn, empty, of blanks, however many, or of a \
          character never drawn, is said as nameless, never as the mark of a cut, \
-         since blanks count for nothing toward what is kept of a name, so one \
-         padded past that is said by its word; one of more than a word is said in quotes, so \
+         since a run of blanks counts as nothing at either end of a name, so one \
+         padded past what is kept is said by its word; one of more characters than \
+         are kept is cut to its start and its end, and one of as many is said whole; \
+         one of more than a word, as one cut is, is said in quotes, so \
          it can't pass for the line's own words, and two said alike, a run of \
          blanks apart or a character never drawn, are named once, as one machine \
          where they are all that is named; past eight names the rest are counted"
