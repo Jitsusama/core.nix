@@ -42,8 +42,8 @@
 //! before it: it tells its node of every take that names its
 //! machine, or says it is passed on, as one a room beside it asks,
 //! whatever it holds the asker as, the machine that made it alone
-//! left out ([`named_by_no_room`], council 000173;
-//! [`passed_by_no_room`], council 000177).
+//! left out ([`named_by_no_worker_machine`], council 000173;
+//! [`passed_by_no_worker_machine`], council 000177).
 
 use super::{Asked, End, Frame, Here, Homed, Housed, Refused, There, too_old};
 use crate::store::Store;
@@ -147,7 +147,7 @@ pub(super) fn named(here: &str, other: &str) -> String {
 /// only the machine that made `here` moves it by a plain take that
 /// names it (council 000173, F17). The words hold on a machine that
 /// lasts too, which no room stands beside (HBZALA aed9de5a).
-pub(super) fn named_by_no_room(here: &str, other: &str) -> String {
+pub(super) fn named_by_no_worker_machine(here: &str, other: &str) -> String {
     format!(
         "take: {other} asked it and named {here}, and {here} doesn't hold {other} as a room \
          beside it: its node is told the take is one passed on, which a stay mark laid on \
@@ -161,7 +161,7 @@ pub(super) fn named_by_no_room(here: &str, other: &str) -> String {
 /// ahead of the facts said before it, so it may still hold the passer
 /// as what it said a minute ago. The take is held as a room's is all
 /// the same (council 000177, F3).
-pub(super) fn passed_by_no_room(here: &str, other: &str) -> String {
+pub(super) fn passed_by_no_worker_machine(here: &str, other: &str) -> String {
     format!(
         "take: {other} asked it and said its node passes it on, and {here} doesn't hold \
          {other} as a room beside it: its node is told the take is one passed on, which a \
@@ -335,7 +335,7 @@ impl<S: Store> End<S> {
     /// node says it let by only for naming the other end
     /// ([`crate::take::Take::named`]) is asked only of a room beside
     /// this one, and only as that room can be held
-    /// ([`Self::asks_no_room_beside_because`]). Any other take is
+    /// ([`Self::asks_no_worker_machine_beside_because`]). Any other take is
     /// the other machine's to judge.
     ///
     /// Which take was asked by name is the node's word and never
@@ -347,7 +347,7 @@ impl<S: Store> End<S> {
     pub(super) fn asks_no_build_because(&self, asked: &Asked) -> Option<String> {
         match asked {
             Asked::Passed(_) => self.passed_no_build_because(),
-            Asked::Take(take) if take.named => self.asks_no_room_beside_because(),
+            Asked::Take(take) if take.named => self.asks_no_worker_machine_beside_because(),
             _ => None,
         }
     }
@@ -378,9 +378,9 @@ impl<S: Store> End<S> {
     /// word is the end's alone: what holds the take is its node,
     /// and a node from before the mark, behind a newer end, holds
     /// nothing (council 000188, F3).
-    fn asks_no_room_beside_because(&self) -> Option<String> {
+    fn asks_no_worker_machine_beside_because(&self) -> Option<String> {
         let (here, other) = (&self.here, &self.other);
-        if let Some(why) = no_room_beside(here, other, &self.homed) {
+        if let Some(why) = no_worker_machine_beside(here, other, &self.homed) {
             return Some(why);
         }
         if !self.proved() {
@@ -410,7 +410,7 @@ impl<S: Store> End<S> {
 /// hasn't said `here` is one is behind its node, whatever it takes
 /// its machine for: what it heard of `other` answers nothing yet,
 /// and it asks nothing until it has said so.
-fn no_room_beside(here: &str, other: &str, homed: &Homed) -> Option<String> {
+fn no_worker_machine_beside(here: &str, other: &str, homed: &Homed) -> Option<String> {
     let none = |is: &str| {
         Some(format!(
             "{here} asks {other} to take no build by name: {other} {is}, and a worker asks \
@@ -484,7 +484,7 @@ mod tests {
             let mut homed = Homed::new(true, here, there, false, Reached::AsItDeclares);
             homed.said(&skiff, &unanswered);
             homed.heard(Some(other), false, &unanswered);
-            no_room_beside("skiff", "tern", &homed).unwrap_or_default()
+            no_worker_machine_beside("skiff", "tern", &homed).unwrap_or_default()
         };
         let of_held = refused(&paid, &held);
         assert!(
