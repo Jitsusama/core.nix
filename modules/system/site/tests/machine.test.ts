@@ -192,11 +192,11 @@ it("says each reading with what is free at its far edge", () => {
     { quiet: "of 16 cores", figure: "2 free" },
     "a processor didn't say what is free of it, as memory and a disk do",
   );
-  const room = hand({ figures: { cores: 96, cpu_busy: 7 / 96 } }).ties.figures;
+  const large = hand({ figures: { cores: 96, cpu_busy: 7 / 96 } }).ties.figures;
   assert.deepEqual(
-    processorSaid(room),
+    processorSaid(large),
     { quiet: "of 96 cores", figure: "89 free" },
-    "a room of 96 cores with seven busy didn't say the 89 it has free",
+    "a machine of 96 cores with seven busy didn't say the 89 it has free",
   );
   const coreless = hand({ figures: { cpu_busy: 0.2 } }).ties.figures;
   assert.deepEqual(processorSaid(coreless), { quiet: "", figure: "80% free" });

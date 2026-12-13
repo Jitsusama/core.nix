@@ -1,9 +1,9 @@
 // The room a machine has left, as it is drawn and said: a row at rest saying which of its three
 // is nearest full, that one drawn the brightest and each saying itself in words; a part of the
 // cloud on a ground filled as far as the cells its machines in reach hold of those they could,
-// and none where their cells weren't read; a room's load at its own scale, in cores, said in
+// and none where their cells weren't read; a machine's load at its own scale, in cores, said in
 // words inside its part only where it is filling; a radio's signal as a meter; and a laptop
-// and a cloud room as one kind of row, opening to the same lines and differing only as their
+// and a cloud machine as one kind of row, opening to the same lines and differing only as their
 // records do.
 
 import assert from "node:assert/strict";
@@ -84,8 +84,8 @@ it("says a machine out of reach has no readings, and draws none as heard", () =>
   ]);
 });
 
-/** A cloud room holding `cells`, declaring the `most` it holds, or none where it takes any. */
-function roomTold(digits: string, cells: number | null, most?: number) {
+/** A cloud machine holding `cells`, declaring the `most` it holds, or none where it takes any. */
+function lentTold(digits: string, cells: number | null, most?: number) {
   return cloudTold(digits, {
     cells: cells === null ? null : [cells, 0],
     figures: { ...cloudFigures(), cells_at_most: most ?? null },
@@ -93,7 +93,7 @@ function roomTold(digits: string, cells: number | null, most?: number) {
 }
 
 it("stands a part of the cloud on a ground of the cells it holds against those it could", () => {
-  const told = [roomTold("000001", 6, 8), roomTold("000002", 3, 8), roomTold("000003", 0, 8)];
+  const told = [lentTold("000001", 6, 8), lentTold("000002", 3, 8), lentTold("000003", 0, 8)];
   const drawn = outline(systemTold([machineTold("kestrel"), ...told]), [], NOW);
   assert.match(drawn, pattern(String.raw`<path class="held" d="M1 [\d.]+h43\.88"/>`));
   assert.match(
@@ -119,7 +119,7 @@ it("stands a part of the cloud on a ground of the cells it holds against those i
     "an idle part didn't say the cells it could hold",
   );
   const loose = outline(
-    systemTold([machineTold("kestrel"), ...told, roomTold("000004", 2)]),
+    systemTold([machineTold("kestrel"), ...told, lentTold("000004", 2)]),
     [],
     NOW,
   );
@@ -141,7 +141,7 @@ it("stands a part of the cloud on a ground of the cells it holds against those i
 });
 
 it("draws no ground under a part whose cells weren't read, and says none held of its most", () => {
-  const unread = [roomTold("000001", null, 8), roomTold("000002", null, 8)];
+  const unread = [lentTold("000001", null, 8), lentTold("000002", null, 8)];
   const system = systemTold([machineTold("kestrel"), ...unread]);
   for (const path of [[], [IDLE]]) {
     const drawn = outline(system, path, NOW);
@@ -154,13 +154,13 @@ it("draws no ground under a part whose cells weren't read, and says none held of
   }
   const some = systemTold([
     machineTold("kestrel"),
-    roomTold("000001", 0, 8),
-    roomTold("000002", null, 8),
+    lentTold("000001", 0, 8),
+    lentTold("000002", null, 8),
   ]);
   assert.doesNotMatch(
     outline(some, [IDLE], NOW),
     pattern(String.raw`class="ground"|hold at most`),
-    "one room's cells not read, and the part still said what all of it holds",
+    "one machine's cells not read, and the part still said what all of it holds",
   );
 });
 
@@ -193,23 +193,23 @@ it("counts a fold's ground over the machines in reach alone, as its most is", ()
   );
 });
 
-it("says a room's processor at its own scale: the cores it has, and those free", () => {
-  const room = cloudTold("000001", {
+it("says a machine's processor at its own scale: the cores it has, and those free", () => {
+  const lent = cloudTold("000001", {
     cells: [15, 0],
     figures: { ...cloudFigures(), cpu_busy: 7 / 96, cells_at_most: 20 },
   });
   const key = `machine:${CLOUD}000001`;
-  const drawn = read(outline(systemTold([machineTold("kestrel"), room]), [WORK, key], NOW));
+  const drawn = read(outline(systemTold([machineTold("kestrel"), lent]), [WORK, key], NOW));
   assert.match(
     drawn,
     pattern(String.raw`Processor of 96 cores 89 free Memory of 378 GB 340 GB free`),
-    "a room with seven of 96 cores busy didn't say the 89 it has free",
+    "a machine with seven of 96 cores busy didn't say the 89 it has free",
   );
   assert.match(drawn, pattern(String.raw`Cells 15 busy 15 of 20`));
 });
 
-it("says a room's fullest reading in words inside its part only where it is filling", () => {
-  const rooms = [
+it("says a machine's fullest reading in words inside its part only where it is filling", () => {
+  const machines = [
     cloudTold("000001", { cells: [1, 0], figures: cloudFigures([0.1, 0.1, 0.74]) }),
     cloudTold("000002", { cells: [1, 0], figures: cloudFigures([0.1, 0.1, 0.75]) }),
     cloudTold("000003", { cells: [1, 0], figures: cloudFigures([0.9, 0.1, 0.5]) }),
@@ -218,16 +218,16 @@ it("says a room's fullest reading in words inside its part only where it is fill
       figures: { ...cloudFigures([0.1, 0.1, 0.2]), charge: 40, on_battery: true },
     }),
   ];
-  const drawn = outline(systemTold([machineTold("kestrel"), ...rooms]), [WORK], NOW);
+  const drawn = outline(systemTold([machineTold("kestrel"), ...machines]), [WORK], NOW);
   assert.deepEqual(
     all(drawn, String.raw`class="quiet short" aria-hidden="true">([^<]*)<`),
     ["disk 75% full", "processor 90% busy", "on battery at 40%"],
-    "a room's row said its room in words where it has plenty, or kept quiet where it is filling",
+    "a machine's row said its room in words where it has plenty, or kept quiet where it is filling",
   );
   assert.equal(
     all(drawn, String.raw`(class="sr">processor \d+% busy, memory)`).length,
     4,
-    "a room that says nothing in words is still heard",
+    "a machine that says nothing in words is still heard",
   );
 });
 
@@ -248,17 +248,17 @@ it("draws a radio's signal as a meter like the others, and none on a wire", () =
   assert.doesNotMatch(network([wifi, wired]), pattern(String.raw`class="meter"`));
 });
 
-it("opens a laptop and a cloud room to the same lines, differing only as their records do", () => {
+it("opens a laptop and a cloud machine to the same lines, differing only as their records do", () => {
   const laptop = machineTold("osprey", { figures: LAPTOP, cells: [1, 0] });
-  const room = cloudTold("000001", { figures: { ...LAPTOP, lent: true }, cells: [1, 0] });
-  const system = systemTold([machineTold("kestrel"), laptop, room]);
+  const lent = cloudTold("000001", { figures: { ...LAPTOP, lent: true }, cells: [1, 0] });
+  const system = systemTold([machineTold("kestrel"), laptop, lent]);
   const hand = outline(system, ["machine:osprey"], NOW);
-  const cloud = outline(system, [WORK, room.key], NOW);
+  const cloud = outline(system, [WORK, lent.key], NOW);
   assert.deepEqual(lines(hand), ["Processor", "Memory", "Disk", "Cells", "Network"]);
   assert.deepEqual(
     lines(cloud),
     ["Processor", "Memory", "Disk", "Cells"],
-    "a cloud room, never at home, was said not seen on the home network",
+    "a cloud machine, never at home, was said not seen on the home network",
   );
   const unread = cloudTold("000003", {
     figures: { ...LAPTOP, lent: true },
@@ -269,7 +269,7 @@ it("opens a laptop and a cloud room to the same lines, differing only as their r
   assert.deepEqual(
     lines(outline(blind, [WORK, unread.key], NOW)),
     ["Processor", "Memory", "Disk", "Cells"],
-    "a cloud room was given a network line saying only that the network wasn't read",
+    "a cloud machine was given a network line saying only that the network wasn't read",
   );
   const own = machineTold("osprey", { figures: LAPTOP, ties: { network: null } });
   assert.match(
@@ -281,7 +281,7 @@ it("opens a laptop and a cloud room to the same lines, differing only as their r
     const inside = read(markup.slice(markup.indexOf("deepest")));
     return inside.slice(inside.indexOf("Processor"), inside.indexOf("Cells"));
   };
-  assert.equal(said(cloud), said(hand), "the same readings were said otherwise of a cloud room");
+  assert.equal(said(cloud), said(hand), "the same readings were said otherwise of a cloud machine");
   assert.doesNotMatch(hand, pattern(String.raw`read on osprey itself`), "a line that says nothing");
   const charged = cloudTold("000002", {
     cells: [1, 0],
@@ -292,7 +292,7 @@ it("opens a laptop and a cloud room to the same lines, differing only as their r
   assert.deepEqual(
     lines(odd),
     ["Processor", "Memory", "Disk", "Battery", "Cells", "Network"],
-    "a cloud room whose record says a battery and a place on the network drew neither",
+    "a cloud machine whose record says a battery and a place on the network drew neither",
   );
   assert.deepEqual(all(odd.slice(odd.indexOf("deepest")), String.raw`data-way="(\w)"`), [
     "l",
@@ -301,17 +301,17 @@ it("opens a laptop and a cloud room to the same lines, differing only as their r
   ]);
 });
 
-it("draws a laptop folded among many as a cloud room is drawn in its part, row for row", () => {
+it("draws a laptop folded among many as a cloud machine is drawn in its part, row for row", () => {
   const terns = Array.from({ length: 8 }, (_, at) => machineTold(`tern${at}`));
   const folded = machineTold("wren", { figures: LAPTOP, cells: [2, 0] });
-  const room = cloudTold("000001", { figures: { ...LAPTOP, lent: true }, cells: [2, 0] });
-  const system = systemTold([machineTold("kestrel"), ...terns, folded, room]);
+  const lent = cloudTold("000001", { figures: { ...LAPTOP, lent: true }, cells: [2, 0] });
+  const system = systemTold([machineTold("kestrel"), ...terns, folded, lent]);
   const rowOf = (markup: string, key: string) => {
     const from = markup.indexOf(`data-id="${key}"`);
     return markup.slice(markup.indexOf("<span", from), markup.indexOf("</a>", from));
   };
   const hand = rowOf(outline(system, [MORE], NOW), folded.key);
-  const cloud = rowOf(outline(system, [WORK], NOW), room.key);
+  const cloud = rowOf(outline(system, [WORK], NOW), lent.key);
   const drawing = (row: string) => row.slice(row.indexOf('<span class="says">'));
   assert.equal(drawing(hand), drawing(cloud), "the two rows draw or say their readings apart");
   assert.match(hand, pattern(String.raw`class="lit near"`));

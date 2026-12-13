@@ -103,8 +103,8 @@ type Stays = ReadonlyMap<string, Kept>;
 /**
  * The machines a reading leaves where they are: each of `rows`, the rows the reader has open
  * and the one the cursor is on, in the row `before` listed it in. So no reading folds away
- * the row they are reading, lifts one out of the fold they opened, or takes a room out of the
- * part of the cloud they are reading it in.
+ * the row they are reading, lifts one out of the fold they opened, or takes a machine out of
+ * the part of the cloud they are reading it in.
  */
 function staysOf(before: Listed | undefined, rows: readonly (string | null)[]): Stays {
   const kept = new Map<string, Kept>();
