@@ -39,10 +39,6 @@ const HELD: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget
     "account": {"chunks_short": {"file": "ROOT/short", "of": "ROOT"}},
     "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
 
-/// The word of a night that ended with a GiB in no chunk, under the
-/// five it holds a disk short below, as the night's balance keeps it.
-const SHORT: &str = "{\"ended\":1796774400,\"free\":1073741824,\"floor\":5368709120}\n";
-
 /// A folder's name in the count the case keeps. It holds no `/`, so
 /// no rule on places keeps it from a record: only the table does, by
 /// naming no field that says it.
@@ -214,7 +210,7 @@ fn keeps(served: &Served) {
             served.env.system_config.clone(),
             HELD.replace("ROOT", disk.to_str().expect("the case's folder is text")),
         ),
-        (disk.join("short"), SHORT.to_owned()),
+        (disk.join("short"), account_kept::SHORT.to_owned()),
         (
             machines.join(disk_guard::written::FILE),
             account_kept::written(),

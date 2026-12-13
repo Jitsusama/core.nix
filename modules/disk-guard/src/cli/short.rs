@@ -26,8 +26,8 @@ struct Kept {
 
 /// The night's word as it is now, and the disk it is of.
 pub(super) struct Short {
-    /// The disk, as `pool::pool` tells one, where it can be told.
-    disk: Option<u64>,
+    /// The disk, as `pool::pool` tells one, or why it can't be told.
+    disk: Result<u64, String>,
     /// The word, where a night kept one, or why it can't be read.
     word: Result<Option<Kept>, String>,
 }
@@ -56,13 +56,11 @@ impl Short {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(unread(&error)),
         };
-        Some(Short {
-            // A disk that can't be told is no disk an account is of,
-            // so its word is said beside none: the config names the
-            // root there, which is always a disk.
-            disk: crate::pool::pool(&named.of).ok(),
-            word,
-        })
+        let disk = crate::pool::pool(&named.of).map_err(|why| {
+            let of = named.of.display();
+            format!("{of}: the disk the night's word is of can't be told: {why}")
+        });
+        Some(Short { disk, word })
     }
 
     /// The word, or why it can't be read, where it is of the disk
@@ -70,12 +68,13 @@ impl Short {
     fn said_of(&self, path: &Path) -> Option<Result<&Kept, &str>> {
         // A path whose disk can't be told is on none the word is of.
         let asked = crate::pool::pool(path).ok()?;
-        if self.disk != Some(asked) {
-            return None;
-        }
-        match &self.word {
-            Ok(kept) => kept.as_ref().map(Ok),
-            Err(why) => Some(Err(why)),
+        match (&self.word, &self.disk) {
+            (Ok(None), _) => None,
+            (_, Ok(disk)) if *disk != asked => None,
+            // A word of a disk that can't be told may be of this one:
+            // said beside none, it would read as room enough.
+            (Err(why), _) | (Ok(Some(_)), Err(why)) => Some(Err(why)),
+            (Ok(Some(kept)), Ok(_)) => Some(Ok(kept)),
         }
     }
 }
@@ -106,19 +105,20 @@ pub(super) fn words(short: Option<&Short>, path: &Path) -> Option<String> {
         Err(why) => {
             return Some(format!(
                 "Whether the night's balance left this disk short of room in no chunk isn't \
-                 known: the word it keeps couldn't be read ({why})."
+                 known: its word couldn't be read ({why})."
             ));
         }
     };
     // A second past what a clock can say names no time.
     let at = i64::try_from(kept.ended).ok().filter(|at| *at != 0);
     let when = at.map_or_else(String::new, |at| {
-        format!(", at {}", terminal_kit::time::rfc3339(at))
+        format!(", at {},", terminal_kit::time::rfc3339(at))
     });
     Some(format!(
         "The night's balance last ended{when} with {} of this disk in no chunk, under the \
          {} below which it is short: metadata then finds no room to grow, and writes fail as \
-         full while room shows free. It says so until a night ends with that much or more.",
+         full while room shows free. That is the night's reading, not the disk's now, and \
+         it stands until a night ends with that much or more.",
         size(kept.free),
         size(kept.floor),
     ))

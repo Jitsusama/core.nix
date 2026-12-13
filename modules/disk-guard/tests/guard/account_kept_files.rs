@@ -14,7 +14,7 @@
 //! That daemon sees a disk fill by one figure more, the disk's use at
 //! a glance, which is held here to the kernel's own count.
 
-use crate::account_kept::{DECEMBER_9, least, measured, store_read, written};
+use crate::account_kept::{DECEMBER_9, SHORT, least, measured, store_read, written};
 use crate::accounting::{account, counted, sysfs};
 use crate::cli::{Machine, write_file};
 use disk_guard::accounting::{names_no_place, pool};
@@ -83,10 +83,6 @@ const CONFIG: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budg
                 "budgets": {"classes": {"work trees": "1KiB"}},
                 "chunks_short": {"file": "ROOT/var/lib/chunks-given-back/short", "of": "ROOT"}},
     "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
-
-/// The word of a night that ended with a GiB in no chunk, under the
-/// five it holds a disk short below, as the night's balance keeps it.
-const SHORT: &str = "{\"ended\":1796774400,\"free\":1073741824,\"floor\":5368709120}\n";
 
 /// A day's most swap, as the account's guard keeps it.
 const PEAKS: &str = r#"{"2026-12-09":{"used":1,"on_disk":1,"programs":1}}"#;

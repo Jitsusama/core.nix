@@ -5,14 +5,11 @@
 //! and in its words: of another disk, or with no word kept, it says
 //! none, and a word that won't read is said as that, not as room.
 
+use crate::account_kept::SHORT;
 use crate::cli::{Machine, write_file};
 use disk_guard::cli::{account_answer, account_kept_files};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-
-/// The word of a night that ended with a GiB in no chunk, under the
-/// five it holds a disk short below, as the night's balance keeps it.
-const SHORT: &str = "{\"ended\":1796774400,\"free\":1073741824,\"floor\":5368709120}\n";
 
 /// Lays a machine's config naming the file a night keeps its word in,
 /// and `of` as on the disk the word is of: the file.
@@ -62,14 +59,29 @@ fn the_account_of_the_disk_a_night_left_short_says_the_nights_word() {
     );
     let words = in_words(&machine);
     for said in [
-        "ended, at 2026-12-09T00:00:00Z with 1.0 GiB of this disk in no chunk",
+        "ended, at 2026-12-09T00:00:00Z, with 1.0 GiB of this disk in no chunk",
         "under the 5.0 GiB below which it is short",
+        "That is the night's reading, not the disk's now",
     ] {
         assert!(
             words.contains(said),
             "a night ended short, and the account's words don't say {said:?}: {words}"
         );
     }
+    // The word is of a disk and not of a folder: the night balances
+    // the root, and an account asked of any folder on it says the word.
+    let within = root.join("var");
+    assert_eq!(
+        account_answer(env, &within).unwrap()["chunks_short"]["floor_bytes"],
+        json!(5_u64 << 30),
+        "a night left the disk short, and the account of a folder on it says no word"
+    );
+    names(&machine, &within);
+    assert_eq!(
+        account_answer(env, root).unwrap()["chunks_short"]["floor_bytes"],
+        json!(5_u64 << 30),
+        "a word named by a folder on the disk isn't said by the account of the disk"
+    );
     std::fs::remove_file(&file).expect("the night removes its word");
     assert_eq!(
         account_answer(env, root).unwrap()["chunks_short"],
@@ -155,6 +167,62 @@ fn a_word_that_wont_read_is_said_as_unread_and_not_as_room_enough() {
         words.contains("short of room in no chunk isn't known")
             && words.contains(file.to_str().unwrap()),
         "a word that won't read isn't said in words as not known, with its file: {words}"
+    );
+}
+
+// A word the account can't open, as one kept where it may not read or
+// a folder in the file's place, is there all the same: only no file is
+// no word.
+#[test]
+fn a_word_that_cant_be_opened_is_said_as_unread_and_not_as_room_enough() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let file = names(&machine, root);
+    std::fs::create_dir_all(&file).expect("a folder stands where the word is kept");
+    let said = account_answer(env, root).unwrap()["chunks_short"].clone();
+    let why = said["unread"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with(file.to_str().unwrap()),
+        "a word that can't be opened isn't said as unread, for its file: {said}"
+    );
+    assert_eq!(
+        (&said["unallocated_bytes"], &said["floor_bytes"]),
+        (&Value::Null, &Value::Null),
+        "a word that can't be opened says figures"
+    );
+    let words = in_words(&machine);
+    assert!(
+        words.contains("short of room in no chunk isn't known"),
+        "a word that can't be opened isn't said in words as not known: {words}"
+    );
+}
+
+// A word kept whose disk can't be told may be of the disk asked about:
+// said beside none it would read as room enough, so it is said as
+// unread, and no word kept still says nothing.
+#[test]
+fn a_word_of_a_disk_that_cant_be_told_is_said_as_unread() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let gone = root.join("gone");
+    let file = names(&machine, &gone);
+    assert_eq!(
+        account_answer(env, root).unwrap()["chunks_short"],
+        Value::Null,
+        "no night kept a word, and the account says one for a disk that can't be told"
+    );
+    write_file(&file, SHORT);
+    let said = account_answer(env, root).unwrap()["chunks_short"].clone();
+    let why = said["unread"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with(gone.to_str().unwrap()) && why.contains("can't be told"),
+        "a word of a disk that can't be told isn't said as unread, for what names the \
+         disk: {said}"
+    );
+    assert_eq!(
+        (&said["unallocated_bytes"], &said["floor_bytes"]),
+        (&Value::Null, &Value::Null),
+        "a word of a disk that can't be told says figures"
     );
 }
 

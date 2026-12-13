@@ -1130,9 +1130,10 @@ impl Config {
         let roots = &rendered.holders.roots;
         // A writers' mark the guard can't find never holds it, a lock
         // a count can't find is one it reads without, and a night's
-        // word that isn't where it's named says a short disk has room,
-        // so a mistyped one would pass unseen; it is refused here
-        // instead.
+        // word looked for where none is kept says a short disk has
+        // room, so one named by no plain absolute path would pass
+        // unseen; it is refused here instead. A plain path to the
+        // wrong place parses: the module that names it holds it.
         let short = rendered.account.chunks_short.as_ref();
         for path in [&nix.bin, &nix.store]
             .into_iter()
