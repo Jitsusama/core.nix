@@ -16,6 +16,7 @@
 //! - `served`: every record served by key, and only what moved sent.
 //! - `spacing`: each row's `order`, so a row moving changes few others.
 //! - `session`: a session as the node tells of it, and their order.
+//! - `mission`: what a session is for, as its record's mission says it.
 //! - `address`: an address's shape, held before a name is matched or sent.
 //! - `joels`: what of a session's is truly Joel's, by its want's kind.
 //! - `file`: files another program writes whole, heard as each lands.
@@ -80,6 +81,7 @@ pub mod kept_places;
 pub mod kept_titles;
 pub mod landed;
 pub mod makings;
+pub mod mission;
 pub mod network_drawer;
 pub mod networks;
 pub mod offers;
