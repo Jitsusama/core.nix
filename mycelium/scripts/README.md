@@ -412,20 +412,14 @@ Programs run beside the repository rather than built into the command:
   that is not whole, that says so, judges nothing and ends 2.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a machine lent for builds, as `writers-gate.sh HEAD`, a whole sha.
-  Before any step the head's commits must bear one address, author's
-  and committer's alike, and that one the address most of main's last
-  200 commits that are not merges bear: a head that doesn't, one
-  with a commit that bears none, or a main the run can't tell an
-  address by, ends the run in a line that opens `ADDRESS IS RED`,
-  says no address and names the call that does. Then, where the
+  Before any step it judges the address the head's commits bear, as
+  THE ADDRESS says below. Then, where the
   head's `red-first.sh` has the word, `red-first.sh --pins`: a no ends
   the run, nothing built, in a line that opens `AHEAD IS RED`, with
   red-first's words above it. Then, beside one another and each at
   the head:
   `red-first.sh`, the library's tests, and the rest of the tests with
-  the doc tests after them. The lints, clippy, the type-check for a
-  Mac and every build in nix are checks of the flake at the
-  checkout's top, and the run asks for none of them. Its log holds
+  the doc tests after them. Its log holds
   a line of the head, its merge base with main and `tip none`, and
   under it `program` and the id git gives the text that ran, a
   file's or what a shell was handed, so whatever takes the run as a
@@ -493,8 +487,9 @@ Programs run beside the repository rather than built into the command:
   shell that asked, so the line is there to read. Known wrong: cargo
   says that line once a package and not once a test program, so a
   build that made some of a half's programs and held others fresh
-  passes; and a second run of one head over a target it built in
-  before builds nothing and is red, its line saying how to ask again.
+  passes; and a head that moves no file of the crate over the last
+  one built in that tree and target, a second run of one head among
+  them, builds nothing and is red, its line saying how to ask again.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
@@ -502,8 +497,17 @@ Programs run beside the repository rather than built into the command:
 
   THE ADDRESS. Before any step, the head's commits bear one address,
   author's and committer's alike, and that one is the address most
-  of main's last commits bear, or the run ends in a line that opens
+  of main's last 200 commits that are not merges bear: a head that
+  doesn't, one with a commit that bears none, or a main the run
+  can't tell an address by, ends the run in a line that opens
   `ADDRESS IS RED`, says no address and names the call that does.
+  The rule is `writers-gate-address.sh`, read from origin's main as
+  the run itself is, so no head is judged by its own copy of it,
+  and the log names it under the program's line, as `rule` and the
+  id git gives its text. A
+  main that holds none, or one whose copy is no whole script or ends
+  before its last line, judges no head, and the run ends in that
+  line too.
 
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
@@ -518,13 +522,17 @@ Programs run beside the repository rather than built into the command:
   test main gained since it was cut. And the tests under tests/ run
   while the library's test program still builds beside them, so a
   test holding a bar of time may fail here and nowhere else.
+- `writers-gate-address.sh`: the writers' gate's rule of the address
+  a head's commits bear, which the gate reads from origin's main and
+  runs within itself: it is no program of its own
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs
 - `writers-gate-stand-ins.sh`: those stand-ins, sourced by each suite
   of the writers' gate's cases once the kit has named its folder,
   with what empties a case's orders, a repository whose main holds
-  the twenty commits the run tells main's address by, and what
+  the rule of an address and the twenty commits the run tells
+  main's address by, and what
   judges a run's end by its rc, its rc file and its steps
 - `writers-gate-address-test.sh`: its cases of the address a head's
   commits bear, each refusal read whole, in repositories and with a

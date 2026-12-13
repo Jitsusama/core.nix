@@ -94,11 +94,18 @@ bare=$(by "" "" "a head under no address either way")
 cut unwritten
 by "${ours}" "${ours}" "a head's first commit under main's address" > /dev/null
 unwritten=$(by "${ours}" "" "and its second committed under none")
+# A head under another address that brings a rule of its own: the
+# last line of main's alone, which judges nothing and says it judged.
+cut lenient
+tail -n 1 "${rule_beside}" > scripts/writers-gate-address.sh
+git add scripts
+lenient=$(by "${theirs}" "${theirs}" "a head under another address with a rule of its own")
 git checkout -q main
 # A main of nineteen commits that are not merges and one that is.
 git init -q -b main "${work}/few-origin"
 into "${work}/few-origin"
 gate_laid
+rule_laid
 run_of 18 "${ours}" "a short main"
 git checkout -q -b side
 by "${ours}" "${ours}" "a commit beside a short main" > /dev/null
@@ -112,6 +119,7 @@ git checkout -q main
 git init -q -b main "${work}/split-origin"
 into "${work}/split-origin"
 gate_laid
+rule_laid
 run_of 10 "${ours}" "a main of two addresses, the one"
 run_of 10 "${theirs}" "a main of two addresses, the other"
 cut split
@@ -214,6 +222,12 @@ passed "the head's 2 commits bear the one address main does" \
   echo "FAIL no address is said before a head's address is judged: ${log}" >&2
   failed=1
 }
+# The log names the rule that judged, by the id git gives main's copy.
+rule_id=$(git hash-object "${rule_beside}")
+[[ ${log} == *$'\n'"rule ${rule_id}"$'\n'*"the head's 2 commits"* ]] || {
+  echo "FAIL the log names the rule that judged a head, above what it judged: ${log}" >&2
+  failed=1
+}
 ran "${work}/origin" "${single}"
 passed "the head's one commit bears the one address main does" \
   "a head of one commit under main's address is run, and said as one"
@@ -257,6 +271,11 @@ ran "${work}/origin" "${cased}"
 another "${main}" "${cased}"
 refused "${want}" \
   "a head under main's address written with a capital is refused"
+# A head is held to main's rule and never to the one it brings.
+ran "${work}/origin" "${lenient}"
+another "${main}" "${lenient}"
+refused "${want}" \
+  "a head under another address that brings a rule judging nothing is refused by main's"
 
 # Main's address is the one most of its last commits bear, not the
 # one its newest do.
@@ -282,6 +301,65 @@ refused "this run can't tell which address main bears: of the last 20 commits un
  committer's fields. Nothing is passed on a guess and nothing was run: ${count} counts them,\
  ${keeper}" \
   "a main half under one address and half under another tells none, and the head is refused"
+
+# A main that holds no rule of a head's address judges no head: git's
+# words stand above the refusal, which names the call that says them.
+git init -q -b main "${work}/ruleless-origin"
+into "${work}/ruleless-origin"
+gate_laid
+run_of 20 "${ours}" "a main that holds no rule of an address"
+cut ruleless
+ruleless=$(by "${ours}" "${ours}" "a head on a main that holds no rule of an address")
+rule="git show 'refs/remotes/origin/main:${crate_under:+${crate_under}/}"
+rule="\`${rule}scripts/writers-gate-address.sh'\`"
+ran "${work}/ruleless-origin" "${ruleless}"
+refused "git could not read the rule of a head's address under origin's main, so nothing reads\
+ what address the commits of ${ruleless:0:12} bear and nothing was run; what git said stands\
+ above this line. ${rule} in this checkout says it again: where main holds no such file,\
+ whoever keeps main's merge rules says how it is mended; else mend what git names, then run\
+ this again." \
+  "a main that holds no rule of a head's address is refused as unread"
+[[ ${log%%ADDRESS IS RED*} == *"fatal: "*"writers-gate-address.sh"* ]] || {
+  echo "FAIL what git said of the rule it couldn't read stands above the refusal: ${log}" >&2
+  failed=1
+}
+# Nor does a main whose rule isn't whole. `unwhole WHY SED...` makes
+# a main whose rule is what that sed leaves of the one beside these
+# cases, and asks that a head under main's address, left in `on_it`,
+# is refused on it.
+on_it=
+unwhole() {
+  local why=$1
+  shift
+  rm -rf "${work}/unwhole-origin"
+  seasoned_at "${work}/unwhole-origin"
+  gate_laid
+  sed "$@" "${rule_beside}" > scripts/writers-gate-address.sh
+  git add scripts
+  by "${ours}" "${ours}" "a main whose rule of an address isn't whole" > /dev/null
+  cut unwhole
+  on_it=$(by "${ours}" "${ours}" "a head on a main whose rule isn't whole")
+  ran "${work}/unwhole-origin" "${on_it}"
+  refused "the rule of a head's address under origin's main is not whole, as bash reads it or\
+ by its last line, so the address the commits of ${on_it:0:12} bear is judged by nothing and\
+ nothing was run; what bash said of it, if anything, stands above this line. ${rule} in this\
+ checkout shows that copy, and whoever keeps main's merge rules says how it is mended." "${why}"
+}
+unwhole "a rule cut short inside its judging, which is no script to bash, judges no head" \
+  -n '1,/^if /p'
+[[ ${log%%ADDRESS IS RED*} == *"syntax error"* ]] || {
+  echo "FAIL what bash said of a rule cut short stands above the refusal: ${log}" >&2
+  failed=1
+}
+# No line of it is run: its first reads the head's commits, and a git
+# that can't read them is not what the head is refused for.
+ran "${work}/unwhole-origin" "${on_it}" unread-head
+[[ ${red} == *"is not whole"* && ${log} != *"no stand-in reads the head's commits"* ]] || {
+  echo "FAIL no line of a rule cut short is run: ${log}" >&2
+  failed=1
+}
+unwhole "a rule that ends before its last line has judged no head" "\$d"
+unwhole "a rule that holds nothing judges no head" -n ''
 
 # A git that can't read the head's commits, or main's, is its own
 # refusal, and what git said stands in the log above it.
