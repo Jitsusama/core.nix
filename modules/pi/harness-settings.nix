@@ -39,8 +39,9 @@ in
       declared and `xdg.configHome` is anywhere else.
 
       The build judges a row's shape alone. The harness also refuses, on
-      the machine, a row whose closing stroke the disk contradicts, and a
-      file that isn't JSON, whether or not it names a row: a slip made
+      the machine, a row that ends in "/" where the disk holds a file, or
+      ends in none where it holds a folder, and a file that isn't JSON,
+      whether or not it names a row: a slip made
       there by hand stops fenced work until the file is mended. Since a
       setting taken out of here stays in the file, going back a generation
       doesn't take a refused row out: declare the row mended, or an empty
@@ -62,11 +63,11 @@ in
     assertions = [
       {
         assertion = hidden.shaped settings;
-        message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine.";
+        message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine. Declare sections.workplace.hidden in that shape, or leave it out.";
       }
       {
         assertion = !namesHidden || config.xdg.configHome == ownConfigHome;
-        message = "jitsusama.pi.harness.settings names places for this machine to hide, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${config.xdg.configHome}, where these settings are written. Nothing would read them, so nothing would be hidden.";
+        message = "jitsusama.pi.harness.settings names places for this machine to hide, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${config.xdg.configHome}, where these settings are written. Nothing would read them, so nothing would be hidden. Leave xdg.configHome at ${ownConfigHome} on this machine, or declare no hidden place.";
       }
     ];
 
