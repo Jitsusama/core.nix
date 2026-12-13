@@ -450,8 +450,8 @@ ShellRoot {
     }
 
     // A program a signal ended tells no exit of its own and may leave
-    // nothing: it read as one that couldn't be started, and the journal
-    // had nothing after its colon (a council, 2026-12-13).
+    // nothing: the journal had nothing after its colon, which the said
+    // script's line holds; this holds only how the row reads it.
     function killed() {
         press({ there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] }, () => {
             Expect.same("a press whose program a signal ended is a fault of the launcher's, "

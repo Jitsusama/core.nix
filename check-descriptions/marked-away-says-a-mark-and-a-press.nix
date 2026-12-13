@@ -7,10 +7,12 @@
   none, what the mark holds among them, and the drawer's sentences are the vocabulary's where
   it has one and the piece's own for each it leaves out, leaves empty or gives as no words;
   a press that says he is back is read from the door's exit, an older door's two only under
-  the door's name opening stderr's last line, its line the last the door said on the stream
-  it answers by, on one line of plain characters and cut, and a fault's all its program left,
-  cut as a whole at two thousand characters with its length said, or that it left nothing,
-  and first that a signal ended it; a press found no door only where it ended as say-back
-  does for that; and the row's note says a press being asked, then what it became, before what the
-  mark holds
+  the door's name opening stderr's last line, its line the last on the stream it answers by
+  that says anything in plain characters, cut, each character no line says as written said as
+  a space to both edges of its range and half a pair among them, and a fault's all its
+  program left, cut as a whole at two thousand characters with its length said, or that it
+  left nothing or nothing a line says, and first that a signal ended it, only the lines the
+  cut reaches made plain; what the journal says of a press never ends at its colon; a press
+  found no door only where it ended as say-back does for that; and the row's note says a
+  press being asked, then what it became, before what the mark holds
 ''

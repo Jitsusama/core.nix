@@ -227,7 +227,8 @@ Piece {
     // written in the journal, which is all that tells afterwards why a
     // mark still stood: the row forgets a press as the mark comes off,
     // and keeps none that ends once its mark is gone. A fault is written
-    // as one, with all its program left, since the drawer says none of it.
+    // as one, with all its program left, since the drawer says none of it,
+    // and a door that said no line is written so (AwayMark.js's written).
     // A press that found no door to ask is no press to offer again: the
     // door was there when last looked for and has gone since, and the
     // row went on offering a press that did nothing (a council,
@@ -238,11 +239,11 @@ Piece {
         const became = AwayMark.pressed(code, out, err, signalled);
         if (became.doorless === true)
             there = false;
-        const ended = became.kind === "fault" ? `${code} by a fault` : code;
-        if (became.kind === "back")
-            console.info(`launcher: said back at the desk: ${became.line}`);
+        const says = AwayMark.written(code, became);
+        if (says.warns)
+            console.warn(says.text);
         else
-            console.warn(`launcher: the press to say he's back ended ${ended}: ${became.line}`);
+            console.info(says.text);
         never = never || became.kind === "never";
         asking = false;
         press = active && Sessions.markedSince === askedOver ? became : null;
