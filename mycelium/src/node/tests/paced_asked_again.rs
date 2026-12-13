@@ -511,7 +511,7 @@ const UNSHARED: &str = "tern hasn't said it holds the done file";
 fn told_until_why() -> String {
     format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its share step, \
-         and this machine's node carries it no further: {UNSHARED}. Nothing was started on \
+         and skiff's node carries it no further: {UNSHARED}. Nothing was started on \
          tern, and HARBOR doesn't run again here, on skiff: "
     )
 }
