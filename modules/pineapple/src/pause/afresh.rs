@@ -21,7 +21,7 @@
 //! once it is listed, so the resume lets none of those go. The
 //! journal is told so at the look that keeps it.
 
-use std::io;
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -73,26 +73,26 @@ pub(super) fn kept(
         fresh["starts_asked"] = Value::Null;
         let anothers = paused.iter().find(|(kept, _)| *kept == path);
         let written = match anothers {
-            Some((_, other)) => Err(io::Error::other(format!(
-                "what the stop {} paused is kept there",
-                one_line(other["id"].as_str().unwrap_or_default(), " ")
-            ))),
-            // A name no look lists, as a stop that gives no id has.
-            None if path.extension().is_none() => Err(io::Error::other(format!(
-                "the stop's record, stops/{}.json in pineapple's state folder, gives no \
-                 id for it to be kept under by a name a look reads, which lasts until \
-                 that record gives one or the stop is resumed",
-                one_line(&Left::of(stop).stem, "-")
-            ))),
-            None => super::write_paused(state, &stop.id, &fresh),
+            Some((_, other)) => {
+                let other = one_line(other["id"].as_str().unwrap_or_default(), " ");
+                let why = format!("what the stop {other} paused is kept there");
+                Err(unkept(&stop.id, &path, &why))
+            }
+            // A name no look lists, as a stop that gives an empty id
+            // has: nothing is written under it.
+            None if path.extension().is_none() => Err(unnamed(&Left::of(stop).stem)),
+            None => {
+                let written = super::write_paused(state, &stop.id, &fresh);
+                written.map_err(|why| unkept(&stop.id, &path, &why))
+            }
         };
         match written {
             Ok(()) => {
                 tended.afresh.push(told(&stop.id, &path));
                 paused.push((path, fresh));
             }
-            Err(why) => {
-                tended.unheld.push(unkept(&stop.id, &path, &why));
+            Err(unheld) => {
+                tended.unheld.push(unheld);
                 left.push(Left::of(stop));
             }
         }
@@ -134,7 +134,9 @@ impl Left {
 
 /// Each stop a look left with nothing kept of what it pauses, minded
 /// from look to look by whoever tends until a look reads its record
-/// and leaves it so no longer.
+/// and leaves it so no longer. It is minded in memory alone: a daemon
+/// started again while such a stop's record goes unread minds none,
+/// and says nothing of that stop until a look reads its record.
 #[derive(Default)]
 pub(super) struct Unkept(Vec<Left>);
 
@@ -145,17 +147,29 @@ impl Unkept {
     /// ([`standing::unread_unkept`]): the look didn't see whether it
     /// stands with nothing kept still, and so says no end of what
     /// couldn't be kept, which waits on that record as every other
-    /// thing told does. One the look read, standing or resumed, or
-    /// found gone is minded no longer, nor is one this look read
-    /// something kept of what it paused for, which it told unread
-    /// as any stop's is; each of `left`, those this look left with
-    /// nothing kept, is minded from now, a look that tried none of
-    /// them minding each as one that failed does.
-    pub(super) fn mind(&mut self, left: Vec<Left>, unread: &Unread, tended: &mut Tended) {
+    /// thing told does. Where `unpaused` says the look didn't read
+    /// whole what stops paused here, the line says a record left
+    /// unread may be this stop's own. One the look read, standing or
+    /// resumed, or found gone is minded no longer, nor is one this
+    /// look read something kept of what it paused for: one it told
+    /// unread as any stop's is, or held by, as where another file's
+    /// record gives the same id. Each of `left`, those this look left
+    /// with nothing kept, is minded from now, a look that tried none
+    /// of them minding each as one that failed does.
+    pub(super) fn mind(
+        &mut self,
+        left: Vec<Left>,
+        unread: &Unread,
+        unpaused: &Unpaused,
+        tended: &mut Tended,
+    ) {
+        let whole = *unpaused == Unpaused::default();
         self.0.retain(|one| {
-            let lacking = !tended.unread.contains(&one.id);
+            let kept = |ids: &[String]| ids.contains(&one.id);
+            let lacking = !kept(&tended.unread) && !kept(&tended.stood);
             let missed = unread.of(&one.stem).filter(|_| lacking);
-            let told = missed.map(|missed| standing::unread_unkept(&one.id, &one.stem, missed));
+            let told = |missed| standing::unread_unkept(&one.id, &one.stem, missed, whole);
+            let told = missed.map(told);
             tended.unheld.extend(told);
             missed.is_some()
         });
@@ -196,7 +210,7 @@ fn told(id: &str, path: &Path) -> String {
 
 /// `why` what the stop `id` pauses couldn't be kept afresh at `path`,
 /// as what the look couldn't hold.
-fn unkept(id: &str, path: &Path, why: &io::Error) -> Unheld {
+fn unkept(id: &str, path: &Path, why: &dyn fmt::Display) -> Unheld {
     Unheld {
         what: AFRESH.to_owned(),
         why: format!(
@@ -210,9 +224,31 @@ fn unkept(id: &str, path: &Path, why: &io::Error) -> Unheld {
     }
 }
 
+/// A stop that gives an empty id, its record kept under the file
+/// name `stem`, as what the look couldn't hold: there is no name a
+/// look reads to keep what it pauses under, so nothing is written,
+/// which lasts until the record is mended or the stop resumed. The
+/// mend named is the id the file is named for, or none, which is
+/// read as that: the carrier, and a look that can't read the stop's
+/// record, pair a stop's two records by the file's name.
+fn unnamed(stem: &str) -> Unheld {
+    Unheld {
+        what: AFRESH.to_owned(),
+        why: format!(
+            "couldn't keep afresh what a stop said here pauses, nothing being kept of \
+             it: its record, {} in pineapple's state folder, gives an empty id, so \
+             there is no name a look reads to keep that under; until the record gives \
+             the id its file is named for, or none, or the stop is resumed, no look \
+             pauses agents' work or timers here for the stop or asks their starts \
+             refused, and its resume undoes nothing here",
+            closed(&format!("stops/{stem}.json"))
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, io};
 
     use serde_json::json;
 
@@ -387,9 +423,13 @@ mod tests {
         let named = |one: &Left| (one.id.clone(), one.stem.clone());
         let failed: Vec<(String, String)> = failed.iter().map(named).collect();
         let whys: Vec<&str> = tended.unheld.iter().map(|one| one.why.as_str()).collect();
-        let unnamed = ": the stop's record, stops/no-id.json in pineapple's state folder, \
-                       gives no id for it to be kept under by a name a look reads, which \
-                       lasts until that record gives one or the stop is resumed; ";
+        let unnamed = "couldn't keep afresh what a stop said here pauses, nothing being \
+                       kept of it: its record, stops/no id.json in pineapple's state \
+                       folder, gives an empty id, so there is no name a look reads to \
+                       keep that under; until the record gives the id its file is named \
+                       for, or none, or the stop is resumed, no look pauses agents' work \
+                       or timers here for the stop or asks their starts refused, and its \
+                       resume undoes nothing here";
         let both_left = [("stop-all-1", "stop-all-1"), ("", "no\nid")]
             .map(|(id, stem)| (id.to_owned(), stem.to_owned()));
         assert!(
@@ -397,12 +437,13 @@ mod tests {
                 && paused.is_empty()
                 && failed == both_left
                 && whys.len() == 2
-                && whys[1].contains(unnamed)
+                && whys[1] == unnamed
                 && !state.join(PAUSED).join(".json").exists(),
             "a pause that can't be written is held by nothing, told and answered as \
              left unkept, by its stop's id and its record's file; so is that of a \
-             stop that gives no id, written under no name that no look would list, \
-             which names the record to mend on one line: {tended:?} {failed:?}"
+             stop that gives an empty id, written under no name that no look would \
+             list, which names the record to mend on one line, the mend, and no try \
+             it doesn't make: {tended:?} {failed:?}"
         );
         fs::remove_dir(&way).expect("the record's way is cleared");
         let mut again = Tended::default();

@@ -84,7 +84,8 @@ fn a_stop_whose_record_went_unread_isnt_taken_for_standing_in_what_is_told_of_it
 fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() {
     use crate::resume::Missed;
     let why = std::io::Error::other("no");
-    let unkept = |missed| crate::pause::standing::unread_unkept("stop\nall-1", "un\nnamed", missed);
+    let told = crate::pause::standing::unread_unkept;
+    let unkept = |missed| told("stop\nall-1", "un\nnamed", missed, true);
     let stands = "; whether it stands is not known, and the look that last read it read \
                   nothing kept of what it pauses here, so no look holds anything for it, \
                   or keeps that afresh, until a look ";
@@ -95,19 +96,34 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
         ),
         (
             format!(
-                "couldn't read the record of the stop stop all-1, stops/un-named.json in \
+                "couldn't read the record of the stop stop all-1, stops/un named.json in \
                  pineapple's state folder: no{stands}reads it, or finds it taken away, \
                  as one that will never read has to be"
             ),
             format!(
                 "couldn't list the folder the record of the stop stop all-1 is kept in, \
-                 as stops/un-named.json in pineapple's state folder: no{stands}lists the \
+                 as stops/un named.json in pineapple's state folder: no{stands}lists the \
                  folder, which taking the record away meanwhile doesn't bring about"
             )
         ),
         "a record unread and a folder unlisted each say, on one line and by the \
          record's own file, what ends the wait, and promise nothing left as it is \
          or undone for a stop with nothing kept"
+    );
+    let beside = told("", "un\u{ad}named", Missed::Record(&why), false).why;
+    assert_eq!(
+        beside,
+        format!(
+            "couldn't read the record of a stop with no id to go by, stops/un named.json \
+             in pineapple's state folder: no{stands}reads it, or finds it taken away, \
+             as one that will never read has to be; what stops paused here wasn't read \
+             whole at this look either, and a record left unread may be this stop's \
+             own, so nothing is kept afresh for it until those read too"
+        ),
+        "a look that didn't read whole what stops paused here says a record left \
+         unread may be the stop's own; a stop that gives an empty id is said to have \
+         none, and a file name with a character never drawn is said apart from the \
+         name without it"
     );
 }
 

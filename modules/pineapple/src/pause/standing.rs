@@ -668,10 +668,12 @@ pub(super) fn unlooked(what: &str, fails: impl Fn(&str) -> bool) -> bool {
 }
 
 /// Whether the end of `what` waits for a look whose read of the stops
-/// left none unread: so of a stop's own record unread, whose stop a
-/// look that only didn't come to it says nothing of.
+/// left none told unread still: so of a stop's own record unread,
+/// whose stop a look that only didn't come to it says nothing of, and
+/// of what couldn't be kept afresh, since one told unread whose pause
+/// is then taken away may stand with nothing kept, no line saying so.
 pub(super) fn ends_with_the_stops_read(what: &str) -> bool {
-    what == UNREAD
+    what == UNREAD || what == AFRESH
 }
 
 /// What is said once a look that looked at `what` that couldn't be

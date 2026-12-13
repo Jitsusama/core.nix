@@ -215,13 +215,17 @@ impl Tending {
     /// running, once none of the last look's stops still
     /// stands, so the same failure after any of those, a new stop's
     /// among them, is told at once, but for a stop's own record
-    /// unread and what a stop paused unread, each of which
-    /// [`outlasts_its_stop`]. The first has its end said at the
+    /// unread, what a stop paused unread and what couldn't be kept
+    /// afresh, each of which [`outlasts_its_stop`]. The first has
+    /// its end said at the
     /// first look whose read of the stops leaves none unread, whether
     /// that finds the stop standing or resumed, and never at one that
     /// only didn't come to it, its pause unread in turn or taken
     /// away; the second at the first look that lists the pauses whole
-    /// and reads each, whatever of the stops went unread; and the
+    /// and reads each, whatever of the stops went unread; the third
+    /// at the first look that tells neither of those, leaves no
+    /// record told unread still unread and fails to keep none
+    /// afresh; and the
     /// lines of the last hour of each still count after;
     /// while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so

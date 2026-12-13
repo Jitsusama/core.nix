@@ -1,7 +1,7 @@
 //! What a look tells of a stop whose own record it couldn't read, and
 //! of what a stop paused that it couldn't.
 
-use super::super::words::closed;
+use super::super::words::{SAID_MOST, closed, cut};
 use super::super::{Unheld, Unpaused, couldnt, file_of, one_line};
 use super::{UNPAUSED, UNREAD};
 use crate::resume::Missed;
@@ -44,17 +44,25 @@ const LISTED: &str = "a look lists the folder, which taking the record away mean
 
 /// What a look couldn't do of the record of the stop `id`, kept
 /// under the file name `stem`, and why: read it, or list the folder
-/// it is kept in, as `missed` has it.
+/// it is kept in, as `missed` has it. The file is said plain and
+/// closed, as any path another may have left among the stops is, cut
+/// where an id's own name runs long, and a stop that gives an empty
+/// id is said to have none to go by.
 fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
-    let (id, kept) = (one_line(id, " "), one_line(stem, "-"));
-    let kept = format!("stops/{kept}.json in pineapple's state folder");
+    let stop = if id.is_empty() {
+        "a stop with no id to go by".to_owned()
+    } else {
+        format!("the stop {}", one_line(id, " "))
+    };
+    let kept = cut(closed(&format!("stops/{stem}.json")), SAID_MOST);
+    let kept = format!("{kept} in pineapple's state folder");
     match missed {
         Missed::Record(why) => couldnt(
-            &format!("read the record of the stop {id}, {kept}"),
+            &format!("read the record of {stop}, {kept}"),
             &why.to_string(),
         ),
         Missed::Folder(why) => couldnt(
-            &format!("list the folder the record of the stop {id} is kept in, as {kept}"),
+            &format!("list the folder the record of {stop} is kept in, as {kept}"),
             &why.to_string(),
         ),
     }
@@ -66,8 +74,16 @@ fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
 /// what that look couldn't hold. It is worded apart from [`unread`]:
 /// with nothing kept there is nothing a look leaves as it is for
 /// this stop or a typed resume undoes for it, and no other stop's
-/// undo waits on it.
-pub(in super::super) fn unread_unkept(id: &str, stem: &str, missed: Missed<'_>) -> Unheld {
+/// undo waits on it. A look that didn't read `whole` what stops
+/// paused here read nothing kept for this stop among what it did
+/// read, so it says that too: a record left unread may be the stop's
+/// own, and nothing is kept afresh while any is.
+pub(in super::super) fn unread_unkept(
+    id: &str,
+    stem: &str,
+    missed: Missed<'_>,
+    whole: bool,
+) -> Unheld {
     let until = match missed {
         Missed::Record(_) => {
             "a look reads it, or finds it taken away, as one that will never read has to be"
@@ -79,11 +95,18 @@ pub(in super::super) fn unread_unkept(id: &str, stem: &str, missed: Missed<'_>) 
         why: format!(
             "{}; whether it stands is not known, and the look that last read it read \
              nothing kept of what it pauses here, so no look holds anything for it, or \
-             keeps that afresh, until {until}",
-            missing(id, stem, missed)
+             keeps that afresh, until {until}{}",
+            missing(id, stem, missed),
+            if whole { "" } else { BESIDE }
         ),
     }
 }
+
+/// What a look that didn't read whole what stops paused here adds of
+/// a stop it tells as unread with nothing kept.
+const BESIDE: &str = "; what stops paused here wasn't read whole at this look either, and a \
+    record left unread may be this stop's own, so nothing is kept afresh for it until \
+    those read too";
 
 /// What a look couldn't read of what stops paused here, `unread`, as
 /// what that look couldn't hold: the first is named, plain and closed
