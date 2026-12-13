@@ -53,17 +53,23 @@ impl<W: Write + AsFd> Aside<W> {
     }
 
     /// Says `line`, and before it how many went unsaid, where that
-    /// can be written at once; counts it unsaid where it can't. It
-    /// waits on nothing.
+    /// can be written at once; counts it unsaid where it can't:
+    /// where `to` takes no more, where the write fails, as to a
+    /// pipe nobody reads any longer, and where the line is longer
+    /// than is written in one piece. It waits on nothing.
     pub fn say(&mut self, line: &str) {
         let mut whole = String::new();
         if self.unsaid > 0 {
-            let plural = if self.unsaid == 1 { "" } else { "s" };
+            let (lines, them) = if self.unsaid == 1 {
+                ("line", "it")
+            } else {
+                ("lines", "them")
+            };
             whole.push_str(&told::line(
                 4,
                 &format!(
-                    "{} line{plural} the journal didn't take went unsaid: standard error \
-                     took no more",
+                    "{} {lines} the journal didn't take went unsaid: standard error didn't \
+                     take {them} either",
                     self.unsaid
                 ),
             ));
