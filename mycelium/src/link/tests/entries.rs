@@ -480,6 +480,35 @@ async fn eight_follows_that_stand_refuse_no_read() {
 }
 
 #[tokio::test]
+async fn reads_that_stand_cost_no_follow_its_turn() {
+    // Proves the follows' count is of follows alone: with both
+    // reads' turns taken, eight follows are put to the node, and the
+    // one refused is the ninth follow, in the follows' own words.
+    let mut skiff = skiff_reading(Carrier::Maker, vec![ENTERING.to_owned()], true).await;
+    skiff.asked(1).await;
+    skiff.asked(2).await;
+    for ask in 3..=11 {
+        skiff.asked_to_follow(ask).await;
+    }
+    assert_eq!(
+        skiff.entered().await,
+        (
+            11,
+            json!({"Failed":
+                "skiff answers 8 asks to follow a session's entries over one link at once, \
+                 the most: ask without following, and follow again once one has ended"
+            })
+        ),
+        "the first of them refused is the ninth follow, in the words of the follows' count"
+    );
+    assert_eq!(
+        skiff.node_asked_next(10).await,
+        (8, 2),
+        "how many follows and how many reads its node was put"
+    );
+}
+
+#[tokio::test]
 async fn a_follow_ends_at_its_node_as_its_link_ends() {
     // Proves a follow that stands holds its reader no longer than
     // its link does: as the other end goes, this end hangs up on
