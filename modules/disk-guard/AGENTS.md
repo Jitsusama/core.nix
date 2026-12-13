@@ -231,7 +231,10 @@ or launchd, and [`home.nix`][2] the account's.
   the log how many builds, with their bytes, and how many links it
   left only for a session, each time the count or the band on a disk
   changes, and the first pass to leave none says that once
-  (`src/pass/sessions.rs`). Those lines and the journal set the day:
+  (`src/pass/sessions.rs`). Each pass's row in the journal carries
+  the three as `left_for_sessions`, or none where the pass has
+  nothing to say of them, so passes between two lines compare by
+  their rows. Those lines and the journal set the day:
   a build that goes and is made again inside it wants it longer, and
   builds left only for sessions from one line to the next, with the
   band as full, want it shorter, towards six hours. What belongs to

@@ -571,7 +571,8 @@ impl Guard {
     /// Says how the pass on `device` that `spent` its seconds so went, as
     /// `say_pass` does, and what it left among `candidates` only for a
     /// session that lives, where a pass `aimed` so has that to say
-    /// (`pass::left_for_sessions`) and it isn't as last said.
+    /// (`pass::left_for_sessions`) and it isn't as last said. Answers
+    /// what the pass is failing at and what it left so, for its row.
     fn say_pass_and_kept(
         &mut self,
         tick: &Tick,
@@ -579,16 +580,20 @@ impl Guard {
         (report, candidates): (&crate::pass::Report, &[crate::plan::Candidate]),
         scan: &Scan,
         spent: &crate::pass::Spent,
-    ) -> Option<crate::pass::Failing> {
+    ) -> (
+        Option<crate::pass::Failing>,
+        Option<crate::pass::SessionKept>,
+    ) {
         let when = crate::clock::stamp(tick.wall);
         let failing = say_pass(report, scan, spent, &when);
-        if let Some(kept) = crate::pass::left_for_sessions(candidates, report, aimed) {
+        let left = crate::pass::left_for_sessions(candidates, report, aimed);
+        if let Some(kept) = &left {
             let said = &mut self.said.sessions;
-            if let Some(line) = said.changed(device, &kept, report.band, &when) {
+            if let Some(line) = said.changed(device, kept, report.band, &when) {
                 say!("{line}");
             }
         }
-        failing
+        (failing, left)
     }
 
     /// Runs a pass over what lies on the watched filesystem `device` and
@@ -680,7 +685,8 @@ impl Guard {
             rested: pacer.borrow().rested(),
         };
         let told = (&report, candidates.as_slice());
-        let failing = self.say_pass_and_kept(tick, (device, (goal, whole)), told, scan, &spent);
+        let (failing, left_for_sessions) =
+            self.say_pass_and_kept(tick, (device, (goal, whole)), told, scan, &spent);
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.
@@ -701,11 +707,11 @@ impl Guard {
             read: walk.end().read,
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
+            left_for_sessions,
         });
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
-        self.started.remove(&path);
         self.remember(LastPass {
             at: tick.wall,
             path,
@@ -721,10 +727,11 @@ impl Guard {
         answer.unwrap_or(report.end)
     }
 
-    /// Keeps `last` as the last pass, and as the one that failed where it
-    /// did; a later pass on that disk that freed something, or found it
-    /// better than filling, ends what failed.
+    /// Keeps `last` as the last pass, at work no longer, and as the one
+    /// that failed where it did; a later pass on that disk that freed
+    /// something, or found it better than filling, ends what failed.
     fn remember(&mut self, last: LastPass) {
+        self.started.remove(&last.path);
         if last.failing.is_some() {
             self.failed = Some(last.clone());
         } else if self.failed.as_ref().is_some_and(|failed| {

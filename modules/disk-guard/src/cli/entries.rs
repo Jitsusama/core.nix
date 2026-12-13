@@ -74,6 +74,27 @@ fn waited(entry: &Value) -> String {
     )
 }
 
+/// What the pass `entry` left only for a session that lives, where
+/// it left any: a pass with nothing to say of that, one that left
+/// none, and a journal from before passes said so say nothing.
+fn left(entry: &Value) -> String {
+    let left = &entry["left_for_sessions"];
+    let many = |key: &str| left[key].as_u64().unwrap_or(0);
+    let counted = |count: u64, one: &str| match count {
+        1 => format!("1 {one}"),
+        count => format!("{count} {one}s"),
+    };
+    if many("builds") + many("roots") == 0 {
+        return String::new();
+    }
+    format!(
+        ", left {} of {} and {} only for sessions",
+        counted(many("builds"), "build"),
+        size(many("bytes")),
+        counted(many("roots"), "store root"),
+    )
+}
+
 /// What a journal line says after when, whose and in what band: what
 /// was done, to what kind, how big, and what. A pass says its kind as
 /// what set it going, how big as what it freed, and what as how it ended
@@ -101,7 +122,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["why"].as_str().unwrap_or_default().to_owned(),
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
-                "{}{}{}{}",
+                "{}{}{}{}{}",
                 entry["end"].as_str().unwrap_or("?"),
                 // A journal from before passes were timed says nothing.
                 entry["seconds"]
@@ -117,6 +138,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                         ", {} taken and never measured",
                         size(unmeasured)
                     )),
+                left(entry),
             ),
         ],
         // A pass at work has freed nothing it can say yet.

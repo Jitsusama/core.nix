@@ -383,26 +383,19 @@ fn a_word_that_isnt_utf8_and_names_no_path_is_still_refused() {
     );
 }
 
-// On 11 December a healthy laptop's pass took one install in 568 seconds
-// and was stopped as it settled: its row said it freed 0 B and failed in
-// 9 m 28 s, and nothing of what it had taken or where the time went.
-#[test]
-fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
+/// What `disk-guard journal` says, from `word` on, of a row for each
+/// of `more`: a pass that `ended` so, with those fields beside. With
+/// them, all it said.
+fn rows_of_passes(ended: &str, more: &[&str], word: &str) -> (Vec<String>, String) {
     let machine = Machine::new();
     let now = crate::daemon::wall();
-    let ended = r#""band":"healthy","end":"stopped","freed":0,"seconds":568.0,"why":"upkeep""#;
-    let pass = |at: f64, more: &str| format!(r#"{{"event":"pass","at":{at},{ended}{more}}}"#);
-    let rows = [
-        pass(now - 90.0, ""),
-        pass(
-            now - 60.0,
-            r#","rested":0.2,"settled":0.3,"batches":1,"unmeasured":0"#,
-        ),
-        pass(
-            now - 30.0,
-            r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
-        ),
-    ];
+    let rows: Vec<String> = (1_u32..)
+        .zip(more)
+        .map(|(row, more)| {
+            let at = now - 100.0 + f64::from(row);
+            format!(r#"{{"event":"pass","at":{at},{ended}{more}}}"#)
+        })
+        .collect();
     fs::write(
         machine.env.state.join("journal.jsonl"),
         rows.join("\n") + "\n",
@@ -410,10 +403,55 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
     .unwrap();
     let (code, said, _) = machine.run("journal");
     assert_eq!(code, 0, "the journal wasn't read: {said}");
-    let ends: Vec<&str> = said
-        .lines()
-        .filter_map(|row| row.find("stopped in").map(|at| &row[at..]))
-        .collect();
+    let from = |row: &str| row.find(word).map(|at| row[at..].to_owned());
+    (said.lines().filter_map(from).collect(), said)
+}
+
+// A pass that left builds or store roots only for sessions says so in
+// its row; one that left none, one with nothing to say of it and a row
+// from before passes said so read as they did.
+#[test]
+fn a_pass_s_row_says_what_it_left_only_for_sessions_where_it_left_any() {
+    let (ends, said) = rows_of_passes(
+        r#""band":"nearly-full","end":"exhausted","freed":0,"seconds":2.0,"why":"reach""#,
+        &[
+            "",
+            r#","left_for_sessions":null"#,
+            r#","left_for_sessions":{"builds":0,"bytes":0,"roots":0}"#,
+            r#","left_for_sessions":{"builds":3,"bytes":5368709120,"roots":1}"#,
+            r#","left_for_sessions":{"builds":1,"bytes":1048576,"roots":0}"#,
+            r#","left_for_sessions":{"builds":0,"bytes":0,"roots":2}"#,
+        ],
+        "exhausted in",
+    );
+    assert_eq!(
+        ends,
+        [
+            "exhausted in 2 s",
+            "exhausted in 2 s",
+            "exhausted in 2 s",
+            "exhausted in 2 s, left 3 builds of 5.0 GiB and 1 store root only for sessions",
+            "exhausted in 2 s, left 1 build of 1.0 MiB and 0 store roots only for sessions",
+            "exhausted in 2 s, left 0 builds of 0 B and 2 store roots only for sessions",
+        ],
+        "a pass's row said other than what it left only for sessions: {said}"
+    );
+}
+
+// On 11 December a healthy laptop's pass took one install in 568 seconds
+// and was stopped as it settled: its row said it freed 0 B and failed in
+// 9 m 28 s, and nothing of what it had taken or where the time went.
+#[test]
+fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
+    let (ends, said) = rows_of_passes(
+        r#""band":"healthy","end":"stopped","freed":0,"seconds":568.0,"why":"upkeep""#,
+        &[
+            "",
+            r#","rested":0.2,"settled":0.3,"batches":1,"unmeasured":0"#,
+            r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
+        ],
+        "stopped in",
+    );
     assert_eq!(
         ends,
         [

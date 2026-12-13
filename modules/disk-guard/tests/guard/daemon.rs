@@ -983,6 +983,13 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
         pass["rested"].is_f64() && pass["settled"].is_f64() && pass["batches"].is_u64(),
         "a pass didn't say how long it rested and settled, and in how many batches: {pass}"
     );
+    // A producers' pass judges its own offers alone, so it has nothing
+    // to say of what was left for sessions, and says none.
+    assert!(
+        pass.get("left_for_sessions")
+            .is_some_and(serde_json::Value::is_null),
+        "a producers' pass said what it left for sessions, or left the key out: {pass}"
+    );
     if cfg!(target_os = "linux") {
         assert!(
             pass["read"].is_u64() && pass["survey_read"].is_u64(),

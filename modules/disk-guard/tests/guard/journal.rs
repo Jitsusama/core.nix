@@ -1,6 +1,7 @@
 use crate::odd;
 use disk_guard::band::Band;
 use disk_guard::journal::{Journal, Journaled, Line, Passed};
+use disk_guard::pass::SessionKept;
 use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::{Candidate, Class};
 use std::fs;
@@ -30,8 +31,9 @@ fn lines(path: &Path) -> Vec<serde_json::Value> {
 }
 
 /// A reach's pass that took 42.5 seconds, 30 of them resting and 9.5
-/// settling two batches, and ended with 1 MiB taken and unmeasured.
-fn passed() -> Line {
+/// settling two batches, and ended with 1 MiB taken and unmeasured,
+/// having left `left_for_sessions` only for sessions.
+fn passed(left_for_sessions: Option<SessionKept>) -> Line {
     Line::Pass(Passed {
         at: 1_760_000_010.0,
         band: Band::Filling,
@@ -49,7 +51,39 @@ fn passed() -> Line {
         read: Some(1 << 20),
         survey_read: Some(1 << 30),
         whole_read: Some(3 << 30),
+        left_for_sessions,
     })
+}
+
+// The log says what a pass left only for sessions as the count changes,
+// so passes that left three builds and passes that left none read alike
+// there until the next line: each pass's row says it, and a pass with
+// nothing to say of it, a producers' or one that stopped, says none.
+#[test]
+fn a_pass_s_line_says_what_it_left_only_for_sessions_or_that_it_cant_say() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut journal = Journal::new(&path, 1 << 20);
+    let left = SessionKept {
+        builds: 3,
+        bytes: 5 << 30,
+        roots: 1,
+    };
+    for left in [Some(left), Some(SessionKept::default()), None] {
+        journal.write(&passed(left)).unwrap();
+    }
+    let read = lines(&path);
+    let said: Vec<_> = read.iter().map(|line| &line["left_for_sessions"]).collect();
+    assert_eq!(
+        said,
+        [
+            &json!({ "builds": 3, "bytes": 5u64 << 30, "roots": 1 }),
+            &json!({ "builds": 0, "bytes": 0, "roots": 0 }),
+            &json!(null),
+        ],
+        "a pass's line didn't say what it left for sessions, that it left none, or nothing"
+    );
 }
 
 // On 11 December a pass took one install in 568 seconds and was stopped
@@ -59,7 +93,7 @@ fn a_pass_s_line_says_where_its_seconds_went_and_what_it_never_measured() {
     use serde_json::json;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("journal.jsonl");
-    Journal::new(&path, 1 << 20).write(&passed()).unwrap();
+    Journal::new(&path, 1 << 20).write(&passed(None)).unwrap();
     let read = lines(&path);
     let said = |key: &str| read[0][key].clone();
     assert_eq!(
@@ -100,7 +134,7 @@ fn each_line_is_one_json_record() {
             Outcome::Kept("cargo holds it".to_owned()),
         ))
         .unwrap();
-    journal.write(&passed()).unwrap();
+    journal.write(&passed(None)).unwrap();
     journal
         .write(&Line::Walk {
             at: 1_760_000_020.0,
