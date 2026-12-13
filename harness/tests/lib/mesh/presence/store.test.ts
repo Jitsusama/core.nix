@@ -1100,11 +1100,10 @@ describe("presences on a host", () => {
 		expect(presences.of("s-1"), "its own read").toEqual(presence());
 
 		held.go(0);
-		await vi.waitFor(() => {
-			expect(existsSync(join(root, "s-1.json")), "landed once let go").toBe(
-				true,
-			);
-		});
+		await vi.waitFor(() =>
+			expect(existsSync(join(root, "s-1.json")), "landed").toBe(true),
+		);
+		expect(presences.of("s-1"), "read once landed").toEqual(presence());
 	});
 
 	it("say a publish that couldn't land once", async () => {

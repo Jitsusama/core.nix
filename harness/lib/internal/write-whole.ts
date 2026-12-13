@@ -283,6 +283,12 @@ export interface WholeWritesOptions {
 	readonly offThread?: () => boolean;
 	/** The write itself; a test says otherwise. */
 	readonly write?: (file: string, wanted: Wanted) => Promise<void>;
+	/**
+	 * Told each write of a file as it lands, on the thread or off it, with
+	 * what landed: a reader that listed the folder while the write waited
+	 * read the file as it was, and is told here that it is so no more.
+	 */
+	readonly onDisk?: (file: string, wanted: Wanted) => void;
 }
 
 /** The session log's entry for a write off the thread that couldn't land. */
