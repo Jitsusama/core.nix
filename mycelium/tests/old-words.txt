@@ -6,10 +6,11 @@
 # and a line goes at 0. What only falls is the lines' sum, which
 # nix/counts.sh --name-raised holds to main's: a head that moves such a
 # word from one file to another lowers the one line and raises or adds
-# the other, and a head that adds one is refused, except into a file
-# whose line stands above what the file holds: such a line is the
-# names' cell's to lower to its file. The words that stay are in
-# tests/old-words-kept.txt.
+# the other, and a head that adds one passes only where the lines' sum
+# doesn't rise: into a file whose line stands above what the file
+# holds, or beside a lowering of such a line elsewhere by as much. Each
+# such line is the names' cell's to lower to its file, so that none is
+# left to spend. The words that stay are in tests/old-words-kept.txt.
 benches/many.rs 1
 src/balance/shown/tests.rs 1
 src/carry/ease.rs 185
