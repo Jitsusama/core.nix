@@ -62934,10 +62934,7 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", resolved.display()))
-                && why.ends_with(
-                    "ask again naming a folder that account can enter: --folder /tmp names one \
-                     on every machine"
-                ),
+                && why.ends_with(&runs_where::a_starts_mend("skiff", &resolved, "")),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -62991,10 +62988,7 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", closed.display()))
-                && why.ends_with(
-                    "ask again naming a folder that account can enter too: --folder /tmp names \
-                     one on every machine"
-                ),
+                && why.ends_with(&runs_where::a_starts_mend("skiff", &closed, " too")),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -70407,10 +70401,10 @@ esac
             (
                 said(format!(
                     "wren{}{}, since its launcher runs it as account 1001, which can't enter \
-                     /home/kestrel; ask again naming a folder that account can enter: --folder \
-                     /tmp names one on every machine",
+                     /home/kestrel; {}",
                     enters::CANT_BEGIN_IN,
-                    folder.display()
+                    folder.display(),
+                    runs_where::a_starts_mend("wren", Path::new("/home/kestrel"), "")
                 )),
                 None,
                 true,

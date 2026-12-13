@@ -534,18 +534,63 @@ mod tests {
         );
     }
 
+    /// What skiff answers a run, then a start, it won't begin in
+    /// `folder` as the worker's account, which `barred` stops.
+    fn refusals(folder: &Path, barred: &Path) -> [String; 2] {
+        // One refusal answers both, told of neither which it answers.
+        let said = worker().refusal("skiff", folder, barred);
+        [said.clone(), said]
+    }
+
+    // No one folder suits every start, and a call a session's
+    // harness refuses to type mends nothing: a run is told the folder
+    // that works whether it named one or none, and a start what mends
+    // it where no folder it may name does, and whose that is.
     #[test]
     fn a_refusal_names_the_folder_the_account_and_what_stops_it() {
-        let said = worker().refusal(
-            "skiff",
-            Path::new("/home/kestrel/src"),
-            Path::new("/home/kestrel"),
+        let (folder, barred) = (Path::new("/home/kestrel/src"), Path::new("/home/kestrel"));
+        let [run, start] = refusals(folder, barred);
+        let stopped = "skiff can't begin this in /home/kestrel/src, since its launcher runs it \
+                       as account 1001 (worker), which can't enter /home/kestrel";
+        assert_eq!(
+            run,
+            format!(
+                "{stopped}; ask again naming a folder that account can enter: --folder \
+                 /var/empty names one"
+            ),
+            "a run is told the call that works"
         );
         assert_eq!(
-            said,
-            "skiff can't begin this in /home/kestrel/src, since its launcher runs it as account \
-             1001 (worker), which can't enter /home/kestrel; ask again naming a folder that \
-             account can enter: --folder /tmp names one on every machine"
+            start,
+            format!(
+                "{stopped}; ask again naming a folder that account can enter. Where the work \
+                 lies in none, or the start named none and skiff chose this one, what mends it \
+                 is /home/kestrel opened to that account on skiff, which is for whoever keeps \
+                 skiff to bring about: {}",
+                crate::acts::TELLS
+            ),
+            "a start is told what mends it and whose that is"
+        );
+    }
+
+    // The folder a start's refusal says must be opened is the one
+    // that stops the node's account, not the one the start named.
+    #[test]
+    fn a_start_the_node_cant_enter_is_told_which_folder_stops_it_to_have_opened() {
+        let (folder, barred) = (Path::new("/home/worker/src"), Path::new("/home/worker"));
+        let said = held_refusal("skiff", folder, barred);
+        let opens = "skiff can't begin this in /home/worker/src, since its node holds it as \
+                     account ";
+        let ends = format!(
+            ", which can't enter /home/worker; ask again naming a folder that account can \
+             enter too. Where the work lies in none, or the start named none and skiff chose \
+             this one, what mends it is /home/worker opened to that account on skiff, which \
+             is for whoever keeps skiff to bring about: {}",
+            crate::acts::TELLS
+        );
+        assert!(
+            said.starts_with(opens) && said.ends_with(&ends),
+            "it names the folder that stops the account: {said}"
         );
     }
 }
