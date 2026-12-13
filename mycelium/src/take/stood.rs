@@ -386,7 +386,7 @@ fn write(links: &Path, record: &Record) -> io::Result<()> {
 fn keep(given: &Given, record: &Record) {
     if let Err(error) = write(&given.links, record) {
         said!(
-            "mycelium: how the take of {} goes isn't kept in {}, so this room says less of it \
+            "mycelium: how the take of {} goes isn't kept in {}, so this node says less of it \
              when asked: {error}",
             record.path.display(),
             given.links.join(KEPT).display()

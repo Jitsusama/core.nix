@@ -21,7 +21,7 @@ const NAMED: &str = "mycelium.onward-to";
 /// blaming a node from before the word named its build, which never
 /// writes this file.
 const KEPT_TAIL: &str =
-    "so its take is read as asking for no passing, and each room is asked by name";
+    "so its take is read as asking for no passing, and each machine is asked by name";
 
 /// The take of the build of mycelium at `path` whose word to go
 /// onward is `word`, read as it crosses a socket or a link.
@@ -39,7 +39,7 @@ fn to(path: &Path, rooms: &[&str]) -> Take {
 }
 
 /// The take of the build at `path` that says the bare word, as a node
-/// or a client from before a take named its rooms says it.
+/// or a client from before a take named its machines says it.
 fn bare(path: &Path) -> Take {
     worded(path, &json!({"onward": true}))
 }
@@ -216,9 +216,9 @@ async fn a_bare_word_an_older_node_laid_is_proved_and_goes_to_no_room() {
             None,
             vec![no_further(
                 &path,
-                "its take asked for it to go onward and named no rooms, as one said to a \
-                 node from before a take named its rooms, so it goes to none: ask each \
-                 further room to take it by name"
+                "its take asked for it to go onward and named no machines, as one said to a \
+                 node from before a take named its machines, so it goes to none: ask each \
+                 further machine to take it by name"
             )]
         ),
         "its node is told nothing, and its log says why"
@@ -312,9 +312,9 @@ async fn a_bare_word_is_taken_and_laid_nowhere_whoever_said_it() {
             "nothing is laid for the node that starts as the build to pass it on by"
         );
         let line = format!(
-            "mycelium: the take of {} asked for it to go onward and named no rooms, as one \
-             said to a node from before a take named its rooms; it is taken, and goes to \
-             no room from here",
+            "mycelium: the take of {} asked for it to go onward and named no machines, as one \
+             said to a node from before a take named its machines; it is taken, and goes to \
+             no machine from here",
             path.display()
         );
         assert!(
@@ -374,11 +374,11 @@ async fn a_word_kept_that_no_take_is_asked_with_sends_a_build_no_further() {
     let cases = [
         (
             many.as_slice(),
-            "a take names at most 64 rooms to go onward to, and this names 65",
+            "a take names at most 64 machines to go onward to, and this names 65",
         ),
         (
             named,
-            "a take names each room it goes onward to as a machine is named, in at most 64 \
+            "a take names each machine it goes onward to as a machine is named, in at most 64 \
              bytes of letters, digits, dashes, dots and underscores; named otherwise: 1 of \
              the 2 this names",
         ),

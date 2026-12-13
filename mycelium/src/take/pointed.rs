@@ -227,7 +227,7 @@ pub fn read(links: &Path) -> Option<Was> {
 
 /// How the stray of the link an older node lays ends ([`bare`]).
 const OLDER: &str = "so its take is read as asking for no passing; one that did ask was heard \
-     by a node from before the word named its build, and each room is then asked by name";
+     by a node from before the word named its build, and each machine is then asked by name";
 
 /// What the link an older node lays for a take's word says of the
 /// build at `path` on trial in `links`, no file of a take standing

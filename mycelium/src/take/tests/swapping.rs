@@ -29,7 +29,7 @@ async fn a_room_passed_another_build_of_the_revision_it_runs_keeps_its_own() {
     assert_eq!(
         said["why"],
         format!(
-            "{} is revision 2000, the revision of the build this node runs, {}: a room \
+            "{} is revision 2000, the revision of the build this node runs, {}: a machine \
              passed another build of the revision it runs keeps its own",
             same.display(),
             ran.display()

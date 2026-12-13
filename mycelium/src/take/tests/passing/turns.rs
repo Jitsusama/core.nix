@@ -140,7 +140,7 @@ async fn a_room_is_asked_only_once_the_room_before_it_answered() {
     tokio::time::advance(WINDOW).await;
     assert_eq!(next(&mut asked).await, None, "each was asked once");
     passing.await.expect("it ends");
-    let over = "the 5 minutes after its proof are over, and it asked 3 rooms in them";
+    let over = "the 5 minutes after its proof are over, and it asked 3 machines in them";
     assert_eq!(
         said_of_passing().last().map(String::as_str),
         Some(no_further(&take, over).as_str())
@@ -171,7 +171,7 @@ async fn a_room_whose_trial_of_the_build_failed_ends_the_passing_and_is_named() 
         assert_eq!(next(&mut asked).await, None, "wren is never asked");
         passing.await.expect("it ends");
         assert!(proved.elapsed() < WINDOW, "it ends as tern answers");
-        let why = format!("tern's trial of it ended {ended}, so no room after tern is asked");
+        let why = format!("tern's trial of it ended {ended}, so no machine after tern is asked");
         assert_eq!(
             said_of_passing().last().map(String::as_str),
             Some(no_further(&take, &why).as_str()),
@@ -193,7 +193,7 @@ async fn rooms_whose_turn_never_came_are_said_as_the_five_minutes_end() {
     passes_in_turn(take.clone(), moved, || Ok(three_rooms()), asks, answers).await;
     assert_eq!(asked.recv().await.as_deref(), Some("heron"));
     assert_eq!(asked.try_recv().ok(), None, "no other is asked");
-    let over = "the 5 minutes after its proof are over, and it asked 1 of the 3 rooms it \
+    let over = "the 5 minutes after its proof are over, and it asked 1 of the 3 machines it \
                 found in them, and the turn of the others never came, each asked only once \
                 the one before it answered";
     assert_eq!(
@@ -222,7 +222,7 @@ async fn rooms_whose_turn_never_came_are_said_as_the_five_minutes_end() {
     passing.await.expect("it ends");
     assert_eq!(asked.try_recv().ok(), None, "wren's turn never comes");
     drop(answer);
-    let over = "the 5 minutes after its proof are over, and it asked 1 of the 3 rooms it \
+    let over = "the 5 minutes after its proof are over, and it asked 1 of the 3 machines it \
                 found in them, no ask of 1 left this node, and the turn of 1 never came, \
                 each asked only once the one before it answered";
     assert_eq!(
@@ -269,8 +269,8 @@ async fn a_look_that_cant_read_asks_nobody_and_the_next_look_reads_again() {
     tokio::time::advance(WINDOW).await;
     assert_eq!(next(&mut asked).await, None, "the passing is over");
     passing.await.expect("it ends");
-    let over = "the 5 minutes after its proof are over, and it asked 1 room in them; 2 looks \
-                in them asked no room, the last since look 2 couldn't read";
+    let over = "the 5 minutes after its proof are over, and it asked 1 machine in them; 2 looks \
+                in them asked no machine, the last since look 2 couldn't read";
     assert_eq!(
         said_of_passing().last().map(String::as_str),
         Some(no_further(&take, over).as_str())
@@ -283,8 +283,8 @@ async fn a_look_that_cant_read_asks_nobody_and_the_next_look_reads_again() {
     let (_answer, answers) = mpsc::unbounded_channel();
     let whom = || Err(NoRoom::ForNow("the one look couldn't read".to_owned()));
     passes_in_turn(take.clone(), moved, whom, asks, answers).await;
-    let over = "the 5 minutes after its proof are over, and it found no room to ask in them; \
-                1 look in them asked no room, since the one look couldn't read";
+    let over = "the 5 minutes after its proof are over, and it found no machine to ask in them; \
+                1 look in them asked no machine, since the one look couldn't read";
     assert_eq!(
         said_of_passing().last().map(String::as_str),
         Some(no_further(&take, over).as_str())
@@ -322,7 +322,7 @@ fn a_room_seen_to_have_failed_its_trial_of_the_build_ends_any_rooms_passing_of_i
             passes_to_none_for_good(&take, &others),
             Some(format!(
                 "tern's last take was of it and ended {ended}, and a build whose trial \
-                 failed in one room is passed on by no room that knows of it"
+                 failed on one machine is passed on by no machine that knows of it"
             )),
             "a room whose trial of it ended {ended}"
         );
@@ -332,7 +332,7 @@ fn a_room_seen_to_have_failed_its_trial_of_the_build_ends_any_rooms_passing_of_i
             whom(&take, Some(&a_workers()), Ok(None), (&others, &["wren"])),
             Err(format!(
                 "tern's last take was of it and ended {ended}, and a build whose trial \
-                 failed in one room is passed on by no room that knows of it"
+                 failed on one machine is passed on by no machine that knows of it"
             )),
             "a room out of reach whose trial ended {ended}"
         );
@@ -395,11 +395,11 @@ fn a_room_seen_to_have_failed_its_trial_of_the_build_ends_any_rooms_passing_of_i
 #[tokio::test(start_paused = true)]
 async fn a_room_that_left_before_its_turn_is_said_apart_from_one_that_waited() {
     let take = a_build();
-    let one_left = "it asked 1 of the 2 rooms it found in them, and the turn of the other never \
+    let one_left = "it asked 1 of the 2 machines it found in them, and the turn of the other never \
                     came, each asked only once the one before it answered; 1 more it found had \
-                    left its reach, or had the build by another room, before its turn came";
-    let two_left = "it asked 1 room in them; 2 more it found had left its reach, or had the \
-                    build by another room, before their turn came";
+                    left its reach, or had the build by another machine, before its turn came";
+    let two_left = "it asked 1 machine in them; 2 more it found had left its reach, or had the \
+                    build by another machine, before their turn came";
     for (still, over) in [(2, one_left), (1, two_left)] {
         let (machines, moved) = watch::channel(0_u64);
         let (asks, mut asked) = mpsc::unbounded_channel();
@@ -451,7 +451,7 @@ async fn an_answer_that_comes_as_the_five_minutes_end_has_no_room_asked_after_it
     tokio::time::advance(WINDOW).await;
     assert_eq!(next(&mut asked).await, None, "tern is never asked");
     passing.await.expect("it ends");
-    let over = "the 5 minutes after its proof are over, and it asked 1 of the 3 rooms it \
+    let over = "the 5 minutes after its proof are over, and it asked 1 of the 3 machines it \
                 found in them, and the turn of the others never came, each asked only once \
                 the one before it answered";
     assert_eq!(
@@ -490,7 +490,7 @@ async fn a_room_whose_ask_never_left_waits_for_the_machines_to_move() {
     tokio::time::advance(WINDOW).await;
     passing.await.expect("it ends");
     assert_eq!(asked.try_recv().ok(), None, "it is asked no third time");
-    let over = "the 5 minutes after its proof are over, and it asked 2 rooms in them";
+    let over = "the 5 minutes after its proof are over, and it asked 2 machines in them";
     assert_eq!(
         said_of_passing().last().map(String::as_str),
         Some(no_further(&take, over).as_str())
@@ -502,7 +502,7 @@ async fn a_room_whose_ask_never_left_waits_for_the_machines_to_move() {
     passes_in_turn(take.clone(), moved, two_rooms, asks, answers).await;
     assert_eq!(asked.recv().await.as_deref(), Some("heron"));
     assert_eq!(asked.try_recv().ok(), None, "tern's turn never comes");
-    let over = "the 5 minutes after its proof are over, and it asked 1 of the 2 rooms it \
+    let over = "the 5 minutes after its proof are over, and it asked 1 of the 2 machines it \
                 found in them, and the turn of the other never came, each asked only once \
                 the one before it answered";
     assert_eq!(
