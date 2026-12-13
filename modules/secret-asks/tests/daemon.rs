@@ -490,7 +490,11 @@ fn a_daemon_whose_journal_comes_back_tells_it_once_how_many_lines_went_unsaid() 
     // was never said by a daemon whose journal came back for good:
     // what went unsaid left no word anywhere (a council,
     // 2026-12-13).
-    let (mut setting, reads, filled) = with_both_doors_shut("journal-back");
+    // The pipe's reading end is kept, unread, so it stays full. What
+    // it holds at the end is not looked at: full throughout, it took
+    // nothing from any engine, so it says nothing of this one (a
+    // council, 2026-12-13).
+    let (mut setting, _reads, _filled) = with_both_doors_shut("journal-back");
     let mut client = setting.watching();
     let first = setting.ask(ITEM);
     said_yes(&setting, &mut client, &first);
@@ -517,18 +521,12 @@ fn a_daemon_whose_journal_comes_back_tells_it_once_how_many_lines_went_unsaid() 
         "what the journal was told of the lines that went unsaid while it was away: {told:?}"
     );
     // The journal took the count, so it is owed nothing more: the
-    // next line brings no count with it, and standard error was
-    // told nothing all the while.
+    // next line brings no count with it.
     let third = setting.ask(ITEM);
     let later = setting.told_until(&[&format!("MESSAGE={third} released by grant to ")]);
     assert!(
         !later.iter().any(|one| one.contains(" went unsaid ")),
         "the journal was told the count again: {later:?}"
-    );
-    assert_eq!(
-        pipes::drained(&reads),
-        ".".repeat(filled),
-        "what the daemon's standard error holds beside what filled it"
     );
 }
 
