@@ -7,6 +7,7 @@
 //! journal can be read as it says them (journal/mod.rs).
 
 mod journal;
+mod piped;
 mod swapped;
 
 use std::os::unix::net::UnixDatagram;
@@ -171,9 +172,9 @@ struct Stood {
     told: Arc<Mutex<Vec<String>>>,
     /// What happens once while the next yes reads its ask.
     meanwhile: Meanwhile,
-    /// What happens once as the clock is next read, which a yes does
-    /// with the asks not yet held, whatever its ask read as.
-    at_clock: Meanwhile,
+    /// What happens once as the next yes has read its ask, with the
+    /// asks not yet held, whatever its ask read as.
+    once_read: Meanwhile,
 }
 
 impl Stood {
@@ -195,11 +196,11 @@ impl Stood {
         let told = Arc::new(Mutex::new(Vec::new()));
         let says = Arc::clone(&told);
         let meanwhile: Meanwhile = Arc::new(Mutex::new(None));
-        let at_clock: Meanwhile = Arc::new(Mutex::new(None));
+        let once_read: Meanwhile = Arc::new(Mutex::new(None));
         let now = Arc::new(AtomicI64::new(engine::now_ms()));
         let (changed, heard) = mpsc::channel();
         let clock = Arc::clone(&now);
-        let read_at = Arc::clone(&at_clock);
+        let read_then = Arc::clone(&once_read);
         let engine = Arc::new(
             Engine::new(
                 Setting {
@@ -228,10 +229,8 @@ impl Stood {
                     .expect("the lines told are held by a thread that failed")
                     .push(line.to_owned());
             })
-            .with_clock(move || {
-                happens(&read_at);
-                clock.load(Ordering::SeqCst)
-            }),
+            .with_clock(move || clock.load(Ordering::SeqCst))
+            .with_once_read(move || happens(&read_then)),
         );
         let id = put_up(&folder);
         // Now on the clock is after the ask was put up, as it is for a daemon.
@@ -252,7 +251,7 @@ impl Stood {
             unread,
             told,
             meanwhile,
-            at_clock,
+            once_read,
         }
     }
 
@@ -476,7 +475,11 @@ fn a_yes_to_an_ask_no_longer_served_ends_it_and_tells_its_asker_why() {
 fn a_yes_to_an_ask_whose_file_is_no_ask_any_more_ends_it_saying_so() {
     // A file written over since it was drawn is looked at no more, being
     // known, so the yes is what finds it: the ask ends there, rather
-    // than wait out its ten minutes with every yes told it's gone.
+    // than wait out its ten minutes with every yes told it's gone. What
+    // was written there reached no line of his, so its asker is told it
+    // was refused, unseen, as a file that is no ask is when first
+    // looked at: told it failed, it read that he had said yes to it (a
+    // council, 2026-12-13).
     let stood = Stood::with_an_ask("rewritten");
     let yes = stood.yes();
     std::fs::write(stood.file(), "no ask").expect("the ask is written over");
@@ -495,11 +498,38 @@ fn a_yes_to_an_ask_whose_file_is_no_ask_any_more_ends_it_saying_so() {
     let answered = stood.answered();
     let written: Value = serde_json::from_str(&answered).expect("the ask's answer is JSON");
     assert!(
-        written["state"] == "failed"
+        written["state"] == "refused"
             && written["why"]
                 .as_str()
                 .is_some_and(|why| why.starts_with("not an ask: ")),
-        "the answer doesn't say the yes failed over a file that is no ask: {answered}"
+        "the answer doesn't say a file that is no ask was refused, unseen: {answered}"
+    );
+}
+
+#[test]
+fn a_yes_at_a_locked_screen_past_an_asks_ten_minutes_ends_it_all_the_same() {
+    // The clock ends an ask before the lock is asked of: an ask past
+    // its ten minutes has ended whoever presses, and left waiting at a
+    // locked screen its asker heard nothing until a tidy, on a clock
+    // that stands still while the lid is shut. The locked-screen case
+    // says that order, and none held it (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("locked-late");
+    let yes = stood.yes();
+    let late = stood.now.load(Ordering::SeqCst) + WAITS_MS + 1;
+    stood.now.store(late, Ordering::SeqCst);
+    stood.locked.store(true, Ordering::SeqCst);
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["said"].as_str(),
+        Some(stood.words.fill("ended", &[]).as_str()),
+        "a yes at a locked screen past the ask's ten minutes: {answer}"
+    );
+    stood.waits_no_more();
+    let answered = stood.answered();
+    let written: Value = serde_json::from_str(&answered).expect("the ask's answer is JSON");
+    assert_eq!(
+        written["state"], "ended",
+        "the asker isn't told its ask ended, the screen locked: {answered}"
     );
 }
 
@@ -691,5 +721,40 @@ fn a_yes_to_an_ask_whose_file_was_taken_away_answers_nothing() {
         stood.answered(),
         "",
         "an answer was written for an ask its asker took away"
+    );
+}
+
+#[test]
+fn a_yes_naming_no_ask_held_has_nothing_read_or_asked_for_it() {
+    // A yes's key is whatever its sender says. One naming a file of
+    // the folder the engine holds no ask of is refused before that
+    // file is read or its releaser asked, so a key reaches nothing of
+    // an ask never drawn (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("unheld");
+    let unheld = "b".repeat(32);
+    let first = std::fs::read_to_string(stood.file()).expect("the ask reads");
+    let mut ask: Value = serde_json::from_str(&first).expect("the ask is JSON");
+    ask["id"] = json!(unheld);
+    let file = stood.folder.join("asks").join(format!("{unheld}.ask.json"));
+    std::fs::write(file, ask.to_string()).expect("another ask is written");
+    let asked = Arc::new(AtomicBool::new(false));
+    let was = Arc::clone(&asked);
+    *stood
+        .meanwhile
+        .lock()
+        .expect("what happens meanwhile is held by a thread that failed") =
+        Some(Box::new(move || was.store(true, Ordering::SeqCst)));
+    let mut yes = stood.yes();
+    yes["key"] = json!(format!("ask:{unheld}"));
+    let answer = stood.engine.release(&yes);
+
+    assert_eq!(
+        answer["error"]["said"].as_str(),
+        Some(stood.words.fill("gone", &[]).as_str()),
+        "a yes naming an ask the engine doesn't hold: {answer}"
+    );
+    assert!(
+        !asked.load(Ordering::SeqCst),
+        "the releaser was asked of an ask the engine never held"
     );
 }
