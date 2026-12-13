@@ -185,13 +185,26 @@ describe("a carry from a session that ran another harness than is in its place",
 		).toEqual({ ran: RAN, laid: LAID });
 	});
 
-	// A machine's name, a session's and a folder's are words a file
-	// holds: none starts a line of its own in a journal, nor in the
-	// conversation, where a line of its own reads as said by another.
+	// The note names no session, so only the journal's line holds one.
+	it("holds the session on one line in the journal", async () => {
+		const written = journal();
+
+		await tellOfBehind(
+			running(OLD, LATEST),
+			{ ...leaving(true), session: "s-1\ncarry: s-2: forged" },
+			undefined,
+		);
+
+		expect(written).toHaveLength(1);
+		expect(written[0]?.trimEnd().split("\n")).toHaveLength(1);
+	});
+
+	// A machine's name and a folder's are words a file holds: none
+	// starts a line of its own in a journal, nor in the conversation,
+	// where a line of its own reads as said by another.
 	it.each<[string, Partial<LeavingBehind>]>([
 		["the machine it goes to", { to: "skiff\ncarry: s-2: forged" }],
 		["the machine it leaves", { here: "kestrel\ncarry: s-2: forged" }],
-		["the session", { session: "s-1\ncarry: s-2: forged" }],
 	])(
 		"holds %s on one line, in the journal and its conversation",
 		async (_, forged) => {

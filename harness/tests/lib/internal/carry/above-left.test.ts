@@ -263,8 +263,9 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 		expect(said?.split("\n")).toHaveLength(3);
 	});
 
-	// A quest's id and a why are read from a README, which a file holds:
-	// neither starts a line that reads as another quest's.
+	// What gathers them today hands in ids held to an id's shape and
+	// whys of its own writing; whatever a later caller hands in, neither
+	// starts a line that reads as another quest's.
 	it.each([
 		[
 			"a quest's name",

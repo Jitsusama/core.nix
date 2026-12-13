@@ -1,7 +1,7 @@
 /**
  * Laying the READMEs a carry brought, where the folder holding them
  * can't be put in its place: what an earlier carry laid is put back,
- * and the failure is said.
+ * where that move works, and the failure is said.
  */
 
 import {
@@ -20,12 +20,15 @@ import { layAbove } from "../../../../lib/internal/carry/above.ts";
 const refused = vi.hoisted((): { onto?: string } => ({}));
 
 // A move onto a folder just moved aside fails only where the disk or
-// another process is at fault, so the fault is put here.
+// another process is at fault, so the fault is put here: the fresh
+// copies' move alone is refused, and every other reaches the disk, the
+// move that puts the earlier ones back among them.
 vi.mock("node:fs", async (original) => {
 	const fs = await original<typeof import("node:fs")>();
 	const renameSync = ((...args: Parameters<typeof fs.renameSync>) => {
 		const [from, to] = args;
-		if (to === refused.onto && !String(from).endsWith(".old")) {
+		const fresh = typeof from === "string" && !from.endsWith(".old");
+		if (fresh && to === refused.onto) {
 			throw Object.assign(new Error("EIO: as the test asked"), { code: "EIO" });
 		}
 		fs.renameSync(...args);

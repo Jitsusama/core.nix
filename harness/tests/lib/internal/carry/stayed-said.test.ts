@@ -137,9 +137,9 @@ describe("a carry's trees that stayed, said on standard error", () => {
 		]);
 	});
 
-	// The carry went: a journal that takes nothing is no reason to say
-	// it didn't, and the trees after the first are still tried.
-	it("go on where standard error is closed, trying each tree", () => {
+	// The carry went: a write that throws is no reason to say it
+	// didn't, and the trees after the first are still tried.
+	it("go on where a write to standard error throws, trying each tree", () => {
 		let tried = 0;
 		vi.spyOn(process.stderr, "write").mockImplementation(() => {
 			tried += 1;

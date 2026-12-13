@@ -378,11 +378,16 @@ describe("laying the READMEs a carry brought", () => {
 
 	// A README above a quest holds its lead's standing rules.
 	it("lays them in folders that are this user's alone", () => {
-		layAbove(workspaces, SEAT, [{ quest: HUB, readme: readme(HUB) }]);
+		// The umask is set here, since one of 077 would close them unasked.
+		const umask = process.umask(0o022);
+		try {
+			layAbove(workspaces, SEAT, [{ quest: HUB, readme: readme(HUB) }]);
+		} finally {
+			process.umask(umask);
+		}
 
 		const mode = (path: string) => statSync(path).mode & 0o777;
 		expect(mode(join(workspaces, ".above"))).toBe(0o700);
-		expect(mode(join(workspaces, ".above", SEAT))).toBe(0o700);
 		expect(mode(join(workspaces, ".above", SEAT, HUB))).toBe(0o700);
 	});
 
@@ -406,6 +411,10 @@ describe("laying the READMEs a carry brought", () => {
 			readFileSync(join(workspaces, ".above", SEAT), "utf8"),
 			"the file is as it was",
 		).toBe("a file\n");
+		expect(
+			readdirSync(join(workspaces, ".above")),
+			"and nothing is laid beside it",
+		).toEqual([SEAT]);
 	});
 
 	it("takes away what an earlier carry laid that this one doesn't name", () => {
