@@ -587,9 +587,8 @@ areas sharing one would hide one from a reader:
   make an agent's carry of that session wait, said to the minute and
   counted from the earliest of the three; and the person's carries
   are counted for nothing and asked nothing. A session's own carry
-  is held here, and no case starts a node again, comes back from a
-  stopped run's carry, or comes back with its node neither seeing it
-  nor starting it. `came_back_paced/asked.rs` holds the count on an
+  is held here, and no case stops a node or starts one again.
+  `came_back_paced/asked.rs` holds the count on an
   agent's order and on a maker's program's ask, each refused in
   words of its own with its session told nothing, the count laid
   there as the node keeps it and come by through no carry.
@@ -605,10 +604,35 @@ areas sharing one would hide one from a reader:
   `came_back_paced/told.rs` holds the look a command says `told`:
   it is asked no count and judged by all else as one not said so,
   and one not said so waits though the node itself told its session.
-  `came_back_paced/unnoted.rs` holds what a session's own carry is
-  answered after its own holder took it back from a third failed
-  carry and before its node saw it run and noted the return: it is
-  let past the count, and waits once the return is noted.
+  `came_back_paced/ahead.rs` holds that a return is noted before
+  its word is left, and `came_back_paced/unseen.rs` that a session's
+  own carry, asked after its own holder took it back from a third
+  failed carry and before its node saw it run, waits.
+  `came_back_paced/unbrought.rs` holds a failed carry the node
+  didn't bring its session back from: its note stays where the word
+  is left to the session's holder, and is taken back where the
+  node's start was refused or no word was said.
+  `came_back_paced/unsaid.rs` holds that it is taken back where the
+  node took its word back or found it gone beside a done file that
+  stands, `came_back_paced/stuck.rs` that it stays where the word
+  couldn't be taken back,
+  `came_back_paced/aside.rs` that a return made unseen inside the
+  node's wait is counted, its word left or taken back,
+  `came_back_paced/amid.rs` that one made as the node still said
+  its words is, `came_back_paced/closing.rs` that a
+  session still running as its word is left is,
+  `came_back_paced/second.rs` that the second session of one carry
+  is noted before its node turns to it, and
+  `came_back_paced/unopened.rs` that a word the session's harness
+  opens nothing on is counted.
+  `came_back_paced/owed.rs` holds that a start the limits refused,
+  made at a later look, is noted once, and
+  `came_back_paced/stopped.rs` that a node which has counted
+  nothing, looking at a record a stopped one left with no word,
+  notes the return once as it brings the session back.
+  `came_back_paced/older.rs` holds that the count keeps a session's
+  returns by when each carry began, whatever order they are noted
+  in.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for
