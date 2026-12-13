@@ -54,31 +54,52 @@ fn a_reading() -> String {
     reading::line(&ask, Outcome::Released, Some(300))
 }
 
-/// Waits until nothing reads what `to` writes to any longer: until
-/// the last description of a pipe's reading end, or of a stream's far
-/// end, is closed. A case that drops its own is not there yet: a
-/// program another case starts holds a copy of every description in
-/// this process from its fork until its exec, and a line said in
-/// between is taken, so on a machine under load a case counted no
-/// line unsaid where it wanted one (seen 2026-12-13). No time is
-/// waited out: the kernel says when the last is closed.
-fn read_by_nobody(to: &impl AsFd) {
+/// Whether nothing reads what `to` writes to any longer: whether the
+/// last description of a pipe's reading end, or of a Unix stream's
+/// far end, is closed, as the kernel says within `wait_ms`, which at
+/// 0 is as it stands now. Asked of anything else it never says so.
+/// Linux says a pipe with no reader and a stream whose far end is
+/// gone whatever is asked for; a kernel that says only what is asked
+/// for, as Darwin's does, would never answer here.
+fn nobody_reads(to: &impl AsFd, wait_ms: i32) -> bool {
     let mut asked = libc::pollfd {
         fd: to.as_fd().as_raw_fd(),
         events: 0,
         revents: 0,
     };
-    while asked.revents & (libc::POLLERR | libc::POLLHUP) == 0 {
+    loop {
         // SAFETY: `asked` is one entry that lives through the call,
         // given with a count of one, and its descriptor is held open
         // by `to`. The call keeps nothing past its return.
-        let found = unsafe { libc::poll(&raw mut asked, 1, -1) };
+        let found = unsafe { libc::poll(&raw mut asked, 1, wait_ms) };
+        let failed = std::io::Error::last_os_error();
+        if found < 0 && failed.kind() == ErrorKind::Interrupted {
+            continue;
+        }
         assert!(
-            found >= 0 || std::io::Error::last_os_error().kind() == ErrorKind::Interrupted,
-            "the wait for a pipe's last reader to go failed: {}",
-            std::io::Error::last_os_error()
+            found >= 0 && asked.revents & libc::POLLNVAL == 0,
+            "asking whether a pipe's last reader has gone failed: {failed}, the kernel \
+             saying {:#x} of it",
+            asked.revents
         );
+        return asked.revents & (libc::POLLERR | libc::POLLHUP) != 0;
     }
+}
+
+/// Waits until nothing reads what `to` writes to any longer
+/// ([`nobody_reads`]). A case that drops its own reader is not there
+/// yet: a program another case starts holds a copy of every
+/// description in this process from its fork until its exec, and a
+/// line said in between is taken, so on a machine under load a case
+/// counted no line unsaid where it wanted one (seen 2026-12-13). No
+/// time is waited out: the kernel says when the last is closed.
+fn read_by_nobody(to: &impl AsFd) {
+    // A minute's bound only so a reader that never goes fails the
+    // case rather than never ending it: it takes no part in a pass.
+    assert!(
+        nobody_reads(to, 60_000),
+        "what a case writes to still had a reader a minute after the case let go of its own"
+    );
 }
 
 /// What `then` answers, on a thread of its own.
@@ -416,7 +437,9 @@ fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
     // as a program started by another case holds one from its fork to
     // its exec, had a line taken that was wanted counted. Here another
     // thread holds the copy until it is told: a line said under it is
-    // taken, and one said after the wait for it is counted.
+    // taken, and one said after the wait for it is counted. That the
+    // wait waits is not held here, since the thread may let go before
+    // it begins; what it waits for is held by the case below.
     let (from, to) = std::io::pipe().expect("a pipe is made");
     let copy = from.try_clone().expect("the reading end is held twice");
     let ours = to.try_clone().expect("the writing end is held twice");
@@ -439,6 +462,50 @@ fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
         (0, 1),
         "the lines counted unsaid while a copy of the pipe's reader was held elsewhere, and \
          once the wait for it to close was over and one more was said"
+    );
+}
+
+#[test]
+fn a_pipe_and_a_stream_are_read_for_as_long_as_this_case_holds_a_copy_of_the_far_end() {
+    // What the wait asks, asked with no wait while this thread holds
+    // a copy of each far end: no other thread's turn changes the
+    // answer, so an ask that says gone at once, or reads the wrong
+    // word of the kernel's, fails here every time, where the case
+    // above passed it whenever its other thread let go first (a
+    // council, 2026-12-13). Once the copies go the wait is the
+    // bounded one: a program another case starts may still hold
+    // each for a moment. A stream is laid beside the pipe, the
+    // kernel's word for a far end gone being another.
+    let (from, to) = std::io::pipe().expect("a pipe is made");
+    let (near, far) = UnixStream::pair().expect("a pair of sockets is made");
+    let copies = (
+        from.try_clone().expect("the reading end is held twice"),
+        far.try_clone().expect("the far end is held twice"),
+    );
+    let ours = (
+        to.try_clone().expect("the writing end is held twice"),
+        near.try_clone().expect("the near end is held twice"),
+    );
+    let (pipe, stream) = (
+        Aside::new("secret-asks", to),
+        Aside::new("secret-asks", near),
+    );
+    drop((from, far));
+    let unread = (nobody_reads(&ours.0, 0), nobody_reads(&ours.1, 0));
+    pipe.say("while a copy is held");
+    stream.say("while a copy is held");
+    let held = (pipe.unsaid(), stream.unsaid());
+    drop(copies);
+    read_by_nobody(&ours.0);
+    read_by_nobody(&ours.1);
+    pipe.say("a line");
+    stream.say("a line");
+    assert_eq!(
+        (unread, held, (pipe.unsaid(), stream.unsaid())),
+        ((false, false), (0, 0), (1, 1)),
+        "whether a pipe and a stream were said to be read by nobody while a copy of each \
+         far end was held, the lines counted unsaid to each under that copy, and the \
+         lines counted unsaid to each once the copies had gone and one more was said"
     );
 }
 
