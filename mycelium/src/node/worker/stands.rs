@@ -346,7 +346,7 @@ impl Holdings {
             .filter(|(_, connection)| connection.stands)
             .map(|(id, connection)| (*id, connection.pid, connection.wake.clone()))
             .collect();
-        if standing.is_empty() || fs::read_dir(&shared.held).is_err() {
+        if standing.is_empty() || !crate::hold::can_be_read(&shared.held) {
             return;
         }
         let (living, parked) = wakes(&shared.held);
