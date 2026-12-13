@@ -17,6 +17,7 @@ use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
 
 use crate::record::Window;
 use crate::rejoin::{self, Target, Waits, Windows};
+use crate::ssh::By;
 use crate::wire::{Reply, Request, Response};
 
 /// Runs `joining`, a join here of `conversation` through the pi
@@ -25,12 +26,18 @@ use crate::wire::{Reply, Request, Response};
 /// whenever somebody is at it ([`tells`]). A join another
 /// machine's link key asks is told so too: it is a view of the
 /// conversation from that machine, counted by this machine's
-/// node, where the conversation is.
+/// node, where the conversation is. One whose key's words said,
+/// as `by`, that it is an agent's there is told to no node: an
+/// agent's view is nobody's, so it joins and is counted nowhere.
 pub async fn told_while<T>(
     node: &Path,
     (host, conversation): (&str, &str),
+    by: Option<By>,
     joining: impl Future<Output = T>,
 ) -> T {
+    if by == Some(By::Agent) {
+        return joining.await;
+    }
     let telling = tells(node, host, conversation);
     tokio::pin!(joining, telling);
     tokio::select! {

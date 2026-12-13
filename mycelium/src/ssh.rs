@@ -116,7 +116,8 @@ impl Asked {
 /// A node asks `mycelium link --realm REALM` for a link and `mycelium
 /// --realm REALM attach ID` to join a session, or `holds ID attach` as
 /// it is spelt now, or `attach --host KEY --session ID` for a
-/// conversation within a pi host, each word plain,
+/// conversation within a pi host, which may end in `--by person` or
+/// `--by agent` ([`by`]), each word plain,
 /// since those are all that a node dials with, and a person's `mycelium
 /// attach --through` asks `attach --on MACHINE ID`, a session held on
 /// another machine joined through this one; any other words are
@@ -170,19 +171,48 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
             host,
             "--session",
             session,
-        ] if is_mycelium(program) => realm_is(asked)
-            // A host its realm has none of is refused here, and so kept,
-            // as any other ask a key may not make is.
-            .and_then(|()| crate::hosted_attach::host_of(realm, host))
-            .map(|()| Asked::AttachHosted {
-                host: (*host).to_owned(),
-                session: (*session).to_owned(),
-            }),
+            by @ ..,
+        ] if is_mycelium(program) && matches!(by, [] | ["--by", "person" | "agent"]) => {
+            realm_is(asked)
+                // A host its realm has none of is refused here, and so kept,
+                // as any other ask a key may not make is.
+                .and_then(|()| crate::hosted_attach::host_of(realm, host))
+                .map(|()| Asked::AttachHosted {
+                    host: (*host).to_owned(),
+                    session: (*session).to_owned(),
+                })
+        }
         _ => Err(format!(
             "{original:?} isn't a link or an attach, all a link key may ask"
         )),
     }
     .and_then(|ask| listed(ask, &ASKS))
+}
+
+/// Whose a view of a conversation a pi host holds is, as the words its
+/// machine's link key asked in say it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum By {
+    /// The person's, at the machine the key is of.
+    Person,
+    /// An agent's there, whose view is nobody's.
+    Agent,
+}
+
+/// Whose view `original` says it asks, by its last two words: `--by
+/// person` or `--by agent`. None where they say neither, as a client
+/// from before it could say leaves them. It is the word of whatever
+/// holds the far machine's key, read only of words [`asked`] took as
+/// joining a conversation a pi host holds, which end so in no other
+/// way.
+#[must_use]
+pub fn by(original: Option<&str>) -> Option<By> {
+    let words: Vec<&str> = original?.split_ascii_whitespace().collect();
+    match words.as_slice() {
+        [.., "--by", "person"] => Some(By::Person),
+        [.., "--by", "agent"] => Some(By::Agent),
+        _ => None,
+    }
 }
 
 /// Joining the session held as `id`, if it names one in the realm's own
@@ -311,6 +341,51 @@ mod tests {
             .is_err_and(|why| why.contains("is no host of realm work")),
             "but not one in a host its realm has none of"
         );
+    }
+
+    // A view from another machine may be an agent's there, and an
+    // agent's view is nobody's. So the words a link key's client asks
+    // in may say whose the view is, after the session's id.
+    #[test]
+    fn a_hosted_attach_may_say_whose_view_it_is() {
+        for by in ["person", "agent"] {
+            let original = format!(
+                "mycelium --realm work attach --host work-attended --session 0193-ab --by {by}"
+            );
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Ok(Asked::AttachHosted {
+                    host: "work-attended".to_owned(),
+                    session: "0193-ab".to_owned(),
+                }),
+                "joining a conversation a pi host holds, said the {by}'s"
+            );
+        }
+    }
+
+    // Whose a view is said to be is one of two words, said once and
+    // last. Anything else there is refused as any words a key may
+    // not ask are, so no word is read as another's.
+    #[test]
+    fn a_hosted_attach_says_whose_view_it_is_in_those_words_alone() {
+        for more in [
+            "--by",
+            "--by nobody",
+            "--by=person",
+            "--by person --by agent",
+            "--by agent 0193-ab",
+        ] {
+            let original = format!(
+                "mycelium --realm work attach --host work-attended --session 0193-ab {more}"
+            );
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Err(format!(
+                    "{original:?} isn't a link or an attach, all a link key may ask"
+                )),
+                "{more} says whose view it is in no words a key may"
+            );
+        }
     }
 
     #[test]

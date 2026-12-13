@@ -20,10 +20,12 @@ use crate::flow::{Crossing, Refusal};
 use crate::group::{Group, Pattern};
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Intent, Message, Returning, Session, Window};
+use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
+mod joined;
+pub use joined::{Afar, Joined};
 mod none_joined;
 pub use none_joined::NoneJoined;
 mod ran;
@@ -648,21 +650,7 @@ pub enum Request {
     /// node lists a session elsewhere in that window unless a later
     /// join's stands in it, and counts the joins of one hosted here.
     /// Taken only from the person's own login, and said nothing more.
-    Joined {
-        /// The machine the joined session runs on.
-        on: String,
-        /// Its held id there, for a held session.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        held: Option<String>,
-        /// The key of the pi host there, for a hosted conversation.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        host: Option<String>,
-        /// The conversation's id, with `host`.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        conversation: Option<String>,
-        /// The window here the join runs in.
-        window: Window,
-    },
+    Joined(Joined),
     /// A pi host's word that its child `pid`, started `started` clock
     /// ticks after boot as the host read it before handing it any command,
     /// is the pi-spawner it started for `session`, so a command asking
