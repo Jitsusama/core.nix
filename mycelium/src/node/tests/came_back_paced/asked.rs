@@ -203,8 +203,8 @@ async fn an_agents_order_of_a_session_at_its_count_waits_by_its_own_name_and_min
 async fn a_programs_carry_of_a_session_at_its_count_waits_and_tells_the_session_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
     let now = jiff::Timestamp::now();
     let first = ago(now, 50);
     came_back_from(&end, "01b2", &[first, ago(now, 40), ago(now, 30)]);

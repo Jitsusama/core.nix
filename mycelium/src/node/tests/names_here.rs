@@ -128,23 +128,23 @@ async fn a_machines_look_chooses_no_presence_naming_it_whatever_host_it_says() {
         for (state, unwatched, why) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let store = Memory::default();
-            let room = skiff_room(dir.path(), &store);
+            let machine = skiff_room(dir.path(), &store);
             shares_its_quest(dir.path());
             let mut says = claiming(state, QUEST, "fence");
-            says["wake"] = json!(hold::wake(&room.held, "5e551011"));
+            says["wake"] = json!(hold::wake(&machine.held, "5e551011"));
             says["hosted"] = json!({"host": host});
             if unwatched {
                 says["screen"] = long_out_of_focus();
             }
             store.start_elsewhere("s-reed", "skiff", says);
-            room.read_sessions();
+            machine.read_sessions();
             assert_eq!(
-                listed_of(&room, "s-reed"),
+                listed_of(&machine, "s-reed"),
                 ("skiff".to_owned(), None, None, None),
                 "{state} in {host}, it is listed, held by nobody"
             );
             over_its_processor(&dir.path().join("work.sock"));
-            let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
+            let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
             assert_eq!(
                 (&line["choice"], &line["why"]),
                 (&json!("nothing"), &json!(why)),

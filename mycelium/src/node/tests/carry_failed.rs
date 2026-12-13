@@ -2701,18 +2701,18 @@ async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
     for says in [Some(&believed), None] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        let room = skiff_room(dir.path(), &store);
+        let machine = skiff_room(dir.path(), &store);
         let mut running = presence("01b2", "7WRKR1");
         if let Some(steps) = says {
             running["carryFailedSteps"] = steps.clone();
         }
         store.start_here("01b2", running, true);
-        room.read_sessions();
-        let target = listed(&room, "01b2");
+        machine.read_sessions();
+        let target = listed(&machine, "01b2");
         let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
         let extra = json!({"itself": true, "carryFailedSteps": ["start-unsent", "any"]});
         let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
-        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+        let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
         let (_, _, kept) = judged.await.expect("the carry is judged");
         assert_eq!(
             kept.get("carryFailedSteps").filter(|kept| !kept.is_null()),
@@ -2742,15 +2742,15 @@ async fn a_carrys_line_keeps_of_its_harnesss_steps_only_those_this_node_knows() 
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        let room = skiff_room(dir.path(), &store);
+        let machine = skiff_room(dir.path(), &store);
         let mut running = presence("01b2", "7WRKR1");
         running["carryFailedSteps"] = says.clone();
         store.start_here("01b2", running, true);
-        room.read_sessions();
-        let target = listed(&room, "01b2");
+        machine.read_sessions();
+        let target = listed(&machine, "01b2");
         let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
         let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
-        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, json!({}));
+        let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, json!({}));
         let (_, _, kept) = judged.await.expect("the carry is judged");
         assert_eq!(
             kept.get("carryFailedSteps").cloned().unwrap_or(Value::Null),

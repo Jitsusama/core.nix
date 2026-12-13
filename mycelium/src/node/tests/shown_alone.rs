@@ -78,10 +78,10 @@ impl Room {
 
     /// Its machine, saying it links each of `links` itself.
     pub(super) fn links(&self, links: &[&str]) -> link::Frame {
-        let mut room = facts::measure(self.name, &facts::Sources::nowhere());
-        room.state = Readiness::Ready;
-        room.links = links.iter().map(|&one| one.to_owned()).collect();
-        link::Frame::Machine(Box::new(room))
+        let mut machine = facts::measure(self.name, &facts::Sources::nowhere());
+        machine.state = Readiness::Ready;
+        machine.links = links.iter().map(|&one| one.to_owned()).collect();
+        link::Frame::Machine(Box::new(machine))
     }
 
     /// Says each of `frames` to skiff.

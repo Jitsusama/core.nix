@@ -58,13 +58,14 @@ fn untold(dir: &Path) -> bool {
 async fn a_machines_node_carries_its_session_beside_as_a_program_on_its_maker_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
     let before = crate::lines::said().len();
     let told = answered(&end, Ok(asks("tern"))).await;
     // Stopped, so the carry it carries on goes no further: what it
     // then keeps of failing is a later line of the file.
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let Answer::Ok(Response::Carried(carried)) = &told else {
         panic!("its node answers that it carries the seat on: {told:?}");
@@ -143,11 +144,11 @@ async fn a_machines_node_carries_its_session_beside_as_a_program_on_its_maker_as
 async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
     let unbelieved = "this asker isn't believed to hand on that machine's word";
     // No process stands behind this ask, so it is judged an agent's.
-    let nobody = answered(&room, Ok(asks("tern"))).await;
+    let nobody = answered(&machine, Ok(asks("tern"))).await;
     assert!(
         refused(&nobody).contains(unbelieved),
         "an asker that is no link's end is refused: {nobody:?}"
@@ -168,7 +169,8 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     // Asked again while that carry waits on its seat, the seat is
     // told no other: a program that asks twice has one carry.
     let again = answered(&end, Ok(asks("tern"))).await;
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         matches!(told, Answer::Ok(Response::Carried(_))),
@@ -190,8 +192,8 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
 async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
     for to in ["heron", "kestrel", "skiff"] {
         let told = answered(&end, Ok(asks(to))).await;
         let ungiven = format!("the machine that made skiff never said {to:?} was given {QUEST}");
@@ -226,7 +228,8 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
             why.len()
         );
     }
-    hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Strict).expect("said strict");
+    hold::say_fenced(&machine.held, "5e551011", crate::declared::Kind::Strict)
+        .expect("said strict");
     let told = answered(&end, Ok(asks("tern"))).await;
     assert!(
         refused(&told).contains("this node says 5e551011 runs strictly fenced"),
@@ -236,7 +239,7 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
-    room.read_sessions();
+    machine.read_sessions();
     let told = answered(&end, Ok(asks("tern"))).await;
     assert!(
         refused(&told).contains("more than one session of"),
@@ -256,9 +259,9 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
 async fn a_programs_carry_gives_nothing_again_that_a_person_took_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &room);
-    let shares = room.shares.clone().expect("skiff shares quests");
+    let machine = skiff_seated(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let shares = machine.shares.clone().expect("skiff shares quests");
     shares.take_back("tern", QUEST).expect("taken back by hand");
     let told = answered(&end, Ok(asks("tern"))).await;
     let why = format!("{QUEST} was taken back from tern here at ");
