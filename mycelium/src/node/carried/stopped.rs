@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::super::{
-    ASKER_UNKEPT, ASKER_UNREAD, FailedHere, RECORD_OPEN, Shared, UNNAMED_KEPT, Vouched, record_own,
+    ASKER_UNKEPT, ASKER_UNREAD, FailedHere, RECORD_OPEN, Shared, Vouched, record_own,
 };
 use crate::carry::{ease, kept};
 use crate::forage;
@@ -60,8 +60,12 @@ impl<S: Store> Shared<S> {
         let session = carry.said("session");
         let named = forage::is_quest_id(carry.said("quest"))
             && Path::new(session).file_name() == Some(std::ffi::OsStr::new(session));
+        let here = &self.machine;
         let why = if !named {
-            UNNAMED_KEPT.to_owned()
+            format!(
+                "the line {here}'s node keeps of its carry names no quest or no session it can \
+                 look for"
+            )
         } else if carry.said("by") == ease::by(&self.machine) {
             let fence = carry.line.get("fence");
             let fence = fence.and_then(|said| serde_json::from_value(said.clone()).ok());
@@ -88,7 +92,6 @@ impl<S: Store> Shared<S> {
                     return Ok(vouched);
                 }
             };
-            let here = &self.machine;
             format!("{here}'s node was stopped before it brought it back, and {unkept}")
         };
         Err(FailedHere {

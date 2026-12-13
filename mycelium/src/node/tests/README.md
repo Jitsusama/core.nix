@@ -1513,6 +1513,10 @@ areas sharing one would hide one from a reader:
   over, and at once when what the machine declares changes; and a
   reason longer than a line keeps is said by its opening and a count
   of the rest.
+- `no_task.rs`: a look of a node started again that can start no
+  task to bring a session back on, as one inside no runtime. It
+  brings none back and tells whoever ordered the failed carry why,
+  naming its machine.
 - `no_repository.rs`: a sprout asked for no repository, as the node
   it lands on begins it. It names a folder of its own, by its id,
   beside mycelium's state in its sessions' home: the node makes it,
