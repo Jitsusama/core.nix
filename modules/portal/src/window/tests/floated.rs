@@ -19,15 +19,18 @@ fn the_leader_s_f_floats_the_finder_over_the_cell_and_colon_q_takes_it_away() {
         .hear(Told::Woke(led + language::which_key()))
         .expect("it hears");
     let rows = opened.rows();
-    let named: Vec<&str> = rows[4..8].iter().map(|row| row.trim()).collect();
+    let named: Vec<&str> = rows[3..9].iter().map(|row| row.trim()).collect();
     assert_eq!(
         named,
         [
-            "b  back   the cell shown before",
-            "f  find   any cell, by name",
-            "n  next   the next cell that needs you",
-            "w  close  leaves the cell running",
-        ]
+            "b  back     the cell shown before",
+            "f  find     any cell, by name",
+            "n  next     the next cell that needs you",
+            "w  close    leaves the cell running",
+            "?  keys     every key here",
+            "i  insides  notes and keys",
+        ],
+        "what floats after the leader has waited"
     );
     assert_eq!((&rows[0], &rows[13]), (&rested[0], &rested[13]));
     opened.press(KeyCode::Char('f'), KeyModifiers::NONE);

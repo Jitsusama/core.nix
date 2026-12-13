@@ -495,13 +495,21 @@ fn a_window_too_small_for_the_float_says_the_leader_s_verbs_whole_under_its_line
     assert_eq!(narrow.rows()[8], "", "a part of the verbs was said");
     // With room for them all they're said whole on the row under
     // the line, which says what it did.
-    for columns in [60, 50] {
+    for columns in [60, 55] {
         let mut opened = opened_in("echo ready; sleep 30", (columns, 9));
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let led = Instant::now();
         opened.pressed_at(KeyCode::Char(' '), led);
-        let verbs = "b back \u{b7} f find \u{b7} n next \u{b7} w close \u{b7} ? keys";
+        let verbs = [
+            "b back",
+            "f find",
+            "n next",
+            "w close",
+            "? keys",
+            "i insides",
+        ];
+        let verbs = verbs.join(" \u{b7} ");
         let rested = opened.rows()[7].clone();
         assert_ne!(opened.rows()[8], verbs, "they were said at once");
         opened
@@ -509,7 +517,11 @@ fn a_window_too_small_for_the_float_says_the_leader_s_verbs_whole_under_its_line
             .hear(Told::Woke(led + language::which_key()))
             .expect("it hears");
         let rows = opened.rows();
-        assert_eq!((&rows[7], rows[8].as_str()), (&rested, verbs));
+        assert_eq!(
+            (&rows[7], &rows[8]),
+            (&rested, &verbs),
+            "the row under the line"
+        );
         assert_eq!(rows[1..7], [""; 6], "a float was drawn with no room");
         // A verb ends it, and the row says what it did.
         opened.press(KeyCode::Char('b'), KeyModifiers::NONE);

@@ -40,12 +40,12 @@ impl Modes {
         }
     }
 
-    /// The verbs named now, where any are: the leader's, or those
-    /// its `i` takes while that waits.
+    /// The verbs named now, where any are: the leader's with its
+    /// `i` under them, or those its `i` takes while that waits.
     pub fn naming(&self) -> Option<&'static [Verb]> {
         let inside = matches!(self.pair, Some((INSIDE, _)));
         let lead = if inside { Lead::Inside } else { Lead::Leader };
-        self.lists.then(|| verbs::after(lead))
+        self.lists.then(|| verbs::shown(lead))
     }
 
     /// What a key does after the leader, or after the leader's `i`.
@@ -98,7 +98,7 @@ impl Modes {
                     ("Space", Lead::Leader)
                 };
                 let not_here = format!("{after} {} not here", named(key));
-                let takes = verbs::on_a_line(verbs::after(lead));
+                let takes = verbs::on_a_line(verbs::shown(lead));
                 self.note = Some([not_here].into_iter().chain(takes).collect());
                 vec![]
             }
@@ -119,8 +119,25 @@ mod tests {
     #[test]
     fn the_leader_s_i_names_its_keys_once_it_has_waited_and_at_once_where_the_leader_s_were() {
         let which = language::which_key();
-        let (led, inside) = (verbs::after(Lead::Leader), verbs::after(Lead::Inside));
+        let (led, inside) = (verbs::shown(Lead::Leader), verbs::shown(Lead::Inside));
         assert_ne!(led, inside, "the two leads take the same");
+        // Each key the leader's float names that is no verb of its
+        // waits for a key of its own, and says nothing.
+        let leads = led
+            .iter()
+            .filter(|lead| !verbs::after(Lead::Leader).contains(lead));
+        let leads: Vec<char> = leads.map(|lead| lead.key).collect();
+        assert_eq!(leads, ['i'], "the keys the float names as leading on");
+        for lead in leads {
+            let mut modes = normal();
+            assert_eq!(
+                pressed(&mut modes, &[letter(' '), letter(lead)]),
+                [],
+                "{lead}"
+            );
+            assert_eq!(modes.note, None, "{lead} said something");
+            assert!(modes.wakes().is_some(), "{lead} waits for no key");
+        }
         // Pressed before the leader's verbs were named, it waits
         // its own time, counted from its own press.
         let mut modes = normal();
