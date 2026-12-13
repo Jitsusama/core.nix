@@ -2,20 +2,22 @@
 //!
 //! A line a person reads says what it shows: a mark that turns a run
 //! has the rest of it read backwards, and a character that draws as
-//! nothing, a tag, a joiner, a filler or a variation selector hung
-//! off a letter of ASCII, carries words nobody sees. A reader draws
-//! a mission's line as it is, so a line holds none, wherever in it
-//! one stands, and is refused in words that name the character's
-//! kind and never the character. One such character is kept where
-//! it hides nothing: a variation selector straight after a character
-//! it could draw, as the one that draws a heart as an emoji.
+//! nothing, a tag, a joiner, a filler, a noncharacter or a variation
+//! selector hung off a letter of ASCII, carries words nobody sees. A
+//! reader draws a mission's line as it is, so a line holds none,
+//! wherever in it one stands, and is refused in words that name the
+//! character's kind and never the character. One such character is
+//! kept where it hides nothing: a variation selector straight after
+//! a character it could draw, as the one that draws a heart as an
+//! emoji.
 //!
 //! Which characters those are is the crate's one meaning of each
-//! kind (`forage::turns_direction`, `forage::unseen`) and what its
-//! log escapes (`declared::escaped`). The cases hold all three to a
-//! table written here by hand, [`REFUSED`], which no code the judging
-//! reads is read to make: one of them moved alone moves what a
-//! harness may write, and fails a case here. Where a selector is
+//! kind (`forage::turns_direction`, `forage::unseen`,
+//! `forage::noncharacter`) and what its log escapes
+//! (`declared::escaped`). The cases hold all four to tables written
+//! here by hand, [`REFUSED`] and [`NONCHARACTERS`], which no code the
+//! judging reads is read to make: one of them moved alone moves what
+//! a harness may write, and fails a case here. Where a selector is
 //! kept is what the crate's cleaning of a line keeps one for
 //! (`forage::one_line`): the judging says it again for one place in
 //! a line, so the cases hold it to a second table written by hand,
@@ -45,10 +47,11 @@ const CONTROL: &str = "holds a control character";
 /// And of one holding a line or a paragraph separator.
 const PARTED: &str = "holds a line separator";
 
-/// Every character a line refuses that is neither a control nor a
-/// line or paragraph separator, as runs, each from its first to its
-/// last with the words of its kind: written by hand from Unicode's
-/// own tables, in the order of their numbers.
+/// Every character a line refuses that is neither a control, a line
+/// or paragraph separator nor a noncharacter ([`NONCHARACTERS`]), as
+/// runs, each from its first to its last with the words of its
+/// kind: written by hand from Unicode's own tables, in the order of
+/// their numbers.
 const REFUSED: [(u32, u32, &str); 29] = [
     // A soft hyphen, and a joiner of graphemes.
     (0x00AD, 0x00AD, UNSEEN),
@@ -106,12 +109,45 @@ const REFUSED: [(u32, u32, &str); 29] = [
     (0xE0080, 0xE0FFF, UNSEEN),
 ];
 
+/// Unicode's 66 noncharacters, which no font draws and no text from
+/// outside should hold, as runs: 32 among Arabic's presentation
+/// forms and the last two points of each of the 17 planes, written
+/// by hand. A line refuses each as one that draws as nothing, in
+/// the words of [`UNSEEN`].
+const NONCHARACTERS: [(u32, u32); 18] = [
+    (0xFDD0, 0xFDEF),
+    (0xFFFE, 0xFFFF),
+    (0x1FFFE, 0x1FFFF),
+    (0x2FFFE, 0x2FFFF),
+    (0x3FFFE, 0x3FFFF),
+    (0x4FFFE, 0x4FFFF),
+    (0x5FFFE, 0x5FFFF),
+    (0x6FFFE, 0x6FFFF),
+    (0x7FFFE, 0x7FFFF),
+    (0x8FFFE, 0x8FFFF),
+    (0x9FFFE, 0x9FFFF),
+    (0xAFFFE, 0xAFFFF),
+    (0xBFFFE, 0xBFFFF),
+    (0xCFFFE, 0xCFFFF),
+    (0xDFFFE, 0xDFFFF),
+    (0xEFFFE, 0xEFFFF),
+    (0xFFFFE, 0xFFFFF),
+    (0x10_FFFE, 0x10_FFFF),
+];
+
+/// Whether `held` is a noncharacter, by [`NONCHARACTERS`].
+fn noncharacter(held: char) -> bool {
+    let point = u32::from(held);
+    (NONCHARACTERS.iter()).any(|(first, last)| (*first..=*last).contains(&point))
+}
+
 /// The words that end the fault of a line holding `held`, by
-/// [`REFUSED`], and none where the table doesn't name it.
+/// [`REFUSED`] and [`NONCHARACTERS`], and none where neither table
+/// names it.
 fn kind(held: char) -> Option<&'static str> {
     let point = u32::from(held);
     let run = (REFUSED.iter()).find(|(first, last, _)| (*first..=*last).contains(&point));
-    run.map(|(_, _, kind)| *kind)
+    (run.map(|(_, _, kind)| *kind)).or_else(|| noncharacter(held).then_some(UNSEEN))
 }
 
 /// What makes the mission that says a line under one of its keys.
@@ -127,10 +163,9 @@ fn keys() -> [(&'static str, Says); 2] {
 }
 
 /// Every character past ASCII that a line may hold and that no
-/// variation selector after it could draw, as runs, but the last two
-/// points of each plane, which [`undrawn`] adds: written by hand
+/// variation selector after it could draw, as runs: written by hand
 /// from Unicode's own tables, in the order of their numbers.
-const UNDRAWN: [(u32, u32); 8] = [
+const UNDRAWN: [(u32, u32); 7] = [
     // The spaces: one that breaks no line, Ogham's, a typesetter's
     // eleven widths, a narrow one that breaks no line and a
     // mathematician's.
@@ -143,17 +178,15 @@ const UNDRAWN: [(u32, u32); 8] = [
     // one, and the space of an ideograph's width.
     (0x2800, 0x2800),
     (0x3000, 0x3000),
-    // The noncharacters among Arabic's presentation forms.
-    (0xFDD0, 0xFDEF),
 ];
 
 /// Whether a variation selector straight after `held`, a character
-/// a line may hold, could not draw it: a character of ASCII, one
-/// [`UNDRAWN`] names, or a noncharacter that ends a plane.
+/// a line may hold, could not draw it: a character of ASCII, or one
+/// [`UNDRAWN`] names.
 fn undrawn(held: char) -> bool {
     let point = u32::from(held);
     let named = (UNDRAWN.iter()).any(|(first, last)| (*first..=*last).contains(&point));
-    held.is_ascii() || named || point & 0xFFFE == 0xFFFE
+    held.is_ascii() || named
 }
 
 /// Holds that a line holding `held` beside ASCII, within the line,
@@ -283,8 +316,8 @@ fn a_variation_selector_is_refused_after_just_the_characters_a_table_written_by_
         }
     }
     assert_eq!(
-        refused, 178,
-        "95 characters of ASCII, 16 spaces, a braille blank and 66 noncharacters"
+        refused, 112,
+        "95 characters of ASCII, 16 spaces and a braille blank"
     );
 }
 
@@ -303,13 +336,14 @@ const MADE_OF: [(char, Option<&str>); 26] = [
     ('\u{1f6f6}', None),
     ('潮', None),
     ('\u{20e3}', None),
-    // What it could not: two spaces, a braille blank and two
-    // noncharacters.
+    // What it could not: two spaces and a braille blank.
     ('\u{a0}', None),
     ('\u{3000}', None),
     ('\u{2800}', None),
-    ('\u{fdd0}', None),
-    ('\u{1ffff}', None),
+    // Two noncharacters, which a cleaning of a line leaves and a
+    // line refuses.
+    ('\u{fdd0}', Some(UNSEEN)),
+    ('\u{1ffff}', Some(UNSEEN)),
     // Two selectors, kept or refused by where they stand.
     ('\u{fe00}', None),
     ('\u{fe0f}', None),
@@ -334,12 +368,13 @@ const MADE_OF: [(char, Option<&str>); 26] = [
 // where the crate's cleaning of a line for a terminal does
 // (`forage::one_line`). Both are run over every line of one, two
 // and three of the characters above. A line the cleaning leaves as
-// it was holds nothing unseen but a joiner or a selector past the
-// tags, which the table names; one it changed, for no control, no
-// separator, no turning mark and no tag, held a character that
-// draws as nothing where it stood, a selector among them. So the
-// judging refuses a line as unseen just where the cleaning changed
-// it or the table says so, and the two can't part over a selector.
+// it was holds nothing unseen but a joiner, a selector past the
+// tags or a noncharacter, which the table names; one it changed,
+// for no control, no separator, no turning mark and no tag, held a
+// character that draws as nothing where it stood, a selector among
+// them. So the judging refuses a line as unseen just where the
+// cleaning changed it or the table says so, and the two can't part
+// over a selector.
 #[test]
 fn a_line_keeps_a_selector_just_where_the_crates_cleaning_of_a_line_keeps_it() {
     let mut lines: Vec<Vec<(char, Option<&str>)>> = MADE_OF.iter().map(|one| vec![*one]).collect();
@@ -392,6 +427,42 @@ fn a_line_keeps_a_selector_just_where_the_crates_cleaning_of_a_line_keeps_it() {
         kept > 0 && placed > 0,
         "{kept} lines are kept with a selector and {placed} refused only for where one stands"
     );
+}
+
+// A noncharacter is a point Unicode keeps for a program's own use
+// and never for text passed on: no font draws one, so a run of them
+// carries what nobody sees, three bytes each, as a run of selectors
+// does. The 32 among Arabic's presentation forms are refused
+// wherever they stand.
+#[test]
+fn a_line_holds_no_noncharacter_among_arabics_presentation_forms() {
+    for held in '\u{fdd0}'..='\u{fdef}' {
+        is_refused_as(held, UNSEEN);
+    }
+    // A run of them, and one after a letter a selector could draw.
+    let unseen = "mission.purpose holds an unseen character";
+    let refused = |id: &str, said: &str| is_refused(id, &with("purpose", json!(said)), unseen);
+    refused("s-run", "Carry the oars\u{fdd0}\u{fdd1}\u{fdd2}\u{fdef}");
+    refused("s-after", "Hold the tide, 潮\u{fdd0}");
+    for kept in ['\u{fdcf}', '\u{fdf0}'] {
+        let said = format!("Carry{kept}the oars");
+        is_kept("s-beside", &with("purpose", json!(said)));
+    }
+}
+
+// And so are the last two points of each plane, the first's among
+// them, which a byte order mark read backwards is one of.
+#[test]
+fn a_line_holds_no_noncharacter_that_ends_a_plane() {
+    for plane in 0..=0x10_u32 {
+        for last in [0xFFFE, 0xFFFF] {
+            let held = char::from_u32(plane << 16 | last).expect("a noncharacter");
+            is_refused_as(held, UNSEEN);
+        }
+        let before = char::from_u32(plane << 16 | 0xFFFD).expect("a character");
+        let said = format!("Carry{before}the oars");
+        is_kept("s-beside", &with("purpose", json!(said)));
+    }
 }
 
 // A filler is a letter to Unicode and is drawn as a blank no space
@@ -477,12 +548,12 @@ fn a_line_refused_for_a_character_is_told_that_characters_kind() {
 }
 
 // One meaning: what a line refuses for a character it holds is the
-// crate's meaning of a mark that turns a line and of a character
-// that draws as nothing, and what its log escapes beside them. Each
-// is held here to the table written by hand, over every character
-// there is: those the table names are judged in a line of their
-// own, and the rest, a million of them, as lines of as many as a
-// line holds.
+// crate's meaning of a mark that turns a line, of a character that
+// draws as nothing and of a noncharacter, and what its log escapes
+// beside them. Each is held here to the tables written by hand,
+// over every character there is: those a table names are judged in
+// a line of their own, and the rest, a million of them, as lines of
+// as many as a line holds.
 #[test]
 fn every_character_a_line_refuses_is_one_a_table_written_by_hand_names() {
     let mut mission = whole();
@@ -497,8 +568,13 @@ fn every_character_a_line_refuses_is_one_a_table_written_by_hand_names() {
             "U+{point:04X} turns a line's direction to the crate just where the table says so"
         );
         assert_eq!(
+            crate::forage::noncharacter(held),
+            noncharacter(held),
+            "U+{point:04X} is a noncharacter to the crate just where the table says so"
+        );
+        assert_eq!(
             crate::forage::unseen(held),
-            matches!(named, Some(TAG | UNSEEN)),
+            matches!(named, Some(TAG | UNSEEN)) && !noncharacter(held),
             "U+{point:04X} draws as nothing to the crate just where the table says so"
         );
         let ends = matches!(held, '\0'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '\u{2028}' | '\u{2029}');
@@ -540,8 +616,8 @@ fn every_character_a_line_refuses_is_one_a_table_written_by_hand_names() {
         }
     }
     assert_eq!(
-        refused, 4206,
-        "12 marks that turn a line, 128 tags, 4,037 others that draw as nothing and 29 other \
-         format characters"
+        refused, 4272,
+        "12 marks that turn a line, 128 tags, 4,037 others that draw as nothing, 66 \
+         noncharacters and 29 other format characters"
     );
 }
