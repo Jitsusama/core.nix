@@ -370,6 +370,51 @@ fn a_join_made_again_that_ends_is_waited_on_and_the_while_then_turns_as_an_end_d
 }
 
 #[test]
+fn a_session_that_falls_at_each_start_is_waited_for_three_times_and_then_turned_from() {
+    let (heard, journal, folder) = crate::journal::tests::listening("often");
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.journal = journal;
+    for round in 1..=3 {
+        its_join_ends(&mut opened);
+        let ended = Instant::now();
+        let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+        assert_eq!(asks, None, "wait {round} ended the window");
+        assert_eq!(opened.asked(), ["join ROOMS1"], "wait {round} asked");
+        let begins = format!("echo rooms round {round}; read -r go; exit 0");
+        opened.hears_joined("ROOMS1", &begins);
+        opened.until(&format!("rooms round {round}"));
+        let lasted = Instant::now() + Duration::from_secs(3);
+        let began = woken_at(&mut opened, lasted);
+        assert_eq!(began, None, "the join of wait {round} ended the window");
+        notes(&opened, &["Rooms Link to Rooms began again"]);
+    }
+    // Its fourth end in as many minutes turns the window as an end
+    // did before any was waited for, and the line says why.
+    opened.window.joined.write(b"\n".to_vec());
+    opened.until("opening Gate on a Room");
+    assert_eq!(opened.asked(), ["join GATE01"], "a fourth wait began");
+    // Three waits and what each came to, and then this.
+    let said: Vec<String> = (0..7).map(|_| journalled(&heard)).collect();
+    let last = &said[6];
+    assert!(
+        last.contains(" its join ended with 0: waited for 3 times in 5 min, no more\n")
+            && last.ends_with(
+                "\nPORTAL_REJOINED=ended with 0: waited for 3 times in 5 min, no more\n"
+            ),
+        "an end waited for no more was journalled as {last:?}, after {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    let often = "waited for 3 times in 5 min, no more";
+    let unlists = ":bd 2 unlists it";
+    notes(&opened, &["Rooms Link to Rooms ended", often, unlists]);
+    let long = Instant::now() + Duration::from_secs(60);
+    assert_eq!(woken_at(&mut opened, long), None, "it ended once turned");
+    assert_eq!(opened.asked(), [""; 0], "an end not waited for asked");
+}
+
+#[test]
 fn a_cell_he_left_or_said_to_close_is_waited_for_no_more() {
     // He goes to another buffer while the session is waited for.
     let mut opened = on_rooms_that_end_with(0);
