@@ -174,6 +174,10 @@ fn account() -> Value {
         ],
         "holders_measured_at": 70.0,
         "holders_owed_since": 80.0,
+        "chunks_short": {
+            "ended_at": 90, "unallocated_bytes": 1, "floor_bytes": 2,
+            "unread": "/hidden/short: expected value at line 1 column 1",
+        },
         "later": {"path": "/hidden/later"},
     })
 }
@@ -277,6 +281,9 @@ fn tells() -> Value {
         "quests_unread_long": true,
         "holders_measured_at": 70.0,
         "holders_owed_since": 80.0,
+        "chunks_short": {
+            "ended_at": 90, "unallocated_bytes": 1, "floor_bytes": 2, "unread": true,
+        },
     })
 }
 

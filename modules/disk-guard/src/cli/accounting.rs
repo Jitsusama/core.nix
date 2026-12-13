@@ -317,6 +317,10 @@ pub struct Beside {
     /// disks, if it does: a disk below healthy, or past its budget,
     /// since the last that ended whole.
     owed: Option<f64>,
+    /// The word of a night's balance that left a disk short of room in
+    /// no chunk, where the machine's config names one: said by the
+    /// account of the disk it is of, and by no other's.
+    short: Option<super::short::Short>,
 }
 
 impl Beside {
@@ -333,6 +337,7 @@ impl Beside {
             // measured nothing, as the guard itself takes it.
             measured: crate::ledger::load(&env.state).last().map(|last| last.at),
             owed: owed_at_a_glance(env),
+            short: super::short::Short::of(env),
         }
     }
 }
@@ -355,6 +360,7 @@ fn json(env: &Env, account: &Account, beside: &Beside) -> Value {
     answer["quests_unread_long"] = beside.ends.long_unread();
     answer["holders_measured_at"] = beside.measured.into();
     answer["holders_owed_since"] = beside.owed.into();
+    answer["chunks_short"] = super::short::json(beside.short.as_ref(), &account.path);
     super::budgets::json(env, account, &mut answer);
     answer
 }
@@ -429,7 +435,8 @@ pub fn swapped_at_a_glance(env: &Env) -> u64 {
 }
 
 /// The files `answer` reads that a guard keeps or the machine or the
-/// account declares, so whoever holds an answer ready can see when one
+/// account declares, and the night's word where the machine's config
+/// names one, so whoever holds an answer ready can see when one
 /// moved without reading the disk again. The quests' READMEs and the
 /// records of who holds a tree, which say whether an owner of the
 /// store's roots has ended, are none of them, being a file a quest
@@ -437,7 +444,8 @@ pub fn swapped_at_a_glance(env: &Env) -> u64 {
 /// whole.
 #[must_use]
 pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
-    vec![
+    let short = super::short::declared(env).map(|named| named.file);
+    let kept = vec![
         env.system_state.join(crate::accounting::KEPT),
         env.system_state.join(crate::written::FILE),
         env.system_state.join(crate::store_kept::FILE),
@@ -447,7 +455,8 @@ pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
         env.state.join(crate::ledger::FILE),
         env.system_config.clone(),
         env.config.clone(),
-    ]
+    ];
+    kept.into_iter().chain(short).collect()
 }
 
 /// The account of the disk `path` is on.
@@ -474,6 +483,7 @@ pub(super) fn account(
         written,
         store,
         ends,
+        short,
         ..
     } = Beside::of(env);
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
@@ -503,6 +513,9 @@ pub(super) fn account(
                     The metadata chunks' empty room counts as used: only a balance hands \
                     those chunks back.";
         blocks.push(layout::paragraph(free, 0, context.room.for_prose()));
+    }
+    if let Some(said) = super::short::words(short.as_ref(), &account.path) {
+        blocks.push(layout::paragraph(&said, 0, context.room.for_prose()));
     }
     let mut held: Vec<&Class> = account.classes.iter().collect();
     held.sort_by(|one, other| other.own.cmp(&one.own).then(one.name.cmp(&other.name)));

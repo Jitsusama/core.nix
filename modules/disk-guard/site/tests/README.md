@@ -31,10 +31,10 @@ say where anything is:
   its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
 - `count_notes` as how many notes the count had, and `budgets_unread`,
-  `quests_unread_long` and the store's `quests_unread` and
-  `trees_unread` as true or false,
+  `quests_unread_long`, the store's `quests_unread` and
+  `trees_unread` and the `unread` of `chunks_short` as true or false,
   where the command's answer holds sentences that name a config, a
-  folder, a quest's README or a tree's record.
+  folder, a quest's README, a tree's record or a night's file.
 
 It keeps each class's name with who makes it and what it's for, each
 kind of root's name, and the kernel's name for each drive in `written`.
@@ -52,7 +52,9 @@ reason: the swap files' sizes, when the guard last measured what holds
 the disks and since when it has owed such a measure
 (`holders_owed_since`), which the page draws nothing from, whether a
 quest has been unread, or a folder of quests unlisted, for more than a
-day (`quests_unread_long`), which the page doesn't draw yet, and the
+day (`quests_unread_long`), which the page doesn't draw yet, the word
+of a night's balance that left the disk short of room in no chunk
+(`chunks_short`), which it doesn't draw yet either, and the
 record's kind. Two checks
 that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the

@@ -1,5 +1,6 @@
-//! Each file the account reads moves a field of its answer: the nine
-//! `cli::account_kept_files` names, by which the disk-account daemon
+//! Each file the account reads moves a field of its answer: the ten
+//! `cli::account_kept_files` names where the machine's config names a
+//! night's word, by which the disk-account daemon
 //! (../../../disk-account) sees when to read a disk again, and the
 //! guard's memory, which is saved every five minutes whatever it holds
 //! and so is seen by the one figure read from it
@@ -13,7 +14,7 @@
 //! That daemon sees a disk fill by one figure more, the disk's use at
 //! a glance, which is held here to the kernel's own count.
 
-use crate::account_kept::{DECEMBER_9, least, measured, store_read, written};
+use crate::account_kept::{DECEMBER_9, SHORT, least, measured, store_read, written};
 use crate::accounting::{account, counted, sysfs};
 use crate::cli::{Machine, write_file};
 use disk_guard::accounting::{names_no_place, pool};
@@ -74,10 +75,13 @@ const OWED: f64 = DECEMBER_9 + 54_000.0;
 /// case runs on that had a day within it, one that had none, since
 /// each day kept holds half a kibibyte, and one on a class: every
 /// field of a budget is said as something.
+/// It names the word a night's balance keeps of the case's disk, in
+/// the folder `ROOT` stands for.
 const CONFIG: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget": "1KiB",
     "bands": {"pressure": "100%", "target": "100%"},
     "account": {"classes": {"work trees": {"roots": ["/home/u/trees"]}},
-                "budgets": {"classes": {"work trees": "1KiB"}}},
+                "budgets": {"classes": {"work trees": "1KiB"}},
+                "chunks_short": {"file": "ROOT/var/lib/chunks-given-back/short", "of": "ROOT"}},
     "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
 
 /// A day's most swap, as the account's guard keeps it.
@@ -134,7 +138,7 @@ fn says_both_guards_days(said: &Value) {
 /// Each file the account reads, the field of its answer it moves and
 /// what a case writes there, in the order a case lays them. The quest
 /// the store's owner is is written here, concluded.
-fn steps(machine: &Machine) -> [(PathBuf, &'static str, String); 10] {
+fn steps(machine: &Machine) -> [(PathBuf, &'static str, String); 11] {
     let (env, root) = (&machine.env, &machine.root);
     let disk = disk_guard::pool::pool(root).unwrap();
     let machines = |file: &str| env.system_state.join(file);
@@ -152,7 +156,16 @@ fn steps(machine: &Machine) -> [(PathBuf, &'static str, String); 10] {
     // The config comes first: the days a guard kept are said beside a
     // budget, and a machine that declares none says none.
     [
-        (env.system_config.clone(), "budgets", CONFIG.to_owned()),
+        (
+            env.system_config.clone(),
+            "budgets",
+            CONFIG.replace("ROOT", root.to_str().unwrap()),
+        ),
+        (
+            root.join("var/lib/chunks-given-back/short"),
+            "chunks_short",
+            SHORT.to_owned(),
+        ),
         (
             machines(disk_guard::accounting::KEPT),
             "classes",
@@ -199,20 +212,11 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     let (env, root) = (&machine.env, &machine.root);
     let steps = steps(&machine);
     let mut written: Vec<PathBuf> = steps.iter().map(|(file, ..)| file.clone()).collect();
-    let mut named = account_kept_files(env);
-    // The memory is none of those: its figure is read at a glance.
-    let memory = env.state.join(disk_guard::state::MEMORY);
-    assert!(
-        !named.contains(&memory),
-        "the memory, saved every five minutes, is watched as a file"
-    );
-    named.push(memory);
-    written.sort();
-    named.sort();
     assert_eq!(
-        named, written,
-        "the files the account says it reads, and its guard's memory, aren't the ten \
-         this case moves"
+        account_kept_files(env).len(),
+        9,
+        "a machine whose config names no night's word has more files watched, or fewer, \
+         than the nine its guards and its configs are"
     );
     assert_eq!(owed_at_a_glance(env), None, "a guard that never ran owes");
     let mut said = account_answer(env, root).unwrap();
@@ -227,6 +231,21 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         );
         said = now;
     }
+    let mut named = account_kept_files(env);
+    // The memory is none of those: its figure is read at a glance.
+    let memory = env.state.join(disk_guard::state::MEMORY);
+    assert!(
+        !named.contains(&memory),
+        "the memory, saved every five minutes, is watched as a file"
+    );
+    named.push(memory);
+    written.sort();
+    named.sort();
+    assert_eq!(
+        named, written,
+        "the files the account says it reads, and its guard's memory, aren't the eleven \
+         this case moves"
+    );
     says_both_guards_days(&said);
     assert_eq!(
         (&said["holders_measured_at"], &said["holders_owed_since"]),
@@ -276,6 +295,7 @@ fn an_answer_handed_what_the_guards_kept_says_each_thing_of_it_as_handed() {
         "store",
         "holders_measured_at",
         "holders_owed_since",
+        "chunks_short",
     ];
     for field in moves {
         assert_eq!(

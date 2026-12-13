@@ -416,6 +416,12 @@
         "counted_at": 1796884320.5,
         "holders_measured_at": 1796866920,
         "holders_owed_since": null,
+        "chunks_short": {
+          "ended_at": null,
+          "unallocated_bytes": null,
+          "floor_bytes": null,
+          "unread": true
+        },
         "quests_unread_long": false,
         "read_at": 1796911507,
         "count_notes": 0,

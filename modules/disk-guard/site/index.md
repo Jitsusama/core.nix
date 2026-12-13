@@ -133,7 +133,11 @@ has owed one for a disk short of room, or null where it owes none or
 owes one for a clear by hand alone, which date the guard's own status
 and nothing the page draws; `quests_unread_long`, whether a quest's
 README has been unread, or a folder of quests unlisted, for more than
-a day, which the page doesn't draw yet; `count_notes`, how many notes
+a day, which the page doesn't draw yet; `chunks_short`, the word of a
+night's balance that ended with the disk short of room in no chunk,
+as the night read it and not as the disk is now, or null where none
+is kept of this disk or the machine's config couldn't say where one
+is, which the page doesn't draw yet either; `count_notes`, how many notes
 the count had; `swap_files`, each swap file's size and what
 of it is in use, which the page draws nothing from; `swap_peaks` and
 `written`, by the day, each drive under the kernel's name for it; and

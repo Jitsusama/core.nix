@@ -329,6 +329,46 @@
         && none ? "Nix store"
       );
 
+  # A machine that balances its disk by night gives its guard the file
+  # that night keeps its word in while the disk is short of room in no
+  # chunk, and the disk: read from the module that declares the night's
+  # unit, so the account looks where the night writes, of the disk it
+  # balances, and a machine with no such night is given no word to
+  # look for. Each is read from the config as the guard is given it.
+  disk-account-says-the-disk-a-night-left-short =
+    let
+      given =
+        modules:
+        let
+          machine = bareNixos ([ self.nixosModules.disk-guard ] ++ modules);
+          inherit (machine.config.jitsusama.disk-guard) configFile;
+          # The text names store paths, which reading it as JSON refuses.
+          text = builtins.unsafeDiscardStringContext configFile.text;
+        in
+        {
+          inherit ((builtins.fromJSON text)) account;
+          night = machine.config.systemd.services.chunks-given-back or null;
+        };
+      balanced = given [
+        self.nixosModules.disko
+        {
+          jitsusama.disk = {
+            device = "/dev/disk/by-id/nvme-example";
+            swapSize = "4G";
+          };
+        }
+      ];
+      short = balanced.account.chunks_short or { };
+      runs = balanced.night.serviceConfig.ExecStart;
+    in
+    holds "disk-account-says-the-disk-a-night-left-short"
+      "A machine that balances its disk by night no longer gives its guard, as the word of a disk left short of room in no chunk, the file that night's unit keeps in its state folder and the file system it balances; or a machine with no such night is given a word to look for."
+      (
+        (short.file or "") == "${balanced.night.environment.CHUNKS_GIVEN_BACK_STATE}/short"
+        && lib.hasSuffix "/bin/chunks-given-back ${short.of or "nowhere"}" runs
+        && !((given [ ]).account ? chunks_short)
+      );
+
   # The two ways the guide gives a machine out of core's classes: all of
   # them forced to none, which turns its nightly count off, and one set
   # to null, which the guard then never reads. Each is read from the
