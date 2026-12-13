@@ -16,6 +16,11 @@ fn a_book() -> (tempfile::TempDir, Book) {
     (dir, book)
 }
 
+/// The machines `names` are, as a book says them.
+fn machines(names: &[&str]) -> BTreeSet<String> {
+    names.iter().copied().map(str::to_owned).collect()
+}
+
 /// What the list by `name` beside the book in `dir` says, or none
 /// where it isn't there.
 fn list(dir: &tempfile::TempDir, name: &str) -> Option<String> {
@@ -80,4 +85,128 @@ fn taking_a_machine_out_makes_no_list_by_the_later_name() {
         !dir.path().join("agent-machines.lock").exists(),
         "nor a lock for it"
     );
+}
+
+#[test]
+fn a_machine_named_by_either_name_is_one() {
+    let (dir, book) = a_book();
+    lay(&dir, EARLIER, "tern\n");
+    lay(&dir, LATER, "# by hand\nwren # the big one\n\n  tern  \n");
+
+    assert_eq!(
+        book.agent_rooms(),
+        machines(&["tern", "wren"]),
+        "the two lists are read as one, each as the earlier is read"
+    );
+}
+
+#[test]
+fn a_list_by_the_later_name_alone_is_read() {
+    let (dir, book) = a_book();
+    lay(&dir, LATER, "wren\n");
+
+    assert_eq!(
+        book.agent_rooms(),
+        machines(&["wren"]),
+        "a machine it names is one, with no list by the earlier name"
+    );
+}
+
+// A machine taken out of one list and left in the other would still be
+// one, so it is taken out of each that stands, every other line of
+// each as it stood.
+#[test]
+fn a_machine_is_taken_out_of_both_names() {
+    let (dir, book) = a_book();
+    lay(&dir, EARLIER, "tern\nwren\n");
+    lay(&dir, LATER, "# kept\ntern # twice\nskiff\n");
+
+    assert!(book.unname_room("tern").expect("taken out"), "it was one");
+
+    assert_eq!(
+        list(&dir, EARLIER).as_deref(),
+        Some("wren\n"),
+        "the earlier name lists it no more"
+    );
+    assert_eq!(
+        list(&dir, LATER).as_deref(),
+        Some("# kept\nskiff\n"),
+        "nor does the later, its other lines as they stood"
+    );
+    assert_eq!(
+        book.agent_rooms(),
+        machines(&["skiff", "wren"]),
+        "so it is one no longer"
+    );
+}
+
+#[test]
+fn a_machine_only_the_later_name_lists_is_taken_out() {
+    let (dir, book) = a_book();
+    lay(&dir, LATER, "tern\nwren\n");
+
+    let was_one = book.unname_room("tern").expect("taken out");
+
+    assert!(was_one, "it was one, by the later name");
+    assert_eq!(
+        list(&dir, LATER).as_deref(),
+        Some("wren\n"),
+        "and the later name lists it no more"
+    );
+    assert_eq!(
+        list(&dir, EARLIER),
+        None,
+        "with no list made by the earlier"
+    );
+}
+
+// A name never outlives the make it was judged on, whichever list
+// holds it.
+#[test]
+fn a_machine_released_is_taken_out_of_both_names() {
+    let (dir, book) = a_book();
+    let until = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+    let tern = made_at("tern", "there", until);
+    book.made(&tern).expect("the make is kept");
+    lay(&dir, LATER, "tern\nwren\n");
+
+    book.released(&tern, "its work is done")
+        .expect("the release is kept");
+
+    assert_eq!(
+        book.agent_rooms(),
+        machines(&["wren"]),
+        "released, it is one no longer, though only the later name listed it"
+    );
+    lay(&dir, EARLIER, "tern\n");
+    lay(&dir, LATER, "tern\n");
+    book.released(&tern, "its work is done")
+        .expect("the release is kept");
+    assert!(
+        book.agent_rooms().is_empty(),
+        "nor where both listed it: {:?} {:?}",
+        list(&dir, EARLIER),
+        list(&dir, LATER)
+    );
+}
+
+// What can't be read names none of its own, and the other list still
+// names its machines: agents' work goes on to those, and the journal
+// says once what the unread one costs.
+#[test]
+fn a_list_by_the_later_name_that_cant_be_read_names_none_and_is_said_once() {
+    let (dir, book) = a_book();
+    lay(&dir, EARLIER, "tern\n");
+    fs::create_dir(dir.path().join(LATER)).expect("a folder in its place");
+
+    for _ in 0..2 {
+        assert_eq!(
+            book.agent_rooms(),
+            machines(&["tern"]),
+            "the earlier name's machines are still ones"
+        );
+    }
+
+    let said = crate::lines::said_holding("agent-machines names no rooms, as it can't be read");
+    assert_eq!(said.len(), 1, "said once, not at each read: {said:?}");
 }
