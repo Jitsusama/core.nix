@@ -9,16 +9,20 @@
 
 use std::collections::BTreeSet;
 use std::sync::Weak;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::RecvTimeoutError;
 
 use daemon_client::Client;
+use disk_guard::linux::Reached;
 use tempfile::TempDir;
 
 use super::*;
 
 mod asked;
+mod held;
 mod looks;
 mod reads;
+mod ready;
 mod real;
 mod tells;
 
@@ -67,13 +71,29 @@ struct Set {
     own_list: Option<Env>,
     /// How many times the list of mounts was read.
     listed: usize,
+    /// The disks whose path reaches another mount than the list names
+    /// there, and one that comes to as it's next read whole.
+    elsewhere: Vec<PathBuf>,
+    goes: Option<PathBuf>,
+    /// The disks mounted again since, each given its old number in the
+    /// list, and one that comes to be as it's next read whole.
+    again: Vec<PathBuf>,
+    returns: Option<PathBuf>,
+    /// How many times a path was asked which mount it reaches.
+    reached: usize,
+    /// What the daemon logged.
+    logged: Vec<String>,
     /// The socket a case has health asked at as a disk is glanced at
     /// and as it's read whole, and since when each said its disks were
     /// being read.
     asks_health: Option<PathBuf>,
     mid: Vec<Value>,
+    /// For how many seconds each of those answers said, too.
+    mid_for: Vec<Option<f64>>,
     /// Whether a whole read unwinds.
     panics: bool,
+    /// The disks whose read doesn't, where one does.
+    spared: Vec<PathBuf>,
     /// How many disks were read whole.
     reads: usize,
     /// The daemon the case serves, once it does, and how often it read
@@ -96,9 +116,17 @@ impl Set {
             mounts: Vec::new(),
             own_list: None,
             listed: 0,
+            elsewhere: Vec::new(),
+            goes: None,
+            again: Vec::new(),
+            returns: None,
+            reached: 0,
+            logged: Vec::new(),
             asks_health: None,
             mid: Vec::new(),
+            mid_for: Vec::new(),
             panics: false,
+            spared: Vec::new(),
             reads: 0,
             holder: Weak::new(),
             unheld: 0,
@@ -132,6 +160,7 @@ fn mid(set: &mut Set) {
     if let Some(socket) = &set.asks_health {
         let health = Client::connect(socket).ask(&json!({"id": 1, "ask": "health"}));
         set.mid.push(health["reading_since"].clone());
+        set.mid_for.push(health["reading_for"].as_f64());
     }
 }
 
@@ -139,19 +168,27 @@ fn mid(set: &mut Set) {
 /// it sets none.
 fn reads(set: &Arc<Mutex<Set>>) -> Reads {
     let (whole, used, clock) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
-    let mounts = Arc::clone(set);
+    let (mounts, reaches, says) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
+    let ticks = AtomicU64::new(0);
     Reads {
         whole: Box::new(move |env, disk| {
             let answer = {
                 let mut set = locked(&whole);
                 set.reads += 1;
                 mid(&mut set);
-                assert!(!set.panics, "the case has the read unwind");
+                let unwinds = set.panics && !set.spared.iter().any(|spared| spared == disk);
+                assert!(!unwinds, "the case has the read unwind");
                 if set.fails {
                     return Err(io::Error::other("/hidden/kept.json: the case has it fail"));
                 }
                 if let Some(kept) = set.writes.take() {
                     std::fs::write(kept, PEAKS)?;
+                }
+                if let Some(gone) = set.goes.take_if(|gone| gone == disk) {
+                    set.elsewhere.push(gone);
+                }
+                if let Some(back) = set.returns.take_if(|back| back == disk) {
+                    set.again.push(back);
                 }
                 set.answer.clone()
             };
@@ -173,9 +210,35 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
             set.listed += 1;
             match &set.own_list {
                 Some(env) => (Reads::own(env).mounts)(),
-                None => Ok(set.mounts.iter().map(|disk| listing(disk)).collect()),
+                None => Ok(set
+                    .mounts
+                    .iter()
+                    .flat_map(|disk| listing(disk).into_bytes())
+                    .collect()),
             }
         }),
+        // Each line of a case's list is the mount numbered 1, and
+        // each mount is the first to bear its number until it's
+        // mounted again.
+        reaches: Box::new(move |disk| {
+            let mut set = locked(&reaches);
+            set.reached += 1;
+            let of = |those: &[PathBuf]| {
+                if those.iter().any(|one| one == disk) {
+                    2
+                } else {
+                    1
+                }
+            };
+            Ok(Reached {
+                listed: of(&set.elsewhere),
+                lasting: Some(of(&set.again)),
+            })
+        }),
+        // A quarter of a second on at each reading, and never by the
+        // set: health reads this while a read holds the set's lock.
+        awake: Box::new(move || Duration::from_millis(ticks.fetch_add(250, Ordering::SeqCst))),
+        says: Box::new(move |line| locked(&says).logged.push(line.to_owned())),
         clock: Box::new(move || {
             let mut set = locked(&clock);
             // Whoever reads the time holds the last whole read's lock,
@@ -289,81 +352,6 @@ impl Served {
         );
         (served, more, watching)
     }
-}
-
-/// A log that asks the daemon's socket for its list as its first words
-/// are written, and keeps how many records answered beside the words.
-struct Asking<'a> {
-    socket: &'a Path,
-    answered: Option<usize>,
-    said: Vec<u8>,
-}
-
-impl io::Write for Asking<'_> {
-    fn write(&mut self, words: &[u8]) -> io::Result<usize> {
-        if self.answered.is_none() {
-            let answer = Client::connect(self.socket).ask(&json!({"id": 1, "ask": "list"}));
-            self.answered = answer["records"].as_array().map(Vec::len);
-        }
-        self.said.extend_from_slice(words);
-        Ok(words.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-// Health times a restart to the line a daemon says once it's ready
-// (`ready`, then `in N ms`), and one that says none only to its start:
-// fifteen restarts in a day of switches were so timed. The line is its
-// only one, says how long the start took, and comes once an ask is
-// answered, with no disk read whole for it.
-#[test]
-fn it_says_it_is_ready_once_its_socket_answers_and_nothing_where_it_cant_listen() {
-    let daemon = Served::disks(&[]);
-    let ready = "disk-account: ready in 1037 ms\n";
-    assert_eq!(daemon.said, ready, "its one line as it started");
-    assert_eq!(daemon.reads(), 0, "it read a disk whole before an ask");
-    // A second one, whose log asks its socket as the line is written.
-    let serves = || {
-        let disks = vec![daemon.root.path().to_owned()];
-        let set = Set::of_a_disk();
-        locked(&set).mounts.clone_from(&disks);
-        let (shared, ..) = serving(daemon.env.clone(), disks, reads(&set));
-        shared
-    };
-    let socket = daemon.root.path().join("daemons/another.sock");
-    let mut log = Asking {
-        socket: &socket,
-        answered: None,
-        said: Vec::new(),
-    };
-    // Its clock asks the socket too: the time is taken once asks are
-    // accepted, and not before.
-    let took = || {
-        Client::connect(&socket).ask(&json!({"id": 2, "ask": "health"}));
-        TOOK
-    };
-    let started = listening(serves(), &socket, took, &mut log);
-    assert_eq!(started, Ok(()), "a socket that can be bound starts");
-    let said = String::from_utf8_lossy(&log.said).into_owned();
-    assert_eq!(
-        (said.as_str(), log.answered),
-        (ready, Some(1)),
-        "the socket answered as the line was written"
-    );
-    // A socket under a file can't be listened on: no line says ready.
-    let under_a_file = daemon.root.path().join("config.json/disk-account.sock");
-    std::fs::write(daemon.root.path().join("config.json"), "{}").expect("a file is written");
-    let mut said = Vec::new();
-    let failure = listening(serves(), &under_a_file, || TOOK, &mut said).err();
-    assert_eq!(
-        failure.map(|failure| failure.exit),
-        Some(Exit::Failed),
-        "a socket that can't be listened on fails the start"
-    );
-    assert_eq!(String::from_utf8_lossy(&said), "", "it said ready unserved");
 }
 
 #[test]

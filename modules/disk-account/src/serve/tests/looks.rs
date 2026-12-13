@@ -200,13 +200,14 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
             inode,
         })
     };
+    let none = || Err("is no mount now".to_owned());
     let read = Glance {
         files: vec![mark(10, 4, 7), None],
-        used: vec![Some(50 * MOVED), None],
+        used: vec![Ok(50 * MOVED), none()],
         swapped: 5 * MOVED,
         owed: None,
     };
-    let holds = |used: Vec<Option<u64>>, swapped: u64| {
+    let holds = |used: Vec<Result<u64, String>>, swapped: u64| {
         let files = read.files.clone();
         read.moved_to(&Glance {
             files,
@@ -216,9 +217,9 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
         })
     };
     let stands = [
-        holds(vec![Some(50 * MOVED), None], 5 * MOVED),
-        holds(vec![Some(51 * MOVED - 1), None], 5 * MOVED),
-        holds(vec![Some(49 * MOVED + 1), None], 5 * MOVED),
+        holds(vec![Ok(50 * MOVED), none()], 5 * MOVED),
+        holds(vec![Ok(51 * MOVED - 1), none()], 5 * MOVED),
+        holds(vec![Ok(49 * MOVED + 1), none()], 5 * MOVED),
         holds(read.used.clone(), 6 * MOVED - 1),
         holds(read.used.clone(), 4 * MOVED + 1),
     ];
@@ -227,17 +228,21 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
         "a read was made again with no file moved and under a tenth of a GiB either way"
     );
     let moved = [
-        holds(vec![Some(51 * MOVED), None], 5 * MOVED),
-        holds(vec![Some(49 * MOVED), None], 5 * MOVED),
-        holds(vec![None, None], 5 * MOVED),
-        holds(vec![Some(50 * MOVED), Some(0)], 5 * MOVED),
+        holds(vec![Ok(51 * MOVED), none()], 5 * MOVED),
+        holds(vec![Ok(49 * MOVED), none()], 5 * MOVED),
+        holds(vec![none(), none()], 5 * MOVED),
+        holds(
+            vec![Ok(50 * MOVED), Err("mount couldn't be checked".to_owned())],
+            5 * MOVED,
+        ),
+        holds(vec![Ok(50 * MOVED), Ok(0)], 5 * MOVED),
         holds(read.used.clone(), 6 * MOVED),
         holds(read.used.clone(), 4 * MOVED),
     ];
     assert_eq!(
-        moved, [true; 6],
+        moved, [true; 7],
         "a read stood though a tenth of a GiB moved on a disk or in swap, or a disk \
-         began or stopped answering"
+         began or stopped answering or gives nothing for another reason"
     );
     let marked = |files: Vec<Option<Mark>>| {
         read.moved_to(&Glance {
@@ -260,13 +265,14 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
          or went"
     );
     let seen = Glance {
-        used: vec![Some(1), None],
+        used: vec![Ok(1), none()],
         ..Glance::default()
     };
+    let why = Some("the case has it fail".to_owned());
     let unread = [
-        seen.answers_past(&[true, false]),
-        seen.answers_past(&[false, false]),
-        read.answers_past(&[true, true]),
+        seen.answers_past(&[None, why.clone()]),
+        seen.answers_past(&[why.clone(), why]),
+        read.answers_past(&[None, None]),
     ];
     assert_eq!(
         unread,
@@ -282,7 +288,7 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
 #[test]
 fn a_whole_read_is_made_again_as_the_time_a_measure_is_owed_since_moves() {
     let read = Glance {
-        used: vec![Some(50 * MOVED), None],
+        used: vec![Ok(50 * MOVED), Err("is no mount now".to_owned())],
         swapped: 5 * MOVED,
         ..Glance::default()
     };
