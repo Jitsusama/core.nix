@@ -41,8 +41,8 @@ fn folder(case: &str) -> PathBuf {
     folder
 }
 
-/// No copy of the gate, for a case whose log names none.
-fn no_copies() -> Vec<String> {
+/// No copy of the file asked for, for a case whose log names none.
+fn no_copies(_: &str) -> Vec<String> {
     Vec::new()
 }
 
@@ -162,7 +162,7 @@ fn a_log_the_harnesss_gate_left_is_no_pass_of_the_writers() {
              harness, judged as 9c1e against 9c1e\nrc=0\n"
         )),
     };
-    let said = passed(HEAD, &harnesss, &no_copies());
+    let said = passed(HEAD, &harnesss, &no_copies(PROGRAM));
     assert!(
         said.as_ref()
             .is_err_and(|why| why.contains("so it is that gate's run and not the writers'")),
@@ -218,7 +218,7 @@ fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
     git_in(&repo, &["checkout", "-q", "-"]);
     git_in(&repo, &["merge", "-q", "--no-ff", "-m", "m", "side"]);
     let main = crate::git_at(&repo, &["rev-parse", "HEAD"]).unwrap();
-    let taken = copies(&repo, &head, &main);
+    let taken = copies(&repo, &head, &main, PROGRAM);
     fs::remove_dir_all(&repo).unwrap();
     for (copy, of) in [
         (&base, "at the merge base"),
@@ -243,7 +243,7 @@ fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
 
 #[test]
 fn a_head_that_moves_nothing_of_the_crates_is_asked_for_no_folder() {
-    let unread = || -> Vec<String> {
+    let unread = |_: &str| -> Vec<String> {
         unreachable!("main's copies were read for a head not asked for the gate")
     };
     assert_eq!(
@@ -330,12 +330,15 @@ fn a_pass_in_the_folder_named_is_told_and_lets_the_head_merge() {
             HEAD,
             &change(&["mycelium/src/main.rs"]),
             Some(&folder),
-            &|| vec!["abc123".to_owned()]
+            &|_: &str| vec!["abc123".to_owned()]
         ),
         Ok(Some(format!(
-            "the writers' gate passed at 19d3faf73563, run as main's copy ({shown})"
+            "the writers' gate passed at 19d3faf73563, run as main's copy ({shown}); its \
+             log names no copy of the rule the head's address is judged by, so none is \
+             held to main's"
         ))),
-        "a pass naming main's copy of the gate wasn't told as run by it"
+        "a pass naming main's copy of the gate and no address rule wasn't told as run \
+         by that copy with no rule held"
     );
     let _ = fs::remove_dir_all(&folder);
 }
@@ -402,5 +405,122 @@ fn an_empty_word_names_no_folder() {
     assert!(
         said.contains("WRITERS_GATE_OUT names no folder here"),
         "an empty word for the folder wasn't told as naming none: {said}"
+    );
+}
+
+/// The rule a head's address is judged by, as the tree keeps it:
+/// typed here as well, so a slip in the program's word of it is met.
+const ADDRESS_RULE: &str = "mycelium/scripts/writers-gate-address.sh";
+
+/// What a head is told whose folder, shown as `shown`, holds a log
+/// that is no pass for the reason `wrong`.
+fn refused(shown: &str, wrong: &str) -> String {
+    format!(
+        "19d3faf73563 moves mycelium/, which merges on its writers' gate passed at the \
+         head, and the folder WRITERS_GATE_OUT names, {shown}, is no pass of it: \
+         {wrong}; run main's copy of mycelium/scripts/writers-gate.sh at {HEAD}, with \
+         no tip, on a machine lent for builds, and once the folder it left is carried \
+         back here ask again as `WRITERS_GATE_OUT=THAT-FOLDER merge-net ready {HEAD}`"
+    )
+}
+
+#[test]
+fn a_log_that_names_the_address_rule_is_held_to_mains_copies_of_it() {
+    let folder = folder("ruled");
+    let shown = folder.display().to_string();
+    let files = change(&["mycelium/src/main.rs"]);
+    let log = format!("{}program abc123\nrule def456\n", line(HEAD, "none"));
+    keep(&folder, &left("rc=0", &log));
+    // Main's copies as each ask is given them: one of the gate, and
+    // `rules` of the rule.
+    let said = |rules: &[&str]| {
+        judged(HEAD, &files, Some(&folder), &|file: &str| match file {
+            PROGRAM => vec!["abc123".to_owned()],
+            ADDRESS_RULE => rules.iter().map(|&rule| rule.to_owned()).collect(),
+            _ => Vec::new(),
+        })
+    };
+    assert_eq!(
+        said(&["0ld", "def456"]),
+        Ok(Some(format!(
+            "the writers' gate passed at 19d3faf73563, run as main's copy, the head's \
+             address judged by main's copy of the rule ({shown})"
+        ))),
+        "a pass judged by one of main's copies of the address rule wasn't told so"
+    );
+    assert_eq!(
+        said(&["0ld"]),
+        Err(refused(
+            &shown,
+            "its log says the head's address was judged by the rule def456, which is \
+             no copy of mycelium/scripts/writers-gate-address.sh that main has held \
+             from the head's merge base on"
+        )),
+        "a run that judged the head's address by a rule main never held read as a pass"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn the_address_rules_copies_are_mains_from_the_heads_merge_base_on() {
+    use crate::tests::{commit, git_in, scratch};
+    let repo = scratch("writers-rules");
+    let rule = repo.join(ADDRESS_RULE);
+    fs::create_dir_all(rule.parent().unwrap()).unwrap();
+    // Main's line holds three copies of the rule in turn, and the head
+    // leaves it at the second.
+    let copy = |words: &str| {
+        fs::write(&rule, words).unwrap();
+        git_in(&repo, &["add", "mycelium"]);
+        let at = commit(&repo, words);
+        crate::git_at(&repo, &["rev-parse", &format!("{at}:{ADDRESS_RULE}")]).unwrap()
+    };
+    let before = copy("one");
+    let base = copy("two");
+    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    fs::write(repo.join("w"), "").unwrap();
+    git_in(&repo, &["add", "w"]);
+    let head = commit(&repo, "head");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    let last = copy("three");
+    let main = crate::git_at(&repo, &["rev-parse", "HEAD"]).unwrap();
+    let folder = folder("rules-copies");
+    let shown = folder.display().to_string();
+    // A pass of the head's whose log names `rule` and no copy of the
+    // gate, held to what git reads of main's line.
+    let said = |rule: &str| {
+        let log = format!("head {head} base {base} tip none targets under /b\nrule {rule}\nrc=0\n");
+        let name = format!("gate-{}.log", head.get(..8).unwrap());
+        fs::write(folder.join(name), log).expect("the log wasn't written");
+        judged(
+            &head,
+            &change(&["mycelium/src/main.rs"]),
+            Some(&folder),
+            &|file: &str| copies(&repo, &head, &main, file),
+        )
+    };
+    let told = [&base, &last, &before].map(|rule| said(rule));
+    fs::remove_dir_all(&repo).unwrap();
+    let _ = fs::remove_dir_all(&folder);
+    let passed = Ok(Some(format!(
+        "the writers' gate passed at {}, the head's address judged by main's copy of \
+         the rule ({shown}); its log doesn't say which copy of the gate ran, so that \
+         it was main's is its writer's word",
+        short(&head)
+    )));
+    assert_eq!(
+        told[0], passed,
+        "main's copy of the address rule at the merge base wasn't one a pass may name"
+    );
+    assert_eq!(
+        told[1], passed,
+        "main's copy of the address rule now wasn't one a pass may name"
+    );
+    assert!(
+        told[2]
+            .as_ref()
+            .is_err_and(|why| why.contains("is no pass of it: its log says the head's address")),
+        "a copy of the address rule from before the merge base read as a pass: {:?}",
+        told[2]
     );
 }

@@ -112,8 +112,11 @@ since the gate's own default would be met only by a gate run beside a
 writer's seat. Where the
 log says which copy of the gate ran, that is held to the copies main's own
 line has held from the head's merge base on, so a pass run before main
-moved the script is still one; nothing signs the folder
-(`tools/merge-net/src/ready/writers.rs`).
+moved the script is still one. The gate judges a head's address by a rule
+it reads from main, `mycelium/scripts/writers-gate-address.sh`; where the
+log says which copy of that rule it read, that is held to main's copies of
+the rule by the same term, and a log that names none is told as holding
+none. Nothing signs the folder (`tools/merge-net/src/ready/writers.rs`).
 
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
