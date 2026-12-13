@@ -268,6 +268,86 @@ onLinux {
         && on.xdg.configFile ? "quickshell/launcher/Shown.js"
         && !lib.any (lib.hasInfix "jitsusama.passwords.releases") on.warnings
       );
+  # The rows a machine hides of its own reach the daemon by one name, the
+  # settings' key and the daemon's (src/main.rs's ManagersFile), and a key
+  # the daemon doesn't find reads as no rows, the command running with
+  # each place whole and nothing said. The daemon's tests hold its side of
+  # the name with settings they write; this reads the settings an account
+  # builds for the rows a machine set.
+  the-passwords-settings-carry-a-machines-hidden-rows =
+    let
+      rows = [
+        ".local/state/some-tool/"
+        ".config/some-tool/token"
+      ];
+      home = account (bareNixos [
+        self.nixosModules.graphical
+        { home-manager.sharedModules = [ { jitsusama.passwords.alsoHidden = rows; } ]; }
+      ]);
+      settings = lib.elemAt home.jitsusama.quickshell.launcher.providers.passwords.daemon 2;
+    in
+    pkgs.runCommandLocal "the-passwords-settings-carry-a-machines-hidden-rows"
+      {
+        nativeBuildInputs = [ pkgs.jq ];
+        inherit settings;
+        wanted = builtins.toJSON rows;
+      }
+      ''
+        if ! jq -e --argjson wanted "$wanted" '.alsoHidden == $wanted' "$settings" > /dev/null; then
+          echo "FAIL the daemon's settings don't carry the machine's rows as alsoHidden:" >&2
+          jq -c 'del(.managers)' "$settings" >&2
+          exit 1
+        fi
+        touch $out
+      '';
+  # A row a machine hides of its own that is no path under home has the
+  # daemon refuse every ask (src/asks/own.rs), which was first seen at an
+  # ask after the switch that carried it (HBZALA, 2026-12-13). The build
+  # refuses it first, by the daemon's own rule, naming each such row and
+  # no row that is a path under home, a folder's and a file's among them,
+  # with or without a last stroke.
+  a-hidden-row-that-is-no-path-fails-the-build =
+    let
+      refusals =
+        rows:
+        lib.concatMapStrings (check: check.message) (
+          lib.filter (check: !check.assertion)
+            (account (bareNixos [
+              self.nixosModules.graphical
+              { home-manager.sharedModules = [ { jitsusama.passwords.alsoHidden = rows; } ]; }
+            ])).assertions
+        );
+      fine = [
+        ".config/some-tool/"
+        ".config/some-tool/token"
+        "some-tool"
+        ".a/b.c/"
+      ];
+      wrong = [
+        "/etc/thing"
+        "/"
+        "../up"
+        "a/../b"
+        "./here"
+        "."
+        ""
+        "a/./b"
+        "a//b"
+        "a/."
+        "a//"
+        "~/a"
+        "$HOME/a"
+      ];
+      said = refusals (fine ++ wrong);
+    in
+    holds "a-hidden-row-that-is-no-path-fails-the-build"
+      "A hidden row that is no path under home wasn't refused at the build, or one that is was."
+      (
+        !lib.hasInfix "jitsusama.passwords.alsoHidden" (refusals fine)
+        && lib.hasInfix "jitsusama.passwords.alsoHidden" said
+        && lib.all (row: lib.hasInfix (builtins.toJSON row) said) wrong
+        && !lib.any (row: lib.hasInfix (builtins.toJSON row) said) fine
+      );
   # While the place is off, the shell's own config names no passwords
   # daemon, so an unfenced process that rewrites the off setting finds
   # nothing for the shell to run. It closes that one setting, not Joel's
@@ -319,6 +399,7 @@ onLinux {
         ./src/asks/emptied.rs
         ./src/asks/history.rs
         ./src/asks/npmrc.rs
+        ./src/asks/own.rs
         ./src/asks/sweep.rs
         ./src/asks/words.rs
         ./src/audit.rs
