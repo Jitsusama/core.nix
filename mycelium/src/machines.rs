@@ -5,12 +5,12 @@
 //!
 //! Where a machine in reach says it links others itself, its row says
 //! how many and its own lines name them, and under the rows one line
-//! says how many of the rooms in reach link another room themselves:
-//! the net as this node holds it. A machine names another only while a
+//! says how many worker machines in reach link another themselves: the
+//! net as this node holds it. A machine names another only while a
 //! session of that one's lives with it by that one's own word
-//! ([`crate::facts::Machine::links`]), so two rooms whose link stands
-//! with no session between them count for nothing there, and a line
-//! that counts none is no proof of a hub and its spokes.
+//! ([`crate::facts::Machine::links`]), so two whose link stands with
+//! no session between them count for nothing there, and a line that
+//! counts none is no proof of a hub and its spokes.
 //!
 //! Where a machine's node says which build of mycelium it runs, by
 //! the time that build was committed ([`crate::facts::Machine::revision`]),
@@ -182,9 +182,9 @@ pub fn one(machine: &Machine, look: &Look) -> String {
     for line in worth_a_look(machine, look) {
         out.push_str(&wrapped(&line, HANGING, "    ", look.width));
     }
-    // What it took for the rooms beside it is said of it alone though
-    // none goes now: under the table that would be a line for every
-    // room for good.
+    // What it took for the machines beside it is said of it alone
+    // though none goes now: under the table that would be a line for
+    // every worker machine for good.
     if let Some(took) = took_beside(machine) {
         out.push_str(&wrapped(&unmarked(&took), HANGING, "    ", look.width));
     }
@@ -197,17 +197,17 @@ fn commands(count: u64) -> String {
     format!("{count} {noun}")
 }
 
-/// What `machine` says of the runs it takes for the rooms beside it,
-/// where a link reaches it: one out of reach or stopped keeps what it
-/// last said, which is no longer what it runs now.
+/// What `machine` says of the runs it takes for the machines beside
+/// it, where a link reaches it: one out of reach or stopped keeps what
+/// it last said, which is no longer what it runs now.
 fn says_beside(machine: &Machine) -> Option<&RunsBeside> {
     (machine.beside.as_ref()).filter(|_| machine.state == Readiness::Ready)
 }
 
-/// What `machine` runs now for the rooms beside it, as it says in its
-/// own facts: how many, for which room each, and how many it has taken
-/// since its node started. Nothing where none goes; a room is said
-/// only with one going ([`RunsBeside::heard`]).
+/// What `machine` runs now for the machines beside it, as it says in
+/// its own facts: how many, for which machine each, and how many it has
+/// taken since its node started. Nothing where none goes; a machine is
+/// said only with one going ([`RunsBeside::heard`]).
 fn runs_beside(machine: &Machine) -> Option<String> {
     let beside = says_beside(machine).filter(|beside| !beside.going.is_empty())?;
     let going: u64 = beside.going.values().map(|count| u64::from(*count)).sum();
@@ -215,7 +215,7 @@ fn runs_beside(machine: &Machine) -> Option<String> {
         .map(|(name, count)| format!("{name} {count}"))
         .collect();
     Some(format!(
-        "{} runs {} for the rooms beside it now ({}), and has taken {} since its node started",
+        "{} runs {} for the machines beside it now ({}), and has taken {} since its node started",
         machine.name,
         commands(going),
         named.join(", "),
@@ -223,14 +223,14 @@ fn runs_beside(machine: &Machine) -> Option<String> {
     ))
 }
 
-/// What `machine` has taken for the rooms beside it since its node
+/// What `machine` has taken for the machines beside it since its node
 /// started, where none goes now ([`runs_beside`] says it where one
 /// does) and it says it took any.
 fn took_beside(machine: &Machine) -> Option<String> {
     let beside = says_beside(machine)?;
     (beside.going.is_empty() && beside.ran > 0).then(|| {
         format!(
-            "{} has taken {} for the rooms beside it since its node started",
+            "{} has taken {} for the machines beside it since its node started",
             machine.name,
             commands(beside.ran)
         )
@@ -339,22 +339,22 @@ fn linked(machine: &Machine) -> &[String] {
     }
 }
 
-/// Whether `machine` is a room: a worker by the way this node reached
-/// it, or given a worker's standing by what it declares, as a room is
-/// told where a build is passed on ([`crate::take::passed::whom`]).
+/// Whether `machine` is a worker machine: a worker by the way this node
+/// reached it, or given a worker's standing by what it declares, as one
+/// is told where a build is passed on ([`crate::take::passed::whom`]).
 fn is_worker_machine(machine: &Machine, guarded: &Guarded) -> bool {
     machine.worker || (machine.declared.as_ref()).is_some_and(|said| said.given_as_worker(guarded))
 }
 
-/// How many of the rooms among `machines` in reach link another of
-/// them themselves, of how many, as one line. A room that names only
-/// itself, a machine that is no room or one out of reach is not counted
-/// as linking.
+/// How many of the worker machines among `machines` in reach link
+/// another of them themselves, of how many, as one line. One that names
+/// only itself, a machine that is no worker machine or one out of reach
+/// is not counted as linking.
 ///
-/// Nothing where fewer than two rooms are in reach, which make no net,
-/// nor where the first of `machines`, this machine's own, is a room
-/// itself: only a link's end says what a machine links, so a room's
-/// node holds neither its own links nor any room's link with it, and
+/// Nothing where fewer than two are in reach, which make no net, nor
+/// where the first of `machines`, this machine's own, is one itself:
+/// only a link's end says what a machine links, so a worker machine's
+/// node holds neither its own links nor any other's link with it, and
 /// the count it could make would leave out every link it is an end of.
 fn net(machines: &[Machine], guarded: &Guarded) -> Option<String> {
     if matches!(machines, [here, ..] if is_worker_machine(here, guarded)) {
@@ -375,7 +375,7 @@ fn net(machines: &[Machine], guarded: &Guarded) -> Option<String> {
         .filter(|machine| machine.links.iter().any(|name| beside(machine, name)))
         .count();
     Some(format!(
-        "Rooms in reach that link another room themselves: {linking} of {}.",
+        "Worker machines in reach that link another themselves: {linking} of {}.",
         worker_machines.len()
     ))
 }
@@ -598,7 +598,7 @@ fn builder_row(builder: &Builder) -> Vec<String> {
 
 /// What about `machine` is worth a person's look, a line each: an update
 /// that ended unsettled, its own health ailing, a disk filling, the
-/// queue's limits it is at, or what it runs for the rooms beside it.
+/// queue's limits it is at, or what it runs for the machines beside it.
 /// Each line is the machine's own words too, so it is held to one line
 /// and drops what draws nothing.
 fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
@@ -897,7 +897,7 @@ mod tests {
         );
     }
 
-    /// Kestrel, saying in its facts what it runs for the rooms beside
+    /// Kestrel, saying in its facts what it runs for the machines beside
     /// it as `beside` has it.
     fn kestrel_running(beside: &serde_json::Value) -> Machine {
         let mut said = serde_json::to_value(kestrel()).expect("its facts write");
@@ -927,14 +927,14 @@ mod tests {
             .expect("it is kept")
     }
 
-    // A build a full room's door turns away runs on the room beside
-    // it. Where it went is said under the table while it goes, and of
-    // one machine asked for by name whenever it has taken any, so the
-    // person sees their rooms pass work between them.
+    // A build a full machine's door turns away runs on the machine
+    // beside it. Where it went is said under the table while it goes,
+    // and of one machine asked for by name whenever it has taken any, so
+    // the person sees their machines pass work between them.
     #[test]
     fn a_machine_running_for_the_rooms_beside_it_says_so() {
         let running = kestrel_running(&json!({"going": {"osprey": 1, "tern": 2}, "ran": 7}));
-        let now = "kestrel runs 3 commands for the rooms beside it now (osprey 1, tern 2), \
+        let now = "kestrel runs 3 commands for the machines beside it now (osprey 1, tern 2), \
                    and has taken 7 since its node started";
         let drawn = table(std::slice::from_ref(&running), &[], &look(200));
         assert!(drawn.contains(now), "under the table: {drawn}");
@@ -949,7 +949,7 @@ mod tests {
         let drawn = table(&[one_going], &[], &look(200));
         assert!(
             drawn.contains(
-                "kestrel runs 1 command for the rooms beside it now (osprey 1), and has \
+                "kestrel runs 1 command for the machines beside it now (osprey 1), and has \
                  taken 1 since its node started"
             ),
             "one is one: {drawn}"
@@ -962,7 +962,7 @@ mod tests {
         let drawn = one(&idle, &look(200));
         assert!(
             drawn.contains(
-                "kestrel has taken 7 commands for the rooms beside it since its node started"
+                "kestrel has taken 7 commands for the machines beside it since its node started"
             ),
             "what it took: {drawn}"
         );
@@ -997,7 +997,7 @@ mod tests {
             back.state == Readiness::Ready && !drawn.contains("beside"),
             "none of one whose node has yet to say it again: {drawn}"
         );
-        // Another machine's word is bounded where it is read: a room
+        // Another machine's word is bounded where it is read: a name
         // with none going, one not named as a machine is and any past
         // sixteen are left out.
         let mut rooms = serde_json::Map::new();
@@ -1012,18 +1012,18 @@ mod tests {
         let drawn = one(&many, &look(400));
         assert!(
             drawn.contains("kestrel runs 16 commands") && drawn.contains("(a@lab 1, r10 1,"),
-            "sixteen rooms at most: {drawn}"
+            "sixteen machines at most: {drawn}"
         );
         assert!(
             drawn.contains("r24 1)") && !drawn.contains("quiet 0") && !drawn.contains("../up"),
-            "and only rooms named as machines with one going: {drawn}"
+            "and only those named as machines with one going: {drawn}"
         );
         assert!(!drawn.contains("aaaa"), "nor one named too long: {drawn}");
         let none_going = kestrel_running(&json!({"going": {"osprey": 0}, "ran": 7}));
         assert_eq!(
             one(&none_going, &look(200)),
             one(&idle, &look(200)),
-            "a room said with none going is none going"
+            "a machine said with none going is none going"
         );
         // A word that doesn't read is none, and costs no machine.
         for unread in [
@@ -1041,7 +1041,7 @@ mod tests {
             odd.name = "kes\u{1b}]0;x\u{7}trel\r".to_owned();
             let drawn = one(&odd, &look(200));
             assert!(
-                drawn.contains("for the rooms beside it")
+                drawn.contains("for the machines beside it")
                     && !drawn.contains(['\u{1b}', '\u{7}', '\r']),
                 "its escape reached a page: {drawn:?}"
             );
@@ -1294,9 +1294,9 @@ mod tests {
         line.map(str::to_owned)
     }
 
-    // Which rooms run which main was asked on 6 December, and the view
-    // of the machines said nothing of it: a room's `taken` line names
-    // only a build it was asked to take.
+    // Which machine runs which build is asked of this view, and a
+    // machine's `taken` line can't answer: it names only a build the
+    // machine was asked to take.
     #[test]
     fn one_machine_says_when_the_build_its_node_runs_was_committed() {
         assert_eq!(
@@ -1339,7 +1339,7 @@ mod tests {
         let lines: Vec<&str> = drawn.lines().collect();
         let net = lines
             .iter()
-            .position(|line| line.starts_with("Rooms in reach"))
+            .position(|line| line.starts_with("Worker machines in reach"))
             .expect("the net's line");
         assert!(
             lines[net + 1].starts_with("Machines in reach that run the newest build said"),
@@ -1776,7 +1776,7 @@ mod tests {
         );
     }
 
-    /// Osprey as a room `name`d, in reach, linking `links` itself.
+    /// Osprey as a worker `name`d, in reach, linking `links` itself.
     fn room(name: &str, links: &[&str]) -> Machine {
         let mut room = osprey();
         room.name = name.to_owned();
@@ -1786,9 +1786,9 @@ mod tests {
         room
     }
 
-    /// `machine` as one this node reached as no worker, a room by what it
-    /// declares of itself alone, as a room's own node holds the rooms
-    /// beside it and itself.
+    /// `machine` as one this node reached as no worker, a worker machine
+    /// by what it declares of itself alone, as a worker machine's own
+    /// node holds the machines beside it and itself.
     fn declared(mut machine: Machine) -> Machine {
         machine.worker = false;
         machine.declared = Some(
@@ -1800,7 +1800,7 @@ mod tests {
         machine
     }
 
-    /// Kestrel, then four rooms: tern linking two, wren one, gull none,
+    /// Kestrel, then four workers: tern linking two, wren one, gull none,
     /// and heron out of reach since it said it links tern.
     fn net_of_rooms() -> Vec<Machine> {
         let mut heron = room("heron", &["tern"]);
@@ -1834,7 +1834,7 @@ mod tests {
                 "heron (worker)  unreachable               ? of 48 GiB   130 of 994 GB            \
                  battery 100%",
                 "",
-                "Rooms in reach that link another room themselves: 2 of 3.",
+                "Worker machines in reach that link another themselves: 2 of 3.",
                 "",
             ],
             "{drawn}"
@@ -1843,7 +1843,7 @@ mod tests {
 
     #[test]
     fn long_names_leave_the_links_shown_down_to_sixty_columns_and_the_net_s_line_whole() {
-        // Named as long as a provider names a room, so little else fits.
+        // Named as long as a provider names a machine, so little else fits.
         let long = |name: &str| format!("{name}-provider-skiff-1796532548");
         let (tern, wren) = (long("tern"), long("wren"));
         let rooms = [
@@ -1865,7 +1865,7 @@ mod tests {
             "{drawn}"
         );
         assert_eq!(
-            lines[5], "Rooms in reach that link another room themselves: 2 of 2.",
+            lines[5], "Worker machines in reach that link another themselves: 2 of 2.",
             "{drawn}"
         );
         // At sixty the names, their state and what they link still fit.
@@ -1886,7 +1886,7 @@ mod tests {
             assert!(long.is_empty(), "lines past {width} columns: {long:?}");
             let said: String = drawn.split_whitespace().collect::<Vec<_>>().join(" ");
             assert!(
-                said.contains("Rooms in reach that link another room themselves: 2 of 2."),
+                said.contains("Worker machines in reach that link another themselves: 2 of 2."),
                 "at {width} the net's line was cut:\n{drawn}"
             );
         }
@@ -1908,11 +1908,11 @@ mod tests {
             lines[4..6],
             [
                 "",
-                "Rooms in reach that link another room themselves: 0 of 2."
+                "Worker machines in reach that link another themselves: 0 of 2."
             ],
             "{drawn}"
         );
-        // Fewer than two rooms in reach make no net to say.
+        // Fewer than two worker machines in reach make no net to say.
         let mut gone = room("tern", &["wren"]);
         gone.state = Readiness::Stopped;
         for rooms in [
@@ -1921,7 +1921,7 @@ mod tests {
         ] {
             let drawn = table(&rooms, &[], &look(120));
             assert!(
-                !drawn.contains("Rooms in reach") && !drawn.contains("links"),
+                !drawn.contains("Worker machines in reach") && !drawn.contains("links"),
                 "{drawn}"
             );
         }
@@ -1929,9 +1929,9 @@ mod tests {
 
     #[test]
     fn drawn_by_a_room_s_own_node_the_rows_count_and_no_line_says_the_net() {
-        // A room's node holds neither its own links nor a room's link
-        // with it: wren and gull link tern here, and say only each
-        // other.
+        // A worker machine's node holds neither its own links nor
+        // another's link with it: wren and gull link tern here, and say
+        // only each other.
         let beside = [
             declared(room("wren", &["gull"])),
             declared(room("gull", &["wren"])),
@@ -1942,14 +1942,14 @@ mod tests {
         let drawn = table(&from_tern, &[], &look(120));
         assert!(
             drawn.contains("\nwren     ready  1 ") && drawn.contains("\ngull     ready  1 "),
-            "each room's row says what it said:\n{drawn}"
+            "each machine's row says what it said:\n{drawn}"
         );
-        assert!(!drawn.contains("Rooms in reach"), "{drawn}");
-        // The same two from a machine that is no room are a net.
+        assert!(!drawn.contains("Worker machines in reach"), "{drawn}");
+        // The same two from a machine that is no worker machine are a net.
         let from_kestrel: Vec<Machine> = std::iter::once(kestrel()).chain(beside).collect();
         let drawn = table(&from_kestrel, &[], &look(120));
         assert!(
-            drawn.contains("\nRooms in reach that link another room themselves: 2 of 2.\n"),
+            drawn.contains("\nWorker machines in reach that link another themselves: 2 of 2.\n"),
             "{drawn}"
         );
     }
@@ -1960,13 +1960,13 @@ mod tests {
             let drawn = table(rooms, &[], &look(120));
             drawn
                 .lines()
-                .find_map(|line| line.strip_prefix("Rooms in reach that link another room "))
+                .find_map(|line| line.strip_prefix("Worker machines in reach that link another "))
                 .map(str::to_owned)
         };
         let mut heron = room("heron", &[]);
         heron.state = Readiness::Unreachable;
-        // Tern names itself, a machine that is no room, one out of
-        // reach and one this node holds nothing of.
+        // Tern names itself, a machine that is no worker machine, one
+        // out of reach and one this node holds nothing of.
         let alone = [
             kestrel(),
             room("tern", &["tern", "kestrel", "heron", "gull"]),
@@ -1979,8 +1979,8 @@ mod tests {
             row.contains("\ntern (worker)   ready        4 "),
             "its row says how many it named all the same:\n{row}"
         );
-        // A room is one by what it declares too, as where this node is
-        // a room itself and reached it as no worker.
+        // A machine is a worker machine by what it declares too, as where
+        // this node's own is one and reached it as no worker.
         let beside = [
             kestrel(),
             room("tern", &["wren"]),
@@ -2039,7 +2039,7 @@ mod tests {
 
     #[test]
     fn what_a_room_says_it_links_and_took_acts_on_no_terminal_and_passes_no_edge() {
-        // A room says the names it links and its take's words itself.
+        // A machine says the names it links and its take's words itself.
         let wide = "港湾のノード".repeat(10);
         let mut tern = room("tern", &["wren\u{1b}]0;x\u{7}", wide.as_str(), "gu\r\nll"]);
         tern.taken = Some(json!({
@@ -2051,7 +2051,7 @@ mod tests {
             let drawn = one(&tern, &look(width));
             assert!(
                 !drawn.contains(['\u{1b}', '\u{7}', '\r']),
-                "a room's escape reached the terminal at {width}: {drawn:?}"
+                "a machine's escape reached the terminal at {width}: {drawn:?}"
             );
             let long: Vec<&str> = drawn
                 .lines()
