@@ -7,7 +7,8 @@
 //! speaks and of what is open to sense.
 //!
 //! A reader takes the file into its own memory, so none longer than
-//! [`MOST`] is taken, and no more of one is read than a byte past
+//! [`MOST`] is taken: none of one that says it is longer is read,
+//! and of one that holds more than it says no more than a byte past
 //! that. Nothing here bounds how long an open or a
 //! read takes that its kernel doesn't end: a plain file on a mount
 //! that never answers holds its reader for as long as that mount
@@ -29,18 +30,30 @@ const MOST: u64 = 16 * 1024 * 1024;
 /// waiting on a pipe's writer, then judged by what was opened, so nothing
 /// put in its place between judging and reading is read. Anything but a
 /// plain file is refused as [`io::ErrorKind::InvalidData`], as is one
-/// that holds more than [`MOST`] bytes, of which no more is taken than
-/// tells it so; one that isn't there is [`io::ErrorKind::NotFound`].
+/// that holds more than [`MOST`] bytes: unread where it says so itself,
+/// and with no more of it taken than tells it so where it holds more
+/// than it says, as the kernel's own files do ([`taken`]). One that
+/// isn't there is [`io::ErrorKind::NotFound`].
 pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
     let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
     let opened = fs::File::from(rustix::fs::open(file, flags, Mode::empty())?);
-    if !opened.metadata()?.is_file() {
+    let said = opened.metadata()?;
+    if !said.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "it isn't a plain file",
         ));
     }
+    if said.len() > MOST {
+        return Err(past());
+    }
     taken(opened)
+}
+
+/// The refusal of what holds more than [`MOST`] bytes.
+fn past() -> io::Error {
+    let why = format!("it holds more than {MOST} bytes");
+    io::Error::new(io::ErrorKind::InvalidData, why)
 }
 
 /// What `from` holds, where that is no more than [`MOST`] bytes: no
@@ -51,10 +64,7 @@ fn taken(from: impl io::Read) -> io::Result<Vec<u8>> {
     from.take(MOST + 1).read_to_end(&mut text)?;
     // A length that fits no count of bytes is past the bound too.
     if !u64::try_from(text.len()).is_ok_and(|read| read <= MOST) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("it holds more than {MOST} bytes"),
-        ));
+        return Err(past());
     }
     Ok(text)
 }
