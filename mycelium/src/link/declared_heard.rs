@@ -626,12 +626,12 @@ mod tests {
     /// Whether `homed` tells the other end each session as a worker
     /// beside it reads one.
     fn told_beside(homed: &super::super::Homed) -> bool {
-        homed.siblings()
+        homed.told_as_beside()
     }
 
     /// Whether `homed` tells the other end few only for a hold.
     fn few_held(homed: &super::super::Homed) -> bool {
-        homed.made && !homed.made
+        homed.few_by_a_hold()
     }
 
     /// What skiff's log is told as `homed` begins to share quests

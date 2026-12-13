@@ -73,7 +73,8 @@ impl<S: Store> End<S> {
 
     /// Sends the messages among `ids` the other end doesn't hold yet,
     /// except those that stay on this machine and, when `judged`, those
-    /// it can't use, which are held back until it can. None goes to
+    /// it can't use, which are held back until it can, or wait where a
+    /// reach holds its machine ([`Homed::few_by_a_hold`]). None goes to
     /// the machine that keeps copies ([`Self::lines_that_cross`]).
     pub(in crate::link) async fn send_messages(
         &mut self,
@@ -106,6 +107,9 @@ impl<S: Store> End<S> {
                     .usable(&id, lives, |earlier| store.message(earlier));
                 if usable == Some(false) {
                     self.fared(&id, Fare::Held);
+                    if self.homed.few_by_a_hold() {
+                        self.held_back.wait(id);
+                    }
                     continue;
                 }
             }
@@ -182,7 +186,16 @@ impl<S: Store> End<S> {
                 let (usable, aim) = lives.judged(&body, |earlier| self.store.message(earlier));
                 if !usable {
                     self.fared(&id, Fare::Held);
-                    self.held_back.hold(id, aim);
+                    // What a worker can't use waits for a machine a
+                    // reach holds, which may be the person's own: an
+                    // hour sets it aside, and the hold's lifting or
+                    // the next link judges it again
+                    // ([`HeldBack::wait`]).
+                    if self.homed.few_by_a_hold() {
+                        self.held_back.wait(id);
+                    } else {
+                        self.held_back.hold(id, aim);
+                    }
                     continue;
                 }
             }

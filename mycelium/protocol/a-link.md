@@ -1347,6 +1347,26 @@ The lines are:
    saves what is said and keeps nothing from an end that says
    falsely what it is: one that never says it is a worker is told
    whole.
+   A machine that says it always reaches a network, where this end's
+   node gave no answer of the networks it guards, is held by that
+   reach: a worker it didn't make tells it as it tells a worker
+   beside it, few and as far as its own work, and sends it no line a
+   worker can't use, until an answer judges it. A hold may lift
+   within the minute and the machine may be the person's own, so it
+   costs that machine nothing it was told: each session this link
+   already told it keeps its place there, past the few, and is said
+   ended only once an answer makes the machine a worker. Each line
+   kept from it waits as a word heard over a link waits there: as
+   many as 4096 read again each minute for an hour from when each was
+   sent, the rest set aside, and where the link ends first, in order,
+   as many as 4096 kept for the next link to judge and the others let
+   go, counted in one line of the log. One judged the person's own is
+   then told each session whole, on no pace, and sent what waited for
+   it, as it next says what it declares after that answer, though
+   nothing of either moved. An end whose own machine is so held tells
+   and keeps as one yet to learn what its machine declares: every
+   session whole, to a worker and of one, for as long as its node
+   gives no answer.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by", "held_before", "returning"}}`: `set` holds each
