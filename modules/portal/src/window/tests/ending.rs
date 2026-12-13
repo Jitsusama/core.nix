@@ -296,7 +296,8 @@ fn a_window_s_end_is_weighed_for_the_journal_by_whether_he_asked_for_it() {
                 front: false,
             }),
             Weight::Said,
-            "it started again by itself, a newer one installed and he away",
+            "it started again by itself, a newer one installed and its terminal out of focus five \
+             minutes",
         ),
         (
             Ok(Ended::Renewed {

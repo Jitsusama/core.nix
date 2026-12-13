@@ -1445,12 +1445,12 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
         Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
         Ok(Ended::Again) => (Weight::Said, "he started it again".to_owned()),
         Ok(Ended::Renewed { front, .. }) => {
-            let away = if *front {
+            let left = if *front {
                 "nothing of his in fifteen minutes"
             } else {
-                "he away"
+                "its terminal out of focus five minutes"
             };
-            let how = format!("it started again by itself, a newer one installed and {away}");
+            let how = format!("it started again by itself, a newer one installed and {left}");
             (Weight::Said, how)
         }
         Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
