@@ -285,6 +285,9 @@ fn only_a_whole_pass_that_ran_its_course_says_what_it_left_for_sessions() {
             end,
             band: Band::NearlyFull,
             freed: 0,
+            unmeasured: 0,
+            batches: 0,
+            settled: 0.0,
             actions: Vec::new(),
         };
         left_for_sessions(&candidates, &report, (goal, whole)).map(|kept| kept.builds)

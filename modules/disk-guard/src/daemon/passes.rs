@@ -14,7 +14,7 @@ use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
 use crate::host::{FRESH, Reclaim, Scan};
-use crate::journal::{Journal, Journaled, Line};
+use crate::journal::{Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe};
 use crate::pass::{End, Goal, Learned, pass};
 use crate::pool::pool;
@@ -163,16 +163,16 @@ pub(super) const ERROR_LEVEL: &str = if cfg!(target_os = "linux") { "<3>" } else
 // survey's notes say theirs too.
 pub(super) use crate::WARNING_LEVEL;
 
-/// Says how a pass that took `seconds` went, at `when`, and how it went
-/// wrong if it did, where people look: the journal or the Mac's log file,
-/// since the guard's own journal is read only by the guard.
+/// Says how a pass that `spent` its seconds so went, at `when`, and how
+/// it went wrong if it did, where people look: the journal or the Mac's
+/// log file, since the guard's own journal is read only by the guard.
 pub(super) fn say_pass(
     report: &crate::pass::Report,
     scan: &Scan,
-    seconds: f64,
+    spent: &crate::pass::Spent,
     when: &str,
 ) -> Option<crate::pass::Failing> {
-    if let Some(line) = crate::pass::told(report, seconds, when) {
+    if let Some(line) = crate::pass::told(report, spent, when) {
         say!("{line}");
     }
     if scan.went_unheard() {
@@ -568,7 +568,7 @@ impl Guard {
         }
     }
 
-    /// Says how the pass on `device` that took `seconds` went, as
+    /// Says how the pass on `device` that `spent` its seconds so went, as
     /// `say_pass` does, and what it left among `candidates` only for a
     /// session that lives, where a pass `aimed` so has that to say
     /// (`pass::left_for_sessions`) and it isn't as last said.
@@ -578,10 +578,10 @@ impl Guard {
         (device, aimed): (u64, (Goal, bool)),
         (report, candidates): (&crate::pass::Report, &[crate::plan::Candidate]),
         scan: &Scan,
-        seconds: f64,
+        spent: &crate::pass::Spent,
     ) -> Option<crate::pass::Failing> {
         let when = crate::clock::stamp(tick.wall);
-        let failing = say_pass(report, scan, seconds, &when);
+        let failing = say_pass(report, scan, spent, &when);
         if let Some(kept) = crate::pass::left_for_sessions(candidates, report, aimed) {
             let said = &mut self.said.sessions;
             if let Some(line) = said.changed(device, &kept, report.band, &when) {
@@ -675,18 +675,25 @@ impl Guard {
         self.learn_from_pass(tick, device, (goal, why, whole), &report, scan, started);
         self.note_actions(here, &report.actions, (tick.wall, &given_up), &held);
         let end = self.ended(device, why, &report.end, scan);
-        let seconds = started.elapsed().as_secs_f64();
+        let spent = crate::pass::Spent {
+            seconds: started.elapsed().as_secs_f64(),
+            rested: pacer.borrow().rested(),
+        };
         let told = (&report, candidates.as_slice());
-        let failing = self.say_pass_and_kept(tick, (device, (goal, whole)), told, scan, seconds);
+        let failing = self.say_pass_and_kept(tick, (device, (goal, whole)), told, scan, &spent);
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.
-        let line = Line::Pass {
+        let line = Line::Pass(Passed {
             at: tick.wall,
             band: report.band,
             end: end.clone(),
             freed: report.freed,
-            seconds,
+            unmeasured: report.unmeasured,
+            seconds: spent.seconds,
+            rested: spent.rested,
+            settled: report.settled,
+            batches: report.batches,
             why: why.word(),
             offered: here.len(),
             judged: report.actions.len(),
@@ -694,19 +701,30 @@ impl Guard {
             read: walk.end().read,
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
-        };
+        });
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
         self.started.remove(&path);
-        let last = LastPass {
+        self.remember(LastPass {
             at: tick.wall,
             path,
             band: report.band,
             end,
             freed: report.freed,
             failing,
-        };
+        });
+        // After the pass's own line, and told of rather than returned when
+        // refused, as a full disk's journal does: the pass has done its
+        // work, so they cost it neither its record nor the rest of the step.
+        self.journal_replaced(here, &report, tick.wall);
+        answer.unwrap_or(report.end)
+    }
+
+    /// Keeps `last` as the last pass, and as the one that failed where it
+    /// did; a later pass on that disk that freed something, or found it
+    /// better than filling, ends what failed.
+    fn remember(&mut self, last: LastPass) {
         if last.failing.is_some() {
             self.failed = Some(last.clone());
         } else if self.failed.as_ref().is_some_and(|failed| {
@@ -715,11 +733,6 @@ impl Guard {
             self.failed = None;
         }
         self.last = Some(last);
-        // After the pass's own line, and told of rather than returned when
-        // refused, as a full disk's journal does: the pass has done its
-        // work, so they cost it neither its record nor the rest of the step.
-        self.journal_replaced(here, &report, tick.wall);
-        answer.unwrap_or(report.end)
     }
 
     /// The pacer for a pass in `band` on the filesystem at `path`. Until

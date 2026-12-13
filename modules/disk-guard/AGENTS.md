@@ -719,7 +719,18 @@ or launchd, and [`home.nix`][2] the account's.
   count for the process: every thread of it, and each command it ran
   and had waited for by the pass's end, a Nix delete among them. On 9
   December three collects said they read 6 MB where their deletes read
-  8 GB. A read is what a walk
+  8 GB. A pass says where its seconds went beside its takes: how long
+  its pacer rested (`rested`), after each batch of unlinks and on while
+  the disk was strained, and how long it waited for how many batches to
+  settle before measuring each (`settled`, `batches`), which for a pass
+  that can wait is the filesystem's own commit, half a minute a batch.
+  On 11 December a healthy laptop's pass took one install in 568
+  seconds and nothing said which held them. What a pass freed is what
+  it measured, so the listed size of a last batch it took and ended
+  before measuring, stopped or failing as it settled, is `unmeasured`:
+  that pass was stopped as it settled and said it freed nothing. Its
+  line in the log and its row in `disk-guard journal` say the same.
+  A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
   holds the disks, marking the builds, and a survey for a clear,
@@ -2823,6 +2834,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
 | `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
+| `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
 | `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
 | `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |

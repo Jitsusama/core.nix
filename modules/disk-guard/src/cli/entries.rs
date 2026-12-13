@@ -50,6 +50,30 @@ fn sized(entry: &Value) -> [String; 4] {
     ]
 }
 
+/// Where the seconds of the pass `entry` went beside its takes: how
+/// long it rested and how long it waited for its batches to settle,
+/// once the two come to a second, since a row counts in seconds and a
+/// pass in a hurry would say nothing twice. A journal from before
+/// passes said so says nothing.
+fn waited(entry: &Value) -> String {
+    let (Some(rested), Some(settled)) = (entry["rested"].as_f64(), entry["settled"].as_f64())
+    else {
+        return String::new();
+    };
+    if rested + settled < 1.0 {
+        return String::new();
+    }
+    let batches = match entry["batches"].as_u64().unwrap_or(0) {
+        1 => "1 batch".to_owned(),
+        batches => format!("{batches} batches"),
+    };
+    format!(
+        ", {} resting and {} settling {batches}",
+        span(rested),
+        span(settled)
+    )
+}
+
 /// What a journal line says after when, whose and in what band: what
 /// was done, to what kind, how big, and what. A pass says its kind as
 /// what set it going, how big as what it freed, and what as how it ended
@@ -77,12 +101,22 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["why"].as_str().unwrap_or_default().to_owned(),
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
-                "{}{}",
+                "{}{}{}{}",
                 entry["end"].as_str().unwrap_or("?"),
                 // A journal from before passes were timed says nothing.
                 entry["seconds"]
                     .as_f64()
                     .map_or_else(String::new, |seconds| format!(" in {}", span(seconds))),
+                waited(entry),
+                // What it freed is what it measured, so what it took and
+                // ended before measuring is said beside it.
+                entry["unmeasured"]
+                    .as_u64()
+                    .filter(|unmeasured| *unmeasured > 0)
+                    .map_or_else(String::new, |unmeasured| format!(
+                        ", {} taken and never measured",
+                        size(unmeasured)
+                    )),
             ),
         ],
         // A pass at work has freed nothing it can say yet.

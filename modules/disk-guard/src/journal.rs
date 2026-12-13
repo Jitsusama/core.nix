@@ -5,16 +5,18 @@
 
 use crate::band::Band;
 use crate::holders::Taken;
-use crate::pass::{Outcome, Reclaimer};
-use crate::plan::Candidate;
+use crate::pass::Outcome;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+
+mod journaled;
+pub use journaled::Journaled;
 
 /// Where a journal starts again, and keeps one earlier file.
 pub const LIMIT: u64 = 16 << 20;
@@ -128,6 +130,46 @@ pub struct Cleared {
     pub bytes: u64,
 }
 
+/// A pass, how it ended, and how long it took; what set it going, how
+/// many things it was handed, how many of those its windows made due
+/// and it judged, each once, taken, kept or failed, and how long the
+/// survey that offered them took, or none when no survey did. One that
+/// ended exhausted having judged none had nothing due, so it can be
+/// told from one that kept all it judged; a reach that ended reached
+/// having judged none was at its target already. Every pass one survey
+/// served carries its seconds, so passes of one step at the same
+/// seconds shared one walk. Each says too what it read from disk, and
+/// what its survey did, where that can be told, so the walk that costs
+/// the disk most is named; and what the whole guard read while it ran,
+/// the commands it ran and waited for among them, which its own count
+/// leaves out: on 9 December three passes collecting Nix's garbage
+/// said they read 6 MB while their deletes read 8 GB. And where its
+/// seconds went beside its takes: how long its pacer `rested`, and
+/// how long it waited for how many `batches` to settle before each
+/// was measured, since a pass on 11 December took one install in 568
+/// seconds and nothing said which held them. What it freed is what
+/// it measured: the listed size of a last batch it took and ended
+/// before measuring is `unmeasured`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Passed {
+    pub at: f64,
+    pub band: Band,
+    pub end: String,
+    pub freed: u64,
+    pub unmeasured: u64,
+    pub seconds: f64,
+    pub rested: f64,
+    pub settled: f64,
+    pub batches: usize,
+    pub why: &'static str,
+    pub offered: usize,
+    pub judged: usize,
+    pub surveyed: Option<f64>,
+    pub read: Option<u64>,
+    pub survey_read: Option<u64>,
+    pub whole_read: Option<u64>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Line {
     /// One candidate, and what became of it.
@@ -145,34 +187,8 @@ pub enum Line {
         path: PathBuf,
         root: PathBuf,
     },
-    /// A pass, how it ended, and how long it took; what set it going, how
-    /// many things it was handed, how many of those its windows made due
-    /// and it judged, each once, taken, kept or failed, and how long the
-    /// survey that offered them took, or none when no survey did. One that
-    /// ended exhausted having judged none had nothing due, so it can be
-    /// told from one that kept all it judged; a reach that ended reached
-    /// having judged none was at its target already. Every pass one survey
-    /// served carries its seconds, so passes of one step at the same
-    /// seconds shared one walk. Each says too what it read from disk, and
-    /// what its survey did, where that can be told, so the walk that costs
-    /// the disk most is named; and what the whole guard read while it ran,
-    /// the commands it ran and waited for among them, which its own count
-    /// leaves out: on 9 December three passes collecting Nix's garbage
-    /// said they read 6 MB while their deletes read 8 GB.
-    Pass {
-        at: f64,
-        band: Band,
-        end: String,
-        freed: u64,
-        seconds: f64,
-        why: &'static str,
-        offered: usize,
-        judged: usize,
-        surveyed: Option<f64>,
-        read: Option<u64>,
-        survey_read: Option<u64>,
-        whole_read: Option<u64>,
-    },
+    /// A pass as it ended.
+    Pass(Passed),
     /// A pass at work, written once as its survey begins, or its judging
     /// when another's survey served it, on the disk mounted at `path`, in
     /// `band`, for `why`. Its own line comes only as it ends, and one on 6
@@ -286,6 +302,19 @@ pub enum Line {
     },
 }
 
+impl Passed {
+    fn json(&self) -> Value {
+        json!({
+            "event": "pass", "at": self.at, "band": self.band, "end": self.end,
+            "freed": self.freed, "unmeasured": self.unmeasured, "seconds": self.seconds,
+            "rested": self.rested, "settled": self.settled, "batches": self.batches,
+            "why": self.why, "offered": self.offered, "judged": self.judged,
+            "surveyed": self.surveyed, "read": self.read, "survey_read": self.survey_read,
+            "whole_read": self.whole_read,
+        })
+    }
+}
+
 impl Line {
     fn json(&self) -> Value {
         let mut line = match self {
@@ -303,25 +332,7 @@ impl Line {
                     "outcome": outcome, "reason": reason,
                 })
             }
-            Line::Pass {
-                at,
-                band,
-                end,
-                freed,
-                seconds,
-                why,
-                offered,
-                judged,
-                surveyed,
-                read,
-                survey_read,
-                whole_read,
-            } => json!({
-                "event": "pass", "at": at, "band": band, "end": end, "freed": freed,
-                "seconds": seconds, "why": why, "offered": offered, "judged": judged,
-                "surveyed": surveyed, "read": read, "survey_read": survey_read,
-                "whole_read": whole_read,
-            }),
+            Line::Pass(passed) => passed.json(),
             Line::Walk {
                 at,
                 step,
@@ -402,7 +413,7 @@ impl Line {
                 vec![("path", path.as_path()), ("root", root.as_path())]
             }
             Line::Replaced { target, .. } => vec![("target", target.as_path())],
-            Line::Pass { .. } | Line::Walk { .. } | Line::Survey { .. } => Vec::new(),
+            Line::Pass(_) | Line::Walk { .. } | Line::Survey { .. } => Vec::new(),
         }
     }
 }
@@ -539,80 +550,6 @@ fn passed_over(line: &Value) -> Option<(String, f64)> {
 fn ends_linking(line: &Value) -> Option<bool> {
     let of_one = line["event"] == "action" && line["kind"] == DEDUPE;
     of_one.then(|| line["reason"] != crate::pass::LINKING)
-}
-
-/// A reclaimer that journals each candidate as it's taken: a directory
-/// is begun first, durably, so a guard that dies with it moved aside
-/// knows where to look when it starts again. A file goes in one unlink
-/// and needs no beginning. Journalling never stands in the way of
-/// reclaiming: a full disk refuses the journal just when a pass matters
-/// most, so what can't be written is told of and the pass goes on.
-pub struct Journaled<'a, R> {
-    pub inner: R,
-    pub journal: &'a mut Journal,
-    /// The root each candidate's delete is anchored to.
-    pub roots: HashMap<crate::plan::Key, PathBuf>,
-    /// A wall time, as the step's tick read it, and the same moment on the
-    /// monotonic clock. Each line is stamped that far on from it: a pass on
-    /// 16 November ran from 20:44 to 23:34, and its lines all saying 20:44
-    /// hid what it took at 22:46 from the one reading that hour.
-    pub at: f64,
-    pub since: std::time::Instant,
-    pub band: Band,
-}
-
-impl<R> Journaled<'_, R> {
-    fn now(&self) -> f64 {
-        self.at + self.since.elapsed().as_secs_f64()
-    }
-}
-
-impl<R: Reclaimer> Reclaimer for Journaled<'_, R> {
-    fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
-        // A command deletes nothing at its candidate's name, which is
-        // its folder and its source's: a folder standing at that name
-        // is another offer's, and begun for the command it was handed
-        // to a guard started again as a delete left unfinished.
-        let directory = !candidate.class.command()
-            && fs::symlink_metadata(&candidate.path).is_ok_and(|meta| meta.is_dir());
-        if directory && let Some(root) = self.roots.get(&candidate.key()) {
-            let begun = self.journal.write(&Line::Begin {
-                at: self.now(),
-                path: candidate.path.clone(),
-                root: root.clone(),
-            });
-            if let Err(error) = begun {
-                say!(
-                    "disk-guard: journalling {}: {error}",
-                    candidate.path.display()
-                );
-            }
-        }
-        let outcome = self.inner.reclaim(candidate);
-        let done = self.journal.write(&Line::Action {
-            at: self.now(),
-            band: self.band,
-            path: candidate.path.clone(),
-            kind: candidate.class.kind().to_owned(),
-            size: candidate.size,
-            outcome: outcome.clone(),
-        });
-        if let Err(error) = done {
-            say!(
-                "disk-guard: journalling {}: {error}",
-                candidate.path.display()
-            );
-        }
-        outcome
-    }
-
-    fn stopping(&self) -> bool {
-        self.inner.stopping()
-    }
-
-    fn waiting(&self) -> bool {
-        self.inner.waiting()
-    }
 }
 
 pub struct Journal {

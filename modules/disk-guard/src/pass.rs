@@ -214,7 +214,42 @@ pub struct Report {
     pub band: Band,
     /// Free space gained, measured.
     pub freed: u64,
+    /// The listed size of what its last batch took, where the pass ended
+    /// before that batch was measured: stopped between two takes, or
+    /// failing as it settled or measured. On 11 December a pass took a
+    /// 682 MB install and was stopped as it settled, and said it freed
+    /// nothing, which was all its line gave.
+    pub unmeasured: u64,
+    /// The batches it settled to measure.
+    pub batches: usize,
+    /// The seconds it waited for those to settle. A pass that can wait
+    /// waits out the filesystem's own commit for each, so one take can
+    /// cost half a minute here that no row otherwise says.
+    pub settled: f64,
     pub actions: Vec<Acted>,
+}
+
+impl Report {
+    /// A pass that has done nothing yet, begun on a disk last in `band`.
+    fn begun(band: Band) -> Report {
+        Report {
+            end: End::Exhausted,
+            band,
+            freed: 0,
+            unmeasured: 0,
+            batches: 0,
+            settled: 0.0,
+            actions: Vec::new(),
+        }
+    }
+}
+
+/// How long a pass took, and how long of that its pacer rested: after
+/// each batch of unlinks, and on while the disk was strained.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spent {
+    pub seconds: f64,
+    pub rested: f64,
 }
 
 /// One candidate a pass judged, and what became of it. Its class's
@@ -240,7 +275,10 @@ impl Acted {
 
 /// The line a pass leaves in the guard's log once it has tried to take
 /// something, said at `when`; a pass that only judged and kept says nothing.
-pub fn told(report: &Report, seconds: f64, when: &str) -> Option<String> {
+/// It says where its seconds went beside its takes, resting and settling,
+/// and what it took and never measured, since a gentle pass of one take
+/// ran nine minutes and its line read as nine minutes of deleting.
+pub fn told(report: &Report, spent: &Spent, when: &str) -> Option<String> {
     let tried = report
         .actions
         .iter()
@@ -252,11 +290,26 @@ pub fn told(report: &Report, seconds: f64, when: &str) -> Option<String> {
         .filter(|acted| acted.outcome == Outcome::Reclaimed)
         .count();
     let band = while_band(report.band);
+    let Spent { seconds, rested } = *spent;
+    let batches = match report.batches {
+        1 => "1 batch".to_owned(),
+        batches => format!("{batches} batches"),
+    };
+    let unmeasured = if report.unmeasured == 0 {
+        String::new()
+    } else {
+        format!(
+            ", and {} as listed taken and never measured",
+            crate::units::shown(report.unmeasured)
+        )
+    };
     (tried > 0).then(|| {
         format!(
             "disk-guard: at {when} a pass {band} took {took} of the {tried} it tried, \
-             freeing {} in {seconds:.1} s",
-            crate::units::shown(report.freed)
+             freeing {} in {seconds:.1} s: {rested:.1} s resting, {:.1} s settling \
+             {batches}{unmeasured}",
+            crate::units::shown(report.freed),
+            report.settled,
         )
     })
 }
@@ -436,12 +489,7 @@ pub fn pass(
     goal: Goal,
     learned: &mut Learned,
 ) -> Report {
-    let mut report = Report {
-        end: End::Exhausted,
-        band: previous,
-        freed: 0,
-        actions: Vec::new(),
-    };
+    let mut report = Report::begun(previous);
     let mut taken = vec![false; candidates.len()];
     let mut band = previous;
     let began = disk.now();
@@ -486,7 +534,9 @@ pub fn pass(
             taken[left[tried]] = true;
         }
         report.actions.extend(taking.actions);
+        let listed: u64 = taking.freeing.iter().map(|taken| taken.size).sum();
         if taking.stopped {
+            report.unmeasured = listed;
             report.end = End::Stopped;
             return report;
         }
@@ -504,12 +554,12 @@ pub fn pass(
             }
             continue;
         }
-        if let Err(error) = disk.settle() {
-            return failed(report, &error);
-        }
-        let after = match disk.space() {
+        let after = match settled(disk, &mut report) {
             Ok(space) => space,
-            Err(error) => return failed(report, &error),
+            Err(error) => {
+                report.unmeasured = listed;
+                return failed(report, &error);
+            }
         };
         let freed = after.free.saturating_sub(before.free);
         report.freed += freed;
@@ -533,6 +583,16 @@ pub fn pass(
         }
         credit(learned, &batch, freed);
     }
+}
+
+/// The disk's space once it has settled what a batch took, the batch
+/// and its wait counted in `report`, or why it wouldn't settle or say.
+fn settled(disk: &mut impl Disk, report: &mut Report) -> io::Result<Space> {
+    let began = disk.now();
+    let settled = disk.settle();
+    report.batches += 1;
+    report.settled += disk.now() - began;
+    settled.and_then(|()| disk.space())
 }
 
 /// What one batch took of what a pass offered.

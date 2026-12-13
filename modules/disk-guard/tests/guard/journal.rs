@@ -1,6 +1,6 @@
 use crate::odd;
 use disk_guard::band::Band;
-use disk_guard::journal::{Journal, Journaled, Line};
+use disk_guard::journal::{Journal, Journaled, Line, Passed};
 use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::{Candidate, Class};
 use std::fs;
@@ -29,6 +29,51 @@ fn lines(path: &Path) -> Vec<serde_json::Value> {
         .collect()
 }
 
+/// A reach's pass that took 42.5 seconds, 30 of them resting and 9.5
+/// settling two batches, and ended with 1 MiB taken and unmeasured.
+fn passed() -> Line {
+    Line::Pass(Passed {
+        at: 1_760_000_010.0,
+        band: Band::Filling,
+        end: "reached".to_owned(),
+        freed: 1 << 30,
+        unmeasured: 1 << 20,
+        seconds: 42.5,
+        rested: 30.0,
+        settled: 9.5,
+        batches: 2,
+        why: "reach",
+        offered: 3,
+        judged: 2,
+        surveyed: Some(7.25),
+        read: Some(1 << 20),
+        survey_read: Some(1 << 30),
+        whole_read: Some(3 << 30),
+    })
+}
+
+// On 11 December a pass took one install in 568 seconds and was stopped
+// as it settled: its line said the seconds and that it freed nothing.
+#[test]
+fn a_pass_s_line_says_where_its_seconds_went_and_what_it_never_measured() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    Journal::new(&path, 1 << 20).write(&passed()).unwrap();
+    let read = lines(&path);
+    let said = |key: &str| read[0][key].clone();
+    assert_eq!(
+        [said("rested"), said("settled"), said("batches")],
+        [json!(30.0), json!(9.5), json!(2)],
+        "a pass's line didn't say how long it rested and settled, and in how many batches"
+    );
+    assert_eq!(
+        [said("freed"), said("unmeasured")],
+        [json!(1u64 << 30), json!(1u64 << 20)],
+        "a pass's line didn't say what it took and never measured beside what it freed"
+    );
+}
+
 // Any account reads the machine's guard's journal, through a folder it
 // may pass through but not list.
 #[test]
@@ -55,22 +100,7 @@ fn each_line_is_one_json_record() {
             Outcome::Kept("cargo holds it".to_owned()),
         ))
         .unwrap();
-    journal
-        .write(&Line::Pass {
-            at: 1_760_000_010.0,
-            band: Band::Filling,
-            end: "reached".to_owned(),
-            freed: 1 << 30,
-            seconds: 42.5,
-            why: "reach",
-            offered: 3,
-            judged: 2,
-            surveyed: Some(7.25),
-            read: Some(1 << 20),
-            survey_read: Some(1 << 30),
-            whole_read: Some(3 << 30),
-        })
-        .unwrap();
+    journal.write(&passed()).unwrap();
     journal
         .write(&Line::Walk {
             at: 1_760_000_020.0,

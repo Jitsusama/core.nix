@@ -1,7 +1,8 @@
 //! The command line on a folder whose name isn't UTF-8, as one unpacked
 //! from an old archive is named: `cli`'s keeps and clears reach it by the
 //! name it has, and mark it in the status by its bytes. And on a journal
-//! holding a byte that isn't, which costs `journal` that line alone.
+//! holding a byte that isn't, which costs `journal` that line alone,
+//! and a pass's row of where its seconds went.
 
 use crate::cli::{Machine, write_file};
 use std::ffi::{OsStr, OsString};
@@ -379,5 +380,48 @@ fn a_word_that_isnt_utf8_and_names_no_path_is_still_refused() {
         disk_guard::keeps::load(&machine.env.state).unwrap().len(),
         0,
         "a keep was made for a reason nobody can read"
+    );
+}
+
+// On 11 December a healthy laptop's pass took one install in 568 seconds
+// and was stopped as it settled: its row said it freed 0 B and failed in
+// 9 m 28 s, and nothing of what it had taken or where the time went.
+#[test]
+fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
+    let machine = Machine::new();
+    let now = crate::daemon::wall();
+    let ended = r#""band":"healthy","end":"stopped","freed":0,"seconds":568.0,"why":"upkeep""#;
+    let pass = |at: f64, more: &str| format!(r#"{{"event":"pass","at":{at},{ended}{more}}}"#);
+    let rows = [
+        pass(now - 90.0, ""),
+        pass(
+            now - 60.0,
+            r#","rested":0.2,"settled":0.3,"batches":1,"unmeasured":0"#,
+        ),
+        pass(
+            now - 30.0,
+            r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
+        ),
+    ];
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        rows.join("\n") + "\n",
+    )
+    .unwrap();
+    let (code, said, _) = machine.run("journal");
+    assert_eq!(code, 0, "the journal wasn't read: {said}");
+    let ends: Vec<&str> = said
+        .lines()
+        .filter_map(|row| row.find("stopped in").map(|at| &row[at..]))
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            "stopped in 9 m 28 s",
+            "stopped in 9 m 28 s",
+            "stopped in 9 m 28 s, 8 m resting and 1 m 1 s settling 3 batches, 650.3 MiB taken \
+             and never measured",
+        ],
+        "a row from before, one of a pass in a hurry and one that waited read otherwise: {said}"
     );
 }

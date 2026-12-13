@@ -5,7 +5,8 @@
 
 use disk_guard::band::Band;
 use disk_guard::pass::{
-    Acted, End, Failing, Outcome, Report, failed_line, failing, told, unheard_line, unpaid_line,
+    Acted, End, Failing, Outcome, Report, Spent, failed_line, failing, told, unheard_line,
+    unpaid_line,
 };
 use std::path::PathBuf;
 
@@ -17,6 +18,9 @@ fn report(freed: u64, outcomes: Vec<Outcome>) -> Report {
         end: End::Reached,
         band: Band::Filling,
         freed,
+        unmeasured: 0,
+        batches: 1,
+        settled: 0.25,
         actions: outcomes
             .into_iter()
             .enumerate()
@@ -41,10 +45,41 @@ fn a_pass_that_took_something_says_when_how_many_and_how_much_it_freed() {
         ],
     );
     assert_eq!(
-        told(&report, 12.34, "2026-11-09 10:33:05").as_deref(),
+        told(&report, &took(12.34), "2026-11-09 10:33:05").as_deref(),
         Some(
             "disk-guard: at 2026-11-09 10:33:05 a pass while filling took 2 of the 3 it \
-             tried, freeing 8.2 GiB in 12.3 s"
+             tried, freeing 8.2 GiB in 12.3 s: 0.0 s resting, 0.2 s settling 1 batch"
+        )
+    );
+}
+
+/// A pass that took `seconds` and rested none of them.
+fn took(seconds: f64) -> Spent {
+    Spent {
+        seconds,
+        rested: 0.0,
+    }
+}
+
+// On 11 December a healthy laptop's pass took one install in 568 seconds
+// and was stopped as it settled: its line said it freed nothing in 568
+// seconds, which read as nine minutes of deleting that came to nothing.
+#[test]
+fn a_pass_says_where_its_seconds_went_and_what_it_took_unmeasured() {
+    let mut report = report(0, vec![Outcome::Reclaimed]);
+    report.unmeasured = 681_914_368;
+    report.batches = 3;
+    report.settled = 61.26;
+    let spent = Spent {
+        seconds: 568.04,
+        rested: 480.0,
+    };
+    assert_eq!(
+        told(&report, &spent, "2026-12-11 16:55:03").as_deref(),
+        Some(
+            "disk-guard: at 2026-12-11 16:55:03 a pass while filling took 1 of the 1 it \
+             tried, freeing 0 B in 568.0 s: 480.0 s resting, 61.3 s settling 3 batches, and \
+             650.3 MiB as listed taken and never measured"
         )
     );
 }
@@ -53,10 +88,10 @@ fn a_pass_that_took_something_says_when_how_many_and_how_much_it_freed() {
 fn a_pass_whose_tries_all_failed_says_so_too() {
     let report = report(0, vec![Outcome::Failed("refused".to_string())]);
     assert_eq!(
-        told(&report, 0.5, "2026-11-09 10:33:05").as_deref(),
+        told(&report, &took(0.5), "2026-11-09 10:33:05").as_deref(),
         Some(
             "disk-guard: at 2026-11-09 10:33:05 a pass while filling took 0 of the 1 it \
-             tried, freeing 0 B in 0.5 s"
+             tried, freeing 0 B in 0.5 s: 0.0 s resting, 0.2 s settling 1 batch"
         )
     );
 }
@@ -64,9 +99,9 @@ fn a_pass_whose_tries_all_failed_says_so_too() {
 #[test]
 fn a_pass_that_only_judged_says_nothing() {
     let kept = report(0, vec![Outcome::Kept("in use".to_string())]);
-    assert_eq!(told(&kept, 3.0, "2026-11-09 10:33:05"), None);
+    assert_eq!(told(&kept, &took(3.0), "2026-11-09 10:33:05"), None);
     assert_eq!(
-        told(&report(0, Vec::new()), 3.0, "2026-11-09 10:33:05"),
+        told(&report(0, Vec::new()), &took(3.0), "2026-11-09 10:33:05"),
         None
     );
 }

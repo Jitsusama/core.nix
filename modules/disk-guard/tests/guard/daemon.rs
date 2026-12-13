@@ -979,6 +979,10 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
         start.is_some_and(|start| start["why"] == pass["why"] && start["path"].is_string()),
         "no start was journalled before the last pass, saying why and on which disk: {journal:?}"
     );
+    assert!(
+        pass["rested"].is_f64() && pass["settled"].is_f64() && pass["batches"].is_u64(),
+        "a pass didn't say how long it rested and settled, and in how many batches: {pass}"
+    );
     if cfg!(target_os = "linux") {
         assert!(
             pass["read"].is_u64() && pass["survey_read"].is_u64(),
@@ -3257,6 +3261,14 @@ fn a_routine_pass_rests_after_each_batch_it_unlinks() {
     assert!(!old.exists() && !older.exists());
     let took = began.elapsed();
     assert!(took >= std::time::Duration::from_secs(2), "{took:?}");
+    // Its row says the rests, which its seconds hold beside its takes.
+    let journal = home.journal();
+    let pass = journal.iter().rfind(|line| line["event"] == "pass");
+    let rested = pass.and_then(|pass| pass["rested"].as_f64());
+    assert!(
+        rested >= Some(2.0) && rested <= pass.and_then(|pass| pass["seconds"].as_f64()),
+        "a pass that rested a second after each of two files didn't say so: {pass:?}"
+    );
 }
 
 #[test]
