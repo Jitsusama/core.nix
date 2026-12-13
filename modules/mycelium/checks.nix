@@ -528,7 +528,8 @@ let
   # Linux names it by its store path, where no switch starts a node again.
   # A Mac names it by the root-written profile's link, so a new build of it
   # moves no declared file and starts no node again, and its account's
-  # packages hold what the link names.
+  # packages hold core's own build of it and no other program of its name,
+  # so the link names that build.
   launcherBy = program: [
     program
     "--kind"
@@ -542,8 +543,41 @@ let
     (mac { declares = declaring; }).home.username
   }/bin/pi-fence";
   isFence = p: (p.meta.mainProgram or null) == "pi-fence";
-  macHoldsItsLauncher = lib.any isFence (mac { declares = declaring; }).home.packages;
-  linuxNamesTheStore = lib.hasPrefix "${builtins.storeDir}/" (lib.head launcher);
+  macFence = (bareDarwin [ ]).pkgs.callPackage ../pi/fence-run/package.nix { };
+  macHoldsItsLauncher =
+    map (p: p.outPath) (lib.filter isFence (mac { declares = declaring; }).home.packages) == [
+      macFence.outPath
+    ];
+  # Whether words lean on a build of pi-fence or of the harness's programs,
+  # by the store paths they were written from.
+  leansOnTheFence =
+    words:
+    lib.any (path: lib.hasInfix "pi-fence" path || lib.hasInfix "pi-harness-programs" path) (
+      lib.attrNames (builtins.getContext words)
+    );
+  declaredText = home: home.xdg.configFile."mycelium/declared.json".text;
+  # What a Mac's node is started from, its declared file and its own
+  # words, leans on no such build, so a new one moves neither; Linux's
+  # declared file does, which shows the reading sees one.
+  macStartsFromNoFence =
+    let
+      home = fencedIn mac everyKind links;
+    in
+    !(leansOnTheFence (declaredText home))
+    && !(leansOnTheFence (toString home.launchd.agents.mycelium.config.ProgramArguments))
+    && leansOnTheFence (declaredText (fencedIn linux everyKind { }));
+  # A Mac whose system doesn't link its accounts' packages is refused, as
+  # its launcher would name a file nothing writes.
+  refusesAMacUnlinked =
+    lib.any
+      (check: !check.assertion && lib.hasPrefix "jitsusama.mycelium names a-call-is-on" check.message)
+      (account (bareDarwin [
+        self.darwinModules.workstation
+        {
+          home-manager.useUserPackages = lib.mkForce false;
+          home-manager.users.someone.jitsusama.mycelium.declares = declaring;
+        }
+      ])).assertions;
   hosting = declaredAs {
     hosts = [
       {
@@ -4047,7 +4081,7 @@ onLinux {
   # One that declares nothing has no file, which mycelium reads as unknown.
   mycelium-declares-what-a-machine-says =
     holds "mycelium-declares-what-a-machine-says"
-      "What a machine declares, its probes of either kind included, isn't written in mycelium's shape, its node doesn't say whether a call is on there with a-call-is-on asked about that machine alone and named by the root-written profile's link, which holds it, rather than a store path, a held session's outlives isn't each system's, a fence it doesn't say is written, whether pi fences itself isn't written only when a Mac says so beside its fences or isn't refused on Linux, doors it accepts for another machine aren't or take a machine no realm could name, an agent's run in a fenced or strict fence isn't said to start through its system's launcher, Linux's named by its store path and a Mac's by the root-written profile's link, which holds it, an unfenced one's is, one is when runs are refused, a machine of either system can't declare every fence, a machine kept lively doesn't say its ceiling, a memory_full or io_full of 0 and the groups io_full is read from included, one not kept lively says one or one naming no groups names some, or a machine declaring nothing gets a file anyway."
+      "What a machine declares, its probes of either kind included, isn't written in mycelium's shape, its node doesn't say whether a call is on there with a-call-is-on asked about that machine alone and named by the root-written profile's link, which holds it, rather than a store path, a held session's outlives isn't each system's, a fence it doesn't say is written, whether pi fences itself isn't written only when a Mac says so beside its fences or isn't refused on Linux, doors it accepts for another machine aren't or take a machine no realm could name, an agent's run in a fenced or strict fence isn't said to start through its system's launcher, Linux's named by its store path and a Mac's by the root-written profile's link, which holds core's own build of it and no other, a Mac's node is started from words that lean on a build of it, a Mac whose system links no account's packages isn't refused, an unfenced one's is, one is when runs are refused, a machine of either system can't declare every fence, a machine kept lively doesn't say its ceiling, a memory_full or io_full of 0 and the groups io_full is read from included, one not kept lively says one or one naming no groups names some, or a machine declaring nothing gets a file anyway."
       (
         declared linux == {
           reach = [ "internet" ];
@@ -4075,7 +4109,8 @@ onLinux {
         && callByLink linux
         && callByLink mac
         && macHoldsItsLauncher
-        && linuxNamesTheStore
+        && macStartsFromNoFence
+        && refusesAMacUnlinked
         && (declared mac).outlives == [ ]
         && !((declared linux) ? within)
         && !((declared linux) ? hosts)

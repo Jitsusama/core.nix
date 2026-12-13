@@ -10,9 +10,12 @@
   another machine are written only when named and refused for a machine no realm could name,
   a fenced or strict one says its system's launcher for an agent's run, which runs pi's strict
   profile, Linux's by its store path and a Mac's by the root-written profile's link, which
-  holds it, so a new build of it starts no Mac's node again, and an unfenced one none, no fence says a launcher when agents' runs are turned
-  off, a machine of either system declaring every fence evaluates, a machine kept lively
-  says its ceiling, a memory_full or io_full of 0 and the groups its disk pressure is read
-  from included, one naming no groups names none, and one not kept lively says none, one
-  declaring nothing has no file, and agents in a realm it doesn't join are refused
+  holds core's own build of it and no other, so what a Mac's node is started from leans on
+  no build of it and a new one starts no Mac's node again, a Mac whose system links no
+  account's packages is refused, and an unfenced one none, no fence says a launcher when
+  agents' runs are turned off, a machine of either system declaring every fence evaluates, a
+  machine kept lively says its ceiling, a memory_full or io_full of 0 and the groups its disk
+  pressure is read from included, one naming no groups names none, and one not kept lively
+  says none, one declaring nothing has no file, and agents in a realm it doesn't join are
+  refused
 ''

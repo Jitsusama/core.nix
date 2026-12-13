@@ -127,10 +127,14 @@ let
   # that brought it. By the link the declared file stays as it was, and the
   # fence a run is laid by moves at the switch, under a node that goes on
   # running. The node follows the link each time it reads its launcher and
-  # takes it only where it leads into the store, and only root writes it.
-  # Linux keeps the store path: no switch starts a node again there, so its
-  # fence moves with its node, at the node's next start, and a home with no
-  # such link still fences its runs.
+  # takes it only where it leads into the store. It judges where the link
+  # leads, never who may write the way there: that only root writes it is
+  # the system's to hold, as it does under /etc/profiles, and the node
+  # holds none of it. Linux keeps the store path: no switch starts a node
+  # again there, so its fence moves with its node, at the node's next
+  # start, and a home with no such link still fences its runs. A Mac's
+  # home with no system to link its packages is refused below, as it would
+  # run nothing fenced.
   fenceRun =
     if isDarwin then
       "/etc/profiles/per-user/${config.home.username}/bin/${fenceRunPackage.meta.mainProgram}"
@@ -1054,11 +1058,14 @@ in
       internal = true;
       description = ''
         The words an agent's `mycelium run` is put after to run in its
-        fence here, the first a program in the Nix store, or a link only
-        root writes that leads to one, as each fenced
-        and strict fence the machine declares says them: pi's own fence,
+        fence here, as each fenced and strict fence the machine declares
+        says them: pi's own fence,
         strict, on Linux and on a Mac, whose strict reads the home folder
-        but what it hides, where Linux's reads only what it lists. A held
+        but what it hides, where Linux's reads only what it lists. The
+        first is a program in the Nix store, named by its path there or,
+        as a Mac's default is, by the system profile's link to it. The
+        node holds a link only by where it leads, so name none whose way
+        anyone but root may write. A held
         fenced or strict start goes after them too, except, on Linux and on a
         Mac declaring `declares.piFencesItself`, the realm's agent program,
         as `agents` names it or else pi, told its fence, fenced as it
@@ -1138,8 +1145,10 @@ in
         {
           # The call probe's link, and a Mac's to pi-fence, exist only where
           # the system links the account's packages; without them the node
-          # would ask a missing file, and a Mac would run nothing fenced.
-          assertion = osConfig.home-manager.useUserPackages or true;
+          # would ask a missing file, and a Mac would run nothing fenced. So
+          # a Mac's system must say it links them, where a Linux home with
+          # no system to ask is let by, missing its call probe alone.
+          assertion = osConfig.home-manager.useUserPackages or (!isDarwin);
           message = "jitsusama.mycelium names a-call-is-on, and on a Mac pi-fence, under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
         }
         {
