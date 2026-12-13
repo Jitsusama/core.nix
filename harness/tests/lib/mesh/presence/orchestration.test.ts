@@ -495,7 +495,7 @@ describe("this session's peer", () => {
 			).toBeUndefined();
 		});
 
-		it("falls to one steward both named and held, and to none of two, nor uncounted, nor where it stewards or its quests name one", () => {
+		it("falls to one steward both named and held, and to none of two, nor uncounted, nor where it stewards or its quests name one, nor to one that only names itself", () => {
 			const steward = presence({ session: "s-2", addresses: ["WCJQSG"] });
 			const second = presence({ session: "s-3", addresses: ["SWARM1"] });
 			const names = (stewardedBy: string, by = 4) =>
@@ -517,6 +517,7 @@ describe("this session's peer", () => {
 				return [said.stewardedBy, roles.stewardedBy, clash];
 			};
 			const one = [steward, names("WCJQSG")];
+			const selfNamed = presence({ ...steward, stewardedBy: "WCJQSG" });
 
 			expect([
 				falls(one),
@@ -527,11 +528,30 @@ describe("this session's peer", () => {
 				falls(one, {}, false),
 				falls(one, { stewards: LOOP }),
 				falls([second, names("SWARM1")], { steward: MISSION }),
-				// One that holds an address and names it itself names nobody.
-				falls([presence({ ...steward, stewardedBy: "WCJQSG" })]),
+				// One that holds an address and names it itself names nobody,
+				// signing with it or as itself with it listed next.
+				falls([selfNamed]),
 				falls([
-					presence({ ...steward, stewardedBy: "WCJQSG" }),
-					names("WCJQSG"),
+					presence({
+						session: "s-2",
+						addresses: ["S2", "WCJQSG"],
+						stewardedBy: "WCJQSG",
+					}),
+				]),
+				// Nor do two presences that say one session.
+				falls([steward, presence({ ...names("WCJQSG"), session: "s-2" })]),
+				// It is held all the same, for another session's name.
+				falls([selfNamed, names("WCJQSG")]),
+				// Its own name makes no clash beside the steward others name.
+				falls([...one, presence({ ...second, stewardedBy: "SWARM1" })]),
+				// One that lists the address and holds another names it honestly.
+				falls([
+					steward,
+					presence({
+						session: "s-6",
+						addresses: ["P9R1KI", "WCJQSG"],
+						stewardedBy: "WCJQSG",
+					}),
 				]),
 			]).toEqual([
 				[undefined, "WCJQSG", []],
@@ -542,6 +562,10 @@ describe("this session's peer", () => {
 				[undefined, undefined, []],
 				[undefined, undefined, []],
 				[undefined, undefined, []],
+				[undefined, undefined, []],
+				[undefined, undefined, []],
+				[undefined, "WCJQSG", []],
+				[undefined, "WCJQSG", []],
 				[undefined, "WCJQSG", []],
 			]);
 		});
