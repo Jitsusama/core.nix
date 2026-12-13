@@ -33,7 +33,9 @@ readers would drop, or one kind two different patterns on one site: the
 skill's reader calls the first two a fault, the readers take only a kind's
 first pattern without a word, and the daemon can take a site's links away
 silently
-([`rows-homes.nix`][rows-homes] says when). A kind a declared row is home to
+([`rows-homes.nix`][rows-homes] says when). It refuses a declared row with
+no name too, or one whose path leads off the sites, since the home's
+builder would refuse either only as the machine switches. A kind a declared row is home to
 stays its home: the home leaves a recorded row's claim on it out of
 `rows.json`, and says so, in its log and
 in `rows.json`'s `taken`, which the skill's reader names. Each reads
@@ -42,9 +44,19 @@ keeps only the rows nothing declares; a session's edit to a live row there no
 longer reaches the home. A home rolled back
 to before `rows.json` leaves the last one in place, so remove it then, or
 its readers keep its rows. A row of `sites.json` the home can't read, one
-with no path, name or kind or of a kind it has no word for, is left out
-alone and named in its log with why, and every other row is built; only a
-record that isn't JSON, or holds no list of sites, keeps the last build.
+with no path, name or kind, of a kind it has no word for, with `pages`
+that are no object or a page that is one of the home's own files, is left
+out alone and named in its log with why, and every other row is built; the
+line the home says as it builds counts the rows left out. A record that
+isn't JSON, or holds no list of sites, keeps the last build. So does one
+that can't be opened, or with rows of which none can be read, and the
+build then fails, saying why in one line: the home's service fails with
+it, and a switch says it and goes on, so a record sessions write never
+keeps the steps after the home's from running. A generation older than
+the sixth kind, the proposal, fails its activation while a proposal's row
+is recorded, since its builder has no word for the kind: roll forward to a
+generation that has one, or take the row out of `sites.json` before
+switching to the older one.
 The system page
 ([`modules/system/site`][system]) is the first, and the mycelium map
 ([`modules/mycelium/site`][map]) is fed live by the node. Code
