@@ -386,14 +386,14 @@ impl<S: Store> Shared<S> {
 /// The reason a carry that `unit` on `from` asks for `why` is told
 /// and kept by: who asked, then its own words. The unit's name is
 /// held to [`UNIT_MOST`] bytes and the whole to what a room beside
-/// takes of a seat's own arrival ([`crate::carry::seats_why_holds`]),
+/// takes of a seat's own arrival ([`crate::carry::sessions_why_holds`]),
 /// so a reason that room would refuse is refused here, before the
 /// seat is told; a blank reason or unit says nothing, and is
 /// refused too.
 pub(super) fn reason(unit: &str, from: &str, why: &str) -> Result<String, String> {
     let named = !unit.trim().is_empty() && unit.len() <= UNIT_MOST;
     let whole = format!("asked by {unit} on {from}: {why}");
-    if named && !why.trim().is_empty() && crate::carry::seats_why_holds(&whole) {
+    if named && !why.trim().is_empty() && crate::carry::sessions_why_holds(&whole) {
         return Ok(whole);
     }
     Err(format!(

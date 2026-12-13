@@ -2875,7 +2875,7 @@ const SEATS_WHY_MOST: usize = 1024;
 /// ([`crate::declared::escaped`]), since it is the asking room's word
 /// alone and goes to what runs. One rule, so the room a seat leaves
 /// can judge its reason by the same before the seat ends.
-pub(crate) fn seats_why_holds(why: &str) -> bool {
+pub(crate) fn sessions_why_holds(why: &str) -> bool {
     why.len() <= SEATS_WHY_MOST && !why.chars().any(crate::declared::escaped)
 }
 
@@ -2892,7 +2892,7 @@ pub(crate) fn seats_why_holds(why: &str) -> bool {
 /// name, being no address, was refused here. Nothing tells the two
 /// apart but the name, and nothing proves it: it is the asking
 /// room's word. Either comes with a reason that holds
-/// ([`seats_why_holds`]), since both are the asking room's words
+/// ([`sessions_why_holds`]), since both are the asking room's words
 /// alone and go to what runs; and it is not marked the person's
 /// carry, which only an arrival the maker told of may be, so it
 /// starts as an agent's and stands as a new cell. Or which of these
@@ -2920,7 +2920,7 @@ pub(crate) fn seats_own_arrival<'a>(
              at most and never the person, nor the node of the room that asks"
         ));
     }
-    if !seats_why_holds(why) {
+    if !sessions_why_holds(why) {
         return Err(format!(
             "its reason is more than {SEATS_WHY_MOST} bytes or holds a control or format \
              character"
