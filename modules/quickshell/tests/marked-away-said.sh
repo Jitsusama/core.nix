@@ -12,8 +12,8 @@
 # for the press made while one was being asked or for those a walk from
 # outside made; and, in words of their own, a line for each time his
 # keys asked the door with no press, one that took it, two that refused
-# and one asked at the minute's tick, and none for a key that asked
-# nothing. The test's own cases read what the row and its drawer
+# and one asked at the minute's tick, none for a key that asked
+# nothing, and the press's own line for a press a key came under. The test's own cases read what the row and its drawer
 # say; a press whose door refused changes nothing else, so only its line
 # tells afterwards why the mark still stood.
 #
@@ -282,6 +282,7 @@ launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:
 $keys 20: nothing was marked: nobody is there
 $keys 20: nothing was marked: nobody is there
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z
+$end 20: nothing was marked: asked by a press
 $end 21: this is a cloud machine: press it there
 LINES
   differed "said the press's and his keys' lines above marked <, meant those marked >," \

@@ -529,6 +529,8 @@ ShellRoot {
         asked.push(piece.asking);
         marked(true, 0, answers);
         asked.push(key());
+        marked(false, root.saidAway, answers);
+        asked.push(key());
         marked(true, root.saidAway, answers);
         piece.there = false;
         asked.push(key());
@@ -537,8 +539,9 @@ ShellRoot {
             + "from before he said he's away, where a key came in only four minutes of "
             + "twenty or in nine of ten at a locked screen, inside their first ten minutes "
             + "back, at a locked screen, with no key come, over a mark that bears no time, "
-            + "or where no door was found", [asked, piece.press, told()],
-            [[false, false, false, false, false, false, false, false, false], null,
+            + "over a time no mark stands by, or where no door was found",
+            [asked, piece.press, told()],
+            [[false, false, false, false, false, false, false, false, false, false], null,
                 [[act], holds, pressing]]);
         const asking = [key(), offers(), piece.context];
         root.after("his keys to say him back", () => piece.press !== null && !piece.asking, () => {
@@ -598,10 +601,30 @@ ShellRoot {
                 [asking, piece.press.kind], [true, "back"]);
             piece.stoodAt = Number.NaN;
             Still.inUse = false;
+            keysUnderAPress();
+        });
+    }
+
+    // A key while a press is being asked asks nothing of its own: asked
+    // over it, the press that ended was written as his keys', and one the
+    // door refused was kept off the row as a refusal of theirs is.
+    function keysUnderAPress() {
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const under = root.came + 250 * root.minute;
+        typed("here", under, 1, 5);
+        let during = [];
+        press(door(true, 20, "nothing was marked: asked by a press"), () => {
+            Expect.same("a key ten minutes after his keys came back, come while a press "
+                + "is being asked, leaves the press his own and what it became at the row",
+                [during, piece.press.kind], [[true, false], "refused"]);
             marked(false, 0, answers);
             marked(true, 0, answers);
             keepsNone();
         });
+        keysAt("here", under, under + 10 * root.minute);
+        key();
+        during = [piece.asking, piece.byKeys];
     }
 
     function keepsNone() {

@@ -53,7 +53,8 @@
   is said back, and asks nothing while they are still, in use from before the mark, where
   a key came in only four minutes of twenty or in nine of ten at a locked screen, inside
   those ten minutes, at a locked screen,
-  with no key come or over a mark with no time; a door that refuses his keys is asked once for
+  with no key come, over a mark with no time, over a time no mark stands by or while a
+  press is being asked, which stays his own; a door that refuses his keys is asked once for
   each coming back, leaves the row as it was and the press offered, and the minute's tick
   reads keys in use with no key newly come, each such ask written in the journal in words
   of its own; that the shell hears a key is not run here
