@@ -285,6 +285,50 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 Its tests talk to a TV played on a local socket without TLS
 (`remote_tests.rs`); no real TV is reached by any check.
 
+## HomeKit Accessories
+
+`net devices NAME pair CODE` and `net devices NAME thermostat`
+(`src/homekit/`) pair a HomeKit accessory with this machine directly, as
+a controller of its own rather than through an Apple home, and read or
+set a thermostat through it. Like the TV's acts, they run from the
+command, not the daemon. They answer `net.paired/1` (`device`,
+`accessory`) and `net.thermostat/1` (`device`, `temperature_c`,
+`humidity`, `running`, `mode`, `target_c`, `heat_below_c`,
+`cool_above_c`, `sensors`) under `--json`.
+
+- An accessory picks a new port at each start, and says it only over
+  mDNS, so each act first asks the accessory's own address on 5353 from
+  a port of net's, with the unicast-answer bit set, rather than asking
+  224.0.0.251, whose answers a firewall may drop (`discover.rs`). Its
+  TXT says whether it's open to pairing (`sf=1`).
+- Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
+  SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
+  side hands the other its long-term Ed25519 key, signed, sealed under
+  keys HKDF-SHA512 draws from the SRP key (`pairing.rs`). Each act after
+  is pair-verify on a fresh X25519 key, and HTTP inside frames of at most
+  1024 bytes sealed with ChaCha20-Poly1305, a count per direction as the
+  nonce (`session.rs`). An accessory that can't prove the code, or signs
+  with another key than the one kept, is refused as `Forged`.
+- An accessory outside an Apple home takes one pairing at a time, so one
+  still in a home refuses (`sf=0`, or HAP's error 6) and the refusal says
+  to disconnect it on its own screen. Its maker's app, which goes through
+  the maker's servers, is untouched by either.
+- The pairing, this machine's controller key and the accessory's key, is
+  sealed as a TV's token is (`television/kept.rs` `keep_text`), under
+  `$XDG_STATE_HOME/net/homekit/`, one file and one controller key per
+  accessory, by its hardware address. The code is never kept.
+- A thermostat is the `/accessories` answer's Thermostat service (`4A`),
+  every type read in HAP's short form (`thermostat.rs`); an accessory
+  with a temperature or occupancy sensor and no thermostat is a room
+  sensor. `heat °C` writes the auto range's low end, and the one target
+  too while heating; `cool °C` the high end, and the target while
+  cooling; `mode` its mode. A set point outside 5 to 35°C is refused
+  before the thermostat is reached.
+
+Its tests pair with an accessory played in-process, working each step as
+HAP's accessory side does (`pairing_tests.rs`); no real accessory is
+reached by any check.
+
 ## The Switch's Reader
 
 A TP-Link Easy Smart switch shows its ports only once signed in, and its
