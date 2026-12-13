@@ -884,10 +884,10 @@ ahead() {
 }
 ahead 1 main carried "touches src/other.rs, which isn't a test's alone, so every pin is judged" \
   "a test commit that sets every pin aside is said ahead of any build"
-ahead 1 main carried "Nothing was built." "and that nothing was built is said"
+ahead 1 main carried "No code was built." "and that no code was built is said"
 ahead 1 main pin-rewritten "isn't as that commit left it" "so is a pin a fix rewrote"
 ahead 1 main pin-and-code "says it pins, but touches src/other.rs" "and one whose commit adds code"
-ahead 0 main four-pins "sets a pin of BASE..HEAD aside, and nothing was built" \
+ahead 0 main four-pins "sets a pin of BASE..HEAD aside, and no code was built" \
   "pins that nothing sets aside are passed ahead of a build"
 ahead 0 main red "sets a pin of BASE..HEAD aside" "as is a head that pins nothing"
 ahead 2 main merged "holds merges" "and an end the whole run comes to before a build is the same"

@@ -2304,13 +2304,13 @@ if [[ -n ${unkept} ]]; then
 fi
 if [[ -n ${pins_only} ]]; then
   if ((aside)); then
-    echo "Nothing was built. A pin judged as any test is has to fail on main's code, as a" \
+    echo "No code was built. A pin judged as any test is has to fail on main's code, as a" \
       "test added does, and a pin passes there by its nature, so the run that builds refuses" \
       "each said above that passes there. Mend what is said of it; or, where a test said to" \
       "pin fails on main's code in truth, give its commit a subject that doesn't say it pins."
     exit 1
   fi
-  echo "Nothing this reads ahead of a build sets a pin of BASE..HEAD aside, and nothing was built."
+  echo "Nothing this reads ahead of a build sets a pin of BASE..HEAD aside, and no code was built."
   exit 0
 fi
 declare -A pin=()
@@ -2417,7 +2417,7 @@ done
 if ((${#asked[@]})) && ((${#gone[@]} == ${#asked[@]})); then
   echo "Can't judge: main's code here holds none of the tests HEAD adds (${gone[*]}):" \
     "each was added by a commit reverted here and went with the code it tests, so" \
-    "nothing was built."
+    "no code was built."
   echo "Next: put the tests in a \`test\` commit of their own, before the code they hold" \
     "to (\`test(scope): ...\`), as a change here lands its test first; then run this again."
   exit 2
