@@ -876,7 +876,9 @@ areas sharing one would hide one from a reader:
   said and the rest counted; 32 keys asked and 33 refused for their
   count, one of them too long or not, in words that end on the call;
   and a key of 64 characters said whole, whatever bytes it takes, one
-  of 65 refused, and no line saying a key of a sprout refused so.
+  of 65 refused, the one line of a sprout refused so saying the
+  socket and why and no key; and one refused for a quest that is no
+  id said in one line, a clause in place of the word it named.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

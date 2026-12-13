@@ -161,9 +161,9 @@ async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
 // asked, however many and however long. A sprout names 32 taints at
 // most, each in 64 characters at most: one past either is refused in
 // words that end on the call, the count judged first, before any
-// machine is asked a start and with no line in the log; one at both
-// edges is taken, and tern is asked a start that tolerates each key
-// whole.
+// machine is asked a start, and no line of the log says it sprouted
+// nothing; one at both edges is taken, and tern is asked a start that
+// tolerates each key whole.
 #[tokio::test]
 async fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_and_asks_no_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -210,7 +210,7 @@ async fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_and_
     );
     assert!(
         crate::lines::said_holding(" sprouted ").is_empty(),
-        "and the log says no line of one"
+        "and the log says of none that it sprouted nothing"
     );
 
     let most = keys(&widest, 32);
