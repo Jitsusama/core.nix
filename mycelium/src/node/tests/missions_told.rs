@@ -73,6 +73,15 @@ fn stands(store: &Memory, id: &str, mission: &Value) {
     store.start_here(id, says(id, mission), true);
 }
 
+/// Stands skiff's living session `id` in `store`, saying no mission:
+/// its presence holds no such key.
+fn stands_saying_none(store: &Memory, id: &str) {
+    let mut body = says(id, &Value::Null);
+    let said = body.as_object_mut().and_then(|body| body.remove("mission"));
+    assert_eq!(said, Some(Value::Null), "the key is taken out");
+    store.start_here(id, body, true);
+}
+
 /// The line the log is told of `id`, whose mission failed as `fault`
 /// says.
 fn line_of(id: &str, fault: &str) -> String {
@@ -204,6 +213,79 @@ async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_t
         judged(&skiff),
         [line_of("s-jetty", BY)],
         "and carried again failing the same way, it is told of anew"
+    );
+}
+
+// A presence that says no mission is no fault and is no line: its
+// session is looked at where it is made, as every session listed
+// with no mission is, and says nothing and takes no place among the
+// 1,024 told of, however many say none.
+#[tokio::test]
+async fn a_presence_that_says_no_mission_tells_the_log_nothing_and_takes_no_place() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    for n in 0..1024 {
+        stands_saying_none(&store, &flood(n));
+    }
+    stands(&store, "s-reef", &two_keys());
+    let before = crate::lines::said_holding(UNKEPT).len();
+    let skiff = started(dir.path(), &store);
+    assert_eq!(
+        told_since(before),
+        [line_of("s-reef", ENDS)],
+        "of 1,024 sessions that say no mission and one that says one not kept, one line"
+    );
+    assert_eq!(
+        listed_with(&skiff, &flood(0)),
+        None,
+        "one that says none is listed with none"
+    );
+    for n in [0, 1023] {
+        stands_saying_none(&store, &flood(n));
+    }
+    assert_eq!(judged(&skiff), [""; 0], "written again, it says nothing");
+    stands(&store, "s-kelp", &by_a_person());
+    assert_eq!(
+        judged(&skiff),
+        [line_of("s-kelp", BY)],
+        "and the 1,024 took no place: the next that fails is told of, the table not full"
+    );
+}
+
+// The judging says nothing in any log, and the node's judgement of
+// its sessions says of a mission only that one is not kept: of a
+// mission kept, of one refused and of none, read in one judgement,
+// the log gains one line, the one that tells why the second is not
+// kept.
+#[tokio::test]
+async fn a_judgement_says_no_line_of_a_kept_mission_a_refused_one_or_none_but_the_one_telling() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = started(dir.path(), &store);
+    let before = crate::lines::said().len();
+    stands(&store, "s-kelp", &whole());
+    stands(&store, "s-reef", &two_keys());
+    stands_saying_none(&store, "s-tide");
+    skiff.read_sessions();
+    assert_eq!(
+        crate::lines::said().split_off(before),
+        [line_of("s-reef", ENDS)],
+        "every line the log gained by that judgement"
+    );
+    assert_eq!(
+        (
+            listed_with(&skiff, "s-kelp"),
+            listed_with(&skiff, "s-reef"),
+            listed_with(&skiff, "s-tide")
+        ),
+        (Some(whole()), None, None),
+        "the first listed with its mission, the others with none"
+    );
+    skiff.read_sessions();
+    assert_eq!(
+        crate::lines::said().len(),
+        before + 1,
+        "and judged again as they stand, nothing more"
     );
 }
 

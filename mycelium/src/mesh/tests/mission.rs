@@ -731,3 +731,51 @@ fn of_two_keys_whose_values_fail_the_first_of_the_five_is_the_one_said() {
         }
     }
 }
+
+// The judging says nothing in any log: of a mission kept, of one
+// refused and of none, by each road that judges one, this thread's
+// log gains no line. The one line of a mission that is not kept is
+// its node's to say (`node/tests/missions_told.rs`).
+#[test]
+fn the_judging_of_a_mission_kept_refused_or_unsaid_says_no_line_in_any_log() {
+    let before = crate::lines::said().len();
+    let refused = with("by", json!("person"));
+    for (id, mission) in [
+        ("s-kept", Some(whole())),
+        ("s-refused", Some(refused)),
+        ("s-null", Some(json!(null))),
+        ("s-unsaid", None),
+    ] {
+        let read = record(&presence(id, mission.as_ref()));
+        assert_eq!(
+            read.get("mission").is_some(),
+            id == "s-kept",
+            "{id} is listed with a mission only where it says one that is kept"
+        );
+        // Whatever holds a record reads its mission again by the
+        // same judging, and a node tells its log by the judging's
+        // words: neither says a line here.
+        let again: crate::record::Session =
+            serde_json::from_value(read).expect("a record reads again from what it says");
+        assert_eq!(
+            again.mission.is_some(),
+            id == "s-kept",
+            "{id} read again from its record is listed the same"
+        );
+        if let Some(mission) = &mission {
+            assert_eq!(
+                (
+                    judged(mission).is_ok(),
+                    crate::mesh::mission::kept(mission).is_some()
+                ),
+                (id == "s-kept", id == "s-kept"),
+                "the judging says of {id} whether its mission is kept"
+            );
+        }
+    }
+    assert_eq!(
+        crate::lines::said().split_off(before),
+        [""; 0],
+        "the judging of a mission kept, of one refused and of none says no line"
+    );
+}
