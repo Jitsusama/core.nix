@@ -305,18 +305,23 @@ interface Drawing {
 function node(row: Line, level: number, drawing: Drawing): string {
   const mark = row.kind === "cell" ? cellMark(row.drawn ?? "idle", row.tone) : LINE_MARKS[row.kind];
   const tone = row.tone === "" ? "" : ` ${row.tone}`;
+  // A fold holds nothing: opened, the rows it stands for follow it at its own level.
+  const holds = row.open === true && row.kind !== "fold";
+  // A row at rest is cut by the sheet where it is too long, at a word's end, what it asks
+  // on two lines; one that is open, or holds nothing to open, wraps whole, as it was written.
+  const plain = holds || row.open === null;
+  const said = plain ? escaped : worded;
   const name = row.code
-    ? `<span class="name code" translate="no">${escaped(row.name)}</span>`
-    : `<span class="name">${escaped(row.name)}</span>`;
+    ? `<span class="name code" translate="no">${said(row.name)}</span>`
+    : `<span class="name">${said(row.name)}</span>`;
   const when = row.when === "" ? "" : `<span class="when">${escaped(row.when)}</span>`;
-  const says = `<span class="says${tone}">${escaped(row.says)}</span>`;
+  const asked = plain || row.tone === "" ? said : lined;
+  const says = `<span class="says${tone}">${asked(row.says)}</span>`;
   // What holds nothing to open, as a machine's share of the work, only says: it is no row of
   // the tree, so the keys step past it and a press opens nothing, as on a row inside a cell.
   if (row.open === null && row.kind !== "fold") {
     return `<p class="kid ${row.kind}"><span class="g">${mark}</span>${name}${says}${when}</p>`;
   }
-  // A fold holds nothing: opened, the rows it stands for follow it at its own level.
-  const holds = row.open === true && row.kind !== "fold";
   const detail = row.cell === null || !holds ? undefined : drawing.opened(row.cell);
   // An opened cell says what it says under its name, whole (inside), so its own line is its
   // name, across the row, and its age.
