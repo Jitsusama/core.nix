@@ -21,6 +21,7 @@ import {
 	isPersonsTalk,
 	type Steer,
 	steerWrittenAt,
+	TO_DO_WANT,
 	waitingSteers,
 } from "../../../lib/mesh/steer.ts";
 import {
@@ -41,6 +42,7 @@ import {
 	steerText,
 	takenAtNextLook,
 } from "../steer.ts";
+import { answerToDo, sayToDos, TO_DO_GONE } from "../wait.ts";
 import type { MeshState } from "./mesh.ts";
 
 /**
@@ -197,6 +199,15 @@ export function createSteerer(m: MeshState) {
 		if (away !== undefined) {
 			tell(away);
 			return false;
+		}
+		if (one.want?.startsWith(TO_DO_WANT)) {
+			const { waiting, peer } = m;
+			const taken = waiting !== undefined && answerToDo(waiting, one);
+			// Said now and not at the clock's next tick, so no reader lists
+			// on what he marked done.
+			if (taken && waiting && peer) sayToDos(waiting, peer);
+			if (!taken) tell(TO_DO_GONE);
+			return taken;
 		}
 		if (one.look === undefined) {
 			return answerSteered(one, sessionKeyOf(at), tell);

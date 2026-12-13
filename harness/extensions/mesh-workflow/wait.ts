@@ -21,6 +21,7 @@
 
 import { existsSync } from "node:fs";
 import type { Peer } from "../../lib/mesh/peer.ts";
+import { type Steer, TO_DO_WANT } from "../../lib/mesh/steer.ts";
 import {
 	addWaiting,
 	applyVerdicts,
@@ -31,6 +32,7 @@ import {
 	type Owner,
 	SETTLED_OPENS,
 	settleWaiting,
+	type Verdict,
 	verdictsFile,
 	verdictsIn,
 	verdictsOff,
@@ -280,10 +282,76 @@ export function sayToDos(
 	peer.setToDos(held.filter((one) => one.owner?.session === peer.session));
 }
 
-/** Add, replace or settle one item. */
+/** What the window says of an answer that came for a to-do now other. */
+export const TO_DO_GONE =
+	"An answer from outside this window came for something waiting on the person that no longer waits as it was said, so nothing was answered.";
+
+/**
+ * Take an answer from away that names a to-do this session's presence
+ * said: `done` settles it and `ready` marks it ready, as the desktop's
+ * verdict would. Only an item still this session's, of the quest it
+ * has loaded and last said under the number the answer names, so an
+ * answer to an earlier saying, or to what another holds, changes
+ * nothing. Answers whether it was taken. The session hears of what
+ * settled as it does of a verdict's, at its settle clock's next look.
+ */
+export function answerToDo(
+	waiting: Waiting,
+	answer: Pick<Steer, "want" | "given" | "raised" | "at">,
+	now = new Date(),
+): boolean {
+	const quest = waiting.quest();
+	const owner = waiting.owner?.();
+	const opens = `${TO_DO_WANT}${quest}:`;
+	const { want, given } = answer;
+	const state = given && "value" in given ? given.value : undefined;
+	if (!quest || !owner || !want?.startsWith(opens)) return false;
+	if (state !== "done" && state !== "ready") return false;
+	const id = want.slice(opens.length);
+	const change = () => {
+		const was = waitingOf(waiting.folder, quest).find(
+			(one) => one.id === id && one.owner?.session === owner.session,
+		);
+		if (!was || sayings(was) !== (answer.raised ?? 0)) return false;
+		const verdict: Verdict = { state, at: answer.at ?? now.toISOString() };
+		const found = new Map([[`${quest}:${id}`, verdict]]);
+		applyVerdicts(waiting.folder, quest, found, now);
+		return true;
+	};
+	return waiting.locked ? waiting.locked(quest, change) : change();
+}
+
+/** The signals only a daemon on an item's own machine could hear. */
+const HEARD_THERE = /^(?:file:|device:|switch:)/;
+
+/**
+ * Why an item raised on a machine no launcher reads would never clear
+ * by the signal it names, or nothing where it would: the person's own
+ * machine judges, of a signal, only its own boot, switch and sign-in,
+ * and only for an item that names it.
+ */
+function unheardFar(params: WaitParams): string | undefined {
+	const signals = [params.doneWhen, params.readyWhen].flatMap((knowing) =>
+		isKnowing(knowing) && "signal" in knowing ? [knowing.signal] : [],
+	);
+	const there = signals.find((signal) => HEARD_THERE.test(signal));
+	if (there) {
+		return `Nothing was kept: nothing hears ${there} for an item raised on this machine, since no desktop's daemon runs here and the person's own machine judges only its own boot, switch and sign-in. For a fact of this machine give a check that succeeds once it is so, which this session runs itself; else signal: "boot" or "switch" with the person's machine named, or by: "person".`;
+	}
+	if (signals.length > 0 && !params.machine?.trim()) {
+		return `Nothing was kept: ${signals[0]} names no machine, and the person's own machine judges a signal only for an item that names it. Say which with machine, by the name its node gives it, or give a check, or by: "person".`;
+	}
+	return undefined;
+}
+
+/**
+ * Add, replace or settle one item; `far` on a machine no launcher
+ * reads, where a signal nothing would hear for it keeps nothing.
+ */
 export function waitOnPerson(
 	waiting: Waiting,
 	params: WaitParams,
+	far = false,
 	now = new Date(),
 ): WaitOutcome {
 	const quest = waiting.quest();
@@ -348,6 +416,8 @@ export function waitOnPerson(
 			`Nothing was kept: readyWhen, when given, is one of ${KNOWING}; leave it out when he can do it now.`,
 		);
 	}
+	const unheard = far ? unheardFar(params) : undefined;
+	if (unheard) return refused(unheard);
 	const signin = [params.doneWhen, params.readyWhen].find(awaitsSignin);
 	if (signin) {
 		return refused(

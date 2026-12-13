@@ -54,7 +54,17 @@ own rather than in the session (Joel, 8 November: "I have no
 clue what to act on or even how"). It carries `said`, the
 number of its saying, and its session's presence says
 it with its other items (`toDos` in [presence.md](presence.md)),
-so a launcher on another machine can list it. It carries
+so a launcher on another machine can list it. An answer
+from away that names it (`to-do:QUEST:ID`, with the number of
+its saying) settles it on `done` or marks it ready on `ready`:
+the person's, from a launcher there, or that machine's own
+finding, said by its `to-do` program. One that names an earlier
+saying, another quest or another session's item changes nothing.
+On a worker machine a signal no machine would hear for the item
+keeps nothing: a file, a device or a switch to a commit, which
+only a daemon there could hear, and a boot or switch that names
+no machine, since the person's own machine judges a signal only
+for an item that names it. It carries
 `checkedAt`, when
 it was last found still true (said again, or found ready by the
 daemon), and its `owner.state` is `ended` once the session that

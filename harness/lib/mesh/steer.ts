@@ -193,14 +193,42 @@ export function isPersonsTalk(
 /** How the id of a want that is a secret ask sent home opens. */
 const SECRET_ASK_WANT = `${HOME_ASK_WANT}@`;
 
-/** Whether a steer answers a want that is a secret ask sent home. */
-function answersSecretAsk(parsed: object): boolean {
+/** Whether a steer answers a want whose id opens with `opening`. */
+function answersA(parsed: object, opening: string): boolean {
 	return (
 		"act" in parsed &&
 		parsed.act === "answer" &&
 		"want" in parsed &&
 		typeof parsed.want === "string" &&
-		parsed.want.startsWith(SECRET_ASK_WANT)
+		parsed.want.startsWith(opening)
+	);
+}
+
+/** Whether a steer answers a want that is a secret ask sent home. */
+function answersSecretAsk(parsed: object): boolean {
+	return answersA(parsed, SECRET_ASK_WANT);
+}
+
+/**
+ * How the id of a want that is a to-do opens: what a session has
+ * waiting on its person, as its presence says it to other machines,
+ * named `to-do:QUEST:ID`.
+ */
+export const TO_DO_WANT = "to-do:";
+
+/** The machine's program that judges what waits on the person. */
+const TO_DO_PROGRAM = "to-do";
+
+/**
+ * Whether a steer is the machine's own finding of a to-do, that it is
+ * done or ready: the one other act taken from other than the person.
+ */
+function findsToDo(parsed: object, from: string): boolean {
+	return (
+		from === FROM_MACHINE &&
+		answersA(parsed, TO_DO_WANT) &&
+		"by" in parsed &&
+		parsed.by === TO_DO_PROGRAM
 	);
 }
 
@@ -341,13 +369,15 @@ export function steerFrom(
 	}
 	// Only the person may stop, park, close, carry or move a session; a
 	// cell may hold or wake one, and only the machine may say how a secret
-	// ask sent home ended.
+	// ask sent home ended or what it found of a to-do.
 	const asked =
 		"act" in parsed &&
 		isSteerAct(parsed.act) &&
 		(answersSecretAsk(parsed)
 			? endsSecretAsk(parsed, from)
-			: isFromPerson(from) || cellMay(parsed.act, from))
+			: isFromPerson(from) ||
+				cellMay(parsed.act, from) ||
+				findsToDo(parsed, from))
 			? parsed.act
 			: undefined;
 	const goes = "to" in parsed ? parsed.to : undefined;
