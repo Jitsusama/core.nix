@@ -63,6 +63,88 @@ fn only_a_kitty_listening_at_an_abstract_address_answers_alone() {
     }
 }
 
+/// A listener bound at the abstract name `name`.
+fn bound(name: &[u8]) -> std::io::Result<std::os::unix::net::UnixListener> {
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::net::{SocketAddr, UnixListener};
+    SocketAddr::from_abstract_name(name).and_then(|at| UnixListener::bind_addr(&at))
+}
+
+/// What the names tried for a forged row met, so a setup that can't
+/// forge a row at all says so, where each kind of miss ended in the one
+/// sentence and was taken for chance (a council, 2026-12-13).
+#[derive(Default)]
+struct Tried {
+    unbound: u32,
+    unread: u32,
+    unforged: u32,
+    unsquatted: u32,
+    behind: u32,
+}
+
+/// A listener at a name whose tail writes `fake` as a row of its own in
+/// /proc/net/unix, ahead of the row of the listener at `name`.
+///
+/// Where a name's row comes in the table is the kernel's to choose, by
+/// the name: bucket by bucket, the newest first within one, a name's
+/// bucket being the two bytes of its address's 16-bit checksum, one
+/// exclusive-ored with the other (worked by hand and held against a 7.3
+/// kernel's table, where 300 names came in just that order,
+/// 2026-12-13). Names that differ in a decimal count reach only a band
+/// of buckets, so with 256 of them none was ahead once (2026-12-13),
+/// which failed the case by chance beside a change to another crate,
+/// and 4096 only made that rarer. Two raw bytes side by side walk the
+/// checksum through every value, so within some hundreds of names one
+/// lands in the first bucket, ahead of whatever is there, whatever the
+/// squatter's name. Were the table ordered another way, all 65536
+/// would be tried before the case fails, saying what they met.
+fn forged_ahead(name: &str, fake: &str) -> std::os::unix::net::UnixListener {
+    let own = format!(" @{name}");
+    let mut tried = Tried::default();
+    let ahead = (0..=u16::MAX).find_map(|nth| {
+        let forging = [
+            b"f".as_slice(),
+            nth.to_be_bytes().as_slice(),
+            b"\n".as_slice(),
+            fake.as_bytes(),
+        ]
+        .concat();
+        let Ok(forging) = bound(&forging) else {
+            tried.unbound += 1;
+            return None;
+        };
+        let Ok(unix) = std::fs::read("/proc/net/unix") else {
+            tried.unread += 1;
+            return None;
+        };
+        let rows: Vec<&[u8]> = unix.split(|byte| *byte == b'\n').collect();
+        let Some(at_forged) = rows.iter().position(|row| *row == fake.as_bytes()) else {
+            tried.unforged += 1;
+            return None;
+        };
+        let Some(at_squatter) = rows
+            .iter()
+            .position(|row| *row != fake.as_bytes() && row.ends_with(own.as_bytes()))
+        else {
+            tried.unsquatted += 1;
+            return None;
+        };
+        if at_forged < at_squatter {
+            return Some(forging);
+        }
+        tried.behind += 1;
+        None
+    });
+    ahead.unwrap_or_else(|| {
+        panic!(
+            "no forged row came ahead of the squatter's among 65536 names: {} couldn't be \
+             bound, the table couldn't be read for {}, {} wrote no row reading as the forged \
+             one, {} found no row of the squatter's, and {} wrote theirs behind it",
+            tried.unbound, tried.unread, tried.unforged, tried.unsquatted, tried.behind
+        )
+    })
+}
+
 #[test]
 fn only_the_process_listening_at_kittys_address_holds_it() {
     // A squatter binds kitty's foretold name first, then a second name
@@ -72,14 +154,9 @@ fn only_the_process_listening_at_kittys_address_holds_it() {
     // test is the squatter, and a shell holding one end of a socket pair
     // is the kitty.
     use std::os::fd::{AsRawFd, OwnedFd};
-    use std::os::linux::net::SocketAddrExt;
-    use std::os::unix::net::{SocketAddr, UnixListener};
-    let bound = |name: &str| {
-        SocketAddr::from_abstract_name(name).and_then(|at| UnixListener::bind_addr(&at))
-    };
     let name = format!("squat-{}", std::process::id());
     let address = format!("unix:@{name}");
-    let _squatter = bound(&name).expect("the test binds kitty's address first");
+    let _squatter = bound(name.as_bytes()).expect("the test binds kitty's address first");
     let (held, kept) = UnixStream::pair().unwrap();
     let socket = std::fs::read_link(format!("/proc/self/fd/{}", held.as_raw_fd())).unwrap();
     let inode = socket
@@ -94,24 +171,7 @@ fn only_the_process_listening_at_kittys_address_holds_it() {
         .spawn()
         .expect("the kitty starts");
     let fake = format!("0: 2 0 10000 1 01 {inode} @{name}");
-    // Where a name's row comes in the table is the kernel's to choose,
-    // by the name, so a forged row is ahead of the squatter's for some
-    // names and not others. With 256 names tried none was ahead once
-    // (2026-12-13), which failed this case by chance beside a change
-    // to another crate. Sixteen times as many are tried; how seldom
-    // all miss turns on the table's size, which nothing here reads.
-    let _forging = (0..4096)
-        .find_map(|nth| {
-            let forging = bound(&format!("f{nth}\n{fake}")).ok()?;
-            let unix = std::fs::read_to_string("/proc/net/unix").ok()?;
-            let rows: Vec<&str> = unix.lines().collect();
-            let at_forged = rows.iter().position(|at| *at == fake)?;
-            let at_squatter = rows
-                .iter()
-                .position(|at| *at != fake && at.ends_with(&format!(" @{name}")))?;
-            (at_forged < at_squatter).then_some(forging)
-        })
-        .expect("a forged row comes ahead of the squatter's");
+    let _forging = forged_ahead(&name, &fake);
     let kittys = kitty_holds(kitty.id(), &address);
     let squatters = kitty_holds(std::process::id(), &address);
     drop(kept);
