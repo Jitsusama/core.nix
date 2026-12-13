@@ -62,21 +62,36 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
         }
         let held = line.get(HELD).and_then(Value::as_str);
         if let Some((id, failed)) = held.and_then(|id| Some((id, failures.get(id)?))) {
-            owed.insert(id.to_owned(), (failed.0.clone(), true, None));
+            let held = Failed {
+                held: true,
+                paced: None,
+                ..failed.clone()
+            };
+            owed.insert(id.to_owned(), held);
         }
         let paced = line.get(PACED).and_then(Value::as_str);
         if let Some((id, failed)) = paced.and_then(|id| Some((id, failures.get(id)?))) {
             let room = line.get("room").and_then(Value::as_str);
             let room = room.and_then(|room| room.parse().ok());
             let room = room.unwrap_or(jiff::Timestamp::MIN);
-            owed.insert(id.to_owned(), (failed.0.clone(), false, Some(room)));
+            let paced = Failed {
+                held: false,
+                paced: Some(room),
+                ..failed.clone()
+            };
+            owed.insert(id.to_owned(), paced);
         }
         let failed = line.get(FAILED).and_then(Value::as_str);
         let why = line.get(WHY).and_then(Value::as_str);
         if let (Some(id), Some(why)) = (failed, why) {
             let said = line.get("said").and_then(Value::as_str).unwrap_or_default();
-            let asked = line.get(ASKED).cloned();
-            let failed = ((said.to_owned(), why.to_owned(), asked), false, None);
+            let failed = Failed {
+                said: said.to_owned(),
+                why: why.to_owned(),
+                asked: line.get(ASKED).cloned(),
+                held: false,
+                paced: None,
+            };
             failures.insert(id.to_owned(), failed.clone());
             owed.insert(id.to_owned(), failed);
         }
@@ -84,24 +99,33 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
     Ok(carries(lines, since)
         .into_iter()
         .filter_map(|carry| {
-            let ((said, why, asked), held, paced) = owed.get(&carry.id)?.clone();
+            let failed = owed.get(&carry.id)?.clone();
             Some(Untold {
                 carry,
-                said,
-                why,
-                asked,
-                held,
-                paced,
+                said: failed.said,
+                why: failed.why,
+                asked: failed.asked,
+                held: failed.held,
+                paced: failed.paced,
             })
         })
         .collect())
 }
 
-/// What a failure's line keeps for [`untold`]: when it was said, why,
-/// and who asked the carry; whether it was held back since; and
-/// when there is room for it, where it was paced since.
-type Failed = (
-    (String, String, Option<Value>),
-    bool,
-    Option<jiff::Timestamp>,
-);
+/// What a failure's line keeps for [`untold`], with what a line kept
+/// since says of the start it is owed.
+#[derive(Clone)]
+struct Failed {
+    /// When the node said it kept the failure.
+    said: String,
+    /// Why the step failed.
+    why: String,
+    /// Who asked the carry, as the line holds it.
+    asked: Option<Value>,
+    /// Whether a line since says the person's stop held its start
+    /// back.
+    held: bool,
+    /// When the limits have room for its start, where a line since
+    /// says they paced it.
+    paced: Option<jiff::Timestamp>,
+}
