@@ -74,10 +74,12 @@ const REACHED: &str = "a machine named for this stop in the daemon's note of wha
 /// gone. It names such a machine by the note: [`LISTED`] tells
 /// before it of one the note does name, and what stays here comes
 /// between the two, so "any other machine" would read there as
-/// every machine but this one.
+/// every machine but this one. That nothing read here names one is
+/// said apart, after what the hold waits on, so it doesn't read as
+/// one more thing it waits on.
 const UNNOTED: &str = "what the stop holds on a machine the daemon's note of what it gave \
     doesn't name holds on until its record there is resumed, or dropped where the machine's \
-    own node keeps its stops, and any starts the stop itself refused there are let go, and \
+    own node keeps its stops, and any starts the stop itself refused there are let go; \
     nothing read here names such a machine";
 
 /// What ends the wait on a folder of stops that didn't list, and

@@ -1,10 +1,13 @@
 //! What the carrier does of a stop whose record is taken away while
-//! the stops' folder won't list: a look, which reads the stops by
-//! their folder's listing, can't find the record gone (unread.rs),
-//! and the carrier, which asks after each record by its own path,
-//! can, so the copies it gave are ended all the same, as the look's
-//! line of such a folder says. That line is said of a stop on
-//! everything alone, so the case is of one, given to a room's node.
+//! the stops' folder won't list and can still be searched: a look,
+//! which reads the stops by their folder's listing, can't find the
+//! record gone (unread.rs), and the carrier, which asks after each
+//! record by its own path, can, so the copies it gave are ended all
+//! the same, as the look's line of such a folder says of where the
+//! daemon can tell the record is gone. Where a file stands in the
+//! folder's place it can't, and ends none (tests/pause/carry.rs).
+//! That line is said of a stop on everything alone, so the case is
+//! of one, given to a room's node.
 //! And what a look does there of a pause that then reads as that
 //! stop's own: nothing, until the folder lists.
 
@@ -89,7 +92,7 @@ fn a_pause_that_reads_as_a_stops_own_in_a_folder_unlisted_is_undone_once_the_fol
                 " by hand; what the stop holds on a machine the daemon's note of what it \
                  gave doesn't name holds on until its record there is resumed, or dropped \
                  where the machine's own node keeps its stops, and any starts the stop \
-                 itself refused there are let go, and nothing read here names such a \
+                 itself refused there are let go; nothing read here names such a \
                  machine; "
             ),
         "a stop whose own pause went unread, minded with nothing read as kept, is \
@@ -109,11 +112,14 @@ fn a_pause_that_reads_as_a_stops_own_in_a_folder_unlisted_is_undone_once_the_fol
             && here.timers.len() == 2
             && listed.len() == 2
             && listed[0] == "no stop's own record is left unread"
-            && listed[1].starts_with("<4>resuming every session on here; mac (for stop-all-1) "),
+            && listed[1].starts_with("<4>resuming every session on here; mac (for stop-all-1) ")
+            && asked_with(&here, "machine=mac").is_empty()
+            && listed[1].contains("nothing here can ask a resume there"),
         "the record taken away and the pause then reading as this stop's own, the \
          look in the folder still unlisted undoes nothing and tells the stop as \
          one with something kept, left as it is; the look that lists the folder \
-         finds the record gone and undoes it, as the line said: {read:#?} \
+         finds the record gone and undoes it, as the line said, and asks nothing \
+         of the machine no note of the daemon's names, which holds on: {read:#?} \
          {held:?} {listed:#?} {:?} {:?}",
         here.asked,
         here.timers

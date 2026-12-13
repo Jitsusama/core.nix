@@ -662,7 +662,7 @@ fn a_stop_held_through_another_file_is_told_of_no_longer_and_its_end_waits_for_t
 }
 
 #[test]
-fn a_record_taken_away_is_undone_past_a_stop_with_nothing_kept_and_past_no_other() {
+fn a_record_taken_away_is_undone_past_a_stop_a_look_holds_nothing_for_and_no_other() {
     // What a look reads of what the second stop pauses here: it kept,
     // or what the look says of it where it reads nothing kept.
     let rows = [
@@ -708,21 +708,26 @@ fn a_record_taken_away_is_undone_past_a_stop_with_nothing_kept_and_past_no_other
             (wanted, says.is_none(), true),
             "what a look undoes of a record taken away waits while another stop \
              stands with something read as kept of what it pauses here, as the line \
-             of a record unread says, or kept afresh by this look, of which that \
-             line says nothing and the look's own line of what it kept does; past \
+             of a record unread says, or kept afresh by this look, which the \
+             look's own line of what it kept tells; past \
              one that stands with nothing kept, which no look could keep afresh, \
              and past one whose pause is there and doesn't read, it is undone at \
              once: no look holds anything here for such a stop, as the line told \
              of it at that look says, row {name}: {looked:?}"
         );
         let stood: Vec<&str> = looked.stood.iter().map(String::as_str).collect();
+        let fresh = |line: &&String| {
+            line.contains("what the stop stop-all-2 paused here (")
+                && line.contains("), so it is kept afresh from this look, ")
+        };
+        let told = looked.afresh.iter().filter(fresh).count();
         assert_eq!(
-            (looked.skipped, stood.as_slice(), looked.afresh.len()),
-            (false, held, afresh),
+            (looked.skipped, stood.as_slice(), looked.afresh.len(), told),
+            (false, held, afresh, afresh),
             "and the look had its turn in each row, held by the second stop only \
              where it read something kept of what that pauses here, and kept that \
-             afresh in the one row that has it lost with nothing in the way, row \
-             {name}: {looked:?}"
+             afresh, telling it as kept afresh from this look, in the one row \
+             that has it lost with nothing in the way, row {name}: {looked:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

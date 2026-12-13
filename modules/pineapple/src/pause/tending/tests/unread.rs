@@ -112,7 +112,7 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
     let on = "; what the stop holds on a machine the daemon's note of what it gave doesn't \
               name holds on until its record there is resumed, or dropped where the \
               machine's own node keeps its stops, and any starts the stop itself refused \
-              there are let go, and nothing read here names such a machine";
+              there are let go; nothing read here names such a machine";
     let either = "; what stops paused here wasn't read whole at this look either, and a \
                   record left unread may be this stop's own, so nothing is kept afresh for \
                   it until those read too";
