@@ -59,9 +59,8 @@ along() {
 # string is kept behind and a name's tests end by: a file that holds one
 # is read less surely and moves none, so a line joined onto a comment
 # across the first reads as no line's end, a string that holds the
-# second or third as no string that held the end or the tab, a plain
-# string behind the fourth as no raw string, and a test the fourth
-# stands in as no test read whole.
+# second or third as no string that held the end or the tab, and a test
+# the fourth stands in as no test read whole.
 across ended $'        let it = 1; // why\n        assert!(it > 0); // sure' \
   $'    let it = 1; // why\036assert!(it > 0); // sure' \
   "a line joined onto a comment across the byte a line end is told as is lost"
@@ -69,8 +68,6 @@ across tabbed $'        let it = "a\tb";' $'    let it = "a\035b";' \
   "a string whose tab became the byte a tab is told as is another string"
 across strung $'        let it = "a\nb";' $'    let it = "a\034b";' \
   "a string whose line end became the byte one is told as is another string"
-across hidden '        let it = m!(r"a  b");' $'    let it = m!(\037r"a  b");' \
-  "a plain string behind the byte a raw string is kept behind is no raw string moved"
 across pieced $'        let it = m!(a\037b);' $'    let it = m!(a\037b);' \
   "a test that holds the byte a name's tests end by is no test read whole"
 # A test's words are read as Rust reads them: a string, a raw string, a
@@ -106,6 +103,8 @@ across fed $'        let it = "a \\\n\fb";' $'    let it = "a \\\nb";' \
   "a carried string that lost the form feed under its backslash is another string"
 across rawed $'        let it = r"a \\\n            b";' $'    let it = r"a \\\n      b";' \
   "a raw string that is set in less under its backslash is another string"
+along raw-lined $'        let it = r"a\n  b";' $'    let it = r"a\n  b";' \
+  "a raw string over lines that keeps how far each is set in moved"
 across hashed $'        let it = r#"a \\\n            b"#;' $'    let it = r#"a \\\n      b"#;' \
   "a raw string under a hash that is set in less under its backslash is another string"
 across cornered $'        let it = r#"a" "b \\\n            c"#;' \
@@ -113,6 +112,8 @@ across cornered $'        let it = r#"a" "b \\\n            c"#;' \
   "a raw string that holds a quote, set in less under a later backslash, is another string"
 across parted '        let it = m!(r "a");' '    let it = m!(r"a");' \
   "an r a blank parts from a quote is a name before a string, and no raw string"
+across raw-bytes '        let it = m!(br #"a"#);' '    let it = m!(br#"a"#);' \
+  "a blank between a byte string's r and its hash is the test's own"
 across sided '        let it = m!("x" r"a");' '    let it = m!("x"r"a");' \
   "a raw string a blank parts from a string is no r that ends that string before a plain one"
 across blanked $'        let it = "user\n".contains("z");' $'    let it = "user ".contains("z");' \
@@ -232,6 +233,20 @@ printf '%s\n' 'mod a {' '}' > tests/from.rs
 printf '%s\n' 'mod a {' "${twice[@]}" '}' '/*' 'mod b {' "${twice[@]}" '}' '*/' > tests/to.rs
 commit 'refactor(tests): move two of a name a raw string cuts short'
 asked cut-twice "" "two tests of a name a raw string cuts short are each told as no other test" ""
+# And two of a name that nothing cuts short, the second in a comment in
+# both files, read the same in each: the case moved.
+unbroken=('    #[test]' '    fn upper() {' '        let it = 1;' '    }')
+git checkout -q -b from-twice-whole main
+printf '%s\n' 'mod a {' "${unbroken[@]}" '}' '/*' 'mod b {' "${unbroken[@]}" '}' '*/' \
+  > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands over its copy in a comment'
+git checkout -q -b to-twice-whole from-twice-whole
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' 'mod a {' "${unbroken[@]}" '}' '/*' 'mod b {' "${unbroken[@]}" '}' '*/' \
+  > tests/to.rs
+commit 'refactor(tests): move a case and its copy in a comment'
+asked twice-whole same "a case moved with its copy in a comment is the same two tests moved" ""
 across unshut $'        let it = m!(r#"a \\\n            b");' \
   $'    let it = m!(r#"a \\\n      b");' \
   "a test whose raw opening nothing shuts is told as no other test"

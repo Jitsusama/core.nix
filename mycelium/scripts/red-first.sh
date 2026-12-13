@@ -850,10 +850,10 @@ named() {
 # is: a line of this is one test and a tab parts its fields. Asked so, a
 # test keeps its empty lines and those that open `//`, which a string
 # may hold as its own. One whose words end inside a string or a `/* */`
-# comment was cut short by a line that read as its closing one: it is
-# told in words no other test has, and moves as none. A file whose tests
-# are read less surely says none, and a name a side holds twice there is
-# said once, its tests one after another, each read by itself.
+# comment, as one cut short by a line read as its closing one, is told
+# in words no test of the other side has and moves as none. A file whose
+# tests are read less surely says none, and a name a side holds twice
+# there is said once, its tests one after another, each read by itself.
 #
 # The attributes that stand straight over a test attribute, with nothing
 # between them and it but empty lines and comments, `//` and `/* */`

@@ -199,35 +199,40 @@ Programs run beside the repository rather than built into the command:
   the same string wrapped at another word, carried once more or laid
   on one line, a line of it holding `//` or not; and code or a comment
   laid again between two quotes that open no string to Rust: after a
-  raw string or a character that holds a quote, or in a comment. Four
-  things Rust tells apart read as one here: `(a,)` and `(a)`, the
+  raw string or a character that holds a quote, or in a comment.
+  Things Rust tells apart that read as one here: `(a,)` and `(a)`, the
   comma before a closing bracket being out; `x.0 .1` and `x.0.1`, as
   `a.1 .` and `a.1.`, a blank between a number a lone dot stands
   before and the next dot being out; a test with a `///` or `//!` line
   of its own and the same test without it; and a comment that
   documents, as `/** */` or a `///` after code, and the same with its
-  words laid again. What a macro is told beyond a value is not read:
+  words laid again. Three more are not read rightly, and each can make
+  a test that changed read as one moved: an attribute written with a
+  blank after its `#`, as `# [ignore]`, is read as none; a lone `]` on
+  a line of an attribute's string drops the attributes above it; and a
+  test laid whole inside a `/* */` comment is read as a test where a
+  case arrives. What a macro is told beyond a value is not read:
   whether two other marks stood joined, and how a carried string was
   written, which `stringify!` keeps. A test whose words end inside a
-  string or a `/* */` comment, a line of it having read as its closing
-  one, moves as none and is judged as a test added, each test of a
-  name a file holds twice read by itself. A case that only changed
-  file is said on a line of its own, asked of no run and counted last
-  on those lines, `Cases that only changed file: N.`, where there is
-  one. A name that arrives in other words, or more often than it left,
-  or that the head adds oftener than it arrives in its own words, is a
-  test added and is judged as one; a pin whose name left another file
-  in other words is refused, since nothing shows what it asked before.
-  A test that left its file and arrives in none under its name, as one
-  cut whole or one that lost its attribute as it moved, is said and
-  counted there too, `Tests that left: N.`, and nothing is refused for
-  it. Not read: what stands over a case where it arrives, as a module
-  the build leaves out or a file no `mod` names, which
-  `writers-gate.sh` looks for where the tests ran; a line that is no
-  test's, as a helper beside the cases; and a file whose tests are
-  read less surely, which moves none, as one that holds a byte a
-  test's words are told with here, octal 034, 035, 036 or 037. A run
-  that ends 1 or 2
+  string or a `/* */` comment as read here, as one that a line read as
+  its closing line cut short, moves as none and is judged as a test
+  added, each test of a name a file holds twice read by itself. A case
+  that only changed file is said on a line of its own, asked of no run
+  and counted last on those lines, `Cases that only changed file: N.`,
+  where there is one. A name that arrives in other words, or more
+  often than it left, or that the head adds oftener than it arrives in
+  its own words, is a test added and is judged as one; a pin whose
+  name left another file in other words is refused, since nothing
+  shows what it asked before. A test that left its file and arrives in
+  none under its name, as one cut whole or one that lost its attribute
+  as it moved, is said and counted there too, `Tests that left: N.`,
+  and nothing is refused for it. Not read: what stands over a case
+  where it arrives, as a module the build leaves out or a file no
+  `mod` names, which `writers-gate.sh` looks for where the tests ran;
+  a line that is no test's, as a helper beside the cases; and a file
+  whose tests are read less surely, which moves none, as one that
+  holds a byte a test's words are told with here, octal 034, 035, 036
+  or 037. A run that ends 1 or 2
   says no count of them in its last line, nor does a head that only
   takes main back or an ask of what is read. Each is said on a line
   of its own above: one a `test` commit changed as failing, passing
