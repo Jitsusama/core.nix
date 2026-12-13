@@ -1,0 +1,236 @@
+/**
+ * A check nothing else judges is judged by the session that wrote it:
+ * run as its own commands run, as it starts and as each run ends, and
+ * its item settled or made ready in the quest's own file.
+ */
+
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Waiting } from "../../../extensions/mesh-workflow/wait.ts";
+import {
+	judgingOwn,
+	ownChecks,
+	sessionCheck,
+} from "../../../extensions/mesh-workflow/wait-check.ts";
+import {
+	addWaiting,
+	type Knowing,
+	verdictsFile,
+	type WaitingItem,
+	waitingOf,
+} from "../../../lib/mesh/waiting.ts";
+import { fixture, noNode, startSession } from "./support/mesh.ts";
+
+const QUEST = "QEST-20261213-OSPREY";
+const OWNER = { session: "this-session", address: "OSPREY" };
+
+let root: string;
+let folder: string;
+
+beforeEach(() => {
+	root = mkdtempSync(join(tmpdir(), "own-check-"));
+	folder = join(root, "waiting");
+});
+afterEach(() => {
+	rmSync(root, { recursive: true, force: true });
+});
+
+const item = (
+	id: string,
+	doneWhen: Knowing,
+	over: Partial<WaitingItem> = {},
+): WaitingItem => ({
+	id,
+	title: `Do ${id}`,
+	why: "Only the person has the account",
+	minutes: 2,
+	window: null,
+	quest: QUEST,
+	ready: true,
+	doneWhen,
+	owner: OWNER,
+	...over,
+});
+
+const waitingOn = (quest: () => string | undefined = () => QUEST): Waiting => ({
+	folder,
+	quest,
+	window: () => undefined,
+	owner: () => OWNER,
+});
+
+const idsNow = () => waitingOf(folder, QUEST).map((one) => one.id);
+
+describe("the checks a session judges itself", () => {
+	const held = [
+		item("signed-in", { check: "test -e signed" }),
+		item(
+			"plugged",
+			{ check: "test -e done" },
+			{ ready: false, readyWhen: { check: "test -e plugged" } },
+		),
+		item("booted", { signal: "boot" }),
+		item("said", { by: "person" }),
+		item(
+			"another's",
+			{ check: "true" },
+			{ owner: { session: "another", address: "SKIFF" } },
+		),
+	];
+
+	it("are its own items' checks where no daemon judges: done, and ready for one not yet ready", () => {
+		expect(ownChecks(held, OWNER.session, false)).toEqual([
+			{ id: "signed-in", state: "done", check: "test -e signed" },
+			{ id: "plugged", state: "done", check: "test -e done" },
+			{ id: "plugged", state: "ready", check: "test -e plugged" },
+		]);
+	});
+
+	it("are only a fenced session's where a daemon judges, which refuses those", () => {
+		expect(ownChecks(held, OWNER.session, true), "the daemon's").toEqual([]);
+		const fenced = held.map((one) =>
+			one.owner?.session === OWNER.session
+				? { ...one, owner: { ...OWNER, sandbox: "strict" as const } }
+				: one,
+		);
+		expect(
+			ownChecks(fenced, OWNER.session, true).map((one) => one.id),
+			"its own, fenced",
+		).toEqual(["signed-in", "plugged", "plugged"]);
+	});
+});
+
+describe("a look that judges a session's own checks", () => {
+	it("settles what its check finds done, makes ready what its check finds ready, and leaves the rest", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		addWaiting(folder, item("not-yet", { check: "done-2" }));
+		addWaiting(
+			folder,
+			item(
+				"plugged",
+				{ check: "done-3" },
+				{ ready: false, readyWhen: { check: "ready-3" } },
+			),
+		);
+		const ran: string[] = [];
+		const look = judgingOwn(waitingOn(), async (check) => {
+			ran.push(check);
+			return check === "done-1" || check === "ready-3";
+		});
+
+		await look();
+
+		expect(ran, "each run, in the file's order").toEqual([
+			"done-1",
+			"done-2",
+			"done-3",
+			"ready-3",
+		]);
+		expect(idsNow(), "the one done has gone").toEqual(["not-yet", "plugged"]);
+		expect(
+			waitingOf(folder, QUEST).map((one) => one.ready),
+			"the one found ready is",
+		).toEqual([true, true]);
+	});
+
+	it("runs nothing where a daemon judges, nor twice at once, and writes nothing for a quest put down meanwhile", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		let loaded: string | undefined = QUEST;
+		let pass: (passed: boolean) => void = () => {};
+		let runs = 0;
+		const look = judgingOwn(
+			waitingOn(() => loaded),
+			() => {
+				runs += 1;
+				return new Promise((done) => {
+					pass = done;
+				});
+			},
+		);
+		const first = look();
+		await look();
+		expect(runs, "one look at a time").toBe(1);
+		loaded = undefined;
+		pass(true);
+		await first;
+		expect(idsNow(), "kept, its quest put down").toEqual(["signed-in"]);
+
+		loaded = QUEST;
+		mkdirSync(dirname(verdictsFile(folder)), { recursive: true });
+		writeFileSync(verdictsFile(folder), JSON.stringify({ v: 1, items: {} }));
+		await look();
+		expect(runs, "the daemon judges it").toBe(1);
+	});
+});
+
+describe("a check run as a command of its session's", () => {
+	const place = () => ({ session: "this-session", cwd: root });
+
+	it("passes only where the command succeeds, in the session's folder, and is stopped at its clock", async () => {
+		writeFileSync(join(root, "here"), "");
+		const runs = sessionCheck(place(), () => ({ kind: "none" }), 300);
+		expect(
+			[
+				await runs("test -e here"),
+				await runs("test -e nowhere"),
+				await runs("exit 3"),
+			],
+			"by its exit",
+		).toEqual([true, false, false]);
+		const began = Date.now();
+		expect(await runs("sleep 30; true"), "stopped at its clock").toBe(false);
+		expect(Date.now() - began, "and not waited out").toBeLessThan(10_000);
+	});
+
+	it("runs nothing where the session's fence can't be laid", async () => {
+		const runs = sessionCheck(place(), () => ({
+			kind: "refused",
+			reason: "no fence on this machine",
+		}));
+		expect(await runs(`touch ${join(root, "ran")}`), "not passed").toBe(false);
+		expect(existsSync(join(root, "ran")), "nor run").toBe(false);
+	});
+});
+
+describe("a session with something waiting on its person", () => {
+	it("judges its own check as each run of it ends, and the item leaves its file", async () => {
+		fixture.paths = {
+			...fixture.paths,
+			waiting: join(fixture.root, "waiting"),
+		};
+		const { tools, fire } = await startSession(noNode());
+		const mark = join(fixture.root, "he-did-it");
+		const kept = await tools.get("mesh_wait")?.execute("call-w", {
+			id: "signed-in",
+			title: "Sign in to the registry",
+			why: "Only the person has the account",
+			minutes: 2,
+			steps: ["Open the page", "Sign in"],
+			doneWhen: { check: `test -e ${mark}` },
+		});
+		expect(kept?.content[0]?.text, "kept").toContain("signed-in");
+		const waits = () =>
+			waitingOf(fixture.paths.waiting ?? "", "QEST-20261021-7M6JKG").map(
+				(one) => one.id,
+			);
+
+		await fire("agent_end");
+		// Past the check's own run: one not done leaves its item waiting.
+		await new Promise((done) => setTimeout(done, 300));
+		expect(waits(), "not done yet").toEqual(["signed-in"]);
+
+		writeFileSync(mark, "");
+		await fire("agent_end");
+		await vi.waitFor(() => expect(waits(), "found done").toEqual([]), {
+			timeout: 5000,
+		});
+	});
+});
