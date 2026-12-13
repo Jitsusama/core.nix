@@ -1545,7 +1545,7 @@ areas sharing one would hide one from a reader:
   where its hold was marked as begun with none.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
-  one whose room says a session would lack a thing begins none,
+  one whose own record says a session would lack a thing begins none,
   marks no line, says so once, and begins them all at the look
   after the room lacks nothing, thirty of them each once the one
   before says it is here; one no machine takes now keeps its refusal
