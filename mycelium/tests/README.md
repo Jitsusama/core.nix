@@ -639,8 +639,10 @@ reader.
 - `mission_written.rs`: what the socket's page says of a mission's
   bounds, the most bytes of a line and the greatest count of
   changes, read against what a node keeps of a presence each side
-  of each, calling only what the crate makes public. It is apart
-  from `written.rs`, which is full, so it runs
-  with the tests left for main
+  of each, and of the characters a line may not hold, each the page
+  names refused by a node, calling only what the crate makes
+  public. It is apart from `written.rs`, which is full, and runs
+  where that file does: in the check a merge waits for
+  (`mycelium-passes-clippy`), which names it beside it
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

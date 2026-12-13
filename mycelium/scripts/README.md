@@ -590,7 +590,9 @@ on a shared room that day the check took 209 seconds with them and 206
 without. Since 9 December 2026 it runs tests/sources/ with them, the
 tests that read the source alone, at no second more, and
 tests/written.rs, those that read PROTOCOL.md against what the crate
-makes public. Since 10 December 2026 a twelfth,
+makes public, and tests/mission_written.rs,
+which reads the socket's page against what a node keeps of a mission.
+Since 10 December 2026 a twelfth,
 `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac on
 Linux (nix/checks.nix says what lay in main for 66 merges without it);
 cold and beside other runs it took 178 to 189 seconds as a step of the
