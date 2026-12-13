@@ -737,7 +737,7 @@ otherwise each until a judgement of its sessions that began after the
 question landed has ended. Word the other way, news from a session that a
 session of this machine leads, is matched as at home: its sender is found by an address
 its presence lists, letter for letter, and the leader it names is
-that session only by an address of its own, in any case. Where sessions
+that session only by an address of that session's, in any case. Where sessions
 list one address, what the one in nearest reach says of who leads it
 is read, also where it says none does: one that runs or parked on a
 machine in reach, then one out of reach, by its machine or by such
