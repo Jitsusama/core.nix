@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -34,6 +35,12 @@ pub struct Feed {
     pub socket: PathBuf,
     /// The kinds a page may read, each with what of it may be shown.
     pub kinds: BTreeMap<String, Kind>,
+    /// How long its daemon may hold a watch's connection unanswered before
+    /// its pages are told so, said in milliseconds as `silent`; the
+    /// server's own time where none is named (upstream.rs). The module
+    /// names none: it is for a daemon known to answer slowly, and for a
+    /// test, which can't wait the server's time out.
+    pub silent: Option<Duration>,
 }
 
 /// What of a kind a page may read.
@@ -153,7 +160,21 @@ fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, Str
             ))
         })
         .collect::<Result<_, String>>()?;
-    Ok(Feed { socket, kinds })
+    let silent = said
+        .get("silent")
+        .filter(|silent| !silent.is_null())
+        .map(|silent| {
+            let milliseconds = silent.as_u64().filter(|count| *count > 0);
+            milliseconds
+                .ok_or_else(|| format!("feed {name}'s silent isn't a count of milliseconds"))
+        })
+        .transpose()?
+        .map(Duration::from_millis);
+    Ok(Feed {
+        socket,
+        kinds,
+        silent,
+    })
 }
 
 fn text_of<'a>(said: &'a Value, field: &str) -> Result<&'a str, String> {
