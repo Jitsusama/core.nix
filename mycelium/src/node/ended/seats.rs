@@ -291,16 +291,11 @@ pub fn names(command: &[String], session: &str) -> bool {
     named_by(command).contains(&session)
 }
 
-/// Whether `command` names no session at all as the one it starts
-/// ([`names`]): a sprout's, whose pi makes its own id, names none.
-#[must_use]
-pub fn names_none(command: &[String]) -> bool {
-    named_by(command).is_empty()
-}
-
 /// Every session `command` names as the one it starts, each as
-/// [`names`] reads it, and none that is no word at all.
-fn named_by(command: &[String]) -> Vec<&str> {
+/// [`names`] reads it, and none that is no word at all: a sprout's,
+/// whose pi makes its own id, names none.
+#[must_use]
+pub fn named_by(command: &[String]) -> Vec<&str> {
     let after = command
         .windows(2)
         .filter(|pair| NAMING.contains(&pair[0].as_str()))
