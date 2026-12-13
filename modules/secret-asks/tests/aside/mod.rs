@@ -10,7 +10,10 @@
 //! line says: the journal's reason,
 //! then the line's own message in quotes, with every field of a
 //! reading that the machine's health counts from (two councils,
-//! 2026-12-13).
+//! 2026-12-13). Long because each kind of thing standard error may
+//! be has its own case, laid as a daemon meets it: a pipe full,
+//! unread, filled by another or not to be opened again, a stream,
+//! a file, a device and a folder.
 
 use std::fs::{File, Permissions};
 use std::io::{Read, Write};
@@ -375,24 +378,17 @@ fn a_pipe_whose_reader_goes_once_its_door_is_made_counts_each_later_line() {
     }
 }
 
-#[test]
-fn a_pipe_that_cant_be_opened_again_is_tried_at_each_line_and_its_count_says_why() {
-    // The door opens a pipe again as a description of its own. It
-    // did so once, and one failure shut it for the daemon's life:
-    // each later line counted and none written, with a count that
-    // read as a full pipe's (a council, 2026-12-13). A pipe with a
-    // name is made here and the name's rights taken away, as
-    // another user's pipe gives this one none, so it can't be
-    // opened again though the end held writes to it. The rights are
-    // then given back, as a shortage passes. It takes a user that
-    // rights hold back, as the one a check is built by is.
-    let path = folder("aside-shut").join("pipe");
+/// A pipe with a name, in a folder of the case's own: its reading
+/// end, read without waiting, its writing end, which waits as a
+/// shell's does, and the name.
+fn a_named_pipe(name: &str) -> (File, File, std::path::PathBuf) {
+    let path = folder(name).join("pipe");
     let made = Command::new("mkfifo")
         .arg(&path)
         .status()
         .expect("mkfifo runs");
     assert!(made.success(), "no pipe was made at {}", path.display());
-    let mut from = File::options()
+    let from = File::options()
         .read(true)
         .custom_flags(libc::O_NONBLOCK)
         .open(&path)
@@ -401,12 +397,48 @@ fn a_pipe_that_cant_be_opened_again_is_tried_at_each_line_and_its_count_says_why
         .write(true)
         .open(&path)
         .expect("the pipe opens to write");
+    (from, to, path)
+}
+
+/// Gives the pipe named `path` the rights `mode`: none, as another
+/// user's pipe gives this one none, so it can't be opened again
+/// though an end held writes to it, or its owner's, as a shortage
+/// passes. It takes a user that rights hold back, as the one a
+/// check is built by is.
+fn rights(path: &std::path::Path, mode: u32) {
+    std::fs::set_permissions(path, Permissions::from_mode(mode))
+        .expect("the pipe's rights are set");
+}
+
+/// Fills the pipe `other` writes to, says a line it has no room
+/// for, reads the pipe and says another: what filled the pipe with
+/// each `.` taken off, the lines counted unsaid, and what the pipe
+/// then holds.
+fn refused_while_full(
+    aside: &Aside<File>,
+    other: &File,
+    from: &mut File,
+) -> (String, usize, String) {
+    fill(other);
+    aside.say("while full");
+    let filled = read_now(from);
+    aside.say("after");
+    (
+        filled.trim_matches('.').to_owned(),
+        aside.unsaid(),
+        read_now(from),
+    )
+}
+
+#[test]
+fn a_pipe_that_cant_be_opened_again_is_tried_at_each_line_and_its_count_says_why() {
+    // The door opens a pipe again as a description of its own. It
+    // did so once, and one failure shut it for the daemon's life:
+    // each later line counted and none written, with a count that
+    // read as a full pipe's (a council, 2026-12-13).
+    let (mut from, to, path) = a_named_pipe("aside-shut");
     let other = to.try_clone().expect("a pipe's end is held twice");
-    let rights = |mode| {
-        std::fs::set_permissions(&path, Permissions::from_mode(mode))
-            .expect("the pipe's rights are set");
-    };
-    rights(0);
+    rights(&path, 0);
     let aside = Aside::new("secret-asks", to);
     aside.say("while shut");
     aside.say("still shut");
@@ -415,7 +447,7 @@ fn a_pipe_that_cant_be_opened_again_is_tried_at_each_line_and_its_count_says_why
         (2, String::new()),
         "the lines counted unsaid, and what a pipe holds, where it couldn't be opened again"
     );
-    rights(0o600);
+    rights(&path, 0o600);
     aside.say("once it opens");
     let why = std::io::Error::from_raw_os_error(libc::EACCES);
     assert_eq!(
@@ -432,19 +464,50 @@ fn a_pipe_that_cant_be_opened_again_is_tried_at_each_line_and_its_count_says_why
     );
     // The count said, its reason has passed: a line a full pipe
     // refuses later is counted with none.
-    fill(&other);
-    aside.say("while full");
-    let filled = read_now(&mut from);
-    aside.say("after");
     assert_eq!(
-        (
-            filled.trim_matches('.'),
-            aside.unsaid(),
-            read_now(&mut from)
-        ),
-        ("", 0, format!("{}after\n", unsaid(1))),
+        refused_while_full(&aside, &other, &mut from),
+        (String::new(), 0, format!("{}after\n", unsaid(1))),
         "what a full pipe held beside what filled it, the lines counted unsaid, and what the \
-         pipe holds once it was read and a line said"
+         pipe holds once it was read and a line said, after a count that said why"
+    );
+}
+
+#[test]
+fn a_reason_the_journal_was_told_is_not_said_of_a_later_count() {
+    // The journal takes a count as standard error does, and the
+    // reason goes with it: kept past that, it was said of lines a
+    // full pipe refused once the pipe could be opened again.
+    let (mut from, to, path) = a_named_pipe("aside-shut-told");
+    let other = to.try_clone().expect("a pipe's end is held twice");
+    let journal_at = path.with_file_name("journal.sock");
+    let journal = UnixDatagram::bind(&journal_at).expect("the journal stand-in binds");
+    journal
+        .set_nonblocking(true)
+        .expect("the journal stand-in is read without waiting");
+    rights(&path, 0);
+    let aside = Aside::new("secret-asks", to);
+    aside.say("while shut");
+    aside.owed(&journal_at);
+    let why = std::io::Error::from_raw_os_error(libc::EACCES);
+    assert_eq!(
+        (aside.unsaid(), told_now(&journal)),
+        (
+            0,
+            vec![format!(
+                "PRIORITY=4\nSYSLOG_IDENTIFIER=secret-asks\nMESSAGE=1 line the journal didn't \
+                 take went unsaid on standard error, which takes none without a wait: it can't \
+                 be opened again: {why}\n"
+            )]
+        ),
+        "the lines still counted unsaid, and what the journal was told, of a pipe that \
+         couldn't be opened again"
+    );
+    rights(&path, 0o600);
+    assert_eq!(
+        refused_while_full(&aside, &other, &mut from),
+        (String::new(), 0, format!("{}after\n", unsaid(1))),
+        "what a full pipe held beside what filled it, the lines counted unsaid, and what the \
+         pipe holds once it was read and a line said, after the journal was told why"
     );
 }
 
