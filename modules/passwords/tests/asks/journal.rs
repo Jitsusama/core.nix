@@ -12,7 +12,7 @@ use std::os::unix::net::UnixDatagram;
 use std::path::Path;
 
 use super::grants::on_main;
-use super::{LISTED, answer, put_up, put_up_in, row_of, saying, stored_bash, yes};
+use super::{LISTED, answer, put_up, put_up_in, put_up_saying, row_of, saying, stored_bash, yes};
 use crate::common::{Manager, Running, STOPPING};
 use serde_json::json;
 
@@ -228,5 +228,34 @@ fn nothing_an_asks_file_says_begins_a_line_of_its_own_in_the_journal() {
     assert!(
         !logged.contains(forged),
         "a line the journal took was said on the daemon's standard error too: {logged}"
+    );
+}
+
+#[test]
+fn an_ask_from_another_machine_is_said_with_its_machine_in_quotes() {
+    // An ask from another machine names no tree, and its line says
+    // the machine where a tree would stand: in quotes as the tree
+    // is, so every field a line names is said one way.
+    let running = Running::releasing("asks-journal-apart", &[LISTED]);
+    let journal = running.journal();
+    let id = "4423456789abcdef0123456789abcdef";
+    let argv = saying(&stored_bash());
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    put_up_saying(&running, &running.folder, id, LISTED, &argv, Some("room-8"));
+    row_of(&mut running.client(), id);
+    let told = told(&journal);
+    let asked: Vec<&String> = told
+        .iter()
+        .filter(|line| line.contains(" asked by "))
+        .collect();
+    assert_eq!(
+        asked,
+        [&line(
+            6,
+            &format!(
+                "{id} asked by \"TESTER\" for {LISTED:?} to run {argv:?} apart, for \"room-8\""
+            )
+        )],
+        "the journal's lines for an ask from another machine: {told:?}"
     );
 }

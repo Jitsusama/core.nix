@@ -135,6 +135,19 @@ fn a_command_of_many_words_keeps_eight_from_each_end_and_counts_the_rest() {
         format!("[{} (cut 384 words) {}]", end(0), end(392)),
         "a command of 400 words"
     );
+    // One word more than the two ends keep is one word left out,
+    // and said as one.
+    let argv: Vec<String> = (0..17)
+        .map(|at| format!("word-{at}-{}", "x".repeat(80)))
+        .collect();
+    let said = told::command(&argv, 1024);
+    assert!(
+        said.len() <= 1024
+            && said.contains("\" (cut 1 word) \"")
+            && said.starts_with("[\"word-0-")
+            && said.ends_with("x\"]"),
+        "a command of 17 long words, held to 1024 bytes: {said}"
+    );
 }
 
 #[test]
