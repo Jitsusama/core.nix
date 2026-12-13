@@ -461,10 +461,7 @@ expect 2 side red "isn't an ancestor" "a base HEAD doesn't hold can't be judged"
 
 # A test that pins what already held passes on main's code by its
 # nature. In a `test` commit of its own whose subject says it pins, it
-# is run there with the rest, must pass, and is counted apart: until 7
-# December 2026 a change that pinned what a council found unheld ended
-# 1 beside its own red test, and until the change after that one a pin
-# was left out on its commit's word, never run.
+# is run there with the rest, must pass, and is counted apart.
 git checkout -q -b pinned main
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
@@ -497,10 +494,8 @@ add_test weak '#[test]'
 commit 'test: pin that it is weak'
 # A change of pins alone, with or without a scope: no commit of it is
 # reverted, so main's code is HEAD's own tree, which the suite at HEAD
-# builds and runs. Until the change after 7 December 2026's seventh
-# that tree was built here a second time, seven minutes of each such
-# landing; it is built no more, a cargo that can't run being all one
-# to it, and its last line says nothing was judged and why.
+# builds and runs. It isn't built here, a cargo that can't run being
+# all one to it, and its last line says nothing was judged and why.
 RED_FIRST_CARGO="${work}/no-such-cargo" expect 0 main pin-alone \
   "the change, 1 pin, touches tests alone" \
   "a change of pins alone, with or without a scope, runs no cargo"
@@ -666,8 +661,7 @@ commit 'test(unit): pin that the unit is plain'
 expect 1 main pin-above "says it pins, but touches src/unit.rs, which isn't a test's alone" \
   "a pin in a commit that changes a line above the tests module is judged"
 # Run from a folder below the top, where git reads a path as from
-# there: until the change after 7 December 2026 the file's lines were
-# then asked of a path that isn't, and none read as tests alone.
+# there, the file's lines are asked of the path it has from the top.
 cd src
 expect 1 main pin-above "says it pins, but touches src/unit.rs, which isn't a test's alone" \
   "and is judged the same asked from a folder below the top"
@@ -690,8 +684,7 @@ expect 1 main pin-and-mode "says it pins, but touches src/unit.rs" \
 # A commit that says it pins and adds no Rust test, as one pinning a
 # script's cases or tightening a test already there, has no test to
 # run: nothing is said of what it touches, and it is said that nothing
-# of it is counted, where until the change after 7 December 2026 a
-# writer read "0 pins" with no word of the commit.
+# of it is counted, so no writer reads "0 pins" with no word of it.
 git checkout -q -b script-pin main
 echo ': more cases' >> scripts/cases-test.sh
 commit 'test(scripts): pin that the cases say so'
@@ -881,6 +874,23 @@ expect 1 main carried "prove nothing of HEAD's change: plain" \
   "a pin beside a test commit that touches code is judged as any test"
 expect 1 main carried "touches src/other.rs, which isn't a test's alone, so every pin is judged" \
   "and the check says which commit and file kept it in"
+# Asked only of pins, it says what sets one aside as the whole run does,
+# ends 1 and builds nothing, with no cargo to run; it ends 0 where
+# nothing sets one aside, and as the whole run does where that ends
+# before a build. A stand-in asks so for `expect`.
+printf 'exec bash %q --pins "$@"\n' "${check}" > "${work}/asks-pins"
+ahead() {
+  check="${work}/asks-pins" RED_FIRST_CARGO="${work}/no-such-cargo" expect "$@"
+}
+ahead 1 main carried "touches src/other.rs, which isn't a test's alone, so every pin is judged" \
+  "a test commit that sets every pin aside is said ahead of any build"
+ahead 1 main carried "Nothing was built." "and that nothing was built is said"
+ahead 1 main pin-rewritten "isn't as that commit left it" "so is a pin a fix rewrote"
+ahead 1 main pin-and-code "says it pins, but touches src/other.rs" "and one whose commit adds code"
+ahead 0 main four-pins "sets a pin of BASE..HEAD aside, and nothing was built" \
+  "pins that nothing sets aside are passed ahead of a build"
+ahead 0 main red "sets a pin of BASE..HEAD aside" "as is a head that pins nothing"
+ahead 2 main merged "holds merges" "and an end the whole run comes to before a build is the same"
 git checkout -q -b carried-by-pin main
 echo 'fn helper() {}' > src/other.rs
 commit 'test(src): pin that the helper is there'
@@ -1484,12 +1494,10 @@ expect 1 main declared-in-tests "touches src/link/real.rs, which isn't a test's 
 # A file's first line that opens `#!` with no attribute after it is
 # none of Rust's, and a comment it seems to open is none: each
 # reader of a whole file reads it so, as the reader of a change
-# does. Until the change after 10 December 2026's seventh four of
-# them read that line as code and all below it as a comment's: a
-# tests module there was no module, a stand-in its parent declares
-# there was code, a helper above a pin was among the pin's own
-# words, and a file that code there names for the compiler was
-# named by nothing, so a pin's commit could change it unsaid.
+# does. Read as code, with all below it a comment's, a tests module
+# there would be no module, a stand-in its parent declares there
+# code, a helper above a pin among the pin's own words, and a file
+# that code there names for the compiler named by nothing.
 git checkout -q -b banged-base main
 mkdir src/shut data
 printf '%s\n' '#!/bin/true /*' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
@@ -2853,14 +2861,10 @@ rm "${work}/tmp-home/Cargo.toml"
 # One laid after the clone is made and before cargo runs is looked
 # for again as cargo is about to: here it is laid as the pins are
 # told from the other tests, by the last program run before cargo
-# is, where until the change after 7 December 2026's sixth it was
-# laid as the tree of main's code is written, many runs of git
-# before. And only once a file is laid in the clone, which is laid
-# out straight after the first look and not before: until the
-# change after 11 December 2026's sixteenth it was laid at the
-# run's first `comm -23` wherever that came, which for one change
-# was before the clone, so the first look caught it and the case
-# held nothing of the second. The file is found by a glob the
+# is. And only once a file is laid in the clone, which is laid
+# out straight after the first look and not before: laid at a
+# `comm -23` that came before the clone, the first look would catch
+# it and the case hold nothing of the second. The file is found by a glob the
 # shell lays itself: the bash of nix's sandbox holds no `compgen`.
 mkdir "${work}/late" "${work}/tmp-late"
 real_comm=$(command -v comm)
@@ -3217,8 +3221,7 @@ kept_run "${work}/tree" main both
 kept 0 "2 red first" built-for "--lib --test outside" \
   "tests added under src and in a program have both built"
 # The command's cases lie in its own file and in the folder beside it,
-# src/main: until the change after 12 December 2026 one added in that
-# folder had the library's tests built, where it is not.
+# src/main, so one added in that folder is no test of the library's.
 while IFS='|' read -r branch file why; do
   git checkout -q -b "${branch}" main
   mkdir -p "$(dirname "${file}")"
@@ -3350,10 +3353,8 @@ as_built "debug=0 units=10000 through=${through}: ${on_threads}4" \
 
 # What is built is every target a `test` commit touches, not only
 # those it adds a test to: an old test changed to ask what only the
-# fix adds doesn't build on main's code, and until the change after
-# 8 December 2026's second its target went unbuilt, so the run ended
-# well where it had ended "doesn't compile" while every target was
-# built. What tests share, in a folder under `tests`, or what the
+# fix adds doesn't build on main's code, and a run that left its target
+# unbuilt would end well. What tests share, in a folder under `tests`, or what the
 # crate is built by, has every target built.
 git checkout -q -b older main
 mkdir -p tests/shared
@@ -3441,8 +3442,7 @@ CARGO_TERM_COLOR=always expect 0 main red "red: holds" \
 # A compiler that won't take its threads is refused as cargo first
 # asks it what it builds for, before any crate is built, so cargo
 # never says it couldn't compile one: it too is run once more as it
-# comes, and that run is judged. Until the change after 8 December
-# 2026's third such a run ended unjudged, every time.
+# comes, and that run is judged.
 git checkout -q -b refuses main
 add_test holds '#[test]'
 touch refuses
