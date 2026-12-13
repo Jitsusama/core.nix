@@ -71,7 +71,11 @@ in
       above it stands, none of them a link. A file
       a row names is never made: a fenced command that makes a folder or a
       link at its place stops fenced work until that is taken away outside
-      the fence.
+      the fence, and what the row's program writes through such a link
+      before the rows are next read lands where the link leads, which the
+      command that laid it reads. A link at a folder above a row's place
+      is not looked for, since a person's own may stand there, so a row is
+      safest named where every folder above it already stands.
 
       A declared list is the file's list from the next switch, whole: a row
       added to the file by hand leaves at the first switch that declares any

@@ -33,7 +33,9 @@
  * A row whose place isn't there yet parts in none of these ways.
  * What that costs: a fenced command that makes the other kind, or a
  * link, at such a row's path stops fenced work until it is taken away
- * outside the fence. A folder row's place a command could write at is
+ * outside the fence, and what the row's program writes through such a
+ * link before the rows are next read lands where the link leads,
+ * which the command that laid it reads. A folder row's place a command could write at is
  * made before the fence for that reason (`rowsMadeFirst` in
  * `fence-home.ts`).
  */
