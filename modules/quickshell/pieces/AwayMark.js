@@ -31,14 +31,15 @@ const OWN = {
     asking: "saying you're back",
     told: "said back, waiting for this machine's node to say so",
     refused: "still on: the press didn't take it off",
-    outside: "the launcher says you're back only at your own Return on Say You're Back \u00b7 "
-        + "nothing asked from outside does: a session takes the mark off when you tell it "
-        + "you're back",
+    outside: "the launcher says you're back at your own Return on Say You're Back, or by ten "
+        + "minutes back at your keys \u00b7 nothing asked from outside does: a session takes "
+        + "the mark off when you tell it you're back",
     unheard: "This machine's node hasn't answered, so the mark is as it was last read and "
         + "may have come off since.",
     off: "The usual way to take the mark off is to tell a session on this machine you're "
         + "back.",
-    press: "Say You're Back takes the mark off for every session on this machine.",
+    press: "Say You're Back takes the mark off for every session on this machine. Ten "
+        + "minutes back at your keys takes it off too.",
     fault: "The press went wrong by the launcher's own fault, which its journal names."
 };
 
@@ -371,15 +372,47 @@ function pressed(code, out, err, signalled) {
 // but a press that marked him back is. A fault is written as one. No
 // line of it ends at the colon after its exit: a door that said no
 // line is said so, and one whose last lines say nothing is told apart
-// from it.
-function written(code, became) {
+// from it. What his keys asked with no press (`keys`) is written in
+// words of its own, so the journal tells which took a mark off, and a
+// door that refused his keys is never said as a press he didn't make.
+function written(code, became, keys) {
     const none = became.unsaid === true ? WORDLESS : LINELESS;
     const its = became.line === "" ? none : became.line;
     if (became.kind === "back") {
-        return { warns: false, text: `launcher: said back at the desk: ${its}` };
+        const how = keys === true ? "by keys in use ten minutes" : "at the desk";
+        return { warns: false, text: `launcher: said back ${how}: ${its}` };
     }
     const ended = became.kind === "fault" ? `${code} by a fault` : code;
-    return { warns: true, text: `launcher: the press to say he's back ended ${ended}: ${its}` };
+    const what = keys === true ? "saying he's back by his keys" : "the press to say he's back";
+    return { warns: true, text: `launcher: ${what} ended ${ended}: ${its}` };
+}
+
+// How long his keys must have been back in use to say him back: ten
+// minutes, the stillness' own measure (Stillness.js), so a stray key
+// or two close together never do it.
+const KEYS_BACK = 600000;
+
+// Since when his keys have been back in use, where at `now` that says
+// him back over a mark said at `marked`, and 0 where it doesn't. `still`
+// is what the shell keeps of his keys (Stillness.js): "here" with
+// `since`, his first key after ten minutes or more with none, for as
+// long as no such stillness has come again. So `since` after the mark,
+// and ten minutes or more ago, is keys in use that long with no ten
+// minutes' rest among them, which began once he had said he's away and
+// then left them: he is back (Joel, 2026-12-11: "we need to have logic
+// to auto-discover when i am back, and it can't be tied simply to
+// agentic use"). Keys in use from before the mark, or from as it was
+// said, say nothing: saying he's away and typing on is no coming back.
+// Neither does a mark with no time, since nothing tells whether his
+// keys came back before it or after, nor a shell that has seen no
+// stillness, which says `since` 0. Keys a program types are taken for
+// his: nothing here tells the two apart.
+function keysBack(still, marked, now) {
+    const since = still?.word === "here" ? still.since : 0;
+    if (![since, marked, now].every(Number.isFinite) || marked <= 0) {
+        return 0;
+    }
+    return since > marked && now - since >= KEYS_BACK ? since : 0;
 }
 
 // The row's note through a press (`press`, whether one is being asked
