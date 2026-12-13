@@ -33,7 +33,7 @@ import { fenceCensus } from "../../../../lib/internal/fence/fence-census.ts";
 import { censusHere } from "../../../../lib/internal/fence/fence-census-here.ts";
 import {
 	FENCE_HIDDEN,
-	HiddenUnread,
+	HiddenUntold,
 	type MachineHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
 import { foldersMadeFirst } from "../../../../lib/internal/fence/fence-home.ts";
@@ -221,7 +221,7 @@ describe("the fence itself, handed no rows", () => {
 	])("%s where that config can't be read", (_what, asked) => {
 		lay(BROKEN);
 
-		expect(asked).toThrow(HiddenUnread);
+		expect(asked).toThrow(HiddenUntold);
 	});
 });
 

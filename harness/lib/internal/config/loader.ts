@@ -50,10 +50,12 @@ export type ConfigLoadResult =
 			error: string;
 			/**
 			 * Which step failed: opening the file, reading it as JSON, or
-			 * its root's shape. For a reader that says how in words of its
-			 * own, since `error` may quote the file.
+			 * its root's shape; a file holding nothing, or blanks alone,
+			 * is told apart from one that isn't JSON. For a reader that
+			 * says how in words of its own, since `error` may quote the
+			 * file.
 			 */
-			how?: "read" | "parse" | "envelope";
+			how?: "read" | "empty" | "parse" | "envelope";
 			/** The system's code where opening failed, such as `EACCES`. */
 			code?: string;
 	  };
@@ -106,6 +108,14 @@ function unopened(path: string, error: unknown): ConfigLoadResult {
 
 /** The config `text` holds, as the file at `path` said it. */
 function configIn(text: string, path: string): ConfigLoadResult {
+	if (text.trim() === "") {
+		return {
+			ok: false,
+			path,
+			error: `Could not parse package config at ${path}: it holds nothing, where a config that names nothing holds {}`,
+			how: "empty",
+		};
+	}
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);

@@ -82,9 +82,11 @@
  * machine that names no row as on one that does, since a file that
  * doesn't parse can't say whether it tried to; and a reading made
  * while a hand's save is half written refuses that one command.
- * What mends it is the file itself: where Nix lays the config it
- * only adds to the file, so taking a row out of a declaration, or
- * going back a generation, leaves the row there.
+ * What mends it is the file itself, or the declaration where Nix
+ * lays the config: a declared list is the file's list from the next
+ * switch, whole, so a row taken out of a declaration leaves the file
+ * and one added to the file by hand leaves at that switch too; only
+ * a generation that declares no list leaves the file's as it was.
  *
  * The rows are read from the home folder's own config alone,
  * `~/.config/pi/agentic-harness.pi/config.json`, as the repository
@@ -100,10 +102,12 @@
  * told by where each leads. The home's own config reached through a
  * link that leads nowhere is refused too, since it was meant and
  * can't be read, and so is one reached through a link that leads out
- * of the home folder's `.config`: the fence keeps that entry and not
- * where a link in it leads, so a command could rewrite the rows there
+ * of the home folder's `.config`, or on through a second link: the
+ * fence keeps that entry and not where a link in it leads, so a
+ * command could rewrite the rows there, or the link between
  * (`../../core/work/node-frees-config.ts` holds its switch to the
- * same). A home whose settings are a link, with no config where it
+ * same). Each such refusal ends by what mends it. A home whose
+ * settings are a link, with no config where it
  * leads, names no rows as any home with none does: a Mac's seatbelt
  * closes its secrets where such a link leads, and no rows are there
  * for a command to take away. A row is laid by its
@@ -129,9 +133,15 @@
  * names hosts and keys is kept: public keys, settings and known hosts.
  */
 
-import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+	lstatSync,
+	readFileSync,
+	readlinkSync,
+	realpathSync,
+	statSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
 	type ConfigLoadResult,
 	loadPackageConfigSync,
@@ -217,12 +227,24 @@ export type ConfigReader = (path: string) => ConfigLoadResult;
 /** What `path` leads to on the disk, or nothing where that can't be told. */
 export type KindReader = (path: string) => "file" | "folder" | undefined;
 
+/** What the walk for links on the way to a config asks of a disk. */
+export interface LinkReader {
+	/** Where the link at `path` points, as written; nothing where no link is there. */
+	readonly pointsTo: (path: string) => string | undefined;
+	/** Where `path` leads through every link; it throws as `realpathSync` does. */
+	readonly leads: (path: string) => string;
+	/** Whether anything stands at `path`, every link followed, or that can't be told. */
+	readonly stands: (path: string) => boolean;
+}
+
 /** What a reading of a machine's hidden places is told beside its home. */
 export interface MachineAsk {
 	/** What reads a config, unless the process's own reader. */
 	readonly load?: ConfigReader;
 	/** What tells a row's place on the disk, unless the disk itself. */
 	readonly kind?: KindReader;
+	/** What tells the links on the way to the config, unless the disk itself. */
+	readonly links?: LinkReader;
 	/** The settings a config home is named in, unless the process's. */
 	readonly env?: NodeJS.ProcessEnv;
 }
@@ -238,9 +260,22 @@ function kindOnDisk(path: string): "file" | "folder" | undefined {
 	}
 }
 
-/** What ends every refusal: who mends it, and who it doesn't stop. */
-const MENDED_OUTSIDE =
-	"No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.";
+/** What ends every refusal: who mends `what`, and who it doesn't stop. */
+const mendedOutside = (what: string): string =>
+	`No fenced session can mend that ${what}: a session outside the fence does. Sessions outside the fence run as they did.`;
+
+/** What ends a refusal that names a file. */
+const MENDED_OUTSIDE = mendedOutside("file");
+
+/** What mends a link that leads nowhere, or can't be followed. */
+const LINK_OR_PLACE =
+	"Take the link away, or lay a plain file or folder in its place.";
+
+/** The home folder's entry the fence keeps read-only whole, the config in it. */
+const SETTINGS = ".config";
+
+/** What mends a link the rows can't be trusted through. */
+const PLAIN_OR_GONE = `Make the config a plain file in plain folders under the home folder's own ${SETTINGS}, or take the config away from where the link leads.`;
 
 /**
  * What mends a row the disk contradicts: the row is the likelier slip,
@@ -266,6 +301,8 @@ function howFailed(loaded: ConfigLoadResult): string {
 			return loaded.code !== undefined && /^E[A-Z0-9]+$/u.test(loaded.code)
 				? `: it couldn't be opened (${loaded.code})`
 				: ": it couldn't be opened";
+		case "empty":
+			return ": it holds nothing, where a config that names nothing holds {}";
 		case "parse":
 			return ": it isn't JSON";
 		case "envelope":
@@ -296,59 +333,111 @@ function otherConfig(home: string, env: NodeJS.ProcessEnv): string | undefined {
 	return named === own || ledTo(named) === ledTo(own) ? undefined : named;
 }
 
-/** The home folder's entry the fence keeps read-only whole, the config in it. */
-const SETTINGS = ".config";
-
 /** A link on the way to a config that its rows can't be trusted through. */
 interface Strayed {
 	/** The link itself, which is what to mend. */
 	readonly at: string;
 	/** What it does, as the refusal says it. */
 	readonly does: string;
+	/** What mends it. */
+	readonly mend: string;
+	/** Whether a config is there to read past it, its rows untrusted. */
+	readonly reads: boolean;
 }
+
+/** Whether `path` lies in the folder `folder`, the folder itself not counted. */
+function liesIn(path: string, folder: string): boolean {
+	const from = relative(folder, path);
+	return (
+		from !== "" &&
+		from !== ".." &&
+		!from.startsWith(`..${sep}`) &&
+		!isAbsolute(from)
+	);
+}
+
+/** The links on the way to a config, as the disk itself has them. */
+const LINKS_ON_DISK: LinkReader = {
+	pointsTo: (path) => {
+		try {
+			return lstatSync(path).isSymbolicLink() ? readlinkSync(path) : undefined;
+		} catch {
+			return undefined;
+		}
+	},
+	leads: (path) => realpathSync(path),
+	stands: standsAt,
+};
 
 /**
  * The first link, from the config at `path` up to `home`, that leads
- * nowhere, can't be followed, or leads out of the home's settings to
- * a config that is there. The loader reads a file that isn't there as
- * a machine naming nothing, which a link left behind isn't: it was
- * meant. And the fence keeps the settings entry, not where a link in
- * it leads, so a config read through a link out of it is one a
- * command may have written; with none there, no rows are read and
- * none can be taken away. Both are spelt as they resolve, so a home
- * named with a closing stroke is walked as any other.
+ * nowhere, can't be followed, or, where a config is there, leads out
+ * of the home's settings or on through a second link. The loader
+ * reads a file that isn't there as a machine naming nothing, which a
+ * link left behind isn't: it was meant. And the fence keeps the
+ * settings entry, not where a link in it leads, so a config read
+ * through a link out of it is one a command may have written; with
+ * none there, no rows are read and none can be taken away. A link is
+ * judged by each step it takes, not by its end alone: one that
+ * reaches the settings again by way of a second link rests on that
+ * link, which may lie where a command writes, so only a link that
+ * points straight at a place in the settings passes. Both are spelt
+ * as they resolve, so a home named with a closing stroke is walked as
+ * any other, and a home that is the disk's top is walked too.
  */
-function strayedLink(path: string, home: string): Strayed | undefined {
+function strayedLink(
+	path: string,
+	home: string,
+	links: LinkReader,
+): Strayed | undefined {
 	const root = resolve(home);
-	const there = standsAt(path);
-	let kept: string;
+	const there = links.stands(path);
+	let real: string;
 	try {
-		kept = join(realpathSync(root), SETTINGS);
+		real = links.leads(root);
 	} catch {
 		// No home folder, so no link in it.
 		return undefined;
 	}
-	for (
-		let at = resolve(path);
-		at.startsWith(`${root}${sep}`);
-		at = dirname(at)
-	) {
-		try {
-			if (!lstatSync(at).isSymbolicLink()) continue;
-		} catch {
-			continue;
-		}
+	const kept = join(real, SETTINGS);
+	for (let at = resolve(path); liesIn(at, root); at = dirname(at)) {
+		const to = links.pointsTo(at);
+		if (to === undefined) continue;
 		let led: string;
+		let straight: string;
 		try {
-			led = realpathSync(at);
+			led = links.leads(at);
+			straight = resolve(links.leads(dirname(at)), to);
 		} catch (error) {
 			const gone = (error as NodeJS.ErrnoException).code === "ENOENT";
-			return { at, does: gone ? "leads nowhere" : "can't be followed" };
+			return {
+				at,
+				does: gone ? "leads nowhere" : "can't be followed",
+				mend: LINK_OR_PLACE,
+				reads: false,
+			};
 		}
-		if (there && led !== kept && !led.startsWith(`${kept}${sep}`)) {
+		if (!there) continue;
+		if (led !== kept && !liesIn(led, kept)) {
 			return {
 				at,
 				does: `leads out of the home folder's ${SETTINGS}, where the fence keeps nothing from a command`,
+				mend: PLAIN_OR_GONE,
+				reads: true,
+			};
+		}
+		// A target written from the home as it is spelt names the same
+		// place as one written from where the home leads.
+		const spelt =
+			straight === root || liesIn(straight, root)
+				? join(real, relative(root, straight))
+				: straight;
+		if (spelt !== led) {
+			return {
+				at,
+				does: `reaches the home folder's ${SETTINGS} through a second link, which may lie where the fence keeps nothing from a command`,
+				mend: PLAIN_OR_GONE,
+				reads: true,
 			};
 		}
 	}
@@ -410,15 +499,21 @@ export function machineHidden(
 	ask: MachineAsk = {},
 ): MachineHidden {
 	const load = ask.load ?? loadPackageConfigSync;
+	const links = ask.links ?? LINKS_ON_DISK;
 	const own = packageConfigPath({}, home);
-	const strayed = strayedLink(own, home);
-	if (strayed !== undefined) {
-		return {
-			refused: `a link on the way to this machine's package config ${strayed.does} (${strayed.at}), ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
-		};
-	}
+	const before = strayedLink(own, home, links);
+	if (before !== undefined && !before.reads) return linkRefused(before);
 	const loaded = load(own);
 	const settled = settledHidden(loaded);
+	// Judged again once the file is read: a config made, or a link
+	// moved, while it was read is one the first look didn't judge.
+	const strayed = before ?? strayedLink(own, home, links);
+	if (strayed !== undefined) {
+		return linkRefused(
+			strayed,
+			settled.unread === undefined ? settled.places : undefined,
+		);
+	}
 	if (settled.unread !== undefined) {
 		return {
 			refused: `${whyUnhidden(settled.unread)}${howFailed(loaded)} (${loaded.path}), ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
@@ -458,9 +553,24 @@ export function machineHidden(
 	return { places: settled.places, from: loaded.path };
 }
 
-/** A config whose hidden places couldn't be read, where no refusal could be handed back. */
-export class HiddenUnread extends Error {
-	override readonly name = "HiddenUnread";
+/**
+ * The refusal for a link the rows can't be trusted through, ending by
+ * what mends it. `read` is the rows read past it, where a config was
+ * there and settled some: they can only add to what is hidden.
+ */
+function linkRefused(
+	strayed: Strayed,
+	read?: readonly HiddenPlace[],
+): MachineHidden {
+	return {
+		refused: `a link on the way to this machine's package config ${strayed.does} (${strayed.at}), ${NOTHING_RUNS}. ${strayed.mend} ${mendedOutside("link")}`,
+		...(read === undefined ? {} : { read }),
+	};
+}
+
+/** A config whose hidden places couldn't be told, where no refusal could be handed back. */
+export class HiddenUntold extends Error {
+	override readonly name = "HiddenUntold";
 }
 
 /**
@@ -472,7 +582,7 @@ export class HiddenUnread extends Error {
  * handed, never made here, so each caller says whose home it read.
  */
 export function hiddenHome(machine: MachineHidden): readonly string[] {
-	if ("refused" in machine) throw new HiddenUnread(machine.refused);
+	if ("refused" in machine) throw new HiddenUntold(machine.refused);
 	const own = machine.places
 		.map((place) => place.home)
 		.filter((home) => !FENCE_HIDDEN.home.includes(home));

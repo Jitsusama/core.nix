@@ -28,8 +28,9 @@ import {
 import {
 	FENCE_HIDDEN,
 	FENCE_HIDDEN_FILE,
-	HiddenUnread,
+	HiddenUntold,
 	hiddenHome,
+	type LinkReader,
 	type MachineAsk,
 	machineHidden,
 	readFenceHidden,
@@ -123,22 +124,57 @@ describe("the places a machine hides of its own", () => {
 		config: { version: 1, sections: {} },
 	});
 
+	/** A disk with no link on it, where every path leads to itself and stands. */
+	const NO_LINKS: LinkReader = {
+		pointsTo: () => undefined,
+		leads: (path) => path,
+		stands: () => true,
+	};
+
+	/** What `realpathSync` throws where a path's end isn't there. */
+	const gone = (): never => {
+		throw Object.assign(new Error("no such file"), { code: "ENOENT" });
+	};
+
 	/**
 	 * What the made-up machine hides where its own config loads as
-	 * `loaded`, on a disk holding none of its places, started with no
-	 * config home but its own; `ask` changes any of the three.
+	 * `loaded`, on a disk holding none of its places and no link,
+	 * started with no config home but its own; `ask` changes any of the
+	 * four.
 	 */
 	const hiddenBy = (loaded: ConfigLoadResult, ask: MachineAsk = {}) =>
 		machineHidden(HOME, {
 			load: () => loaded,
 			kind: () => undefined,
+			links: NO_LINKS,
 			env: {},
 			...ask,
 		});
 
-	/** The refusal's close, after what failed. */
-	const UNTOLD =
-		"so what this machine hides of its own can't be told and nothing fenced runs. No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.";
+	/** What every refusal says its reading comes to. */
+	const NOTHING_RUNS =
+		"so what this machine hides of its own can't be told and nothing fenced runs.";
+
+	/** Who mends `what`, and who the refusal doesn't stop. */
+	const outside = (what: string) =>
+		`No fenced session can mend that ${what}: a session outside the fence does. Sessions outside the fence run as they did.`;
+
+	/** The refusal's close, after what failed in a file. */
+	const UNTOLD = `${NOTHING_RUNS} ${outside("file")}`;
+
+	/** The close of a refusal for a link that leads nowhere or can't be followed. */
+	const LINK_UNTOLD = `${NOTHING_RUNS} Take the link away, or lay a plain file or folder in its place. ${outside("link")}`;
+
+	/** The close of a refusal for a link the rows can't be trusted through. */
+	const STRAYED_UNTOLD = `${NOTHING_RUNS} Make the config a plain file in plain folders under the home folder's own .config, or take the config away from where the link leads. ${outside("link")}`;
+
+	/** What a link out of the settings does, as its refusal says it. */
+	const LEADS_OUT =
+		"leads out of the home folder's .config, where the fence keeps nothing from a command";
+
+	/** What a link through a second one does, as its refusal says it. */
+	const SECOND_LINK =
+		"reaches the home folder's .config through a second link, which may lie where the fence keeps nothing from a command";
 
 	/** How a config elsewhere holds its rows out of shape, the rule the reader's own. */
 	const OUT_OF_SHAPE = whyUnhidden("shape", "the config there");
@@ -336,6 +372,11 @@ describe("the places a machine hides of its own", () => {
 		],
 		["isn't JSON", { how: "parse" }, ": it isn't JSON"],
 		[
+			"holds nothing",
+			{ how: "empty" },
+			": it holds nothing, where a config that names nothing holds {}",
+		],
+		[
 			"has a root out of shape",
 			{ how: "envelope" },
 			": its root, its version or its sections isn't in the shape read",
@@ -389,8 +430,71 @@ describe("the places a machine hides of its own", () => {
 
 	it("throw where nothing could be refused in words, so no fence is laid by the package's list alone", () => {
 		expect(() => hiddenHome({ refused: "the rows can't be told" })).toThrow(
-			HiddenUnread,
+			HiddenUntold,
 		);
+	});
+
+	// A home that is the disk's top, as an account with no folder of
+	// its own may have: its links are walked as any home's are.
+	it("refuse a link that leads nowhere in a home that is the disk's top", () => {
+		const linked = "/.config/pi";
+		const hidden = machineHidden("/", {
+			load: empty,
+			kind: () => undefined,
+			env: {},
+			links: {
+				pointsTo: (path) => (path === linked ? "/skiff" : undefined),
+				leads: (path) => (path.startsWith(linked) ? gone() : path),
+				stands: () => false,
+			},
+		});
+
+		expect(hidden).toEqual({
+			refused: `a link on the way to this machine's package config leads nowhere (${linked}), ${LINK_UNTOLD}`,
+		});
+	});
+
+	// What stands at the config can't be told, as where a folder above
+	// it can't be searched: it is judged as standing, so a link out is
+	// refused rather than let by as leading to no config.
+	it("refuse a link out of the settings where the config can't be told to stand", () => {
+		const linked = `${HOME}/.config/pi`;
+		const hidden = hiddenBy(empty(PATH), {
+			links: {
+				pointsTo: (path) => (path === linked ? "/srv/kestrel" : undefined),
+				leads: (path) => path.replace(linked, "/srv/kestrel"),
+				stands: () => true,
+			},
+		});
+
+		expect(hidden).toEqual({
+			refused: `a link on the way to this machine's package config ${LEADS_OUT} (${linked}), ${STRAYED_UNTOLD}`,
+			read: [],
+		});
+	});
+
+	// A command that makes a config where a link out leads, after the
+	// links were judged and before the file was read, has its rows read
+	// through that link: the links are judged again once it is read.
+	it("refuse a config made where a link out leads while the file was read", () => {
+		const linked = `${HOME}/.config/pi`;
+		let made = false;
+		const hidden = hiddenBy(holding({ hidden: [TOOL] }), {
+			load: () => {
+				made = true;
+				return holding({ hidden: [TOOL] });
+			},
+			links: {
+				pointsTo: (path) => (path === linked ? "/srv/kestrel" : undefined),
+				leads: (path) => path.replace(linked, "/srv/kestrel"),
+				stands: () => made,
+			},
+		});
+
+		expect(hidden).toEqual({
+			refused: `a link on the way to this machine's package config ${LEADS_OUT} (${linked}), ${STRAYED_UNTOLD}`,
+			read: [TOOL],
+		});
 	});
 
 	// What a case shows hidden by a machine's row is hidden by that row:
@@ -474,10 +578,21 @@ describe("the places a machine hides of its own", () => {
 				symlinkSync(join(home, "gone"), linked(home));
 
 				expect(machineHidden(home, { env: {} })).toEqual({
-					refused: `a link on the way to this machine's package config leads nowhere (${linked(home)}), ${UNTOLD}`,
+					refused: `a link on the way to this machine's package config leads nowhere (${linked(home)}), ${LINK_UNTOLD}`,
 				});
 			},
 		);
+
+		// A link that leads round to itself is there and leads to no
+		// file: it is said as it is, not as a link to nothing.
+		it("refuse a link that leads round to itself, saying it can't be followed", () => {
+			rmSync(configOf(home), { force: true });
+			symlinkSync(configOf(home), configOf(home));
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `a link on the way to this machine's package config can't be followed (${configOf(home)}), ${LINK_UNTOLD}`,
+			});
+		});
 
 		// A home named with a closing stroke, as a shell may set it, is
 		// the same home: a walk that missed its links would read the one
@@ -508,11 +623,85 @@ describe("the places a machine hides of its own", () => {
 				renameSync(linked(home), kept);
 				symlinkSync(kept, linked(home));
 
+				// The rows read past the link ride the refusal: they can
+				// only add to what an unfenced copy is kept from.
 				expect(machineHidden(home, { env: {} })).toEqual({
-					refused: `a link on the way to this machine's package config leads out of the home folder's .config, where the fence keeps nothing from a command (${linked(home)}), ${UNTOLD}`,
+					refused: `a link on the way to this machine's package config ${LEADS_OUT} (${linked(home)}), ${STRAYED_UNTOLD}`,
+					read: [TOOL],
 				});
 			},
 		);
+
+		// The line the fence keeps is the settings folder itself: a
+		// folder beside it whose name opens the same way is outside it.
+		it("refuse a link to a folder beside the settings whose name opens as theirs does", () => {
+			const beside = join(home, ".config-osprey");
+			naming(join(home, ".config"), [TOOL]);
+			const linked = dirname(configOf(home));
+			renameSync(linked, beside);
+			symlinkSync(beside, linked);
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `a link on the way to this machine's package config ${LEADS_OUT} (${linked}), ${STRAYED_UNTOLD}`,
+				read: [TOOL],
+			});
+		});
+
+		// A link at pi's folder that points at the settings folder
+		// itself leads to what the fence keeps, at its very edge.
+		it("read through a link that points at the settings folder itself", () => {
+			const settings = join(home, ".config");
+			rmSync(join(settings, "pi"), { recursive: true, force: true });
+			symlinkSync(settings, join(settings, "pi"));
+			mkdirSync(join(settings, "agentic-harness.pi"));
+			writeFileSync(
+				join(settings, "agentic-harness.pi", "config.json"),
+				JSON.stringify({ sections: { workplace: { hidden: [TOOL] } } }),
+			);
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				places: [TOOL],
+				from: configOf(home),
+			});
+		});
+
+		// A link that comes back into the settings by way of a second
+		// link rests on that one, which lies where a command may write
+		// and could be led to any file in the settings that names no row.
+		it("refuse a link that reaches the settings again through a second link", () => {
+			const kept = join(home, ".config", "osprey");
+			const between = join(home, "skiff");
+			naming(join(home, ".config"), [TOOL]);
+			renameSync(configOf(home), kept);
+			symlinkSync(kept, between);
+			symlinkSync(between, configOf(home));
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `a link on the way to this machine's package config ${SECOND_LINK} (${configOf(home)}), ${STRAYED_UNTOLD}`,
+				read: [TOOL],
+			});
+		});
+
+		// A home spelt through a link above it is the same home: a link
+		// written from the spelling and one written from where it leads
+		// point at the one place.
+		it("read through a link within the settings of a home spelt through a link", () => {
+			const spelt = `${home}-spelt`;
+			symlinkSync(home, spelt);
+			try {
+				const kept = join(spelt, ".config", "osprey");
+				naming(join(home, ".config"), [TOOL]);
+				renameSync(configOf(home), join(home, ".config", "osprey"));
+				symlinkSync(kept, configOf(home));
+
+				expect(machineHidden(spelt, { env: {} })).toEqual({
+					places: [TOOL],
+					from: configOf(spelt),
+				});
+			} finally {
+				rmSync(spelt, { force: true });
+			}
+		});
 
 		// A config that names none may be one a command took the rows
 		// out of, so what it says isn't asked.
@@ -524,9 +713,10 @@ describe("the places a machine hides of its own", () => {
 
 			const hidden = machineHidden(home, { env: {} });
 
-			expect("refused" in hidden ? hidden.refused : "").toContain(
-				`leads out of the home folder's .config, where the fence keeps nothing from a command (${join(home, ".config")})`,
-			);
+			expect(hidden).toEqual({
+				refused: `a link on the way to this machine's package config ${LEADS_OUT} (${join(home, ".config")}), ${STRAYED_UNTOLD}`,
+				read: [],
+			});
 		});
 
 		// A home whose settings are a link, as a Mac's may be, with no
@@ -584,6 +774,23 @@ describe("the places a machine hides of its own", () => {
 				from: configOf(home),
 			});
 		});
+
+		// A file of no bytes, as a save cut off before its first leaves:
+		// it may have named rows, so it is refused, in words that say
+		// what an empty config holds instead.
+		it.each([
+			["no bytes", ""],
+			["blanks alone", " \n"],
+		])(
+			"refuse where the file holds %s, saying what an empty config holds",
+			(_what, text) => {
+				writeFileSync(configOf(home), text);
+
+				expect(machineHidden(home, { env: {} })).toEqual({
+					refused: `this machine's package config couldn't be read: it holds nothing, where a config that names nothing holds {} (${configOf(home)}), ${UNTOLD}`,
+				});
+			},
+		);
 
 		it("refuse where the file is cut short, saying it isn't JSON", () => {
 			writeFileSync(configOf(home), '{ "sections": { "workplace"');
