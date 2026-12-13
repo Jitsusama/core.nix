@@ -376,10 +376,7 @@ impl Holdings {
             }
             if let Some(session) = stood.let_go() {
                 // A hold ends once, so each is said.
-                said!(
-                    "a worker's presence of {session}, which stood since its connection \
-                     closed, is let go: the hold it ran in has ended or parked"
-                );
+                super::went::say(&session, &shared.held, wake.as_deref(), &parked);
             }
         }
     }

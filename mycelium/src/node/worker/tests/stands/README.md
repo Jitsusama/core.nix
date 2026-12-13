@@ -36,6 +36,11 @@ helpers:
   the book alone, names an address past those kept of it, lists
   as its own a name another session answers to, names a lead no
   session answers to, or is read while the reading is short.
+- `let_go_said.rs`: a presence let go as a look finds its hold
+  neither living nor kept parked: a park whose holder died goes at
+  the node's next look, and the log names the hold and says which
+  of four it was, that no holder is found running, that it ended,
+  that an end was asked of it, or that it parked.
 - `named_here.rs`: what that telling reads of a presence that
   names this machine itself as where its session runs: no machine's
   word, so a lead only such a file lists, or its id names, is one
