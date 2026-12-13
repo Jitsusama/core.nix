@@ -529,24 +529,46 @@ if [[ -n $pass ]]; then
   left=$pass/gate-${HEAD_SHA:0:8}.log
   # Each read alone, so none fails unseen inside another: a log that
   # isn't there, or can't be read, has no first line and no end. The
-  # end is read as the repository's own gate reads it, the last line
-  # that opens rc= with the space about it gone, whatever follows
-  # it: a run that read the last line whole said none of a log that
-  # gate takes as a pass.
+  # end is read as the repository's own gate reads it (`ended` in
+  # tools/merge-net/src/ready/writers.rs), the last line that opens
+  # rc= with the space about it gone, whatever follows it: a run
+  # that read the last line whole said none of a log whose end that
+  # gate takes. Three ways the two still part, on logs main's gate
+  # doesn't write: the space taken here is the five characters named
+  # and no other, whatever the machine's locale, where that gate
+  # takes every space Unicode names; a NUL is dropped here and kept
+  # there; and a log that isn't UTF-8 is none to that gate.
+  #
+  # The log is the head's to write, so the read costs by its length
+  # and no more: the space before a line is measured by one match
+  # and cut by its count, and the space after is only looked for,
+  # never cut from a whole line by a pattern, which took 9 seconds
+  # at 20,000 characters of space and 33 at twice as many.
   lain=
   first=
-  closed=
+  end=
+  space=$' \t\v\f\r'
+  opens="^[$space]*rc="
   if [[ -f $left && -r $left ]]; then
     lain=1
     first=$(head -n 1 "$left" 2> /dev/null) || first=
     while IFS= read -r each || [[ -n $each ]]; do
-      each=${each#"${each%%[![:space:]]*}"}
-      each=${each%"${each##*[![:space:]]}"}
-      [[ $each != rc=* ]] || closed=$each
+      [[ $each =~ $opens ]] || continue
+      end=${each:${#BASH_REMATCH[0]}-3}
     done < "$left"
   fi
   first=$(plain <<< "$first")
-  closing=$(plain <<< "$closed")
+  # The end is judged as written and said plain: what is said is its
+  # first 200 characters with the space after them gone, with no
+  # control character, cut at 40. One that reads rc=0 by what is
+  # said and isn't is said with the words that it holds more.
+  closed=
+  [[ ${end:0:4} != rc=0 || ${end:4} == *[!"$space"]* ]] || closed=1
+  closing=${end:0:200}
+  closing=${closing%"${closing##*[!"$space"]}"}
+  closing=$(plain <<< "$closing")
+  closing=${closing:0:40}
+  [[ $closing != rc=0 ]] || closing+=" and characters that aren't shown"
   if [[ $worst != 0 ]]; then
     # What was taken out is told by what lies there after, never by
     # the names found: a name that couldn't be taken out is found too.
@@ -557,17 +579,22 @@ if [[ -n $pass ]]; then
     kept=$(find "$pass" "${under[@]}" 2> /dev/null) || true
     stays=0
     [[ -z $kept ]] || stays=$(wc -l <<< "$kept")
-    if [[ $stays == 0 ]]; then
-      say "pass: none, since the run ends $worst; $found file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
-    else
+    # A look that names nothing may be one that couldn't look, and
+    # the gate above opens the head's log by its name: so that name
+    # is asked for by itself before the log is said to be gone.
+    if [[ $stays != 0 ]]; then
       say "pass: none, since the run ends $worst; of $found file(s) under a pass's names that lay in out/, $stays couldn't be taken out, so the repository's own gate may yet read what is left as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked"
+    elif [[ -e $left || -L $left ]]; then
+      say "pass: none, since the run ends $worst; a look through out/, after what lay under a pass's names was taken out, found nothing, yet gate-${HEAD_SHA:0:8}.log lies there still, so the repository's own gate may yet read it as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked"
+    else
+      say "pass: none, since the run ends $worst; $found file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
     fi
   elif [[ -z $lain ]]; then
     say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
-  elif [[ $closed == "rc=0" ]]; then
-    say "pass gate-${HEAD_SHA:0:8}.log: ${first:0:160}"
   elif [[ -n $closed ]]; then
-    say "pass: none, since gate-${HEAD_SHA:0:8}.log in out/ ends its run with ${closing:0:40}, not rc=0; out/gate.log may say why"
+    say "pass gate-${HEAD_SHA:0:8}.log: ${first:0:160}"
+  elif [[ -n $end ]]; then
+    say "pass: none, since gate-${HEAD_SHA:0:8}.log in out/ ends its run with $closing, not rc=0; out/gate.log may say why"
   else
     say "pass: none, since gate-${HEAD_SHA:0:8}.log in out/ holds no line rc=N, which the gate writes last; out/gate.log may say why"
   fi
