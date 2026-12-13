@@ -73,7 +73,7 @@ import {
 	wholeWrites,
 	writeWhole,
 } from "../internal/write-whole.ts";
-import { isJobWait, type JobWait } from "../jobs/waits.ts";
+import type { JobWait } from "../jobs/waits.ts";
 import type { QuestFrontMatter } from "../quest/types.ts";
 import type { TerminalSessionHandle } from "../terminal/index.ts";
 import {
@@ -102,6 +102,7 @@ import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
 	type HeldTree,
@@ -1385,27 +1386,6 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...sharesSaid(one.shares),
 		at: typeof one.at === "string" ? one.at : "",
 	};
-}
-
-/**
- * The jobs a presence says it waits on, each held to a wait's shape
- * with its label on one line and only the times that read as times, or
- * nothing when none is well formed.
- */
-function waitsSaid(value: unknown): { waits?: readonly JobWait[] } {
-	if (!Array.isArray(value)) return {};
-	const waits = value.filter(isJobWait).map(({ job, label, since, until }) => ({
-		job,
-		label: oneLine(label),
-		...(readsAsTime(since) ? { since } : {}),
-		...(readsAsTime(until) ? { until } : {}),
-	}));
-	return waits.length > 0 ? { waits } : {};
-}
-
-/** Whether a wait's time is one a reader can place. */
-function readsAsTime(time: string | undefined): time is string {
-	return time !== undefined && Number.isFinite(Date.parse(time));
 }
 
 /** Whether a value is one of the fence kinds a presence says. */
