@@ -8,6 +8,8 @@
 //! once every running host and conversation started after it was
 //! installed. A conversation's extensions aren't counted, since each
 //! session loads its own and reloads onto a new install between runs.
+//! The harness is a folder of core's, and was a repository of its own:
+//! every path here is from the harness's top, wherever that is.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
@@ -43,7 +45,10 @@ const IMPORT: &str = concat!(
 const SCRIPTS: &[&str] = &["*.ts", "*.mts", "*.cts", "*.tsx", "*.js", "*.mjs", "*.cjs"];
 
 /// The files the host's program loads as the harness's commit `sha` left
-/// them, from one grep of `path`; `None` when git can't say, the program
+/// them, from one grep of `path`, each named from the harness's top:
+/// `sha` is a commit of the harness's own repository, or core's commit
+/// and the harness's folder in it, as `COMMIT:harness`, which git reads
+/// as the tree there. `None` when git can't say, the program
 /// imports nothing, as when it moved, or it names a file the commit
 /// doesn't hold, as a `./x.js` written for `x.ts` or a folder would: a
 /// walk that can't follow each step would read a change past it as

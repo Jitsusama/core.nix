@@ -10,6 +10,7 @@
 
 mod conversations;
 mod hosts;
+mod in_core;
 mod program;
 mod resumed;
 mod services;
@@ -27,6 +28,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::{Checkouts, Named, main_of, merged_numbers};
+use crate::axes::landings;
 use crate::{command, unasked, write_whole};
 pub use resumed::{hosts_resumed, hosts_started};
 
@@ -52,8 +54,9 @@ pub const LASTING: [&str; 1] = [LOADS_UNSEEN];
 
 /// The repositories whose running revision cadence reads: core's and
 /// World's from the last switch, mycelium's as that switch's core pins it,
-/// and the harness's from the version installed. A change elsewhere,
-/// deployed apart, is followed no further than its merge.
+/// and the harness's from the version installed, which judges what a
+/// core change did to the harness's folder too (`in_core`). A change
+/// elsewhere, deployed apart, is followed no further than its merge.
 pub(super) const RUN_HERE: &[&str] = &["core", "world", "mycelium", "harness"];
 
 /// The repositories that run as core's `flake.lock` pins them, by the name
@@ -114,7 +117,9 @@ struct Host {
 /// loads a runtime that applied each as merged or since, one to the hosts'
 /// unit once every host and conversation started after the switch that
 /// carried it, and a harness change to the hosts' program once every host
-/// and conversation started after it was installed. A change seen
+/// and conversation started after it was installed. What a core change
+/// did to the harness, core's folder, runs as a harness change does, by
+/// the version installed and not by the switch. A change seen
 /// running is kept in `folder`'s `ran.json` and never read again, so a
 /// closed miss isn't reopened, and told fixed twice, by an hour that
 /// can't see for a moment: a host restarting at :10, or a switch from a
@@ -144,14 +149,23 @@ pub fn unrun(
         .and_then(|kept| serde_json::from_str(&kept).ok())
         .unwrap_or_default();
     let judged_here: BTreeSet<String> = merged.iter().chain(&ran).map(first_key).collect();
-    let mut now_firsts: BTreeMap<String, i64> = firsts
+    let now_firsts: BTreeMap<String, i64> = firsts
         .iter()
         .filter(|(key, _)| !judged_here.contains(*key))
         .map(|(key, at)| (key.clone(), *at))
         .collect();
+    let now_firsts = std::cell::RefCell::new(now_firsts);
     let revs = running(switches, repos);
-    let mut hosts: Option<Option<Vec<Host>>> = None;
-    let mut talks: Option<Option<Vec<Host>>> = None;
+    let harness_rev = revs.get("harness").map(String::as_str);
+    // The harness's mirror, which is core's once pi-packages fetches the
+    // harness from core's folder, read once and only for a change that
+    // asks.
+    let mirror = repos.get("harness");
+    let mirror_at = mirror.map(|mirror| mirror.to_string_lossy());
+    let turned = std::cell::OnceCell::new();
+    let turned = || *turned.get_or_init(|| mirror.is_some_and(|m| landings::in_core(m)));
+    let hosts = std::cell::OnceCell::new();
+    let talks = std::cell::OnceCell::new();
     let running_services = std::cell::OnceCell::new();
     let serve = |repo: &str, path: &str, merge: Option<&str>| {
         served(repo, path, merge, &running_services, folder)
@@ -164,61 +178,97 @@ pub fn unrun(
         let path = path.to_string_lossy();
         let key = first_key(change);
         let rev = revs.get(&change.repo).map(String::as_str);
-        let walked = merge_judged(&change.repo, rev, &path, change.number);
+        // The harness's own repository numbered its changes apart from
+        // core's, so in a mirror that is core's its number names another
+        // change, core's own, which mustn't be read as it.
+        let walked = if change.repo == "harness" && turned() {
+            Ok(None)
+        } else {
+            merge_judged(&change.repo, rev, &path, change.number)
+        };
         let left = walked.is_err();
         let merge = walked.ok().flatten();
-        let why = judge(
-            &change.repo,
-            rev,
-            merge.as_deref(),
-            |sha, rev| carries(&path, sha, rev),
-            |sha| changed(&path, sha),
-            |sha| {
-                let files = program::files(&path, sha);
-                if files.is_none() {
-                    eprintln!(
-                        "cadence: can't follow the pi host's program at {sha}, so each harness \
-                         change waits on every pi host and conversation"
-                    );
-                }
-                files
-            },
-            |sha, reaches| {
-                let read = hosts.get_or_insert_with(read_hosts).as_deref();
-                let talks = talks.get_or_insert_with(read_talks).as_deref();
-                let carried = |rev: &str| carries(&path, sha, rev) == Some(true);
-                let since = if reaches.program {
-                    let mirror = crate::axes::landings::harness_mirror();
-                    let named = revs.get(&change.repo).map(String::as_str);
-                    first_installed(
-                        &firsts,
-                        &mut now_firsts,
-                        &key,
-                        |at| stepped_back(program::left_since(&mirror, at), carried),
-                        || program::swapped(&mirror, named),
-                    )
-                } else if reaches.unit {
-                    first_switched(switches, carried)
-                } else {
-                    None
+        // What the harness's program loads at a commit of the checkout
+        // `at`, `tree` naming the harness's top there.
+        let loaded = |at: &str, tree: &str| {
+            let files = program::files(at, tree);
+            if files.is_none() {
+                eprintln!(
+                    "cadence: can't follow the pi host's program at {tree}, so each harness \
+                     change waits on every pi host and conversation"
+                );
+            }
+            files
+        };
+        // Why the hosts lack a change merged as `sha`, its program asked
+        // of the harness's mirror and installed version, the rest of the
+        // change's own checkout and the switches.
+        let lack = |sha: &str, reaches: Reaches| {
+            let read = hosts.get_or_init(read_hosts).as_deref();
+            let talks = talks.get_or_init(read_talks).as_deref();
+            let since = if reaches.program {
+                let (Some(mirror), Some(at)) = (mirror, mirror_at.as_deref()) else {
+                    return Some("cadence can't see what runs here");
                 };
-                // Walked only once a host keeps copies to compare with it.
-                let merged = std::cell::OnceCell::new();
-                lacking(read, talks, &reaches, since, |applied| {
-                    merged
-                        .get_or_init(|| versions(&path, sha, &reaches.patches))
-                        .as_ref()
-                        .map(|wanted| loads(applied, wanted))
-                })
-            },
-        );
+                let carried = |rev: &str| carries(at, sha, rev) == Some(true);
+                first_installed(
+                    &firsts,
+                    &mut now_firsts.borrow_mut(),
+                    &key,
+                    |at| stepped_back(program::left_since(mirror, at), carried),
+                    || program::swapped(mirror, harness_rev),
+                )
+            } else if reaches.unit {
+                first_switched(switches, |rev| carries(&path, sha, rev) == Some(true))
+            } else {
+                None
+            };
+            // Walked only once a host keeps copies to compare with it.
+            let merged = std::cell::OnceCell::new();
+            lacking(read, talks, &reaches, since, |applied| {
+                merged
+                    .get_or_init(|| versions(&path, sha, &reaches.patches))
+                    .as_ref()
+                    .map(|wanted| loads(applied, wanted))
+            })
+        };
+        let by_switch = |files: &dyn Fn(&str) -> Option<String>| {
+            judge(
+                &change.repo,
+                rev,
+                merge.as_deref(),
+                |sha, rev| carries(&path, sha, rev),
+                files,
+                |sha| loaded(&path, sha),
+                lack,
+            )
+        };
+        let why = match merge.as_deref() {
+            Some(sha) if change.repo == "core" => in_core::judged(
+                changed(&path, sha).as_deref(),
+                |rest| by_switch(&|_| rest.clone()),
+                |inside| {
+                    let at = mirror_at.as_deref();
+                    judge(
+                        "harness",
+                        harness_rev,
+                        Some(sha),
+                        |sha, rev| at.and_then(|at| carries(at, sha, rev)),
+                        |_| Some(inside.clone()),
+                        |sha| at.and_then(|at| loaded(at, &format!("{sha}:{}", landings::IN_CORE))),
+                        lack,
+                    )
+                },
+            ),
+            _ => by_switch(&|sha| changed(&path, sha)),
+        };
         // A change its revision carries runs only once each service it
         // reaches runs the build its unit names, read once an hour.
         let why = why.or_else(|| serve(&change.repo, &path, merge.as_deref()));
         // A walk left at its time says so, since its owner can't find a
         // merge that is there, only wait for a quieter hour.
         let why = said_of_walk(why, left);
-        keep_unseen(&firsts, &mut now_firsts, &key, why);
+        keep_unseen(&firsts, &mut now_firsts.borrow_mut(), &key, why);
         if let Some(why) = why {
             unrun.insert(change.clone(), why);
         }
@@ -233,7 +283,7 @@ pub fn unrun(
     keep_changed(
         &firsts_at,
         &firsts,
-        &now_firsts,
+        &now_firsts.into_inner(),
         "when changes were installed",
     );
     unrun

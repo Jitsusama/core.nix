@@ -57,7 +57,7 @@ use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_w
 pub(crate) use card::Kept;
 use card::{FOR_JOEL, compose, own_lines};
 use measures::{Class, Measure, nones_reader};
-use moved::{HARNESS, moved};
+use moved::moved;
 use owing::{ask_claims, file_asking};
 pub use owing::{
     closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, withdrawn,
@@ -1181,7 +1181,7 @@ fn gather(
     let keeps = orchestrator.is_some();
     all.push(measures::causes::read(state_home, folder, now, keeps));
     all.extend(found);
-    let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
+    let per_merge = rounds_per_merge(state_home, &core, &core_log, now);
     all.extend(per_merge);
     let drawn = card_drawn(folder).unwrap_or(now);
     all.extend(merge_to_on(
@@ -1226,8 +1226,10 @@ fn gather(
     Ok((all, outcomes))
 }
 
-/// The council rounds each change merged to core's and the harness's
-/// mains in the last day took, from the harness's review runs, those it
+/// The council rounds each change merged to core's main in the last day
+/// took, a change to the harness among them, since the harness is a
+/// folder of core's and its rounds are filed under core's name, from the
+/// harness's review runs, those it
 /// mirrors from other machines under `runs-from`, and the fixes their
 /// findings led to, reading only the records written since
 /// the oldest round that could count, with who landed each change from
@@ -1236,25 +1238,9 @@ fn gather(
 /// it is there, running or parked, since a quest's short id reaches the
 /// quest's first session; once it has ended, to the quest its presence
 /// worked on, whose cell answers for it.
-fn rounds_per_merge(
-    state_home: &Path,
-    core_git: &Path,
-    core: &str,
-    harness: &str,
-    now: i64,
-) -> Vec<Measure> {
+fn rounds_per_merge(state_home: &Path, core_git: &Path, core: &str, now: i64) -> Vec<Measure> {
     use measures::rounds::{BEFORE, Main, rounds};
-    // The harness's mirror is its installer's and keeps only refs, so a
-    // head a rebase left behind is gone from it. Cadence asks its own
-    // clone beside core's, made from the mirror the first time a late
-    // round needs it, and fetches into that.
-    let harness_git = core_git.with_file_name("harness.git");
-    let mirror = axes::landings::harness_mirror();
-    let mirror = mirror.to_string_lossy();
-    let origin = crate::CORE;
-    let core_moved = |merge: &str, witness: &str| moved(core_git, origin, origin, merge, witness);
-    let harness_moved =
-        |merge: &str, witness: &str| moved(&harness_git, &mirror, HARNESS, merge, witness);
+    let core_moved = |merge: &str, witness: &str| moved(core_git, crate::CORE, merge, witness);
     let since = u64::try_from(now - DAY - BEFORE).map_or(std::time::UNIX_EPOCH, |s| {
         std::time::UNIX_EPOCH + std::time::Duration::from_secs(s)
     });
@@ -1298,18 +1284,11 @@ fn rounds_per_merge(
             |address| measures::spent::quest_of(&presences, address),
         )
     };
-    let mains = [
-        Main {
-            repo: "github:Jitsusama/core.nix",
-            log: core,
-            moved: &core_moved,
-        },
-        Main {
-            repo: "github:Jitsusama/agentic-harness.pi",
-            log: harness,
-            moved: &harness_moved,
-        },
-    ];
+    let mains = [Main {
+        repo: "github:Jitsusama/core.nix",
+        log: core,
+        moved: &core_moved,
+    }];
     rounds(
         &mains,
         &here,
@@ -1703,17 +1682,20 @@ fn reachable(
     (presence.state == "parked" && resumes) || running(presence, boot, rosters, process_exists)
 }
 
-/// The changes the three mains landed in the hour, shown unjudged: an
-/// hour's count swings with the clock, so no one target holds for it.
+/// The changes core's and the machine repository's mains landed in the
+/// hour, shown unjudged: an hour's count swings with the clock, so no
+/// one target holds for it. Those of core's that moved the `harness`,
+/// its folder, are said beside core's and counted once, as core's.
 fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
     let [c, h, m] = [core, harness, machine].map(|log| measures::landed(log, now));
     Measure {
         key: "landed".to_owned(),
         class: Class::Ship,
         says: format!(
-            "changes landed in the hour (core {c}, the harness {h}, the machine's repository {m})"
+            "changes landed in the hour (core {c}, {h} of them to the harness, the machine's \
+             repository {m})"
         ),
-        now: f64::from(u32::try_from(c + h + m).unwrap_or(u32::MAX)),
+        now: f64::from(u32::try_from(c + m).unwrap_or(u32::MAX)),
         target: None,
         owner: String::new(),
         behind: Vec::new(),
@@ -1723,6 +1705,28 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_core_merge_to_the_harness_lands_once() {
+        let now = 1_800_000_000;
+        let line =
+            |sha: &str, ago: i64| format!("{sha} {} Merge pull request #1 from J/b", now - ago);
+        let core = [line("a", 60), line("b", 120), line("c", 4000)].join("\n");
+        let harness = line("b", 120);
+        let machine = line("d", 600);
+        let landed = landed(&core, &harness, &machine, now);
+        assert!(
+            landed.now.to_bits() == 3.0_f64.to_bits(),
+            "core's merge to the harness, a folder of core's, landed twice: {}",
+            landed.now
+        );
+        assert_eq!(
+            landed.says,
+            "changes landed in the hour (core 2, 1 of them to the harness, the machine's \
+             repository 1)",
+            "the harness's part of core's landings wasn't said as a part of them"
+        );
+    }
 
     #[test]
     fn the_journal_is_known_by_its_own_stream_alone() {
