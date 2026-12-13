@@ -8,10 +8,11 @@
 # takes every row out. Then runs the activation a machine declaring rows
 # is laid, a script taking the config's path: it ends well where the file
 # holds the rows after, among them a file of blanks alone, one of no
-# bytes, none at all and none in a folder not yet made, and stops, said,
-# where the file isn't JSON, holds two configs or a list, each left as
-# it stood, is a link, left a link and what it leads to as it stood, or
-# can't be written.
+# bytes, none at all, none in a folder not yet made and a link that
+# leads nowhere, and stops, said, where the file isn't JSON, holds two
+# configs or a list, each left as it stood, is a link that leads
+# somewhere, left a link and what it leads to as it stood, or can't be
+# written.
 # usage: pi-harness-takes-its-settings.sh <the program>
 #   <one declaring an empty list> <the activation as laid>
 set -euo pipefail
@@ -152,6 +153,18 @@ grep -q "is a link, so it's left as it is" "$work/said" || {
     "line: $said"
   exit 1
 }
+rm -f "$file"
+
+# A link that leads nowhere holds nothing a person could read, so the
+# plain file is laid in its place as a config that isn't there is.
+ln -s gone.json "$file"
+lays "$file" 'is a link that leads nowhere'
+if [ -L "$file" ] || [ -e "$work/gone.json" ]; then
+  echo "a config that is a link leading nowhere was left a link, or the" \
+    "rows were written where it pointed: lay a plain file in its place in" \
+    "modules/pi/settings.sh"
+  exit 1
+fi
 rm -f "$file"
 
 mkdir "$work/shut"
