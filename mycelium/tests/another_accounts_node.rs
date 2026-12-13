@@ -297,3 +297,31 @@ fn the_persons_words_are_refused_saying_where_they_are_read() {
         String::from_utf8_lossy(&ran.stdout)
     );
 }
+
+// Which holds a node keeps is the node's to say, and no worker socket
+// answers it: a session that asks is told where they are read, in
+// the words an act a node alone does ends on, and ends as refused.
+#[test]
+fn which_holds_a_node_keeps_is_refused_saying_where_they_are_read() {
+    let home = home();
+    let worker = anothers(home.path());
+    let ran = asked(home.path(), &worker, &["holds", "kept"]);
+    assert_eq!(
+        said(&ran),
+        "mycelium: which holds a node keeps is the node's to say, and this session reaches \
+         only the worker socket its node named to it, which answers no such ask. No call of \
+         a session's on skiff reads them; they are read where the node is the asker's own, \
+         as on the person's machine, or by whoever keeps skiff's node.\n",
+        "`holds kept` is refused in these words whole"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(REFUSED),
+        "`holds kept` ends as refused"
+    );
+    assert!(
+        ran.stdout.is_empty(),
+        "`holds kept` prints nothing: {:?}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
+}

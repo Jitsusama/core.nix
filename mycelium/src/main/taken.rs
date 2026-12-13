@@ -297,3 +297,20 @@ fn words(taken: Taken, word: &str, machine: &str, worker: &Path) -> Option<Strin
         Taken::Read | Taken::Begun | Taken::Held | Taken::Apart => None,
     }
 }
+
+/// What refuses `mycelium holds kept` to a session on `machine` that
+/// has only a worker socket to ask. Which holds a node keeps is read
+/// in a folder that may be its account's alone, so no worker socket
+/// answers it, whoever holds that socket. Its words end as an act a
+/// node alone does ends ([`words`]), and its command as refused, as
+/// that one's does, so one thing is said one way. What it
+/// gives: the session is told where they are read and tries no other
+/// road, and is sent to tell nobody, since nothing there is wrong.
+pub(super) fn holds_kept(machine: &str) -> String {
+    format!(
+        "which holds a node keeps is the node's to say, and this session reaches only the \
+         worker socket its node named to it, which answers no such ask. No call of a \
+         session's on {machine} reads them; they are read where the node is the asker's \
+         own, as on the person's machine, or by whoever keeps {machine}'s node."
+    )
+}
