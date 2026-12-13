@@ -338,7 +338,7 @@ in
       {
         # As above: one refused stops every package's update.
         assertion = misfollowed == [ ];
-        message = "jitsusama.pi-packages.follows gives ${lib.concatStringsSep ", " misfollowed} a ref that isn't said whole: refs, then two names or more of letters, digits, -, _ and ., as refs/judged/main is.";
+        message = "jitsusama.pi-packages.follows gives ${lib.concatStringsSep ", " misfollowed} a ref that isn't said whole: refs, then two names or more of letters, digits, -, _ and ., none starting or ending with a dot, ending .lock or holding two dots together, as refs/judged/main is.";
       }
     ];
 
