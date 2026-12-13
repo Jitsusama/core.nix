@@ -253,6 +253,15 @@ areas sharing one would hide one from a reader:
   that reaches the room now, for the person alone; the room's node
   does it at the word of the machine that made it and of nobody else;
   and each way the ask ends is told by a word of its own.
+- `stop_read_back.rs`: the name the record of what the person's
+  stop reached is read back under, a module of the file below. One
+  kept under the later name alone, `starts.stopped.machines`, as a
+  build after this one keeps it, is read back; the later is the one
+  read where both names stand; what this build writes it writes
+  under its own name, taking the later away, as it does where
+  nothing is left to keep; and a later that can't be read is read
+  as no record, whatever the other name holds, the log saying why
+  once.
 - `rooms_stopped.rs`: the person's stop of agents' starts, said where
   they work, reaching the rooms that machine's links reach. Each is
   stopped with it, one that links while it stands as it links, and
