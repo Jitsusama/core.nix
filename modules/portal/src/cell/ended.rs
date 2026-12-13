@@ -9,7 +9,13 @@
 //! and then newer records should go to the top offscreen where you
 //! can scroll up to, like a normal terminal window"). The talk's
 //! end isn't there until it's all drawn, so they're looked for at
-//! each look.
+//! each look, and still once found: a record that says his lines
+//! twice, the same command run again, has the earlier saying where
+//! his would be while it's drawn only that far, and he was left on
+//! it with all the talk after it under him. The nearest that line
+//! are his, so the look that finds the talk whole puts him on his
+//! own. The wait for a talk drawn again ends the looking, and a
+//! key of his, which goes from where a look put him.
 
 use std::time::Instant;
 
@@ -18,11 +24,28 @@ use alacritty_terminal::term::Term;
 use super::{Joined, Listener, REDRAWN, Stood};
 
 impl Joined {
+    /// Puts him on his rows in a talk drawn again, by the count from
+    /// its top or, where none near that read as his, near the line
+    /// he was on counted from its end, and says what is still sought
+    /// from its end: nothing where the count found them.
+    pub(super) fn seeks_from_end(
+        &self,
+        screen: &mut Term<Listener>,
+        was: Stood,
+        cleared: Instant,
+    ) -> Option<(i32, usize, Instant)> {
+        let counted = self.finds(screen, was);
+        if !counted {
+            self.finds_near(screen, was, was.line);
+        }
+        (!counted).then_some((was.line, was.back, cleared))
+    }
+
     /// Looks once more for the rows a talk drawn again had nowhere
     /// near the line its top counts him to, near the line he was on
     /// counted from its end, and says where that leaves him: on
-    /// them, or as he `was` with them still sought or the wait run
-    /// out.
+    /// them and still sought, or as he `was` with them still sought
+    /// or the wait run out.
     pub(super) fn finds_from_end(
         &self,
         screen: &mut Term<Listener>,
@@ -35,7 +58,11 @@ impl Joined {
             return Err(Stood { ended: None, ..was });
         };
         if self.finds_near(screen, Stood { back, line, ..seen }, line) {
-            return Ok(Stood::on(screen, &self.bare));
+            let on = Stood::on(screen, &self.bare);
+            return Ok(Stood {
+                ended: was.ended,
+                ..on
+            });
         }
         Err(was)
     }

@@ -246,9 +246,10 @@ struct Stood {
     /// cleared its lines, where a talk drawn again had his rows
     /// nowhere near the line its top counts him to: they're looked
     /// for near that line, which is counted from the talk's end,
-    /// at each look until the wait has run out. A key pressed
-    /// meanwhile went from where the count put him, and they're
-    /// looked for no more.
+    /// at each look until the wait has run out, found or not, as
+    /// rows found while it's half drawn may be an earlier saying of
+    /// his (`ended`). A key pressed meanwhile went from where a
+    /// look put him, and they're looked for no more.
     ended: Option<(i32, usize, Instant)>,
 }
 
@@ -1324,11 +1325,10 @@ impl Joined {
             // Where no rows near the count read as his, the talk has
             // far more lines above them, or far fewer: they're as
             // far from its end as they were, and looked for there,
-            // now and at each look after, the end being there only
-            // once all of it is drawn.
+            // now and at each look after, found there or not, the
+            // end being there only once all of it is drawn.
             let ended = if anew && was.off > 0 {
-                let found = self.finds(screen, was) || self.finds_near(screen, was, was.line);
-                (!found).then_some((was.line, was.back, cleared))
+                self.seeks_from_end(screen, was, cleared)
             } else {
                 was.ended
             };
