@@ -156,9 +156,18 @@ in
       another's folder adds nothing. One that is no path under home, as
       an absolute path, one with `..` or one opening `~/` isn't, fails
       the build, and refuses every ask where it reaches the daemon all
-      the same. One that names nothing there hides nothing, which the
-      daemon's journal says at each release. A row added is in force once
-      the daemon next starts, its journal then naming the rows it holds.
+      the same. A row hides a place by its name, so it holds only where
+      no command can move the place from under it. One under `~/.cache`
+      or npm's caches, which every released command writes, passes the
+      build and refuses every ask made on this machine, as does one
+      that can't be read; one in the tree an ask is made from, or a
+      folder that holds that tree, refuses that ask. Each refusal names
+      the row. One that names nothing there hides nothing, which the
+      daemon's journal says as it starts and again as that changes. A
+      row added is in force once the daemon next starts, its journal
+      then naming the rows that name something. The rows are read by
+      this daemon alone: whether an agent's own fence hides the same
+      place is that fence's to say.
     '';
   };
 

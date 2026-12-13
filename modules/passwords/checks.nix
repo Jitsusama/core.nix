@@ -47,7 +47,13 @@ onLinux {
   # a reference listed to release, none listed drawing none, and only
   # Joel's yes on its own key, for what was drawn and once it was shown
   # long enough, releases the value, into the asked command alone in a
-  # stand-in bubblewrap, masked in what it prints. The daemon can't be
+  # stand-in bubblewrap, masked in what it prints. That command is kept
+  # from the places a machine hides of its own (src/asks/own.rs), each
+  # row walked an entry at a time, and an ask whose command could move
+  # one from under its name, whose row holds its tree, or beside a row
+  # that can't be read, is refused unseen with the row named. The stand-in
+  # runs no namespace, so that the real one hides what is named is held
+  # by no case here. The daemon can't be
   # read through /proc by the account's other processes, says nothing of
   # its own on the shell's pipe whether it ends well, fails or panics, and
   # ends as soon as whatever ran it closes its end. The command's tests
