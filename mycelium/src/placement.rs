@@ -3663,7 +3663,7 @@ pub(crate) mod tests {
         }
     }
 
-    // The last hole in placement's order of work (2026-12-11): a machine
+    // The last hole in placement's order of work: a machine
     // whose node is told of a queue's record that says nothing was
     // placed on as a machine that lacks nothing, so a start naming no
     // machine could land on one no keeper had yet said a word of.
@@ -3793,10 +3793,10 @@ pub(crate) mod tests {
         );
     }
 
-    // Our council on what a room lacks (2026-12-07): a start a machine was
-    // woken for waited for that machine to be handed what it lacks though
-    // something no feed mends refused it too, so it waited a quarter of
-    // an hour for a refusal that was certain.
+    // A start a machine was woken for waited for that machine to be
+    // handed what it lacks though something no feed mends refused it
+    // too, so it waited a quarter of an hour for a refusal that was
+    // certain.
     #[test]
     fn only_what_a_room_lacks_alone_is_worth_a_starts_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
@@ -4260,7 +4260,7 @@ pub(crate) mod tests {
         );
     }
 
-    // KP0L6A chose where it goes (8d2c67f6): a cordon lets a machine empty
+    // Where it goes: a cordon lets a machine empty
     // and never makes work worse off, so it sends none to a machine the
     // person works at, past its room or silent while the cordoned one
     // stands fine.
@@ -6869,9 +6869,9 @@ pub(crate) mod tests {
     const LATER: i64 = EARLIER + 86_400;
 
     // A kit of older sources that this node first heard after a newer
-    // one was weighed as the newer (said beside `Kits` on 10 December
-    // 2026), and a session sent to its machine. A kit that says when it
-    // was made is weighed by that, whenever each was heard.
+    // one was weighed as the newer, and a session sent to its machine.
+    // A kit that says when it was made is weighed by that, whenever
+    // each was heard.
     #[test]
     fn a_kit_made_later_is_the_newer_though_it_was_heard_first() {
         let realm = [
