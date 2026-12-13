@@ -34,6 +34,38 @@ async fn is_not_brought_back_from_a_carry(
     began
 }
 
+// The hold of the harness's join still names the session once the
+// node's wait is over, so the node starts nothing and its word is
+// left standing; the session runs here only after, on that word.
+// The note made ahead of the word stays, and is the one note of
+// that return: with one return before it an agent's carry is let
+// past, and with one more after it waits.
+#[tokio::test]
+async fn a_failed_carry_whose_word_is_left_to_its_sessions_holder_is_counted_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session) = keeping_no_carry(carried_on(dir.path(), "KESTRL"));
+    let _join = joined(dir.path(), "5e551011");
+    vouches(&mut skiff, AGENT);
+    let first = comes_back_from_a_carry(&skiff, &session, 50).await;
+    is_not_brought_back_from_a_carry(&skiff, &session, 40).await;
+    assert!(
+        word_left(&skiff, "s-harbour").is_some(),
+        "its word is left standing"
+    );
+    present(&skiff, "s-harbour", "HARBOR");
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        let_past("s-harbour"),
+        "running again on that word lays no second note"
+    );
+    comes_back_from_a_carry(&skiff, &session, 30).await;
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        waits_from(first),
+        "the carry whose word was left to its holder is counted"
+    );
+}
+
 // No hold names the session and nothing on skiff declares how an
 // agent's fence runs a command, so the start the node asks is
 // refused, for a cause it asks no more. Two returns were noted
