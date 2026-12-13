@@ -14,9 +14,10 @@
 //! request that moved the harness reached him when pi-packages first
 //! moved his install to a commit holding it, whether it merged to the
 //! harness's own main or, now the harness is a folder of core's, to
-//! core's (`mirror`). No update brings that folder to a session, so a
-//! core change that moved nothing else is no core change here, and one
-//! that moved the rest of core too is counted once, as a core change. The bill
+//! core's (`mirror`). No update brings that folder to a session, so
+//! once his install is fetched from core, a core change that moved
+//! nothing else is no core change here, and one that moved the rest of
+//! core too is counted once, as a core change. The bill
 //! stays per core change, the figure its owner agreed, since the bill
 //! pays for both.
 
@@ -35,7 +36,7 @@ use super::readings::count;
 use super::{Bar, Reading, shown};
 use crate::records::{self, Look};
 use crate::{DAY, command};
-pub use mirror::{IN_CORE, gather_harness, harness_mirror, harness_of_core, in_core};
+pub use mirror::{IN_CORE, gather_harness, harness_mirror, harness_of_core, in_core, in_core_at};
 
 /// How many days back the changes and the bill are read: the newest
 /// settled day and the seven before it, with a day to spare for the bill's
@@ -49,8 +50,9 @@ pub struct Sources {
     pub main: String,
     /// The commits of `main` that are another source's changes, though a
     /// look may name one as the commit it built: of core's merges, those
-    /// that moved the harness alone, and of the harness's in core's
-    /// mirror, those that moved the rest of core too.
+    /// that moved the harness alone, once his install is fetched from
+    /// core, and of the harness's in core's mirror, those that moved the
+    /// rest of core too.
     pub beside: BTreeSet<String>,
     /// The bodies of main's commits that say "This reverts commit".
     pub reverts: String,
@@ -92,10 +94,7 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     let ((main, beside), reverts, journal) = side_by_side(
         || {
             let main = core_main(folder, now);
-            let beside = mirror::harness_alone(
-                &mirror::harness_of_core(folder, now),
-                &mirror::core_outside(folder, now),
-            );
+            let beside = mirror::by_install_alone(folder, &harness_mirror(), now);
             (main, beside)
         },
         || {
@@ -158,6 +157,12 @@ pub(super) fn side_by_side<A: Send, B: Send, C>(
 /// only those that moved what `only` names, as git reads a path, where it
 /// names any.
 fn main_of(dir: &Path, now: i64, only: &[&str]) -> String {
+    main_read(dir, now, only).unwrap_or_default()
+}
+
+/// [`main_of`], telling a main git couldn't read, `None`, from one that
+/// holds no such merge, for a reader that takes one log from another.
+fn main_read(dir: &Path, now: i64, only: &[&str]) -> Option<String> {
     let dir = dir.to_string_lossy();
     let since = format!("--since=@{}", now - DAYS * DAY);
     let mut args = vec![
@@ -173,7 +178,7 @@ fn main_of(dir: &Path, now: i64, only: &[&str]) -> String {
         args.push("--");
         args.extend_from_slice(only);
     }
-    command("git", &args).unwrap_or_default()
+    command("git", &args).ok()
 }
 
 /// Core's main as [`gather`] reads it, its mirror alone, for the hour,

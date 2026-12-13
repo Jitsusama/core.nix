@@ -124,43 +124,81 @@ fn test(path: &'static str, name: &'static str) -> Test<'static> {
 }
 
 /// A miss's line names a harness test from the harness's own top, where
-/// its mirror held it; once the mirror is core's, the same file is under
-/// the harness's folder there.
+/// its mirror held it; once the revision installed is core's, the same
+/// file is under the harness's folder there. The mirror's main turns to
+/// core's before the install does, so the revision read says which.
 #[test]
-fn a_harness_test_is_found_under_the_harnesss_folder_in_cores_mirror() {
+fn a_harness_test_is_found_under_the_harnesss_folder_at_a_revision_of_cores() {
     let scratch = tempfile::tempdir().expect("a scratch folder");
     let repo = scratch.path().join("mirror");
-    std::fs::create_dir_all(repo.join("harness/tests")).expect("a scratch history");
+    let write = |file: &str, name: &str| {
+        let at = repo.join(file);
+        std::fs::create_dir_all(at.parent().expect("a folder")).expect("a scratch history");
+        std::fs::write(at, format!("test(\"{name}\", () => {{}});\n")).expect("a test");
+    };
+    // The harness's own repository, and then core's main, fetched over it.
+    write("tests/a.test.ts", "the cat never waits");
     git(&repo, &["init", "-q", "-b", "main"]);
-    std::fs::write(
-        repo.join("harness/tests/a.test.ts"),
-        "test(\"the cat never waits\", () => {});\n",
-    )
-    .expect("a test");
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-q", "-m", "the harness's own"]);
+    let own = git(&repo, &["rev-parse", "HEAD"]);
+    git(&repo, &["rm", "-q", "-r", "tests"]);
+    write("harness/tests/a.test.ts", "the cat never waits");
+    write("harness/tests/b.test.ts", "the dog waits");
     git(&repo, &["add", "."]);
     git(
         &repo,
         &["commit", "-q", "-m", "core, the harness a folder of it"],
     );
+    let core = git(&repo, &["rev-parse", "HEAD"]);
+    let repos = super::super::Checkouts::from([("harness".to_owned(), repo.clone())]);
+    let look = |rev: &str, path: &'static str, name: &'static str| {
+        let revs = BTreeMap::from([("harness".to_owned(), Some(rev.to_owned()))]);
+        let test = Test {
+            repo: "harness".to_owned(),
+            path: path.into(),
+            name,
+        };
+        looked(&repos, &revs, &test)
+    };
+    assert_eq!(
+        look(&core, "tests/a.test.ts", "the cat never waits"),
+        Look::Runs,
+        "a harness test wasn't found under the harness's folder at a revision of core's"
+    );
+    assert_eq!(
+        look(&core, "tests/b.test.ts", "the dog waits"),
+        Look::Runs,
+        "a test the harness gained in core wasn't found under its folder"
+    );
+    assert_eq!(
+        look(&own, "tests/a.test.ts", "the cat never waits"),
+        Look::Runs,
+        "a harness test was looked for under core's folder at a revision of the harness's \
+         own, though the mirror's main is core's by now"
+    );
+    assert_eq!(
+        look(&own, "tests/b.test.ts", "the dog waits"),
+        Look::Missing,
+        "a test the install doesn't hold yet was found on the mirror's main"
+    );
+    assert_eq!(
+        look("f00dfeed", "tests/a.test.ts", "the cat never waits"),
+        Look::Blind,
+        "a revision git couldn't read was taken for the one repository or the other"
+    );
+    // A test of another repository is looked for where its line says.
+    let other = super::super::Checkouts::from([("core".to_owned(), repo.clone())]);
+    let revs = BTreeMap::from([("core".to_owned(), Some(core.clone()))]);
     let named = Test {
-        repo: "harness".to_owned(),
+        repo: "core".to_owned(),
         path: "tests/a.test.ts".into(),
         name: "the cat never waits",
     };
     assert_eq!(
-        found(&repo, "main", &from_top(&named, true)),
-        Look::Runs,
-        "a harness test wasn't found under the harness's folder in core's mirror"
-    );
-    assert_eq!(
-        found(&repo, "main", &from_top(&named, false)),
+        looked(&other, &revs, &named),
         Look::Missing,
-        "a test named from the harness's top was found from core's"
-    );
-    assert_eq!(
-        from_top(&named, false),
-        named,
-        "in the harness's own mirror a test's path was changed"
+        "a test of core's own was looked for under the harness's folder"
     );
 }
 

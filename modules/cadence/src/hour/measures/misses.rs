@@ -141,8 +141,14 @@ fn walks(wanted: &[(Named, i64)], known: &BTreeSet<Named>) -> BTreeMap<String, i
 /// change merged, or say when, by a change that isn't it. A change not
 /// known merged by then stays unmerged, which asks its owner: that
 /// repository takes no more merges, so the check wants another change.
-fn renumbered(repo: &str, path: &Path) -> bool {
-    repo == "harness" && axes::landings::in_core(path) == Some(true)
+/// `None` where git can't say whose the mirror is, which reads no number
+/// either, as a main unread: a guess would be the same wrong reading.
+fn renumbered(repo: &str, path: &Path) -> Option<bool> {
+    if repo == "harness" {
+        axes::landings::in_core(path)
+    } else {
+        Some(false)
+    }
 }
 
 /// The changes of `wanted` merged, `known` among them, and the repositories
@@ -157,9 +163,21 @@ fn merged(
     let mut found = known.clone();
     let mut unread = BTreeSet::new();
     for (repo, since) in walks(wanted, known) {
-        let Some(path) = repos.get(&repo).filter(|path| !renumbered(&repo, path)) else {
+        let Some(path) = repos.get(&repo) else {
             continue;
         };
+        match renumbered(&repo, path) {
+            Some(false) => {}
+            Some(true) => continue,
+            None => {
+                eprintln!(
+                    "cadence: couldn't tell whose main {repo}'s is at {}",
+                    path.display()
+                );
+                unread.insert(repo);
+                continue;
+            }
+        }
         let path = path.to_string_lossy();
         let main = main_of(&path);
         let subjects = command(
@@ -390,7 +408,7 @@ fn merged_at(
         };
         // When a change known merged did so can be read no more, so its
         // replies are left unjudged, as with a main that doesn't read.
-        if renumbered(&repo, path) {
+        if renumbered(&repo, path) != Some(false) {
             unlogged.insert(repo);
             continue;
         }
@@ -1409,6 +1427,17 @@ mod tests {
             merged(&wanted, &at(&core), &BTreeSet::new()),
             (BTreeSet::new(), BTreeSet::new()),
             "a harness change was found merged by core's change of its number"
+        );
+        let nowhere = root.path().join("nowhere");
+        assert_eq!(
+            merged(&wanted, &at(&nowhere), &BTreeSet::new()),
+            (BTreeSet::new(), BTreeSet::from(["harness".to_owned()])),
+            "a mirror git couldn't read wasn't said unread"
+        );
+        assert_eq!(
+            merged_at(&said, &at(&nowhere), &known).1,
+            BTreeSet::from(["harness".to_owned()]),
+            "when a harness change merged was read from a mirror git couldn't say the owner of"
         );
         let (found, unlogged) = merged_at(&said, &at(&own), &known);
         assert!(

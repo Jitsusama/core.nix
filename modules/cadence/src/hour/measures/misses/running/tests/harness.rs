@@ -385,20 +385,4 @@ fn the_program_is_followed_from_the_harnesss_folder_in_core() {
         "the program wasn't followed from the harness's top in core, each file named from \
          there, or a script of core's own was taken for it"
     );
-    // A merge's files are matched a line each, as `judge` matches them.
-    let (inside, rest) = in_core::apart("harness/docs/a.md\nharness/host/a.ts\ntools/b.ts");
-    let loaded = program::files(&path, &top).expect("a program followed");
-    assert_eq!(
-        inside
-            .lines()
-            .filter(|file| loaded.contains(*file))
-            .collect::<Vec<_>>(),
-        ["host/a.ts"],
-        "of a core change's files in the harness, named as the merge names them, those the \
-         program loads weren't found among what it loads: {inside}"
-    );
-    assert_eq!(
-        rest, "tools/b.ts",
-        "core's own file was taken for the harness's"
-    );
 }

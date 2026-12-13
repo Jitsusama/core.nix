@@ -46,11 +46,24 @@ pub const UNSEEN: &str = "cadence can't ";
 /// runtime, ever, since a runtime built elsewhere copies only its patches.
 const LOADS_UNSEEN: &str = "cadence can't tell what a pi host loads";
 
+/// Why a core change to the harness's folder is held open while the
+/// harness installs from its own repository, which takes no more merges
+/// and holds none of core's: no install can carry it until pi-packages
+/// is told to fetch the harness from core, which no fetch of this mirror
+/// and no owner of the change brings about.
+const NOT_TURNED: &str = "cadence can't see it installed until the harness installs from core";
+
+/// Why a change of the harness's own repository is held open once the
+/// mirror is core's: its merge is in a history the mirror holds no more,
+/// and its number there names another change, core's own.
+const OLD_HISTORY: &str = "cadence can't read the harness's own repository, where it merged";
+
 /// The reasons of cadence's blindness that no fetch or listing mends, so
 /// a hold on one lasts rather than passing with the hour. Each is given
-/// by one path alone: a reason a passing failure also gives would close a
-/// drag one hour and file it again the next.
-pub const LASTING: [&str; 1] = [LOADS_UNSEEN];
+/// by one path alone, and only from what git did say: a reason a passing
+/// failure also gives would close a drag one hour and file it again the
+/// next.
+pub const LASTING: [&str; 3] = [LOADS_UNSEEN, NOT_TURNED, OLD_HISTORY];
 
 /// The repositories whose running revision cadence reads: core's and
 /// World's from the last switch, mycelium's as that switch's core pins it,
@@ -247,18 +260,15 @@ impl Judging<'_> {
     /// from core's, so in a mirror that is core's its number names another
     /// change, core's own, which mustn't be read as it: a harness change's
     /// merge is walked for only in a mirror known to be the harness's own.
+    /// A core change is walked for where either the switch or the install
+    /// can be read, since what it did to the harness's folder waits on no
+    /// switch.
     fn walked(&self, change: &Named, path: &str) -> Result<Option<String>, Duration> {
         if change.repo == "harness" && self.own() != Some(true) {
-            if self.own() == Some(false) {
-                eprintln!(
-                    "cadence: harness #{} merged in the harness's own repository, whose \
-                     history its mirror, core's now, doesn't hold, so it stays unfound",
-                    change.number
-                );
-            }
             return Ok(None);
         }
         let rev = self.revs.get(&change.repo).map(String::as_str);
+        let rev = rev.or_else(|| self.harness_rev().filter(|_| change.repo == "core"));
         merge_judged(&change.repo, rev, path, change.number)
     }
 
@@ -315,7 +325,12 @@ impl Judging<'_> {
     ) -> Option<&'static str> {
         let at = self.mirror().map(|mirror| mirror.to_string_lossy());
         let at = at.as_deref();
-        // The owner can't fetch the mirror, so isn't asked to.
+        // Neither is the owner's to mend, so neither is asked of them: a
+        // mirror that isn't core's yet holds no merge of core's, and one
+        // that is core's holds this one at its next fetch.
+        if self.harness_rev().is_some() && self.own() == Some(true) {
+            return Some(NOT_TURNED);
+        }
         if self.harness_rev().is_some() && !at.is_some_and(|at| holds(at, sha)) {
             return Some(NOT_FETCHED);
         }
@@ -334,6 +349,17 @@ impl Judging<'_> {
     /// it doesn't, keeping its first install where the hour couldn't see.
     fn why(&self, change: &Named, path: &str) -> Option<&'static str> {
         let rev = self.revs.get(&change.repo).map(String::as_str);
+        // Said as what it is, not as a merge a later hour might find.
+        if change.repo == "harness" && rev.is_some() && self.own() == Some(false) {
+            let mut now_firsts = self.now_firsts.borrow_mut();
+            keep_unseen(
+                &self.firsts,
+                &mut now_firsts,
+                &first_key(change),
+                Some(OLD_HISTORY),
+            );
+            return Some(OLD_HISTORY);
+        }
         let walked = self.walked(change, path);
         let left = walked.is_err();
         let merge = walked.ok().flatten();
@@ -444,10 +470,10 @@ fn said_of_walk(why: Option<&'static str>, left: bool) -> Option<&'static str> {
 const NOT_CARRIED: &str = "the harness installed doesn't carry it";
 
 /// Why a core change to the harness's folder is held open while the
-/// mirror the harness installs from doesn't hold its merge: until
-/// pi-packages fetches the harness from core, and after that until its
-/// next fetch. No install can carry it yet, and a fetch mends that, not
-/// its owner, so it is said as the hour's own.
+/// mirror the harness installs from, core's by now or not yet read as
+/// either, doesn't hold its merge. No install can carry it yet, and the
+/// mirror's next fetch mends that, not its owner, so it is said as the
+/// hour's own.
 const NOT_FETCHED: &str = "cadence can't find it in the mirror the harness installs from";
 
 /// When the harness installed first carried the change kept as `key`: as
