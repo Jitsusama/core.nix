@@ -5,10 +5,10 @@
 # its own crate's check, and the lock file at the tree's top, which only
 # names pins: a file of any of their names in another folder is read.
 # Until 13 December every checks.nix and every flake.lock was read past,
-# in any folder, 229 files; read, one of them said one word in a comment,
-# modules/code-health/checks.nix, which is read past by its path until
-# its owner rewords the line. The work's own projects, people and places are on the
-# list too, so a study of a site Joel is proud of keeps to its design
+# in any folder, 229 checks.nix files and the one lock; read, one more
+# of them says one word in a comment, modules/code-health/checks.nix,
+# which is read past by its path until its owner rewords the line. The
+# work's own projects, people and places are on the list too, so a study of a site Joel is proud of keeps to its design
 # lessons here and leaves its subject where it was built.
 #
 # A file taken into core while it still names one of those words is on a
