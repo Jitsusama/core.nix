@@ -126,7 +126,12 @@ let
   # TOOL_CACHES), where one could move a place from under its name, and
   # whether a row's name lies under one. A cache named whole lies under
   # none: it is read from the home. A row led into a cache by a link is
-  # the daemon's to find, which walks what is there.
+  # the daemon's to find, which walks what is there. The name is judged
+  # whatever is there, so the build is the stricter of the two where a
+  # cache is a link or isn't there, which the daemon binds nowhere and
+  # hides a row under where it leads: the folder can come later, and
+  # every ask would then be refused with no switch between (two
+  # councils, 2026-12-13).
   writtenCaches = [
     ".cache"
     ".npm/_cacache"
@@ -174,13 +179,21 @@ in
       the same. A row hides a place by its name, so it holds only where
       no released command can move the place from under it. One whose
       name lies under `~/.cache` or npm's caches, which every released
-      command writes, fails the build too; one led there by a link
+      command writes, fails the build too, by its name alone: where
+      such a cache is a link or isn't there the daemon would hide the
+      row where it leads, and the build refuses it all the same, since
+      the folder can come later, so name the place by a path that
+      doesn't pass through those caches, where it has one (a place
+      outside home that only the linked cache leads to has none, and
+      can't be kept hidden by a row); one led there by a link
       passes the build and refuses every ask made on this machine, as
       does one that can't be read; one in the tree an ask is made from
       or its repository's history, or a folder that holds that tree,
       refuses that ask. Each refusal names the row. An ask from another
       machine, whose command writes none of these, is refused for none
-      of them. One that names nothing there hides nothing, which the
+      of them, though where a row comes to for it is still read through
+      this machine's caches where the row leads into one. One that
+      names nothing there hides nothing, which the
       daemon's journal says as it starts and again as that changes. A
       row added is in force once the daemon next starts, its journal
       then naming the rows that name something. The rows are read by
@@ -307,8 +320,11 @@ in
           released command writes (~/.cache, ~/.npm/_cacache, ~/.npm/_logs):
           ${lib.concatMapStringsSep ", " builtins.toJSON cacheHidden}. A command
           could move such a place from under its name, so it can't be kept
-          hidden there, and the daemon would refuse every ask made on this
-          machine. Take the row out, or keep what it names outside those caches.
+          hidden there, and the daemon refuses every ask made on this machine
+          wherever that cache is a folder. The build judges the name alone, a
+          cache that is a link or isn't there yet included. Take the row out,
+          or name the place by a path that doesn't pass through those caches
+          where it has one; a place only a linked cache leads to has none.
         '';
       }
     ];
