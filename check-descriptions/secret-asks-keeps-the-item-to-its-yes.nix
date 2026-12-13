@@ -20,8 +20,10 @@
   journal that takes no more, and is one line of 2048 bytes at most whatever an ask's file
   says, each field of an ask it names said in quotes and held to a share of its own, every
   character outside plain ASCII an escape, both ends of a long one kept, a command past its
-  share saying every word of sixteen, its short words whole and its long ones cut alike, with
-  words past what fits counted out between its two ends, and followed by the start of the hash
+  share saying every word where each fits at its least, as sixteen always do, a short word
+  whole and long ones cut alike, and past that its short words before its long ones, in half
+  the share where it has a long one, each run left out counted where it stood, though enough
+  short words still push a word off the line, and followed by the start of the hash
   its reading says, so none reads as another's and a long one leaves the rest said, the name
   a refused ask gives its value in quotes too, a
   value unread said at warning in its releaser's fixed words for a fault of the machine's,
