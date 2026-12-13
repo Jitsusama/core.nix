@@ -4,13 +4,8 @@
  * own words name each source it was told of, before it is loaded and
  * after.
  */
-import {
-	chmodSync,
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadableIndex } from "../../../extensions/loadout-workflow/loadable.ts";
@@ -90,7 +85,12 @@ it("answers for a carried wait offered on its bus, asking its node as the cell i
 		onDelivered: () => {},
 		withdraw: () => false,
 	});
-	await until("its node to be asked", () => existsSync(asked));
+	await until("its node to be asked", () =>
+		access(asked).then(
+			() => true,
+			() => false,
+		),
+	);
 	stop.abort();
 	expect(readFileSync(asked, "utf8")).toMatch(
 		/^the-session-offered-in sensed --cell 7M6JKG( --wait \d+ --after \d+)?$/,
