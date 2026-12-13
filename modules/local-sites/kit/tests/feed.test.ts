@@ -76,6 +76,19 @@ it("a broken daemon is said with the server's reason and time", () => {
   assert.deepEqual(stood.at(-1), { state: "broken", since: 42, reason: "nobody.sock isn't there" });
 });
 
+it("a broken daemon said again is given to the page each time its reason differs", () => {
+  const { socket, stood } = followed();
+  const [away, hungUp] = ["nobody.sock isn't there", "the daemon hung up"];
+  for (const reason of [away, away, hungUp, away]) {
+    socket().tell({ id: 2, state: "broken", reason, since: 42 });
+  }
+  assert.deepEqual(
+    stood.slice(1),
+    [away, hungUp, away].map((reason) => ({ state: "broken", since: 42, reason })),
+    "one reason, then another, then the first again: each once, and the same again never",
+  );
+});
+
 it("a broken daemon the server gives no words or time for is still said", () => {
   const { socket, clock, stood } = followed();
   socket().tell({ id: 2, state: "broken", reason: 7, since: "then" });

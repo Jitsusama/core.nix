@@ -4,131 +4,42 @@
 //! its tag alone and one written since sent again, the door shut to a
 //! stranger's name and a stranger's page, and a feed whose pages share
 //! one watch on the daemon, hear each change, can't act, and are told
-//! when the daemon is gone, and why again each time the reason changes.
+//! when the daemon is gone or holds the connection in silence, and why
+//! again when the reason changes, though not each time a failing daemon's
+//! reason turns.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::Mutex;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, WebSocket};
 
+// Beside this file rather than in tests/, where cargo would take it for a
+// test binary of its own.
+#[path = "serve/stand_in.rs"]
+mod stand_in;
+use stand_in::{Does, NOT_READY, StandIn};
+
 /// How long a test waits for the server, or for a line it's owed.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-/// A daemon standing in for the node: it answers hello, a watch of
-/// `session` with two records and a get, and says what a test hands it to
-/// every watch it holds. One started silent hangs up on that many watches
-/// unanswered before it answers one, as a daemon does whose socket is back
-/// while it still says nothing.
-#[derive(Clone)]
-struct StandIn {
-    watches: Arc<AtomicUsize>,
-    said_to: Arc<Mutex<Vec<UnixStream>>>,
-    heard: Arc<Mutex<Vec<Value>>>,
-    silent_for: usize,
-    hung_up: Arc<(Mutex<usize>, Condvar)>,
-}
-
-impl StandIn {
-    fn start(socket: &Path, silent_for: usize) -> Self {
-        let listener = UnixListener::bind(socket).expect("the stand-in listens");
-        let stand_in = Self {
-            watches: Arc::default(),
-            said_to: Arc::default(),
-            heard: Arc::default(),
-            silent_for,
-            hung_up: Arc::default(),
-        };
-        let answering = stand_in.clone();
-        thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                let answering = answering.clone();
-                thread::spawn(move || answer(stream, &answering));
-            }
-        });
-        stand_in
-    }
-
-    /// Whether the watch just asked is one it hangs up on, counted where a
-    /// test waits on it.
-    fn hangs_up(&self) -> bool {
-        let (hung_up, moved) = &*self.hung_up;
-        let mut hung_up = hung_up.lock().expect("the watches hung up on");
-        if *hung_up == self.silent_for {
-            return false;
-        }
-        *hung_up += 1;
-        moved.notify_all();
-        true
-    }
-
-    /// Waits until it has hung up on `watches` watches. The server asks again
-    /// only once it has taken the last try's end in, so by the second hang-up
-    /// the first is how its watch stands.
-    fn has_hung_up_on(&self, watches: usize) {
-        let (hung_up, moved) = &*self.hung_up;
-        let hung_up = hung_up.lock().expect("the watches hung up on");
-        let (hung_up, waited) = moved
-            .wait_timeout_while(hung_up, PATIENCE, |hung_up| *hung_up < watches)
-            .expect("the watches hung up on");
-        assert!(
-            !waited.timed_out(),
-            "the server asked the daemon back for {hung_up} watches, not {watches}"
-        );
-    }
-
-    /// Says `line` to every watch, as the server's watch is asked under id 2.
-    fn say(&self, mut line: Value) {
-        line["id"] = json!(2);
-        for watcher in self.said_to.lock().expect("the watches").iter_mut() {
-            writeln!(watcher, "{line}").expect("the stand-in says it");
-        }
-    }
-}
-
-fn answer(stream: UnixStream, stand_in: &StandIn) {
-    let (watches, said_to, heard) = (&stand_in.watches, &stand_in.said_to, &stand_in.heard);
-    let mut out = stream.try_clone().expect("its stream");
-    for line in BufReader::new(stream).lines() {
-        let Ok(asked) = serde_json::from_str::<Value>(&line.unwrap_or_default()) else {
-            return;
-        };
-        heard.lock().expect("what it heard").push(asked.clone());
-        let id = asked["id"].clone();
-        let answer = match asked["ask"].as_str() {
-            Some("hello") => json!({"id": id, "version": 1, "domain": "node"}),
-            // Its end of the connection goes with it, which the server reads
-            // as the daemon hanging up.
-            Some("watch") if stand_in.hangs_up() => return,
-            Some("watch") => {
-                watches.fetch_add(1, Ordering::SeqCst);
-                said_to
-                    .lock()
-                    .expect("the watches")
-                    .push(out.try_clone().expect("its stream"));
-                json!({"id": id, "records": [
-                    {"key": "session:a", "title": "A", "cwd": "/home/joel/a"},
-                    {"key": "session:b", "title": "B", "cwd": "/home/joel/b"}
-                ]})
-            }
-            Some("get") => json!({"id": id, "records": [
-                {"key": "session:a", "title": "A", "cwd": "/home/joel/a"}
-            ]}),
-            _ => json!({"id": id, "error": {"code": "unknown-ask"}}),
-        };
-        if writeln!(out, "{answer}").is_err() {
-            return;
-        }
-    }
-}
+/// How long, in milliseconds, the server is told a daemon may hold a
+/// connection unanswered: `SOON`, under the two seconds between its tries
+/// and enough for a busy machine's daemon to hang up in, where no case
+/// needs an answer inside it; `LATER` where one does, or must outlast the
+/// other; and `LONG`, past the server's own five seconds, where a line
+/// told sooner shows the feed's time unkept. No case sleeps one out: each
+/// reads the line it is owed.
+const SOON: u64 = 1500;
+const LATER: u64 = 2000;
+const LONG: u64 = 6000;
 
 /// The server, stopped and its folder taken away once it's dropped, and
 /// a test failed whose server had already ended under it, since a server
@@ -138,6 +49,9 @@ struct Served {
     port: u16,
     folder: PathBuf,
     stand_in: StandIn,
+    /// The feed `mute`'s socket, where the kernel takes each connection and
+    /// nothing is said on one, as on one systemd holds for a unit that fails.
+    _mute: UnixListener,
 }
 
 impl Drop for Served {
@@ -163,7 +77,8 @@ fn served(name: &str) -> Served {
     std::fs::write(documents.join("mycelium/index.html"), "<h1>map</h1>").expect("a page");
     std::fs::write(kit.join("theme.css"), ":root {}").expect("the kit's file");
     let socket = folder.join("node.sock");
-    let stand_in = StandIn::start(&socket, 0);
+    let stand_in = StandIn::start(&socket, &[Does::Answers]);
+    let mute = UnixListener::bind(folder.join("mute.sock")).expect("the mute socket");
     // A port given up is free for any test to be given next, so one server
     // starts at a time, from its port's choosing until it listens; and one
     // that can't listen anyway, its port taken by another's reader, starts
@@ -179,6 +94,7 @@ fn served(name: &str) -> Served {
                 port,
                 folder,
                 stand_in,
+                _mute: mute,
             };
         }
     }
@@ -198,6 +114,10 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
         .and_then(|free| free.local_addr())
         .expect("a free port")
         .port();
+    // `prompt` is the node again, `held` the daemon that is away and
+    // `patient` the mute one, each under another time to answer in.
+    let [nobody, mute] = ["nobody.sock", "mute.sock"].map(|name| folder.join(name));
+    let machine = json!({"machine": {}});
     let config = json!({
         "listen": format!("127.0.0.1:{port}"),
         "names": ["localhost"],
@@ -205,7 +125,11 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
         "mounts": {"kit": kit},
         "feeds": {
             "node": {"socket": socket, "kinds": {"session": {"fields": ["title"], "latest": 20}}},
-            "away": {"socket": folder.join("nobody.sock"), "kinds": {"machine": {}}}
+            "prompt": {"socket": socket, "kinds": {"session": {}}, "silent": LATER},
+            "away": {"socket": nobody, "kinds": machine},
+            "held": {"socket": nobody, "kinds": machine, "silent": SOON},
+            "mute": {"socket": mute, "kinds": machine, "silent": LATER},
+            "patient": {"socket": mute, "kinds": machine, "silent": LONG}
         }
     });
     let file = folder.join("config.json");
@@ -290,6 +214,30 @@ fn told(page: &mut WebSocket<TcpStream>) -> Value {
             return serde_json::from_str(line.as_str()).expect("a JSON line");
         }
     }
+}
+
+/// The next line saying how a page's watch stands past `connecting`, or
+/// null where `PATIENCE` brings none. The server tells a page joining a
+/// watch how it then stands, under the watch's own lock, and its first
+/// try may have ended before the page that opened it is added: so
+/// `connecting` comes first only where no try has ended yet, and what the
+/// watch holds, which is told first where one has, is passed over with it.
+fn stands(page: &mut WebSocket<TcpStream>) -> Value {
+    loop {
+        let line: Value = match page.read() {
+            Ok(Message::Text(line)) => serde_json::from_str(line.as_str()).expect("a JSON line"),
+            Ok(_) => continue,
+            Err(_) => return Value::Null,
+        };
+        if line["state"] != "connecting" && line.get("records").is_none() {
+            return line;
+        }
+    }
+}
+
+/// Opens the watch of `kind` on a page's feed, under the id 1.
+fn watch(page: &mut WebSocket<TcpStream>, kind: &str) {
+    ask(page, &json!({"id": 1, "ask": "watch", "kind": kind}));
 }
 
 #[test]
@@ -437,17 +385,24 @@ fn pages_share_one_watch_and_each_hears_every_change_trimmed() {
         &mut first,
         &json!({"id": "map", "ask": "watch", "kind": "session"}),
     );
+    // It is told the watch is live and what it holds, in the order the
+    // daemon's first answer and its own joining fell, and `connecting`
+    // before both only where it joined first (`stands` says why).
+    let mut opened = Vec::new();
+    while opened.len() < 2 {
+        let line = told(&mut first);
+        if line["state"] != "connecting" {
+            opened.push(line);
+        }
+    }
+    opened.sort_by_key(|line| line.get("records").is_some());
+    let held = json!({"id": "map", "records": [
+        {"key": "session:a", "title": "A"},
+        {"key": "session:b", "title": "B"}
+    ]});
     assert_eq!(
-        told(&mut first),
-        json!({"id": "map", "state": "connecting"})
-    );
-    assert_eq!(told(&mut first), json!({"id": "map", "state": "live"}));
-    assert_eq!(
-        told(&mut first),
-        json!({"id": "map", "records": [
-            {"key": "session:a", "title": "A"},
-            {"key": "session:b", "title": "B"}
-        ]}),
+        opened,
+        [json!({"id": "map", "state": "live"}), held],
         "a field the feed doesn't show never reaches the page"
     );
     let mut second = own_page(&served, "node");
@@ -477,7 +432,7 @@ fn pages_share_one_watch_and_each_hears_every_change_trimmed() {
         json!({"id": 1, "changed": [{"key": "session:b", "title": "B again"}]})
     );
     assert_eq!(
-        served.stand_in.watches.load(Ordering::SeqCst),
+        served.stand_in.met(),
         1,
         "two pages, one watch on the daemon"
     );
@@ -522,37 +477,49 @@ fn a_page_can_get_but_never_act() {
     );
 }
 
-/// A page watching a daemon whose socket isn't there, on a server of its
-/// own, with the line that told it the watch is broken.
-fn away(name: &str) -> (Served, WebSocket<TcpStream>, Value) {
+/// A page watching `feed`, which is `away` or `held`, the one daemon whose
+/// socket isn't there, on a server of its own, with the line that told it
+/// the watch is broken.
+fn away(name: &str, feed: &str) -> (Served, WebSocket<TcpStream>, Value) {
     let served = served(name);
-    let mut page = own_page(&served, "away");
-    ask(
-        &mut page,
-        &json!({"id": 1, "ask": "watch", "kind": "machine"}),
-    );
-    assert_eq!(told(&mut page)["state"], "connecting");
-    let broken = told(&mut page);
+    let mut page = own_page(&served, feed);
+    watch(&mut page, "machine");
+    let broken = stands(&mut page);
     (served, page, broken)
 }
 
-/// The daemon `away` watches, back on its socket and silent to its first
-/// `silent_for` watches. It starts beside the socket and is moved onto it
+/// The daemon `away` watches, back on its socket to do `does` with the
+/// watches asked of it. It starts beside the socket and is moved onto it
 /// listening, so no try of the server's finds a socket nobody listens on
 /// yet, which it would say refused.
-fn back(served: &Served, silent_for: usize) -> StandIn {
+fn back(served: &Served, does: &[Does]) -> StandIn {
     let [beside, socket] = ["back.sock", "nobody.sock"].map(|name| served.folder.join(name));
-    let stand_in = StandIn::start(&beside, silent_for);
+    let stand_in = StandIn::start(&beside, does);
     std::fs::rename(&beside, &socket).expect("the daemon's socket is back");
     stand_in
 }
 
-/// What the server says of a watch its daemon hung up on unanswered.
+/// Each reason `page` is told its watch is broken for after `first`, the
+/// one it broke for, until it is told anything else.
+fn reasons(page: &mut WebSocket<TcpStream>, first: &Value) -> Vec<Value> {
+    let mut reasons = vec![first["reason"].clone()];
+    loop {
+        let line = told(page);
+        if line["state"] != "broken" {
+            return reasons;
+        }
+        reasons.push(line["reason"].clone());
+    }
+}
+
+/// What the server says of a watch its daemon hung up on unanswered, and
+/// of one whose daemon holds the connection and says nothing.
 const HUNG_UP: &str = "the daemon hung up";
+const SILENT: &str = "the daemon took the connection and hasn't answered";
 
 #[test]
 fn a_daemon_that_isnt_there_is_said_broken_with_why() {
-    let (_served, _page, broken) = away("away");
+    let (_served, _page, broken) = away("away", "away");
     assert_eq!(broken["state"], "broken");
     assert!(
         broken["reason"]
@@ -564,8 +531,8 @@ fn a_daemon_that_isnt_there_is_said_broken_with_why() {
 
 #[test]
 fn an_outage_whose_reason_changes_tells_its_readers_the_new_reason() {
-    let (served, mut page, first) = away("restated");
-    let _back = back(&served, 1);
+    let (served, mut page, first) = away("restated", "away");
+    let _back = back(&served, &[Does::HangsUp, Does::Answers]);
     let again = told(&mut page);
     assert_eq!(
         (&again["state"], &again["reason"]),
@@ -577,9 +544,13 @@ fn an_outage_whose_reason_changes_tells_its_readers_the_new_reason() {
 
 #[test]
 fn an_outage_said_again_is_since_its_first_break() {
-    let (served, mut page, first) = away("since");
-    let _back = back(&served, 1);
+    let (served, mut page, first) = away("since", "away");
+    let _back = back(&served, &[Does::HangsUp, Does::Answers]);
     let again = told(&mut page);
+    assert!(
+        first["since"].is_u64() && again["since"].is_u64(),
+        "an outage was said with no time: {first}, then {again}"
+    );
     assert_eq!(
         again["since"], first["since"],
         "the outage was said again as {again}, not since it first broke"
@@ -588,29 +559,167 @@ fn an_outage_said_again_is_since_its_first_break() {
 
 #[test]
 fn a_try_that_fails_for_the_reason_told_tells_nobody() {
-    let (served, mut page, first) = away("same");
-    let _back = back(&served, 2);
-    let mut reasons = vec![first["reason"].clone()];
+    let (served, mut page, first) = away("same", "away");
     // The daemon answers its third watch, so the page is told it is live
     // only after two tries have ended in the one reason.
-    loop {
-        let line = told(&mut page);
-        if line["state"] != "broken" {
-            break;
-        }
-        reasons.push(line["reason"].clone());
-    }
+    let _back = back(&served, &[Does::HangsUp, Does::HangsUp, Does::Answers]);
     assert_eq!(
-        reasons,
+        reasons(&mut page, &first),
         [first["reason"].clone(), json!(HUNG_UP)],
         "an outage that broke for one reason, then twice for another, says each once"
     );
 }
 
 #[test]
+fn a_daemon_failing_two_ways_in_turn_moves_no_line_each_try() {
+    let (served, mut page, first) = away("turns", "away");
+    // A daemon that isn't ready, then dies as it is asked, then answers: the
+    // second way comes two seconds after the first was told, too soon to move
+    // the line again, and the answer comes before it could be told at last.
+    let _back = back(&served, &[Does::Refuses, Does::HangsUp, Does::Answers]);
+    let refused = format!("the watch was refused: {NOT_READY}");
+    assert_eq!(
+        reasons(&mut page, &first),
+        [first["reason"].clone(), json!(refused)],
+        "a daemon failing two ways in turn told its page each way as it came"
+    );
+}
+
+#[test]
+fn a_daemon_that_takes_the_connection_and_says_nothing_is_said_broken() {
+    let served = served("mute");
+    let mut page = own_page(&served, "patient");
+    let longer = page.get_ref().set_read_timeout(Some(2 * PATIENCE));
+    longer.expect("a longer wait for a line owed after `LONG`");
+    let asked = SystemTime::now().duration_since(UNIX_EPOCH);
+    let asked = asked.map_or(0, |asked| asked.as_millis());
+    watch(&mut page, "machine");
+    let silent = stands(&mut page);
+    assert_eq!(
+        (&silent["state"], &silent["reason"]),
+        (&json!("broken"), &json!(SILENT)),
+        "a daemon holding its connection unanswered left its page reading `connecting`"
+    );
+    let since = u128::from(silent["since"].as_u64().unwrap_or_default());
+    assert!(
+        since >= asked + u128::from(LONG),
+        "it was said silent since {since}, sooner than {LONG} ms after {asked}"
+    );
+}
+
+#[test]
+fn a_silent_daemon_is_said_once_until_its_answer_brings_live() {
+    let (served, mut page, first) = away("twice", "held");
+    let daemon = back(&served, &[Does::Holds, Does::AnswersLate]);
+    let silent = stands(&mut page);
+    assert!(first["since"].is_u64(), "it broke at no time: {first}");
+    assert_eq!(
+        (&silent["reason"], &silent["since"]),
+        (&json!(SILENT), &first["since"]),
+        "a socket come back behind a daemon that says nothing still read {}",
+        first["reason"]
+    );
+    // The first try is hung up on and the second held as silently. A page
+    // then watching `mute` is owed its line only after longer than `held`
+    // gives a daemon, so whatever the second try told this one came first.
+    daemon.lets_go();
+    daemon.has_met(2);
+    let mut later = own_page(&served, "mute");
+    watch(&mut later, "machine");
+    assert_eq!(stands(&mut later)["reason"], SILENT, "mute's page");
+    daemon.lets_go();
+    assert_eq!(
+        told(&mut page),
+        json!({"id": 1, "state": "live"}),
+        "a second silent try, or the hang-up before it, told the page again"
+    );
+}
+
+#[test]
+fn a_daemon_that_hung_up_is_not_then_said_silent() {
+    let served = served("ended");
+    // Back before any page asks, so the watch first breaks on its hang-up,
+    // and `held` gives it less than the two seconds to the next try: a
+    // clock left running beside the try that ended would say it silent.
+    let _back = back(&served, &[Does::HangsUp, Does::Answers]);
+    let mut page = own_page(&served, "held");
+    watch(&mut page, "machine");
+    let first = stands(&mut page);
+    assert_eq!(
+        reasons(&mut page, &first),
+        [json!(HUNG_UP)],
+        "a try that ended in a hang-up was said silent once its time had passed"
+    );
+}
+
+#[test]
+fn a_try_is_said_silent_only_once_its_own_time_has_passed() {
+    let served = served("own");
+    // Hung up on, then held. The second try connects two seconds after the
+    // first ended and has the server's own five from then, so a clock that
+    // ran on from the first would say it silent two seconds early.
+    let _back = back(&served, &[Does::HangsUp, Does::Holds]);
+    let mut page = own_page(&served, "away");
+    let longer = page.get_ref().set_read_timeout(Some(2 * PATIENCE));
+    longer.expect("a longer wait for a line owed after seven seconds");
+    let asked = Instant::now();
+    watch(&mut page, "machine");
+    assert_eq!(stands(&mut page)["reason"], HUNG_UP, "its first break");
+    assert_eq!(stands(&mut page)["reason"], SILENT, "its second try");
+    assert!(
+        asked.elapsed() >= Duration::from_secs(7),
+        "a try two seconds after a hang-up was said silent {:?} after the page asked",
+        asked.elapsed()
+    );
+}
+
+#[test]
+fn a_silence_just_after_a_change_of_reason_waits_its_turn_to_be_told() {
+    let (served, mut page, first) = away("turn", "held");
+    let longer = page.get_ref().set_read_timeout(Some(2 * PATIENCE));
+    longer.expect("a longer wait for a line owed after ten seconds");
+    // Not ready, then silent: the refusal is the outage's first change of
+    // reason and told at once, so the silence a second into the next try
+    // is held back until the refusal has stood ten seconds, and told then.
+    let began = Instant::now();
+    let _back = back(&served, &[Does::Refuses, Does::Holds]);
+    let refused = format!("the watch was refused: {NOT_READY}");
+    assert_eq!(stands(&mut page)["reason"], refused, "after {first}");
+    assert_eq!(
+        stands(&mut page)["reason"],
+        SILENT,
+        "a daemon silent just after its reason changed was never said so"
+    );
+    assert!(
+        began.elapsed() >= Duration::from_secs(10),
+        "it was said silent {:?} after its daemon came back, with the refusal just told",
+        began.elapsed()
+    );
+}
+
+#[test]
+fn a_daemon_that_answers_inside_its_time_is_never_said_broken() {
+    let served = served("prompt");
+    let mut page = own_page(&served, "prompt");
+    watch(&mut page, "session");
+    assert_eq!(stands(&mut page), json!({"id": 1, "state": "live"}));
+    // `mute` is given the time `prompt` is, so once its page is told it is
+    // silent, the clock beside the answered try has run out too.
+    let mut later = own_page(&served, "mute");
+    watch(&mut later, "machine");
+    assert_eq!(stands(&mut later)["reason"], SILENT, "mute's page");
+    served.stand_in.say(json!({"gone": ["session:a"]}));
+    assert_eq!(
+        stands(&mut page),
+        json!({"id": 1, "gone": ["session:a"]}),
+        "a daemon that answered inside its time was said broken once it had passed"
+    );
+}
+
+#[test]
 fn a_page_joining_an_outage_is_told_why_as_it_stands_now() {
-    let (served, _page, first) = away("joined");
-    back(&served, usize::MAX).has_hung_up_on(2);
+    let (served, _page, first) = away("joined", "away");
+    back(&served, &[Does::HangsUp]).has_met(2);
     let mut later = own_page(&served, "away");
     ask(
         &mut later,
