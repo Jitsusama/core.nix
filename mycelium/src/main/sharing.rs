@@ -52,7 +52,11 @@ pub(super) struct Sharing {
     /// attachment over 256 KiB. A machine given the quest with
     /// `--write` stays given it whole, which the share says; `--write`
     /// gives a seat the rest, and `--read` takes its writing back.
-    #[arg(long, requires = "to", conflicts_with_all = ["write", "read", "attachments"])]
+    // `--seat` is its older word, taken still and shown by no help:
+    // every harness out types it, and every line the node says names
+    // it, until each node takes both words.
+    #[arg(long = "for-a-session", alias = "seat", requires = "to")]
+    #[arg(conflicts_with_all = ["write", "read", "attachments"])]
     pub(super) seat: bool,
     #[command(flatten)]
     pub(super) given: Given,
