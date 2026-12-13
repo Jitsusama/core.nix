@@ -348,8 +348,11 @@ export class ViewerTerminal implements Terminal {
 	}
 
 	/** Whether every viewer on it now said `feature` as it attached; false with none. */
-	everyViewerSays(_feature: string): boolean {
-		return false;
+	everyViewerSays(feature: string): boolean {
+		return (
+			this.viewers.size > 0 &&
+			[...this.viewers].every((viewer) => can(viewer, feature))
+		);
 	}
 
 	/** Whether a viewer is editing a draft in its own editor now. */

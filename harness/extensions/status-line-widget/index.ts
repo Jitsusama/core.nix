@@ -23,6 +23,7 @@ import type {
 	ThemeColor,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
+import { hosted } from "../../lib/core/session/host.ts";
 import { contextUsageOf } from "../../lib/internal/session/context-usage.ts";
 import {
 	type SaidFooter,
@@ -84,6 +85,12 @@ function gaugePieces(gauge: ContextGauge): Piece[] {
 		{ role: "muted", text: ` ${gauge.text}` },
 	];
 }
+
+/**
+ * What a window that draws the session's one line itself says as it
+ * attaches. Where every window on the session says it, pi draws no row.
+ */
+const DRAWS_ITS_LINE = "status";
 
 /** The latest figures spend-workflow published. */
 interface CostReading {
@@ -206,6 +213,8 @@ export default function statusLine(pi: ExtensionAPI) {
 			// most often draws the same one, and fitting it measures every
 			// grapheme.
 			let fitted = { line: "", columns: -1, out: [""] };
+			// Whether pi drew the line at its last frame, or stood it down.
+			let drew = true;
 			// Named so a linter can't take it for a focused test's `fit`.
 			const fitToWidth = (line: string, columns: number): string[] => {
 				if (fitted.line !== line || fitted.columns !== columns) {
@@ -229,7 +238,7 @@ export default function statusLine(pi: ExtensionAPI) {
 				dispose: unsub,
 				invalidate() {},
 				render(columns: number): string[] {
-					if (shut) return fitToWidth(fitted.line, columns);
+					if (shut) return drew ? fitToWidth(fitted.line, columns) : [];
 					const cwd = ctx.cwd;
 					if (toldFor !== cwd) {
 						toldFor = cwd;
@@ -243,13 +252,15 @@ export default function statusLine(pi: ExtensionAPI) {
 					const mode = getPanelHeightMode();
 
 					const statuses = footerData.getExtensionStatuses();
+					const own = statusesOf(statuses, "drawn");
+					const said = statusesOf(statuses, "said");
 					const facts: Facts = {
 						place,
 						git: answer || null,
 						branch: answer === false ? null : footerData.getGitBranch(),
 						model: ctx.model?.id || "no-model",
 						thinking,
-						statuses: statusesOf(statuses, "drawn"),
+						statuses: own,
 						panel:
 							mode === "normal" ? null : theme.fg("dim", getPanelHeightGlyph()),
 						context: gaugePieces(contextGauge(tokens, window)),
@@ -259,17 +270,28 @@ export default function statusLine(pi: ExtensionAPI) {
 						marks: where.marks,
 					};
 
-					// Said for a window that frames this session to draw; pi
-					// draws the line too, and says so. A status that says the
-					// fence is drawn here and not said (statuses.ts).
-					footer?.offer({
-						drawn: true,
-						...parts(
-							{ ...facts, statuses: statusesOf(statuses, "said") },
-							scrub,
-							(painted) => statusTone(painted, theme),
-						),
-					});
+					// Said for a window that frames this session to draw. Pi
+					// draws the line too, and says so, unless every window on
+					// it draws the line itself, as its host tells: a plain pi
+					// has none to ask, and draws. A status that says the fence
+					// is drawn here and not said (statuses.ts), so the line
+					// stays while one stands, or it would be drawn nowhere.
+					const drawn =
+						own.length > said.length ||
+						hosted()?.viewersSay?.(session, DRAWS_ITS_LINE) !== true;
+					// A turn of it is said at once: a window joining with no
+					// line of its own must not wait out the parts' pace.
+					footer?.offer(
+						{
+							drawn,
+							...parts({ ...facts, statuses: said }, scrub, (painted) =>
+								statusTone(painted, theme),
+							),
+						},
+						drawn !== drew,
+					);
+					drew = drawn;
+					if (!drawn) return [];
 					const { left, right } = layout(facts, columns);
 					const leftText = paint(left, thinking);
 					if (right.length === 0) return fitToWidth(leftText, columns);

@@ -195,8 +195,9 @@ the fence under a key with neither word crosses, and nothing here
 reads a status for what it says. No status says the fence today,
 and a package case holds a place that sets a status and reads the
 fence to that key. The line is said the same to every window, so
-one on this machine is not told it either, and where pi's line is
-ever stood down such a status would be drawn nowhere.
+one on this machine is not told it either, and pi keeps its line
+while such a status stands, since stood down it would be drawn
+nowhere.
 
 What does cross with the parts is everything else the line shows:
 where pi works (whole where short, else the tail of its path),
@@ -208,7 +209,12 @@ status any of which is painted the theme's `error` or `warning`
 says so on its part, as the meter and git's state do, so a window
 that draws the parts can colour a failed check as pi's line does.
 
-`drawn` says whether pi draws the line itself. It is always true
-for now: pi keeps its line, so no window is ever left with none.
-Standing pi's line down where every window on the session draws
-its own is the next step, and is not built.
+`drawn` says whether pi draws the line itself. Pi stands its line
+down, drawing no row, where every window on its conversation said
+`status` as it attached, which its host tells it (`viewersSay` in
+`lib/core/session/host.ts`); `drawn` is then false, and a window
+draws the parts. A window that said no such thing brings pi's line
+back in the frame its joining draws, and each turn of `drawn` is
+said at once, ahead of the pace the parts keep. `drawn` stays true
+for a plain pi, which has no host to ask, under a host from before
+the ask, and while a status that says the fence stands.
