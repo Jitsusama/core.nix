@@ -1,13 +1,15 @@
 /**
  * Every door that lays or judges a fence reads the places a machine
  * hides of its own from the home folder's own config, where nothing
- * hands it a reading. Each case here lays a config file on the disk
- * and hands in no reader, so a door whose default stopped reading the
- * machine's file, or read it and laid the package's list alone, fails
- * here; the suites beside this one hand each door a reading of their
- * own and couldn't tell. The home is made up wherever a door takes
- * one. The census reads this machine's own home, so for its cases the
- * made-up home is named as the process's own.
+ * hands it a reading. Each door has a case here that lays a config
+ * file on the disk and hands in no reader, so a door whose default
+ * stopped reading the machine's file, or read it and laid the
+ * package's list alone, fails here; the suites beside this one hand
+ * each door a reading of their own and couldn't tell. The cases that
+ * do hand one here hold what a door does with it. The home is made up
+ * wherever a door takes one. The census, the pre-flight's check and a
+ * conversation's copy read this machine's own home, so for their
+ * cases the made-up home is named as the process's own.
  */
 
 import {
@@ -17,7 +19,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,7 +30,10 @@ import {
 	FENCE_HIDDEN,
 	type MachineHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
-import { hiddenToProbe } from "../../../../lib/internal/fence/fence-preflight-checks.ts";
+import {
+	hiddenToProbe,
+	hiddenUnread,
+} from "../../../../lib/internal/fence/fence-preflight-checks.ts";
 import { fenceRunText } from "../../../../lib/internal/fence/fence-run.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import {
@@ -38,7 +43,10 @@ import {
 import { fileToolRefusal } from "../../../../lib/internal/sandbox/sandbox-files.ts";
 import { quoted } from "../../../../lib/internal/sandbox/sandbox-shell.ts";
 import { fenceReadRefusal } from "../../../../lib/internal/sandbox/session-file-fence.ts";
-import { strictStartsIn } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
+import {
+	closedPaths,
+	strictStartsIn,
+} from "../../../../lib/internal/sandbox/unfenced-folder.ts";
 import { deciding } from "./support/mac-profile.ts";
 
 type Loader = typeof import("../../../../lib/internal/config/loader.ts");
@@ -302,6 +310,25 @@ describe("what judges this machine's own fence, handed no reading", () => {
 describe("what the pre-flight probes under a home", () => {
 	const from = "/home/someone/.config/pi/tern/config.json";
 
+	it("fails by the home's own config, handed no reading, where it can't be read", async () => {
+		lay(BROKEN);
+		vi.stubEnv("HOME", home);
+		const opening =
+			"this machine's package config couldn't be read: it isn't JSON (";
+
+		const verdict = await hiddenUnread({
+			session: "a-conversation",
+			repo: work,
+			scratch: base,
+			heavy: false,
+		});
+
+		expect({
+			outcome: verdict.outcome,
+			said: verdict.said.slice(0, opening.length),
+		}).toEqual({ outcome: "failed", said: opening });
+	});
+
 	it("holds the folder and the file a machine names of its own, where each is there to read", () => {
 		const token = join(home, ".config/shoal/token");
 		mkdirSync(dirname(token), { recursive: true });
@@ -357,6 +384,16 @@ describe("the folder a strict pi starts in", () => {
 		return { folder, asked };
 	};
 
+	it("holds closed, handed no list, the folder its home's config names", () => {
+		const unnamed = closedPaths(home, false, false, false);
+		lay(ROWS);
+
+		expect({
+			unnamed: unnamed.includes(tool),
+			named: closedPaths(home, false, false, false).includes(tool),
+		}).toEqual({ unnamed: false, named: true });
+	});
+
 	it("is the workspace's, for a folder lying in what the machine hides of its own", () => {
 		mkdirSync(join(base, "workspace"));
 
@@ -384,27 +421,75 @@ describe("the folder a strict pi starts in", () => {
 	});
 });
 
-describe("a copy pi's own process makes for a conversation whose machine's rows couldn't be read", () => {
+describe("a copy pi's own process makes for a conversation", () => {
 	const unread = () => ({ refused: "the rows can't be told" });
 	const conversation = () =>
 		({
 			cwd: work,
 			sessionManager: { getSessionId: () => "a-conversation" },
 		}) as unknown as ExtensionContext;
+	/** What a file tool says of a read the fence refuses. */
+	const HIDDEN = "didn't run";
 
+	beforeEach(() => vi.stubEnv("HOME", home));
 	afterEach(() => vi.unstubAllEnvs());
 
-	it("is judged by the package's list alone where the conversation runs unfenced, since it is who mends the config", () => {
+	it.each([
+		["unfenced", undefined],
+		["fenced", "fence"],
+	])(
+		"is refused, handed no reading, for a place its home's config names, where the conversation runs %s",
+		(_how, sandbox) => {
+			vi.stubEnv("PI_SANDBOX", sandbox);
+			const before = fenceReadRefusal(login, conversation());
+			lay(ROWS);
+
+			expect({
+				before,
+				named: fenceReadRefusal(login, conversation())?.includes(HIDDEN),
+				plain: fenceReadRefusal(join(work, "notes.md"), conversation()),
+			}).toEqual({ before: undefined, named: true, plain: undefined });
+		},
+	);
+
+	it("is judged by the package's list alone where no row could be read and the conversation runs unfenced, since it is who mends the config", () => {
 		vi.stubEnv("PI_SANDBOX", undefined);
 
 		expect({
 			plain: fenceReadRefusal(join(work, "notes.md"), conversation(), unread),
+			named: fenceReadRefusal(login, conversation(), unread),
 			key: fenceReadRefusal(
-				join(homedir(), ".ssh/id_a_made_up_key"),
+				join(home, ".ssh/id_a_made_up_key"),
 				conversation(),
 				unread,
-			)?.includes("didn't run"),
-		}).toEqual({ plain: undefined, key: true });
+			)?.includes(HIDDEN),
+		}).toEqual({ plain: undefined, named: undefined, key: true });
+	});
+
+	// A row the disk contradicts, or another config home naming more,
+	// refuses fenced work after the home's rows were read whole: a
+	// fenced command can bring the first about, so the unfenced
+	// conversation still keeps the rows that read.
+	it("is still refused for a row that read, where the conversation runs unfenced and another row stops fenced work", () => {
+		vi.stubEnv("PI_SANDBOX", undefined);
+		mkdirSync(join(home, ".local/state/skiff/token"), { recursive: true });
+		lay(
+			JSON.stringify({
+				sections: {
+					workplace: {
+						hidden: [
+							{ home: ".local/state/tideline/" },
+							{ home: ".local/state/skiff/token" },
+						],
+					},
+				},
+			}),
+		);
+
+		expect({
+			named: fenceReadRefusal(login, conversation())?.includes(HIDDEN),
+			plain: fenceReadRefusal(join(work, "notes.md"), conversation()),
+		}).toEqual({ named: true, plain: undefined });
 	});
 
 	it("is refused, as its tools are, where the conversation is fenced", () => {

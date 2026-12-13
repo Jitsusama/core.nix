@@ -372,6 +372,28 @@ describe("the session's copies of dev's and git's settings", () => {
 		expect(copiesOf("s-1"), "and kept while the list stays").toEqual(after);
 	});
 
+	// The set before holds the token the fence has hidden since, so a
+	// command handed it would read what the machine now hides.
+	it("hands on no set from before where a fresh one can't be made and the fence hides a place it didn't", () => {
+		writeFileSync(join(home, ".config", "dev", "token"), "secret\n");
+		const before = copiesOf("s-1");
+		if (!before) throw new Error("no copies were made");
+		chmodSync(runtime, 0o755);
+		try {
+			writeFileSync(join(home, ".gitconfig"), "[core]\n\teditor = nano\n");
+			expect(copiesOf("s-1"), "kept while the fence hides the same").toEqual(
+				before,
+			);
+
+			pi = { ...pi, hidden: [".config/dev/token"] };
+
+			expect(copiesOf("s-1"), "none once it hides more").toBeUndefined();
+			expect(copiesOf("s-1"), "and none tried again").toBeUndefined();
+		} finally {
+			chmodSync(runtime, 0o700);
+		}
+	});
+
 	it("makes none in a runtime folder others can reach, and says why", () => {
 		chmodSync(runtime, 0o755);
 		expect(copiesOf("s-1")).toBeUndefined();

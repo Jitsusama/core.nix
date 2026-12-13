@@ -184,7 +184,6 @@ export async function hiddenUnread(
 /** What a probe of one hidden path found: that it read, why it proves nothing, or neither. */
 type Probed = { readonly read?: string; readonly unprobed?: string };
 
-/** Whether the folder at `path` holds anything, read outside the fence. */
 /**
  * What check (13) probes under `home`: each file hidden there that
  * exists, the package's and the machine's own rows alike, and each
@@ -215,6 +214,7 @@ export function hiddenToProbe(
 	return { paths, folders };
 }
 
+/** Whether the folder at `path` holds anything, read outside the fence. */
 function holdsSomething(path: string): boolean {
 	try {
 		return readdirSync(path).length > 0;

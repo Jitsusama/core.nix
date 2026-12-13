@@ -20,8 +20,10 @@
  * a section written beside `sections` told apart from none. The
  * section's own name spelt another way is refused as well, here
  * alone: an unknown section is passed over, so a list under
- * `Workplace` would hide nothing and say nothing. It differs
- * in what an unread key costs. A machine name that can't be read leaves
+ * `Workplace` would hide nothing and say nothing. So is the config's
+ * own `sections` spelt another way beside it, `Sections` or `section`,
+ * which would leave every section under it unread the same way. It
+ * differs in what an unread key costs. A machine name that can't be read leaves
  * a sentence without a name; a hide that can't be read would leave a
  * fence hiding less than its machine asked, with nothing to show for
  * it. So whoever lays a fence refuses to, and says why in the fixed
@@ -140,11 +142,21 @@ function hiddenIn(
 /**
  * How a config's hidden places went unread: as any of the section's
  * keys does, or because a section's own name is this one's spelt
- * another way, in `sections` or beside it. An unknown section is
- * passed over, so a list under `Workplace` would otherwise hide
- * nothing and say nothing, as one under `Hidden` would.
+ * another way, in `sections` or beside it, or the config's `sections`
+ * itself is. An unknown section is passed over, and so is an unknown
+ * key at the config's root, so a list under `Workplace`, or under
+ * `Sections`, would otherwise hide nothing and say nothing, as one
+ * under `Hidden` would.
  */
-export type HiddenUnread = KeyUnread | "spelling";
+export type HiddenUnread = KeyUnread | "spelling" | "sections";
+
+/** The config's key that holds its sections. */
+const SECTIONS = "sections";
+
+/** Whether a key at a config's root is `sections` spelt another way, or as one. */
+function meantSections(key: string): boolean {
+	return meant(SECTIONS, key) || key === "section" || meant("section", key);
+}
 
 /**
  * The places a config settles: those it names, none where it names
@@ -157,6 +169,7 @@ export type SettledHidden =
 /** The places `loaded` settles, as the section's other keys are settled. */
 export function settledHidden(loaded: ConfigLoadResult): SettledHidden {
 	if (!loaded.ok) return { unread: "config" };
+	if ((loaded.strays ?? []).some(meantSections)) return { unread: "sections" };
 	const named = [
 		...Object.keys(loaded.config.sections),
 		...(loaded.strays ?? []),
@@ -176,6 +189,9 @@ export function settledHidden(loaded: ConfigLoadResult): SettledHidden {
  * config's own text.
  */
 export function whyUnhidden(how: HiddenUnread): string {
+	if (how === "sections") {
+		return `"${SECTIONS}" is written in this machine's package config in another case, with its letters parted or as one section, where nothing reads what it holds`;
+	}
 	if (how === "spelling") {
 		return `a section of this machine's package config is named ${WORKPLACE_SECTION} in another case or with its letters parted, where nothing reads it`;
 	}

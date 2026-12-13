@@ -54,8 +54,10 @@
  * the list takes both: the commands' hides, what pi's file tools
  * refuse, the folders made before a fence, strict's closed paths, the
  * census and the preflight. They are read when a fence is asked for,
- * each time, never as a module loads, so a row added is in force at
- * the next command and a test hands rows of its own. A folder row
+ * each time, never as a module loads, so a row added is in force for
+ * the next command started and a test hands rows of its own; a
+ * command already running in a fence keeps the hides it was laid
+ * with, and the census counts it unfenced from then. A folder row
  * within a read-only entry is made before a fence as the portal's two
  * are; a row may say the way back to what it holds, which pi's read
  * tool tells a refused read (`readRoute` in
@@ -76,7 +78,13 @@
  * is loud and bounded, where a hide that lapsed would say nothing.
  * That costs what it says: a slip anywhere in that file, in any
  * extension's section, stops every fenced command and file tool on
- * the machine until a session outside the fence mends it.
+ * the machine until a session outside the fence mends it, on a
+ * machine that names no row as on one that does, since a file that
+ * doesn't parse can't say whether it tried to; and a reading made
+ * while a hand's save is half written refuses that one command.
+ * What mends it is the file itself: where Nix lays the config it
+ * only adds to the file, so taking a row out of a declaration, or
+ * going back a generation, leaves the row there.
  *
  * The rows are read from the home folder's own config alone,
  * `~/.config/pi/agentic-harness.pi/config.json`, as the repository
@@ -87,7 +95,11 @@
  * otherwise read a file that isn't there and hide the package's list
  * alone, saying nothing. Rows named in such a config home are read by
  * nothing, so a pi started with one that names some refuses, as it
- * does for a section written beside `sections`. A row is laid by its
+ * does for a section written beside `sections`; a config home that
+ * leads to the home's own file under another spelling is that file,
+ * told by where each leads. The home's own config reached through a
+ * link that leads nowhere is refused too, since it was meant and
+ * can't be read. A row is laid by its
  * form, a folder's by its closing stroke, so one naming a folder as a
  * file, or a file as a folder, would hide nothing and no probe would
  * say so: it refuses too, judged against the disk at each reading.
@@ -110,9 +122,9 @@
  * names hosts and keys is kept: public keys, settings and known hosts.
  */
 
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
 	type ConfigLoadResult,
 	loadPackageConfigSync,
@@ -183,11 +195,14 @@ export const FENCE_HIDDEN = readFenceHidden(
 
 /**
  * What a machine's config told of the places it hides of its own and
- * the file that told it, or why nothing fenced runs there.
+ * the file that told it, or why nothing fenced runs there. A refusal
+ * made after the home's rows were read carries them as `read`, for
+ * the one caller that judges by them all the same
+ * (`../sandbox/session-file-fence.ts`).
  */
 export type MachineHidden =
 	| { readonly places: readonly HiddenPlace[]; readonly from: string }
-	| { readonly refused: string };
+	| { readonly refused: string; readonly read?: readonly HiddenPlace[] };
 
 /** What reads the config at `path` at once, unless `loadPackageConfigSync`. */
 export type ConfigReader = (path: string) => ConfigLoadResult;
@@ -245,13 +260,47 @@ function howFailed(loaded: ConfigLoadResult): string {
 	}
 }
 
+/** Where `path` leads through its links, or the path itself where nothing is there. */
+function ledTo(path: string): string {
+	try {
+		return realpathSync(path);
+	} catch {
+		return resolve(path);
+	}
+}
+
 /**
  * The config a pi started with another config home would read, where
- * its settings name one that isn't the home folder's own.
+ * its settings name one that isn't the home folder's own. Each is
+ * told by where it leads: a config home that is the home's own under
+ * another spelling, through a link or past one, names the same file.
  */
 function otherConfig(home: string, env: NodeJS.ProcessEnv): string | undefined {
 	const named = packageConfigPath(env, home);
-	return named === packageConfigPath({}, home) ? undefined : named;
+	const own = packageConfigPath({}, home);
+	return named === own || ledTo(named) === ledTo(own) ? undefined : named;
+}
+
+/**
+ * Whether the config at `path`, or a folder on its way down from
+ * `home`, is a link that leads nowhere. The loader reads a file that
+ * isn't there as a machine naming nothing, which such a link isn't:
+ * it was meant.
+ */
+function leadsNowhere(path: string, home: string): boolean {
+	for (let at = path; at.startsWith(`${home}/`); at = dirname(at)) {
+		try {
+			if (!lstatSync(at).isSymbolicLink()) continue;
+		} catch {
+			continue;
+		}
+		try {
+			statSync(at);
+		} catch {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -282,7 +331,8 @@ function partedFromDisk(
  * as the home's own config says now. A config that names none, or isn't
  * there, hides none. Every fenced run is refused, in fixed words naming
  * the file, the way it failed and who mends it, since no fenced session
- * can, where: the config tried to name rows and can't be read; a row's
+ * can, where: the config tried to name rows and can't be read, or is
+ * a link that leads nowhere; a row's
  * closing stroke and what is on the disk part, since the fence would
  * hide nothing there; or the config home this pi was started with
  * names rows too, where nothing reads them. Nothing of a file's own
@@ -293,7 +343,13 @@ export function machineHidden(
 	ask: MachineAsk = {},
 ): MachineHidden {
 	const load = ask.load ?? loadPackageConfigSync;
-	const loaded = load(packageConfigPath({}, home));
+	const own = packageConfigPath({}, home);
+	if (leadsNowhere(own, home)) {
+		return {
+			refused: `this machine's package config is a link that leads nowhere (${own}), ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
+		};
+	}
+	const loaded = load(own);
 	const settled = settledHidden(loaded);
 	if (settled.unread !== undefined) {
 		return {
@@ -308,8 +364,10 @@ export function machineHidden(
 				? other.places.length > 0
 				: other.unread !== "config";
 		if (names) {
+			const tells = other.unread === undefined ? "names" : "tries to name";
 			return {
-				refused: `the config home this pi was started with names places for this machine to hide (${elsewhere}), where nothing reads them: they are read from the home folder's own config alone (${loaded.path}), which the fence keeps from every command, ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
+				refused: `the config home this pi was started with ${tells} places for this machine to hide (${elsewhere}), where nothing reads them: they are read from the home folder's own config alone (${loaded.path}), which the fence keeps from every command, ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
+				read: settled.places,
 			};
 		}
 	}
@@ -321,6 +379,7 @@ export function machineHidden(
 				: 'names a file with a closing "/"';
 		return {
 			refused: `row ${parted.row} of the places this machine hides of its own ${slip} (${loaded.path}), so the fence would hide nothing there and nothing fenced runs. ${MENDED_OUTSIDE}`,
+			read: settled.places,
 		};
 	}
 	return { places: settled.places, from: loaded.path };

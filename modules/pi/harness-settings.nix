@@ -38,6 +38,14 @@ in
       fence keeps from every command, so the build fails too where they are
       declared and `xdg.configHome` is anywhere else.
 
+      The build judges a row's shape alone. The harness also refuses, on
+      the machine, a row whose closing stroke the disk contradicts, and a
+      file that isn't JSON, whether or not it names a row: a slip made
+      there by hand stops fenced work until the file is mended. Since a
+      setting taken out of here stays in the file, going back a generation
+      doesn't take a refused row out: declare the row mended, or an empty
+      list, or mend the file itself outside the fence.
+
       They hide a place from the harness's fenced commands and file tools
       alone. A command a secret ask releases reads the harness's published
       list and `jitsusama.passwords.alsoHidden`, so a place to be kept from

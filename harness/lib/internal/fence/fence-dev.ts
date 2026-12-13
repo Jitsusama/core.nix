@@ -106,6 +106,8 @@ export interface DevCopies {
 export interface DevMade {
 	readonly copies: DevCopies | null;
 	readonly source: string;
+	/** What the fence hid as the copies were made, a line a path. */
+	readonly hidden?: string;
 	readonly failed?: string;
 	readonly generation: number;
 }
@@ -156,11 +158,12 @@ export function gitGlobalIn(folder: string): string {
  * The session `session`'s copies of dev's and git's settings from the
  * home folder `home`, in pi's folder in the runtime folder `env` names:
  * made the first time this pi asks, kept while the person's files and what
- * the fence hides stay as they were, and made afresh once they change, the set before kept
- * where a fresh one can't be made; or nothing without a runtime folder, a
- * session id naming one folder, or dev's settings, or when the first
- * can't be made, which isn't tried again, so the command runs as it did
- * before, with both read-only. git's copy is of the global files git
+ * the fence hides stay as they were, and made afresh once they change, the
+ * set before kept where a fresh one can't be made and the fence hides what
+ * it did; or nothing without a runtime folder, a session id naming one
+ * folder, or dev's settings, or when the first can't be made, or a fresh
+ * one once the fence hides other places, neither of which is tried again,
+ * so the command runs as it did before, with both read-only. git's copy is of the global files git
  * reads: the one `GIT_CONFIG_GLOBAL` names, where the person sets it, or
  * else both of git's own.
  */
@@ -185,7 +188,8 @@ export function fenceDevCopies(
 		: [join(configHome, "git", "config"), join(home, GIT_GLOBAL)];
 	// What the fence hides is part of what a set was made from: a place
 	// the machine hides since the last set mustn't stay copied.
-	const source = `${sourceOf(home, globals)}\n${pi.hidden.join("\n")}`;
+	const hidden = pi.hidden.join("\n");
+	const source = `${sourceOf(home, globals)}\n${hidden}`;
 	if (
 		kept?.copies &&
 		kept.source === source &&
@@ -213,15 +217,18 @@ export function fenceDevCopies(
 	if (
 		!copies &&
 		kept?.copies &&
+		kept.hidden === hidden &&
 		isFolder(kept.copies.dev) &&
 		isFolder(kept.copies.git)
 	) {
 		// The set before still works, so commands keep it, and the next one
 		// tries a fresh set again, saying nothing more of the same failure.
+		// Not where the fence hides other places than it did: the set
+		// before may hold one hidden since, so none is handed.
 		pi.made.set(session, { ...kept, generation, failed: source });
 		return kept.copies;
 	}
-	pi.made.set(session, { copies: copies ?? null, source, generation });
+	pi.made.set(session, { copies: copies ?? null, source, hidden, generation });
 	return copies;
 }
 

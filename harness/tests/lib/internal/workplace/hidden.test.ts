@@ -244,6 +244,27 @@ describe("the places a machine's config hides of its own", () => {
 		},
 	);
 
+	// The loader passes over a key at the root it doesn't know, so the
+	// sections under a slipped one would all go unread and say nothing.
+	it.each(["Sections", "SECTIONS", "sec-tions", "section", "Section"])(
+		"refuse the config's own sections written as %s",
+		(name) => {
+			const slipped = {
+				...loaded({}),
+				strays: [name],
+				strayValues: { [name]: { workplace: { hidden: [TOOL] } } },
+			};
+
+			expect(settledHidden(slipped)).toEqual({ unread: "sections" });
+		},
+	);
+
+	it("pass over a key beside the sections that is no spelling of them", () => {
+		const beside = { ...loaded({}), strays: ["selections"], strayValues: {} };
+
+		expect(settledHidden(beside)).toEqual({ places: [] });
+	});
+
 	it("pass over a section whose name only holds this one's", () => {
 		expect(
 			settledHidden(loaded({ workplaces: {}, "my-workplace": {} })),
@@ -307,6 +328,10 @@ describe("why a config's hidden places went unread", () => {
 		[
 			"spelling",
 			"a section of this machine's package config is named workplace in another case or with its letters parted, where nothing reads it",
+		],
+		[
+			"sections",
+			'"sections" is written in this machine\'s package config in another case, with its letters parted or as one section, where nothing reads what it holds',
 		],
 	] as const)("is said in fixed words for %s", (how, words) => {
 		expect(whyUnhidden(how)).toBe(words);

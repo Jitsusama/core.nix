@@ -560,6 +560,49 @@
 		"read": false
 	},
 	{
+		"what": "the sections in another case, naming places",
+		"config": {
+			"Sections": {
+				"workplace": {
+					"hidden": [
+						{
+							"home": ".local/state/tideline/"
+						}
+					]
+				}
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "the sections named as one section, beside sections that name none",
+		"config": {
+			"sections": {},
+			"section": {
+				"workplace": {
+					"hidden": [
+						{
+							"home": ".local/state/tideline/"
+						}
+					]
+				}
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a key beside the sections that is no spelling of them",
+		"config": {
+			"sections": {},
+			"selections": {
+				"workplace": {
+					"ownMachine": "tern"
+				}
+			}
+		},
+		"read": true
+	},
+	{
 		"what": "a version that is text",
 		"config": {
 			"version": "1"

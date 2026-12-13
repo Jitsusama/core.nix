@@ -56,14 +56,18 @@ export function sessionFileRefusal(
  * read, so what the fence hides (a key, a registry token) must not be
  * copied there by a conversation that runs unfenced.
  *
- * Where the machine's own hidden places can't be read, a conversation
- * that itself runs unfenced is judged by the package's list alone,
- * and one that is fenced is refused as its tools are. The unfenced one
+ * Where the machine's own hidden places are refused, a conversation
+ * that itself runs unfenced is judged by the package's list and by
+ * whatever rows the refusal still read (one the disk contradicts, or
+ * another config home naming more, was read whole), alone by the
+ * package's where none could be; one that is fenced is refused as its
+ * tools are. The unfenced one
  * is who mends the config, and reads any file by its shell besides: a
  * refusal here would tell each of its writes that the file is a key,
- * the write that mends the config among them. What that costs: a copy
- * it makes meanwhile of a place the machine hides lies where fenced
- * commands read once the config is mended.
+ * the write that mends the config among them. What that costs, where
+ * no row could be read: a copy it makes meanwhile of a place the
+ * machine hides lies where fenced commands read once the config is
+ * mended.
  */
 export function fenceReadRefusal(
 	path: string,
@@ -82,7 +86,7 @@ export function fenceReadRefusal(
 			hidden: () => {
 				const machine = hidden();
 				return unfenced && "refused" in machine
-					? { places: [], from: "" }
+					? { places: machine.read ?? [], from: "" }
 					: machine;
 			},
 		},

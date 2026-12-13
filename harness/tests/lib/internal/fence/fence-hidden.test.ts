@@ -9,12 +9,13 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
 import { HIDDEN } from "../../../../lib/internal/fence/fence.ts";
 import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
@@ -204,21 +205,31 @@ describe("the places a machine hides of its own", () => {
 	});
 
 	// Rows written where nothing reads them would hide nothing and say
-	// nothing, as a section written beside `sections` would.
+	// nothing, as a section written beside `sections` would. The home's
+	// own rows were read whole, so the refusal carries them.
 	it.each([
-		["names some", holding({ hidden: [SAVED] }, ELSEWHERE)],
-		["names them out of shape", holding({ hidden: "tideline" }, ELSEWHERE)],
-		["names them under a slipped key", holding({ Hidden: [] }, ELSEWHERE)],
+		["names some", holding({ hidden: [SAVED] }, ELSEWHERE), "names"],
+		[
+			"names them out of shape",
+			holding({ hidden: "tideline" }, ELSEWHERE),
+			"tries to name",
+		],
+		[
+			"names them under a slipped key",
+			holding({ Hidden: [] }, ELSEWHERE),
+			"tries to name",
+		],
 	])(
 		"refuse where the config home a pi was started with %s, naming both files",
-		(_how, other) => {
+		(_how, other, tells) => {
 			const hidden = hiddenBy(holding({ hidden: [TOOL] }), {
 				load: (path) => (path === PATH ? holding({ hidden: [TOOL] }) : other),
 				env: { XDG_CONFIG_HOME: "/srv/kestrel" },
 			});
 
 			expect(hidden).toEqual({
-				refused: `the config home this pi was started with names places for this machine to hide (${ELSEWHERE}), where nothing reads them: they are read from the home folder's own config alone (${PATH}), which the fence keeps from every command, ${UNTOLD}`,
+				refused: `the config home this pi was started with ${tells} places for this machine to hide (${ELSEWHERE}), where nothing reads them: they are read from the home folder's own config alone (${PATH}), which the fence keeps from every command, ${UNTOLD}`,
+				read: [TOOL],
 			});
 		},
 	);
@@ -273,6 +284,7 @@ describe("the places a machine hides of its own", () => {
 			expect({ hidden, asked }).toEqual({
 				hidden: {
 					refused: `row 2 of the places this machine hides of its own ${slip} (${PATH}), so the fence would hide nothing there and nothing fenced runs. No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.`,
+					read: [TOOL, row],
 				},
 				asked: [`${HOME}/.local/state/tideline`, `${HOME}/.local/state/shoal`],
 			});
@@ -386,7 +398,61 @@ describe("the places a machine hides of its own", () => {
 		});
 
 		afterEach(() => {
+			vi.unstubAllEnvs();
 			rmSync(home, { recursive: true, force: true });
+		});
+
+		/** Lay `rows` as the config of the config home `at`. */
+		const naming = (at: string, rows: readonly unknown[]): void => {
+			const config = join(at, "pi", "agentic-harness.pi", "config.json");
+			mkdirSync(dirname(config), { recursive: true });
+			writeFileSync(
+				config,
+				JSON.stringify({ sections: { workplace: { hidden: rows } } }),
+			);
+		};
+
+		// No settings handed: the config home is the one this process was
+		// started with, which a case names as a pi's start would.
+		it("refuse where the config home this process was started with names rows", () => {
+			const other = join(home, "kestrel");
+			naming(join(home, ".config"), [TOOL]);
+			naming(other, [SAVED]);
+			vi.stubEnv("XDG_CONFIG_HOME", other);
+
+			const hidden = machineHidden(home);
+
+			expect("refused" in hidden ? hidden.refused : "").toContain(
+				`the config home this pi was started with names places for this machine to hide (${join(other, "pi", "agentic-harness.pi", "config.json")})`,
+			);
+		});
+
+		// A dotfiles link, or a home reached past one: the same file under
+		// another spelling isn't a second config, and a refusal there would
+		// send its reader to take the machine's real rows out.
+		it("take a config home that leads to the home's own as the one file", () => {
+			const spelt = join(home, "osprey");
+			naming(join(home, ".config"), [TOOL]);
+			symlinkSync(join(home, ".config"), spelt);
+
+			expect(machineHidden(home, { env: { XDG_CONFIG_HOME: spelt } })).toEqual({
+				places: [TOOL],
+				from: configOf(home),
+			});
+		});
+
+		// The loader reads a file that isn't there as a machine naming
+		// nothing, which a link left behind isn't.
+		it.each([
+			["the config itself", (at: string) => configOf(at)],
+			["a folder above it", (at: string) => dirname(configOf(at))],
+		])("refuse where %s is a link that leads nowhere", (_what, linked) => {
+			rmSync(linked(home), { recursive: true, force: true });
+			symlinkSync(join(home, "gone"), linked(home));
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `this machine's package config is a link that leads nowhere (${configOf(home)}), ${UNTOLD}`,
+			});
 		});
 
 		it("are the rows its config file names", () => {

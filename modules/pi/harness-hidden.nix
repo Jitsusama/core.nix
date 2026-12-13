@@ -23,6 +23,10 @@ let
   # A key in another case or with its words parted, as a hand slips.
   folded = key: lib.toLower (builtins.replaceStrings [ "-" "_" " " ] [ "" "" "" ] key);
   meant = known: key: key != known && folded key == lib.toLower known;
+  # Whether a key beside `sections` is that key spelt another way, or as
+  # one section: the loader passes over a key it doesn't know, so every
+  # section under it would go unread and nothing would say so.
+  meantSections = key: meant "sections" key || key == "section" || meant "section" key;
 
   # The spaces the harness trims that Nix's own class doesn't know, each
   # as its bytes, written by their numbers so none sits unseen here.
@@ -130,6 +134,7 @@ in
     && (!(settings ? version) || builtins.isInt settings.version || builtins.isFloat settings.version)
     && builtins.isAttrs sections
     && !(lib.any (meant "workplace") (lib.attrNames sections ++ lib.attrNames beside))
+    && !(lib.any meantSections (lib.attrNames beside))
     && (inPlace == "told" || (inPlace == "untold" && strayUntold));
 
   # The shape in words, for whoever a build refuses.
