@@ -408,11 +408,25 @@ fi
 # this one. It is told it is judging, so a gate that finds itself on no
 # cloud machine refuses, where it would ask one that reads another
 # origin (gate-there.sh).
+#
+# The pass. Where the package is a folder of another repository, that
+# repository's own gate lets a head merge only on a pass main's gate
+# wrote, in a folder whoever ran the gate named to it by its whole
+# path (HARNESS_GATE_OUT in gate-objects.sh). The run names ./out, so
+# the gate's gate-HEAD8.log and the rc.txt beside it come back with
+# everything else the run leaves, as the gate left them, and are read
+# wherever that folder is carried. What the gate takes out of the
+# folder as it begins bears those two names alone, which nothing else
+# the run leaves there does. A net judges a main that has landed and
+# asks for none, and a package at its repository's top has no such
+# gate above it.
+pass=
+[[ -n $NET || -z $PACKAGE ]] || pass=$here/out
 unsaid=()
 G=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here/$HEAD_SHA
 rm -f "$G".lent-check.log "$G".test-host*.log
 began=$(clock)
-GATE_THERE_JUDGING=1 bash "$gate/lent-check.sh" > ../out/gate.log 2>&1
+HARNESS_GATE_OUT=$pass GATE_THERE_JUDGING=1 bash "$gate/lent-check.sh" > ../out/gate.log 2>&1
 check=$?
 say "part check rc=$check began $began ended $(clock)"
 after=$(gate_sum)
@@ -420,6 +434,14 @@ after=$(gate_sum)
 # and no return or escape of its own reaches whoever reads the result.
 plain() { tr -d '\000-\010\013-\037\177'; }
 grep -E "^(merge-gate|lent-check-gate|host-gate|✕)" ../out/gate.log | tail -n 40 | plain | cut -c1-300 >> "$R"
+# The pass the gate left, by its first line, or that it left none.
+if [[ -n $pass ]]; then
+  if [[ -f $pass/gate-${HEAD_SHA:0:8}.log ]]; then
+    say "pass gate-${HEAD_SHA:0:8}.log: $(head -n 1 "$pass/gate-${HEAD_SHA:0:8}.log" | plain | cut -c1-160)"
+  else
+    say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
+  fi
+fi
 counts() { grep -E "$1" "$2" | tail -n 8 | plain | cut -c1-160 | tr -s ' ' | tr '\n' ';'; }
 if [[ -f $G.lent-check.log ]]; then
   say "check counts: $(counts "Test Files|Tests  " "$G.lent-check.log")"

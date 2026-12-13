@@ -371,7 +371,11 @@ each gate asks for main anew and no one main is what the head passed
 against, while a main that moved only outside the folder is the same
 main to every gate, and the pass names the newest; and
 off a cloud room a named folder is refused before a room is asked,
-since a room's run writes no pass. The gates take the folder's name out of the environment of what they run,
+since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
+names its own `out` folder there for a head in a folder, so the pass
+comes back with what the run leaves and is read wherever that folder
+is carried, and its result says the pass left or that none was; a
+net names none. The gates take the folder's name out of the environment of what they run,
 which keeps their own tests from writing a pass by accident and holds
 against nothing that sets out to: the folder is the account's to
 write, so a pass there is as strong as the room's own bar.
