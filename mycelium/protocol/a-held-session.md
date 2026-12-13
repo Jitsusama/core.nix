@@ -934,7 +934,13 @@ the program. It starts the same command again, unless the program wrote
 which it is told the path of in `MYCELIUM_AGAIN`: so a session started
 as a bare `pi` comes back to its own conversation. That command is the
 one started, and the one the record says, from then on, and the file is
-taken away once read. A command named from outside, in `<id>.next`,
+taken away once read and once the record says the command it chose
+(from 13 December 2026; until then the file went first and the record
+said it only once it had started, so neither said for a moment what the
+hold starts with next). Each such file is read as the record is: as a
+plain file of at most 8 MiB, opened without waiting and through no
+link; one that is none of those is passed over and taken away. A
+command named from outside, in `<id>.next`,
 wins over it, since a program names itself: a pi held on an old
 conversation would otherwise write that one over a newer one named for
 it while it ran. `mycelium holds <id> again -- <command>` writes that file

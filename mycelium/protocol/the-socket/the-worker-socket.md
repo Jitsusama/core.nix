@@ -64,14 +64,30 @@ and each minute, lets them go, though a look that can't read what is
 held ends nothing. No timer does. A presence that says its session
 `ended` is answered `{"Ok": "Present"}` and not written where the
 connection holds that session already and the hold its process
-runs below lives so and keeps a command that names that session
-by its whole id: a holder that starts its program again starts it as
+runs below lives so and starts with a command that names that
+session by its whole id. What a hold starts with is read as its
+holder chooses it once its program has gone: the command named for
+it from outside where one stands (`<id>.next`), else the one its
+own program named (`<id>.again`, which `AgainOwn` writes), else the
+one it is resumed by (`<id>.resume`), and only else the one it
+keeps; each is read as its holder reads it, as a plain file of 8 MiB
+at the most and through no link, and left there, and each before the
+record is, since a holder writes the command it chose into its record
+before it takes a naming away (see A Held Session): so a look that
+falls as a holder starts its program again finds what it starts with
+in the one or, that gone, in the other. Until 13 December 2026 only
+the kept
+command was read, so a session that named itself to begin again in
+a sprout's hold, whose command names none, was said as ended to
+every machine until it presented again. A holder that starts its
+program again starts it as
 that session, so the presence stands as it was last said, this
 machine's link says the session as living through the start, and
 the node keeps the end. It writes that end, as it was said, once
 nothing vouches for a start: at the look that finds the hold
-ended, parked, asked to end or its holder gone, or its command
-naming that session no more, or five minutes gone since the end
+ended, parked, asked to end or its holder gone, or starting with a
+command that names that session no more, or five minutes gone since
+the end
 was first said; as the connection closes and the presence stands
 for no hold; and as another session presents in the hold where it
 stands. The same session presenting there again, or saying on
