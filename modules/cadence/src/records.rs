@@ -64,6 +64,16 @@ impl Merge {
     }
 }
 
+/// What git is asked for the files a merge changed, those `main` and
+/// `merge` differ by. A file moved is named where it was and where it
+/// went: git's one name for a move, where it went, would read a file
+/// moved out of what a system builds as one the harness's install alone
+/// brings, and one moved out of a test as never having run.
+#[must_use]
+pub fn changed<'a>(main: &'a str, merge: &'a str) -> [&'a str; 5] {
+    ["diff", "--no-renames", "--name-only", main, merge]
+}
+
 fn tests_or_docs(path: &str) -> bool {
     path.starts_with("tests/")
         || path.starts_with("docs/")
@@ -82,7 +92,11 @@ fn tests_or_docs(path: &str) -> bool {
 /// the folder into a system's own programs, pi-fence and the reader of a
 /// session's log, and holds both to reach none of these folders. They
 /// are named, and not the copy, so a folder the harness gains waits on a
-/// switch until it is named here, as every merge did before.
+/// switch until it is named here, as every merge did before. The days'
+/// count of what reached him cuts wider, on purpose: there a merge to
+/// any of the folder alone is his install's (`axes/landings/mirror.rs`),
+/// since it counts each change once, by the first way it reached him,
+/// where this asks whether any of it waits on a switch.
 fn installed(path: &str) -> bool {
     const INSTALLED: [&str; 6] = [
         "extensions/",
@@ -851,6 +865,41 @@ mod tests {
     }
 
     #[test]
+    fn a_file_moved_out_of_what_a_system_builds_still_waits_on_a_switch() {
+        use crate::axes::landings::mirror::tests::git;
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let dir = root.path();
+        let (was, went) = ("harness/lib/a.ts", "harness/extensions/a.ts");
+        std::fs::create_dir_all(dir.join("harness/lib")).expect("a folder made");
+        std::fs::create_dir_all(dir.join("harness/extensions")).expect("a folder made");
+        std::fs::write(dir.join(was), "export const a = 1;\n").expect("a file written");
+        git(dir, &["init", "-q", "-b", "main"]);
+        git(dir, &["add", was]);
+        git(dir, &["commit", "-q", "-m", "the first"]);
+        git(dir, &["mv", was, went]);
+        git(dir, &["commit", "-q", "-m", "moved"]);
+        let merge = Merge {
+            sha: "a".into(),
+            at: 0,
+            pr: None,
+            last_commit: None,
+            files: git(dir, &changed("HEAD~1", "HEAD"))
+                .lines()
+                .map(str::to_owned)
+                .collect(),
+        };
+        assert_eq!(
+            merge.files,
+            [went, was],
+            "a file moved wasn't named where it was and where it went"
+        );
+        assert!(
+            merge.switched_on(),
+            "a merge that took a file out of what a system builds waited on no switch"
+        );
+    }
+
+    #[test]
     fn a_merge_to_the_harness_no_system_builds_waits_on_no_switch() {
         let of = |files: &[&str]| Merge {
             sha: "a".into(),
@@ -866,6 +915,9 @@ mod tests {
                 "the host's program, with its test and a doc",
             ),
             (&["harness/skills/a/run.sh"][..], "a skill"),
+            (&["harness/docs/a.svg"][..], "a drawing in its docs"),
+            (&["harness/packs/a.json"][..], "a pack"),
+            (&["harness/verbs/a.ts"][..], "a verb"),
         ] {
             let merge = of(files);
             assert!(

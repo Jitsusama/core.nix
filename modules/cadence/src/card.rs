@@ -345,16 +345,18 @@ mod tests {
     #[test]
     fn a_merge_the_harnesss_install_alone_brings_is_timed_to_no_switch() {
         let now = 100_000;
-        let harness = |sha: &str, on: Option<Look>| Landing {
+        let landed = |sha: &str, pr: Option<u32>, ago: i64, file: &str, on: Option<Look>| Landing {
             merge: Merge {
                 sha: sha.into(),
-                at: now - 1200,
-                pr: None,
+                at: now - ago,
+                pr,
                 last_commit: None,
-                files: vec!["harness/extensions/a.ts".into()],
+                files: vec![file.into()],
             },
             on,
         };
+        let harness =
+            |sha: &str, on: Option<Look>| landed(sha, None, 1200, "harness/extensions/a.ts", on);
         let look = Look {
             at: now - 600,
             core: "abc".into(),
@@ -362,7 +364,7 @@ mod tests {
         };
         let s = Snapshot {
             now,
-            landings: vec![harness("abc", Some(look)), harness("def", None)],
+            landings: vec![harness("abc", Some(look.clone())), harness("def", None)],
             ..Snapshot::default()
         };
         let text = card(&s, |t| format!("t{t}"));
@@ -376,6 +378,27 @@ mod tests {
             !text.contains("not on yet") && !text.contains("slowest"),
             "a merge to the harness alone was timed to a switch, or said to wait on one:\n{text}"
         );
+        // Beside merges a switch does bring, one on and one waiting, the
+        // two lines name those alone.
+        let file = "modules/pi/home.nix";
+        let s = Snapshot {
+            now,
+            landings: vec![
+                harness("abc", Some(look.clone())),
+                harness("def", None),
+                landed("aaa", Some(7), 1200, file, Some(look)),
+                landed("bbb", Some(8), 300, file, None),
+            ],
+            ..Snapshot::default()
+        };
+        let text = card(&s, |t| format!("t{t}"));
+        for want in [
+            "Core: 4 merged (0 tests or docs only, 2 the harness's install alone brings).",
+            "  slowest: #7 10\n",
+            "  not on yet: #8 5 min\n",
+        ] {
+            assert!(text.contains(want), "missing {want:?} in\n{text}");
+        }
     }
 
     #[test]
