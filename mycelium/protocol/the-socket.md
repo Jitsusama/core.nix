@@ -4463,7 +4463,15 @@ fences habit as the booking does; a writer puts a new file beside it
 and renames it into place, so a placement never reads one half
 written. A file that isn't there names none, and so does one that
 can't be read or isn't a plain file, said in the node's journal once
-each time that changes; only its first 64 KiB is read. A start relayed
+each time that changes; only its first 64 KiB is read. That file is
+to be `agent-machines`, and the name moves readers first: a node
+reads the file by both names, a machine either names being one,
+each read and said of as above; it names a machine in `agent-rooms`,
+which every build before it and whatever else keeps the rooms reads;
+and it takes a machine out of each that is there, `agent-machines`
+under `agent-machines.lock`, making neither file for a name to be
+taken out of. It names a machine in `agent-machines` only once
+nothing runs that reads `agent-rooms` alone. A start relayed
 from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
