@@ -31,7 +31,8 @@ is built: one that is no object, has no path, name or kind, says a kind the home
 has no word for, of its own or of a page, has pages that are no object or a
 page that is a file of the home's own, or holds what no strict reader of
 rows.json takes. Each is said on standard error, on a line of its own naming the
-row, by its path or by its place in the file where it has none, and why. A page
+row, by its path or by its place in the file where it has none, and why, as
+faults.py, beside this, words what is wrong in a row as written. A page
 that can't take its strip is said there too, and keeps the one it had. The home's
 own line, on standard output, counts the rows left out and names none. A record
 that isn't JSON, or holds no list of sites, stops the build, which leaves the
@@ -53,34 +54,12 @@ import html
 import json
 import re
 import sys
-import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-# Each kind a row may say, of its site or of a page, and the word the home says it in.
-KINDS = {
-    "mock": "Mock",
-    "record": "Record",
-    "explainer": "Explainer",
-    "test": "Test",
-    "app": "App",
-    "proposal": "Proposal",
-}
-# How deep a row may nest. One written by hand goes four deep, into a home's
-# pattern; the strictest reader of rows.json stops at 128, and past some tens
-# of thousands Python can't say or write a row at all, so one past this is left
-# out before anything walks it.
-DEEPEST = 100
-# How much of a value a line quotes before it is cut, in characters as
-# sites.json writes them, an escape being one.
-QUOTED = 60
-# One such character: an escape, whole, or any other character alone.
-WRITTEN = re.compile(r"\\u[0-9a-f]{4}|\\.|.", re.DOTALL)
-# The categories of character a line quotes as their escapes: the controls,
-# the format characters, a bidi override among them, the line and paragraph
-# separators, and the surrogates, of which a row holds only lone ones.
-UNSEEN = frozenset({"Cc", "Cf", "Zl", "Zp", "Cs"})
+from faults import DEEPEST, KINDS, PLAIN, deep, ours, quoted, unlisted, unwritable
+
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
 # Where the shell's sites go, from this marker to the end of its main.
 BEDS = "  <!-- the sites: home.py writes these -->"
@@ -108,12 +87,6 @@ COLOUR = re.compile(r"(?!.*(?:var\(|/\*))[#\w(). ,%/-]+")
 SCRIPT_SRC = re.compile(r"<script\b[^>]*?\bsrc\s*=\s*([\"']?)([^\"'\s>]+)\1", re.IGNORECASE)
 # Where the kit's own scripts are served from, the only ones a document loads.
 KIT = "/local-sites/kit/"
-# A step of a site's path the home links to: nothing a browser reads as a
-# scheme, host, space or escape, and no dot first: the step system's homes keep,
-# which home.nix's astray spells again for the rows Nix declares.
-STEP = re.compile(r"[A-Za-z0-9_~-][A-Za-z0-9._~-]*")
-# That rule in words, for whoever wrote a path it refuses.
-PLAIN = "steps of letters, digits and -._~, none starting with a dot"
 LIGHT = "@media (prefers-color-scheme: light)"
 USAGE = "usage: home.py <sources> <root> <theme> [<declared>]"
 
@@ -424,85 +397,6 @@ def restrip(path: Path, block: str) -> str | None:
     return None
 
 
-def ours(path: object) -> bool:
-    """Whether a row's path names a page among the sites' own, as a link from the home.
-
-    Only plain steps pass, after the ./ some sessions open with, so no
-    scheme, host, backslash, step up or escape can ride in, nor whitespace a
-    browser drops before reading the rest, nor a path that isn't a string.
-    The system's homes take one ./ as well. A reader of rows.json sees it as written.
-    """
-    if not isinstance(path, str):
-        return False
-    steps = path.removeprefix("./").removesuffix("/")
-    return bool(steps) and all(STEP.fullmatch(step) for step in steps.split("/"))
-
-
-def deep(value: object) -> bool:
-    """Whether a value nests past DEEPEST levels.
-
-    It is walked a level at a time, never by a function calling itself, since
-    the depth it looks for is the one that would exhaust that.
-    """
-    level = [value]
-    for _ in range(DEEPEST):
-        level = [
-            inner
-            for outer in level
-            if isinstance(outer, (dict, list))
-            for inner in (outer.values() if isinstance(outer, dict) else outer)
-        ]
-        if not level:
-            return False
-    return True
-
-
-def quoted(value: object) -> str:
-    """Write a value as sites.json would, for a line to quote.
-
-    A character that would move, break or turn the line it is printed on, each
-    of Unicode's categories Cc, Cf, Zl and Zp, is written as its escape, as a
-    lone surrogate is, so the line reads as one line anywhere. A long value is
-    cut between characters as written, never inside an escape.
-    """
-    units = WRITTEN.findall(json.dumps(value, ensure_ascii=False))
-    said = "".join(
-        json.dumps(unit)[1:-1] if unicodedata.category(unit[0]) in UNSEEN else unit
-        for unit in units[:QUOTED]
-    )
-    return said + ("..." if len(units) > QUOTED else "")
-
-
-def wordless(kind: object) -> str | None:
-    """Say a kind the home has no word for, or None for one it has."""
-    if isinstance(kind, str) and kind in KINDS:
-        return None
-    return f"the kind {quoted(kind)}, which is none of {', '.join(sorted(KINDS))}"
-
-
-def unpaged(pages: object) -> str | None:
-    """Say what in a row's pages no strip could be written by, or None."""
-    if not isinstance(pages, dict):
-        return f"has the pages {quoted(pages)}, not an object giving each page its kind"
-    for page, kind in pages.items():
-        if "\0" in page:
-            return f"has the page {quoted(page)}, a name no file can have"
-        if fault := wordless(kind):
-            return f"has the page {quoted(page)} of {fault}"
-    return None
-
-
-def unlisted(row: dict[str, Any]) -> str | None:
-    """Say what a row lacks, or says wrongly, that the home's lists are built from, or None."""
-    if row.get("name") in (None, ""):
-        return "has no name"
-    if row.get("kind") is None:
-        return "has no kind"
-    if fault := wordless(row["kind"]):
-        return f"has {fault}"
-    return unpaged(row["pages"]) if "pages" in row else None
-
-
 def own_page(row: dict[str, Any], root: Path) -> str | None:
     """Say a page of a row's that is a file of the home's own, or None.
 
@@ -515,21 +409,6 @@ def own_page(row: dict[str, Any], root: Path) -> str | None:
         opens = page or ("index.html" if path.endswith("/") else "")
         if name := own.get((root / (path + opens)).resolve()):
             return f"has the home's own {name} for its page" + (f" {quoted(page)}" if page else "")
-    return None
-
-
-def unwritable(row: dict[str, Any]) -> str | None:
-    """Say what a row holds that no strict reader of rows.json takes, nor any page draws.
-
-    Python reads NaN, an infinity and a number too large to be anything else,
-    and writes them back as no JSON; a lone surrogate it writes as no text.
-    """
-    try:
-        json.dumps(row, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    except UnicodeEncodeError:
-        return "holds a lone surrogate, which isn't text"
-    except ValueError:
-        return "holds NaN or an infinity, which isn't JSON"
     return None
 
 

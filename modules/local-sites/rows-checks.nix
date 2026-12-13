@@ -18,7 +18,7 @@
 }:
 {
   # What a switch refuses of a declared row before the home's builder would,
-  # as the machine switches (home.py's ours and unlisted): a row with no name
+  # as the machine switches (faults.py's ours and unlisted): a row with no name
   # and one whose path leads off the sites, each said with its rows, and
   # neither said of the rows core declares. One machine is evaluated for both.
   local-sites-refuses-a-row-the-home-would =

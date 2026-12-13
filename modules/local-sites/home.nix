@@ -252,12 +252,12 @@ let
       builtins.toJSON name;
   renamedActs = lib.filter (id: nameIn machineWords id != nameIn coreWords id) lookActs;
   # Rows whose path isn't plain steps, which the home's builder refuses
-  # (home/home.py's ours), named here so the switch never gets that far.
+  # (home/faults.py's ours), named here so the switch never gets that far.
   step = "[A-Za-z0-9_~-][A-Za-z0-9._~-]*";
   astray = lib.filter (path: builtins.match "${step}(/${step})*" path == null) (
     lib.attrNames cfg.rows
   );
-  # Rows with no name, which the builder refuses as well (home/home.py's
+  # Rows with no name, which the builder refuses as well (home/faults.py's
   # unlisted), named here for the same reason.
   nameless = lib.attrNames (lib.filterAttrs (_: row: row.name == "") cfg.rows);
   # Kinds two declared sites are home to, patterns the homes' readers would
@@ -270,10 +270,13 @@ let
   # machine serves, for a reader such as the hourly card to count with
   # --json (map-check.nix).
   mapCheck = import ./map-check.nix { inherit lib pkgs; };
+  # The home's folder whole, since its builder reads the page and styles
+  # there, and imports what is beside it.
+  homeSource = "${import ./home-source.nix}";
   build = lib.escapeShellArgs [
     (lib.getExe pkgs.python3)
-    "${./home/home.py}"
-    "${import ./home-source.nix}"
+    "${homeSource}/home.py"
+    homeSource
     "${config.xdg.dataHome}/jitsusama/sites"
     "${webKit}/theme.css"
     "${declared}"
