@@ -8590,9 +8590,7 @@ fn sprout(
         return sprout_below(worker, asked);
     }
     if asked.once.is_some() {
-        let why = "--once names a sprout a worker's session asks, which the node's own socket \
-                   takes no name for";
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+        return Err(sprouting::once_names_none());
     }
     let cwd = std::env::current_dir()?;
     let folder = match asked
