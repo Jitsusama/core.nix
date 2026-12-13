@@ -175,6 +175,8 @@ export interface FolderMirror<T> {
 	put(path: string, value: T | undefined): void;
 	/** A file this process removed. */
 	drop(path: string): void;
+	/** Put its poll, watch and feed down now; the next ask takes them up. */
+	rest(): void;
 }
 
 /**
@@ -279,6 +281,7 @@ export function folderRead<T>(
 		},
 		// The disk is read at each ask, so a write is seen there.
 		put: nothing,
+		rest: nothing,
 		drop: (path) => {
 			kept.delete(path);
 		},
@@ -753,6 +756,7 @@ function mirrorOf<T>(
 			return kept.get(path)?.value;
 		},
 		refresh,
+		rest: nothing,
 		put(path, value) {
 			writes += 1;
 			written.set(path, { at: writes, value, gone: false });

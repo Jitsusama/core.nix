@@ -415,6 +415,37 @@ describe("a mirror its kind's feed follows", () => {
 		expect(wordsOf(folder.files()), "the new feed's").toEqual(["fed again"]);
 	});
 
+	it("puts its feed, its watch and its poll down at once when told to rest, and takes them up when asked again", async () => {
+		const folder = fedMirror();
+		folder.files();
+		const fed = await feedAsked();
+		fed.events.ready();
+		folder.rest();
+		expect(fed.closed, "its feed closed at once").toBe(true);
+		folder.files();
+		expect((await feedAsked(2)).closed, "asked for a feed again").toBe(false);
+		folder.rest();
+		// One nothing feeds watches and polls its folder itself.
+		follows = false;
+		const read = fedMirror();
+		put("a.txt", "here");
+		await vi.waitFor(() => expect(wordsOf(read.files())).toEqual(["here"]), {
+			timeout: 2000,
+		});
+		read.rest();
+		// Many polls: a read begun before the rest has landed by then.
+		await new Promise((done) => setTimeout(done, 100));
+		const before = listings() + offReads;
+		put("b.txt", "unheard");
+		// Many polls, and long enough for a watch to name the file.
+		await new Promise((done) => setTimeout(done, 200));
+		expect(listings() + offReads, "nothing read at rest").toBe(before);
+		await vi.waitFor(
+			() => expect(wordsOf(read.files()).sort()).toEqual(["here", "unheard"]),
+			{ timeout: 2000 },
+		);
+	});
+
 	it("lands no listing begun after the feed came ready, though it was asked for before", async () => {
 		const folder = fedMirror();
 		folder.files();
