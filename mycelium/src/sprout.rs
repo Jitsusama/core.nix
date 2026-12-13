@@ -1374,8 +1374,9 @@ pub fn less_its_model(words: &[String]) -> Option<&[String]> {
 }
 
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
-/// word for word: the guard, then pi told first words that read as a
-/// prompt, and its seed where there is one; and after pi, at most the
+/// word for word behind either guard one is known behind
+/// ([`guards::known`]): the guard, then pi told first words that read
+/// as a prompt, and its seed where there is one; and after pi, at most the
 /// model a sprout names ([`Model`]), which chooses nothing pi loads,
 /// reads or opens.
 #[must_use]
@@ -1394,7 +1395,7 @@ pub fn is_a_sprouts(asked: &[String]) -> bool {
         Some(Some(seed)) => Some(seed),
         None => None,
     };
-    reads_as_a_prompt(words) && asked == command(words, seed)
+    reads_as_a_prompt(words) && guards::known(asked, &command(words, seed), LINGER)
 }
 
 /// What the sprout `asked` starts, asked from `cwd` by someone whose home
