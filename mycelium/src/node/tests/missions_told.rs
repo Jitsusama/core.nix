@@ -14,6 +14,8 @@
 use super::told_lost::started;
 use super::*;
 
+mod back;
+
 /// The words both lines of a mission that is not kept hold, and no
 /// other line of the log.
 const UNKEPT: &str = "a mission that is not kept";
