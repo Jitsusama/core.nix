@@ -22,6 +22,7 @@ mod nix_store;
 mod obtaining;
 mod pinning;
 mod probing;
+mod rooting;
 mod turning_away;
 
 use std::fs;
@@ -228,6 +229,9 @@ case "$1" in
   store) echo "$STAND_IN/copy"; exit 0 ;;
   build)
     shift
+    case " $* " in *" --out-link "*)
+      echo "$(grep -c . "$STAND_IN/built" 2>/dev/null) $*" >> "$STAND_IN/held"
+      if [ -e "$STAND_IN/unheld" ]; then cat "$STAND_IN/unheld" >&2; exit 1; fi; exit 0 ;; esac
     if [ -e "$STAND_IN/turned-away" ]; then
       while read -r check; do
         case " $* " in *".$check "*) echo "$check began nowhere" >&2; exit 75 ;; esac
