@@ -45,3 +45,41 @@ fn a_machine_declares_what_takes_a_tree_down_beside_its_cut() {
         "and the maker of a sprout's own folder"
     );
 }
+
+// A build from before the word reads none, and a later one may be
+// told one it can't run: either way the machine cuts its trees and
+// makes its sprouts' folders still, and names no program that takes
+// a tree down.
+#[test]
+fn what_takes_a_tree_down_misshapen_or_unsaid_leaves_the_rest_standing() {
+    for fell in [
+        "",
+        r#", "fell": 7"#,
+        r#", "fell": null"#,
+        r#", "fell": """#,
+        r#", "fell": "fell""#,
+        r#", "fell": "bin/fell""#,
+        r#", "fell": ["/nix/store/fell/bin/fell"]"#,
+        r#", "fell": {"program": "/nix/store/fell/bin/fell"}"#,
+    ] {
+        let said = said_with(&format!(
+            r#"{{"cut": "/nix/store/cut/bin/cut", "own": "/nix/store/own/bin/own"{fell}}}"#
+        ));
+        assert_eq!(
+            said["trees"]["cut"], "/nix/store/cut/bin/cut",
+            "the way to cut a tree stands beside{fell}"
+        );
+        assert_eq!(
+            said["trees"]["own"], "/nix/store/own/bin/own",
+            "and the maker of a sprout's own folder"
+        );
+        assert!(
+            said["trees"].get("fell").is_none(),
+            "and no program is named by{fell}"
+        );
+        assert_eq!(
+            said["reach"][0], "internet",
+            "nor is the rest spoiled by{fell}"
+        );
+    }
+}
