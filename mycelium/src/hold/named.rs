@@ -2,7 +2,8 @@
 //! name them beside its hold's record: the one its program names as it
 //! parks, the one anyone else names for it, and the one its node
 //! resumes it by. Its holder reads each as it starts the program again,
-//! and takes each away once its record keeps the one it chose.
+//! and takes each away once its record keeps the one it chose; until
+//! then each says what the hold starts with next ([`starts_with`]).
 
 use std::fs;
 use std::io;
@@ -91,6 +92,26 @@ pub fn name_resume(dir: &Path, id: &str, command: &[String]) -> io::Result<()> {
         &resume(dir, id),
         command,
     )
+}
+
+/// The command the hold `id` in `dir` starts with next, as its
+/// holder chooses it once its program has gone: the one named for
+/// it from outside ([`next`]), else the one its program named
+/// ([`again`]), else the one its node resumes it by ([`resume`]),
+/// else the command its record keeps; none where it has no record
+/// to read. Each naming is read as its holder reads it
+/// ([`standing`]) and left there, its holder's to take away, which
+/// it does only once its record keeps the one it chose. So the
+/// namings are read here before the record is: whoever asks which
+/// session a hold starts again finds it in the one or, that gone,
+/// in the other, where the kept command alone is what it last
+/// started as.
+#[must_use]
+pub fn starts_with(dir: &Path, id: &str) -> Option<Vec<String>> {
+    [next(dir, id), again(dir, id), resume(dir, id)]
+        .iter()
+        .find_map(|named| standing(named))
+        .or_else(|| super::recorded(&dir.join(format!("{id}.json"))).map(|one| one.command))
 }
 
 /// The command the file `named` names, a JSON list of its program
