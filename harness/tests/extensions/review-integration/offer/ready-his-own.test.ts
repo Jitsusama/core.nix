@@ -181,6 +181,13 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 			"isn't marked ready",
 			undefined,
 		],
+		[
+			"says a why its host wouldn't keep, and unmarks nothing",
+			{ "--method POST": { code: 1, stderr: "the host is away" } },
+			{ comment: WHY },
+			"its why wasn't kept on the change: ",
+			KEPT,
+		],
 	])("%s", async (_what, remarks, params, said, kept) => {
 		const { offer, commands } = unread("Joel/widgets", {
 			...HEAVY,
@@ -194,7 +201,7 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 		expect(
 			ran.some((line) => line.includes("markPullRequestReadyForReview")),
 			"whether it was marked ready at its host",
-		).toBe(said === "is now ready for review");
+		).toBe(said !== "isn't marked ready");
 		expect(
 			ran.find((line) => line.includes("--method POST")),
 			"what was said on the change",

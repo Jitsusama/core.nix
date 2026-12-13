@@ -147,6 +147,8 @@ export interface ReadySize {
  * for a head, and anybody reading the change reads it. A change whose
  * host keeps no remarks (`kept` left out) is asked nothing, since a
  * why said nowhere helps nobody, as is one whose diff went unread.
+ * A head or remarks its host can't read fail the call as its host
+ * said it, rather than ask for a why that may stand already.
  */
 export async function readySize(
 	read: () => Promise<DiffModel | string>,
@@ -157,12 +159,11 @@ export async function readySize(
 	const said = sizeSaid(size);
 	const line = `size: ${said}`;
 	if (kept === undefined || !outweighs(size)) return { line };
-	const head = await kept.head().catch(() => undefined);
+	const head = await kept.head();
 	const opens = `Size at ${head?.slice(0, 7) ?? "its head"}: `;
-	const why = kept.why?.trim().split("\n")[0];
+	const why = kept.why?.trim();
 	if (why) return { line, keeps: `${opens}${said}. Why: ${why}` };
-	// Remarks that can't be read hold no why, so it is asked.
-	const remarks = await kept.remarks().catch(() => []);
+	const remarks = await kept.remarks();
 	if (remarks.some((remark) => remark.startsWith(opens))) return { line };
 	return {
 		line,
