@@ -19,18 +19,22 @@
   vocabulary is the one it is for, and a test its bound ends said to have been; why a mark's
   day can't
   be said is written in the journal once the mark has settled, for each such mark anew, once
-  where one goes and is back inside one event, never
+  where one goes and is back inside one event, each line read after the step that left it,
+  never
   for a time that arrives a moment after its mark, and not once the day can be said again or
   no mark stands; and its row offers the
   press that says he is back only once the machine's door for one is found there, says a press
   being asked and offers no second, says the door's own line where it refused, that the fault
   is the launcher's where the door was asked wrongly, the press couldn't be started, or it
-  ended as an older door's refusal does with no line of the door's last on stderr, and
+  ended as an older door's refusal does with no line of the door's last on stderr, or a
+  signal ended it, and
   that he is said back where the door took it, offers no press again on a machine that keeps
-  no mark, forgets the press as the mark comes off or is said again with another time, keeps
+  no mark, nor once a press found the door gone until a look finds it again, forgets the
+  press as the mark comes off or is said again with another time, keeps
   none whose door ends after its mark came off or was said again, and writes each press's
   end in the journal, in the order they were made, a fault as one with all its program left
-  on stderr; the press is his own Return alone, so one
+  on stderr, or that it left nothing and that a signal ended it; the press is his own Return
+  alone, so one
   a walk from outside makes asks nothing of the door and tells the walk why, and one given
   no launcher is written in the journal
 ''

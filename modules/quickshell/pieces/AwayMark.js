@@ -56,9 +56,16 @@ const KINDS = { 0: "back", 20: "refused", 21: "never", 69: "refused" };
 // parse error, a throw, a file that isn't there), so a crash read as the
 // door's refusal, its last line said in the drawer as why (a council,
 // 2026-12-12). They are the door's only under its name: each of its
-// refusals ends stderr with one line that opens so (XL4N3E, 2026-12-13).
+// refusals writes stderr one line that opens so and nothing after, and
+// the door catches no error it didn't expect, so a throw is node's own,
+// its version line last (XL4N3E read the door at both and ran it,
+// 2026-12-13). They go once no machine keeps a door from before the
+// harness's 81b3f8f9, the first that ends 20 and 21.
 const OLDER = { 1: "refused", 3: "never" };
 const DOORS = /^pi-here: /;
+
+// What say-back ends with where it found no door to ask.
+const NO_DOOR = 69;
 
 // The word the row's note says for what a press became: a press that
 // took nothing off says so whatever stopped it, and the drawer says why.
@@ -67,9 +74,15 @@ const NOTED = { back: "told", refused: "refused", never: "refused", fault: "refu
 // The most of a door's line that is kept. The door's longest, a refusal
 // naming a path, runs to some 330 characters. And the most of what a
 // fault left, which is every line: a stack of node's runs to some twenty
-// lines of eighty.
+// lines of eighty. The door reads no credential and is handed none, so
+// what a throw of its leaves is a path, a line of its source and a
+// stack (XL4N3E, 2026-12-13).
 const LINE_AT_MOST = 480;
 const FAULT_AT_MOST = 2000;
+
+// What the journal says of a fault beside what its program left.
+const SILENT = "it left nothing on stderr or stdout";
+const SIGNALLED = "a signal ended it";
 
 // The name a program opens its line with: the door's, and say-back's.
 const NAMED = /^(pi-here|say-back): /;
@@ -119,11 +132,20 @@ function lines(stream) {
     return String(stream ?? "").split("\n").map(one => one.trim()).filter(one => one !== "");
 }
 
+// Whether a character (`code`) is none a line says as written: a
+// control of either set, a separator that breaks a line where no newline
+// is, a mark that turns the way text reads, which can make a line seem
+// to say what it doesn't, or one of no width (a council and HBZALA,
+// 2026-12-13).
+function unplain(code) {
+    return code < 32 || (code >= 127 && code <= 159) || (code >= 0x200b && code <= 0x200f)
+        || (code >= 0x2028 && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069)
+        || code === 0xfeff;
+}
+
 // A line in plain characters, each other said as a space.
 function plain(text) {
-    return Array.from(text,
-        each => each.charCodeAt(0) < 32 || each.charCodeAt(0) === 127 ? " " : each).join("")
-        .trim();
+    return Array.from(text, each => unplain(each.charCodeAt(0)) ? " " : each).join("").trim();
 }
 
 // The kind of what a press became, by its exit (`code`) and the last
@@ -140,11 +162,35 @@ function kindOf(code, last) {
 
 // What a fault left, for the journal alone: every line of the stream
 // (`left`), as the program wrote each, its name kept, and cut with the
-// whole length said. The last line of a crash of node's is its version.
-function faulted(left) {
-    const whole = left.map(plain).join(" | ");
-    return whole.length <= FAULT_AT_MOST ? whole
-        : `${whole.slice(0, FAULT_AT_MOST)} (cut, of ${whole.length} characters)`;
+// whole length said; that it left nothing, where it did, since a line
+// that ended at its colon told nobody so; and first that a signal ended
+// it (`signalled`), which tells no exit of the program's. The last line
+// of a crash of node's is its version. Only what is kept is made plain:
+// a program that wrote without end before it failed had every character
+// walked for the two thousand kept (a council, 2026-12-13).
+function faulted(left, signalled) {
+    const length = left.reduce((sum, one) => sum + one.length, 3 * Math.max(0, left.length - 1));
+    const kept = [];
+    let room = FAULT_AT_MOST;
+    for (const one of left) {
+        if (room <= 0) {
+            break;
+        }
+        kept.push(plain(one.slice(0, room)));
+        room -= one.length + 3;
+    }
+    let said = kept.join(" | ");
+    if (left.length === 0) {
+        said = SILENT;
+    } else if (length > FAULT_AT_MOST) {
+        said = `${said.slice(0, FAULT_AT_MOST)} (cut, of ${length} characters)`;
+    }
+    return signalled ? `${SIGNALLED}; ${said}` : said;
+}
+
+// Whether a press found no door to ask, by its exit (`code`).
+function doorless(code) {
+    return code === NO_DOOR;
 }
 
 // What a press on the row became: its kind, read from the door's exit
@@ -154,18 +200,22 @@ function faulted(left) {
 // where that one bore none, without the program's name, held to one line
 // of plain characters and cut, since it is said in the drawer and
 // written in the journal. For a fault it is all stderr bore, or all
-// stdout did where stderr bore nothing, which only the journal says.
-function pressed(code, out, err) {
+// stdout did where stderr bore nothing, which only the journal says. A
+// program a signal ended (`signalled`) is a fault whatever else is told
+// of it: it exited with nothing of its own.
+function pressed(code, out, err, signalled) {
     const said = lines(out);
     const failed = lines(err);
-    const kind = kindOf(code, failed.length > 0 ? failed[failed.length - 1] : "");
+    const ended = signalled === true;
+    const closing = failed.length > 0 ? failed[failed.length - 1] : "";
+    const kind = ended ? "fault" : kindOf(code, closing);
     if (kind === "fault") {
-        return { kind, line: faulted(failed.length > 0 ? failed : said) };
+        return { kind, line: faulted(failed.length > 0 ? failed : said, ended) };
     }
     const first = kind === "back" ? said : failed;
     const from = first.length > 0 ? first : said.concat(failed);
     const last = from.length > 0 ? from[from.length - 1] : "";
-    return { kind, line: plain(last.replace(NAMED, "")).slice(0, LINE_AT_MOST) };
+    return { kind, line: plain(last.replace(NAMED, "").slice(0, LINE_AT_MOST)) };
 }
 
 // The row's note through a press (`press`, whether one is being asked
