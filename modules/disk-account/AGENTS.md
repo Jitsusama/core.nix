@@ -38,8 +38,8 @@ nothing and clears nothing.
 - **By whose code:** the guard's own
   (`disk_guard::cli::account_answer_beside`,
   [`../disk-guard/src/cli/accounting.rs`][accounting]), which says a
-  disk by the function the command answers with, so the two never say
-  one differently.
+  disk by the function the command's answer is made by, so the two
+  never say one differently.
 - **No path and no folder's name:** the command is run by an account that
   could list its folders itself; a record is read by whoever may open
   the socket and by any page a feed hands it to, and a folder beneath a

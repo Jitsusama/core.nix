@@ -360,12 +360,12 @@ fn json(env: &Env, account: &Account, beside: &Beside) -> Value {
 }
 
 /// The account of the disk `path` is on as `disk-guard.account/2`, what
-/// `account --json` answers. Whoever holds it ready for several disks,
-/// as the disk-account daemon does (../../../disk-account), answers by
-/// `answer_beside`, and the command by the same `json`, so none of the
-/// three says a disk differently: this one is what a case holds the
-/// others to. That daemon's records tell no path and no folder's name,
-/// by a table of the fields named here: one added is named in
+/// `account --json` answers, by this. Whoever holds it ready for
+/// several disks, as the disk-account daemon does
+/// (../../../disk-account), answers by `answer_beside`, which says a
+/// disk by the same `json`, so the two never say one differently. That
+/// daemon's records tell no path and no folder's name, by a table of
+/// the fields named here: one added is named in
 /// `tests/guard/account_fields.txt` too, or no record tells it.
 ///
 /// # Errors
@@ -457,25 +457,25 @@ pub(super) fn account(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let account = disk(env, path).map_err(|error| {
+    let unread = |error: std::io::Error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         } else {
             failed(error)
         }
-    })?;
-    let beside = Beside::of(env);
+    };
     if context.format().is_json() {
-        let answer = json(env, &account, &beside);
+        let answer = answer(env, path).map_err(unread)?;
         return context.answer_to(out, &answer).map_err(failed);
     }
+    let account = disk(env, path).map_err(unread)?;
     let Beside {
         peaks,
         written,
         store,
         ends,
         ..
-    } = beside;
+    } = Beside::of(env);
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
     let opening = format!(
         "{} is on a {} disk: {} used as the guard counts it ({}), {} free for files.",
