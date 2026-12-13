@@ -11,10 +11,15 @@
 //! standard error alone, a line of the engine a shell runs as its
 //! child reached the journal as that shell's own warning, whatever its
 //! level, with the mark in the middle of its words. Standard error
-//! is where a line goes that the journal couldn't be told.
+//! is where a line goes that the journal couldn't be told, and only
+//! where it takes one at once (`aside`).
 
+use std::io::Write;
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixDatagram;
 use std::path::Path;
+
+use crate::aside::{self, Aside};
 
 /// The most bytes of what a line says that are kept. An ask's file
 /// may hold 64 KiB and no field of it is bounded, while the journal
@@ -211,7 +216,40 @@ pub fn held(said: &str) -> String {
 /// warning, 5 a notice and 6 a note.
 #[must_use]
 pub fn line(level: u8, said: &str) -> String {
-    format!("<{level}>secret-asks: {}", held(said))
+    line_of("secret-asks", level, said)
+}
+
+/// Such a line in the name of `program`, for a line another daemon
+/// sends by this door.
+#[must_use]
+pub fn line_of(program: &str, level: u8, said: &str) -> String {
+    format!("<{level}>{program}: {}", held(said))
+}
+
+/// The most bytes kept of the message of a line the journal didn't
+/// take, where standard error is told of it.
+const MOST_LOST: usize = 1024;
+
+/// What standard error is told of a line of `program`'s that the
+/// journal didn't take for `why`: a warning, since a line the
+/// journal lost is its keeper's to know of whatever the line's own
+/// level. The journal's reason is said first and the line's message
+/// after it in quotes, cut as a field is. Said the other way round,
+/// a long message left the reason unsaid, a message with a reason
+/// of its own read as why the journal refused, and a reading's
+/// word for how an ask ended read as the engine's own account of
+/// it (a council, 2026-12-13). `beside` is what else of the line is
+/// said, bare, and is the caller's to hold to what is plain.
+#[must_use]
+pub fn lost(program: &str, message: &str, beside: &str, why: &str) -> String {
+    line_of(
+        program,
+        4,
+        &format!(
+            "the journal didn't take a line: {why}; the line said {}{beside}",
+            quoted(message, MOST_LOST)
+        ),
+    )
 }
 
 /// The same line in journald's native form: one `FIELD=value` a line,
@@ -238,10 +276,18 @@ pub fn send(journal: &Path, fields: &str) -> std::io::Result<()> {
 }
 
 /// Says `said` to journald at `journal`, at `level`, and on standard
-/// error where the journal couldn't be told, so no line is lost.
+/// error where the journal couldn't be told and standard error takes
+/// it at once. It waits on neither: a line both refuse is counted,
+/// and the count said with the next that goes through.
 pub fn say(journal: &Path, level: u8, said: &str) {
+    aside::standard_error(|aside| say_by(journal, level, said, aside));
+}
+
+/// As `say` does, with `aside` where standard error would be, so
+/// what a refused line comes to can be read.
+pub fn say_by<W: Write + AsFd>(journal: &Path, level: u8, said: &str, aside: &mut Aside<W>) {
     if send(journal, &fields(level, said)).is_err() {
-        eprintln!("{}", line(level, said));
+        aside.say(&line(level, said));
     }
 }
 

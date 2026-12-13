@@ -1057,6 +1057,43 @@ pub fn journal_line(title: &str, app: &str, outcome: &str, why: &str) -> String 
     })
 }
 
+/// What standard error is told a type's line said, where the journal
+/// didn't take it: how it ended, where and why, with the entry's
+/// title by its length alone. The journal keeps a title in a field
+/// of its own; standard error is a pipe the shell reads and says
+/// again as a warning of its own, where what he keeps a password for
+/// has no place.
+fn aside_words(title: &str, app: &str, outcome: &str, why: &str) -> String {
+    let mut said = format!("{outcome} an entry with a title of {} bytes", title.len());
+    if !app.is_empty() {
+        said.push_str(" into ");
+        said.push_str(app);
+    }
+    if !why.is_empty() {
+        said.push_str(": ");
+        said.push_str(why);
+    }
+    said
+}
+
+/// Tells the journal at `journal` one line of a type, and standard
+/// error where the journal didn't take it, in this daemon's name,
+/// so a type the journal lost is seen rather than silent. It waits
+/// on neither: a type is told with the lock of the one type at a
+/// time held, and a line that waited held every later type off.
+pub fn tell(journal: &std::path::Path, title: &str, app: &str, outcome: &str, why: &str) {
+    let line = journal_line(title, app, outcome, why);
+    if let Err(lost) = secret_asks::told::send(journal, &line) {
+        let said = secret_asks::told::lost(
+            "passwords",
+            &aside_words(title, app, outcome, why),
+            "",
+            &lost.to_string(),
+        );
+        secret_asks::aside::standard_error(|aside| aside.say(&said));
+    }
+}
+
 #[cfg(test)]
 #[path = "typing_tests.rs"]
 mod tests;
