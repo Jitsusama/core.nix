@@ -3325,10 +3325,18 @@ Three seams shape a link:
   `SSH_ORIGINAL_COMMAND` and runs only `mycelium link --realm REALM`,
   `mycelium --realm REALM attach ID` (or `holds ID attach`, as it is
   spelt now), `mycelium --realm REALM attach --host HOST --session
-  ID` or `mycelium --realm REALM attach --on MACHINE ID`, each in
+  ID`, which may end `--by person` or `--by agent`, or
+  `mycelium --realm REALM attach --on MACHINE ID`, each in
   plain words; the last joins a session held on another machine
   through this one, for the machine that made this one alone ([A Held
-  Session](a-held-session.md#a-held-session)). A line written from a way another
+  Session](a-held-session.md#a-held-session)). The `--by` word says
+  whose the view asked on the other machine is, and is the word of
+  whatever holds that machine's key: said an agent's, the command
+  joins the host and tells this machine's node of no join, so that
+  view is counted by none; said the person's, or left out, it tells
+  the node as it did. The command reads it from 13 December 2026
+  and nothing of mycelium's says it yet, since a command from before
+  then refuses words that end so. A line written from a way another
   machine passed on, rather than by a hand, sets
   `MYCELIUM_FROM_A_WAY` in what it runs, to any word or to none, as
   `env MYCELIUM_FROM_A_WAY=1 mycelium --realm REALM ssh --from NAME`
