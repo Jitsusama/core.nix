@@ -162,14 +162,19 @@ export function registerGuardian<T>(
 	 */
 	const checkRefused = (
 		place: string,
-		why: string,
+		unread?: "unread",
 	): ToolCallEventResult | undefined => {
 		if (modeNow() === "off") {
 			if (trackedName) record(trackedName, { kind: "allowed" });
 			return;
 		}
 		const guard = trackedName ? `the ${trackedName} guard` : "a guard";
-		const reason = `A wait's check is kept and run later, again and again, with nobody there to ask, so it may only look. Its ${place} check is one ${guard} ${why}. Nothing was kept: say the wait again with a check that changes nothing, or with ${place}: { by: "person" }.`;
+		// One unread may change nothing, so its way on is its form.
+		const why = unread ? "can't read whole" : "would review";
+		const how = unread
+			? "that check in a plain form, without command substitution, a subshell, a brace group or control flow"
+			: "a check that changes nothing";
+		const reason = `A wait's check is kept and run later, again and again, with nobody there to ask, so it may only look. Its ${place} check is one ${guard} ${why}. Nothing was kept: say the wait again with ${how}, or with ${place}: { by: "person" }.`;
 		if (trackedName) record(trackedName, { kind: "blocked", reason });
 		return { block: true, reason };
 	};
@@ -220,7 +225,7 @@ export function registerGuardian<T>(
 			return;
 		}
 		if (unsupported && "check" in held) {
-			return checkRefused(held.check, "can't read whole");
+			return checkRefused(held.check, "unread");
 		}
 		if (unsupported) {
 			if (mode === "block") {
@@ -249,7 +254,7 @@ export function registerGuardian<T>(
 				record(trackedName, { kind: "skipped", why: "parse-null" });
 			return;
 		}
-		if ("check" in held) return checkRefused(held.check, "would review");
+		if ("check" in held) return checkRefused(held.check);
 
 		const result = await guardian.review(parsed, ctx, mode);
 		if (!result) {
