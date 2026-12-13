@@ -297,7 +297,7 @@ export const TO_DO_GONE =
  */
 export function answerToDo(
 	waiting: Waiting,
-	answer: Pick<Steer, "want" | "given" | "raised" | "at">,
+	answer: Pick<Steer, "want" | "given" | "raised">,
 	now = new Date(),
 ): boolean {
 	const quest = waiting.quest();
@@ -313,7 +313,8 @@ export function answerToDo(
 			(one) => one.id === id && one.owner?.session === owner.session,
 		);
 		if (!was || sayings(was) !== (answer.raised ?? 0)) return false;
-		const verdict: Verdict = { state, at: answer.at ?? now.toISOString() };
+		// Timed by this session's clock, not by one the answer names.
+		const verdict: Verdict = { state, at: now.toISOString() };
 		const found = new Map([[`${quest}:${id}`, verdict]]);
 		applyVerdicts(waiting.folder, quest, found, now);
 		return true;
@@ -339,7 +340,7 @@ function unheardFar(params: WaitParams): string | undefined {
 		return `Nothing was kept: nothing hears ${there} for an item raised on this machine, since no desktop's daemon runs here and the person's own machine judges only its own boot, switch and sign-in. For a fact of this machine give a check that succeeds once it is so, which this session runs itself; else signal: "boot" or "switch" with the person's machine named, or by: "person".`;
 	}
 	if (signals.length > 0 && !params.machine?.trim()) {
-		return `Nothing was kept: ${signals[0]} names no machine, and the person's own machine judges a signal only for an item that names it. Say which with machine, by the name its node gives it, or give a check, or by: "person".`;
+		return `Nothing was kept: an item that waits on ${signals[0]} names no machine, and the person's own machine judges a signal only for an item that names it. Say which with machine, by the name its node gives it, or give a check, or by: "person".`;
 	}
 	return undefined;
 }
