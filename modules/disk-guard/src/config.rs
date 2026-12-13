@@ -877,6 +877,25 @@ pub struct Counting {
     /// reader that makes it later locks a file no count holds.
     #[serde(default)]
     pub reads_lock: Option<PathBuf>,
+    /// Where the night's balance keeps its word while it left a disk
+    /// short of room in no chunk, on a machine that runs one
+    /// (../../disko/chunks-given-back.sh): the account of that disk
+    /// says the word, which `df` doesn't show. The guard does nothing
+    /// for it.
+    #[serde(default)]
+    pub chunks_short: Option<ChunksShort>,
+}
+
+/// The word of a night's balance that ended with a disk short of room
+/// in no chunk: where it is kept, and which disk it is of.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChunksShort {
+    /// The file the night keeps it in, there only while the disk is
+    /// short.
+    pub file: PathBuf,
+    /// Anything on the disk the night balances.
+    pub of: PathBuf,
 }
 
 /// What a disk's account is held to. A share is of the disk's size.
@@ -919,6 +938,7 @@ impl Default for Counting {
             budgets: Budgets::default(),
             store: crate::store_holders::Declared::default(),
             reads_lock: None,
+            chunks_short: None,
         }
     }
 }
@@ -1108,9 +1128,12 @@ impl Config {
             nix.profiles = Some(PathBuf::from("/nix/var/nix/profiles"));
         }
         let roots = &rendered.holders.roots;
-        // A writers' mark the guard can't find never holds it, and a
-        // lock a count can't find is one it reads without, so a
-        // mistyped one would pass unseen; it is refused here instead.
+        // A writers' mark the guard can't find never holds it, a lock
+        // a count can't find is one it reads without, and a night's
+        // word that isn't where it's named says a short disk has room,
+        // so a mistyped one would pass unseen; it is refused here
+        // instead.
+        let short = rendered.account.chunks_short.as_ref();
         for path in [&nix.bin, &nix.store]
             .into_iter()
             .chain(&nix.profiles)
@@ -1118,6 +1141,7 @@ impl Config {
             .chain(&rendered.writer_holds)
             .chain(&rendered.calls_heard)
             .chain(&rendered.account.reads_lock)
+            .chain(short.into_iter().flat_map(|short| [&short.file, &short.of]))
         {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));

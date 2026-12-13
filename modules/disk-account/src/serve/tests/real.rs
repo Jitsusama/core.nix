@@ -32,10 +32,16 @@ const FOLLOWS_USE: [&str; 7] = [
 /// A machine's config holding its disk's use to a kibibyte, and
 /// healthy only while it holds nothing: the account then says two
 /// budgets, each with the disk's use, so not every field that follows
-/// it is a size at the top.
+/// it is a size at the top. It names the word a night's balance keeps
+/// of the case's disk, in the folder `ROOT` stands for.
 const HELD: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget": "1KiB",
     "bands": {"pressure": "100%", "target": "100%"},
+    "account": {"chunks_short": {"file": "ROOT/short", "of": "ROOT"}},
     "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
+
+/// The word of a night that ended with a GiB in no chunk, under the
+/// five it holds a disk short below, as the night's balance keeps it.
+const SHORT: &str = "{\"ended\":1796774400,\"free\":1073741824,\"floor\":5368709120}\n";
 
 /// A folder's name in the count the case keeps. It holds no `/`, so
 /// no rule on places keeps it from a record: only the table does, by
@@ -204,7 +210,11 @@ fn keeps(served: &Served) {
     let (machines, accounts) = (&served.env.system_state, &served.env.state);
     let kept = [
         (accounts.join("swap.json"), PEAKS.to_owned()),
-        (served.env.system_config.clone(), HELD.to_owned()),
+        (
+            served.env.system_config.clone(),
+            HELD.replace("ROOT", disk.to_str().expect("the case's folder is text")),
+        ),
+        (disk.join("short"), SHORT.to_owned()),
         (
             machines.join(disk_guard::written::FILE),
             account_kept::written(),
@@ -277,6 +287,8 @@ fn tells_what_the_guard_says(answered: &Value, command: &Value) {
         ("/classes/0/items/0/own_bytes", json!(0)),
         ("/counted_at", json!(account_kept::DECEMBER_9)),
         ("/count_notes", json!(1)),
+        ("/chunks_short/floor_bytes", json!(5_u64 << 30)),
+        ("/chunks_short/unread", json!(false)),
     ] {
         assert_eq!(
             command.pointer(pointer),

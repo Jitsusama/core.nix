@@ -17,6 +17,7 @@ pub use accounting::{
 };
 mod acts;
 mod budgets;
+mod short;
 pub(crate) use acts::shell_path;
 #[cfg(target_os = "linux")]
 pub use acts::thaw_over;

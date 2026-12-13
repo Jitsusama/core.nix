@@ -41,6 +41,42 @@ fn a_kept_file_that_moved_is_read_at_the_next_look_and_told_to_a_watch() {
     );
 }
 
+// The night's word is a file the machine's config names, so a look
+// asks the config which: one named after the daemon began is watched
+// from that look on, as it comes, moves and is removed.
+#[test]
+fn a_nights_word_the_machines_config_names_brings_a_whole_read_when_it_moves() {
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
+    served.listed();
+    let short = served.root.path().join("short");
+    std::fs::write(&short, "{}").expect("a word is kept");
+    assert!(
+        !served.looked(160.0),
+        "a file no config names brought a whole read"
+    );
+    let config = format!(
+        r#"{{"version": 1, "scope": "system", "boot": "/boot",
+            "account": {{"chunks_short": {{"file": "{}", "of": "/"}}}},
+            "sources": {{"cores": {{"kind": "coredumps", "path": "/var/c"}}}}}}"#,
+        short.display()
+    );
+    std::fs::write(&served.env.system_config, config).expect("the config names the word");
+    assert!(
+        served.looked(220.0) && !served.looked(221.0),
+        "a config that came to name a night's word didn't bring one whole read"
+    );
+    std::fs::write(&short, "{ }").expect("the word is kept again");
+    assert!(
+        served.looked(280.0) && !served.looked(281.0),
+        "a night's word that moved didn't bring one whole read"
+    );
+    std::fs::remove_file(&short).expect("the night removes its word");
+    assert!(
+        served.looked(340.0) && !served.looked(341.0),
+        "a night's word removed didn't bring one whole read"
+    );
+}
+
 #[test]
 fn each_file_the_account_reads_brings_a_whole_read_when_it_moves() {
     let served = Served::saying(&[], &json!({"used_bytes": 1}));

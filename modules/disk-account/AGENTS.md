@@ -50,9 +50,10 @@ nothing and clears nothing.
   the store's `store`, the `name` of each of its `other_roots` and of
   each of its `owners`, and the `item` of a budget. `count_notes` is
   how many notes the count left, and `budgets_unread`,
-  `quests_unread_long` and the store's `quests_unread` and
-  `trees_unread` are true or false, where the command says sentences
-  that name a config, a folder, a quest's README or a tree's record.
+  `quests_unread_long`, the store's `quests_unread` and
+  `trees_unread` and the `unread` of `chunks_short` are true or
+  false, where the command says sentences that name a config, a
+  folder, a quest's README, a tree's record or a night's file.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name
@@ -165,6 +166,8 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   and identity of the nine files the answer reads (what the guards
   kept, the account's own guard's config, and the machine's declared
   classes, a link into a store where every file is dated the same),
+  and of the file a night's balance keeps its word in where the
+  machine's config names one, which a look reads that config to ask,
   and since when the guard's memory says
   a measure is owed. It reads whole again only where a file or that
   figure moved, what a disk or swap holds moved a tenth of a GiB from
@@ -276,8 +279,8 @@ every disk each time. A look reads the one figure from it.
   ([`tests/starts.rs`][starts]) starts the program itself, since no
   case inside the crate reaches `serve::run`, and holds that it says
   its ready line on its error stream.
-- The guard's own suite holds that each of the nine files moves a field
-  of the account
+- The guard's own suite holds that each of the nine files, and the
+  night's word a config names, moves a field of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
   the account reads to `cli::account_kept_files`, and to that case. A
   step there is held to what its file says and the disk's use can't

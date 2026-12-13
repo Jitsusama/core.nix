@@ -27,6 +27,9 @@ let
   # The file behind cargo's own filesystem, where the machine gives its
   # builds one (modules/cargo).
   cargoImage = config.jitsusama.cargo.builds.image or null;
+  # Where a night's balance keeps its word of a disk it left short of
+  # room in no chunk, on a machine that balances one (modules/disko).
+  chunksShort = config.jitsusama.disk.chunksShort or null;
   inHomes = folders: lib.concatMap (home: map (folder: "${home}/${folder}") folders) homes;
   # A class of what homes hold, on a machine that has a home to hold it.
   inHome = class: lib.mkIf (homes != [ ]) (lib.mkDefault class);
@@ -268,6 +271,14 @@ in
           for = "what's kept outside the store and the homes";
         };
       };
+      # A night's balance that ends with the disk short of room in no
+      # chunk keeps a word of it, which the account of that disk says:
+      # such a disk fails writes as full while `df` shows room, so
+      # nothing else a reader of the account sees tells it. The guard
+      # does nothing for it.
+      account.chunks_short = lib.mkIf (chunksShort != null) (
+        lib.mkDefault { inherit (chunksShort) file of; }
+      );
       # What the Nix store's roots are sorted into, by each root link's
       # own path, so the account says what keeps the store: on 10
       # December a workstation's store held 130 GB and nothing said
