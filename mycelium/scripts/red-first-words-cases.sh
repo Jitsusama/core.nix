@@ -308,17 +308,22 @@ expect 0 from-note-open to-note-open "Tests that stood, changed: 0." \
   "an attribute inside a comment a line of code left open is none of the test's"
 # An attribute whose hash, bracket and first word a blank, a comment or
 # a line's end parts is one to Rust and would be none here, so a head
-# that holds one is not judged: over a case that moves, and over a pin
-# in a file that stood. A comment past an attribute's first word parts
-# nothing.
+# that holds one is not judged, wherever on a line it opens: over a case
+# that moves, and over a pin in a file that stood. A comment past an
+# attribute's first word parts nothing.
 parted=0
 for apart in '#/* */[ignore]' $'#[ // why\n  ignore]' $'#\n[ignore]' '# [ignore]' \
-  $'//! a page\n#![\n  ignore]'; do
+  $'//! a page\n#![\n  ignore]' '#[ ignore]' '#[/* why */ignore]' \
+  $'fn helper() {} #\n[ignore]' 'fn helper() {} # [ignore]'; do
   moves "apart$((parted += 1))" "${one}" "${one}" '' "${apart}"$'\n#[test]'
   expect 2 "from-apart${parted}" "to-apart${parted}" \
     "tests/to.rs holds an attribute whose hash, bracket and first word stand apart" \
     "a head that lays an attribute apart is not judged: ${apart//$'\n'/\\n}"
 done
+moves hid "${one}" "${one}" '' '#[/* why */test]'
+expect 2 from-hid to-hid \
+  "tests/to.rs holds an attribute whose hash, bracket and first word stand apart" \
+  "a head whose test attribute a comment parts is not judged as one that lost its test"
 git checkout -q -b pin-apart from-noted-whole
 printf '%s\n' 'mod a {' "${unbroken[@]}" '    #/* */[ignore]' '    #[test]' '    fn twin() {' \
   "${one}" '    }' '}' > tests/from.rs
@@ -328,6 +333,28 @@ expect 2 from-noted-whole pin-apart \
   "a pin under an attribute laid apart is not judged"
 across word-kept "${one}" "${one}" "a comment past an attribute's first word parts nothing" \
   '' $'#[cfg_attr(all(), // why\n  ignore)]\n#[test]'
+# Rust reads five blanks outside ASCII as blanks and a rule here reads a
+# line from its margin past ASCII's alone, so a line that opens with one
+# hides its attribute from every rule, and rustfmt leaves it there where
+# it is either of the two that say which way words run; one inside an
+# attribute's opening parts it as a blank does. A head that holds either
+# is not judged, where awk counts bytes and where it counts characters;
+# one inside a string or a comment parts nothing.
+for blank in $'\302\205' $'\342\200\216' $'\342\200\217' $'\342\200\250' $'\342\200\251'; do
+  moves "blank$((parted += 1))" "${one}" "${one}" '' "${blank}"$'#[ignore]\n#[test]'
+  for way in C ${wide}; do
+    LC_ALL=${way} expect 2 "from-blank${parted}" "to-blank${parted}" \
+      "tests/to.rs holds a line that opens, outside any comment or string, with one of" \
+      "a head with a blank outside ASCII before an attribute is not judged, asked as ${way}"
+  done
+done
+moves blank-within "${one}" "${one}" '' $'#[/**/\342\200\216ignore]\n#[test]'
+expect 2 from-blank-within to-blank-within \
+  "tests/to.rs holds an attribute whose hash, bracket and first word stand apart" \
+  "a head with a blank outside ASCII inside an attribute's opening is not judged"
+along blank-held $'        let it = "a\342\200\250b"; // c\342\200\216d' \
+  $'    let it = "a\342\200\250b"; // c\342\200\216d' \
+  "a blank outside ASCII in a string or a comment parts nothing of the code"
 across unshut $'        let it = m!(r#"a \\\n            b");' \
   $'    let it = m!(r#"a \\\n      b");' \
   "a test whose raw opening nothing shuts is told as no other test"
