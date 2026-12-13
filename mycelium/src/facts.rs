@@ -2330,6 +2330,10 @@ mod tests {
     // one nobody attends.
     mod keeps_the_word;
 
+    // How the mark of the person, here or away, is read off its
+    // file.
+    mod reads_the_mark;
+
     /// When `file` was last written, in milliseconds since 1970, as
     /// the reading of a mark has it.
     fn written(file: &Path) -> i64 {
