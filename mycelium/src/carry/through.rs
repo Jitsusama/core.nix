@@ -1377,7 +1377,7 @@ impl Hands for Through {
 
     fn start(&mut self, start: Start) -> Result<Started, String> {
         match self.ask(&Request::Start(start))? {
-            Response::Started(started) => Ok(started),
+            Response::Started(started) => Ok(*started),
             other => Err(format!("the node answered {other:?} for a start")),
         }
     }
