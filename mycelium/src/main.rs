@@ -48,12 +48,15 @@ use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
-    Answer, Draft, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, RoomsAct, Run,
-    Sprout, StartsAct, title_refused,
+    Answer, Draft, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, Run, Sprout,
+    StartsAct, title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 
+#[path = "main/agent_machines.rs"]
+mod agent_machines;
+use agent_machines::AgentMachinesAsked;
 #[path = "main/asking.rs"]
 mod asking;
 use asking::Asked;
@@ -79,27 +82,6 @@ enum StartsAsked {
     Resume,
     /// Only say how they stand.
     List,
-}
-
-/// What `mycelium rooms` is asked to do.
-#[derive(Clone, Copy, clap::ValueEnum)]
-enum RoomsAsked {
-    /// Name a machine a room.
-    Add,
-    /// Take a machine out of the rooms.
-    Remove,
-    /// Only say which machines are rooms.
-    List,
-}
-
-impl From<RoomsAsked> for RoomsAct {
-    fn from(asked: RoomsAsked) -> Self {
-        match asked {
-            RoomsAsked::Add => Self::Add,
-            RoomsAsked::Remove => Self::Remove,
-            RoomsAsked::List => Self::List,
-        }
-    }
 }
 
 impl From<StartsAsked> for StartsAct {
@@ -888,11 +870,12 @@ enum Action {
     /// The node names only a machine its own book holds as made for an
     /// agent: never the person's own, nor one another node made.
     /// Placement trusts a line put in the rooms' list by hand too.
+    #[command(alias = "agent-machines")]
     #[command(after_help = "Example:\n  mycelium rooms add tern")]
     Rooms {
         /// What to do.
         #[arg(value_enum, default_value = "list")]
-        act: RoomsAsked,
+        act: AgentMachinesAsked,
         /// The machine, such as `tern`, for `add` and `remove`.
         machine: Option<String>,
         #[command(flatten)]
