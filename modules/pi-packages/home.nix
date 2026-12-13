@@ -46,7 +46,8 @@
 # where it is while the ref names nothing past it (src/follows.rs). It
 # is for a repository whose gate moves a ref to the newest landing it
 # judged whole, so a machine that updates between switches, as a Mac
-# does, never takes a landing nothing judged. It is for the days until
+# does, takes by itself only what that ref named. The ref says no more
+# than whoever may push to the repository does. It is for the days until
 # the harness is in this repository: after that what a machine follows
 # is this repository's main, and no ref is kept here for it.
 {
@@ -232,7 +233,9 @@ in
         here follows its branch's head.
 
         It is for a repository whose gate moves a ref to the newest
-        landing it judged whole, and for the days until the harness is
+        landing it judged whole; whoever may push to the repository may
+        move the ref too, so it says no more than they do. It is for
+        the days until the harness is
         in this repository: after that what a machine follows is this
         repository's main, and no ref is kept here for it. A package in
         `folders` may be named here too, and follows the ref of the

@@ -24,7 +24,18 @@ const KEPT: [&str; 12] = [
     "GIT_SSH_COMMAND",
 ];
 
-/// The environment a build runs in.
+/// The variable that has git read every commit as itself. A mirror
+/// takes every ref of its repository, the ones under `refs/replace`
+/// among them, by which whoever may push says «read this commit as
+/// that one»: read so, a branch's head would hold whatever files and
+/// parents its stand-in was given, and neither what a commit names nor
+/// the line a followed ref is held to (follows.rs) would be the
+/// branch's own.
+const AS_ITSELF: &str = "GIT_NO_REPLACE_OBJECTS";
+
+/// The environment a build runs in. The settings' own variables are
+/// given over what is kept, less the two that are this program's to
+/// say: the PATH, and git reading every commit as itself.
 #[must_use]
 pub fn build_env(config: &Config) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = KEPT
@@ -36,7 +47,9 @@ pub fn build_env(config: &Config) -> Vec<(String, String)> {
                 .map(|value| ((*name).to_owned(), value))
         })
         .collect();
-    env.extend(config.env.iter().filter(|(key, _)| key != "PATH").cloned());
+    let ours = |key: &str| key == "PATH" || key == AS_ITSELF;
+    env.extend(config.env.iter().filter(|(key, _)| !ours(key)).cloned());
+    env.push((AS_ITSELF.to_owned(), "1".to_owned()));
     let path = std::env::join_paths(&config.path)
         .map_or_default(|path| path.to_string_lossy().into_owned());
     env.push(("PATH".to_owned(), path));

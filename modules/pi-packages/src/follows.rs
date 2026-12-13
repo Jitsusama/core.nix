@@ -4,17 +4,19 @@
 //! A branch's head is whatever landed last, judged or not. A repository
 //! whose gate says which of its landings it judged whole says so by a
 //! ref of its own, moved forward as each is judged, and a package told
-//! that ref takes the commit it names and no other, so a machine never
-//! runs a landing nothing judged. The ref comes with every fetch, since
-//! the mirror takes every ref of its repository (version.rs).
+//! that ref takes by itself the commit it names and no other. The ref
+//! comes with every fetch, since the mirror takes every ref of its
+//! repository (version.rs).
 //!
-//! Whoever may push to the repository may move the ref, so what it names
-//! is held to the branch here: a commit the branch's own line never
-//! stood at is refused, as one a merge brought in is, and so is a step
-//! back from what is installed, which stays until the ref names a commit
-//! at or past it. A ref that names nothing yet moves nothing either, and
-//! installs nothing where no version is: the branch's head is never
-//! taken in its stead.
+//! Whoever may push to the repository may move the ref, so it says no
+//! more than they do, and what it names is held to the branch here: a
+//! commit the branch's own line never stood at is refused, as one a
+//! merge brought in is, and so is a step back from what is installed,
+//! which stays until the ref names a commit at or past it. That keeps
+//! out a commit from elsewhere; a landing of the branch's own that
+//! nothing judged is kept out by the ref alone. A ref that names
+//! nothing yet moves nothing either, and installs nothing where no
+//! version is: the branch's head is never taken in its stead.
 
 use crate::config::{Config, Package};
 use crate::environment::run;
@@ -43,6 +45,20 @@ pub fn stays(name: &str, installed: &str, reference: &str, names: Option<&str>) 
             "{name}: stays at {installed}, since {reference} names {names}, which is behind it"
         ),
         None => format!("{name}: stays at {installed}, since {reference} names no commit yet"),
+    }
+}
+
+/// What an update says of the package `name`, which is at `at` and at
+/// what `reference` names: the commit itself, or for a package that is
+/// `folder` of its repository the last on that commit's line to move
+/// the folder, which is seldom the commit named.
+#[must_use]
+pub fn stands(name: &str, at: &str, reference: &str, folder: Option<&str>) -> String {
+    match folder {
+        Some(folder) => {
+            format!("{name}: at {at}, the last to move {folder} under what {reference} names")
+        }
+        None => format!("{name}: at {at}, which {reference} names"),
     }
 }
 

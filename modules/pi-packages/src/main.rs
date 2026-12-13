@@ -260,7 +260,9 @@ fn outcome_lines(
     let mut lines = vec![match &outcome.done {
         Done::Current { commit } if named => format!("{name}: at {}, as named", short(commit)),
         Done::Current { commit } => match &package.follows {
-            Some(reference) => format!("{name}: at {}, which {reference} names", short(commit)),
+            Some(reference) => {
+                follows::stands(&name, short(commit), reference, package.folder.as_deref())
+            }
             None => format!("{name}: at {}, its branch's head", short(commit)),
         },
         Done::Stays { commit, names } => follows::stays(

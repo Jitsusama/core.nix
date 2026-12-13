@@ -264,6 +264,92 @@ fn a_ref_at_a_commit_a_merge_brought_in_is_refused() {
 }
 
 #[test]
+fn a_head_its_repository_says_to_read_as_another_commit_adds_nothing_to_the_line() {
+    // A mirror takes every ref, the ones under refs/replace too, by
+    // which a repository says «read this commit as that one». Read so,
+    // the branch's head would have whatever first parent its stand-in
+    // was given, and a commit the branch never stood at would be on
+    // its line.
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let first = head(&fixture);
+    point(&fixture, JUDGED, &first);
+    update(&config).expect("an update");
+    git(&fixture.upstream, &["checkout", "--quiet", "-b", "aside"]);
+    fixture.change("aside");
+    let aside = head(&fixture);
+    git(&fixture.upstream, &["checkout", "--quiet", "main"]);
+    fixture.change("second");
+    let second = head(&fixture);
+    let tree = format!("{second}^{{tree}}");
+    let stand_in = git(
+        &fixture.upstream,
+        &["commit-tree", &tree, "-p", &aside, "-m", "a stand-in"],
+    );
+    git(&fixture.upstream, &["replace", &second, &stand_in]);
+    point(&fixture, JUDGED, &aside);
+
+    let refused = update(&config);
+
+    assert!(
+        refused.as_ref().is_err_and(|why| why.contains("own line")),
+        "a commit the branch never stood at was taken by its head's stand-in: {refused:?}"
+    );
+    assert_eq!(
+        fixture.place().current_commit(),
+        Some(first),
+        "current moved to a commit the branch never stood at"
+    );
+}
+
+#[test]
+fn a_first_install_takes_what_its_ref_names_and_not_the_branchs_head() {
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let judged = head(&fixture);
+    point(&fixture, JUDGED, &judged);
+    fixture.change("second");
+
+    let outcome = update(&config).expect("an update");
+
+    assert_eq!(
+        outcome.done,
+        Done::Moved {
+            from: None,
+            to: judged.clone()
+        },
+        "a first install took another commit than its ref named"
+    );
+    assert_eq!(
+        fixture.versions(),
+        vec![judged],
+        "a first install built more than what its ref named"
+    );
+}
+
+#[test]
+fn a_first_install_whose_ref_is_off_the_branch_installs_nothing() {
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    git(&fixture.upstream, &["checkout", "--quiet", "-b", "aside"]);
+    fixture.change("aside");
+    point(&fixture, JUDGED, &head(&fixture));
+    git(&fixture.upstream, &["checkout", "--quiet", "main"]);
+
+    let refused = update(&config);
+
+    assert!(
+        refused.as_ref().is_err_and(|why| why.contains("own line")),
+        "a first install took a commit off main: {refused:?}"
+    );
+    assert_eq!(
+        fixture.place().current_commit(),
+        None,
+        "a commit off main was installed"
+    );
+}
+
+#[test]
 fn a_ref_at_a_merge_on_the_branch_is_taken() {
     let fixture = Fixture::new();
     let config = following(&fixture);
@@ -355,6 +441,25 @@ fn a_package_left_where_it_is_says_what_its_ref_names() {
 }
 
 #[test]
+fn a_package_at_what_its_ref_names_says_so_and_a_folder_says_what_it_is_at() {
+    // A folder's version goes by the last commit to move the folder,
+    // which is seldom the commit its ref names.
+    let whole = follows::stands("example.com/harness", "0123abcd", JUDGED, None);
+    let folder = follows::stands("example.com/harness", "0123abcd", JUDGED, Some("inside"));
+
+    assert_eq!(
+        whole, "example.com/harness: at 0123abcd, which refs/judged/main names",
+        "a package at its ref's commit is said some other way"
+    );
+    assert_eq!(
+        folder,
+        "example.com/harness: at 0123abcd, the last to move inside under what \
+         refs/judged/main names",
+        "a folder is said to be at the commit its ref names"
+    );
+}
+
+#[test]
 fn the_settings_say_the_ref_a_package_follows() {
     let told = |package: Value| {
         Config::from_json(&json!({
@@ -374,6 +479,36 @@ fn the_settings_say_the_ref_a_package_follows() {
         "the settings' ref was not read"
     );
     assert_eq!(plain, Ok(None), "a package told no ref follows one");
+}
+
+#[test]
+fn a_ref_the_settings_say_as_no_text_is_refused_and_not_read_as_none() {
+    // Read as none, the package would take its branch's head.
+    let told = |follows: Value| {
+        Config::from_json(&json!({
+            "root": "/root", "git": "git", "node": "node", "pnpm": "pnpm",
+            "packages": [{ "url": "https://example.org/someone/package", "follows": follows }],
+        }))
+        .map(|config| config.packages[0].follows.clone())
+    };
+
+    for follows in [
+        json!(7),
+        json!([JUDGED]),
+        json!({ "ref": JUDGED }),
+        json!(true),
+    ] {
+        let read = told(follows.clone());
+        assert!(
+            read.as_ref().is_err_and(|why| why.contains("follow")),
+            "{follows} was read as {read:?}"
+        );
+    }
+    assert_eq!(
+        told(Value::Null),
+        Ok(None),
+        "a ref said as null was not read as none"
+    );
 }
 
 #[test]

@@ -195,9 +195,17 @@ impl Config {
                 if let Some(key) = package["key"].as_str() {
                     found = found.kept_at(key)?;
                 }
-                if let Some(named) = package["follows"].as_str() {
-                    found = found.following(named)?;
-                }
+                // A ref said as anything but text is refused: read as
+                // none, the package would take its branch's head.
+                found = match &package["follows"] {
+                    Value::Null => found,
+                    Value::String(named) => found.following(named)?,
+                    other => {
+                        return Err(format!(
+                            "{other} is no ref for {url} to follow: say one whole, as text"
+                        ));
+                    }
+                };
                 Ok(found)
             })
             .collect::<Result<Vec<_>, String>>()?;
