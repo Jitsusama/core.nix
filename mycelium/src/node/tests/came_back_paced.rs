@@ -24,13 +24,20 @@ use super::*;
 // Kept apart as cases of their own: the count on an agent's order
 // and on a maker's program's ask, on the look ahead of an order,
 // whom that look names among several, on the look a command says
-// it asks of sessions it told, and on a carry asked before a return
-// is noted.
+// it asks of sessions it told, on a carry asked before a return is
+// noted, on a failed carry the node didn't bring its session back
+// from, on the start a return the limits paced is owed, on a return
+// a node stopped before it left its word of, and on a word the node
+// took back or found gone.
 mod among;
 mod asked;
 mod looked;
+mod owed;
+mod stopped;
 mod told;
+mod unbrought;
 mod unnoted;
+mod unsaid;
 
 /// Skiff as `carried` leaves it, HARBOR's session closed for a
 /// carry, with its record of carries emptied: a node brings a
@@ -93,13 +100,11 @@ fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
 type Failing<'a> = std::pin::Pin<Box<dyn Future<Output = ()> + 'a>>;
 
 /// Has HARBOR's session leave for a carry begun `minutes` ago
-/// ([`leaves_for_a_carry`]), that carry fail at its push, and the
-/// session's own holder take it back once the word stands, as the
-/// harness's join does while a hold of it stands ([`joined`]): it
-/// runs here again, and the node, which goes no further until what
-/// is answered here is awaited, hasn't seen it yet. When that carry
+/// ([`leaves_for_a_carry`]) and that carry fail at its push, as far
+/// as the word the node leaves for the session: the node goes no
+/// further until what is answered here is awaited. When that carry
 /// began, and what the node does of it from there.
-async fn is_taken_back_from_a_carry<'a>(
+async fn is_given_its_word<'a>(
     skiff: &'a Shared<Memory>,
     session: &'a Session,
     minutes: i64,
@@ -113,9 +118,14 @@ async fn is_taken_back_from_a_carry<'a>(
     ));
     tokio::time::timeout(PATIENCE, async {
         loop {
+            // The pause is taken first where both are ready, so a
+            // stall as long as the node's wait for the session
+            // still has the word looked for before the node goes
+            // on.
             tokio::select! {
-                () = &mut failing => panic!("it ended before the word was seen"),
+                biased;
                 () = tokio::time::sleep(Duration::from_millis(10)) => {}
+                () = &mut failing => panic!("it ended before the word was seen"),
             }
             if word_left(skiff, "s-harbour").is_some() {
                 break;
@@ -124,8 +134,29 @@ async fn is_taken_back_from_a_carry<'a>(
     })
     .await
     .expect("the word is left");
+    (began, failing)
+}
+
+/// Has HARBOR's session leave for a carry that fails
+/// ([`is_given_its_word`]), and the session's own holder take it
+/// back once the word stands, as the harness's join does while a
+/// hold of it stands ([`joined`]): it runs here again, and the node
+/// hasn't seen it yet. When that carry began, and what the node does
+/// of it from there.
+async fn is_taken_back_from_a_carry<'a>(
+    skiff: &'a Shared<Memory>,
+    session: &'a Session,
+    minutes: i64,
+) -> (jiff::Timestamp, Failing<'a>) {
+    let (began, failing) = is_given_its_word(skiff, session, minutes).await;
     present(skiff, "s-harbour", "HARBOR");
     (began, failing)
+}
+
+/// The handover HARBOR's quest keeps on skiff.
+fn handover_of(skiff: &Shared<Memory>) -> PathBuf {
+    let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
+    through::handover(scratch, QUEST, &skiff.hostname)
 }
 
 /// Has skiff's node do what it has yet to of a carry HARBOR's
