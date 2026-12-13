@@ -12,6 +12,7 @@ use base64::engine::general_purpose::STANDARD;
 
 use super::*;
 use crate::acts::TELLS;
+use crate::link::asks::feeding::feeding;
 use crate::run::fed::{self, Feed};
 
 /// A run of `cat` fed `bytes` bytes, as a node says one across a
@@ -86,6 +87,25 @@ async fn fed_run_tern_hears(
         _ => None,
     });
     (ran.expect("the run crosses"), heard, said)
+}
+
+/// A fed run of `bytes` asked of tern through `asks`, its input the
+/// case's own to give: its number once tern's end hears it, where
+/// its asker gives each piece, and where what the run says comes
+/// out.
+async fn fed_run_its_case_feeds(
+    asks: &starts::Asks,
+    lines: &mut FarLines,
+    bytes: u64,
+) -> (u64, mpsc::Sender<Option<Vec<u8>>>, mpsc::Receiver<Ran>) {
+    let (feeder, pieces) = fed::pieces();
+    let asked = asks.run_fed("tern", fed_run(bytes), Some(pieces)).await;
+    let said = asked.expect("the run is sent");
+    let heard = heard_until(lines, |frame| matches!(frame, Frame::Run { .. })).await;
+    match heard.last() {
+        Some(Frame::Run { ask, .. }) => (*ask, feeder, said),
+        _ => panic!("the run crosses: {heard:?}"),
+    }
 }
 
 // Stop and wait, the first piece too. A piece crosses for each word
@@ -228,6 +248,56 @@ async fn input_that_stops_short_of_its_end_has_no_end_said_for_it_across_the_lin
         pieces_in(&after),
         0,
         "no end is said that its asker never said, and no piece: {after:?}"
+    );
+}
+
+// The far end's word that a piece is taken, said twice while the
+// asker has given no piece, sends one piece: what feeds the run had
+// taken the first word and waited on its asker, and the second buys
+// nothing. A link this machine dialled feeds a run by the same
+// turns as the node's end of one the other machine dialled.
+#[tokio::test]
+async fn a_word_that_a_piece_is_taken_said_twice_before_its_asker_gives_one_sends_one_piece() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asks = starts::Asks::default();
+    let hello = realm("tern").hello();
+    let (mut lines, mut far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
+    let (ask, feeder, _said) = fed_run_its_case_feeds(&asks, &mut lines, 6).await;
+    for _ in 0..2 {
+        says(&mut far_writing, &[Frame::FeedTaken { ask }]).await;
+        // Skiff's end has read the word by the time these cross.
+        let before = heard_to_a_steer(&asks, &mut lines).await;
+        assert_eq!(
+            pieces_in(&before),
+            0,
+            "no piece crosses that its asker hasn't given: {before:?}"
+        );
+    }
+    for given in [b"one", b"two"] {
+        let gave = feeder.send(Some(given.to_vec())).await;
+        gave.expect("the link takes the piece its asker gives");
+    }
+    let crossed = heard_to_a_steer(&asks, &mut lines).await;
+    let one = Frame::Feed {
+        ask,
+        feed: piece(b"one"),
+    };
+    let fed = |frame: &&Frame| matches!(frame, Frame::Feed { .. });
+    assert_eq!(
+        crossed.iter().filter(fed).collect::<Vec<_>>(),
+        [&one],
+        "one piece crosses for the word said twice, and the next waits: {crossed:?}"
+    );
+    says(&mut far_writing, &[Frame::FeedTaken { ask }]).await;
+    let crossed = heard_until(&mut lines, |frame| matches!(frame, Frame::Feed { .. })).await;
+    let two = Frame::Feed {
+        ask,
+        feed: piece(b"two"),
+    };
+    assert_eq!(
+        crossed.last(),
+        Some(&two),
+        "the next crosses against the word said after the first went"
     );
 }
 
@@ -514,4 +584,53 @@ fn the_running_end_takes_one_piece_for_each_word_and_none_out_of_turn() {
         Ok(()),
         "a piece in turn for a run that ended is no fault"
     );
+}
+
+// What feeds a run reads a word said again ahead of the piece it
+// waits on, where both have come by the time it looks, so that word
+// buys nothing: read after the piece, it would buy the next. Read in
+// no order it would do each about half the time, so one try could
+// pass by luck and sixteen are made.
+#[tokio::test]
+async fn a_word_said_again_that_comes_with_the_awaited_piece_sends_that_piece_alone() {
+    for attempt in 0..16 {
+        let (feeder, pieces) = fed::pieces();
+        let (turn, turns) = mpsc::channel(1);
+        let (says, mut said) = mpsc::unbounded_channel();
+        let says = move |feed| says.send(feed).is_ok();
+        let feeds = tokio::spawn(feeding(pieces, turns, says));
+        turn.try_send(()).expect("the first word is kept");
+        tokio::task::yield_now().await;
+        assert_eq!(
+            turn.capacity(),
+            1,
+            "what feeds the run took the first word (try {attempt})"
+        );
+        // Both are there before what feeds the run looks again.
+        turn.try_send(()).expect("the word said again is kept");
+        let gave = feeder.try_send(Some(b"one".to_vec()));
+        gave.expect("its asker's piece is kept");
+        tokio::task::yield_now().await;
+        let gave = feeder.try_send(Some(b"two".to_vec()));
+        gave.expect("its asker's next piece is kept");
+        tokio::task::yield_now().await;
+        assert_eq!(
+            said.try_recv().ok(),
+            Some(piece(b"one")),
+            "the awaited piece goes (try {attempt})"
+        );
+        assert_eq!(
+            said.try_recv().ok(),
+            None,
+            "the word that came with it bought no piece more (try {attempt})"
+        );
+        turn.try_send(()).expect("the next word is kept");
+        tokio::task::yield_now().await;
+        assert_eq!(
+            said.try_recv().ok(),
+            Some(piece(b"two")),
+            "the next piece goes against the next word (try {attempt})"
+        );
+        feeds.abort();
+    }
 }
