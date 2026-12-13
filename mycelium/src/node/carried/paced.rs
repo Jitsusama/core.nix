@@ -120,6 +120,11 @@ impl Returns {
     /// date, for as long as it is one of the last [`MOST`] kept of
     /// the session: kept by when it began, it is put behind those
     /// by no carry begun before it, however many are noted after.
+    /// No note is let go as it goes out of the hour, so a clock set
+    /// back has those that had gone out counted again, each younger
+    /// by as far as it went back. None too where the hour past the
+    /// earliest, or the whole minute at or after it, is past the
+    /// last [`Timestamp`] there is: the carry goes ahead.
     #[must_use]
     pub(in crate::node) fn again(&self, session: &str, now: Timestamp) -> Option<Timestamp> {
         let returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
