@@ -13,7 +13,9 @@
 //! The leader's `i` waits for a key of its own (modes/led.rs), and
 //! once it has waited as long its keys are named the same way, in
 //! the leader's place: his editor's list goes on to a group's keys
-//! when the group's key is pressed.
+//! when the group's key is pressed. That list names a group by its
+//! key among the leader's, so the leader's float names its `i`
+//! under its verbs, by the words the key map gives that lead.
 
 use std::sync::OnceLock;
 
@@ -99,6 +101,43 @@ pub fn after(lead: Lead) -> &'static [Verb] {
         Lead::Inside => &INSIDE,
     };
     read_once.get_or_init(|| read(KEYS, lead))
+}
+
+/// Each key after the leader that waits for keys of its own, which
+/// the key map lists apart from its keys as a lead, with the name
+/// and the words the leader's float gives it. One that isn't the
+/// leader and a letter, or leaves either unsaid, is a fault of the
+/// build, which the tests find before it ships.
+fn leads(keys: &str) -> Vec<Verb> {
+    let keys: toml::Table = keys.parse().expect("the portal's keys are TOML");
+    let leads = keys.get("lead").and_then(toml::Value::as_array);
+    let read = |row: &toml::Value| {
+        let field = |named| said(row, named).unwrap_or_else(|| panic!("a lead says no {named}"));
+        let chord = field("chord");
+        let mut led = chord
+            .strip_prefix(Lead::Leader.spelt())
+            .unwrap_or_default()
+            .chars();
+        let (Some(key), None) = (led.next(), led.next()) else {
+            panic!("the lead {chord} isn't the leader and a letter");
+        };
+        Verb {
+            key,
+            verb: field("verb").to_owned(),
+            says: field("says").to_owned(),
+        }
+    };
+    leads.into_iter().flatten().map(read).collect()
+}
+
+/// What is named after a lead: the verbs it takes and, after the
+/// leader's own, each key of its that leads on to more.
+pub fn shown(lead: Lead) -> &'static [Verb] {
+    static LED: OnceLock<Vec<Verb>> = OnceLock::new();
+    match lead {
+        Lead::Leader => LED.get_or_init(|| [after(lead), leads(KEYS).as_slice()].concat()),
+        Lead::Inside => after(lead),
+    }
 }
 
 /// Some verbs as the portal's line says them: each key and its verb.
@@ -210,7 +249,7 @@ mod tests {
     /// The same for the float of what a lead takes.
     fn drawn_after(lead: Lead, columns: u16, rows: u16) -> (Vec<String>, bool) {
         let mut frame = Frame::new(columns, rows + 1);
-        let drew = draw(&mut frame, rows, &Theme::of(&[], &[]), after(lead));
+        let drew = draw(&mut frame, rows, &Theme::of(&[], &[]), shown(lead));
         ((0..=rows).map(|row| frame.row_text(row)).collect(), drew)
     }
 
@@ -241,6 +280,59 @@ mod tests {
     fn a_verb_neither_lead_takes_is_a_fault_of_the_build() {
         let keys = "[[key]]\nchord = \"g x\"\ndoes = \"Try it\"\nverb = \"try\"\nsays = \"it\"\n";
         read(keys, Lead::Inside);
+    }
+
+    #[test]
+    fn a_lead_is_read_with_its_letter_and_named_under_the_leader_s_verbs() {
+        let keys = "[[key]]\nchord = \"Space x\"\nverb = \"try\"\nsays = \"it\"\n\
+             [[lead]]\nchord = \"Space z\"\nverb = \"zed\"\nsays = \"more\"\n";
+        let zed = Verb {
+            key: 'z',
+            verb: "zed".to_owned(),
+            says: "more".to_owned(),
+        };
+        assert_eq!(leads(keys), [zed], "the lead read");
+        assert_eq!(read(keys, Lead::Leader).len(), 1, "a lead read as a verb");
+        assert_eq!(
+            leads("[[key]]\nchord = \"x\"\n"),
+            [],
+            "a lead where none is"
+        );
+        // The key map's own: each is a key the portal waits after,
+        // which takes keys of its own, and the leader's float names
+        // it under the leader's verbs, where its own names none.
+        let led = leads(KEYS);
+        assert!(!led.is_empty(), "the key map lists no lead");
+        for Verb { key, .. } in &led {
+            let spelt = format!("Space {key} ");
+            assert_eq!(Lead::Inside.spelt(), spelt, "a lead nothing waits after");
+        }
+        assert!(!after(Lead::Inside).is_empty(), "a lead that takes no key");
+        let both = [after(Lead::Leader), led.as_slice()].concat();
+        assert_eq!(shown(Lead::Leader), both, "what the leader's float names");
+        assert_eq!(
+            shown(Lead::Inside),
+            after(Lead::Inside),
+            "what its i's names"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the lead i isn't the leader and a letter")]
+    fn a_lead_the_leader_doesn_t_take_is_a_fault_of_the_build() {
+        leads("[[lead]]\nchord = \"i\"\nverb = \"insides\"\nsays = \"more\"\n");
+    }
+
+    #[test]
+    #[should_panic(expected = "the lead Space i n isn't the leader and a letter")]
+    fn a_lead_of_more_than_a_letter_is_a_fault_of_the_build() {
+        leads("[[lead]]\nchord = \"Space i n\"\nverb = \"notes\"\nsays = \"more\"\n");
+    }
+
+    #[test]
+    #[should_panic(expected = "a lead says no says")]
+    fn a_lead_that_doesn_t_say_what_it_leads_to_is_a_fault_of_the_build() {
+        leads("[[lead]]\nchord = \"Space i\"\nverb = \"insides\"\n");
     }
 
     #[test]
@@ -295,21 +387,23 @@ mod tests {
     fn the_float_names_each_key_its_verb_and_what_it_does_in_the_window_s_middle() {
         let (rows, drew) = drawn(60, 13);
         assert!(drew, "a window of sixty squares had no room");
-        let listed: Vec<&str> = rows[4..9].iter().map(|row| row.trim_end()).collect();
-        let left = " ".repeat(11);
+        let listed: Vec<&str> = rows[3..9].iter().map(|row| row.trim_end()).collect();
+        let left = " ".repeat(10);
         assert_eq!(
             listed,
             [
-                format!("{left}b  back   the cell shown before"),
-                format!("{left}f  find   any cell, by name"),
-                format!("{left}n  next   the next cell that needs you"),
-                format!("{left}w  close  leaves the cell running"),
-                format!("{left}?  keys   every key here"),
-            ]
+                format!("{left}b  back     the cell shown before"),
+                format!("{left}f  find     any cell, by name"),
+                format!("{left}n  next     the next cell that needs you"),
+                format!("{left}w  close    leaves the cell running"),
+                format!("{left}?  keys     every key here"),
+                format!("{left}i  insides  notes and keys"),
+            ],
+            "what the leader's float lists"
         );
         // Nothing else is written, over it or under: the cell shows.
         for (at, row) in rows.iter().enumerate() {
-            assert!((4..9).contains(&at) || row.is_empty(), "row {at}: {row:?}");
+            assert!((3..9).contains(&at) || row.is_empty(), "row {at}: {row:?}");
         }
     }
 
@@ -320,27 +414,28 @@ mod tests {
         let theme = Theme::of(&[("sunken", sunken), ("accent", accent)], &[]);
         let mut frame = Frame::new(60, 14);
         assert!(
-            draw(&mut frame, 13, &theme, after(Lead::Leader)),
+            draw(&mut frame, 13, &theme, shown(Lead::Leader)),
             "it had no room"
         );
         let ground = |column: u16, row: u16| frame.get(column, row).style.ground;
-        // Forty-two squares by seven rows of shade, from square nine and
-        // row three, and the cell's own ground past each edge.
+        // Forty-four squares by eight rows of shade, from square eight
+        // and row two, and the cell's own ground past each edge.
         for (column, row, shaded) in [
-            (9, 3, true),
-            (50, 9, true),
-            (8, 3, false),
-            (51, 9, false),
-            (9, 2, false),
-            (50, 10, false),
+            (8, 2, true),
+            (51, 9, true),
+            (7, 2, false),
+            (52, 9, false),
+            (8, 1, false),
+            (51, 10, false),
         ] {
             assert_eq!(ground(column, row) == sunken, shaded, "{column}, {row}");
         }
         // The key is in the accent, where the keys go.
-        let key = frame.get(11, 4);
-        assert_eq!((&key.held, key.style.ink), (&Held::Char('b'), accent));
+        let key = frame.get(10, 3);
+        let first = (&Held::Char('b'), accent);
+        assert_eq!((&key.held, key.style.ink), first, "the first key");
         assert_ne!(
-            frame.get(14, 4).style.ink,
+            frame.get(13, 3).style.ink,
             accent,
             "a verb is in the accent"
         );
@@ -348,27 +443,38 @@ mod tests {
 
     #[test]
     fn a_narrow_window_names_keys_and_verbs_alone_and_a_small_one_draws_nothing() {
-        // Thirty squares haven't the forty-six the whole float takes.
+        // Thirty squares haven't the forty-eight the whole float takes.
         let (rows, drew) = drawn(30, 13);
         assert!(drew, "thirty squares had no room for keys and verbs");
-        let left = " ".repeat(11);
-        assert_eq!(rows[4], format!("{left}b  back"));
-        assert_eq!(rows[7], format!("{left}w  close"));
-        // The whole takes thirty-eight, a step of shade and the cell
+        let left = " ".repeat(10);
+        assert_eq!(rows[3], format!("{left}b  back"), "its first row");
+        assert_eq!(rows[6], format!("{left}w  close"), "its fourth");
+        // The whole takes forty, a step of shade and the cell
         // showing at each side, and not a square less.
-        let whole = |columns| drawn(columns, 13).0[7].ends_with("leaves the cell running");
-        assert!(whole(46), "forty-six squares gave up what each verb does");
-        assert!(!whole(45), "forty-five squares said what each verb does");
-        // Keys and verbs take eight squares, a step of shade and the
-        // cell showing at each side; verbs take five rows the same way.
-        for (columns, rows, fits) in [(16, 9, true), (15, 9, false), (16, 8, false)] {
+        let whole = |columns| drawn(columns, 13).0[6].ends_with("leaves the cell running");
+        assert!(whole(48), "forty-eight squares gave up what each verb does");
+        assert!(!whole(47), "forty-seven squares said what each verb does");
+        // Keys and verbs take ten squares, a step of shade and the
+        // cell showing at each side; they take six rows the same way.
+        for (columns, rows, fits) in [(18, 10, true), (17, 10, false), (18, 9, false)] {
             assert_eq!(drawn(columns, rows).1, fits, "{columns} by {rows}");
         }
     }
 
     #[test]
     fn the_line_says_each_key_and_its_verb() {
-        let said = ["b back", "f find", "n next", "w close", "? keys"];
-        assert_eq!(on_a_line(after(Lead::Leader)), said);
+        let said = [
+            "b back",
+            "f find",
+            "n next",
+            "w close",
+            "? keys",
+            "i insides",
+        ];
+        assert_eq!(
+            on_a_line(shown(Lead::Leader)),
+            said,
+            "as the line says them"
+        );
     }
 }

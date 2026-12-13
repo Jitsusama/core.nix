@@ -2072,6 +2072,17 @@ group = "commands"
 verb = "keys"
 says = "every key here"
 
+# The leader's i does nothing by itself: it waits for one of the two
+# above. So it is no key of this file, and the launcher lists none
+# for it; it is a lead, which the leader's float names under its
+# verbs, as his editor's list of keys names a group by its key
+# (which-key's "Neovim's insides" for his Space i), and which a
+# wrong key after the leader is told of with them.
+[[lead]]
+chord = "Space i"
+verb = "insides"
+says = "notes and keys"
+
 [[key]]
 chord = "F1"
 does = "Show every key here"

@@ -1821,7 +1821,7 @@ fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window
     // draws them.
     running.until("the leader's verbs named", |rows| {
         rows.iter()
-            .any(|row| row.trim() == "w  close  leaves the cell running")
+            .any(|row| row.trim() == "w  close    leaves the cell running")
     });
     running.type_in("w");
     assert_eq!(running.ended(), Some(0));

@@ -1966,6 +1966,16 @@ mod tests {
         key(KeyCode::Char(letter), modifiers)
     }
 
+    /// What a wrong key after the leader is told the leader takes.
+    const TAKES: [&str; 6] = [
+        "b back",
+        "f find",
+        "n next",
+        "w close",
+        "? keys",
+        "i insides",
+    ];
+
     pub(super) fn noted(modes: &Modes) -> Vec<&str> {
         modes.note.iter().flatten().map(String::as_str).collect()
     }
@@ -2952,17 +2962,8 @@ mod tests {
         );
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &[letter(' '), letter('x')]), []);
-        assert_eq!(
-            modes.note,
-            Some(parts(&[
-                "Space x not here",
-                "b back",
-                "f find",
-                "n next",
-                "w close",
-                "? keys"
-            ]))
-        );
+        let told = [&["Space x not here"], &TAKES[..]].concat();
+        assert_eq!(noted(&modes), told, "what a key that is no verb is told");
         let mut modes = normal();
         assert_eq!(
             pressed(
@@ -3394,16 +3395,11 @@ mod tests {
         );
         let mut modes = normal();
         pressed(&mut modes, &[letter(' '), key(KeyCode::Char(' '), CONTROL)]);
+        let told = [&["Space Ctrl+Space not here"], &TAKES[..]].concat();
         assert_eq!(
             noted(&modes),
-            [
-                "Space Ctrl+Space not here",
-                "b back",
-                "f find",
-                "n next",
-                "w close",
-                "? keys"
-            ]
+            told,
+            "what the leader held with Ctrl is told"
         );
     }
 
