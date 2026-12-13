@@ -33,6 +33,7 @@ that day, in the look he took for Code (the web-design skill's
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
 | `said.ts`      | which names are said, and where each stands clear           |
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
+| `hairs.ts`     | the hair to a name stood off its mark, and what it crosses  |
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
 | `paint.ts`     | the lines painted on the canvas                             |
 | `stage.ts`     | the map written into the page: marks, names, what is open   |
@@ -107,23 +108,46 @@ thing that has stopped.
 - Rings: a cell that needs him, a cell that is stuck, and where the keys
   are.
 - Names only beside the cell the keys are on, each cell that needs him or
-  is stuck, and the eight busiest others; a phone names three. A name at
-  rest is cut at a word's end to 28 characters, three full stops after it;
-  the one the keys or the pointer are on is whole, to 64. Each is tried at
+  is stuck, and the eight busiest others; a phone names three. Marks
+  first, words few and light: every name at rest is set in one light
+  weight and size, in the page's full ink where its cell needs him and
+  the softer where it doesn't, and says no note, since the mark's ring
+  says which needs him and the foot counts them beside the key that
+  walks them. Only the name the keys or the pointer are on is set
+  heavier, in the page's colour, with its note and its line of facts. A
+  name at rest is cut at a word's end to 28 characters, three full stops
+  after it, and says two words or nothing: a cut that leaves one word
+  and its stops is not said. The one the keys or the pointer are on is
+  whole, to 64. Each is tried at
   24 spots round its mark and takes the nearest where nothing lies: no
-  mark, no other name and no line plain to see, which is one whose width
-  times its brightness is half a px or more. One of the busiest with no
+  mark, nor the ring one wears, no other name and no line plain to see,
+  which is one whose width times its brightness is half a px or more. One of the busiest with no
   such spot is not said until the keys are on its cell, so the web's dense
-  middle keeps its lines. One that needs him is always said: with no
-  clear spot by its mark it stands at the nearest clear place off it, out
-  to the web's edge, on a hair of a leader back to its mark, and only
-  where even that fails does it lie by its mark over the least of the
-  web, which a phone, with no edge to stand it at, leaves unsaid. The
-  cursor's own is whole where the whole of it stands clear, by its mark or
-  off it on a hair, and else the longest cut of it that does; it may lie
-  over a mark that talks with no one, and the names that stand give way
-  to it. No name stands down where the ground thins out under the foot's
-  line. Every line is knocked out round a name.
+  middle keeps its lines. One that needs him is said in its 28
+  characters, then cut to 20, each tried by its mark before either is
+  tried a short way off it, on a hair of a leader back to its mark: near
+  comes before long. A hair
+  runs 120 px at the most from the mark's middle to the name (`hairs.ts`),
+  about what the eye follows home without tracing, and crosses nothing
+  that is said: no other name, no other hair and no mark but its own; it
+  does cross the web's lines, which being short keeps few, and lies on a
+  wider line of the ground's colour so it is told from them. A name that
+  needs him and finds no such place is not said in words: its ring says
+  it, the foot counts it and `n` walks to it, as on a phone, which stands
+  no name off its mark. It is never laid over the web. The cursor's own
+  is whole where the whole of it stands clear, by its mark or on a hair,
+  and else the longest cut of it that does, down to a name at rest's 28
+  characters, since less says too little of the cell he is on, with its
+  line of facts under it where the two stand clear together and without
+  it sooner than lie over the web; it may lie over a mark that talks with
+  no one, and a name that stands gives way where it would meet it or its
+  hair. Only where no cut of it stands clear, as on a cell of the dense
+  middle, is it said by its mark over the least of the web, cut as a name
+  at rest is so it hides little: the one name that is always said. A place off the mark
+  is kept from one drawing to the next only while no spot by the mark is
+  clear, so a hair outlives no reason for it and a quiet name never
+  stands on one. No name stands down where the ground thins out under
+  the foot's line. Every line is knocked out round a name.
 
 ## Going Closer
 
@@ -190,12 +214,21 @@ sight leaves it there until a key next lands, and while no hand has put
 the keys anywhere, a reading that rests them on another cell moves no
 view.
 
-Closer, more is named: the busiest others tried are four times as many
-for each time closer, of those in sight, and from three times in every
-cell in sight is, each still only where its name stands clear. A name
-hides the same few px of a line however near the view, and the line runs
-as many times longer, so a line must be that many times plainer for a
-name to keep off it there. The view he has is kept while a cell is open,
+Closer, the web's middle stays the web's, and more is named only as the
+marks part. Of the marks in sight a desk names a share that grows evenly
+with the view, from the whole web's few to every one at three times in
+(`said.ts`'s `ALL_FROM`), so the first step by key, one and a half times
+in, names one mark in four: those that need him first, then those that
+talk with most, and never fewer than the whole web's eight. Each still
+stands only where its name is clear, and until the view is twice in
+(`scene.ts`'s `OPEN_TO`) that is open ground alone: a name at rest keeps
+off every line plain to see, as at the whole web, so none lies on a plate
+across the middle's lines. Past twice in a line must be plainer by each
+further time in for a name at rest to keep off it, since a name hides the
+same few px of a line that runs as many times longer; the name the keys
+are on, the one that must be said, is let lie so from the first. A phone
+names two more for each it named a step out, and every cell in sight from
+three times in. The view he has is kept while a cell is open,
 and stepping out of the cell comes back to it; it is not in the address
 and a reload shows the whole web. At the foot's right one quiet word says
 it can be done, "Closer" with its key, and once the view is in on
@@ -271,16 +304,20 @@ today are the last two rows of the outline, closed, each opening in place.
 Those two rows and that word are not in the drawing Joel said yes to: no
 other page says either yet, so they stay here until one does. The foot's
 line never cuts what it says at a desk: what one line can't hold wraps to
-a second and a third, inside the room the map leaves it. It breaks before
-the dot that leads a part and never after it, the space after the dot
-being one no line breaks at and a part that is pressed kept whole, so a
-line starts on a part and none ends on a dot. The words at the foot's
-right stand on the line's first line and are a line tall, their press
-still a target's, so a second line runs on under them and a part too long
-for the room beside them lies under no word. A window under 1024 px
-leaves out the pairs and when it was read, as a phone's does, so a fleet's
-line with a machine in trouble named in 37 characters stands in two lines
-beside the three words, down to 640 px.
+a second and a third, inside the room the map leaves it. The dot between
+two of its parts, as between two of an opened cell's facts, is drawn by a
+space of its own (`rows.ts`'s `part`, `rows.css`'s `.sep`), the one place
+a line may break between them; a space at a line's break takes no room,
+so the dot goes with it, and no line starts or ends on a dot, whatever the
+width, with no script measuring a line. A part that is pressed is kept
+whole, and where a phone's line is too short for a lent machine's name
+that name ends in an ellipsis and why is still said. The words at the
+foot's right stand on the line's first line and are a line tall, their
+press still a target's, so a second line runs on under them and a part too
+long for the room beside them lies under no word. A window under 1024 px
+leaves out the pairs and when it was read, as a phone's does, each with
+the dot before it, so a fleet's line with a machine in trouble named in 37
+characters stands in two lines beside the three words, down to 640 px.
 
 ## The Outline
 
@@ -333,7 +370,10 @@ each still one line.
   out round a name said as two; `data-strokes` is how many it painted and
   `data-paint-ms` how long the last painting took.
 - Each name is a `text[data-name]`, and the hair to one stood off its
-  mark a `line.hair`; the foot's word for the view is `#near-way`; the
+  mark a `line.hair`, which takes no pointer; a part of the foot's line
+  or of the facts' is a `.part`, and the dot drawn between two a `.sep`,
+  no wider than nothing where a line breaks there; the foot's word for
+  the view is `#near-way`; the
   opened cell's outline is
   `#opened`, what it is for its `.for`, and a document's row the `.kid`
   holding a `.steps`, whose `.bars` draw a `.ticked` path of one closed

@@ -641,9 +641,10 @@ impl<Out: Write> Window<Out> {
     /// The buffer the window turns to from the cell shown: the one
     /// shown before it, or else the first of the others, and never
     /// one whose join ended by itself under this window.
-    fn other_buffer(&self) -> Option<Cell> {
+    pub(super) fn other_buffer(&self) -> Option<Cell> {
+        let lapsed = &self.rejoins.lapsed;
         let other =
-            |cell: &Cell| cell.address != self.cell.address && !self.lapsed.contains(&cell.address);
+            |cell: &Cell| cell.address != self.cell.address && !lapsed.contains(&cell.address);
         let listed = |cell: &&Cell| other(cell) && self.buffers.number(&cell.address).is_some();
         let before = self.before.as_ref().filter(listed);
         let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
@@ -676,7 +677,7 @@ impl<Out: Write> Window<Out> {
         says.extend(number.map(|number| format!(":bd {number} unlists it")));
         // No bare portal opens on a session that is no more.
         self.where_he_was.forget(&address);
-        self.lapsed.push(address);
+        self.rejoins.lapsed.push(address);
         self.gone = Some((went, says));
         self.ask_to_open(other, By::Back);
         None

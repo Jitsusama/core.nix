@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::config::{Config, Package};
 use crate::environment;
-use crate::follows::{self, Followed};
+use crate::follows::{self, Followed, Names};
 use crate::hold::{self, Hold};
 use crate::version::{self, Place};
 use crate::{jiti, loaded, warm};
@@ -49,11 +49,12 @@ pub enum Done {
     /// named.
     Current { commit: String },
     /// `current` stayed where it was, since the ref the package follows
-    /// names a commit behind it, or none yet (follows.rs).
+    /// names a commit that isn't past it, or none yet (follows.rs).
     Stays {
         commit: String,
-        /// The commit the ref names, when it names one.
-        names: Option<String>,
+        /// The commit the ref names, when it names one, by where it
+        /// sits against what is installed.
+        names: Option<Names>,
     },
     /// `current` was moved, from the version it pointed at, if any.
     Moved { from: Option<String>, to: String },
@@ -262,7 +263,14 @@ fn update_to(
     };
     let env = environment::build_env(config);
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
-    let (commit, stays) = match taken(config, package, &place, head, named, &env)? {
+    // A refusal says the fetch that failed beside it: what was refused
+    // may be there and unfetched, as a ref that names nothing may.
+    let chosen =
+        taken(config, package, &place, head, named, &env).map_err(|why| match &unfetched {
+            Some(fetch) => format!("{why}; its fetch failed too: {fetch}"),
+            None => why,
+        })?;
+    let (commit, stays) = match chosen {
         Followed::Takes(commit) => (commit, None),
         Followed::Stays {
             installed,
@@ -280,7 +288,11 @@ fn update_to(
     } else {
         place.versions().join(&commit)
     };
-    let turned = version::laid_otherwise(package, &named);
+    // A version that stays is made again as its settings turned it only
+    // where its commit can be laid so: one of the repository a package
+    // left stays as it is until the ref names a commit of this one.
+    let turned = version::laid_otherwise(package, &named)
+        && (stays.is_none() || version::lays(config, package, &place, &commit, &env));
     let done = if installed && !stale && !turned {
         match stays {
             Some(told) => Done::Stays {

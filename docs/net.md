@@ -202,6 +202,24 @@ at the top named as the folder is but for case and a `node_modules` at the
 top in any case never land, and a `.gitattributes` at the top in any case,
 which neither gate judges, lands only by an owner's hand.
 
+A head that changes a row of the two lists that only shrink,
+`tests/repository/stands-alone-waiting/` and
+`tests/repository/stands-alone-dated-waiting/`, merges where the rows that
+change in each as it lands hold no more lines together than main holds in
+those rows. What lands is the tree git merges the head into main as, so a row
+main lowered since is no change, a head that lowers a row as main already did
+is credited nothing for it, and a head git can't merge into main is refused
+until it takes main in. In the dated list no line's day moves later either:
+for each day a changed row holds, the lines due that day or later are no more
+than main holds due then, so a row lowered by a line lends its day to one line
+and no more. The checks that read
+those lists fail a file that says more than its row, so until 13 December
+2026 a head that added such a line and raised its own row passed every
+program. A row that moves with its file goes by, as one row gone and one come
+that holds the same. A row written any other way than the lists write one is
+refused as unread, and a rise that is meant lands by the lists' keeper's hand
+alone (`tools/merge-net/src/ready/lists/rows.rs`).
+
 Each commit a head brings past main bears, as author and as committer, the
 address most of main's last 200 commits that are not merges bear, or `ready`
 refuses the head: this repository is public, GitHub merges a head's commits
@@ -828,8 +846,9 @@ its red-first cases and its keepers' yeses.
 
 Each such folder is a row of `FOLDERS` in
 `tools/merge-net/src/watch/folded.rs`, the folder and its list. The
-agent harness is the second, under `harness/` once it is brought in, by
-`tools/merge-net/harness-gate.txt`, which names no check yet. Each row is
+agent harness is the second, under `harness/`, by
+`tools/merge-net/harness-gate.txt`, which names five of the checks of this
+repository that keep entries for the folder's files. Each row is
 judged alone: a main owes a folder's gate only where that folder moved,
 by that folder's list, and the net says each pass and each refusal by the
 folder's name. A main that moved two is good only past both.

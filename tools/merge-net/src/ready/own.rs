@@ -251,22 +251,24 @@ impl Own for At<'_> {
 /// past `main` is `files`: mycelium's writers' gate, then the
 /// harness's, each read from the folder its own word names in
 /// `named`, this ask's environment, then mycelium's counts, asked of
-/// main's copy of their script (`lists.rs`), then which road a head
+/// main's copy of their script (`lists.rs`), then the rows of the
+/// lists that only shrink, held to main's (`lists/rows.rs`), then which road a head
 /// of mycelium's is on where main moved under it, which is told and
-/// owes nothing (`which/`). The last three read main in the
+/// owes nothing (`which/`). The last four read main in the
 /// repository at `repo`.
 fn gates(
     repo: &std::path::Path,
     (commit, main): (&str, &str),
     files: &[String],
     named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
-) -> [Result<Option<String>, String>; 4] {
+) -> [Result<Option<String>, String>; 5] {
     let writers = named(super::writers::FOLDER);
     let harness = named(super::harness::FOLDER);
     [
         super::writers::here(commit, main, files, writers.as_deref()),
         super::harness::here(repo, commit, main, files, harness.as_deref()),
         super::lists::here(repo, commit, main, files),
+        super::lists::rows::here(repo, commit, main, files),
         Ok(super::which::here(repo, commit, main, files)),
     ]
 }
@@ -308,7 +310,7 @@ mod tests {
         let only = |word: &'static str| {
             move |asked: &str| (asked == word).then(|| "/no/such/folder".into())
         };
-        let [writers, harness, _, _] = gates(
+        let [writers, harness, _, _, _] = gates(
             &repo,
             at,
             &moves("harness/a/b.ts"),
@@ -321,16 +323,17 @@ mod tests {
             "a harness head with its folder named wasn't asked the harness's gate of that \
              folder alone: {writers:?} {harness:?}"
         );
-        let [writers, harness, counts, road] = gates(
+        let [writers, harness, counts, rows, road] = gates(
             &repo,
             at,
             &moves("harness/a/b.ts"),
             &only("WRITERS_GATE_OUT"),
         );
         assert_eq!(
-            [counts, road],
-            [Ok(None), Ok(None)],
-            "a head moving nothing under mycelium/ was asked of its counts or told its road"
+            [counts, rows, road],
+            [Ok(None), Ok(None), Ok(None)],
+            "a head moving nothing under mycelium/ and no row of a list that only shrinks \
+             was asked of its counts or its rows, or told its road"
         );
         assert!(
             writers == Ok(None)
@@ -339,7 +342,7 @@ mod tests {
                     .is_err_and(|why| why.contains("HARNESS_GATE_OUT names no folder here")),
             "the writers' folder was read as the harness's: {writers:?} {harness:?}"
         );
-        let [writers, harness, counts, road] = gates(
+        let [writers, harness, counts, _, road] = gates(
             &repo,
             at,
             &moves("mycelium/src/main.rs"),
@@ -361,6 +364,27 @@ mod tests {
                 .is_err_and(|why| !why.contains("/no/such/folder"))
                 && harness == Ok(None),
             "the harness's folder was read as the writers': {writers:?} {harness:?}"
+        );
+    }
+
+    #[test]
+    fn a_head_that_lays_a_row_of_a_list_that_only_shrinks_is_owed_by_its_gate() {
+        let repo = crate::tests::scratch("own-rows");
+        std::fs::write(repo.join("w"), "").unwrap();
+        crate::tests::git_in(&repo, &["add", "w"]);
+        let main = crate::tests::commit(&repo, "a");
+        let row = "tests/repository/stands-alone-waiting/x.nix";
+        std::fs::create_dir_all(repo.join(row).parent().unwrap()).unwrap();
+        std::fs::write(repo.join(row), "{ \"x\" = 1; }\n").unwrap();
+        crate::tests::git_in(&repo, &["add", row]);
+        let head = crate::tests::commit(&repo, "b");
+        let [.., rows, _] = gates(&repo, (&head, &main), &[row.to_owned()], &|_| None);
+        std::fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            rows.as_ref()
+                .is_err_and(|why| why.contains("hold 1 lines where main holds 0")),
+            "a head that lays a row of a list that only shrinks wasn't owed by the \
+             gates `ready` asks: {rows:?}"
         );
     }
 

@@ -4,11 +4,14 @@ What `../wire.rs` keeps apart from itself for its length:
 
 - `acts.rs`: a named act as it is asked at the socket, and the act a
   run is between nodes.
+- `joined.rs`: what a join says of itself to its machine's node.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
 - `ran.rs`: what a run says as it goes.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it.
+- `started.rs`: a program started held, as a node answers the start
+  that began it.
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
 - `unattended.rs`: what a start says of who attends the session it

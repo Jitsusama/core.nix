@@ -20,6 +20,11 @@
     "refs/judged/ma in",
     "refs/judged/ma*n",
     "refs/judged/main\n",
+    "refs/judged/main.lock",
+    "refs/judged.lock/main",
+    "refs/judged/.main",
+    "refs/judged/main.",
+    "refs/judged/ma..in",
     "+refs/judged/main",
     "-refs/judged/main"
   ],
@@ -27,6 +32,8 @@
     "refs/judged/main",
     "refs/heads/main",
     "refs/tags/v1.2.3",
-    "refs/judged/a/longer_name-of.parts"
+    "refs/judged/a/longer_name-of.parts",
+    "refs/judged./main",
+    "refs/judged/a./longer.name"
   ]
 }

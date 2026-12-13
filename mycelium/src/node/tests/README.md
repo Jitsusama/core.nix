@@ -48,6 +48,8 @@ areas sharing one would hide one from a reader:
   start nothing. One placed on a machine that dialled this node,
   whose link here carries no input, is refused in words that name
   which machine dialled which, and that link is handed nothing.
+  A piece that waits at the node, no far end having said it takes
+  one, is none of the count its record ends with.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -1089,7 +1091,8 @@ areas sharing one would hide one from a reader:
   first given up on and that every place is kept, each once; an ask
   is answered by a look of its own again once they answer, which
   the log says once; and the look at fences takes no second place
-  while its last has not answered.
+  while its last has not answered. Of the rig itself: letting go
+  of the hold on its pipe ends each of eight reads of it.
 - `nobody_attends.rs`: a start that says nobody attends its session.
   The book keeps the word of any relay; the node says it itself of a
   sprout or a start asked from a hold it keeps so, a gate's start and
@@ -1305,8 +1308,9 @@ areas sharing one would hide one from a reader:
   sessions says it with their rows there.
 - `before_the_read.rs`: what a node answers while it still reads
   the messages its store held as it started. A seat's presence, a
-  process counted present and a link end's asks of who started its
-  sessions and how their returns stand are answered; every other
+  process counted present and a link end's asks of what its node
+  keeps and guards, who started its sessions and how their returns
+  stand are answered; every other
   word waits and is answered once the read ends, a worker's later
   word that reads no message among them, a line of two keys
   whatever its first is, and an asker that only ended its saying.

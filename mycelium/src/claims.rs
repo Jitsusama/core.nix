@@ -111,8 +111,11 @@ const TAKEN: [&str; 3] = ["own", "seen", "leaving"];
 const FROM_MOST: usize = 16;
 
 /// The rule a node whose sessions run as another account judges an
-/// end by, which frees no tree yet.
-const SEAT: &str = "seat";
+/// end by, which frees no tree yet: by the word a node is to say
+/// for it, and by the one every node has said, which an end kept
+/// from before says for good, since no kept end is rewritten.
+/// Either is the one rule.
+const SESSION: [&str; 2] = ["session", "seat"];
 
 /// A claim as its file says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,8 +152,11 @@ pub enum Why {
     /// the rules taken here or fewer of them in their order and
     /// says no time that reads.
     Unjudged,
-    /// A session that claims it ended by a seat's rules.
-    Seat,
+    /// A session that claims it ended by a seat's rules. Said by
+    /// the word it was first, until whatever reads what is said
+    /// here takes the new one.
+    #[serde(rename = "seat")]
+    Session,
     /// The end of a session that claims it was judged by rules that
     /// aren't taken here, as a later node's.
     Rules,
@@ -229,7 +235,9 @@ pub struct Counts {
     unknown: usize,
     grace: usize,
     unjudged: usize,
-    seat: usize,
+    /// Said by the word it was first, as [`Why::Session`] is.
+    #[serde(rename = "seat")]
+    session: usize,
     rules: usize,
     shared: usize,
     unnamed: usize,
@@ -355,8 +363,8 @@ fn why(stands: &Stands, now: jiff::Timestamp, grace: jiff::SignedDuration) -> Wh
     if by.is_empty() {
         return Why::Unjudged;
     }
-    if by.iter().any(|rule| rule == SEAT) {
-        return Why::Seat;
+    if by.iter().any(|rule| SESSION.contains(&rule.as_str())) {
+        return Why::Session;
     }
     // Fewer of the rules taken, in their order: `own` alone, or
     // `own` then `seen`.
@@ -516,7 +524,7 @@ pub fn counts(judged: &[Judged]) -> Counts {
             Why::Unknown => &mut counts.unknown,
             Why::Grace => &mut counts.grace,
             Why::Unjudged => &mut counts.unjudged,
-            Why::Seat => &mut counts.seat,
+            Why::Session => &mut counts.session,
             Why::Rules => &mut counts.rules,
             Why::Lesser => &mut counts.lesser,
             Why::Shared => &mut counts.shared,
@@ -550,8 +558,8 @@ impl Judged {
             Why::Unjudged => "the end of a session that claims it says no rule it was judged \
                               by, or no time"
                 .to_owned(),
-            Why::Seat => "a session that claims it ended by a seat's rules, which free no \
-                          tree yet"
+            Why::Session => "a session that claims it ended by a seat's rules, which free \
+                             no tree yet"
                 .to_owned(),
             Why::Rules => "the end of a session that claims it was judged by rules that \
                            aren't taken here"
@@ -604,7 +612,7 @@ impl Counts {
             self.unknown,
             self.grace,
             self.unjudged,
-            self.seat,
+            self.session,
             self.rules,
             self.shared,
             self.unnamed,

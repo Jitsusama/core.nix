@@ -73,6 +73,8 @@ fn a_row_under_what_is_already_made_empty_is_passed_by() {
     // empty and read-only, so such a row failed every release after the
     // yes: one under a folder the list empties, under an earlier row of
     // the machine's own, and under ~/.ssh where the list keeps it not.
+    // A folder beside one made empty, whose name only opens as its does,
+    // is under nothing: passed by too, it was left whole and unsaid.
     let running = Running::releasing_hiding(
         "asks-own-nested",
         &[LISTED],
@@ -82,11 +84,14 @@ fn a_row_under_what_is_already_made_empty_is_passed_by() {
             ".own-folder/inside",
             ".own-folder/deeper/",
             ".ssh/id_ed25519",
+            ".own-folder-too/inside",
         ],
     );
     let home = running.folder.join("home");
     std::fs::create_dir_all(home.join(".own-folder/deeper")).unwrap();
     std::fs::write(home.join(".own-folder/inside"), "a key").unwrap();
+    std::fs::create_dir_all(home.join(".own-folder-too")).unwrap();
+    std::fs::write(home.join(".own-folder-too/inside"), "a key").unwrap();
     let args = released_beside(&running, "7323456789abcdef0123456789abcdef");
     let home = std::fs::canonicalize(home).unwrap();
     holds(&args, &[Path::new("--tmpfs"), &home.join(".own-folder")]);
@@ -101,6 +106,11 @@ fn a_row_under_what_is_already_made_empty_is_passed_by() {
             "bubblewrap was told to mount on {named}, inside what it made empty: {args:?}"
         );
     }
+    assert_eq!(
+        bound_over(&args, &home.join(".own-folder-too/inside")),
+        [Path::new("/dev/null")],
+        "what was bound over a row beside the folder made empty: {args:?}"
+    );
 }
 
 #[test]

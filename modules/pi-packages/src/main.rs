@@ -17,7 +17,8 @@ use terminal_kit::{Context, Exit, Failure, Format, Help, Room, layout};
 
 use pi_packages::ask::{Asked, Named, asked, usage};
 use pi_packages::config::{Config, Package};
-use pi_packages::follows;
+use pi_packages::environment;
+use pi_packages::follows::{self, Names};
 use pi_packages::hold::{self, Hold};
 use pi_packages::run::{self, Done, Outcome, Pace};
 use pi_packages::version::Place;
@@ -34,7 +35,7 @@ fn help() -> Help {
     .example("pi-packages", "where each package is, and any hold")
     .example(
         "pi-packages update --now",
-        "each to its branch's head, swapped in now",
+        "each to its branch's head or its ref, swapped in now",
     )
     .example("pi-packages hold a demo", "swaps nothing until released")
     .subcommand(
@@ -42,19 +43,22 @@ fn help() -> Help {
             .example("pi-packages status", "the same as bare pi-packages"),
     )
     .subcommand(
-        sub("update", "each to its branch, swapping hourly at most")
-            .example("pi-packages update", "builds each, swapping in on the hour")
-            .example("pi-packages update --now", "swaps in now")
-            .example(
-                "pi-packages update --now --at KEY=COMMIT",
-                "that package to that commit alone",
-            )
-            .option("--now", "swaps in now, unless a hold stands")
-            .option(
-                "--at KEY=COMMIT",
-                "one package, KEY as status names it, to a whole commit on its line",
-            )
-            .exit(Exit::Failed, "a package wasn't updated"),
+        sub(
+            "update",
+            "each to its branch or ref, swapping hourly at most",
+        )
+        .example("pi-packages update", "builds each, swapping in on the hour")
+        .example("pi-packages update --now", "swaps in now")
+        .example(
+            "pi-packages update --now --at KEY=COMMIT",
+            "that package to that commit alone",
+        )
+        .option("--now", "swaps in now, unless a hold stands")
+        .option(
+            "--at KEY=COMMIT",
+            "one package, KEY as status names it, to a whole commit on its line",
+        )
+        .exit(Exit::Failed, "a package wasn't updated"),
     )
     .subcommand(
         sub("sweep", "removes the versions no pi runs")
@@ -269,7 +273,7 @@ fn outcome_lines(
             &name,
             short(commit),
             package.follows.as_deref().unwrap_or("its ref"),
-            names.as_deref().map(short),
+            names.as_ref().map(|names| names.cut(SHORT)).as_ref(),
         ),
         Done::Moved {
             from: Some(from),
@@ -328,6 +332,7 @@ fn outcome_fact(package: &Package, outcome: &Outcome) -> Value {
         Done::Stays { names, .. } => names.as_ref(),
         _ => None,
     };
+    let apart = names.map(|names| matches!(names, Names::Apart(_)));
     let (done, commit, from, why, waits_until, hold) = match &outcome.done {
         Done::Current { commit } => ("current", Some(commit), None, None, None, None),
         Done::Stays { commit, .. } => ("stays", Some(commit), None, None, None, None),
@@ -363,7 +368,8 @@ fn outcome_fact(package: &Package, outcome: &Outcome) -> Value {
         "done": done,
         "commit": commit,
         "follows": package.follows,
-        "names": names,
+        "names": names.map(Names::commit),
+        "apart": apart,
         "from": from,
         "why": why,
         "waits_until": waits_until,
@@ -501,20 +507,39 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
         ));
         lines.push(("hold", hold_fact(hold)));
     }
+    let env = environment::build_env(config);
     for package in &config.packages {
         let name = name(package);
-        let current = Place::of(config, package).current_commit();
+        let place = Place::of(config, package);
+        let current = place.current_commit();
         let at = match &current {
             Some(commit) => format!("{name}: current is {}", short(commit)),
             None => format!("{name}: nothing installed yet"),
         };
-        text.push(match &package.follows {
-            Some(reference) => format!("{at}; it follows {reference}"),
+        // What the ref names as the mirror last fetched it, so a ref
+        // that was never moved, or was taken away, is seen here.
+        let names = package
+            .follows
+            .as_ref()
+            .map(|reference| (reference, follows::named(config, &place, reference, &env)));
+        text.push(match &names {
+            Some((reference, names)) => {
+                let cut = names
+                    .clone()
+                    .map(|commit| commit.map(|commit| short(&commit).to_owned()));
+                format!("{at}; {}", follows::told(reference, &cut))
+            }
             None => at,
         });
+        let names = names.and_then(|(_, names)| names.ok().flatten());
         lines.push((
             "package",
-            json!({ "package": name, "current": current, "follows": package.follows }),
+            json!({
+                "package": name,
+                "current": current,
+                "follows": package.follows,
+                "names": names,
+            }),
         ));
     }
     let packages: Vec<Value> = lines

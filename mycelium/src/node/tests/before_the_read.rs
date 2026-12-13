@@ -8,9 +8,9 @@
 //! carries a session's end out 20 s after it hears it: so the room's
 //! rows ended there at each start of its node, and came back. These
 //! hold the node to taking a session's presence, and a link end's
-//! asks of who started its sessions and how their returns stand,
-//! while that read runs, and to keeping every word that reads its
-//! messages waiting until the read is over.
+//! asks of what its node keeps and guards, who started its sessions
+//! and how their returns stand, while that read runs, and to keeping
+//! every word that reads its messages waiting until the read is over.
 //!
 //! And to what becomes of one that waits. An asker that hangs up is
 //! let go at once, where a node at home reads for minutes and each
@@ -289,6 +289,40 @@ async fn a_links_end_is_answered_while_its_node_reads_its_store() {
             returns.next("how their returns stand is said while the store is read"),
             json!({"Ok": {"Returns": {}}}),
             "a node that keeps no line says no return of the session asked of"
+        );
+        held.let_go();
+    })
+    .await
+    .expect("the end's run");
+    stopped(running).await;
+}
+
+// An end of a link asks its node what it keeps and what it guards
+// before it says its hello to the machine that dialled it, and a
+// node answers both from what it was started with, reading no
+// message for either. Held for the store's read, an end begun
+// while it ran said no hello to the machine that dialled it until
+// the read was over, which on one worker took 26 s.
+#[tokio::test]
+async fn a_links_end_is_told_what_its_node_keeps_and_guards_while_it_reads_its_store() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    tokio::task::spawn_blocking(move || {
+        let mut keeps = Asking::of(&socket);
+        keeps.say(&json!({"Keeps": {}}));
+        let kept = keeps.next("what it keeps is said while the store is read");
+        assert!(
+            kept["Ok"]["Keeps"].is_object(),
+            "the folders the node was started with: {kept}"
+        );
+        let mut guards = Asking::of(&socket);
+        guards.say(&json!({"Guarded": {}}));
+        assert_eq!(
+            guards.next("what it guards is said while the store is read"),
+            json!({"Ok": {"Guarded": []}}),
+            "a node started to guard no network says none"
         );
         held.let_go();
     })

@@ -3,6 +3,14 @@
 The tests of `../../sprout.rs` past those in `../tests.rs`, one file
 to an area, each a module of `tests.rs` that shares its helpers:
 
+- `afar.rs`: what a hosted session's sprout keeps of its asking
+  while a view of its conversation from another machine stands. One
+  said the person's is counted as a join here is. One none said
+  whose leaves no count said while it stands, and a count
+  is said again once it has left. A node counts 64 views at most
+  that one machine's link key asked and 256 that link keys asked in
+  all, apart from this machine's own joins, each refused past it in
+  words; one from what is shaped as no machine is refused too.
 - `answered.rs`: what a lane begun below its asker's hold is
   answered. The address a session of it is present as, once one is;
   no address and no refusal where none is present by the time its

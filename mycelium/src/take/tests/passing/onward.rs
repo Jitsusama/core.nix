@@ -45,7 +45,7 @@ fn stray(tern: &Stood, path: &Path, what: &str) -> String {
     format!(
         "take passed on no further: mycelium at {}, which this node proved: {} stood as \
          {what}, so its take is read as asking for no passing; one that did ask was heard \
-         by a node from before the word named its build, and each room is then asked by name",
+         by a node from before the word named its build, and each machine is then asked by name",
         path.display(),
         tern.given.links.join("mycelium.onward").display()
     )
@@ -98,7 +98,7 @@ async fn a_build_proved_goes_onward_where_its_take_asked_and_no_mark_holds_it() 
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this room",
+             and holds the build to this machine",
             path.display(),
             mark.display()
         )],
@@ -244,7 +244,7 @@ async fn a_rooms_hold_is_the_reason_said_beside_a_stray_word() {
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this room",
+             and holds the build to this machine",
             path.display(),
             mark.display()
         )],

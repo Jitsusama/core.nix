@@ -112,21 +112,55 @@ async fn a_desks_session_the_person_carries_keeps_no_word_where_somebody_attends
 /// look that came to read it waiting.
 pub(in crate::node::tests) struct NeverTold {
     at: PathBuf,
-    _held: fs::File,
+    held: Option<fs::File>,
 }
 
 impl Drop for NeverTold {
-    // The pipe's name goes before its hold does. A look that first
-    // reaches the pipe once its hold is gone opens a pipe nobody
-    // holds, and such an open waits for as long as nobody does: its
-    // thread would never end, nor a runtime that waits for it. With
-    // the name gone first, an open that finds the pipe finds it
-    // held, and every later one finds no file.
+    // The pipe is moved to a name no look knows before its hold
+    // goes. A look that first reaches the pipe once its hold is gone
+    // opens a pipe nobody holds, and such an open waits for as long
+    // as nobody does: its thread would never end, nor a runtime that
+    // waits for it. With the name gone first, an open that finds the
+    // pipe finds it held, and every later one finds no file. Then
+    // every look at its read is ended before this answers, which the
+    // hold's going alone does on one kernel and not on another.
     fn drop(&mut self) {
-        let gone = fs::remove_file(&self.at);
+        let aside = self.at.with_extension("let-go");
+        let moved = fs::rename(&self.at, &aside);
+        drop(self.held.take());
+        let ended = moved.and_then(|()| read_by_nothing(&aside));
+        let gone = fs::remove_file(&aside);
         if !std::thread::panicking() {
-            gone.expect("the pipe's name is taken away before its hold is let go");
+            ended.expect("each look at the pipe ends once its hold is let go");
+            gone.expect("the pipe is taken away once nothing reads it");
         }
+    }
+}
+
+/// Ends every read of the pipe `at`, which nothing holds to write
+/// and no look can come to any more, and answers once nothing has
+/// it open to read. Some kernels hand a pipe's end to one of the
+/// readers waiting at it and leave the rest reading for good; each
+/// hold taken and let go again ends a reader more, and an open to
+/// write that waits on nothing is refused once none is left. It is
+/// tried within [`LOOKS_WITHIN`], and fails saying so past that.
+fn read_by_nothing(at: &Path) -> io::Result<()> {
+    use rustix::fs::{Mode, OFlags};
+    let ends = std::time::Instant::now() + LOOKS_WITHIN;
+    loop {
+        let flags = OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        match rustix::fs::open(at, flags, Mode::empty()) {
+            Err(rustix::io::Errno::NXIO) => return Ok(()),
+            Err(other) => return Err(other.into()),
+            Ok(held) => drop(held),
+        }
+        if std::time::Instant::now() >= ends {
+            return Err(io::Error::other(format!(
+                "a look still had the pipe open to read {} s after its hold was let go",
+                LOOKS_WITHIN.as_secs()
+            )));
+        }
+        std::thread::yield_now();
     }
 }
 
@@ -158,6 +192,8 @@ pub(in crate::node::tests) fn laid_as_a_pipe(socket: &Path, what: &str) -> PathB
 /// machine's own clock, the node's being held still. Where no look
 /// came, the pipe's name is taken away with both its ends held, so
 /// one that comes later finds no file, and the case fails saying so.
+/// Letting go of what this answers waits for every look at the pipe
+/// to have ended, so no thread of a look outlives its case.
 pub(in crate::node::tests) async fn held_under_a_look(at: PathBuf) -> NeverTold {
     use rustix::fs::{Mode, OFlags};
     let ends = std::time::Instant::now() + LOOKS_WITHIN;
@@ -165,11 +201,15 @@ pub(in crate::node::tests) async fn held_under_a_look(at: PathBuf) -> NeverTold 
         let flags = OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
         if let Ok(held) = rustix::fs::open(&at, flags, Mode::empty()) {
             let held = fs::File::from(held);
-            return NeverTold { at, _held: held };
+            let held = Some(held);
+            return NeverTold { at, held };
         }
         if std::time::Instant::now() >= ends {
             let both = fs::OpenOptions::new().read(true).write(true).open(&at);
-            drop(both.map(|held| NeverTold { at, _held: held }));
+            drop(both.map(|held| NeverTold {
+                at,
+                held: Some(held),
+            }));
             panic!(
                 "no look at the session's process came to read when it started within {} s \
                  of the carry being asked",

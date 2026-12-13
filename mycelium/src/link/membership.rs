@@ -9,8 +9,9 @@
 //!
 //! Long because each wrap of a membership says the whole of it
 //! again: one held off, one a key proved, one whose key was pinned
-//! from a way, one passed on and one that keeps copies. Its tests
-//! are `membership/tests.rs`.
+//! from a way and one passed on. The one that keeps copies is
+//! `membership/keeps_copies.rs`, and its tests are
+//! `membership/tests.rs`.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -22,8 +23,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::store::folders::safe;
 
+mod keeps_copies;
 mod passers;
 
+pub use keeps_copies::{KeepsCopies, said_to_keep_copies};
 pub use passers::names_a_passer;
 
 /// What this end of a link speaks; an end refuses one that speaks another.
@@ -303,6 +306,12 @@ pub struct Hello {
     /// ([`super::asks::older::cannot_carry`]).
     #[serde(default)]
     pub unattended: bool,
+    /// Whether it takes the sessions a worker's viewers show
+    /// ([`Frame::Watched`](super::Frame::Watched)) and tells each
+    /// with its `footer` while it is named; an end older than this
+    /// skips the frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub watched: bool,
 }
 
 /// Which machines a node links with.
@@ -628,6 +637,7 @@ impl Membership for Realm {
             homes: true,
             lists: true,
             unattended: true,
+            watched: true,
         }
     }
 
@@ -806,65 +816,6 @@ impl<M: Membership> Membership for PassedOnBy<M> {
     fn withdrawn(&self) -> Option<String> {
         self.by.withdrawn()
     }
-}
-
-/// A membership whose far end a key proves ([`Proven`]), where what
-/// started this end said its machine keeps copies of the quests
-/// shared with it. No machine says that in its hello or in what it
-/// declares: it is the word of whoever started this end as that
-/// machine's, in the words it was started with, as the line of the
-/// file of keys that lets a link in is. So it holds only of an end
-/// started as one machine's, by no way passed on: a way is the word
-/// of whichever machine passed it on, and says this of no machine.
-/// All else it admits and proves as `by` does.
-#[derive(Debug, Clone)]
-pub struct KeepsCopies<M>(pub M);
-
-impl<M: Membership> Membership for KeepsCopies<M> {
-    fn hello(&self) -> Hello {
-        self.0.hello()
-    }
-
-    fn admit(&self, other: &Hello) -> Result<(), String> {
-        self.0.admit(other)
-    }
-
-    fn proves(&self) -> bool {
-        self.0.proves()
-    }
-
-    fn pinned(&self) -> Pinned {
-        self.0.pinned()
-    }
-
-    fn keeps_copies(&self) -> bool {
-        self.0.proves() && self.0.pinned() == Pinned::ByAHand
-    }
-
-    fn keyed_to(&self) -> Option<&str> {
-        self.0.keyed_to()
-    }
-
-    fn passed_on_by(&self) -> Option<&str> {
-        self.0.passed_on_by()
-    }
-
-    fn withdrawn(&self) -> Option<String> {
-        self.0.withdrawn()
-    }
-}
-
-/// What `here`'s end of a link says as it opens, where it was
-/// started with the word that `other` keeps copies of the quests
-/// shared with it ([`KeepsCopies`]), so which link was started so,
-/// and whose word that is, is read from the log.
-#[must_use]
-pub fn said_to_keep_copies(here: &str, other: &str) -> String {
-    format!(
-        "{other}'s link here was started with the word that {other} keeps copies of the \
-         quests shared with it: the word of whoever started this end as {other}'s, as a \
-         line of {here}'s file of keys does"
-    )
 }
 
 #[cfg(test)]

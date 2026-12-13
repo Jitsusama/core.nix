@@ -1,0 +1,557 @@
+/**
+ * Trees standing where the broker cuts them that nothing can use.
+ *
+ * A tree is found again by its folder's name, so one the broker's
+ * record forgot is handed over the next time somebody asks for it, as
+ * long as git will read it. One git won't run in can be neither handed
+ * over, released nor cut again, and no checkout's survey lists it: on
+ * 20 November a council killed by a host restart left a snapshot cut
+ * from a clone outside ~/src, whose settings the fence doesn't guard,
+ * and every snapshot of that commit then failed on git's "already
+ * exists".
+ *
+ * Such a tree is set aside whole rather than removed, since git can't
+ * be asked whether it holds uncommitted work: moving it frees its name
+ * and keeps every file it held.
+ */
+
+import { randomBytes } from "node:crypto";
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	statSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { resolvedPath } from "./in-use.ts";
+import { goneGitDir } from "./sweep-orphan.ts";
+import { cutRunning, lockState } from "./tree-entries.ts";
+
+/** A tree nothing can use, and why git can't read it. */
+export interface StrandedTree {
+	path: string;
+	why: string;
+}
+
+/** A tree that looks stranded but stays, and why. */
+export interface KeptTree {
+	path: string;
+	why: string;
+}
+
+/** What is known when asking which trees are stranded. */
+export interface StrandedAsk {
+	/** The folder the broker cuts its trees in. */
+	dir: string;
+	/**
+	 * Every path something live holds, a running session's record, a
+	 * claim or a checkout's git, with its links resolved. None of these
+	 * is stranded, whatever git says of it: each has an owner who takes
+	 * it down. A record whose sessions have all ended is no such hold.
+	 */
+	kept: ReadonlySet<string>;
+	/** Why git won't run in the tree at a path, or nothing when it will. */
+	refusal: (path: string) => string | undefined;
+}
+
+/** What the sweep names a tree it has moved aside to remove. */
+const GOING = ".going-";
+
+/**
+ * How long after its `.git` file is written a tree is left alone. A cut
+ * writes that file first and its record last, after checking out every
+ * file, and a World checkout takes minutes; ten covers the slowest seen.
+ */
+export const CUT_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * Why git won't run in a tree the fence's guard refused, in words of
+ * ours: the guard's own name a path a fenced command can choose.
+ */
+export const GUARD_WORDS =
+	"the fence's guard won't run git there, as it can't trust what git would run in that folder";
+
+/**
+ * The trees in the folder the broker cuts them in that nothing live
+ * holds and git won't read: one whose git folder is gone, or one git is
+ * refused in. A folder with no `.git` file is no worktree, so whatever
+ * put it there judges it.
+ */
+export function strandedTrees(ask: StrandedAsk): StrandedTree[] {
+	let names: string[];
+	try {
+		names = readdirSync(ask.dir);
+	} catch {
+		// No folder yet means no tree was ever cut, so none is stranded.
+		return [];
+	}
+	const stranded: StrandedTree[] = [];
+	for (const name of names.sort()) {
+		if (name.includes(GOING)) continue;
+		const path = join(ask.dir, name);
+		if (!isFolder(path) || ask.kept.has(resolvedPath(path))) continue;
+		if (!looksCut(path)) continue;
+		const why = strandedWhy(path, ask.refusal);
+		if (why !== undefined) stranded.push({ path, why: plainWords(why) });
+	}
+	return stranded;
+}
+
+/**
+ * Why git can't read the worktree at `path`, or nothing when it can:
+ * its git folder is gone, or `refusal` says why git won't run there.
+ */
+export function strandedWhy(
+	path: string,
+	refusal: (path: string) => string | undefined,
+): string | undefined {
+	// The path a `.git` file names is anybody's to write, so it isn't
+	// repeated: the file is there to read.
+	return goneGitDir(path) === undefined
+		? refusal(path)
+		: "the git folder its .git file names is gone";
+}
+
+/** What tells a stranded tree is still being made or used. */
+export interface StrandedSigns {
+	/**
+	 * Which of `paths`, each a real path, a process works in or holds a
+	 * file open in. Nothing when the machine can't say, and then every
+	 * tree is kept.
+	 */
+	busyAmong?(
+		paths: readonly string[],
+	): Promise<ReadonlySet<string> | undefined>;
+	/** Now, in milliseconds since the epoch. */
+	now?: number;
+}
+
+/** Stranded trees split into those reclaim may set aside and those kept. */
+export interface StrandedSplit {
+	free: StrandedTree[];
+	kept: KeptTree[];
+}
+
+/**
+ * Split stranded trees into those nothing is making or using, which
+ * may be set aside, and those kept for now, each saying why: one git
+ * marks locked, as it does while a cut runs; one locked for a reason
+ * other than a cut's English one, which nothing here takes away; one cut within
+ * {@link CUT_GRACE_MS}, whose record may not be written yet; and one
+ * a process works in, or every one when the machine can't say.
+ */
+export async function splitStranded(
+	trees: readonly StrandedTree[],
+	signs: StrandedSigns,
+): Promise<StrandedSplit> {
+	const now = signs.now ?? Date.now();
+	const kept: KeptTree[] = [];
+	const quiet: StrandedTree[] = [];
+	for (const tree of trees) {
+		const why = makingWhy(tree.path, now);
+		if (why === undefined) quiet.push(tree);
+		else kept.push({ path: tree.path, why });
+	}
+	if (quiet.length === 0) return { free: [], kept };
+	const busy = await signs.busyAmong?.(
+		quiet.map((tree) => resolvedPath(tree.path)),
+	);
+	if (busy === undefined) {
+		return {
+			free: [],
+			kept: [
+				...kept,
+				...quiet.map((tree) => ({ path: tree.path, why: CANT_SAY })),
+			],
+		};
+	}
+	return {
+		free: quiet.filter((tree) => !busy.has(resolvedPath(tree.path))),
+		kept: [
+			...kept,
+			...quiet
+				.filter((tree) => busy.has(resolvedPath(tree.path)))
+				.map((tree) => ({ path: tree.path, why: WORKED_IN })),
+		],
+	};
+}
+
+/** Why a stranded tree a process works in stays. */
+export const WORKED_IN =
+	"git won't read it, but something works in it, so it stays for now";
+
+/** Why a stranded tree stays where the machine can't say what works in it. */
+export const CANT_SAY =
+	"git won't read it, but this machine can't say whether something works in it, so it stays";
+
+/**
+ * Why a stranded tree locked for a reason other than a cut's English
+ * one stays, a lock a cut killed before git was told English included: a re-cut
+ * never forgets such a lock, so setting the tree aside would leave its
+ * name uncuttable. The lock is read where the tree's own `.git` points,
+ * which whatever ran in it could have written, so this says what git's
+ * files hold rather than who put it there. A lock in the entry of the
+ * checkout reclaim runs from never gets here: git there lists the tree,
+ * and reclaim leaves every tree it lists to git. A lock kept only in
+ * another clone's entry, where the tree's `.git` doesn't point, can't be
+ * seen from here, so that tree is set aside whole, and the clone's next
+ * cut of its name fails with git's word that it is missing but locked.
+ */
+export const HAND_LOCKED =
+	"git won't read it, but git's entry for it is locked for a reason other than the English one a cut gives, as `git worktree lock` leaves, or a cut killed before git here was told English, or a sandboxed command in it writes, so it stays until `git worktree unlock`, run from the clone that cut it and never inside it or in a folder its `.git` names, which a sandboxed command could have written, takes that lock away; a lock that is neither a plain file nor a link to one, such as a fifo or a folder, which git never writes, may hold `git worktree unlock` and `git worktree list` waiting or fail them, so move it aside from that clone's entry by hand without reading it; where that clone doesn't know it, another checkout of the repository may have cut it, or a sandboxed command written the lock, so unlock it from a checkout of yours whose `git worktree list` names it, never one found through its `.git`, or move it aside by hand";
+
+/**
+ * Why a tree may still be being cut, or must stay where it is, or
+ * nothing: git marks a worktree locked while `worktree add` fills it,
+ * a cut writes its record only once it ends, and a lock no cut put
+ * there is never taken away here. A tree whose repository is away, as
+ * release keeps one its session holds for a repair, is set aside here
+ * like any other: nothing holds it, nothing here tells a clone deleted
+ * for good from one moved or unmounted, and setting it aside keeps every
+ * file and its `.git` as `.git-was`, from which it can still be mended.
+ */
+function makingWhy(path: string, now: number): string | undefined {
+	// Read once, so a second read failing can't say the hand lock's words.
+	const lock = lockState(path);
+	if (lock?.kind === "unseen") {
+		const which =
+			lock.of === "git file"
+				? "its .git couldn't be read"
+				: "git's entry for it, where its .git points, couldn't be looked at";
+		return `git won't read it, and ${which} (${lock.code}), so whether it is locked can't be told and it stays; once that can be read, \`work tidy\` judges it again, or move it aside by hand`;
+	}
+	if (lock?.kind === "hand") return HAND_LOCKED;
+	if (cutRunning(path, now)) {
+		return "git won't read it, but git marks it locked, as it does while a cut runs, so it stays; said again past an hour, something still running in it may be writing the lock";
+	}
+	try {
+		if (now - statSync(join(path, ".git")).mtimeMs < CUT_GRACE_MS) {
+			return "git won't read it, but it was cut in the last ten minutes and its cut may not have ended, so it stays";
+		}
+	} catch {
+		// Its `.git` went since it was listed, which nothing explains as
+		// well as somebody at work in it, so it isn't taken as free.
+		return "its .git went while it was asked about, so it stays";
+	}
+	return undefined;
+}
+
+/**
+ * Part a tree set aside from git's entry for it, keeping its `.git` file
+ * as `.git-was` to read. A cut again at its name takes the entry's name
+ * back, and a git run in the old folder would then read and write the
+ * new tree's index and HEAD.
+ */
+function unlink(aside: string): void {
+	// A `.git-was` the tree already holds is its own, which a rename
+	// onto it would quietly replace, so the `.git` takes a free name.
+	// The tries are few and each name wide, so a tree whose names were
+	// filled in advance, as a command in the sandbox may fill them, is
+	// refused rather than searched for good on pi's one thread.
+	let was = join(aside, ".git-was");
+	for (let tried = 0; existsLink(was); tried++) {
+		if (tried === PART_TRIES) {
+			throw new Error(`no free name was left in ${aside} to keep its .git as`);
+		}
+		was = join(aside, `.git-was-${randomBytes(4).toString("hex")}`);
+	}
+	try {
+		renameSync(join(aside, ".git"), was);
+	} catch (error) {
+		// No `.git` left to part it from: nothing names an entry. Any
+		// other refusal leaves it naming one, which the caller must hear.
+		if (codeOf(error) !== "ENOENT") throw error;
+	}
+}
+
+/** How many names past `.git-was` a parting tries before it is refused. */
+const PART_TRIES = 16;
+
+/** The code a failed file call left, where it left one. */
+function codeOf(error: unknown): string | undefined {
+	return error instanceof Error &&
+		"code" in error &&
+		typeof error.code === "string"
+		? error.code
+		: undefined;
+}
+
+/** What a thrown thing says, as words. */
+function messageOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * A tree moved aside whose `.git` couldn't be parted from git's entry
+ * and that couldn't go back either: it stands at `aside`, every file in
+ * it, still naming the entry, so a caller says where rather than gone.
+ * Its reasons are kept apart from where it is, so a caller shortening
+ * them never shortens the path.
+ */
+export class StuckAside extends Error {
+	/** Where the tree stands now. */
+	readonly aside: string;
+	/** Why it is neither parted nor back, without where it is. */
+	readonly reasons: string;
+
+	constructor(aside: string, reasons: string) {
+		super(`It is at ${aside}, every file in it, ${reasons}`);
+		this.name = "StuckAside";
+		this.aside = aside;
+		this.reasons = reasons;
+	}
+}
+
+/** Whether anything at all stands at `path`, a dangling link included. */
+function existsLink(path: string): boolean {
+	try {
+		lstatSync(path);
+		return true;
+	} catch {
+		// Nothing there to stat.
+		return false;
+	}
+}
+
+/** What became of one stranded tree. */
+export type SetAsideTree =
+	| { kind: "set-aside"; path: string; aside: string }
+	/** Moved to `aside`, but neither parted from git's entry nor back. */
+	| { kind: "stuck"; path: string; aside: string; why: string }
+	| { kind: "kept"; path: string; why: string }
+	| { kind: "gone"; path: string }
+	| { kind: "refused"; path: string; why: string };
+
+/** The broker's records, as far as setting a tree aside needs them. */
+export interface StrandedRecords {
+	/** Every tree a record names. */
+	recall(): readonly { path: string }[];
+	/**
+	 * Run `take` on a recorded tree only while every session each record at
+	 * its path names has ended, judged under all their locks, and forget
+	 * them once it is taken. Answers nothing when `take` didn't run.
+	 */
+	whileUnheld(path: string, take: () => Promise<boolean>): Promise<unknown>;
+}
+
+/** What setting stranded trees aside needs. */
+export interface SetAsideDeps {
+	/** Where they go: {@link strandedDir}. */
+	into: string;
+	/** The broker's records, or nothing where there are none. */
+	records?: StrandedRecords;
+	/** How a moved tree's `.git` is parted from git's entry, as {@link setAsideWhole} takes it. */
+	part?: (aside: string) => void;
+}
+
+/** Where stranded trees are set aside: beside the trees' folder, never in it. */
+export function strandedDir(treesDir: string): string {
+	return join(dirname(treesDir), "stranded");
+}
+
+/** How many trees wait in `into`, set aside by earlier reclaims. */
+export function setAsideEarlier(into: string): number {
+	try {
+		return readdirSync(into).filter((name) => isFolder(join(into, name)))
+			.length;
+	} catch {
+		// Nothing was ever set aside.
+		return 0;
+	}
+}
+
+/**
+ * Move each stranded tree aside whole, under a name of its own in
+ * `into`, and say where each went. One with a record moves only under
+ * that record's lock while every session it names has ended, as the
+ * sweep takes a tree, and its record goes with it. One gone by its turn,
+ * as another reclaim or the sweep took it, is said to be. A move
+ * refused leaves the tree where it was and says why, without holding
+ * up the rest. One that moved but could neither be parted nor go back
+ * has left its path, so its record goes as a moved one's does, and it
+ * is said as stuck where it stands.
+ */
+export async function setAside(
+	trees: readonly StrandedTree[],
+	deps: SetAsideDeps,
+): Promise<SetAsideTree[]> {
+	const done: SetAsideTree[] = [];
+	for (const tree of trees) {
+		if (!existsSync(tree.path)) {
+			done.push({ kind: "gone", path: tree.path });
+			continue;
+		}
+		let aside = "";
+		let refused: string | undefined;
+		let gone = false;
+		let stuck: StuckAside | undefined;
+		const moved = (): SetAsideTree =>
+			stuck === undefined
+				? { kind: "set-aside", path: tree.path, aside }
+				: {
+						kind: "stuck",
+						path: tree.path,
+						aside: stuck.aside,
+						why: plainWords(stuck.reasons),
+					};
+		const move = async () => {
+			try {
+				aside = setAsideWhole(tree.path, deps.into, deps.part);
+			} catch (error) {
+				// It has left its path, so a record kept would name
+				// whatever stands there next.
+				if (error instanceof StuckAside) {
+					stuck = error;
+					return true;
+				}
+				// Another reclaim, or the sweep, may have taken it first,
+				// unless it was this move that left it elsewhere.
+				gone = !existsSync(tree.path);
+				refused = plainWords(
+					error instanceof Error ? error.message : String(error),
+				);
+				return false;
+			}
+			return true;
+		};
+		const real = resolvedPath(tree.path);
+		const recorded = deps.records
+			?.recall()
+			.find((one) => resolvedPath(one.path) === real);
+		if (recorded !== undefined && deps.records !== undefined) {
+			const took = await deps.records.whileUnheld(recorded.path, move);
+			if (took !== undefined) {
+				done.push(moved());
+			} else if (gone) {
+				done.push({ kind: "gone", path: tree.path });
+			} else if (refused !== undefined) {
+				done.push({ kind: "refused", path: tree.path, why: refused });
+			} else if (!existsSync(tree.path)) {
+				done.push({ kind: "gone", path: tree.path });
+			} else if (
+				!deps.records.recall().some((one) => resolvedPath(one.path) === real)
+			) {
+				done.push({
+					kind: "kept",
+					path: tree.path,
+					why: "its record went while it was asked about, so it stays for the next reclaim",
+				});
+			} else {
+				done.push({
+					kind: "kept",
+					path: tree.path,
+					why: "its record names a session that may still hold it, so it stays",
+				});
+			}
+			continue;
+		}
+		if (await move()) done.push(moved());
+		else if (gone) done.push({ kind: "gone", path: tree.path });
+		else done.push({ kind: "refused", path: tree.path, why: refused ?? "" });
+	}
+	return done;
+}
+
+/**
+ * Move the tree at `path` aside whole, under a name of its own in
+ * `into`, parted from git's entry for it, and answer where it went.
+ * Running no git, so it serves a tree git won't run in as well as one
+ * git can't read. Throws, leaving the tree where it was, when the move
+ * or the parting is refused, or when `path` is a link rather than a
+ * folder; throws {@link StuckAside}, naming where it is, when the
+ * parting is refused and the tree can't go back. `part` stands in for
+ * the parting, so a test can refuse it.
+ */
+export function setAsideWhole(
+	path: string,
+	into: string,
+	part: (aside: string) => void = unlink,
+): string {
+	// A link moves as itself, but parting its `.git` would rename the
+	// `.git` of whatever it points at, somewhere nothing chose.
+	if (!lstatSync(path).isDirectory()) {
+		throw new Error(`${path} isn't a folder of its own`);
+	}
+	const aside = join(
+		into,
+		`${basename(path)}-${randomBytes(4).toString("hex")}`,
+	);
+	mkdirSync(into, { recursive: true });
+	renameSync(path, aside);
+	try {
+		part(aside);
+	} catch (error) {
+		// Still naming git's entry, it isn't set aside: it goes back.
+		try {
+			renameSync(aside, path);
+		} catch (back) {
+			// Neither parted nor back: where it is is kept apart from why,
+			// so no shortening of the words loses it.
+			throw new StuckAside(
+				aside,
+				`still naming git's entry: its .git couldn't be renamed (${messageOf(error)}) and it couldn't go back to ${path} (${messageOf(back)})`,
+			);
+		}
+		throw error;
+	}
+	return aside;
+}
+
+/** The longest stretch of git's words said back. */
+const WORDS_MAX = 200;
+
+/**
+ * Words from git or the guard, as one plain line said back: a path in
+ * them may be anything a sandboxed command wrote into a `.git` file, so
+ * its line breaks and control characters go and a long one is cut.
+ */
+export function plainWords(said: string): string {
+	const flat = oneLine(said);
+	return flat.length > WORDS_MAX ? `${flat.slice(0, WORDS_MAX)}...` : flat;
+}
+
+/**
+ * `said` as one plain line and whole: its line breaks and control
+ * characters go and nothing is cut, for a name that must still name
+ * what it did once said back, as a path or a ref does.
+ */
+export function oneLine(said: string): string {
+	// Control characters of both sets, the marks that turn text's
+	// direction, and the separators some readers break lines at.
+	return said
+		.replace(
+			// biome-ignore lint/suspicious/noControlCharactersInRegex: what it removes.
+			/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g,
+			" ",
+		)
+		.trim();
+}
+
+/**
+ * Whether the folder at `path` is shaped as a cut worktree, its `.git`
+ * a file naming a git folder, which is all a stranded tree can be.
+ */
+export function looksCut(path: string): boolean {
+	return isFile(join(path, ".git"));
+}
+
+function isFolder(path: string): boolean {
+	try {
+		const stat = lstatSync(path);
+		return stat.isDirectory() && !stat.isSymbolicLink();
+	} catch {
+		// Gone between the listing and now: nothing to judge.
+		return false;
+	}
+}
+
+function isFile(path: string): boolean {
+	try {
+		return lstatSync(path).isFile();
+	} catch {
+		// No `.git` here at all.
+		return false;
+	}
+}

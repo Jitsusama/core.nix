@@ -1,0 +1,318 @@
+/**
+ * A session's footer, said over pi's bus by whoever draws it, held in
+ * the session's presence for a window that frames the session.
+ */
+
+import { mkdirSync } from "node:fs";
+import { createServer, type Server } from "node:net";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SESSION_FOOTER } from "../../../lib/internal/session/footer.ts";
+import { sessionAddress } from "../../../lib/mesh/address.ts";
+import { TONE_READ_EVERY_MS } from "../../../lib/mesh/footer-tone.ts";
+import { fixture, ownPresence, session, startSession } from "./support/mesh.ts";
+
+const footer = {
+	drawn: true,
+	left: [{ text: "~/work", rank: 0 }],
+	right: [{ text: "main", rank: 80 }],
+};
+
+/** A footer said for `whose` session, as the status line says one. */
+const said = (parts: object = footer, whose = session) => ({
+	session: whose,
+	footer: parts,
+});
+
+describe("a session's footer on the mesh", () => {
+	it("is held in its presence each time it is said", async () => {
+		const { emit } = await startSession();
+		expect(ownPresence()).not.toHaveProperty("footer");
+
+		emit(SESSION_FOOTER, said());
+		const first = ownPresence()?.footer;
+		emit(SESSION_FOOTER, said({ ...footer, right: [] }));
+
+		expect(first).toEqual(footer);
+		expect(ownPresence()?.footer).toEqual({ ...footer, right: [] });
+	});
+
+	it("holds one said before the session's peer was made, as a start says it", async () => {
+		await startSession({}, {}, [], undefined, undefined, (early) =>
+			early(SESSION_FOOTER, said()),
+		);
+
+		expect(ownPresence()?.footer).toEqual(footer);
+	});
+
+	// A node built before tones drops a footer for a part's third key,
+	// so a tone reaches the presence only once its own node was read to
+	// hold one, and here no node answers.
+	it("is held without its tones where no node was read to hold them", async () => {
+		const { emit } = await startSession();
+		const warns = {
+			...footer,
+			right: [{ text: "182k", rank: 10, tone: "warning" }],
+		};
+
+		emit(SESSION_FOOTER, said(warns));
+
+		expect(ownPresence()?.footer).toEqual({
+			...footer,
+			right: [{ text: "182k", rank: 10 }],
+		});
+	});
+
+	// The status line's first footer is said as the extension loads,
+	// before the session's peer: it takes the same road as any other.
+	it("holds one said with tones before its peer was made without them", async () => {
+		const warns = {
+			...footer,
+			right: [{ text: "182k", rank: 10, tone: "warning" }],
+		};
+		await startSession({}, {}, [], undefined, undefined, (early) =>
+			early(SESSION_FOOTER, said(warns)),
+		);
+
+		expect(ownPresence()?.footer).toEqual({
+			...footer,
+			right: [{ text: "182k", rank: 10 }],
+		});
+	});
+
+	// One process may start the same session again with no shutdown
+	// between; the footer is then said through the peer that stands.
+	it("is held for a session started again in the same process", async () => {
+		const { emit, restart } = await startSession();
+		emit(SESSION_FOOTER, said());
+
+		await restart();
+		emit(SESSION_FOOTER, said({ ...footer, right: [] }));
+
+		expect(ownPresence()?.footer).toEqual({ ...footer, right: [] });
+	});
+
+	it("leaves the presence as it was for what is no footer", async () => {
+		const { emit } = await startSession();
+		emit(SESSION_FOOTER, said());
+
+		emit(SESSION_FOOTER, "~/work  main");
+		emit(SESSION_FOOTER, footer);
+		emit(SESSION_FOOTER, said({ left: [], right: [] }));
+
+		expect(ownPresence()?.footer).toEqual(footer);
+	});
+
+	// A session started again in the same process is another status
+	// line saying on the same bus: its parts are not this session's.
+	it("takes no footer said for another session, running or before its peer was made", async () => {
+		const another = said(
+			{ ...footer, left: [{ text: "~/other", rank: 0 }] },
+			"x",
+		);
+		const { emit } = await startSession(
+			{},
+			{},
+			[],
+			undefined,
+			undefined,
+			(early) => early(SESSION_FOOTER, another),
+		);
+		const atStart = ownPresence();
+		emit(SESSION_FOOTER, said());
+		emit(SESSION_FOOTER, another);
+
+		expect(atStart).not.toHaveProperty("footer");
+		expect(ownPresence()?.footer).toEqual(footer);
+	});
+
+	// The status line says a footer once and not again while it stands,
+	// so one lost at the start would be missing until a field moved.
+	it("holds its own said before its peer was made, whoever else's was said after it", async () => {
+		const another = said(
+			{ ...footer, left: [{ text: "~/other", rank: 0 }] },
+			"x",
+		);
+		await startSession({}, {}, [], undefined, undefined, (early) => {
+			early(SESSION_FOOTER, said());
+			early(SESSION_FOOTER, another);
+		});
+
+		expect(ownPresence()?.footer).toEqual(footer);
+	});
+});
+
+describe("a session's tones, tried at its own node", () => {
+	let servers: Server[] = [];
+	afterEach(async () => {
+		await Promise.all(
+			servers.map((server) => new Promise((done) => server.close(done))),
+		);
+		servers = [];
+	});
+
+	const warns = {
+		...footer,
+		right: [{ text: "182k", rank: 10, tone: "warning" }],
+	};
+	const plain = { ...footer, right: [{ text: "182k", rank: 10 }] };
+
+	/**
+	 * A node that holds this session's cell with the footer its presence
+	 * says, as a node hears a presence; one built before tones holds no
+	 * footer where a part says one. It says which keys it was asked for
+	 * and how many toned footers it met.
+	 */
+	async function node(takesTones: boolean) {
+		const runtime = join(fixture.root, "run");
+		mkdirSync(join(runtime, "mycelium"), { recursive: true });
+		const met = {
+			keys: [] as string[][],
+			toned: 0,
+			server: undefined as Server | undefined,
+		};
+		const server = createServer((client) => {
+			client.setEncoding("utf8");
+			client.on("error", () => client.destroy());
+			client.on("data", (lines: string) => {
+				for (const line of lines.split("\n").filter((one) => one !== "")) {
+					const ask = JSON.parse(line);
+					if (ask.ask === "hello") {
+						client.write(`${JSON.stringify({ id: ask.id, version: 1 })}\n`);
+						continue;
+					}
+					if (ask.ask !== "get") {
+						// The session asks its node more than this; none of it is held here.
+						client.write(
+							`${JSON.stringify({ id: ask.id, error: { code: "unknown-kind" } })}\n`,
+						);
+						continue;
+					}
+					met.keys.push(ask.keys);
+					const said = ownPresence()?.footer;
+					const toned =
+						said !== undefined &&
+						[...said.left, ...said.right].some((part) => "tone" in part);
+					if (toned) met.toned += 1;
+					// As a real node answers: the cell says whose it is, and a
+					// key the node doesn't hold is left out.
+					const cell = {
+						key: `cell:${sessionAddress(session)}`,
+						kind: "cell",
+						id: session,
+						...(said && (takesTones || !toned) ? { footer: said } : {}),
+					};
+					const records = ask.keys.includes(cell.key) ? [cell] : [];
+					client.write(`${JSON.stringify({ id: ask.id, records })}\n`);
+				}
+			});
+		});
+		servers.push(server);
+		met.server = server;
+		await new Promise<void>((listening) =>
+			server.listen(join(runtime, "mycelium", "work.sock"), listening),
+		);
+		return { env: { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: runtime }, met };
+	}
+
+	/** Lets reads that were due by now be made: two of a try's paces. */
+	const twoReadsOn = () =>
+		// any time: a read is due half a second after the last, so two of
+		// those is when one more would show.
+		new Promise((done) => setTimeout(done, 2 * TONE_READ_EVERY_MS));
+
+	it("are said once its node is read to hold them, asked by each of its addresses", async () => {
+		const { env, met } = await node(true);
+		const { emit } = await startSession(env);
+
+		emit(SESSION_FOOTER, said(warns));
+		expect(ownPresence()?.footer, "plain until a try has passed").toEqual(
+			plain,
+		);
+
+		// A footer offered during the try is held until its verdict, so
+		// one said at once shows the try passed.
+		const next = { ...warns, left: [] };
+		await vi.waitFor(
+			() => {
+				expect(met.toned, "the try reached the node").toBeGreaterThan(0);
+				emit(SESSION_FOOTER, said(next));
+				expect(ownPresence()?.footer).toEqual(next);
+			},
+			{ timeout: 5_000 },
+		);
+		expect(met.keys[0]).toEqual(
+			expect.arrayContaining([
+				...(ownPresence()?.addresses ?? []).map((one) => `cell:${one}`),
+				`cell:${sessionAddress(session)}`,
+			]),
+		);
+	});
+
+	it("are tried once and taken back at a node that drops a footer for them", async () => {
+		const { env, met } = await node(false);
+		const { emit } = await startSession(env);
+
+		emit(SESSION_FOOTER, said(warns));
+		await vi.waitFor(
+			() => {
+				expect(met.toned, "the try reached the node").toBeGreaterThan(0);
+				expect(ownPresence()?.footer).toEqual(plain);
+			},
+			{ timeout: 5_000 },
+		);
+		const asked = met.keys.length;
+		emit(SESSION_FOOTER, said({ ...warns, left: [] }));
+		await twoReadsOn();
+
+		expect(ownPresence()?.footer).toEqual({ ...plain, left: [] });
+		expect(met.keys, "a failed try reads no more").toHaveLength(asked);
+	});
+
+	// The status line says a footer once while it stands, so a session
+	// whose try passed says no more of it: only its look on the clock
+	// sees that another node took the socket.
+	it("are taken back at its next look once another node stands at the socket", async () => {
+		const first = await node(true);
+		const { emit } = await startSession(
+			first.env,
+			{},
+			[],
+			undefined,
+			undefined,
+			undefined,
+			100,
+		);
+		emit(SESSION_FOOTER, said(warns));
+		await vi.waitFor(
+			() => {
+				expect(first.met.toned, "the try reached the node").toBeGreaterThan(0);
+				emit(SESSION_FOOTER, said(warns));
+				expect(ownPresence()?.footer).toEqual(warns);
+			},
+			{ timeout: 5_000 },
+		);
+
+		await new Promise((closed) => first.met.server?.close(closed));
+		await node(false);
+
+		await vi.waitFor(() => expect(ownPresence()?.footer).toEqual(plain), {
+			timeout: 5_000,
+		});
+	});
+
+	it("are read no more once the session is shut down in the middle of a try", async () => {
+		const { env, met } = await node(true);
+		const { emit, fire } = await startSession(env);
+		emit(SESSION_FOOTER, said(warns));
+		await vi.waitFor(() => expect(met.keys.length).toBeGreaterThan(0), {
+			timeout: 5_000,
+		});
+
+		await fire("session_shutdown");
+		const asked = met.keys.length;
+		await twoReadsOn();
+
+		expect(met.keys, "a stopped try reads no more").toHaveLength(asked);
+	});
+});

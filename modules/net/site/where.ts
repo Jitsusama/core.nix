@@ -122,7 +122,7 @@ function landingOn(hash: string, network: Network, house: House): Landing | unde
 /**
  * The way down `path` as the house stands now: where a device is open and
  * is heard on another storey than the one it was opened on, as one carried
- * from room to room is, the way to it there, so what the reader opened
+ * about the house is, the way to it there, so what the reader opened
  * stays open. `path` itself where nothing moved, or the device is gone,
  * which is the walk's to shut.
  */

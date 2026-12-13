@@ -336,6 +336,13 @@
 # joined, so each only falls from there as mycelium's code is cleaned.
 # Repeated lines are held at the 22824 the tree counts, lowered as the
 # crate is cleaned so that what left stays gone.
+# The agent harness's tree joined the same way under harness/ on 13
+# December 2026, and brought its own: repeated lines rose to the 37808
+# counted with it that day, and suppressions to the 671, each the tree's
+# as it joined. Both days below are that day, so the week's records from
+# before the folder was here don't lower either figure.
+# Repeated lines are held at the 37778 the tree counted the hour the
+# folder was main, and VM tests' lines at the 48647 it counted then.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -350,13 +357,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 22824;
-    suppressions = 615;
-    vm-test-lines = 48648;
+    duplicated-lines = 37778;
+    suppressions = 671;
+    vm-test-lines = 48647;
   };
   setOn = {
     duplicated-lines = "2026-12-13";
-    suppressions = "2026-12-12";
-    vm-test-lines = "2026-12-12";
+    suppressions = "2026-12-13";
+    vm-test-lines = "2026-12-13";
   };
 }

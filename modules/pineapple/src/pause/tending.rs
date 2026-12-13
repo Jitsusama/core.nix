@@ -18,6 +18,7 @@ use super::standing::{
     TIMERS, each_look, ends_with_the_stops_read, held_again, outlasts_its_stop, starts_of,
     told_beside, unlooked,
 };
+use super::told::recordless;
 use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, tend_minding};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -206,7 +207,10 @@ impl Tending {
     /// timers a stop had noted that it found
     /// running, the starts it refused again, what it couldn't
     /// hold, and how each machine took each stop's resume. A resume that
-    /// finished and starts refused are told each time; a failure of
+    /// finished and starts refused are told each time, and an undo
+    /// taken though no resume of its stop was read says so first, as
+    /// a warning, unless a machine's part of its line says the
+    /// record is gone (src/pause/told.rs); a failure of
     /// either is told as [`Hourly`] rations it, saying so, and so are
     /// starts refused again within [`LET_GO_MS`] of the last time, which
     /// something keeps letting go. A stop's resume starts over once it
@@ -358,16 +362,33 @@ impl Tending {
         for other in beside {
             self.unheld.entry(other.to_owned()).or_default().told = true;
         }
+        lines.extend(self.resumes(tended, at));
+        lines
+    }
+
+    /// What is told at `at` of how each machine took each stop's
+    /// resume, as [`Tending::lines`] has it.
+    fn resumes(&mut self, tended: &Tended, at: u64) -> Vec<String> {
+        let mut lines = Vec::new();
         for (stop, took) in &tended.took {
             let line = said("resuming", took, None);
-            if took.iter().all(|one| one.failed.is_empty()) {
+            let whole = took.iter().all(|one| one.failed.is_empty());
+            // A step left is a warning, as each other line of
+            // something not done is, and so is an undo no resume
+            // asked, which says so.
+            let line = if tended.recordless.contains(stop) {
+                format!("<4>{}", recordless(stop, took, line))
+            } else if whole {
+                line
+            } else {
+                format!("<4>{line}")
+            };
+            if whole {
                 self.resuming.remove(stop);
                 lines.push(line);
             } else {
-                // A step left is a warning, as each other line of
-                // something not done is.
                 let told = self.resuming.entry(stop.clone()).or_default();
-                lines.extend(told.tells(format!("<4>{line}"), at));
+                lines.extend(told.tells(line, at));
             }
         }
         lines

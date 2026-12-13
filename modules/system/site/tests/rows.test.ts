@@ -203,11 +203,11 @@ it("counts among those that ask a machine whose look is neither worth a look nor
 });
 
 it("sums the most cells a row's machines could hold only where every one declares its most", () => {
-  const room = (digits: string, most: number | null) =>
+  const declaring = (digits: string, most: number | null) =>
     cloudTold(digits, { figures: { ...cloudFigures(), cells_at_most: most } });
-  const all = listedOf(systemTold([room("000001", 8), room("000002", 12)])).idle;
+  const all = listedOf(systemTold([declaring("000001", 8), declaring("000002", 12)])).idle;
   assert.equal(mostAmong(all), 20);
-  const some = listedOf(systemTold([room("000001", 8), room("000002", null)])).idle;
+  const some = listedOf(systemTold([declaring("000001", 8), declaring("000002", null)])).idle;
   assert.equal(mostAmong(some), undefined, "a machine that takes any number was given a most");
   assert.equal(mostAmong([]), undefined, "no machines could hold none");
 });

@@ -16,8 +16,6 @@
 //! after it does any run.
 
 use std::collections::VecDeque;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -25,7 +23,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::{Shared, write};
 use crate::acts::TELLS;
-use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces};
+use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
 use crate::store::Store;
 use crate::wire::{Ran, Reply, Response, Run};
 
@@ -80,8 +78,6 @@ pub(super) struct Input {
     said: u64,
     /// Its pieces as they come, and then that they ended.
     pieces: Pieces,
-    /// How many bytes went on so far, for the record of runs.
-    taken: Arc<AtomicU64>,
 }
 
 /// The count `asked`, a run that is fed, is held to, its command made
@@ -118,18 +114,20 @@ fn named(asked: &mut Run) -> Result<Counted, String> {
 
 /// What `fed`, a run's input where it is fed, is to the run as it is
 /// placed, on this machine or another: its pieces for where it runs,
-/// and the count of what went on for the line that ends its record.
-/// The line that starts its record, `started`, gains how many bytes
-/// its ask said.
+/// and the count of what was taken from them, by the step that runs
+/// it here or the link that carries it there, for the line that ends
+/// its record. The line that starts its record, `started`, gains how
+/// many bytes its ask said.
 pub(super) fn noted(
     fed: Option<Input>,
     started: &mut serde_json::Value,
-) -> (Option<Pieces>, Option<Arc<AtomicU64>>) {
+) -> (Option<Pieces>, Option<Taken>) {
     let Some(fed) = fed else {
         return (None, None);
     };
     started["input"] = serde_json::json!(fed.said);
-    (Some(fed.pieces), Some(fed.taken))
+    let taken = fed.pieces.taken();
+    (Some(fed.pieces), Some(taken))
 }
 
 /// Asks `machine` to run `asked` through the link reaching it from
@@ -169,11 +167,9 @@ async fn hand_on_fed<S: Store>(
     };
     shared.dialled_for(&asked.work, "a run names it").await;
     let (feeder, pieces) = fed::pieces();
-    let taken = Arc::new(AtomicU64::new(0));
     let input = Input {
         said: counted.as_ref().map_or(0, Counted::said),
         pieces,
-        taken: Arc::clone(&taken),
     };
     let (machine, said) = match shared.run_placed(asked, Some(input)).await {
         Ok(running) => running,
@@ -209,8 +205,6 @@ async fn hand_on_fed<S: Store>(
                     ahead.clear();
                     continue;
                 };
-                let bytes = piece.as_ref().map_or(0, Vec::len);
-                taken.fetch_add(bytes as u64, Ordering::Relaxed);
                 on.send(piece);
             }
             heard = heard(&mut reading, &mut line) => {

@@ -10,8 +10,8 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use super::{
-    LISTED, answer, beside, found, holds, put_up, put_up_in, release_in, released, row_of, saying,
-    stored_bash, yes,
+    LISTED, answer, beside, found, holds, managers::couldnt, put_up, put_up_in, release_in,
+    released, row_of, saying, stored_bash, yes,
 };
 use crate::common::{Manager, Running, until};
 
@@ -36,12 +36,54 @@ done
 
 /// How every refusal over a row of the machine's own opens: the row as
 /// written and the setting it came from.
-fn of_row(row: &str) -> String {
+pub(super) fn of_row(row: &str) -> String {
     format!("this machine's own hidden row {row:?} (jitsusama.passwords.alsoHidden)")
 }
 
+/// Why every ask is refused over `row`, which lies under `cache`, to its
+/// end: no ask mends it, and it names who hears of it.
+pub(super) fn movable(row: &str, cache: &Path) -> String {
+    format!(
+        "{} lies under {}, which a released command writes, so one could move it from under \
+         its name and it can't be kept hidden there; no ask mends it, so tell your \
+         orchestrator, as a finding",
+        of_row(row),
+        cache.display()
+    )
+}
+
+/// Why every ask is refused over `row`, which can't be read for `why`,
+/// to its end.
+pub(super) fn unread(row: &str, why: &str) -> String {
+    format!(
+        "{} can't be read to its end ({why}), so nothing says what it would hide, and no ask \
+         mends it; tell your orchestrator, as a finding",
+        of_row(row)
+    )
+}
+
+/// A folder shut to every search, opened again as this is dropped, so a
+/// case that gives up on its wait leaves nothing its folder can't be
+/// cleared of.
+struct Shut(std::path::PathBuf);
+
+impl Shut {
+    fn at(folder: &Path) -> Shut {
+        let mode = std::os::unix::fs::PermissionsExt::from_mode;
+        std::fs::set_permissions(folder, mode(0o000)).unwrap();
+        Shut(folder.to_path_buf())
+    }
+}
+
+impl Drop for Shut {
+    fn drop(&mut self) {
+        let mode = std::os::unix::fs::PermissionsExt::from_mode;
+        let _ = std::fs::set_permissions(&self.0, mode(0o755));
+    }
+}
+
 /// What an ask made from `tree` is answered, asked for a listed reference.
-fn asked_from(running: &Running, tree: &Path, id: &str) -> serde_json::Value {
+pub(super) fn asked_from(running: &Running, tree: &Path, id: &str) -> serde_json::Value {
     let argv = saying(&stored_bash());
     let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
     put_up_in(running, tree, id, LISTED, &argv);
@@ -78,19 +120,7 @@ fn a_row_under_a_cache_every_command_writes_refuses_every_ask_unseen() {
         );
         assert_eq!(
             (answered["state"].as_str(), answered["why"].as_str()),
-            (
-                Some("refused"),
-                Some(
-                    format!(
-                        "{} lies under {}, which a released command writes, so one could move \
-                         it from under its name and it can't be kept hidden there; no ask \
-                         mends it, so tell your orchestrator, as a finding",
-                        of_row(row),
-                        cache.display()
-                    )
-                    .as_str()
-                )
-            ),
+            (Some("refused"), Some(movable(row, &cache).as_str())),
             "the answer over {row:?}: {answered}"
         );
         assert!(
@@ -104,7 +134,9 @@ fn a_row_under_a_cache_every_command_writes_refuses_every_ask_unseen() {
 fn a_row_led_into_a_cache_once_its_ask_is_drawn_has_its_yes_refused() {
     // The yes may come minutes after the ask was judged, and a place can
     // be led elsewhere between: the ask is judged again at the yes, and
-    // the manager is asked for nothing.
+    // the manager is asked for nothing. The ask ends there, its asker
+    // told which row: said only as gone, the asker waited out its ten
+    // minutes and nobody was told a row (a council, 2026-12-13).
     let row = ".own-later/token";
     let running = Running::releasing_hiding("asks-steered-later", &[LISTED], &[row]);
     let home = running.folder.join("home");
@@ -117,9 +149,27 @@ fn a_row_led_into_a_cache_once_its_ask_is_drawn_has_its_yes_refused() {
     let drawn = row_of(&mut client, id);
     symlink(home.join(".cache/tool"), home.join(".own-later")).unwrap();
     let said = client.ask(&yes(&drawn, 812));
+    let cache = std::fs::canonicalize(home.join(".cache")).unwrap();
+    let why = movable(row, &cache);
     assert_eq!(
-        said["error"]["code"], "refused",
+        (
+            said["error"]["code"].as_str(),
+            said["error"]["message"].as_str()
+        ),
+        (Some("refused"), Some(why.as_str())),
         "a yes to an ask whose row was led into a cache since it was drawn: {said}"
+    );
+    let answered = answer(&running, id);
+    assert_eq!(
+        (answered["state"].as_str(), answered["why"].as_str()),
+        (Some("refused"), Some(why.as_str())),
+        "the asker isn't told which row its ask was refused over at the yes: {answered}"
+    );
+    assert_eq!(
+        couldnt(&mut client, id),
+        "couldn't: it may no longer be released, so nothing was released; the session is told \
+         why",
+        "his row says what a session is told of a yes refused, or another thing"
     );
     assert!(!released(&running), "the manager was asked to release");
     assert_eq!(
@@ -152,20 +202,16 @@ fn a_row_led_into_a_cache_once_the_yes_is_said_runs_no_command() {
     let cache = std::fs::canonicalize(home.join(".cache")).unwrap();
     assert_eq!(
         (answered["state"].as_str(), answered["why"].as_str()),
-        (
-            Some("failed"),
-            Some(
-                format!(
-                    "{} lies under {}, which a released command writes, so one could move it \
-                     from under its name and it can't be kept hidden there; no ask mends it, \
-                     so tell your orchestrator, as a finding",
-                    of_row(row),
-                    cache.display()
-                )
-                .as_str()
-            )
-        ),
+        (Some("failed"), Some(movable(row, &cache).as_str())),
         "the answer over a row led into a cache once the yes was said: {answered}"
+    );
+    // His row says what came of his yes, and never the sentence written
+    // for the session, which ends on what a session does about it.
+    assert_eq!(
+        couldnt(&mut client, id),
+        "couldn't: its command couldn't be run, so nothing was released; the session is told \
+         why",
+        "his row says what a session is told of a command not made, or another thing"
     );
     assert_eq!(
         running.bwrapped(),
@@ -286,15 +332,27 @@ fn a_folder_row_that_holds_the_tree_an_ask_is_made_from_refuses_that_ask_alone()
          from a tree outside it",
         of_row(row)
     );
+    // A tree named through a link is held where it really is: held as
+    // it was named, the row held no such tree and the ask was drawn (a
+    // council, 2026-12-13).
+    symlink(home.join(".work"), running.folder.join("work-link")).unwrap();
     for (tree, id) in [
-        (".work/project", "8523456789abcdef0123456789abcdef"),
-        (".work", "8623456789abcdef0123456789abcdef"),
+        (
+            home.join(".work/project"),
+            "8523456789abcdef0123456789abcdef",
+        ),
+        (home.join(".work"), "8623456789abcdef0123456789abcdef"),
+        (
+            running.folder.join("work-link/project"),
+            "8e23456789abcdef0123456789abcdef",
+        ),
     ] {
-        let answered = asked_from(&running, &home.join(tree), id);
+        let answered = asked_from(&running, &tree, id);
         assert_eq!(
             (answered["state"].as_str(), answered["why"].as_str()),
             (Some("refused"), Some(refusal.as_str())),
-            "the answer to an ask made from {tree}, which the row holds: {answered}"
+            "the answer to an ask made from {}, which the row holds: {answered}",
+            tree.display()
         );
     }
     assert!(!released(&running), "the manager was asked to release");
@@ -334,15 +392,7 @@ fn a_row_that_cant_be_read_to_its_end_refuses_every_ask() {
         (answered["state"].as_str(), answered["why"].as_str()),
         (
             Some("refused"),
-            Some(
-                format!(
-                    "{} can't be read to its end (more than 40 links on the way), so nothing \
-                     says what it would hide, and no ask mends it; tell your orchestrator, as \
-                     a finding",
-                    of_row(row)
-                )
-                .as_str()
-            )
+            Some(unread(row, "more than 40 links on the way").as_str())
         ),
         "the answer over a row whose links never end: {answered}"
     );
@@ -356,27 +406,18 @@ fn a_row_that_cant_be_read_to_its_end_refuses_every_ask() {
     let shut = running.folder.join("home/.own-shut");
     std::fs::create_dir_all(&shut).unwrap();
     std::fs::write(shut.join("token"), "a token").unwrap();
-    let mode = std::os::unix::fs::PermissionsExt::from_mode;
-    std::fs::set_permissions(&shut, mode(0o000)).unwrap();
+    let opened = Shut::at(&shut);
     let answered = asked_from(
         &running,
         &beside(&running),
         "8c23456789abcdef0123456789abcdef",
     );
-    std::fs::set_permissions(&shut, mode(0o755)).unwrap();
+    drop(opened);
     assert_eq!(
         (answered["state"].as_str(), answered["why"].as_str()),
         (
             Some("refused"),
-            Some(
-                format!(
-                    "{} can't be read to its end (Permission denied (os error 13)), so \
-                     nothing says what it would hide, and no ask mends it; tell your \
-                     orchestrator, as a finding",
-                    of_row(row)
-                )
-                .as_str()
-            )
+            Some(unread(row, "Permission denied (os error 13)").as_str())
         ),
         "the answer over a row in a folder that may not be searched: {answered}"
     );
@@ -390,7 +431,8 @@ fn a_row_that_is_a_link_is_hidden_where_it_leads() {
     // from the link's own folder with a step up, one to a file there,
     // and one whose target isn't there, which names nothing and is said
     // so. With a step up passed by, the first led nowhere and hid
-    // nothing (a hand fault, 2026-12-13).
+    // nothing (a hand fault, 2026-12-13). The file is the case's own:
+    // the list hides the fixture's, whatever comes of this row.
     let running = Running::releasing_hiding(
         "asks-steered-links",
         &[LISTED],
@@ -400,8 +442,9 @@ fn a_row_that_is_a_link_is_hidden_where_it_leads() {
     let outside = running.folder.join("outside-folder");
     std::fs::create_dir_all(&outside).unwrap();
     symlink("../outside-folder", home.join(".own-linked")).unwrap();
+    std::fs::write(running.folder.join("outside-own-secret"), "a credential").unwrap();
     symlink(
-        running.folder.join("outside-secret"),
+        running.folder.join("outside-own-secret"),
         home.join(".own-linked-file"),
     )
     .unwrap();
@@ -429,7 +472,7 @@ fn a_row_that_is_a_link_is_hidden_where_it_leads() {
         &[
             Path::new("--ro-bind"),
             Path::new("/dev/null"),
-            &folder.join("outside-secret"),
+            &folder.join("outside-own-secret"),
         ],
     );
     let home = folder.join("home");

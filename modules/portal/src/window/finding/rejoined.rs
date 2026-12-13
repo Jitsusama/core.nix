@@ -1,0 +1,334 @@
+//! The session shown beginning again under him. A session that
+//! takes up newer tools ends and is begun again in its place, and
+//! the join the window held ends with it as it does where a session
+//! ends for good: the window turned to another buffer with the keys
+//! its own, and what he went on typing was read as the window's keys
+//! over a session he hadn't chosen. So where the join shown ends as
+//! a session's end does and another buffer is listed, the window
+//! stays on its cell for a while and asks the node how the cell is
+//! joined, a second apart: a join made again that lasts is the
+//! session begun again, shown where the one before it was with the
+//! keys whose they were, and the line says so. Only once that while
+//! has passed with no join that lasted does the window turn to the
+//! other buffer and say the session ended, as it did at once before.
+//!
+//! A cell he said to close from this window is waited for at no
+//! time, and neither is a join that failed, or one with no other
+//! buffer to turn to, which end the window as they did. A session
+//! that falls at each start begins again without end, each join
+//! lasting long enough to be said, so a cell is waited for only so
+//! often in a while: its next end turns the window as an end always
+//! did, and the line says why it wasn't waited for.
+
+use std::io::{self, Write};
+use std::time::{Duration, Instant};
+
+use terminal_kit::Failure;
+use terminal_kit::layout::cut;
+
+use super::super::{Ended, Window, hears};
+use super::NAMED;
+use crate::cell::Joined;
+use crate::cells::{self, Cell};
+use crate::reach::Asked;
+
+/// How long the session shown is waited for once its join has ended:
+/// half as long again as the slowest of the sessions timed beginning
+/// again took, which was half a minute.
+const WITHIN: Duration = Duration::from_secs(45);
+
+/// How long apart the node is asked how the cell is joined.
+const APART: Duration = Duration::from_secs(1);
+
+/// How long a join made again has to last before the session is said
+/// to have begun again: one made by what the node said of the session
+/// that ended ends in less.
+const LASTS: Duration = Duration::from_secs(2);
+
+/// How long after he said to close a cell its end is taken for that.
+const CLOSED: Duration = Duration::from_secs(60);
+
+/// How many waits one cell is given inside `OFTEN`: a session takes
+/// up newer tools more seldom than that, and one that falls at each
+/// start would hold the window on itself for as long as it did.
+const ROUNDS: usize = 3;
+
+/// How long a wait that began counts against its cell's next.
+const OFTEN: Duration = Duration::from_secs(300);
+
+/// One wait for the session shown.
+#[derive(Debug)]
+struct Waited {
+    /// The address of its cell.
+    address: String,
+    /// How its join ended.
+    went: Ended,
+    /// When it did.
+    since: Instant,
+    /// When the window next looks at it.
+    next: Instant,
+    /// Since when a join made again has run, while one does.
+    joined: Option<Instant>,
+}
+
+/// The wait for the session shown to begin again, while there is one,
+/// the cells he last said to close, and the buffers whose joins ended
+/// by themselves under this window.
+#[derive(Debug, Default)]
+pub(in crate::window) struct Rejoins {
+    /// Those buffers, by their cells' addresses. None is turned to
+    /// as another ends, or two that the node still lists would be
+    /// opened in turn for ever; one he opens himself is as any
+    /// other again.
+    pub(super) lapsed: Vec<String>,
+    waited: Option<Waited>,
+    closed: Option<(Vec<String>, Instant)>,
+    /// The waits that began lately, each by its cell's address.
+    begun: Vec<(String, Instant)>,
+}
+
+impl Rejoins {
+    /// Notes that he said to close `cells`, whose joins then end by
+    /// his own word.
+    pub(super) fn closes(&mut self, cells: &[Cell]) {
+        let addresses = cells.iter().map(|cell| cell.address.clone()).collect();
+        self.closed = Some((addresses, Instant::now()));
+    }
+
+    /// Whether the cell at `address` is one he said to close lately
+    /// by `now`.
+    fn closed(&self, address: &str, now: Instant) -> bool {
+        let lately = |at: Instant| now.saturating_duration_since(at) < CLOSED;
+        let named = |closed: &Vec<String>| closed.iter().any(|closed| closed == address);
+        matches!(&self.closed, Some((closed, at)) if lately(*at) && named(closed))
+    }
+
+    /// Whether the cell at `address` is waited for once more at
+    /// `now`, which then counts against its next wait.
+    fn waits_again(&mut self, address: &str, now: Instant) -> bool {
+        let lately = |at: Instant| now.saturating_duration_since(at) < OFTEN;
+        self.begun.retain(|(_, at)| lately(*at));
+        let its = |(cell, _): &&(String, Instant)| cell == address;
+        let waits = self.begun.iter().filter(its).count() < ROUNDS;
+        if waits {
+            self.begun.push((address.to_owned(), now));
+        }
+        waits
+    }
+
+    /// When the window is to be woken to look at its wait.
+    pub(in crate::window) fn wakes(&self) -> Option<Instant> {
+        self.waited.as_ref().map(|waited| waited.next)
+    }
+}
+
+/// What the journal says a wait came to after `took`.
+fn after(what: &str, took: Duration) -> String {
+    format!("{what} after {} s", took.as_secs())
+}
+
+impl<Out: Write> Window<Out> {
+    /// Takes the end of the join shown. One that ended as a session's
+    /// end does, with another buffer listed and no word of his to
+    /// close it, begins the wait for its session; one made again in
+    /// that wait is waited on with it; any other ends as it always
+    /// did, which may end the window, as does the end of a cell
+    /// waited for too often of late, the line then saying so.
+    pub(in crate::window) fn join_ended(&mut self) -> Option<Ended> {
+        let went = Ended::Went {
+            code: self.went,
+            said: self.last_said(),
+        };
+        let now = Instant::now();
+        let address = self.cell.address.clone();
+        if let Some(waited) = &mut self.rejoins.waited
+            && waited.address == address
+        {
+            waited.joined = None;
+            return None;
+        }
+        let ends = |code: i32| code == 0 || code == 3;
+        let Ended::Went {
+            code: Some(code), ..
+        } = went
+        else {
+            return self.outlives(went);
+        };
+        let his = self.rejoins.closed(&address, now);
+        if !ends(code) || self.other_buffer().is_none() || his {
+            return self.outlives(went);
+        }
+        if !self.rejoins.waits_again(&address, now) {
+            let minutes = OFTEN.as_secs() / 60;
+            let often = format!("waited for {ROUNDS} times in {minutes} min, no more");
+            let how = format!("ended with {code}: {often}");
+            self.journal.rejoined(&self.cell, &how);
+            let ended = self.outlives(went);
+            if let Some((_, says)) = &mut self.gone {
+                says.insert(1, often);
+            }
+            return ended;
+        }
+        let name = cut(&self.cell.name, NAMED);
+        let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
+        self.notes(&[&format!("{name} ended"), &waits]);
+        let how = format!("ended with {code}: {waits}");
+        self.journal.rejoined(&self.cell, &how);
+        self.rejoins.waited = Some(Waited {
+            address,
+            went,
+            since: now,
+            next: now + APART,
+            joined: None,
+        });
+        None
+    }
+
+    /// Looks at the wait for the session shown, woken at `at`: says
+    /// it began again once a join made again has lasted, turns to
+    /// another buffer as its end always did once the while has
+    /// passed with none, and else asks the node how its cell is
+    /// joined. A wait for a cell he has left since is over.
+    pub(in crate::window) fn waits_to_rejoin(&mut self, at: Instant) -> Option<Ended> {
+        let waited = self.rejoins.waited.as_mut()?;
+        if waited.address != self.cell.address {
+            self.rejoins.waited = None;
+            return None;
+        }
+        if at < waited.next {
+            return None;
+        }
+        waited.next = at + APART;
+        let took = at.saturating_duration_since(waited.since);
+        let lasted = |since: Instant| at.saturating_duration_since(since) >= LASTS;
+        match waited.joined {
+            Some(since) if lasted(since) => {
+                self.rejoins.waited = None;
+                let began = format!("{} began again", cut(&self.cell.name, NAMED));
+                self.notes(&[&began]);
+                self.journal
+                    .rejoined(&self.cell, &after("began again", took));
+            }
+            Some(_) => {}
+            None if took >= WITHIN => {
+                let waited = self.rejoins.waited.take()?;
+                let how = after("didn't begin again", took);
+                self.journal.rejoined(&self.cell, &how);
+                return self.outlives(waited.went);
+            }
+            None => {
+                // A cell the node holds no more has nothing to be
+                // joined by now, and may have once it's held again.
+                if let Some(cell) = cells::at(&self.held, &self.cell.address) {
+                    // A thread that has gone answers nothing, and the
+                    // while then passes as with a node that is silent.
+                    let _ = self.asks.send(Asked::Join(cell));
+                }
+            }
+        }
+        None
+    }
+
+    /// Joins the cell shown again where it is, by the `words` the
+    /// node gave for it, while its session is waited for and no join
+    /// made again runs. The screen is the new join's from here; whose
+    /// the keys are, the buffer shown before and what the line says
+    /// stay as they were. Words for a cell no wait is on, as the
+    /// answer to an ask he has moved on from, change nothing.
+    ///
+    /// # Errors
+    ///
+    /// The window's terminal couldn't be written to.
+    pub(super) fn joins_again(
+        &mut self,
+        cell: &Cell,
+        words: Result<Vec<String>, Failure>,
+    ) -> io::Result<()> {
+        let shown = cell.address == self.cell.address;
+        let waits = |waited: &Waited| waited.address == cell.address && waited.joined.is_none();
+        let waited = self.rejoins.waited.as_mut().filter(|waited| waits(waited));
+        let (Some(waited), true, Ok(words)) = (waited, shown, words) else {
+            return Ok(());
+        };
+        let join = self.join + 1;
+        let Ok(joined) = Joined::start(&words, self.joined.size(), hears(&self.tell, join)) else {
+            return Ok(());
+        };
+        waited.joined = Some(Instant::now());
+        self.join = join;
+        joined.seeks_as(&self.joined);
+        self.joined = joined;
+        (self.went, self.last) = (None, None);
+        self.title_by_the_cell()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cells::Standing;
+
+    #[test]
+    fn a_cell_he_said_to_close_is_his_to_end_for_a_minute_and_no_other_is() {
+        let gate = Cell {
+            address: "GATE01".to_owned(),
+            name: "Gate on a Room".to_owned(),
+            session: String::new(),
+            standing: Standing::Quiet,
+            quest: String::new(),
+        };
+        let mut rejoins = Rejoins::default();
+        let now = Instant::now();
+        assert!(!rejoins.closed("GATE01", now), "closed before he said so");
+        rejoins.closes(&[gate]);
+        let soon = Instant::now() + Duration::from_secs(59);
+        assert!(
+            rejoins.closed("GATE01", soon),
+            "his word to close it lapsed"
+        );
+        assert!(!rejoins.closed("ROOMS1", soon), "another cell's end is his");
+        let late = Instant::now() + Duration::from_secs(61);
+        assert!(
+            !rejoins.closed("GATE01", late),
+            "his word stood past a minute"
+        );
+        assert_eq!(rejoins.wakes(), None, "a wake with no wait");
+    }
+
+    #[test]
+    fn a_cell_is_waited_for_three_times_in_five_minutes_and_no_more() {
+        let mut rejoins = Rejoins::default();
+        let first = Instant::now();
+        let at = |seconds: u64| first + Duration::from_secs(seconds);
+        for seconds in [0, 10, 20] {
+            assert!(
+                rejoins.waits_again("GATE01", at(seconds)),
+                "no wait at {seconds} s, inside the three"
+            );
+        }
+        assert!(!rejoins.waits_again("GATE01", at(30)), "a fourth wait");
+        assert!(
+            rejoins.waits_again("ROOMS1", at(30)),
+            "another cell's count"
+        );
+        assert!(
+            !rejoins.waits_again("GATE01", at(299)),
+            "the first wait lapsed short of five minutes"
+        );
+        assert!(
+            rejoins.waits_again("GATE01", at(300)),
+            "the first wait counted at five minutes, or one refused did"
+        );
+        assert!(
+            !rejoins.waits_again("GATE01", at(301)),
+            "a wait given wasn't counted"
+        );
+    }
+
+    #[test]
+    fn the_journal_says_a_wait_s_whole_seconds() {
+        let took = Duration::from_millis(27_900);
+        let said = after("began again", took);
+        assert_eq!(said, "began again after 27 s", "not its whole seconds");
+    }
+}

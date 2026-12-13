@@ -493,6 +493,19 @@ pub enum Frame {
         /// The ways said.
         ways: Vec<ways::Said>,
     },
+    /// The sessions of the other end's machine that a viewer on this
+    /// end's machine shows now, by their ids: whole each time, in
+    /// place of all this end said before, [`WATCHED_MOST`] at most.
+    /// Said by a worker's end alone, to its home and to a machine
+    /// beside it that it links alike, as its link comes up where
+    /// any is shown and as the set moves, and only to an end that
+    /// said it `watched`.
+    ///
+    /// [`WATCHED_MOST`]: crate::link::presence::told::watched::WATCHED_MOST
+    Watched {
+        /// The ids of the sessions shown.
+        sessions: Vec<String>,
+    },
     /// What the sending end's machine, a room, wants told of an outside
     /// source the other end's machine reads: the units its own cells
     /// sense there, whole, in place of all it said of that source

@@ -21,6 +21,7 @@ use crate::places::{self, Kind, Place, Unfound};
 use crate::wire::{Model, Sprout, Start};
 
 mod asks;
+mod guards;
 mod left_out;
 mod quest;
 
@@ -1269,15 +1270,6 @@ pub fn is_sprout_id(name: &str) -> bool {
     })
 }
 
-/// The shell words that end a session before it starts where it would
-/// begin in home, however home is spelled there, keeping it up `linger`
-/// seconds to say why; else that run the rest of the command.
-fn guard(linger: u32) -> String {
-    format!(
-        r#"here=$(pwd -P); home=$(cd "$HOME" 2>/dev/null && pwd -P); if [ -n "$home" ] && [ "$here" = "$home" ]; then echo "{IN_HOME}" >&2; sleep {linger}; exit 1; fi; exec "$@""#
-    )
-}
-
 /// The variable a sprouted session reads its first words from, with its
 /// `=`.
 const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
@@ -1339,7 +1331,7 @@ pub fn command(first_words: &str, seed: Option<&str>) -> Vec<String> {
     let mut said = vec![
         "sh".to_owned(),
         "-c".to_owned(),
-        guard(LINGER),
+        guards::guard(LINGER),
         "sprout".to_owned(),
         "env".to_owned(),
         format!("{FIRST_TEXT}{first_words}"),
@@ -1382,8 +1374,9 @@ pub fn less_its_model(words: &[String]) -> Option<&[String]> {
 }
 
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
-/// word for word: the guard, then pi told first words that read as a
-/// prompt, and its seed where there is one; and after pi, at most the
+/// word for word behind either guard one is known behind
+/// ([`guards::known`]): the guard, then pi told first words that read
+/// as a prompt, and its seed where there is one; and after pi, at most the
 /// model a sprout names ([`Model`]), which chooses nothing pi loads,
 /// reads or opens.
 #[must_use]
@@ -1402,7 +1395,7 @@ pub fn is_a_sprouts(asked: &[String]) -> bool {
         Some(Some(seed)) => Some(seed),
         None => None,
     };
-    reads_as_a_prompt(words) && asked == command(words, seed)
+    reads_as_a_prompt(words) && guards::known(asked, &command(words, seed), LINGER)
 }
 
 /// What the sprout `asked` starts, asked from `cwd` by someone whose home
@@ -2022,6 +2015,7 @@ fn stays(folder: &Path, home: &Path, disk: &impl Disk) -> bool {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use super::guards::guard;
     use super::*;
     use crate::wire::{Reply, Response};
     use std::collections::{BTreeMap, BTreeSet};
@@ -5285,11 +5279,8 @@ pub(crate) mod tests {
     /// `held`.
     fn started_as(machine: &str, held: &str) -> Response {
         Response::Started(crate::wire::Started {
-            machine: machine.to_owned(),
-            held: held.to_owned(),
             folder: PathBuf::from("src"),
-            attach: Vec::new(),
-            address: None,
+            ..crate::wire::Started::held_on(machine.to_owned(), held.to_owned(), Vec::new())
         })
     }
 
@@ -5540,6 +5531,9 @@ pub(crate) mod tests {
         };
         assert_ne!(id(&ask()), id(&ask()), "each ask is a sprout of its own");
     }
+
+    // The guard a sprout's command stands behind, in a file of its own.
+    mod guard;
 
     // A sprout that names the quest its session works, and one that
     // names none, in a file of their own for this one's length.

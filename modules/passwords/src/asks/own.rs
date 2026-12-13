@@ -4,14 +4,18 @@
 //! settings, which the store holds, so no agent writes them, though any
 //! reads them there: the settings name the places, never what they hold.
 //!
-//! A row hides a place by its name, so it holds only where no asker can
-//! move the place from under that name. A released command writes its
-//! tree, its repository's history and the caches, and a command that
-//! renamed a folder above a row there left the next one reading the place
-//! whole under its new name (a council, 2026-12-13). So each row is
-//! walked one entry at a time, as a program's path is, and an ask is
-//! refused unseen where an entry on the way is read from a folder its
-//! command would write.
+//! A row hides a place by its name, so it holds only where no released
+//! command can move the place from under that name. A released command
+//! writes its tree, its repository's history and the caches, and a
+//! command that renamed a folder above a row there left the next one
+//! reading the place whole under its new name (a council, 2026-12-13).
+//! So each row is walked one entry at a time, as a program's path is,
+//! and an ask is refused unseen where an entry on the way is read from a
+//! folder its command would write. That is the whole of what is held: a
+//! session that itself writes a folder above a row, with no ask, and
+//! then asks from another tree is seen by nothing here, since the
+//! daemon knows no tree but the one an ask names (HBZALA and a council,
+//! 2026-12-13).
 
 use std::ffi::OsString;
 use std::io::ErrorKind;
@@ -152,13 +156,26 @@ fn places<'a>(
     rows: &'a [String],
     written: &Written,
 ) -> Result<Vec<Place<'a>>, String> {
-    // A folder that is both a cache and the ask's tree is said as the
-    // cache it is, whichever is met first (`always.contains` below).
+    let named = |row: &String| home.join(row.strip_suffix('/').unwrap_or(row));
+    // What no ask mends is said first, whichever row or folder a walk
+    // meets first: an ask sent to another tree by a row in its own, or
+    // by a tree that holds a cache, was refused there too over a row
+    // under the cache (a council, 2026-12-13).
+    let always: Vec<&PathBuf> = written.always.iter().collect();
+    for row in rows {
+        match came(&named(row), &always) {
+            Came::Moved(folder) => return Err(movable(row, &folder)),
+            Came::Unread(why) => return Err(unread(row, &why)),
+            Came::There(_) | Came::Nowhere => {}
+        }
+    }
+    // The caches are walked against once more, so no entry is read from
+    // one a row was led into since the walk above; such a row is said
+    // as under the cache it is (`always.contains` below).
     let folders: Vec<&PathBuf> = written.always.iter().chain(&written.asked).collect();
     let mut places = Vec::new();
     for row in rows {
-        let place = home.join(row.strip_suffix('/').unwrap_or(row));
-        match came(&place, &folders) {
+        match came(&named(row), &folders) {
             Came::There(over) => {
                 let holds = |tree: &PathBuf| is_folder(&over) && tree.starts_with(&over);
                 if written.tree.as_ref().is_some_and(holds) {
@@ -255,8 +272,9 @@ impl Passwords {
 
     /// What each of the machine's own rows comes to for an ask made from
     /// `tree`, or why that ask is refused (`places`). A machine with no
-    /// row of its own looks at nothing: reading a tree's repository
-    /// costs a run of git, at every look at every ask.
+    /// row of its own looks at nothing: judging costs a few reads of the
+    /// tree's `.git` and a resolving of each folder bound, as an ask is
+    /// first read, at its yes and as its command is made.
     pub(super) fn kept(&self, tree: &Path) -> Result<Vec<Place<'_>>, String> {
         if self.also_hidden.is_empty() {
             return Ok(Vec::new());
@@ -331,6 +349,54 @@ impl Passwords {
                 );
                 self.says_unhidden(nowhere.into_iter().map(|(row, _)| row.clone()).collect());
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::TOOL_CACHES;
+    use super::under;
+
+    /// The rows the build's check judges too, which reads the same file
+    /// (checks.nix), by their kind: `fine`, `wrong` or `cached`.
+    fn judged(kind: &str) -> Vec<String> {
+        let rows: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/hidden-rows.json"))
+                .expect("the judged rows are no JSON");
+        rows[kind]
+            .as_array()
+            .unwrap_or_else(|| panic!("the judged rows hold no list of {kind} rows"))
+            .iter()
+            .map(|row| row.as_str().expect("a judged row is no text").to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_row_is_a_path_under_home_here_where_the_build_says_it_is() {
+        // The build growing looser than the daemon is the drift that
+        // costs: the switch passes and every ask is refused.
+        for row in judged("fine").iter().chain(&judged("cached")) {
+            assert!(under(row), "{row:?}, a path under home, was judged none");
+        }
+        for row in judged("wrong") {
+            assert!(!under(&row), "{row:?}, no path under home, was judged one");
+        }
+    }
+
+    #[test]
+    fn each_cache_a_command_writes_has_a_row_the_build_is_held_to_refuse() {
+        // A cache added here and not to the build's list would pass the
+        // build and refuse every ask: its row in the file fails the
+        // build's check until the build knows the cache too.
+        let cached = judged("cached");
+        for cache in [".cache"].iter().chain(&TOOL_CACHES) {
+            assert!(
+                cached
+                    .iter()
+                    .any(|row| row.starts_with(&format!("{cache}/"))),
+                "no row the build judges lies under the cache {cache:?}"
+            );
         }
     }
 }

@@ -44,7 +44,8 @@ The lines are:
    "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
-   "weighs", "stands", "starts_of", "entries", "unattended"}}`,
+   "weighs", "stands", "starts_of", "entries", "unattended",
+   "watched"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -179,6 +180,10 @@ The lines are:
    a session that asks as an attended one does, so an end that
    doesn't say it is asked no start and no reopening that says the
    word, and their asker is told what would mend that.
+   `watched` says it takes the sessions a worker's viewers show
+   (`Watched`, in 4 below) and tells each with its `footer` while it
+   is named; an end older than it skips the frame, as one it can't
+   read, so none is sent it.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -993,7 +998,9 @@ The lines are:
    from a worker to a sibling it links. To either, none reads what a
    session's `step`, `stepDetail`, `strip`, `footer` or `code` says:
    a `footer` is the status line a session says in parts for a
-   viewer to draw, which moves as its step does and no worker draws,
+   viewer to draw, which moves as its step does and no worker draws
+   but of a session a viewer there shows, whose `footer` is read
+   while its end names it (the `Watched` frame, below),
    and `code` is unread since an install landing moves every
    session's at once; nor of
    its `usage`,
@@ -1181,8 +1188,34 @@ The lines are:
    `repo`, `paused`, `strip` or `footer`, and a change of those alone
    sends none of them: a worker reads `hosted` only of its own
    sessions, and none reads the lines another machine's session pins
-   above its window or draws the status line it says. Beyond
-   that, a session goes so only where one of the worker's own
+   above its window or draws the status line it says.
+   One thing lifts that, a session at a time. A worker's end says in a
+   `Watched` frame the ids of the other machine's sessions that a viewer
+   on its own machine shows now, to its home and to a worker beside it
+   that it links alike: whole each time, in place of all it
+   said before, 8 at most, as its link comes up where any is shown and
+   as the set moves. An id longer than 128 bytes names no session and
+   is left out, the rest of its frame standing, though it counts
+   toward the 8. No clock says it again: a link that stands loses no
+   frame, and the next link is told it whole. It goes only to an end
+   whose hello says `watched`; an older end is sent none and tells as it
+   did. While a session is so named, the end that tells it sends it with
+   its `footer` and reads its `footer` as an end told whole does, so a
+   change of that alone goes no sooner than 10 seconds after the session
+   last went. That holds only for a session that goes whole to that
+   worker by the rule below, or to a worker beside this one as it
+   reads whole what works with a session of its own; any other goes
+   as it did, with no `footer`, and nothing is said of it.
+   Named no more, a session goes once without its `footer`, at its next
+   pace. A frame naming more than 8 is refused whole, and what the end
+   named before it stands: the log of the end that refused says so once
+   a link, and
+   that a viewer there draws its own bar, with no status line, for each
+   session it is told without one. No node says the frame yet: a node of
+   this build takes it and says none, so no worker is told a `footer` by
+   it until one does. A whole-kind watch names no session
+   and counts for none.
+   Beyond that, a session goes so only where one of the worker's own
    sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's, each group read
    by the rule a message's group is matched by, in 3 above) or names
@@ -3325,10 +3358,18 @@ Three seams shape a link:
   `SSH_ORIGINAL_COMMAND` and runs only `mycelium link --realm REALM`,
   `mycelium --realm REALM attach ID` (or `holds ID attach`, as it is
   spelt now), `mycelium --realm REALM attach --host HOST --session
-  ID` or `mycelium --realm REALM attach --on MACHINE ID`, each in
+  ID`, which may end `--by person` or `--by agent`, or
+  `mycelium --realm REALM attach --on MACHINE ID`, each in
   plain words; the last joins a session held on another machine
   through this one, for the machine that made this one alone ([A Held
-  Session](a-held-session.md#a-held-session)). A line written from a way another
+  Session](a-held-session.md#a-held-session)). The `--by` word says
+  whose the view asked on the other machine is, and is the word of
+  whatever holds that machine's key: said an agent's, the command
+  joins the host and tells this machine's node of no join, so that
+  view is counted by none; said the person's, or left out, it tells
+  the node as it did. The command reads it from 13 December 2026
+  and nothing of mycelium's says it yet, since a command from before
+  then refuses words that end so. A line written from a way another
   machine passed on, rather than by a hand, sets
   `MYCELIUM_FROM_A_WAY` in what it runs, to any word or to none, as
   `env MYCELIUM_FROM_A_WAY=1 mycelium --realm REALM ssh --from NAME`

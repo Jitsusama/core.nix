@@ -94,6 +94,15 @@ const brief = (text: string, room: number): string => {
 };
 
 /**
+ * Whether `words`, a name as the map would say it at rest, tells its cell
+ * from another: whole, or cut to two words at the least before its stops.
+ * One word and an ellipsis ("Sound...") says less than the mark's ring
+ * and the foot's count do, so it is not worth the ground it takes.
+ */
+const telling = (words: string): boolean =>
+  !words.endsWith(STOPS) || words.slice(0, -STOPS.length).trim().split(SPACES).length > 1;
+
+/**
  * Pi's own window title opens with its letter, and names the program and
  * the folder, never the work, so it is never a cell's name.
  */
@@ -317,4 +326,4 @@ const nameOf = (cell: Nameable): Name => {
 };
 
 export type { Name, NamedFrom };
-export { branchOf, brief, cut, nameOf, repoName, wholeRepositoryOf };
+export { branchOf, brief, cut, nameOf, repoName, telling, wholeRepositoryOf };

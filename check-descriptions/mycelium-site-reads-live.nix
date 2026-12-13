@@ -7,11 +7,19 @@
   an ended maker drawn and not counted, and a line for each pair that talks, each making and
   each feeding, which its canvas says and is seen to have painted; on a day's realm no name over
   another and no ink under one; on the made-up fleet's realm of 131 cells with names of 40 to
-  75 characters and a dense middle, at his desk's two windows and a phone's, each name at rest cut
-  to 28 characters, the one the keys or the pointer are on whole where that stands clear, none
-  but that one across a heavy line or over a mark, no two meeting, none past the ground the map
-  keeps or under the head's words, each cell that needs him named at a desk, one of the dense
-  middle stood off it on a hair; a reading that moves no shape leaving every mark and name where
+  75 characters and a dense middle, the page's clock held at the moment the fleet is told at so
+  every load lays the same web out, which three loads are seen to, at his desk's two windows,
+  at 1024 by 700 and a phone's, each name at rest cut
+  to 28 characters, set light and in one size, in two words at the least and with no note, in
+  the full ink where its cell needs him and the softer where not, only the keys' own heavier
+  and with its note, at the whole web and three steps in,
+  the one the keys or the pointer are on whole where that stands clear, none
+  but that one across a heavy line or over a mark, with no name let by, no two meeting, none
+  past the ground the map keeps or under the head's words, each cell that needs him ringed and
+  said in words where its name stands clear, six to eight of the nine at a desk, every hair no
+  longer than 120 px, through the ink of no name, across no other hair and taking no pointer,
+  at 1024 by 700 with the pointer on each cell that needs him in turn, a failure saying the
+  picture it was read off; a reading that moves no shape leaving every mark and name where
   it was, a tie heard again changing only its line, a cell that comes settled with no other mark
   moved, one that goes taken out, and shut where it was open, a window resized keeping the
   picture, and the same picture on a reload; the arrows and h, j, k and l walking to the nearest
@@ -33,7 +41,9 @@
   whole web from a closer view and from a cell opened there; a cell opened from a closer view
   stepping out to that view; a drag moving the web and opening nothing, none at the whole web,
   and a press that wanders a px still a press; a double press on open ground going closer
-  there; closer, more of the busiest named, each still clear, and the ground cleared under the
+  there; closer, names at rest no more than one for each four marks in view a step in, across
+  no line plain to see a step and two steps in, a larger share of the marks named three steps
+  in, each still clear, and the ground cleared under the
   head's words; a step closer at once where less motion is asked for; the foot's one word
   going closer, then showing the whole web, on the map only, and both keys tapped in the list
   of keys; the wheel still scrolling the outline; a name found; n
@@ -80,6 +90,11 @@
   two lines at the most, what it asks whole, a plan's bars and count whole beside a title cut
   at its end, a folder cut at its start, each fact whole on its line, its ways out under them,
   and it clear of the head, of the foot's line, two lines tall at 1024 px, of every name on the
-  map and of the hair to one, on a phone too; and the foot's line, at every width from 1280 px
-  down to a phone's, broken before a part's dot and never after it, so no line ends on a dot
+  map, and of the hair to the keys' own name with the pointer on each of its own in turn, on a
+  phone too; the foot's line, at every width from 1728 px down to a phone's 390, and an opened
+  cell's facts, at 1728 and 1024 px and a phone's, starting and ending no line on the dot
+  between two parts, which is drawn only between two on one line, one dot fewer than the parts
+  shown so a part left out leaves none behind, the foot two lines at the most down to 640 px
+  with nothing pressed cut or covered; and a phone's foot cutting a
+  machine's name of 37 characters with an ellipsis, why still said, inside its room
 ''

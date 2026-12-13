@@ -25,7 +25,7 @@ fn the_words_a_node_answers_before_its_store_is_read_are_named_once() {
     assert_eq!(
         lists,
         [
-            "pub(super) const NODE: [&str; 3] = [\"Present\", \"StartedBy\", \"Returns\"];",
+            "pub(super) const NODE: [&str; 5] = [\"Present\", \"StartedBy\", \"Returns\", \"Keeps\", \"Guarded\"];",
             "pub(super) const WORKER: [&str; 1] = [\"Presence\"];",
         ],
         "the words answered before the read, on the node's socket and on a worker's"

@@ -395,6 +395,35 @@ raised "$(printf '%s\n' "${old_words}: \"src/a.rs\" is not a path and a count ab
   "${old_words}: \"src/b.rs 0\" is not a path and a count above 0" \
   "${old_words}: \" src/c.rs 9\" begins or ends with a space")" \
   "a line of old words that is no path and count, or is spaced, is said as it stands and summed nowhere"
+# Main's own lines are summed as the head's are: one that is no path
+# and a count above 0 adds nothing to what a head may hold, and takes
+# nothing from it.
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 3"
+was_put "${old_words}" "src/a.rs 2" "src/b.rs" "src/c.rs two"
+raised "$(printf '%s\n' "${old_words}: 3 in all, main has 2" "${old_words}: src/a.rs 3, main has 2")" \
+  "a line of main's with no count, or none that is a number, lets a head no word by"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 5"
+was_put "${old_words}" "src/a.rs 5" "src/b.rs -2"
+raised "" "a count of main's under 0 lowers nothing, so a head that adds no word is told nothing"
+# A line of main's is held at what it is summed as, so the line that
+# rose is named beside the sum: at 0 where it has no count, and once,
+# as its last, where main's list names its path twice.
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 1"
+was_put "${old_words}" "src/a.rs"
+raised "$(printf '%s\n' "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0")" \
+  "a line of main's with no count is held at 0, so the head's line over it is named as risen"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 3"
+was_put "${old_words}" "src/a.rs 2" "src/a.rs 2"
+raised "$(printf '%s\n' "${old_words}: 3 in all, main has 2" "${old_words}: src/a.rs 3, main has 2")" \
+  "a path main's list names twice is summed once, so a head may not hold its words twice over"
 trees
 mkdir "${dir}/tests"
 now_put "${long}" a.sh

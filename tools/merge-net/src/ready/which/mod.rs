@@ -596,7 +596,7 @@ fn main_took_a_line(repo: &Path, base: &str, main: &str, file: &str) -> Result<b
 /// `repo`: none where the two conflict, which git says by leaving
 /// with 1. What git said where it couldn't make the merge at all,
 /// which is no conflict.
-fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<String>, String> {
+pub(super) fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<String>, String> {
     let asked = ["merge-tree", "--write-tree", main, commit];
     let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
     let ran = crate::gits::git()

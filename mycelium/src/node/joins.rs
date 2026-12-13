@@ -19,6 +19,14 @@
 //! and of a conversation such a one may stand on it never says
 //! that none does ([`super::uncounted`]).
 //!
+//! A join may say it is a view from another machine, and whether
+//! that machine said it is the person's ([`Afar`]). Such views are
+//! counted apart from this machine's own joins, [`MOST_FROM_ONE`]
+//! from one machine and [`MOST`] from all, so no key's views take
+//! the place of the joins here. One none said whose may be
+//! an agent's, whose view is nobody's: while it stands the node
+//! says no count of its conversation ([`Standing::hosted`]).
+//!
 //! A portal showing a cloud room's cell sent the talk line to nobody
 //! on 9 December 2026: the node listed no session of another machine
 //! in any window here, so nothing could say which cell it showed.
@@ -29,12 +37,20 @@ use tokio::io::BufReader;
 
 use super::uncounted::{Hosted, Told, Uncounted};
 use super::{Shared, asker, write};
+use crate::acts::TELLS;
 use crate::record::{Session, Window};
 use crate::store::Store;
-use crate::wire::{Reply, Response};
+use crate::wire::{Afar, Joined, Reply, Response};
 
-/// The most joins a node keeps: past it one more is refused in words.
+/// The most joins of this machine's own a node keeps, and the most
+/// views from other machines beside them: past either one more of
+/// its kind is refused in words.
 pub const MOST: usize = 256;
+
+/// The most views a node counts at once that one machine's link key
+/// asked: past it one more from that machine is refused in words,
+/// so no one key's views take the place of every other's.
+pub const MOST_FROM_ONE: usize = 64;
 
 /// The longest any word of a join may be, in bytes, and the window it
 /// says as written: a holder's frame, which carries a window joined
@@ -90,6 +106,8 @@ struct Join {
     window: Window,
     /// The number of the process that said it, where one was told.
     teller: Option<i32>,
+    /// Where it is from and whose, of a view from another machine.
+    afar: Option<Afar>,
 }
 
 impl Join {
@@ -170,18 +188,64 @@ impl Standing {
     ///
     /// # Errors
     ///
-    /// Where [`MOST`] stand already.
+    /// Where [`MOST`] of this machine's own stand already.
     pub fn join(
         &mut self,
-        (on, joins, mut window): (String, Joins, Window),
-        (teller, here): (Option<i32>, &str),
+        said: (String, Joins, Window),
+        who: (Option<i32>, &str),
         at: jiff::Timestamp,
     ) -> Result<u64, String> {
-        if self.joins.len() >= MOST {
+        let own = self.joins.iter().filter(|join| join.afar.is_none());
+        if own.count() >= MOST {
             return Err(format!(
                 "this node keeps the windows of {MOST} joins at most, and {MOST} stand"
             ));
         }
+        Ok(self.stand(said, None, who, at))
+    }
+
+    /// Keeps, as [`Self::join`] keeps a join, a view from another
+    /// machine that says of itself what `afar` does, counted apart
+    /// from this machine's own joins. A refusal says the machine
+    /// back, so what asks holds it to a machine's shape first.
+    ///
+    /// # Errors
+    ///
+    /// Where [`MOST_FROM_ONE`] views from its machine stand
+    /// already, or [`MOST`] from every machine.
+    pub fn view(
+        &mut self,
+        afar: Afar,
+        said: (String, Joins, Window),
+        who: (Option<i32>, &str),
+        at: jiff::Timestamp,
+    ) -> Result<u64, String> {
+        let far = || self.joins.iter().filter_map(|join| join.afar.as_ref());
+        let from = &afar.machine;
+        if far().filter(|view| view.machine == *from).count() >= MOST_FROM_ONE {
+            return Err(format!(
+                "this node counts {MOST_FROM_ONE} views at most that one machine's link key \
+                 asked, and {MOST_FROM_ONE} asked from {from} stand. {ENDS}: {TELLS}"
+            ));
+        }
+        if far().count() >= MOST {
+            return Err(format!(
+                "this node counts {MOST} views at most that link keys asked, and {MOST} \
+                 stand. {ENDS}: {TELLS}"
+            ));
+        }
+        Ok(self.stand(said, Some(afar), who, at))
+    }
+
+    /// Stands the join `said`, a view from another machine where
+    /// `afar` says of what, told by `who`, and answers its key.
+    fn stand(
+        &mut self,
+        (on, joins, mut window): (String, Joins, Window),
+        afar: Option<Afar>,
+        (teller, here): (Option<i32>, &str),
+        at: jiff::Timestamp,
+    ) -> u64 {
         window.joined_at = Some(at);
         let key = self.next;
         self.next += 1;
@@ -192,6 +256,7 @@ impl Standing {
             joins,
             window,
             teller,
+            afar,
         };
         let told = join.told(here);
         self.joins.push(join);
@@ -199,7 +264,7 @@ impl Standing {
             self.uncounted.told_again(&told);
             self.keep(here);
         }
-        Ok(key)
+        key
     }
 
     /// The conversation a refused join of `joins` on `on` leaves
@@ -290,6 +355,9 @@ impl Standing {
     /// can't tell that from no join. None too where none stands
     /// that this node knows of and one it can't count may
     /// ([`Uncounted::of`]): it never says nobody is there of that.
+    /// And None while a view of it from another machine stands that
+    /// none said whose: counted, an agent's read as somebody there,
+    /// and uncounted, the person's read as nobody.
     #[must_use]
     pub fn hosted(
         &self,
@@ -302,9 +370,12 @@ impl Standing {
                 && matches!(joins, Joins::Hosted { host: its, conversation: one }
                     if its == host && one == conversation)
         };
-        let stand = (self.joins.iter())
-            .filter(|join| is(&join.on, &join.joins))
-            .count();
+        let of = |join: &&Join| is(&join.on, &join.joins);
+        let unsaid = |join: &Join| join.afar.as_ref().is_some_and(|afar| !afar.person);
+        if self.joins.iter().filter(of).any(unsaid) {
+            return None;
+        }
+        let stand = self.joins.iter().filter(of).count();
         if stand > 0 {
             return Some((u32::try_from(stand).unwrap_or(u32::MAX), None));
         }
@@ -357,13 +428,16 @@ impl Standing {
 /// One of a conversation hosted here is kept by the process that says it
 /// before it is answered ([`Standing::join`]), and one refused leaves its
 /// conversation untold ([`Standing::refused`]), unless what asked is told
-/// an agent's: an agent's view is nobody's.
+/// an agent's: an agent's view is nobody's. One that says it is a view
+/// from another machine is kept apart ([`Standing::view`]).
 pub(super) async fn be_joined<S: Store>(
     shared: &Shared<S>,
-    (on, joins, window): (String, Result<Joins, String>, Window),
+    word: Joined,
     lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
+    let (on, window, afar) = (word.on, word.window, word.afar);
+    let joins = Joins::named(word.held, word.host, word.conversation);
     let (client, processes) = (shared.client, shared.processes.clone());
     let asked = tokio::task::spawn_blocking(move || {
         asker::persons_own_or_agents(client, &processes, "say which window a join is in")
@@ -380,9 +454,14 @@ pub(super) async fn be_joined<S: Store>(
         Ok(joins) => {
             let taken = own
                 .and_then(|()| bounded(&on, &joins, &window).map_err(|long| (long, false)))
+                .and_then(|()| shaped(afar.as_ref()).map_err(|unshaped| (unshaped, false)))
                 .and_then(|()| {
                     let join = (on.clone(), joins.clone(), window);
-                    let joined = (shared.lock().joins).join(join, said, jiff::Timestamp::now());
+                    let (mut node, now) = (shared.lock(), jiff::Timestamp::now());
+                    let joined = match afar {
+                        Some(afar) => node.joins.view(afar, join, said, now),
+                        None => node.joins.join(join, said, now),
+                    };
                     joined.map_err(|full| (full, false))
                 });
             taken.map_err(|(refused, agents)| {
@@ -427,6 +506,24 @@ impl<S: Store> Shared<S> {
             let held = Hosted::among(&self.store.presences()).contains(&refused);
             (self.lock().joins).refused(here, refused, held);
         }
+    }
+}
+
+/// What a view refused past a bound is told of when one more is
+/// counted: a view ends as the command that asked it does.
+const ENDS: &str =
+    "One more is counted once one of those ends; no call of mycelium's ends one sooner";
+
+/// Why a view from another machine is refused for the machine it
+/// says it is from, if that is shaped as no machine's name: a
+/// refusal past a machine's views says the name back.
+fn shaped(afar: Option<&Afar>) -> Result<(), String> {
+    match afar {
+        Some(afar) if !crate::ssh::shaped_as_a_machine(&afar.machine) => Err(format!(
+            "the machine a join says its view is from is shaped as no machine's name, so the \
+             view isn't counted. No call of a session's says one: {TELLS}"
+        )),
+        _ => Ok(()),
     }
 }
 

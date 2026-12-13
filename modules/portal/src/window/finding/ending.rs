@@ -217,6 +217,8 @@ impl<Out: Write> Window<Out> {
         };
         self.modes.note = Some(match self.closing.send(cells.clone()) {
             Ok(()) => {
+                // Their joins end by his word: none is waited for.
+                self.rejoins.closes(&cells);
                 self.finding.ends.shut.again = Some(self.finding.ends.took);
                 self.finding.ends.going = Some((cells, said.to_vec()));
                 said.to_vec()

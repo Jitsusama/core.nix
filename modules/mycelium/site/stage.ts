@@ -36,8 +36,12 @@ const SPRIG =
 /** How far over the foot's line an opened cell's outline ends at the lowest, in px. */
 const FOOT_GAP = 12;
 
-/** How wide the hair from a mark to a name stood off it is drawn, in px. */
+/**
+ * How wide the hair from a mark to a name stood off it is drawn, in px, and how wide the
+ * ground's colour is drawn under it, so a hair is told from the web's lines it crosses.
+ */
 const HAIR = 0.75;
+const HAIR_GROUND = 4.75;
 
 /** What the map is called, to a screen reader, once it holds a mark. */
 const MAP_NAME = "Your cells, each set where its talk puts it";
@@ -408,7 +412,10 @@ class Stage {
       drawn.push(text);
       if (named.lead !== undefined) {
         const [[x1, y1], [x2, y2]] = named.lead;
-        hairs.push(made("line", { class: "hair", x1, y1, x2, y2, "stroke-width": HAIR }));
+        hairs.push(
+          made("line", { class: "hair-ground", x1, y1, x2, y2, "stroke-width": HAIR_GROUND }),
+          made("line", { class: "hair", x1, y1, x2, y2, "stroke-width": HAIR }),
+        );
       }
       if (here) {
         const sprig = made("g", {

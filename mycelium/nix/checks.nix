@@ -101,7 +101,8 @@ let
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
         scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh \
         scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh \
-        scripts/red-first-words-cases.sh scripts/writers-gate-pins-test.sh
+        scripts/red-first-words-cases.sh scripts/writers-gate-pins-test.sh \
+        scripts/red-first-reads-rust.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -443,9 +444,13 @@ let
       in
       if mac then judged.overrideAttrs { __noChroot = true; } else judged;
 
-    # Rust is laid out as rustfmt lays it out.
+    # Rust is laid out as rustfmt lays it out: the library and the
+    # command by the modules they name, and each file under tests and
+    # benches by itself, since a test program is named by its file and
+    # the red-first check reads a test by how rustfmt lays one.
     rust-is-formatted = inTree "rust-is-formatted" [ pkgs.rustfmt ] ''
       rustfmt --edition 2024 --check src/*.rs src/*/*.rs
+      find tests benches -name '*.rs' -exec rustfmt --edition 2024 --check {} +
     '';
 
     # Nix is laid out by nixfmt, with nothing unused and nothing statix flags.

@@ -91,8 +91,8 @@ fn a_pi_goes_onward_to_no_machine() {
     assert_eq!(
         word::refused(&take, false),
         Some(
-            "pi goes onward to no machine: a room passes on only a build of mycelium, which \
-             its own health proves, so ask each machine to take this one"
+            "pi goes onward to no machine: a worker machine passes on only a build of mycelium, \
+             which its own health proves, so ask each machine to take this one"
                 .to_owned()
         ),
         "no room passes on a pi, which nothing its node can tell proves, as a harness"

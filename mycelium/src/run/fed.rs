@@ -22,6 +22,8 @@
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -311,14 +313,81 @@ fn said(to: &mut impl Write, feed: &Feed) -> io::Result<()> {
     to.write_all(&line)
 }
 
-/// A run's input as the step that runs it takes it: each piece, then
-/// nothing, which says it ended. No more than one waits.
-pub type Pieces = mpsc::Receiver<Option<Vec<u8>>>;
+/// A run's input as the step that runs it, or the link that carries
+/// it to where it runs, takes it: each piece, then nothing, which
+/// says it ended. No more than one waits. It counts the bytes taken
+/// from it, since one that waits here went on nowhere.
+pub struct Pieces {
+    /// Each piece as it comes, then that they ended.
+    comes: mpsc::Receiver<Option<Vec<u8>>>,
+    /// How many bytes were taken so far.
+    taken: Taken,
+}
+
+/// The count of the bytes taken from a run's input ([`Pieces`]), for
+/// the line that ends its record. Taking the count for that line
+/// ends the taking of pieces: what takes them may outlast the line
+/// by a turn, and a piece it took then would be fed and in no count.
+#[derive(Clone)]
+pub struct Taken(Arc<AtomicU64>);
+
+impl Taken {
+    /// The mark on a count its record has taken: no piece is counted
+    /// past it, and so none is handed on.
+    const ENDED: u64 = 1 << 63;
+
+    /// How many bytes were taken, for the line that ends the record.
+    /// No piece is taken once this answers ([`Pieces::recv`]), so
+    /// the count is of every byte that went on.
+    #[must_use]
+    pub fn ended(&self) -> u64 {
+        self.0.fetch_or(Self::ENDED, Ordering::AcqRel) & !Self::ENDED
+    }
+
+    /// Counts `long` bytes more as taken, and answers whether they
+    /// were: not where the record has the count already.
+    fn counts(&self, long: u64) -> bool {
+        // A loop of its own rather than `try_update`, which is newer than
+        // the crate's oldest Rust, or `fetch_update`, which is deprecated.
+        let count = &self.0;
+        let mut was = count.load(Ordering::Acquire);
+        while was & Self::ENDED == 0 {
+            let more = was + long;
+            match count.compare_exchange_weak(was, more, Ordering::AcqRel, Ordering::Acquire) {
+                Ok(_) => return true,
+                Err(now) => was = now,
+            }
+        }
+        false
+    }
+}
+
+impl Pieces {
+    /// The next piece, or nothing where the input ended, once one
+    /// comes; and nothing at all once no more can. A piece is counted
+    /// as it is taken, so one this is dropped before taking is none of
+    /// the count. Once the record has the count ([`Taken::ended`])
+    /// what comes is handed to nobody, as where no more can.
+    pub async fn recv(&mut self) -> Option<Option<Vec<u8>>> {
+        let piece = self.comes.recv().await?;
+        let long = piece.as_ref().map_or(0, |bytes| bytes.len() as u64);
+        self.taken.counts(long).then_some(piece)
+    }
+
+    /// The count of the bytes taken, which goes on counting for
+    /// whoever holds it until the record takes it.
+    #[must_use]
+    pub fn taken(&self) -> Taken {
+        self.taken.clone()
+    }
+}
 
 /// The two ends a step's input goes by ([`Pieces`]).
 #[must_use]
 pub fn pieces() -> (mpsc::Sender<Option<Vec<u8>>>, Pieces) {
-    mpsc::channel(1)
+    let (goes, comes) = mpsc::channel(1);
+    let taken = Taken(Arc::new(AtomicU64::new(0)));
+    (goes, Pieces { comes, taken })
 }
 
 /// What the plain shell ahead of a login shell runs: it keeps the

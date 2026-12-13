@@ -180,6 +180,15 @@
 # for this script's own tests. RED_FIRST_THREADS says how many threads
 # the compiler checks the crate on, where the build's jobs shouldn't.
 set -euo pipefail
+# What a line of Rust leaves open for the next is read in awk, by the
+# words red-first-reads-rust.sh keeps beside this file and says once
+# here, as `reads_rust`. It is read before this goes to the crate's
+# folder, since bash is told this file by a path from where it was
+# asked; laid with no such file beside it, this ends here in bash's own
+# words.
+# shellcheck source=scripts/red-first-reads-rust.sh
+source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh"
+reads_rust=$(rust_reader)
 # What a writer's shell may hold that bends what git reads here: how
 # a path asked for is matched, which left `*.rs` matching no file,
 # and how many lines a patch keeps either side of a change, which
@@ -363,182 +372,6 @@ if [[ -n ${taking} ]]; then
   exit 0
 fi
 
-# What a line of Rust leaves open for the next, in awk: nothing where it
-# ends in code, `s` in a plain string, `c` and how deep in block
-# comments, which nest, or the mark that closes the raw string it ends
-# in. A `//` comment runs to the line's end, a `'` opens a character
-# only where its close stands two or more along, or as far along as the
-# bytes of one character outside ASCII run under an awk that counts
-# bytes, which would otherwise read such a character's close as
-# another's opening; and a string is raw where `r`, after `b` or `c` or
-# no letter, and any `#` come before its quote: after a `'` it is a
-# lifetime's name, and opens none, and where it stands straight after a
-# string's close or a character's, on the line that closed it, it is
-# that one's suffix, as a macro may be handed one, and the string after
-# it is plain: read raw, `"a"r"\"/*"` would leave a comment open that
-# Rust never opens. An `r` that a raw name opens with, `r#r` or `r#br`,
-# is a name's and the string after it plain, and so is one that follows
-# a letter outside ASCII, which is a name's or a suffix's letter: only a
-# space parts it from what came before, one of ASCII's six or of Rust's
-# five outside it. A raw name opens only where its own `r` is parted so:
-# after a letter outside ASCII that `r` ends a name or a suffix, and the
-# `#r` after it opens a raw string: with that `r#` read as a raw name's
-# opening, a raw string after a suffix that ends outside ASCII and `r#`
-# would be read plain and leave a comment open that Rust never opens.
-# Nor does one open where its `r` is the name a raw name before it
-# opens: in `r#r#r"` the `#` after that name stands alone and the `r"`
-# after it opens a raw string. A `'` with a character outside ASCII
-# after it opens a character only where its close stands straight after
-# that one character, counted as its bytes under an awk that counts
-# bytes. Each of those, read as a raw string's opening or as a
-# character's, would leave open a comment or a string that Rust never
-# opens.
-# What of the line stands outside every comment is left in `bare`, a
-# space where a block comment stood, with its strings as they are. A
-# file's first line is read by `opens_file`: Rust drops one that opens
-# `#!` unless the first thing after it is `[`, spaces and comments
-# apart, a block comment that documents being a thing and no comment
-# there (`/**` or `/*!`, but neither `/**/` nor `/***`). The spaces are
-# Rust's own, ASCII's that a line may hold and the five outside it,
-# whatever a locale calls a space: by a locale's word the five would be
-# no spaces where awk counts bytes, and a space that is none of Rust's
-# would be one where it counts characters. Such a line is read as empty,
-# whatever it holds; where it ends inside a comment with nothing before
-# that but spaces and comments, what Rust makes of it lies further down
-# than a line is read, and `unplaced` says the reader can't tell. Each
-# reader of a whole file reads its first line so, as the reader of a
-# change does: taken as code, that line would have all under a comment
-# it seemed to open read as the comment's. They ask nothing of
-# `unplaced`: where the reader can't tell, the line is read as it
-# stands. The characters outside ASCII are made here from their bytes,
-# so this file holds none: one of two bytes, by whose length an awk says
-# whether it counts bytes; Rust's five spaces; and the mark of bytes'
-# order a file may open with, which Rust drops first.
-wide=$'\303\251'
-wide_spaces=$'\302\205|\342\200\216|\342\200\217|\342\200\250|\342\200\251'
-order_mark=$'\357\273\277'
-reads_rust='
-  function byted(    k) {
-    if (length("'"${wide}"'") < 2) return 0
-    if (!trails_made) {
-      for (k = 128; k < 192; k++) trails[sprintf("%c", k)] = 1
-      trails_made = 1
-    }
-    return 1
-  }
-  function spaced(text,    n, k, known, long) {
-    n = split("'"${wide_spaces}"'", known, "|")
-    for (k = 1; k <= n; k++) {
-      long = length(known[k])
-      if (length(text) >= long && substr(text, length(text) - long + 1) == known[k]) return 1
-    }
-    return 0
-  }
-  function names_raw(text, shut,    last, lead) {
-    if (text !~ /(^|[^A-Za-z0-9_])r#$/ || shut == length(text) - 1) return 0
-    lead = substr(text, 1, length(text) - 2)
-    if (lead == "") return 1
-    last = substr(lead, length(lead), 1)
-    if (last ~ /[\t\n\v\f\r -~]/) return !names_raw(lead, shut)
-    return spaced(lead)
-  }
-  function raw_before(text, shut,    last) {
-    if (text !~ /r$/) return 0
-    sub(/[bc]?r$/, "", text)
-    if (text == "") return 1
-    if (names_raw(text, shut)) return 0
-    last = substr(text, length(text), 1)
-    if (last ~ /[\t\n\v\f\r -~]/) return last !~ /[A-Za-z0-9_\047]/
-    return spaced(text)
-  }
-  function opens_file(line,    mark, rest, depth) {
-    unplaced = 0
-    mark = "'"${order_mark}"'"
-    if (substr(line, 1, length(mark)) == mark) line = substr(line, length(mark) + 1)
-    if (substr(line, 1, 2) != "#!") return line
-    rest = substr(line, 3)
-    for (;;) {
-      sub("^([\t\v\f\r ]|'"${wide_spaces}"')+", "", rest)
-      if (rest !~ /^\/\*/) break
-      if (rest ~ /^\/\*(!|\*([^*\/]|$))/) return ""
-      depth = 0
-      do {
-        if (!match(rest, /\*\/|\/\*/)) {
-          unplaced = 1
-          return line
-        }
-        depth += substr(rest, RSTART, 2) == "/*" ? 1 : -1
-        rest = substr(rest, RSTART + 2)
-      } while (depth)
-    }
-    return rest ~ /^(\[|$)/ ? line : ""
-  }
-  function left_open(line, state,    i, j, c, depth, mark, kept, shut) {
-    i = 1
-    shut = 0
-    bare = ""
-    kept = state ~ /^c/ ? 0 : 1
-    while (i <= length(line)) {
-      if (state == "") {
-        if (!match(substr(line, i), /["\047\/]/)) break
-        i += RSTART - 1
-        c = substr(line, i, 1)
-        if (c == "/") {
-          if (substr(line, i, 2) == "//") {
-            bare = bare substr(line, kept, i - kept)
-            return ""
-          }
-          if (substr(line, i, 2) == "/*") {
-            bare = bare substr(line, kept, i - kept) " "
-            kept = 0
-            state = "c1"
-            i++
-          }
-          i++
-        } else if (c == "\"") {
-          mark = ""
-          for (j = i - 1; j >= 1 && substr(line, j, 1) == "#"; j--) mark = mark "#"
-          if (shut && (shut == j || (shut == j - 1 && substr(line, shut, 1) ~ /[bc]/))) state = "s"
-          else if (raw_before(substr(line, 1, j), shut)) state = "\"" mark
-          else state = "s"
-          i++
-        } else if (substr(line, i + 1, 1) == "\\") {
-          j = index(substr(line, i + 3), "\047")
-          i += j ? j + 3 : 1
-          if (j) shut = i
-        } else {
-          j = i + 2
-          if (substr(line, i + 1, 1) !~ /[\t -~]/ && byted())
-            while (substr(line, j, 1) in trails) j++
-          if (substr(line, j, 1) == "\047") {
-            i = j + 1
-            shut = i
-          } else i++
-        }
-      } else if (state == "s") {
-        if (!match(substr(line, i), /["\\]/)) break
-        i += RSTART - 1
-        if (substr(line, i, 1) == "\\") i += 2
-        else { state = ""; i++; shut = i }
-      } else if (state ~ /^c/) {
-        if (!match(substr(line, i), /\*\/|\/\*/)) return state
-        i += RSTART + 1
-        depth = substr(state, 2) + (substr(line, i - 2, 2) == "/*" ? 1 : -1)
-        state = depth ? "c" depth : ""
-        if (state == "") kept = i
-      } else {
-        j = index(substr(line, i), state)
-        if (!j) break
-        i += j - 1 + length(state)
-        state = ""
-        shut = i
-      }
-    }
-    if (kept) bare = bare substr(line, kept)
-    return state
-  }
-'
-
 # A function added under an added test attribute, the added lines
 # between them (more attributes, each over as many lines as it takes)
 # skipped. A test attribute reaching an unchanged line, another test
@@ -613,28 +446,31 @@ names_by() {
     return left_open(text, open == "adds" ? open_adds : open_cuts)
   }
   # `adds` is the line as the head holds it and `cuts` as BASE did, each
-  # less its comments; a line of one side alone is itself on the other,
-  # where its mark matches nothing asked of that side. What a side left
-  # open is dropped where a file is named, at its `diff` line, once it
-  # is said whether the file before ended with anything open, so that a
-  # file the patch holds no line of is never said to end as the one
-  # before it did. It is dropped again where the lines of the file
-  # begin, at its `@@`, the patch holding every line of the file as one
-  # run of them: the lines that name the file stand between, and a path
-  # may hold what opens a comment, as a folder named `*` does. A rule
-  # one of those lines matches finds nothing set, the `diff` line having
-  # cleared it. The first line of each side is read as a file is opened,
-  # by `opens_file`. Read plain, a line is itself on both sides and
-  # nothing is kept open.
+  # less its comments, and `adds_lean` and `cuts_lean` those less what
+  # strings hold, by which brackets are counted; a line of one side
+  # alone is itself on the other, where its mark matches nothing asked
+  # of that side. What a side left open is dropped where a file is
+  # named, at its `diff` line, once it is said whether the file before
+  # ended with anything open, so that a file the patch holds no line of
+  # is never said to end as the one before it did. It is dropped again
+  # where the lines of the file begin, at its `@@`, the patch holding
+  # every line of the file as one run of them: the lines that name the
+  # file stand between, and a path may hold what opens a comment, as a
+  # folder named `*` does. A rule one of those lines matches finds
+  # nothing set, the `diff` line having cleared it. The first line of
+  # each side is read as a file is opened, by `opens_file`. Read plain,
+  # a line is itself on both sides and nothing is kept open.
   {
-    adds = cuts = $0
+    adds = cuts = adds_lean = cuts_lean = $0
     if (!plain && /^[+ ]/) {
       open_adds = side($0, "adds")
       adds = substr($0, 1, 1) bare
+      adds_lean = lean
     }
     if (!plain && /^[- ]/) {
       open_cuts = side($0, "cuts")
       cuts = substr($0, 1, 1) bare
+      cuts_lean = lean
     }
   }
   /^@@/ {
@@ -647,7 +483,7 @@ names_by() {
       line = adds
       gsub(/#\[cfg\(test\)\]/, "", line)
       if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
-      within += spans(adds)
+      within += spans(adds_lean)
     } else if (!quiet(adds)) guard = 0
   }
   adds ~ /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
@@ -683,16 +519,16 @@ names_by() {
     stood = 0
   }
   stood && cuts ~ /^[ -]/ {
-    if (was > 0 || cuts ~ /^.[[:space:]]*#/) was += spans(cuts)
+    if (was > 0 || cuts ~ /^.[[:space:]]*#/) was += spans(cuts_lean)
     else if (!quiet(cuts)) stood = 0
   }
   cuts ~ /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
     stood = 1
-    was = spans(cuts)
+    was = spans(cuts_lean)
   }
   adds ~ /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
     held = 1
-    deep = spans(adds)
+    deep = spans(adds_lean)
     next
   }
   held && adds ~ /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
@@ -702,7 +538,7 @@ names_by() {
     next
   }
   held && adds ~ /^[+ ]/ {
-    if (deep > 0 || adds ~ /^.[[:space:]]*#/) deep += spans(adds)
+    if (deep > 0 || adds ~ /^.[[:space:]]*#/) deep += spans(adds_lean)
     else if (!quiet(adds)) held = 0
   }
   END {
@@ -795,15 +631,15 @@ named() {
 # attributes, `/* */` comments, on a line or over many and one within
 # another, and the words a function opens with, laid on lines of their
 # own: each such line is a line of the test, and the reading goes on
-# under it. A function's line inside such a comment is the comment's,
-# and one after a comment on its own line is the function's. Any other
-# line ends the reading there, and what is under it is no test of that
-# side; a comment left open ends at the next test attribute, as a
-# string's lines may open one that nothing shuts. A comment's line or
-# such a word's does not end it: were a test under one no test of the
-# side holding the line, a `test` commit that asked less of it, laying
-# the line or finding it there, would be said to change no test that
-# stood, and it would never run on main's code.
+# under it. A comment is found as Rust finds one, so a string's line
+# opens none: a function's line or a test attribute inside one is the
+# comment's, and either after a comment on its own line is read as it
+# stands there. Any other line ends the reading there, and what is under
+# it is no test of that side. A comment's line or such a word's does not
+# end it: were a test under one no test of the side holding the line, a
+# `test` commit that asked less of it, laying the line or finding it
+# there, would be said to change no test that stood, and it would never
+# run on main's code.
 #
 # Asked as `stood_by texts` it says none of that. It says each test only
 # one side of a file holds, a line each: the file, `-` where BASE alone
@@ -851,12 +687,13 @@ named() {
 # attribute's, and a test's words are kept twice, once under each
 # reading's run, each whole by itself: a test is in the same words only
 # where both keepings are, on BASE's side as on the head's, so the two
-# together let by nothing either refuses. This reading's brackets are
-# counted on its lines less their comments and the strings a line holds
-# whole, never below none, and anew in each file. A file a side of which
-# holds one of the four bytes a test's words are told with is read less
-# surely and says none: written into a comment, the byte a line's end is
-# kept as would stand for one.
+# together let by nothing either refuses. This reading's brackets, like
+# those of an attribute under a test attribute, are counted less
+# comments and less what a string or a character holds, on whichever
+# line it began; this reading's never below none, and anew in each file.
+# A file a side of which holds one of the four bytes a test's words are
+# told with is read less surely and says none: written into a comment,
+# the byte a line's end is kept as would stand for one.
 stood_by() {
   awk -v texts="${1:-}" "${reads_rust}"'
   function packed(words, next_up,  out, at, count, part, name, mark, digits, parted) {
@@ -948,9 +785,9 @@ stood_by() {
     held[s, named[s]] = held[s, named[s]] line "\n"
     held[s "0", named[s]] = held[s "0", named[s]] line "\n"
   }
-  # A line under a test attribute less the `/* */` comments it opens or
-  # stands in, each within another counted, and less what follows a `//`
-  # outside them: what of it a function could open with. How deep a side
+  # A line over a test less the `/* */` comments it opens or stands in,
+  # each within another counted, and less what follows a `//` outside
+  # them: what of it an attribute could open with. How deep a side
   # stands in such a comment is kept in `veil` from line to line.
   function bared(s, line,    out) {
     out = ""
@@ -995,7 +832,8 @@ stood_by() {
     }
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe, at, bare, plain) {
+  function reads(s, line,    probe, at, rest, plain) {
+    lit[s] = left_open(nth[s]++ ? line : opens_file(line), lit[s])
     if (line ~ /\034|\035|\036|\037/) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) {
       if (!texts) return
@@ -1022,7 +860,7 @@ stood_by() {
       body[s] = 0
       cuts(s, line)
     }
-    if (line ~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
+    if (bare ~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
       if (armed[s] && deep[s] > 0) {
         astray = 1
         if (first[s] != "") {
@@ -1032,7 +870,7 @@ stood_by() {
       }
       armed[s] = 1
       veil[s] = 0
-      deep[s] = spans(line)
+      deep[s] = spans(lean)
       first[s] = ""
       lead[s] = over[s]
       lead[s "0"] = over[s "0"]
@@ -1049,12 +887,12 @@ stood_by() {
       plain = !veil[s] && line ~ /^[[:space:]]*#\[/
       if (!plain && high[s] <= 0 && !veil[s] && at && !index(substr(probe, 1, at), "/*") &&
         !index(substr(probe, 1, at), "//")) probe = substr(probe, at + 2)
-      bare = bared(s, probe)
-      if (high[s] > 0 || plain || bare ~ /^[[:space:]]*#\[/) {
+      rest = bared(s, probe)
+      if (high[s] > 0 || plain || rest ~ /^[[:space:]]*#\[/) {
         over[s] = over[s] line "\n"
-        high[s] += spans(bare)
+        high[s] += spans(lean)
         if (high[s] < 0) high[s] = 0
-      } else if (over[s] != "" && bare ~ /^[[:space:]]*$/) {
+      } else if (over[s] != "" && rest ~ /^[[:space:]]*$/) {
         over[s] = over[s] line "\n"
       } else {
         over[s] = ""
@@ -1062,26 +900,19 @@ stood_by() {
       }
       return
     }
-    if (!veil[s] && (deep[s] > 0 || line ~ /^[[:space:]]*#/)) {
+    if (deep[s] > 0 || bare ~ /^[[:space:]]*#/) {
       if (deep[s] > 0 && first[s] == "" &&
-        line ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
-        first[s] = of(line)
-      }
-      deep[s] += spans(line)
+        bare ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) first[s] = of(bare)
+      deep[s] += spans(lean)
       if (deep[s] <= 0) first[s] = ""
       text[s] = text[s] line "\n"
       return
     }
-    bare = line
-    if (veil[s] > 0 || line !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
-      bare = bared(s, line)
-      if (bare ~ /^[[:space:]]*$/ || opens(bare)) {
-        text[s] = text[s] line "\n"
-        return
-      }
+    if (bare ~ /^[[:space:]]*$/ || opens(bare)) {
+      text[s] = text[s] line "\n"
+      return
     }
-    armed[s] = 0
-    veil[s] = 0
+    armed[s] = veil[s] = 0
     if (bare !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) return
     named[s] = of(bare)
     text[s] = text[s] line "\n"
@@ -1166,6 +997,8 @@ stood_by() {
     split("", veil)
     split("", over)
     split("", high)
+    split("", lit)
+    split("", nth)
     lines = 0
   }
   /^diff / {

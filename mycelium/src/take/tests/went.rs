@@ -98,7 +98,7 @@ async fn a_take_whose_going_cant_be_kept_is_taken_all_the_same_and_the_log_says_
         .filter(|line| line.contains("isn't kept in"))
         .collect();
     let opens = format!(
-        "mycelium: how the take of {} goes isn't kept in {}, so this room says less of it when \
+        "mycelium: how the take of {} goes isn't kept in {}, so this node says less of it when \
          asked: ",
         path.display(),
         links.join("mycelium.stood").display()

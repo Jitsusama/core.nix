@@ -231,7 +231,10 @@ or launchd, and [`home.nix`][2] the account's.
   the log how many builds, with their bytes, and how many links it
   left only for a session, each time the count or the band on a disk
   changes, and the first pass to leave none says that once
-  (`src/pass/sessions.rs`). Those lines and the journal set the day:
+  (`src/pass/sessions.rs`). Each pass's row in the journal carries
+  the three as `left_for_sessions`, or none where the pass has
+  nothing to say of them, so passes between two lines compare by
+  their rows. Those lines and the journal set the day:
   a build that goes and is made again inside it wants it longer, and
   builds left only for sessions from one line to the next, with the
   band as full, want it shorter, towards six hours. What belongs to
@@ -719,7 +722,22 @@ or launchd, and [`home.nix`][2] the account's.
   count for the process: every thread of it, and each command it ran
   and had waited for by the pass's end, a Nix delete among them. On 9
   December three collects said they read 6 MB where their deletes read
-  8 GB. A read is what a walk
+  8 GB. A pass says where its seconds went beside its takes: how long
+  its pacer rested (`rested`), after each batch of unlinks and on while
+  the disk was strained, and how long it waited for how many batches to
+  settle before measuring each (`settled`, `batches`), which for a pass
+  that can wait is the filesystem's own commit, half a minute a batch.
+  On 11 December a healthy laptop's pass took one install in 568
+  seconds and nothing said which held them. What a pass freed is what
+  it measured, so the listed size of a last batch it took and ended
+  before measuring, stopped or failing as it settled, is `unmeasured`:
+  that pass was stopped as it settled and said it freed nothing. Only
+  takes that finished count there: one a stop cut part way is kept, and
+  no size is listed for what it had taken. Its line in the log and its
+  row in `disk-guard journal` say the same, the rest and the settling
+  once the two come to a second, and the row what went unmeasured
+  first, since a terminal cuts a row at its end.
+  A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
   holds the disks, marking the builds, and a survey for a clear,
@@ -2822,7 +2840,10 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
+| `src/pass/lines.rs`       | the lines a pass leaves in the log, and how its seconds were spent  |
 | `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
+| `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
+| `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
 | `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
 | `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |

@@ -157,7 +157,9 @@
         # the firmware and need a reflash; it takes one with the next
         # layout change.
         "modules/ergodox/keymap"
-      ];
+      ]
+      # The agent harness's folders, as they joined under harness/.
+      ++ import ./every-folder-says-what-it-holds-harness.nix;
     in
     self.lib.everyFolderSaysWhatItHolds pkgs {
       src = ../..;
@@ -183,7 +185,9 @@
         "mycelium/protocol/the-socket.md tools/reef"
         # The shape of a test file's name, for any file.
         "mycelium/scripts/README.md tests/NAME.rs"
-      ];
+      ]
+      # What the agent harness's docs named as they joined under harness/.
+      ++ import ./docs-name-what-exists-harness.nix;
     }).overrideAttrs
       (old: {
         buildCommand = ''

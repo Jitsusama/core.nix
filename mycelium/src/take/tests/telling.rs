@@ -58,8 +58,11 @@ fn a_take_asked_to_go_onward_is_logged_as_asked_so() {
             json!({"to": rooms}),
             " to room0, room1, room2, room3, room4, room5, room6, room7 and 2 more",
         ),
-        (json!({"onward": true, "to_all": true}), " to every room"),
-        (json!({"onward": true}), ", naming no rooms"),
+        (
+            json!({"onward": true, "to_all": true}),
+            " to every worker machine",
+        ),
+        (json!({"onward": true}), ", naming no machines"),
     ] {
         let mut take = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium"});
         for (key, value) in word.as_object().expect("a word's fields") {

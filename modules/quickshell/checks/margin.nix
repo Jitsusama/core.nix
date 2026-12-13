@@ -126,8 +126,8 @@
   # as now, why a day can't be said, which reading a mark is held against,
   # the piece's own words where the vocabulary gives none and the
   # vocabulary's where it gives one, its drawer's sentences among them, what
-  # a press that says he is back became, by the door's exit, and what the
-  # row's note says through one.
+  # a press that says he is back became, by the door's exit, what the
+  # journal says of it, and what the row's note says through one.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -150,19 +150,24 @@
   # itself, with the sessions, the node's mark and the machine's knock sound
   # stood in for. What it reads a mark's time against is
   # modules/quickshell/tests/marked-away-clock.qml's: a clock of its own that
-  # runs while it is lit and reads the minute's start, and, both readings
-  # stood in for since no case can set the clock, a mark dated inside the
-  # allowance of the time its line is made, the line made again as the
-  # clock's reading moves, and the side and its reason from one asking of
-  # the time. That Quickshell's clock ticks at the minute is read, not run.
+  # runs while it is lit and reads the minute's start, and, a reading
+  # stood in beside the clock since no case can set it, a mark a second
+  # old dated by the time its line is made as the piece ships it, with
+  # the reading stood an hour old; then, that time stood in too, a mark
+  # dated inside its allowance, the line made again as the clock's
+  # reading moves, and the side and its reason from one asking of the
+  # time. That Quickshell's clock ticks at the minute is read, not run.
   #
   # Its row's press that says he is back is made over doors stood in, one
   # that isn't there, one that refuses, one that takes it, one asked wrongly,
   # a program that can't be started, an older door that refuses under its
   # name, a program that crashed with the same exit, a door gone by the time
-  # it is pressed, a program a signal ended and a machine that keeps no mark,
-  # and modules/quickshell/tests/marked-away-said.sh reads what the journal
-  # holds of each. That the door is looked for again each minute is read, not run.
+  # it is pressed and found as the clock's reading moves, one gone only for
+  # the moment of a press and found by the look asked at once, a program a
+  # signal ended and a machine that keeps no mark, and
+  # modules/quickshell/tests/marked-away-said.sh reads what the journal
+  # holds of each. The door is looked for again as the piece's reading
+  # moves, which the cases move as a tick does.
   #
   # What the piece does given less is modules/quickshell/tests/
   # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
@@ -174,8 +179,10 @@
   # one case is run and a walk after it: the piece says its own words at the
   # row and in the drawer, and the vocabulary's for the press's sentence and
   # the walk. Each stage holds first that the vocabulary is the one it is
-  # for, and a test the script's bound ends is said to have been. The
-  # press's cases are not run over that vocabulary.
+  # for. What the script says of a test its bound ends is held over a log
+  # stood in: that the bound ended it, said after the log, with the last
+  # wait the log names, which each test that waits says as it takes one
+  # up. The press's cases are not run over that vocabulary.
   marked-away-says-its-day =
     let
       shipped = import ../launcher/words.nix;
@@ -238,8 +245,9 @@
   # someone at the keys before it asks the harness's door, passes on what
   # the door says and exits with, and runs no door that isn't there, as
   # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
-  # to, with a node stood in; and the Options an account writes name
-  # say-back and the door in the harness's install for the press.
+  # to, with a node stood in, its help's exits held to the ones those runs
+  # ended with; and the Options an account writes name say-back and the
+  # door in the harness's install for the press.
   a-press-marks-the-desk-before-it-asks =
     let
       options =

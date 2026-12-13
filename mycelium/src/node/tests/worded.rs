@@ -10,10 +10,10 @@
 use super::*;
 
 /// What a node answers a take that says the bare word at its socket.
-const UNNAMED: &str = "a take that goes onward names the rooms it may reach, and this names \
-                       none: say `--onward ROOM,ROOM`, each a machine's name, or \
-                       `--onward-to-all` to have every room in reach of each room that takes \
-                       it asked";
+const UNNAMED: &str = "a take that goes onward names the machines it may reach, and this names \
+                       none: say `--onward MACHINE,MACHINE`, each a machine's name, or \
+                       `--onward-to-all` to have every worker machine in reach of each machine \
+                       that takes it asked";
 
 /// The take of the build of `kind` at `path` asked of `machine` at a
 /// node's socket, saying `word` of going onward.
@@ -75,7 +75,7 @@ async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
             asked("skiff", "mycelium", &path, &json!({"to": many}))
         )
         .await,
-        Err("a take names at most 64 rooms to go onward to, and this names 65".to_owned()),
+        Err("a take names at most 64 machines to go onward to, and this names 65".to_owned()),
         "a word is no list of a realm"
     );
     // Our council 000150 (F16), 7 December 2026: a room was named by
@@ -99,7 +99,7 @@ async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
         assert_eq!(
             refused,
             Err(
-                "a take names each room it goes onward to as a machine is named, in at \
+                "a take names each machine it goes onward to as a machine is named, in at \
                  most 64 bytes of letters, digits, dashes, dots and underscores; named \
                  otherwise: 1 of the 2 this names"
                     .to_owned()
@@ -150,7 +150,7 @@ async fn a_take_crosses_with_the_rooms_it_names_and_never_the_bare_word_beside_t
     }
 }
 
-// What a node from before a take named its rooms hands on is the
+// What a node from before a take named its machines hands on is the
 // bare word, the only one it has. It is taken, since the room is one
 // the older node meant to ask, and nothing is kept to pass it on by.
 #[tokio::test]

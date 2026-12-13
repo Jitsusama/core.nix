@@ -24,6 +24,10 @@ its own machine, a file for each part of it.
   before, asked of the node and said beside the presences.
 - `started.rs`: who started each of this machine's held sessions,
   as the node's book of starts says, asked of the node the same way.
+- `watched.rs`: the sessions a worker's viewers show, as its end
+  names them: the bound a frame of them is held to, and the telling
+  of each whose naming moved, with its status line while it is
+  named.
 
 The rest of what is told has not moved in: the telling itself is in
 the end's file, and its pace and its stubs are in the files the map

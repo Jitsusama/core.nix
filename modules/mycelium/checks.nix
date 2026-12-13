@@ -16869,6 +16869,50 @@ onLinux {
         "frame Entries"
         "frame Entered"
         "frame Unentries"
+        # A linked end naming the sessions of this machine that a viewer
+        # on its own machine shows now, by their ids: whole each time,
+        # eight at most. Read in mycelium/ as the change that brings it
+        # in holds it, whole: src/link/presence/told/watched.rs
+        # (`hear_watched` and its two bounds), `Cuts::of` and
+        # `Cuts::watches` of src/link/presence/told/interest.rs,
+        # `Pacing::read` and `Pacing::watches` of src/link/paced.rs, the
+        # arm of src/link/mod.rs that hands the frame over and the one
+        # that lets a worker's end say it, and `watched` of a hello in
+        # src/link/membership.rs. The names are held as said for the
+        # link's life, in place of those said before, matched against
+        # this machine's sessions alone, and never written, sent on or
+        # said in the log. A name opens no session: only a session that
+        # end is already told whole gains its `footer`, the status line
+        # its harness wrote, while it is named; one told as who it is
+        # alone, or as a stub, goes as it did, and no other field is
+        # added, which a case of src/link/tests/watched.rs holds. Two
+        # things a name does change. The footer goes as the harness wrote
+        # it, unread, as each field told whole does: keeping a session's
+        # fence, which no worker is told, out of it is the harness's, held
+        # by nothing of core's. And a move of that line alone sends the
+        # session as a move a worker reads does: on its pace of ten
+        # seconds, or at once where no send has changed what that end
+        # reads of the session since a lease of its moved, or since it
+        # first went over the link holding one, however long ago that
+        # was. What else moved in it since goes with it: a named
+        # session's step, which alone waits up to ten minutes to reach
+        # a worker, reaches it as often as its status line moves.
+        # Naming a session that says a `footer`, or naming it no more,
+        # sends it the same way once; one that says none goes as it
+        # did, named or not. A frame has no pace of its own: an end that
+        # turns its names over is sent each session it is told whole
+        # that says a `footer`, its step with it, as often as it names
+        # it or names it no more. A frame of more than eight is dropped
+        # whole, what was named before standing, and the log says so
+        # once a link, saying no name; a name past 128 bytes is left
+        # out, and counts toward the eight. So a pinned key that is told
+        # a session whole can also be told its status line as written,
+        # of eight sessions at one time at most, and the rest of a
+        # session that says such a line sooner: of each one it is told
+        # whole, in turn.
+        # Not read: what a harness puts in a `footer`, and the tests but
+        # that one case.
+        "frame Watched"
         "share Shares"
         "share Holds"
         "share Want"
