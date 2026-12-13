@@ -307,6 +307,15 @@ fn outcome_lines(
             short(commit)
         ),
     }];
+    if let (
+        true,
+        Done::Moved {
+            from: Some(from), ..
+        },
+    ) = (outcome.crossed, &outcome.done)
+    {
+        lines.push(follows::crossed(&name, &package.branch, short(from)));
+    }
     if let Some(why) = &outcome.unfetched {
         lines.push(format!(
             "{name}: could not fetch, so used the last commit seen: {why}"
@@ -370,6 +379,7 @@ fn outcome_fact(package: &Package, outcome: &Outcome) -> Value {
         "follows": package.follows,
         "names": names.map(Names::commit),
         "apart": apart,
+        "crossed": outcome.crossed,
         "from": from,
         "why": why,
         "waits_until": waits_until,

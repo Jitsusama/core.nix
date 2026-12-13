@@ -84,6 +84,10 @@ pub enum Done {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub done: Done,
+    /// `current` moved to a commit of a branch that doesn't hold the
+    /// one it left, which that one doesn't hold either: nothing says
+    /// the move was forward (follows.rs).
+    pub crossed: bool,
     /// Old versions removed, nothing using them.
     pub removed: usize,
     /// Why the mirror could not be fetched, when it could not; the last
@@ -190,33 +194,42 @@ pub fn update_one(
 }
 
 /// The commit an update takes: the branch's head, or the one named once
-/// it is on the branch's line and at or past what is installed.
+/// it is on the branch's line and at or past what is installed. One
+/// named where the branch doesn't hold what is installed, and what is
+/// installed doesn't hold it, is no step back to tell, and crosses as
+/// a followed ref's commit does (follows.rs).
 fn chosen(
     config: &Config,
     package: &Package,
     place: &Place,
-    head: String,
+    head: &str,
     named: Option<&str>,
     env: &[(String, String)],
-) -> Result<String, String> {
+) -> Result<Followed, String> {
     let Some(named) = named else {
-        return Ok(head);
+        return Ok(Followed::Takes(head.to_owned()));
     };
-    if !version::reaches(config, place, named, &head, env)? {
+    if !version::reaches(config, place, named, head, env)? {
         return Err(format!(
             "{named} is not on {}'s line, so nothing was built",
             package.branch
         ));
     }
-    if let Some(installed) = place.current_commit()
-        && !version::reaches(config, place, &installed, named, env)?
+    let Some(installed) = place.current_commit() else {
+        return Ok(Followed::Takes(named.to_owned()));
+    };
+    if version::reaches(config, place, &installed, named, env)? {
+        return Ok(Followed::Takes(named.to_owned()));
+    }
+    if version::reaches(config, place, named, &installed, env)?
+        || version::reaches(config, place, &installed, head, env)?
     {
         return Err(format!(
             "{named} is behind {installed}, which is installed, so nothing was built; \
              a step back is its own act"
         ));
     }
-    Ok(named.to_owned())
+    Ok(Followed::Crosses(named.to_owned()))
 }
 
 /// What an update takes, by the name its version goes by: a commit, or
@@ -228,20 +241,20 @@ fn taken(
     config: &Config,
     package: &Package,
     place: &Place,
-    head: String,
+    head: &str,
     named: Option<&str>,
     env: &[(String, String)],
 ) -> Result<Followed, String> {
-    let commit = match (&package.follows, named) {
-        (Some(reference), None) => {
-            match follows::followed(config, package, reference, place, &head, env)? {
-                Followed::Takes(commit) => commit,
-                stays @ Followed::Stays { .. } => return Ok(stays),
-            }
-        }
+    let took = match (&package.follows, named) {
+        (Some(reference), None) => follows::followed(config, package, reference, place, head, env)?,
         _ => chosen(config, package, place, head, named, env)?,
     };
-    version::named_by(config, package, place, &commit, env).map(Followed::Takes)
+    let name = |commit: String| version::named_by(config, package, place, &commit, env);
+    match took {
+        Followed::Takes(commit) => name(commit).map(Followed::Takes),
+        Followed::Crosses(commit) => name(commit).map(Followed::Crosses),
+        stays @ Followed::Stays { .. } => Ok(stays),
+    }
 }
 
 /// [`update_one`], to `named` in place of the branch's head when given.
@@ -256,6 +269,7 @@ fn update_to(
     let Some(_held) = hold(&place)? else {
         return Ok(Outcome {
             done: Done::Busy,
+            crossed: false,
             removed: 0,
             unfetched: None,
             unwarmed: Vec::new(),
@@ -266,21 +280,27 @@ fn update_to(
     // A refusal says the fetch that failed beside it: what was refused
     // may be there and unfetched, as a ref that names nothing may.
     let chosen =
-        taken(config, package, &place, head, named, &env).map_err(|why| match &unfetched {
+        taken(config, package, &place, &head, named, &env).map_err(|why| match &unfetched {
             Some(fetch) => format!("{why}; its fetch failed too: {fetch}"),
             None => why,
         })?;
-    let (commit, stays) = match chosen {
-        Followed::Takes(commit) => (commit, None),
+    let (commit, stays, crosses) = match chosen {
+        Followed::Takes(commit) => (commit, None, false),
+        Followed::Crosses(commit) => (commit, None, true),
         Followed::Stays {
             installed,
             names: told,
-        } => (installed, Some(told)),
+        } => (installed, Some(told), false),
     };
     let from = place.current_commit();
     let mut unwarmed = Vec::new();
     let installed = from.as_deref() == Some(commit.as_str());
-    let stale = installed && version::links_elsewhere(config, &place.current());
+    // A version that stays is made again, for its links or as its
+    // settings turned it, only where its commit can be laid so: one of
+    // a repository the package left stays as it is until the ref names
+    // a commit of this one.
+    let relays = stays.is_none() || follows::relays(config, package, &place, &commit, &head, &env);
+    let stale = installed && relays && version::links_elsewhere(config, &place.current());
     // What already goes by the commit's name, which a build would hand
     // back as it is: `current`, or a version kept from before.
     let named = if installed {
@@ -288,11 +308,7 @@ fn update_to(
     } else {
         place.versions().join(&commit)
     };
-    // A version that stays is made again as its settings turned it only
-    // where its commit can be laid so: one of the repository a package
-    // left stays as it is until the ref names a commit of this one.
-    let turned = version::laid_otherwise(package, &named)
-        && (stays.is_none() || version::lays(config, package, &place, &commit, &env));
+    let turned = relays && version::laid_otherwise(package, &named);
     let done = if installed && !stale && !turned {
         match stays {
             Some(told) => Done::Stays {
@@ -343,6 +359,7 @@ fn update_to(
     };
     let removed = version::sweep(&place, first_pi_started(config), &caches(config))?;
     Ok(Outcome {
+        crossed: crosses && matches!(done, Done::Moved { .. }),
         done,
         removed,
         unfetched,
