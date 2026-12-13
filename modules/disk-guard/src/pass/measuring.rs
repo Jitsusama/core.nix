@@ -37,7 +37,8 @@ impl Stalls {
 /// what it took predicts `STALL_FLOOR`, under which a measure is of
 /// whoever else writes, or as it ends. On 13 December a laptop's upkeep
 /// took 285 temp folders in 1,257 s, 569 s of it settling 21 batches of
-/// 6 MiB each, with 12,000 more folders due. What it holds is taught as
+/// 6 MiB each, with 12,000 more folders offered, 1,326 of them due by
+/// the next pass's count. What it holds is taught as
 /// one, each kind by its share of the listed size, as the kinds of one
 /// batch always were: a routine pass teaches the more coarsely where
 /// two kinds meet under the floor, and a pass reaching for room, which
@@ -140,7 +141,7 @@ impl Unmeasured {
 fn settled(disk: &mut impl Disk, report: &mut Report) -> io::Result<Space> {
     let began = disk.now();
     let settled = disk.settle();
-    report.batches += 1;
+    report.settles += 1;
     report.settled += disk.now() - began;
     settled.and_then(|()| disk.space())
 }

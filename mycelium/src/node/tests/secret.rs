@@ -34,12 +34,12 @@ fn given(value: &[u8]) -> Value {
            "value": STANDARD.encode(value), "from": MAKER})
 }
 
-/// What `room` answers a secret's value handed it as `given` says
+/// What `machine` answers a secret's value handed it as `given` says
 /// at its socket: what it answers as JSON, or why it refused.
-async fn handed(room: &Shared<Memory>, given: Value) -> Result<Value, String> {
+async fn handed(machine: &Shared<Memory>, given: Value) -> Result<Value, String> {
     let given =
         serde_json::from_value(json!({ "Secret": given })).map_err(|error| error.to_string());
-    match answered(room, given).await {
+    match answered(machine, given).await {
         Answer::Ok(answer) => Ok(serde_json::to_value(answer).expect("an answer is JSON")),
         Answer::Err(why) => Err(why),
         Answer::Refused(refused) => Err(refused.why),
@@ -49,9 +49,9 @@ async fn handed(room: &Shared<Memory>, given: Value) -> Result<Value, String> {
 /// Skiff, a room keeping of its maker what `keeps` says, asked by
 /// the end of its link with `linked`.
 fn skiff_linked_with(dir: &Path, keeps: Keeps, linked: &str) -> Shared<Memory> {
-    let (mut room, _) = a_machine(dir, keeps, false);
-    ends_link_with(&mut room, dir, linked);
-    room
+    let (mut machine, _) = a_machine(dir, keeps, false);
+    ends_link_with(&mut machine, dir, linked);
+    machine
 }
 
 /// What a room answers a value it has no place to run the command
@@ -98,45 +98,45 @@ async fn a_machine_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its
     let value = given(CANARY.as_bytes());
     // A client says no machine sends it: a session here, or a hand.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
+    let machine = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
     let mut unsaid = value.clone();
     let _ = unsaid.as_object_mut().expect("an object").remove("from");
     assert_eq!(
-        handed(&room, unsaid).await,
+        handed(&machine, unsaid).await,
         Err(no_end.to_owned()),
         "a client that says no machine"
     );
     // An asker that says its maker, and isn't the end of that link.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    let (machine, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
     assert_eq!(
-        handed(&room, value.clone()).await,
+        handed(&machine, value.clone()).await,
         Err(format!("{no_end}, and this asker isn't proved that end")),
         "an asker nothing proves the end of that link"
     );
     // The end of its link with a room beside it.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, BESIDE);
+    let machine = skiff_linked_with(dir.path(), Keeps::AsAWorker, BESIDE);
     let mut beside = value.clone();
     beside["from"] = json!(BESIDE);
     assert_eq!(
-        handed(&room, beside).await,
+        handed(&machine, beside).await,
         Err(not_its_maker.to_owned()),
         "a room beside it made nothing here"
     );
     // And a machine that keeps no record of which made it takes none.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_linked_with(dir.path(), Keeps::None, MAKER);
+    let machine = skiff_linked_with(dir.path(), Keeps::None, MAKER);
     assert_eq!(
-        handed(&room, value.clone()).await,
+        handed(&machine, value.clone()).await,
         Err(not_its_maker.to_owned()),
         "a machine with no record of its maker"
     );
     // From its maker's end it is judged further.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
+    let machine = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
     assert_eq!(
-        handed(&room, value).await,
+        handed(&machine, value).await,
         Err(NO_PLACE.to_owned()),
         "its maker's end is taken further, to where the command would run"
     );
@@ -149,7 +149,7 @@ async fn a_machine_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its
 #[tokio::test]
 async fn a_machine_refuses_a_secret_s_value_sent_past_a_bound_in_fixed_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
+    let machine = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
     let named = "it names no session or want, or one past 128 bytes";
     let variable = "the variable it names is none a command's environment takes";
     let command = "it names no command, or one past 8192 bytes";
@@ -187,7 +187,7 @@ async fn a_machine_refuses_a_secret_s_value_sent_past_a_bound_in_fixed_words() {
     ] {
         let mut sent = given(CANARY.as_bytes());
         sent[field] = value.clone();
-        let refused = handed(&room, sent).await;
+        let refused = handed(&machine, sent).await;
         assert_eq!(
             refused,
             Err(format!("skiff takes no secret's value sent so: {amiss}")),
@@ -210,7 +210,7 @@ async fn a_machine_refuses_a_secret_s_value_sent_past_a_bound_in_fixed_words() {
         let mut sent = given(CANARY.as_bytes());
         sent[field] = value.clone();
         assert_eq!(
-            handed(&room, sent).await,
+            handed(&machine, sent).await,
             Err(NO_PLACE.to_owned()),
             "{field} said as {:.40} is within its bound",
             value.to_string()
@@ -226,11 +226,11 @@ async fn a_machine_refuses_a_secret_s_value_sent_past_a_bound_in_fixed_words() {
 #[tokio::test]
 async fn a_machine_with_no_place_to_run_a_secret_s_command_keeps_and_says_nothing_of_its_value() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
+    let machine = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
     let before = crate::lines::said().len();
     let mut sent = given(CANARY.as_bytes());
     sent["session"] = json!("s-kite");
-    assert_eq!(handed(&room, sent).await, Err(NO_PLACE.to_owned()));
+    assert_eq!(handed(&machine, sent).await, Err(NO_PLACE.to_owned()));
     let said: Vec<String> = crate::lines::said().into_iter().skip(before).collect();
     let told = "tern sent a secret's value for the session \"s-kite\" and its want \
                 \"secret-ask-1\", and nothing is run: this node has no place to run a \
@@ -262,7 +262,7 @@ async fn a_machine_with_no_place_to_run_a_secret_s_command_keeps_and_says_nothin
 #[tokio::test]
 async fn a_line_that_names_a_secret_s_value_and_does_not_read_is_refused_in_fixed_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
+    let machine = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
     let [raw, coded, _] = canary_said();
     let line = format!(
         "{{\"Secret\":{{\"session\":\"s-harbour\",\"want\":\"secret-ask-1\",\
@@ -278,7 +278,7 @@ async fn a_line_that_names_a_secret_s_value_and_does_not_read_is_refused_in_fixe
         drop(writing);
         answer
     };
-    let (answer, ()) = tokio::join!(asking, serve(theirs, room));
+    let (answer, ()) = tokio::join!(asking, serve(theirs, machine));
     assert_eq!(
         answer.as_deref(),
         Some(

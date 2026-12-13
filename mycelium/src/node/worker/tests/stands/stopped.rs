@@ -38,7 +38,7 @@ fn floor_left(shared: &Shared<Memory>, back: i64) -> i64 {
 #[tokio::test(start_paused = true)]
 async fn a_session_the_count_left_after_a_long_stop_is_woken_by_the_node_started_next() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let before = reads::room(room.path(), None);
+    let before = reads::worker_machine(room.path(), None);
     let wakes = more_parked(&before, 7);
     before.read_sessions();
     looked(&before).await;
@@ -82,7 +82,7 @@ async fn a_session_the_count_left_after_a_long_stop_is_woken_by_the_node_started
 #[tokio::test(start_paused = true)]
 async fn the_count_of_sessions_woken_in_a_minute_outlasts_a_start() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let before = reads::room(room.path(), None);
+    let before = reads::worker_machine(room.path(), None);
     let wakes = more_parked(&before, 7);
     before.read_sessions();
     looked(&before).await;

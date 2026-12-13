@@ -71,7 +71,7 @@ pub(super) async fn parks_again(shared: &Shared<Memory>, holdings: &Holdings) {
 /// kept by its node, as the node's last judgement of its sessions
 /// read.
 pub(super) async fn parked_room(dir: &Path) -> (Shared<Memory>, Holdings) {
-    let shared = reads::room(dir, None);
+    let shared = reads::worker_machine(dir, None);
     let holdings = Holdings::default();
     parks_again(&shared, &holdings).await;
     shared.read_sessions();
@@ -414,7 +414,7 @@ async fn parks_after(
 #[tokio::test(start_paused = true)]
 async fn a_session_that_parks_with_a_line_it_may_not_have_taken_is_woken_at_once() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let shared = reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let (_, wake, _) = hold_of(&shared);
 
@@ -443,7 +443,7 @@ async fn a_session_that_parks_with_a_line_it_may_not_have_taken_is_woken_at_once
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_for_a_session_no_judgement_has_read_is_owed_it_once_one_does() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let shared = reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let (hold, wake, _) = hold_of(&shared);
     shared.read_sessions();
@@ -473,7 +473,7 @@ async fn a_line_that_lands_for_a_session_no_judgement_has_read_is_owed_it_once_o
 #[tokio::test(start_paused = true)]
 async fn a_line_for_a_session_no_judgement_has_read_is_owed_it_long_after_its_node_started() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let shared = reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let (hold, wake, _) = hold_of(&shared);
     shared.read_sessions();
@@ -532,7 +532,7 @@ async fn a_session_woken_from_a_park_before_its_node_told_of_it_is_still_being_s
 #[tokio::test(start_paused = true)]
 async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let shared = reads::worker_machine(room.path(), None);
     let wakes = more_parked(&shared, 7);
     shared.read_sessions();
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();
@@ -593,7 +593,7 @@ async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
 #[tokio::test(start_paused = true)]
 async fn a_wake_counts_for_a_minute_from_when_it_was_made() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let shared = reads::worker_machine(room.path(), None);
     let wakes = more_parked(&shared, 13);
     shared.read_sessions();
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();
@@ -624,7 +624,7 @@ async fn a_wake_counts_for_a_minute_from_when_it_was_made() {
 #[tokio::test]
 async fn a_node_whose_sessions_run_as_its_own_account_wakes_none() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let mut shared = reads::room(room.path(), None);
+    let mut shared = reads::worker_machine(room.path(), None);
     shared.starts_apart = false;
     // Round council-20261206T222456442-000068 (F12): with nothing a
     // room's node read or wrote still in its memory, so what holds
@@ -657,7 +657,7 @@ async fn a_node_whose_sessions_run_as_its_own_account_wakes_none() {
 #[tokio::test]
 async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let shared = reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let (_, wake, _) = hold_of(&shared);
     parks_again(&shared, &holdings).await;

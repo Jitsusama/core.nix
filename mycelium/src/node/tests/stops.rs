@@ -14,11 +14,11 @@ use crate::stop_kept::{
     CARRIED_FROM, MAKES_ROOM_AT as AT, MOST_RECORDS as MOST, NO_FOLDER, NO_ID, Record,
 };
 
-/// How `room` says an ask of its stops folder ended, said as `said`
+/// How `machine` says an ask of its stops folder ended, said as `said`
 /// says at its socket: `ended` as JSON, or why it answered none.
-async fn asked_of_stops(room: &Shared<Memory>, said: Value) -> Result<Value, String> {
+async fn asked_of_stops(machine: &Shared<Memory>, said: Value) -> Result<Value, String> {
     let asked = serde_json::from_value(json!({"Stops": said})).map_err(|error| error.to_string());
-    match answered(room, asked).await {
+    match answered(machine, asked).await {
         Answer::Ok(answer) => {
             let answer = serde_json::to_value(answer).expect("an answer is JSON");
             assert_eq!(answer["Stops"]["machine"], "skiff", "it names the room");
@@ -44,11 +44,11 @@ fn not_its_maker(why: &str) -> Value {
 /// Skiff, a room [`MAKER`] made that no person works on, asked by the
 /// end of a link, keeping stops in the folder that comes second.
 fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
-    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
+    let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     let stops = dir.join("stops");
     fs::create_dir(&stops).expect("its stops folder stands");
-    room.stops = Some(stops.clone());
-    (room, stops)
+    machine.stops = Some(stops.clone());
+    (machine, stops)
 }
 
 /// An ask that skiff keep `record`, as `from` hands it on.
@@ -92,10 +92,10 @@ fn stop_1() -> Value {
 #[tokio::test]
 async fn a_stops_record_is_kept_and_dropped_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_machine(dir.path());
+    let (machine, stops) = skiff_a_machine(dir.path());
     let before = crate::lines::said().len();
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+        asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
         Ok(json!("kept"))
     );
     assert_eq!(
@@ -127,7 +127,7 @@ async fn a_stops_record_is_kept_and_dropped_at_the_word_its_makers_link_hands_on
     // Kept again, narrowed: the one of its id is replaced.
     let narrowed = json!({"id": "stop-1", "shadow": false, "reaches": ["one quest"]});
     assert_eq!(
-        asked_of_stops(&room, keep(&narrowed, MAKER)).await,
+        asked_of_stops(&machine, keep(&narrowed, MAKER)).await,
         Ok(json!("kept"))
     );
     let kept = fs::read_to_string(&file).expect("the record is a file");
@@ -140,12 +140,12 @@ async fn a_stops_record_is_kept_and_dropped_at_the_word_its_makers_link_hands_on
     );
     assert_eq!(names(&stops), ["stop-1.json"]);
     assert_eq!(
-        asked_of_stops(&room, dropping("stop-1", MAKER)).await,
+        asked_of_stops(&machine, dropping("stop-1", MAKER)).await,
         Ok(json!("dropped"))
     );
     assert!(names(&stops).is_empty(), "the record is gone");
     assert_eq!(
-        asked_of_stops(&room, dropping("stop-1", MAKER)).await,
+        asked_of_stops(&machine, dropping("stop-1", MAKER)).await,
         Ok(json!("dropped")),
         "one that isn't there is dropped already"
     );
@@ -193,11 +193,11 @@ const NO_MAKERS: &str = "skiff keeps and drops a stop's record only at the word 
 #[tokio::test]
 async fn a_stops_record_is_kept_and_dropped_for_no_asker_but_the_end_of_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, stops) = skiff_a_machine(dir.path());
+    let (mut machine, stops) = skiff_a_machine(dir.path());
     // A client says no machine asked: a session here, or a hand.
     let unsaid = json!({"machine": "skiff", "act": {"keep": stop_1()}});
     assert_eq!(
-        asked_of_stops(&room, unsaid).await,
+        asked_of_stops(&machine, unsaid).await,
         Ok(not_its_maker(
             "skiff keeps and drops a stop's record only at the word of the machine that \
              made it, which the end of its link with that machine hands on: ask at that \
@@ -207,29 +207,29 @@ async fn a_stops_record_is_kept_and_dropped_for_no_asker_but_the_end_of_its_make
     );
     // A room beside it, which its record doesn't name.
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), BESIDE)).await,
+        asked_of_stops(&machine, keep(&stop_1(), BESIDE)).await,
         Ok(not_its_maker(NO_MAKERS))
     );
     // Where sessions run as the node's account any of them opens this
     // socket and says its maker's name.
-    room.starts_apart = false;
+    machine.starts_apart = false;
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+        asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
         Ok(not_its_maker(NO_MAKERS))
     );
-    room.starts_apart = true;
+    machine.starts_apart = true;
     // A fenced process is no link's end, whatever it says.
-    let (end, began) = (room.client, room.client_started);
-    (room.client, room.client_started) = (Some(50), Some(500));
+    let (end, began) = (machine.client, machine.client_started);
+    (machine.client, machine.client_started) = (Some(50), Some(500));
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+        asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
         Ok(not_its_maker(NO_MAKERS))
     );
-    (room.client, room.client_started) = (end, began);
+    (machine.client, machine.client_started) = (end, began);
     // A link's end asks of its own machine alone.
     let other = json!({"machine": "wren", "act": {"keep": stop_1()}, "from": MAKER});
     let asked = serde_json::from_value(json!({"Stops": other})).map_err(|error| error.to_string());
-    let Answer::Ok(answer) = answered(&room, asked).await else {
+    let Answer::Ok(answer) = answered(&machine, asked).await else {
         panic!("it is answered how it ended");
     };
     assert_eq!(
@@ -242,16 +242,16 @@ async fn a_stops_record_is_kept_and_dropped_for_no_asker_but_the_end_of_its_make
     assert!(names(&stops).is_empty(), "none of them kept a record");
     // Nor does one of them drop a record that stands.
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+        asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
         Ok(json!("kept"))
     );
     assert_eq!(
-        asked_of_stops(&room, dropping("stop-1", BESIDE)).await,
+        asked_of_stops(&machine, dropping("stop-1", BESIDE)).await,
         Ok(not_its_maker(NO_MAKERS))
     );
     let unsaid = json!({"machine": "skiff", "act": {"drop": "stop-1"}});
     assert_eq!(
-        asked_of_stops(&room, unsaid).await,
+        asked_of_stops(&machine, unsaid).await,
         Ok(not_its_maker(
             "skiff keeps and drops a stop's record only at the word of the machine that \
              made it, which the end of its link with that machine hands on: ask at that \
@@ -271,12 +271,12 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_keeps_no
         (Keeps::AsNoWorker, false),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut room, _) = a_machine(dir.path(), keeps, attended);
+        let (mut machine, _) = a_machine(dir.path(), keeps, attended);
         let stops = dir.path().join("stops");
         fs::create_dir(&stops).expect("its stops folder stands");
-        room.stops = Some(stops.clone());
+        machine.stops = Some(stops.clone());
         assert_eq!(
-            asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+            asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
             Ok(not_its_maker(NO_MAKERS)),
             "a machine this node doesn't read for itself as the one that made it, with a \
              person working here ({attended}) or none"
@@ -288,24 +288,24 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_keeps_no
 #[tokio::test]
 async fn a_machine_told_of_no_stops_folder_says_so_to_its_maker_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, stops) = skiff_a_machine(dir.path());
-    room.stops = None;
+    let (mut machine, stops) = skiff_a_machine(dir.path());
+    machine.stops = None;
     for asked in [keep(&stop_1(), MAKER), dropping("stop-1", MAKER)] {
         assert_eq!(
-            asked_of_stops(&room, asked).await,
+            asked_of_stops(&machine, asked).await,
             Ok(json!("no-folder")),
             "the fixed answer whoever asks falls back on, and nothing is written"
         );
     }
     assert_eq!(names(&stops), Vec::<String>::new());
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), BESIDE)).await,
+        asked_of_stops(&machine, keep(&stop_1(), BESIDE)).await,
         Ok(not_its_maker(NO_MAKERS)),
         "a room beside it learns nothing of what this one keeps"
     );
     let before = crate::lines::said().len();
     assert_eq!(
-        asked_of_stops(&room, dropping("stop-1", MAKER)).await,
+        asked_of_stops(&machine, dropping("stop-1", MAKER)).await,
         Ok(json!("no-folder"))
     );
     let said = said_of_stops(before);
@@ -322,7 +322,7 @@ async fn a_machine_told_of_no_stops_folder_says_so_to_its_maker_alone() {
 #[tokio::test]
 async fn an_id_that_names_no_file_is_refused_unread_and_never_logged() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_machine(dir.path());
+    let (machine, stops) = skiff_a_machine(dir.path());
     let long = "a".repeat(201);
     let before = crate::lines::said().len();
     for id in [
@@ -342,12 +342,12 @@ async fn an_id_that_names_no_file_is_refused_unread_and_never_logged() {
     ] {
         let record = json!({"id": id, "shadow": false});
         assert_eq!(
-            asked_of_stops(&room, keep(&record, MAKER)).await,
+            asked_of_stops(&machine, keep(&record, MAKER)).await,
             Ok(refused(NO_ID)),
             "no record is kept as {id:?}"
         );
         assert_eq!(
-            asked_of_stops(&room, dropping(id, MAKER)).await,
+            asked_of_stops(&machine, dropping(id, MAKER)).await,
             Ok(refused(NO_ID)),
             "and none is dropped as {id:?}"
         );
@@ -379,7 +379,7 @@ async fn an_id_that_names_no_file_is_refused_unread_and_never_logged() {
     for id in ["a".repeat(200), "A.b-9".to_owned()] {
         let record = json!({"id": id});
         assert_eq!(
-            asked_of_stops(&room, keep(&record, MAKER)).await,
+            asked_of_stops(&machine, keep(&record, MAKER)).await,
             Ok(json!("kept")),
             "{id:?}"
         );
@@ -390,7 +390,7 @@ async fn an_id_that_names_no_file_is_refused_unread_and_never_logged() {
 #[tokio::test]
 async fn a_machines_stops_folder_holds_so_many_records_and_a_record_is_only_so_long() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_machine(dir.path());
+    let (machine, stops) = skiff_a_machine(dir.path());
     // Every record there is counted, whoever laid it.
     for held in 0..MOST {
         fs::write(stops.join(format!("r-{held}.json")), "{}\n").expect("laid");
@@ -398,7 +398,7 @@ async fn a_machines_stops_folder_holds_so_many_records_and_a_record_is_only_so_l
     // What is no record counts nothing.
     fs::write(stops.join("notes.txt"), "no record").expect("laid");
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+        asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
         Ok(refused(&format!(
             "its stops folder holds {MOST} records, none of them resumed, and keeps {MOST} at \
              most: a record dropped there makes room"
@@ -409,16 +409,16 @@ async fn a_machines_stops_folder_holds_so_many_records_and_a_record_is_only_so_l
     // A keep of an id already there replaces it, and counts nothing.
     let there = json!({"id": "r-0", "shadow": false});
     assert_eq!(
-        asked_of_stops(&room, keep(&there, MAKER)).await,
+        asked_of_stops(&machine, keep(&there, MAKER)).await,
         Ok(json!("kept"))
     );
     // And a record dropped makes room for one.
     assert_eq!(
-        asked_of_stops(&room, dropping("r-0", MAKER)).await,
+        asked_of_stops(&machine, dropping("r-0", MAKER)).await,
         Ok(json!("dropped"))
     );
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+        asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
         Ok(json!("kept"))
     );
     assert_eq!((AT, MOST), (256, 4096), "the bounds the page says");
@@ -430,12 +430,12 @@ async fn a_machines_stops_folder_holds_so_many_records_and_a_record_is_only_so_l
         .expect("it is JSON")
         .len();
     assert_eq!(
-        asked_of_stops(&room, keep(&record(most - bare), MAKER)).await,
+        asked_of_stops(&machine, keep(&record(most - bare), MAKER)).await,
         Ok(json!("kept")),
         "one of the most bytes is kept"
     );
     assert_eq!(
-        asked_of_stops(&room, keep(&record(most - bare + 1), MAKER)).await,
+        asked_of_stops(&machine, keep(&record(most - bare + 1), MAKER)).await,
         Ok(refused(&format!(
             "a stop's record is {} bytes as it crosses, and a room keeps one of at most {most}",
             most + 1
@@ -453,7 +453,7 @@ async fn a_machines_stops_folder_holds_so_many_records_and_a_record_is_only_so_l
 #[tokio::test]
 async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_machine(dir.path());
+    let (machine, stops) = skiff_a_machine(dir.path());
     let outside = dir.path().join("outside");
     fs::write(&outside, "another's file\n").expect("a file outside the folder");
     let untouched = || fs::read_to_string(&outside).ok();
@@ -461,7 +461,7 @@ async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it(
     std::os::unix::fs::symlink(&outside, stops.join(".stop-1.new")).expect("a link is laid");
     std::os::unix::fs::symlink(&outside, stops.join("stop-1.json")).expect("a link is laid");
     assert_eq!(
-        asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
+        asked_of_stops(&machine, keep(&stop_1(), MAKER)).await,
         Ok(json!("kept"))
     );
     assert_eq!(
@@ -475,7 +475,7 @@ async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it(
     // A link dropped is taken away itself, never what it names.
     std::os::unix::fs::symlink(&outside, stops.join("a-link.json")).expect("a link is laid");
     assert_eq!(
-        asked_of_stops(&room, dropping("a-link", MAKER)).await,
+        asked_of_stops(&machine, dropping("a-link", MAKER)).await,
         Ok(json!("dropped"))
     );
     assert_eq!(untouched().as_deref(), Some("another's file\n"));
@@ -488,7 +488,7 @@ async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it(
         let file = stops.join(format!("{name}.json"));
         fs::write(&file, laid).expect("laid by another road");
         assert_eq!(
-            asked_of_stops(&room, dropping(name, MAKER)).await,
+            asked_of_stops(&machine, dropping(name, MAKER)).await,
             Ok(json!("dropped")),
             "{name} is ended by this road, whoever laid it"
         );
@@ -501,7 +501,7 @@ async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it(
     );
     // What is no file under that name is said so, and stands.
     fs::create_dir(stops.join("a-folder.json")).expect("a folder in a record's place");
-    let ended = asked_of_stops(&room, dropping("a-folder", MAKER)).await;
+    let ended = asked_of_stops(&machine, dropping("a-folder", MAKER)).await;
     let why = ended
         .as_ref()
         .ok()
@@ -516,7 +516,7 @@ async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it(
     assert_eq!(CARRIED_FROM, "carried_from", "the field the page names");
     // And one this road kept is dropped.
     assert_eq!(
-        asked_of_stops(&room, dropping("stop-1", MAKER)).await,
+        asked_of_stops(&machine, dropping("stop-1", MAKER)).await,
         Ok(json!("dropped"))
     );
     assert!(!stops.join("stop-1.json").exists());
@@ -525,11 +525,11 @@ async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it(
 #[tokio::test]
 async fn a_record_that_cant_be_kept_is_refused_saying_why() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, stops) = skiff_a_machine(dir.path());
+    let (mut machine, stops) = skiff_a_machine(dir.path());
     // A folder where the record goes can't be renamed over.
     fs::create_dir(stops.join("stop-1.json")).expect("a folder in the record's place");
     fs::write(stops.join("stop-1.json").join("held"), "").expect("with a file in it");
-    let unkept = asked_of_stops(&room, keep(&stop_1(), MAKER)).await;
+    let unkept = asked_of_stops(&machine, keep(&stop_1(), MAKER)).await;
     let why = unkept.expect("it is answered")["refused"]["why"].clone();
     assert!(
         why.as_str()
@@ -542,8 +542,8 @@ async fn a_record_that_cant_be_kept_is_refused_saying_why() {
         "and nothing staged is left behind"
     );
     // A folder that isn't there is said, never made.
-    room.stops = Some(dir.path().join("gone"));
-    let unkept = asked_of_stops(&room, keep(&stop_1(), MAKER)).await;
+    machine.stops = Some(dir.path().join("gone"));
+    let unkept = asked_of_stops(&machine, keep(&stop_1(), MAKER)).await;
     let why = unkept.expect("it is answered")["refused"]["why"].clone();
     assert!(
         why.as_str()
@@ -566,7 +566,7 @@ async fn a_record_that_cant_be_kept_is_refused_saying_why() {
 #[tokio::test]
 async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_machine(dir.path());
+    let (machine, stops) = skiff_a_machine(dir.path());
     let copy = |sent: Option<u64>, resumed: bool| {
         let mut copy = json!({"id": "stop-1", "shadow": false, "words": WORDS});
         if let Some(sent) = sent {
@@ -591,27 +591,27 @@ async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
     // The stop, sent at 10, went unanswered, and its resume, sent at
     // 20, lands first.
     assert_eq!(
-        asked_of_stops(&room, copy(Some(20), true)).await,
+        asked_of_stops(&machine, copy(Some(20), true)).await,
         Ok(json!("kept"))
     );
     assert_eq!(
-        asked_of_stops(&room, copy(Some(10), false)).await,
+        asked_of_stops(&machine, copy(Some(10), false)).await,
         overtaken(20, 10),
         "the keep that lands late is refused"
     );
     assert_eq!(stands(), (Some(20), true), "and the stop stays resumed");
     assert_eq!(
-        asked_of_stops(&room, copy(Some(20), true)).await,
+        asked_of_stops(&machine, copy(Some(20), true)).await,
         Ok(json!("kept")),
         "the same copy asked again is kept again"
     );
     // The id stands again, in the first copy's words but for when.
     assert_eq!(
-        asked_of_stops(&room, copy(Some(30), false)).await,
+        asked_of_stops(&machine, copy(Some(30), false)).await,
         Ok(json!("kept"))
     );
     assert_eq!(
-        asked_of_stops(&room, copy(Some(25), true)).await,
+        asked_of_stops(&machine, copy(Some(25), true)).await,
         overtaken(30, 25),
         "and a resume from before it, landing late, lifts nothing"
     );
@@ -619,12 +619,12 @@ async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
     // A copy that says no time asks no order, as one a hand keeps,
     // and over one that says none any copy is kept.
     assert_eq!(
-        asked_of_stops(&room, copy(None, true)).await,
+        asked_of_stops(&machine, copy(None, true)).await,
         Ok(json!("kept"))
     );
     assert_eq!(stands(), (None, true));
     assert_eq!(
-        asked_of_stops(&room, copy(Some(1), false)).await,
+        asked_of_stops(&machine, copy(Some(1), false)).await,
         Ok(json!("kept"))
     );
     assert_eq!(stands(), (Some(1), false));
@@ -635,14 +635,14 @@ async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
     for laid in ["halt\n", "{\"sent\":\"later\"}\n", "[99]\n", ""] {
         fs::write(stops.join("stop-1.json"), laid).expect("laid by another road");
         assert_eq!(
-            asked_of_stops(&room, copy(Some(2), false)).await,
+            asked_of_stops(&machine, copy(Some(2), false)).await,
             Ok(json!("kept")),
             "{laid:?} orders nothing"
         );
         fs::remove_file(stops.join("stop-1.json")).expect("it goes");
         std::os::unix::fs::symlink(&outside, stops.join("stop-1.json")).expect("a link is laid");
         assert_eq!(
-            asked_of_stops(&room, copy(Some(2), false)).await,
+            asked_of_stops(&machine, copy(Some(2), false)).await,
             Ok(json!("kept")),
             "a link to a record sent later orders nothing"
         );
@@ -650,11 +650,11 @@ async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
     // A drop takes the record away whenever it was sent, and forgets
     // the order with it: it is the person's hand's.
     assert_eq!(
-        asked_of_stops(&room, dropping("stop-1", MAKER)).await,
+        asked_of_stops(&machine, dropping("stop-1", MAKER)).await,
         Ok(json!("dropped"))
     );
     assert_eq!(
-        asked_of_stops(&room, copy(Some(0), false)).await,
+        asked_of_stops(&machine, copy(Some(0), false)).await,
         Ok(json!("kept")),
         "so a keep sent before a drop and landing after is kept"
     );
@@ -667,7 +667,7 @@ async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
 #[tokio::test]
 async fn a_full_folder_makes_room_by_the_resumed_record_sent_longest_ago() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_machine(dir.path());
+    let (machine, stops) = skiff_a_machine(dir.path());
     for held in 0..AT - 4 {
         let stands = format!("{{\"id\":\"r-{held}\",\"sent\":1}}\n");
         fs::write(stops.join(format!("r-{held}.json")), stands).expect("laid");
@@ -689,7 +689,7 @@ async fn a_full_folder_makes_room_by_the_resumed_record_sent_longest_ago() {
         ("stop-3", "resumed-at-7"),
     ] {
         assert_eq!(
-            asked_of_stops(&room, newer(id)).await,
+            asked_of_stops(&machine, newer(id)).await,
             Ok(json!("kept")),
             "{id} is kept, a resumed record making room for it"
         );
@@ -712,7 +712,7 @@ async fn a_full_folder_makes_room_by_the_resumed_record_sent_longest_ago() {
     // A stop the person said holds whatever the count: where every
     // record there stands, none is taken away and it is kept beside.
     assert_eq!(
-        asked_of_stops(&room, newer("stop-4")).await,
+        asked_of_stops(&machine, newer("stop-4")).await,
         Ok(json!("kept")),
         "where every record stands none is taken away for another, and it is kept"
     );
@@ -721,7 +721,7 @@ async fn a_full_folder_makes_room_by_the_resumed_record_sent_longest_ago() {
     // A name that is no id is taken away as readily, and not said.
     fs::write(stops.join("no id.json"), "{\"resumed\":{}}\n").expect("laid");
     assert_eq!(
-        asked_of_stops(&room, newer("stop-5")).await,
+        asked_of_stops(&machine, newer("stop-5")).await,
         Ok(json!("kept"))
     );
     assert!(!stops.join("no id.json").exists(), "it went for stop-5");

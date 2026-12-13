@@ -82,9 +82,9 @@ async fn presented(skiff: &Shared<Memory>, fence: &'static str) -> Client {
 
 /// As [`presented`], the lane saying `says` of itself.
 async fn presented_as(skiff: &Shared<Memory>, says: Value) -> Client {
-    let (room, lanes) = (skiff.clone(), lanes_of(skiff));
+    let (machine, lanes) = (skiff.clone(), lanes_of(skiff));
     tokio::task::spawn_blocking(move || {
-        let mut session = client_with(&room, &lanes);
+        let mut session = client_with(&machine, &lanes);
         let said = session.ask(&json!({"Presence": {"presence": says}}));
         assert_eq!(
             said,

@@ -64,6 +64,9 @@ pub struct Journal {
     at: Option<String>,
     /// The list last seen floating, by its title.
     listed: Option<&'static str>,
+    /// Since when the node hasn't answered, in seconds since 1970,
+    /// for as long as it doesn't.
+    quiet: Option<i64>,
 }
 
 impl Journal {
@@ -218,6 +221,31 @@ impl Journal {
     pub fn rejoined(&self, cell: &Cell, how: &str) {
         let message = format!("over {} its join {how}", named(cell));
         let fields = [of(cell).as_slice(), &[("PORTAL_REJOINED", kept(how))]].concat();
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says that the node stopped answering, as of `now` in seconds
+    /// since 1970. The line says so only while it lasts, and a node
+    /// started again is silent for a moment nobody may be looking
+    /// at: that the window heard it go is read here.
+    pub fn silent(&mut self, now: i64) {
+        self.quiet = Some(now);
+        let fields = [("PORTAL_NODE", "silent".to_owned())];
+        self.send(Weight::Said, "the node isn't answering", &fields);
+    }
+
+    /// Says that the node answers again, as of `now`, and after how
+    /// many seconds, where it was said to have stopped: how long
+    /// the line's counts stood unsaid is read here. A clock set
+    /// back meanwhile says none.
+    pub fn answers(&mut self, now: i64) {
+        let Some(since) = self.quiet.take() else {
+            return;
+        };
+        let seconds = now.saturating_sub(since).max(0);
+        let message = format!("the node answers again after {seconds} s");
+        let silent = ("PORTAL_NODE_SILENT", seconds.to_string());
+        let fields = [("PORTAL_NODE", "answers".to_owned()), silent];
         self.send(Weight::Said, &message, &fields);
     }
 

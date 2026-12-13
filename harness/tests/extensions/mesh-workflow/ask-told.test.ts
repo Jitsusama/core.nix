@@ -22,7 +22,7 @@ import {
 	sends,
 	useStandInNode,
 } from "../../support/worker-node.ts";
-import { asksKept, kept, MARK, steward, TO_DO } from "./support/asks.ts";
+import { asksKept, kept, MARK, named, steward, TO_DO } from "./support/asks.ts";
 import {
 	fixture,
 	fromElsewhere,
@@ -700,6 +700,8 @@ describe("what tells nobody", () => {
 		...noNode(),
 		MYCELIUM_WORKER_SOCKET: join(dir, "worker.sock"),
 	});
+	const [A, B] = ["5GV2AH", "QCXZEB"] as const;
+	const CLASH = `${A} and ${B} are each named as the person's steward, so none was told`;
 
 	// On 13 December a session heading its own quest on a worker machine
 	// laid two to-dos that reached nobody for six hours, each answered
@@ -715,6 +717,12 @@ describe("what tells nobody", () => {
 			NOBODY,
 		],
 		["whose steward was told", () => stewarded(), RELAYED],
+		[
+			"with none set, told to the one live sessions name",
+			() => named(A),
+			RELAYED,
+		],
+		["with none set and two named", () => [A, B].map((at) => named(at)), CLASH],
 	])(
 		"is a to-do kept on a worker machine %s, whose answer says whom it reached",
 		async (_, set, reached) => {
@@ -746,6 +754,25 @@ describe("what tells nobody", () => {
 		expect(later).toContain(
 			"nobody: once it is ready, lay it with show_person",
 		);
+	});
+
+	// A steward fallen to is whoever the live name, which can change.
+	it("is a to-do said again once the live name another steward, told to that one, and to none once they name two", async () => {
+		named(A, "by");
+		peer(`at-${B}`, [B], []);
+		peer("other", [], []);
+		const { raise } = await telling();
+		await raise(TO_DO);
+
+		named(B, "by");
+		await raise(TO_DO);
+		named(A, "other");
+		const clashed = await raise({ ...TO_DO, title: "Sign in again" });
+		const settled = await raise({ id: TO_DO.id, done: true });
+
+		expect(kept().map((one) => one.to)).toEqual([[`@${A}`], [`@${B}`]]);
+		expect(clashed).toContain(CLASH);
+		expect(settled, "its close reached none either").toContain(CLASH);
 	});
 
 	// Told beside what the tool keeps, never in its way.

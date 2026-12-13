@@ -33,7 +33,6 @@ import { sameProcess } from "../core/process/process.ts";
 import type { LeavingFrom } from "../internal/carry/room-takes.ts";
 import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
-import type { Orchestration } from "../internal/quest/fields/orchestration.ts";
 import type { Served } from "../internal/quest/fields/serves.ts";
 import { type Doing, readDoing } from "../internal/quest/sessions/doing.ts";
 import { scrubSecrets } from "../internal/secrets/secrets.ts";
@@ -89,6 +88,7 @@ import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
 import { personToSay } from "./presence-person.ts";
+import { liveRoles, type Roles } from "./presence-roles.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
@@ -175,6 +175,17 @@ export interface Peer {
 	 * person rather than through its orchestrator or another steward.
 	 */
 	readonly stewards?: string;
+	/**
+	 * Whether the steward it goes by is one it fell to, its quests
+	 * naming none: told what it lays for the person, and no more.
+	 */
+	readonly stewardFell?: boolean;
+	/**
+	 * The stewards live sessions name, where its quests name none and
+	 * they name more than one: it takes none of them, and its tools
+	 * say why nobody was told.
+	 */
+	readonly stewardClash?: readonly string[];
 	/**
 	 * The address of the orchestration its quest heads, whether this
 	 * session plays the role or another on the quest does; a hub from use
@@ -550,65 +561,6 @@ function titled(title: string | undefined): { title?: string } {
 }
 
 /**
- * What a peer says of the orchestrations it is in: the orchestrator its
- * quest answers to, and the one it heads, which only the session signing
- * with the orchestrating quest's address does. That is the session that
- * had the quest first, since a later one leaves the address to it (see
- * address.ts), so two sessions on one orchestrating quest never both
- * play the role. And the person's steward above it, apart from both.
- */
-export function orchestrationRoles(
-	orchestration: Orchestration,
-	signature: string | undefined,
-): Roles {
-	const heads = orchestration.heads
-		? questAddress(orchestration.heads)
-		: undefined;
-	return {
-		...(orchestration.by
-			? { orchestratedBy: questAddress(orchestration.by) }
-			: {}),
-		...(heads && heads === signature ? { orchestrates: heads } : {}),
-		...(orchestration.steward
-			? { stewardedBy: questAddress(orchestration.steward) }
-			: {}),
-	};
-}
-
-/**
- * The roles, with the steward kept only while a live session other than
- * this one signs with its address, as yieldsTo reads a signature. Read
- * from the quests alone, a steward whose window closed would keep every
- * quest below it off the person's launcher, and sends to it would reach
- * nobody; counting any session that answers to the address would keep
- * one that only ran the steward's quest earlier, which carries nothing.
- * The signature is each peer's own word, trusted here as yieldsTo trusts
- * it: a session of the person's that wrongly signs as the steward keeps
- * questions off his launcher until it stops.
- */
-export function withLiveSteward(
-	roles: Roles,
-	live: readonly Presence[],
-	session: string,
-): Roles {
-	const steward = roles.stewardedBy;
-	if (steward === undefined) return roles;
-	const there = live.some(
-		(one) => one.session !== session && heldBy(one) === steward,
-	);
-	if (there) return roles;
-	const { stewardedBy: _absent, ...rest } = roles;
-	return rest;
-}
-
-/** What a peer's presence says of the orchestrations it is in. */
-export type Roles = {
-	readonly orchestratedBy?: string;
-	readonly orchestrates?: string;
-	readonly stewardedBy?: string;
-};
-
-/**
  * Whether a presence names the process and host this peer runs in: the
  * same owner pid, and the same host and conversation or none.
  */
@@ -796,12 +748,15 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	let receiver: Receiver = { addresses, worksOn: "", owns: [] };
 	let roles: Roles = {};
+	// As its presence says them: without a steward it only fell to.
+	let saidRoles: Roles = {};
 	// Kept beside the roles rather than in them, since the roles are said
 	// in the presence and this is for the peer's own sends.
 	let questHeads: string | undefined;
 	// Kept beside the roles too: whether its own quest is the person's
 	// steward, which ends the person's path here.
 	let stewards: string | undefined;
+	let stewardClash: readonly string[] = [];
 	let quest: string | undefined;
 	let questInfo: QuestInfo | undefined;
 	let mission: Mission | undefined;
@@ -1017,7 +972,7 @@ export function localPeer(at: Surroundings): Peer {
 				? {}
 				: titled(title)),
 			...(at.terminal ? { terminal: at.terminal } : {}),
-			...roles,
+			...saidRoles,
 			...(signsSince ? { signsSince: signsSince.since } : {}),
 			...(workspace ? { workspace } : {}),
 			...(questInfo ? { questInfo } : {}),
@@ -1130,16 +1085,19 @@ export function localPeer(at: Surroundings): Peer {
 			owns: ownsWith(work.owns, kept),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
-		roles = withLiveSteward(
-			// By the address it holds, so one signing as itself for a node's
-			// word still says it orchestrates what is put to that address.
-			orchestrationRoles(
-				work.orchestration,
-				heldBy({ session: at.session, addresses }),
-			),
+		// By the address it holds, so one signing as itself for a node's
+		// word still says it orchestrates what is put to that address.
+		({
+			said: saidRoles,
+			roles,
+			clash: stewardClash,
+		} = liveRoles(
+			work.orchestration,
+			heldBy({ session: at.session, addresses }),
 			live,
 			at.session,
-		);
+			counted !== undefined,
+		));
 		questHeads = work.orchestration.heads
 			? questAddress(work.orchestration.heads)
 			: undefined;
@@ -1282,6 +1240,12 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		get stewards() {
 			return stewards;
+		},
+		get stewardFell() {
+			return roles.stewardedBy !== saidRoles.stewardedBy;
+		},
+		get stewardClash() {
+			return stewardClash;
 		},
 		get quest() {
 			return quest;

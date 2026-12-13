@@ -3,6 +3,8 @@
 //! other end of a link starts `mycelium link`, goes by the same name
 //! rather than the system's. It records the name before the realm, which
 //! is what lets a link in, so a link that finds the realm finds the name.
+//! A node given a name it refuses ends on that, before it says or makes
+//! where the lines of its holds are kept.
 
 use std::fs;
 use std::io::Read as _;
@@ -35,6 +37,17 @@ impl Drop for Running {
 /// state folder `stands` readies first: what it said, and the name and
 /// the realm its folder records after.
 fn ended(home: &Path, stands: impl FnOnce(&Path)) -> (String, Option<String>, Option<String>) {
+    ended_as(home, &["node", "--machine", "kestrel"], stands)
+}
+
+/// How a node started by `words`, of the work realm, ended in `home`,
+/// whose state folder `stands` readies first: what it said, and the
+/// name and the realm its folder records after.
+fn ended_as(
+    home: &Path,
+    words: &[&str],
+    stands: impl FnOnce(&Path),
+) -> (String, Option<String>, Option<String>) {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -44,7 +57,7 @@ fn ended(home: &Path, stands: impl FnOnce(&Path)) -> (String, Option<String>, Op
     fs::create_dir_all(&state).expect("its state folder is made");
     stands(&state);
     let mut node = Running(
-        mycelium(home, &["node", "--machine", "kestrel"])
+        mycelium(home, words)
             .stderr(Stdio::piped())
             .spawn()
             .expect("the node starts"),
@@ -73,7 +86,10 @@ fn ended(home: &Path, stands: impl FnOnce(&Path)) -> (String, Option<String>, Op
     }
     let said = saying.join().expect("what it said is read");
     let status = status.unwrap_or_else(|| panic!("the node never ended: {said}"));
-    assert!(!status.success(), "a node with no realm ends badly: {said}");
+    assert!(
+        !status.success(),
+        "a node that can't start ends badly: {said}"
+    );
     (
         said,
         fs::read_to_string(state.join("machine")).ok(),
@@ -133,6 +149,33 @@ fn a_node_whose_name_cant_be_recorded_records_no_realm() {
         !record.with_file_name(".machine.staged").exists(),
         "and nothing half written is left beside it"
     );
+}
+
+#[test]
+fn a_node_given_a_name_it_refuses_ends_on_that_having_made_nothing() {
+    // A node says where it keeps the lines of its holds as it starts,
+    // and makes that folder: one refused its name ends before either,
+    // so nothing it would have kept stands for a node that never ran.
+    let home = tempfile::tempdir().expect("a home");
+    let kept = home.path().join("kept");
+    let folder = kept.display().to_string();
+    let words = ["node", "--machine", "a/b", "--holds-kept", &folder];
+    let (said, name, realm) = ended_as(home.path(), &words, |_| {});
+    assert_eq!(
+        said.lines().last(),
+        Some("mycelium: --machine \"a/b\" is not a mesh name: use letters, digits, -, _ and @"),
+        "it ends on the name it refuses: {said}"
+    );
+    assert!(
+        !said.contains(&folder),
+        "it says nothing of where its holds are kept: {said}"
+    );
+    assert!(
+        !kept.exists(),
+        "no folder is made for a node that never ran: {said}"
+    );
+    assert_eq!(name, None, "no name is recorded: {said}");
+    assert_eq!(realm, None, "nor a realm: {said}");
 }
 
 #[test]

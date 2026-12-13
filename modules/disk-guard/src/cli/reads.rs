@@ -286,7 +286,7 @@ fn disk_facts(status: &Value, now: f64) -> Vec<(String, String)> {
     }
     let last = &status["last"];
     if last.is_object() {
-        let said = [
+        let mut said = vec![
             format!(
                 "{} ago on {}",
                 span(now - last["at"].as_f64().unwrap_or(0.0)),
@@ -296,6 +296,11 @@ fn disk_facts(status: &Value, now: f64) -> Vec<(String, String)> {
             last["end"].as_str().unwrap_or("?").to_owned(),
             format!("freed {}", size(last["freed"].as_u64().unwrap_or(0))),
         ];
+        // A pass stopped or failed before its measure took what it took:
+        // without this its row reads as one that cleared nothing.
+        if let Some(unmeasured) = last["unmeasured"].as_u64().filter(|&bytes| bytes > 0) {
+            said.push(format!("took {} as listed, unmeasured", size(unmeasured)));
+        }
         disks.push(("last pass".to_owned(), said.join(layout::ITEMS)));
     }
     disks

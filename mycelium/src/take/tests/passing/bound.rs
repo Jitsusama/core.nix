@@ -91,7 +91,11 @@ fn no_further(path: &Path, why: &str) -> String {
 #[test]
 fn a_machine_passes_a_build_on_only_to_the_machines_its_word_names() {
     let take = to(&a_build().path, &["wren", "osprey", "skiff"]);
-    let others = [room("tern"), room("wren"), room("kestrel")];
+    let others = [
+        worker_machine("tern"),
+        worker_machine("wren"),
+        worker_machine("kestrel"),
+    ];
     let reached = ["kestrel", "tern", "wren"];
     assert_eq!(
         whom(&take, Some(&a_workers()), Ok(None), (&others, &reached)),

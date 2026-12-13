@@ -577,7 +577,8 @@ or launchd, and [`home.nix`][2] the account's.
   a measure is of whoever else writes, or as it ends, and a command
   alone: on 13 December an upkeep took 285 temp folders in 1,257 seconds,
   632 of them resting and 569 settling 21 batches of 6 MiB each, with
-  12,000 more folders due. Small batches measured together count no
+  12,000 more folders offered, 1,326 of them due by the next pass's
+  count. Small batches measured together count no
   stall and are taught as one batch is; a take that predicts a gigabyte
   by itself never joins them, so it stalls or teaches by its own
   measure, and a batch after them ends where they reach a gigabyte
@@ -741,21 +742,36 @@ or launchd, and [`home.nix`][2] the account's.
   measuring and how many times (`settled`, `batches`), which for a pass
   that can wait is the filesystem's own commit, half a minute a time.
   On 11 December a healthy laptop's pass took one install in 568
-  seconds and nothing said which held them. What a pass freed is what
+  seconds and nothing said which held them. It says what its pacer
+  did, so a pace is judged from the rows: how many rests it took
+  (`rests`) over how many unlinks (`unlinks`), how long of its resting
+  it waited on a strained disk past each rest's own length
+  (`strained`), and the middle and the slowest of its probe's syncs
+  in seconds (`sync_middle`, `sync_worst`), all three null where no
+  sync answered, since only a sync feels strain: a guard probes only
+  the disk its state lies on, and never on a Mac. A rest a hurry or a
+  stop ended at its first look is no rest, and an even count's middle
+  is the slower of its two. On 13 December an upkeep rested 1,142 of
+  its 1,252 seconds,
+  and nothing said whether that was its 30 seconds 38 times or strain.
+  What a pass freed is what
   it measured, so the listed size of what it took since it last
   measured and ended before measuring, stopped or failing as it
   settled, is `unmeasured`:
   that pass was stopped as it settled and said it freed nothing. Only
   takes that finished count there: one a stop cut part way is kept, and
   no size is listed for what it had taken. Its line in the log and its
-  row in `disk-guard journal` say the same, the rest and the settling
-  once the two come to a second, and the row what went unmeasured
-  first, since a terminal cuts a row at its end. A pass says how many
-  of its offers its windows made due as it last planned (`due`), and
-  the row of one its length cut how many of those are left, so what
-  still waits reads off the rows: on 13 December an upkeep offered
-  12,832 dead folders judged 434, and nothing said how many were due.
-  A read is what a walk
+  row in `disk-guard journal` say the same, the rest, what its pacer
+  did and the settling once the two come to a second, and the row
+  what went unmeasured first and what its pacer did last, since a
+  terminal cuts a row at its end. A command lists no size, so one
+  stopped as its own measure settles still reads as having taken
+  nothing.
+  A pass says how many of its offers its windows made due as it last
+  planned (`due`), and the row of one its length cut how many of those
+  are left, so what still waits reads off the rows: on 13 December an
+  upkeep offered 12,832 dead folders judged 434, and nothing said how
+  many were due. A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
   holds the disks, marking the builds, and a survey for a clear,
@@ -2852,11 +2868,14 @@ or launchd, and [`home.nix`][2] the account's.
 - **Notices.** The account's guard shows one desktop notice, and only once
   a disk is nearly full: a filling disk is the launcher's to show. The
   exception is the guard itself failing: a pass on a filling disk whose
-  tries failed and freed nothing, or where one timed out, is told once,
+  tries failed and that took nothing, measured or not, or where one
+  timed out, is told once,
   with the failure's error line, and written to the system journal as an
   error, since a guard that can't clear is otherwise silent. The status
-  keeps that pass as `failed` until a pass on that disk frees some, or
-  finds it no longer filling, whatever passed between; that pass takes
+  keeps that pass as `failed` until a pass on that disk frees some by
+  its own measure, or finds it no longer filling, whatever passed
+  between: what a pass took and never measured ends no failure, since
+  that is the survey's figure and not a measure; that pass takes
   the notice away, a frozen writer's or a nearly full disk's notice going
   back in its place, so it says how the guard stands now. A folder its owner wrote again
   while the guard emptied it is kept, not failed. A notice the
@@ -2957,6 +2976,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
+| `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |

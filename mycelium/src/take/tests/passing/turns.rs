@@ -314,10 +314,10 @@ fn a_machine_seen_to_have_failed_its_trial_of_the_build_ends_any_machines_passin
     let path = take.path.display().to_string();
     let took = |name: &str, path: &str, ended: &str| Machine {
         taken: Some(json!({"kind": "mycelium", "path": path, "ended": ended})),
-        ..room(name)
+        ..worker_machine(name)
     };
     for ended in [POINTED_BACK, UNPROVED] {
-        let others = [took("tern", &path, ended), room("wren")];
+        let others = [took("tern", &path, ended), worker_machine("wren")];
         assert_eq!(
             passes_to_none_for_good(&take, &others),
             Some(format!(

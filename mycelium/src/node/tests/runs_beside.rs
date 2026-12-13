@@ -97,12 +97,12 @@ async fn gone(kept: &Path) {
 }
 
 /// A run of `script` on skiff as its link's end hands on one that
-/// `room`, a room beside it, asked for [`QUEST`].
-pub(super) fn handed_on(room: &str, script: &str) -> Run {
+/// `machine`, a room beside it, asked for [`QUEST`].
+pub(super) fn handed_on(machine: &str, script: &str) -> Run {
     Run {
         folder: None,
         by: Some(By::Agent(crate::declared::Kind::Strict)),
-        from: Some(room.to_owned()),
+        from: Some(machine.to_owned()),
         quest: Some(QUEST.to_owned()),
         proven: true,
         ..run_of("skiff", script)

@@ -7,14 +7,14 @@ use std::os::unix::fs::PermissionsExt as _;
 use serde_json::json;
 
 use super::stood::{asked, beside, refused, refused_by, went};
-use super::{client_of, room, room_below};
+use super::{client_of, room_below, worker_machine};
 use crate::node::Shared;
 use crate::node::tests::P4343;
 use crate::node::tests::carried::{carried, handed, said};
 use crate::store::memory::Memory;
 use crate::wire::{Answer, NO_SUCH_ASK};
 
-/// Skiff as [`room`] makes it, with this process in the other
+/// Skiff as [`worker_machine`] makes it, with this process in the other
 /// lane's hold, b0b0d1ce, which its node started in the fence
 /// `fence`. The node remembers each line its reads say for a minute
 /// across the whole binary, and every test beside asks as 5e551011:
@@ -88,7 +88,7 @@ async fn a_refusal_that_begins_as_this_sockets_own_once_plain_is_said_under_its_
 #[tokio::test]
 async fn a_machine_no_link_reaches_is_refused_plain_and_cut_as_at_the_nodes_own_socket() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let odd = format!("he\u{1b}r\u{202e}on\n{}", "x".repeat(2000));
     let begins = "no link reaches he r on ";
     let plain = format!("{begins}{} (cut short)", "x".repeat(600 - begins.len()));

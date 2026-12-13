@@ -394,11 +394,13 @@ export function peer(
 	addresses: string[],
 	groups: string[],
 	ended = false,
+	stewardedBy?: string,
 ) {
 	createPresences(join(fixture.paths.mesh, "presence")).publish({
 		session,
 		addresses,
 		groups,
+		...(stewardedBy ? { stewardedBy } : {}),
 		worksOn: "",
 		owns: [],
 		busy: false,

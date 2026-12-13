@@ -204,7 +204,11 @@
    columns of no width at its edges hold the sheet's name and its way out,
    each down every row: what sticks stays inside its place in a grid, so a
    place the sheet's whole height keeps both in sight while the rows
-   scroll under them. */
+   scroll under them.
+
+   Open, the sheet holds focus itself (keys.ts), so that nothing in it is
+   ringed before Tab goes in, and draws no ring of its own: it is modal,
+   and its edge says where focus is. */
 .keypanel[open] {
   display: grid;
   grid-template-columns: 0 fit-content(6.5rem) 1fr 0;
@@ -215,6 +219,7 @@
   border-radius: var(--radius);
   background: var(--background);
   color: var(--text);
+  outline: none;
   overscroll-behavior: contain;
 }
 
@@ -224,7 +229,7 @@
 
 /* The name and the way out: one line with a target's room, on a band of
    the ground the sheet's whole width, drawn as the name's shadow and cut
-   to its height, so a row scrolling under it ends at one edge. */
+   half a rem short of its height, which is left to its soft edge. */
 .keypanel > :is(h2, form) {
   position: sticky;
   inset-block-start: 0;
@@ -241,7 +246,7 @@
 .keypanel > h2 {
   grid-column: 1;
   box-shadow: 0 0 0 100vmax var(--background);
-  clip-path: inset(0 -100vmax);
+  clip-path: inset(0 -100vmax 0.5rem);
   color: var(--muted);
   font: var(--label-weight) var(--step-small) / 1 var(--label-face);
   letter-spacing: var(--label-tracking);
@@ -281,6 +286,22 @@
   .keypanel .close::before {
     content: "Esc" / "";
   }
+}
+
+/* The band's soft edge: a blurred shadow of the ground the sheet's whole
+   width, over the half rem the band leaves, so a row going under the band
+   fades into the ground and ends at no line. Rows start below it, so a
+   list that has not scrolled has bare ground there and shows nothing of
+   it. It is a shadow as the band is, so forced colours drop both, and is
+   drawn under the way out, whose key a finger's target brings down into
+   it. */
+.keypanel > form::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-end: 0.5rem;
+  inset-inline: -100vmax calc(-1 * var(--inset));
+  box-shadow: 0 0 0.25rem 0.25rem var(--background);
 }
 
 /* Everything else stands in the two columns between them. */

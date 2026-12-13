@@ -26,6 +26,7 @@
 mod asked;
 mod below;
 mod beside;
+mod early;
 mod ends_with;
 mod lanes;
 mod within;
@@ -45,16 +46,12 @@ use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
-use asked::{a_quests_id, command, first_words, stood};
+use asked::{command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
 pub(crate) use ends_with::end_with_its_sprouts;
 pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
-
-/// The most bytes of words a sprout takes: a page of what to do, not a
-/// file sent as one.
-const WORDS_MOST: usize = 8192;
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
 /// runs in, while it is still the one that connected
@@ -84,28 +81,9 @@ pub(super) async fn sprout<S: Store>(
     asked: &Sprouting,
 ) -> Result<Started, String> {
     let taken_up = tokio::time::Instant::now();
-    let words = asked.words.join(" ");
-    let words = words.trim();
-    if words.is_empty() {
-        return Err("a sprout of no words starts nothing: say what the lane is for".to_owned());
-    }
-    if words.len() > WORDS_MOST {
-        return Err(format!(
-            "a sprout's words may be {WORDS_MOST} bytes at most and these are {}, so nothing \
-             was started: say what the lane is for in fewer, with `mycelium --realm {} sprout \
-             -- WORDS`",
-            words.len(),
-            shared.realm
-        ));
-    }
-    // Told to the lane in a command it runs, so held to a cell's name.
-    let from = asked.from.as_deref();
-    let from = from.map(crate::sprout::origin_cell).transpose()?;
-    let quest = asked.quest.as_deref();
-    let quest = quest.map(|quest| a_quests_id(quest, &shared.realm));
-    let quest = quest.transpose()?;
-    // Held to what a sprout may name before its asker's hold is read.
-    crate::sprout::keys_refused(&asked.tolerates, &shared.realm).map_or(Ok(()), Err)?;
+    // Held to what a sprout may say before its asker's hold is read.
+    let (words, from, quest) = early::judged(asked, &shared.realm)?;
+    let words = words.as_str();
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();

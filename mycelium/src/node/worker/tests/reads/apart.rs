@@ -16,7 +16,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::Semaphore;
 
 use super::super::super::reads::{Next, TURNS, turn};
-use super::{client_of, room};
+use super::{client_of, worker_machine};
 use crate::declared::Kind;
 use crate::node::{ANSWERED_HERE, AS_A_LINE_BEGINS};
 
@@ -30,7 +30,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 #[tokio::test]
 async fn a_read_through_the_worker_socket_is_answered_apart_from_the_nodes_thread() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let reader = client_of(&room);
     let written = std::rc::Rc::new(std::cell::Cell::new(0_u32));
     AS_A_LINE_BEGINS.set(Some(Box::new({
@@ -62,7 +62,7 @@ async fn a_read_through_the_worker_socket_is_answered_apart_from_the_nodes_threa
 #[tokio::test]
 async fn a_reader_that_ends_its_sending_once_it_has_asked_still_hears_its_answer() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut reader = client_of(&room);
     // Both before the node has run, so it meets them together.
     reader.say(&json!("Machines"));
@@ -81,7 +81,7 @@ async fn a_reader_that_ends_its_sending_once_it_has_asked_still_hears_its_answer
 #[tokio::test]
 async fn asks_sent_together_are_each_answered_in_the_order_sent() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut reader = client_of(&room);
     for ask in ["Sessions", "Builders", "Machines"] {
         reader.say(&json!(ask));
@@ -135,7 +135,7 @@ fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
     let begun = Arc::new(AtomicU32::new(0));
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let room = worker_machine(dir.path(), Some("\"fence\""));
         as_a_line_begins_apart({
             let begun = begun.clone();
             move || {
@@ -175,7 +175,7 @@ fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
 fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let room = worker_machine(dir.path(), Some("\"fence\""));
         // Said as the answer's line begins: after the hold was last
         // asked of, and before anything is sent.
         as_a_line_begins_apart({
@@ -211,7 +211,7 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
 fn the_messages_made_as_their_hold_says_strict_are_not_sent() {
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let room = worker_machine(dir.path(), Some("\"fence\""));
         let now = jiff::Timestamp::now();
         let id = format!("{}-KESTRL-1-00000001", now.as_millisecond());
         let sent = json!({
@@ -456,7 +456,7 @@ fn an_answer_made_apart_holds_one_of_the_nodes_turns_as_it_is_made() {
     let left = Arc::new(AtomicU32::new(u32::MAX));
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let room = worker_machine(dir.path(), Some("\"fence\""));
         as_a_line_begins_apart({
             let left = left.clone();
             move || {

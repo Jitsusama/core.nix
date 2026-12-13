@@ -199,13 +199,13 @@ fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
 }
 
 /// What skiff's seat is answered the run of `command` on tern, asked
-/// of `room`'s worker socket again until its node takes it, since
+/// of `machine`'s worker socket again until its node takes it, since
 /// nothing tells a test when a link carries what a node asks: how
 /// many bytes the run said on its output, and how it ended.
-fn session_runs(room: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
+fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
     let began = std::time::Instant::now();
     let mut session: Seat = loop {
-        let mut session = client_of(room);
+        let mut session = client_of(machine);
         let said = session.ask(&json!({"Run": {"on": "tern", "command": command}}));
         if said == json!({"Ok": {"Running": {"machine": "tern"}}}) {
             break session;
@@ -241,15 +241,15 @@ async fn a_machines_session_runs_a_command_to_its_end_on_the_room_that_dialled_i
     declares_a_machine(&skiff);
     declares_a_machine(&tern);
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &skiff, &store);
+    let machine = skiff_seated(dir.path(), &skiff, &store);
     let mut handed = tern_runs(&tern);
     linked(
-        (&store, &skiff, &room.held),
+        (&store, &skiff, &machine.held),
         &tern,
         shares_of_a_machine(&tern, "skiff"),
     );
     let before = crate::lines::said().len();
-    let seated = room.clone();
+    let seated = machine.clone();
     let ran = tokio::task::spawn_blocking(move || session_runs(&seated, &["flood", "4 MiB"]));
     let (out, ended) = tokio::time::timeout(PATIENCE, ran)
         .await

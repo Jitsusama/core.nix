@@ -65,7 +65,7 @@ pub(super) fn opens_anything(dir: &Path) -> bool {
 /// over a week old a copy let go as it is kept.
 #[test]
 fn a_file_stamped_as_no_tidy_reads_or_over_a_week_ago_is_refused() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let short = "1-OSPREY01-1-q1".to_owned();
     // Each bound is held to the millisecond against a fixed clock
@@ -96,7 +96,7 @@ fn a_file_stamped_as_no_tidy_reads_or_over_a_week_ago_is_refused() {
 /// not listed again.
 #[test]
 fn a_file_the_nodes_account_may_not_open_is_refused_once() {
-    let (dir, store, messages, _own) = room();
+    let (dir, store, messages, _own) = worker_store();
     if opens_anything(dir.path()) {
         return;
     }
@@ -137,7 +137,7 @@ fn a_file_the_nodes_account_may_not_open_is_refused_once() {
 /// folder, so another account's file is taken only up to a size.
 #[test]
 fn a_laid_file_larger_than_a_line_may_be_is_refused() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let large = sent_by("OSPREY01", 2_000, "s1");
     let long = sent_by("OSPREY01", 1_000, "s2");
@@ -178,7 +178,7 @@ fn a_laid_file_larger_than_a_line_may_be_is_refused() {
 /// presence names, so one that names none invites nowhere.
 #[test]
 fn a_laid_file_invites_only_to_its_sessions_own_quest() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_on_quest(&store, "s-osprey", "OSPREY01", "QEST-20260101-AB12CD");
     hold_here(&store, "s-gull", "GULL0001");
     let invites = |sender: &str, tail: &str, invite: Value| {
@@ -218,7 +218,7 @@ fn a_laid_file_invites_only_to_its_sessions_own_quest() {
 /// read last.
 #[test]
 fn an_invite_is_taken_to_a_quest_either_session_of_its_senders_names() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_on_quest(&store, "s-a", "OSPREY01", "QEST-20260101-AB12CD");
     // Read after it, by its name, and on no quest.
     hold_here(&store, "s-b", "OSPREY01");
@@ -237,7 +237,7 @@ fn an_invite_is_taken_to_a_quest_either_session_of_its_senders_names() {
 /// for a session here that listed it too.
 #[test]
 fn a_name_a_session_elsewhere_lists_past_its_first_64_speaks_for_none_here() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-osprey", "PAST0069");
     hold_here(&store, "s-wren", "PAST0000");
     let mut listed = vec!["TERN0001".to_owned()];
@@ -265,7 +265,7 @@ fn a_name_a_session_elsewhere_lists_past_its_first_64_speaks_for_none_here() {
 /// presence changes under the name it had.
 #[test]
 fn a_name_a_session_elsewhere_answers_to_speaks_for_none_here() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-osprey", "TERN0001");
     let far = json!({"session": "s-tern", "addresses": ["TERN0001"], "groups": []});
     store
@@ -299,7 +299,7 @@ fn a_name_a_session_elsewhere_answers_to_speaks_for_none_here() {
 /// as a message is put or one with no copy is taken.
 #[test]
 fn the_copies_a_week_old_are_let_go_hourly_as_messages_are_put_or_taken() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let copy = |id: &str| own.join(format!("{id}.json")).exists();
     let put = |ago: i64, tail: &str| {
         let id = sent_by("OSPREY01", ago, tail);
@@ -332,7 +332,7 @@ fn the_copies_a_week_old_are_let_go_hourly_as_messages_are_put_or_taken() {
 /// second name, the copy reads as none until it goes.
 #[test]
 fn a_write_left_staged_among_the_copies_goes_once_it_is_an_hour_old() {
-    let (_dir, store, _messages, own) = room();
+    let (_dir, store, _messages, own) = worker_store();
     let id = sent_by("OSPREY01", 2_000, "w1");
     store
         .put_message(&id, &says(&id, "OSPREY01", "word"))
@@ -365,7 +365,7 @@ fn a_write_left_staged_among_the_copies_goes_once_it_is_an_hour_old() {
 /// that end wrote it.
 #[test]
 fn a_message_an_older_end_wrote_is_not_put_again() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let (top, moved) = (
         sent_by("OSPREY01", 2_000, "x1"),
         sent_by("OSPREY01", 1_000, "x2"),
@@ -406,7 +406,7 @@ fn a_message_an_older_end_wrote_is_not_put_again() {
 /// asked for without one.
 #[tokio::test]
 async fn a_file_no_copy_can_be_kept_of_is_left_unread_until_one_can() {
-    let (dir, store, messages, own) = room();
+    let (dir, store, messages, own) = worker_store();
     if opens_anything(dir.path()) {
         return;
     }
@@ -459,7 +459,7 @@ async fn a_file_no_copy_can_be_kept_of_is_left_unread_until_one_can() {
 /// asked for without one.
 #[tokio::test]
 async fn a_file_is_left_for_the_next_ask_while_the_presences_cant_be_read() {
-    let (dir, store, messages, _own) = room();
+    let (dir, store, messages, _own) = worker_store();
     if opens_anything(dir.path()) {
         return;
     }
@@ -494,7 +494,7 @@ async fn a_file_is_left_for_the_next_ask_while_the_presences_cant_be_read() {
 /// folder, so a file laid in another day's is none and is not listed.
 #[test]
 fn a_file_in_a_day_that_is_not_its_own_is_not_listed() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     let id = sent_by("OSPREY01", 1_000, "aa1");
     let moved = sent_by("OSPREY01", 2_000, "aa2");
     let another = messages.join("2020-01-01");
@@ -519,7 +519,7 @@ fn a_file_in_a_day_that_is_not_its_own_is_not_listed() {
 /// a file of its own from before the copies, at the top or in its day.
 #[test]
 fn a_laid_answer_to_what_was_the_whole_machines_is_refused() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let wide = |id: &str| {
         let mut said = says(id, "GULL0001", "to all here");
