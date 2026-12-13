@@ -240,48 +240,69 @@ desk and 1.5 on a phone; the rest recedes, the ground clears under its
 outline, and the outline hangs from it by a thread.
 
 An opened cell is set in the order the eye should meet it, on the map and
-under its row in the outline alike. He read one on his fleet on 13
-December 2026 and found the cell's title wrapped in a third of its row,
-what it asked of him the smallest words there, and its ties, its folder
-and its turns as large as the title: "text spacing issues that make less
-important text take over". So:
+under its row in the outline alike. He read one on his fleet and found the
+cell's title wrapped in a third of its row, what it asked of him the
+smallest words there, and its ties, its folder and its turns as large as
+the title: "text spacing issues that make less important text take over".
+So:
 
 - **Its name leads, whole**, across its outline, or across its row to a
   title's measure of 40 em, and is never cut there, since this is where a
-  name cut in a row is read. In the outline it is a step larger than a
-  row's and heavier. Its age stands at that line's end, as on every row.
+  name cut in a row is read. It is a step larger than a row's and heavier,
+  one size on the map and in the outline. Its age stands at that line's
+  end, as on every row.
 - **What it asks of him is the line under its name**, where it needs him
   or is stuck: at the reading size, upright, in the ink of who must act,
   whole in as many lines as it takes, and after it, small and soft, since
   when by the clock. Since when is said there and nowhere else. A cell
   that asks nothing has no such line and no room for one.
 - **Its ways out come next**, each a word with its key, since they are
-  what he does next; so Tab reaches them first.
-- **What it is for and each plan it keeps** follow, a step smaller.
+  what he does next; so Tab reaches them first. Where a narrow window
+  can't hold them on a line a whole way goes to the next, its key with
+  it, and the lines are balanced, so none stands alone under the rest.
+- **What it is for and each plan it keeps** follow, a step smaller, a
+  plan's bars in the soft ink its count is said in: nothing under the
+  ways out is louder than what the cell is for.
 - **What is said aside comes last, small and quiet**: a line each, at the
   small step in the soft ink, the serif. Who made it, by name, and how
   long ago. Who it talks with: the two it talks with most by name, then
   how many more, then what all its talk came to this hour; who made it
   is named on the line above and only counted here. Where it works: its
   repository, then its tree, a tree sprouted for new work said to its
-  stamp; these are identifiers, so this one line is in the mono. Each
-  name is pressed to go there, and takes its press a target tall. The
-  folder it works in is in no line: resting on the place says it. Then
-  how it stands, where it asks nothing: what its turn does, since when
-  it has waited, what a receptor heard. Last one line of facts, its
-  context and its turns.
+  stamp; these are identifiers, so this line is in the mono, and in the
+  soft ink, being plumbing and no one's name. Under it, tied to it, the
+  folder it works in: the quietest line, one line, cut at its start
+  where it is too long, since a path's end is what tells, and whole
+  where the place is rested on. Each name is pressed to go there. Its
+  press is its line's own box; under a finger a line that names
+  something stands a target tall, so each name takes a whole target and
+  no two share a px, the lines standing apart for it and nothing laid
+  over a neighbour. Then how it stands, where it asks nothing: what its
+  turn does, since when it has waited, what a receptor heard. Last one
+  line of facts, its context and its turns.
+
+A receptor opens to the cells that took what it heard and a husk to the
+cells it made, each a cell's row, set as one is at rest in the outline:
+its name in the names' weight at the reading size, what is said of it
+small and aside.
 
 The outline is as wide as its window gives it and never as wide as its
 words: 40 rem where there is room beside the cell, the room there is where
 that is less, never under 33 rem at a desk, and the page sets it so
 (`view.ts`'s `wideOf`). A plan's row and a line said aside are each one
 line. A plan's bars and count are never cut; its title is cut at its end
-where it doesn't fit. A name said aside too long for its line is cut at
-its end by the layout, each alike, so what follows the names is always
-said; no script counts characters. On a phone a line said aside wraps as
-words do. The line of facts breaks between two facts and inside none, and
-no line of it starts or ends on the dot between two: the dot is a space
-that draws it, and a space at a line's break is gone. The outline ends
+where it doesn't fit. A name said aside too long for its line is cut by
+the layout, each alike, so what follows the names is always said, and at
+a word's end: each word is a box of its own (`rows.ts`'s `worded`), which
+the line shows whole or not at all, the ellipsis where the first one
+hidden began; only a word wider than the line by itself is cut inside. No
+script counts characters. On a phone the names keep one line and what
+follows them, how many more and what their talk came to, is set under
+them; a place, which is identifiers, wraps as written. The line of facts
+breaks between two facts and inside none, and no line of it starts or ends
+on the dot between two: the dot is a space that draws it, and a space at a
+line's break is gone. A screen reader is given the space and the dot as
+the eye is, so two facts are never read out as one word. The outline ends
 over the foot's line as that line stands, measured each time, so a foot
 wrapped to two lines or three is never under it; one taller than that
 room scrolls inside itself.
@@ -355,7 +376,9 @@ answer the same keys the same way: j, k and the arrows step a row, Home
 goes to the first and End and G to the last, Return opens the cursor's row
 in place or shuts it, the right arrow opens it, and minus, the left arrow
 and Escape step out a level. One row is open at each level; a fold opens to rows at
-its own level and stays where it is. The walk holds where the reader is
+its own level and stays where it is. A row opened low in the window is
+scrolled into it whole, all it holds with it, and one taller than the
+window from its own line down (the kit's `arrive`). The walk holds where the reader is
 and what is open; `outlining.ts` hands it the drawing, what a fold's press
 does, the mark that fades on a row as another opens, and what stepping out
 does with nothing open, which lets go of a name being found. Two things
@@ -374,7 +397,9 @@ so the page holds every word, and is whole one step in. A row that asks
 something of him, or tells of trouble, says it to be read and not aside:
 at the reading size, upright, in the ink of who must act, on two lines
 where one can't hold it and only then cut, so such a row is taller by
-that line; a quiet row's note stays small and italic. A row's room is
+that line; a quiet row's note stays small and italic. A cell's row inside
+an opened machine asks in that ink too, where every other row inside says
+its phrase in the soft. A row's room is
 inside it, so two rows' words stand as far apart whatever each holds. An
 opened cell's row is its name, whole across the row, and its age; what
 it asks is the line under it (above). What
@@ -414,8 +439,11 @@ each still one line, but for what it asks, on two at the most.
   document's row the `.kid` holding a `.steps`, whose `.bars` draw a
   `.ticked` path of one closed shape a ticked bar and a second path of
   the rest, and whose `.count` is the words; a line said aside is an
-  `.aside` of the class `made`, `talk` or `place`, each thing it names an
-  `a`, a place's `title` its folder; how a cell that asks nothing stands
+  `.aside` of the class `made`, `talk` or `place`, the words that lead it
+  and what it names its `.named`, each thing it names an `a` and each
+  word of a name a `.w`, what follows them its `.rest`, a place's `title`
+  its folder and its `.folder` that folder said under it; how a cell that
+  asks nothing stands
   is the `.fact.stands`, and each fact a `.part` of the `.fact` after it;
   an opened cell's row in the outline is of the class `whole`; the
   outline view is `#outline`, a tree, shown

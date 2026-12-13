@@ -59,8 +59,9 @@ on it acts on the network.
   and each plan it keeps. Last and quiet, a line each: who made it, the
   two it talks with most and how many more, its repository and tree, how
   it stands where it asks nothing, and its context and turns. Each name
-  there opens that cell. The folder it works in is what resting on its
-  repository says.
+  there opens that cell, and is cut at a word's end where its line is too
+  short for it. The folder it works in is the quiet line under its
+  repository, cut at its start where it is too long.
 - **What a cell is for** is the first sentence of its quest's Summary,
   after its ways out, cut at two lines. **A plan it keeps** is a row: its
   title, a bar for each step, the ticked ones filled, and a count such as
