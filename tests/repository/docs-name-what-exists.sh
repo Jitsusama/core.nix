@@ -1,12 +1,14 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2310 # exempted and from_a_crate are tests, read in a condition.
+# shellcheck disable=SC2310 # exempted and from_its_top are tests, read in a condition.
 # Fails on a doc naming a file or folder that isn't there: a relative link or
 # reference definition in any markdown file, read from the file's own folder,
 # or a backticked path from one of the tree's top folders, read from the root
-# or the file's folder, or the top of a crate it lies in: a crate's docs say
-# its paths from the crate's own top, and of a workspace's member from the
-# workspace's too. What follows a `#` is a place on a page and no part of the
-# path that is looked for. Which of those places the doc meant isn't known, so
+# or the file's folder, or the top of a crate or a Node package it lies in: a
+# crate's docs say its paths from the crate's own top, and of a workspace's
+# member from the workspace's too, and a package's from the folder that holds
+# its package.json. A link to an address, a scheme and `://`, or to a
+# mailbox, names no file and is passed by. What follows a `#` is a place on
+# a page and no part of the path that is looked for. Which of those places the doc meant isn't known, so
 # a path gone from one passes while another holds one of that name. A mention
 # that names something deliberately absent (an example, a path in another
 # project's tree) is listed in the exemptions file as `file path`, the path as
@@ -36,21 +38,24 @@ tops=$(find . -mindepth 1 -maxdepth 1 -type d -not -name .git -printf '%f\n' |
   sed 's/\./\\./g' | sort | paste -sd '|')
 [ -n "$tops" ] || fail "no folders in $tree"
 
+# What opens a link to an address or a mailbox, which names no file.
+address='^([A-Za-z][A-Za-z0-9+.-]*://|mailto:)'
+
 # Whether a mention in a file is exempt, and if so, that it was seen.
 exempted() {
   grep -qxF "$1 $2" "$exempt" || return 1
   named+=("$1 $2")
 }
 
-# Whether the path given second lies at the top of a crate the folder
-# given first lies in: any folder from it up to the root that holds a
-# Cargo.toml, so a doc in a workspace's member is read from the member's
-# top and from the workspace's.
-from_a_crate() {
+# Whether the path given second lies at the top of a crate or a package
+# the folder given first lies in: any folder from it up to the root that
+# holds a Cargo.toml or a package.json, so a doc in a workspace's member
+# is read from the member's top and from the workspace's.
+from_its_top() {
   local above=$1
   while [ "$above" != . ]; do
-    if [ -e "$above/Cargo.toml" ] && [ -e "$above/$2" ]; then
-      return 0
+    if [ -e "$above/Cargo.toml" ] || [ -e "$above/package.json" ]; then
+      [ ! -e "$above/$2" ] || return 0
     fi
     above=$(dirname "$above")
   done
@@ -69,9 +74,14 @@ while IFS= read -r file; do
     [ -e "$dir/$target" ] || exempted "$file" "$target" || missing+=("$file: ($target)")
   done < <(
     {
-      grep -oE '\]\([^)#: ]+' <<<"$prose" | sed 's/^](//' || true
-      grep -E '^\[[^]]+\]: ' <<<"$prose" | awk '{ print $2 }' | sed 's/#.*//' || true
-    } | grep -vE '^(https?|mailto):' || true
+      # An inline link is read whole before an address is told from a
+      # path, and only a path is cut at a colon: cut first, an address
+      # was left as its scheme alone and looked for as a file.
+      grep -oE '\]\([^)# ]+' <<<"$prose" | sed 's/^](//' |
+        grep -vE "$address" | sed 's/:.*//' || true
+      grep -E '^\[[^]]+\]: ' <<<"$prose" | awk '{ print $2 }' | sed 's/#.*//' |
+        grep -vE "$address" || true
+    }
   )
   while IFS= read -r path; do
     [ -n "$path" ] || continue
@@ -80,7 +90,7 @@ while IFS= read -r file; do
     # with it, as the doc writes it.
     there=${path%%#*}
     there=${there%/}
-    [ -e "$there" ] || [ -e "$dir/$there" ] || from_a_crate "$dir" "$there" ||
+    [ -e "$there" ] || [ -e "$dir/$there" ] || from_its_top "$dir" "$there" ||
       exempted "$file" "$path" || missing+=("$file: \`$path\`")
   done < <(
     # The backticks are markdown's, matched as they're written.
