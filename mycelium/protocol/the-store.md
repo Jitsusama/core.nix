@@ -1146,7 +1146,21 @@ it on then all the same, saying so in its log: what still crosses it
 is dropped as at any takeover. An older link that ends of itself while
 the newer is being made leaves the newer as the way's link, the log
 saying how it ended; one that ends as its machine handed over is the
-node's to hear as ever, and the newer is let go owing no mark. A newer
+node's to hear as ever, and the newer is let go owing no mark. The
+older lets go at an ask it heeds, the newer's or another link's, and
+before the asker holds the claim, so the node says the hand-on in its
+log, and counts the newer's dial as one whose link stood, only once
+the newer stands. A newer link that ends before it stands is the
+way's link no longer. Where none
+came up for it, or it was turned away as it began, the node hears the
+older's takeover, as it would with no newer link, and its log says why
+the newer never stood. Where it had begun, and ended once the older
+was over, the node hears how the newer ended, and its log says that in
+a line of its own; one that ended in the second before, which the
+older takes to end once it lets go, is a newer link that failed while
+the older stood, as below. Once the older is over, nothing but a
+link's own bounds ends a
+newer link that never stands. While the older stands, a newer
 link that can't be dialled, that fails, or that hasn't taken the older
 over within six minutes of its dial's answer is let go, and so is the
 dial's turn where something began to cross the older link while the

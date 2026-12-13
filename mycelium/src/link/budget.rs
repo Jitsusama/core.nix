@@ -31,6 +31,15 @@ pub const IN_FLIGHT: usize = 4;
 /// The most dials a node has out at once that it began and has
 /// neither heard say hello nor seen end, whether or not each still
 /// holds a turn: past it no dial starts until one is heard or ends.
+/// A way's second dial, made while its link stands, is counted
+/// otherwise: until the link it makes stands as the way's or its
+/// making ends another way ([`super::successor`]). So it is counted
+/// past its hello where the way is handed on to it, and no longer,
+/// though unheard yet, where the older link ends of itself first.
+/// Two more are counted otherwise, where the node takes a dial's
+/// turn: one of a way that keeps no name for 30 s, heard or not,
+/// and one of a way that keeps a name, unheard at five minutes, no
+/// longer, though its program lives on.
 /// Each is a program alive on the machine, and a tunnel's weighed
 /// 62 MiB where a person works on 9 December 2026; with every dial
 /// silent and each giving its turn on after three seconds, sixty

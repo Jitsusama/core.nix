@@ -128,12 +128,11 @@ grow no further. An area of more than one file is a folder, and
 - `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
   it to its node only for the machine that made this one, over a key a
   hand pinned, and each way it ends is told by a word of its own.
-- `other_words_paced.rs`: a worker that says other words under many ids
-  kept here as another's. The first few in a while are said whole,
-  each with its id, and those past them are counted.
-- `other_words_narrowed.rs`: which of them are counted, the kept word
-  bare of its label alone, and the count said by the clock while the
-  link stands.
+- `other_words/`: a worker that says other words under many ids kept
+  here as another's. In `paced.rs`, the first few in a while are said
+  whole, each with its id, and those past them are counted; in
+  `narrowed.rs`, which of them are counted, the kept word bare of its
+  label alone, and the count said by the clock while the link stands.
 - `room_starter.rs`: who a lent machine's node may name as the starter
   of a hold of its own. Its word is kept of an address this machine's
   rows show on that machine alone or nowhere, and what isn't kept is
@@ -174,6 +173,13 @@ grow no further. An area of more than one file is a folder, and
   the link. The log says what may still end a link not
   handed on; a way's name alone says when its link moves, and the link
   of a way nothing ends by age is never handed on.
+- `successor_stands.rs`: when a link is said handed on and its newer
+  link's dial counted as one heard: as the newer link stands and no
+  sooner. Neither is where another link took the older one over and
+  the newer never stood, which the log says with when the older
+  ended, nor where the newer took the older's claim and, the older
+  over, ended before it stood, which the log says in a line of its
+  own.
 - `taken_over.rs`: what a link a newer one takes over leaves of its
   machine. It lays no mark of a drop at either machine; a newer link
   that ends before it stands lays them, and so does an older one whose
