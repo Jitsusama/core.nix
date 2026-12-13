@@ -914,11 +914,12 @@ so a look's silence is no word to a cell that read it, and at the
 node's next count, told as it was, where it did not, since a cell
 that read on meanwhile, by another of its senses, goes on from the
 highest count it was shown and would never read a record that stood
-again under it. Where a unit beneath it moved meanwhile, as one
-another cell's sense holds does, the sense is newly taken, and each
-unit it was told of is told with the fields it is shown that differ
-from what it was told then, so the move it waited through is told as
-one. One that waits is woken to look, as by a node's
+again under it. Where a unit beneath it moved meanwhile, as a unit
+that another cell's sense holds may, the sense is newly taken, and
+each unit it was told of is told with the fields it is shown that
+differ from what it was told then, so the move it waited through is
+told as one; where its cell hadn't read what it was told, the fields
+marked then are marked too. One that waits is woken to look, as by a node's
 start. A cell whose senses come to be kept under another session from
 one gathering to the next, as where two presences name its session
 and their order turns, or its session is named anew, with its address,
@@ -996,8 +997,14 @@ the units, where its node was started to say them (The Worker
 Socket). A session's record handed to a fenced hold on a worker machine says
 the units its cell wants all the same, in its `wanting` list.
 Each sense taken, lowered or refused is said once in the node's log
-with its cell's address and its id. The address is the cell's own
-word, so it is said escaped and cut to 16 bytes.
+with its cell's address and its id. A sense taken that a look then
+leaves out waits and is no word of its own: the look's line counts it.
+Taken again once a look tells, it is said with the others of its cell
+in one line that says how many are, where the look's line was said,
+and in none where it wasn't. Let go while it waits, neither taken nor
+refused, as where its session goes, it is said with the others of its
+cell in one line that says how many are let go. The address is the
+cell's own word, so it is said escaped and cut to 16 bytes.
 
 What senses say is bounded. One cell's add at most 192 such lines to
 the log in any minute, and all cells' together at most 960, however

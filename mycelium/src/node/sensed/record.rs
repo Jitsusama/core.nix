@@ -207,14 +207,20 @@ impl Record {
     /// its sense held as a look set it aside: each unit `before` was
     /// told of is marked with the fields it is shown that differ from
     /// what it was told then, so a move made while the sense waited
-    /// is told as one ([`super::aside`]). A unit it wasn't told of is
-    /// told as it stands, as to any sense newly taken.
+    /// is told as one ([`super::aside`]). Where its cell hadn't read
+    /// `before`, the fields `before` marked are marked too, so a move
+    /// it was told and never read isn't lost. A unit it wasn't told of
+    /// is told as it stands, as to any sense newly taken.
     pub(super) fn marked_since(mut self, before: &Self) -> Self {
+        let unread = !before.was_read();
         for (unit, told) in &mut self.told {
             let Some(was) = before.told.get(unit) else {
                 continue;
             };
-            let differs = |name: &&String| told.fields.get(*name) != was.fields.get(*name);
+            let differs = |name: &&String| {
+                told.fields.get(*name) != was.fields.get(*name)
+                    || (unread && was.changed.contains(*name))
+            };
             told.changed = told.fields.keys().filter(differs).cloned().collect();
         }
         self
