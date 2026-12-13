@@ -75,17 +75,32 @@ impl<S: Store> End<S> {
 /// Says each of `pieces`, and then their end, through `says` as the
 /// input of a run asked of another machine, one each time `turns`
 /// says the end that takes it takes one, the first too, until
-/// `says` answers that nobody hears. Input that stops short of its
-/// end says nothing more: its asker has let the run go, which stops
-/// it there unfed an end. A link this machine dialled and the node's
-/// end of one the other machine dialled feed a run alike by it.
+/// `says` answers that nobody hears. A word of `turns` that comes
+/// while this waits on its asker's piece lets no piece more go, so
+/// one said twice with none between lets one go. Once `turns` ends,
+/// its run having ended or been let go or its link dropped, this
+/// ends too, though its asker says no piece more, and so lets go
+/// where the input came. Input that stops short of its end says
+/// nothing more: its asker has let the run go, which stops it there
+/// unfed an end. A link this machine dialled and the node's end of
+/// one the other machine dialled feed a run alike by it.
 pub(in crate::link) async fn feeding(
     mut pieces: Pieces,
     mut turns: mpsc::Receiver<()>,
     says: impl Fn(Feed) -> bool + Send,
 ) {
     while turns.recv().await.is_some() {
-        let Some(piece) = pieces.recv().await else {
+        let piece = loop {
+            tokio::select! {
+                biased;
+                // A word said again buys nothing; none left ends it.
+                turn = turns.recv() => if turn.is_none() {
+                    return;
+                },
+                piece = pieces.recv() => break piece,
+            }
+        };
+        let Some(piece) = piece else {
             return;
         };
         let feed = piece.map_or(Feed::End, |bytes| Feed::Piece(STANDARD.encode(bytes)));
