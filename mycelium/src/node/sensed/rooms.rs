@@ -326,17 +326,17 @@ impl Rooms {
     /// and rooms of as many by name: the [`MOST_NAMED`] that ask of
     /// most, and how many more rooms there are.
     fn by_room(&self) -> String {
-        let mut rooms: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut machines: BTreeMap<&str, usize> = BTreeMap::new();
         for ((room, _), asked) in &self.asked {
-            *rooms.entry(room.as_str()).or_default() += asked.units.len();
+            *machines.entry(room.as_str()).or_default() += asked.units.len();
         }
-        let mut rooms: Vec<(&str, usize)> = rooms.into_iter().collect();
-        rooms.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.cmp(other.0)));
-        let named = rooms.iter().take(MOST_NAMED);
+        let mut machines: Vec<(&str, usize)> = machines.into_iter().collect();
+        machines.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.cmp(other.0)));
+        let named = machines.iter().take(MOST_NAMED);
         let named: Vec<String> = named
             .map(|(room, units)| format!("{room} {units}"))
             .collect();
-        match rooms.len().saturating_sub(MOST_NAMED) {
+        match machines.len().saturating_sub(MOST_NAMED) {
             0 => named.join(", "),
             more => format!("{}, and {more} more", named.join(", ")),
         }
@@ -546,7 +546,7 @@ impl Tray {
     /// keeps nothing, and the log says the lanes' mark once a run,
     /// the rooms' bound once an hour at most and a room's own once
     /// an hour a room, naming the room.
-    pub(super) fn told_a_room(
+    pub(super) fn told_a_machine(
         &self,
         (room, source): (&str, &str),
         units: &[String],
@@ -594,7 +594,7 @@ impl Tray {
     /// Each unit some room asks of, having let go of what lapsed:
     /// what this node's receptors are to read for its rooms, beside
     /// what its own cells sense, since a room reads no source itself.
-    pub(in crate::node) fn asked_by_rooms(&self) -> BTreeSet<Unit> {
+    pub(in crate::node) fn asked_by_machines(&self) -> BTreeSet<Unit> {
         let mut held = self.lock();
         held.rooms.let_go();
         held.rooms.units().cloned().collect()
@@ -675,7 +675,7 @@ impl Tray {
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// What `room` asking of `units` of `source` after the count
-    /// `after` is told ([`Tray::told_a_room`]), asked over this node's
+    /// `after` is told ([`Tray::told_a_machine`]), asked over this node's
     /// socket: only by this node's own process, as a link it keeps in
     /// that process asks, never by another client, which could name
     /// a room and read what the table opens. The first such ask of
@@ -734,7 +734,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let told = self
             .sensing
             .tray
-            .told_a_room((room, source), units, after, fences);
+            .told_a_machine((room, source), units, after, fences);
         if told.is_ok() {
             let now = jiff::Timestamp::now().as_millisecond();
             self.sensing.rooms_asked(now);

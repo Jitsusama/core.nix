@@ -3497,7 +3497,7 @@ mod tests {
 
     /// Three machines' whole hours of relays their links' keys
     /// proved, kept in `starts`, and how many that is.
-    fn three_rooms_hours(starts: &Starts) -> usize {
+    fn three_machines_hours(starts: &Starts) -> usize {
         let machines = ["wren", "tern", "heron"];
         let most = machines.len() * CELL_AN_HOUR;
         kept_each(starts, most, |number, at| {
@@ -3514,7 +3514,7 @@ mod tests {
     #[test]
     fn relays_together_leave_a_cells_number_for_the_cells_that_live_here() {
         let (_dir, starts) = book();
-        let most = three_rooms_hours(&starts);
+        let most = three_machines_hours(&starts);
         let why = starts
             .admit(relayed(Some("gull"), true, NOW + 900))
             .expect_err("the relays' hour is spent");
@@ -3537,7 +3537,7 @@ mod tests {
     #[test]
     fn the_number_they_share_holds_no_start_a_cell_is_charged_for() {
         let (_dir, starts) = book();
-        three_rooms_hours(&starts);
+        three_machines_hours(&starts);
         started(&starts, agent("OSPREY", NOW + 900), "h");
         let of_cell = Kept {
             started_by: Some("OAR001".to_owned()),
@@ -3556,7 +3556,7 @@ mod tests {
     #[test]
     fn starts_no_cell_is_charged_for_share_one_number_that_leaves_a_cells() {
         let (_dir, starts) = book();
-        let most = three_rooms_hours(&starts);
+        let most = three_machines_hours(&starts);
         for (from, proven) in [(Some("kite"), false), (None, false), (None, true)] {
             let why = starts
                 .admit(relayed(from, proven, NOW + 900))
@@ -3615,7 +3615,7 @@ mod tests {
     #[test]
     fn of_two_limits_whose_room_comes_together_the_narrower_is_said() {
         let (_dir, starts) = book();
-        three_rooms_hours(&starts);
+        three_machines_hours(&starts);
         let why = starts
             .admit(relayed(Some("wren"), true, NOW + 900))
             .expect_err("wren's hour and the shared one are spent");

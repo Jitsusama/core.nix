@@ -61,8 +61,8 @@ pub(super) struct Place {
 
 impl Drop for Place {
     fn drop(&mut self) {
-        let mut rooms = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(room) = rooms.get_mut(&self.machine) else {
+        let mut machines = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(room) = machines.get_mut(&self.machine) else {
             return;
         };
         if let Some(asks) = room.holds.get_mut(&self.held) {
@@ -72,7 +72,7 @@ impl Drop for Place {
             }
         }
         if room.holds.is_empty() {
-            rooms.remove(&self.machine);
+            machines.remove(&self.machine);
         }
     }
 }
@@ -93,8 +93,8 @@ enum Full {
 /// hand, which is looked at first so a hold is told of its own asks
 /// before it is told of a room's, or the room's.
 fn place(machine: &str, held: &str) -> Result<Place, Full> {
-    let mut rooms = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
-    let asked = rooms.get(machine);
+    let mut machines = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+    let asked = machines.get(machine);
     let own = asked.and_then(|room| room.holds.get(held)).copied();
     if own.unwrap_or(0) >= STOOD_OF_A_HOLD {
         return Err(Full::Hold);
@@ -107,10 +107,12 @@ fn place(machine: &str, held: &str) -> Result<Place, Full> {
             .collect();
         return Err(Full::Room(holds.join(", ")));
     }
-    let room = rooms.entry(machine.to_owned()).or_insert_with(|| InHand {
-        turn: Arc::new(Semaphore::new(1)),
-        holds: BTreeMap::new(),
-    });
+    let room = machines
+        .entry(machine.to_owned())
+        .or_insert_with(|| InHand {
+            turn: Arc::new(Semaphore::new(1)),
+            holds: BTreeMap::new(),
+        });
     *room.holds.entry(held.to_owned()).or_default() += 1;
     Ok(Place {
         machine: machine.to_owned(),

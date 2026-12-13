@@ -24,7 +24,7 @@
 //! look at this machine's processes tells a lane's: it runs as another
 //! account, in a process namespace of its own, and its presence is
 //! said here with no owner. So the node tells it by the hold it took
-//! the lane's presence in ([`Shared::seats_fenced`]).
+//! the lane's presence in ([`Shared::sessions_fenced`]).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -233,7 +233,7 @@ impl<S: Store> Shared<S> {
     /// still reads as running, and none of them after: it reads as
     /// of a process that ended until a process in the hold presents
     /// it once more, and no sense of it is gathered till then.
-    pub(in crate::node) fn seats_fenced<'a>(
+    pub(in crate::node) fn sessions_fenced<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a str>,
     ) -> BTreeMap<String, Kind> {
@@ -244,7 +244,7 @@ impl<S: Store> Shared<S> {
         (sessions.into_iter())
             .filter_map(|session| {
                 let wake = presented.get(session).map(String::as_str);
-                match seat_fenced(self, session, wake) {
+                match session_fenced(self, session, wake) {
                     Ok(kind) => Some((session.to_owned(), kind)),
                     Err(why) => {
                         reads::told(why);
@@ -258,9 +258,13 @@ impl<S: Store> Shared<S> {
 
 /// The fence this node says it started the hold in whose `wake` it
 /// took `session`'s presence in, or why none is told
-/// ([`Shared::seats_fenced`]). The hold is the one whose wake, as
+/// ([`Shared::sessions_fenced`]). The hold is the one whose wake, as
 /// this node names it, is `wake` letter for letter.
-fn seat_fenced<S>(shared: &Shared<S>, session: &str, wake: Option<&str>) -> Result<Kind, String> {
+fn session_fenced<S>(
+    shared: &Shared<S>,
+    session: &str,
+    wake: Option<&str>,
+) -> Result<Kind, String> {
     let seat = session.escape_debug();
     let hold = wake.and_then(|wake| {
         let hold = Path::new(wake).file_stem()?.to_str()?;

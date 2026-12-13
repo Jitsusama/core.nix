@@ -3938,7 +3938,7 @@ pub fn declaring(by: By, declared: Option<DeclaredFence>) -> By {
 /// that declares none stays as judged. Anywhere else a declaration only
 /// raises the judgement, as [`declaring`] says.
 #[must_use]
-pub fn relayed_to_a_room(by: By, declared: Option<DeclaredFence>, opens_nothing: bool) -> By {
+pub fn relayed_to_a_machine(by: By, declared: Option<DeclaredFence>, opens_nothing: bool) -> By {
     match (by, declared) {
         (By::Agent(_), Some(declared)) if opens_nothing => By::Agent(declared.kind.into()),
         _ => declaring(by, declared),
@@ -4410,14 +4410,14 @@ mod tests {
             (pi, "pi", node, "agents.slice/pi-a.scope"),
         ]);
         let processes = folder(procs.path());
-        let seat = [claim("s-seat", node, Some(1), None)];
+        let session = [claim("s-seat", node, Some(1), None)];
         assert_eq!(
-            charged(Some(link), &processes, &seat),
+            charged(Some(link), &processes, &session),
             None,
             "a link the node dialled counts toward no seat whose presence the node owns"
         );
         assert_eq!(
-            claimed_above(Some(link), &processes, &seat),
+            claimed_above(Some(link), &processes, &session),
             Vec::<String>::new(),
             "and runs below none"
         );
@@ -4425,8 +4425,8 @@ mod tests {
         // so the node itself asks as that end.
         assert_eq!(
             (
-                charged(Some(node), &processes, &seat),
-                claimed_above(Some(node), &processes, &seat)
+                charged(Some(node), &processes, &session),
+                claimed_above(Some(node), &processes, &session)
             ),
             (None, Vec::new()),
             "nor does the node's own process count toward a seat or run below one"
@@ -4436,8 +4436,8 @@ mod tests {
         // so only its fence's marks tell it from the person.
         assert_eq!(
             (
-                charged(Some(below), &processes, &seat),
-                claimed_above(Some(below), &processes, &seat)
+                charged(Some(below), &processes, &session),
+                claimed_above(Some(below), &processes, &session)
             ),
             (None, Vec::new()),
             "a seat's own process counts toward no cell by the node's claim"
@@ -9698,32 +9698,32 @@ mod tests {
         };
         let strict = By::Agent(Kind::Strict);
         assert_eq!(
-            relayed_to_a_room(strict, declared(FenceKind::Fence), true),
+            relayed_to_a_machine(strict, declared(FenceKind::Fence), true),
             By::Agent(Kind::Fence),
             "a room opening nothing takes the agent fence declared"
         );
         assert_eq!(
-            relayed_to_a_room(strict, declared(FenceKind::Strict), true),
+            relayed_to_a_machine(strict, declared(FenceKind::Strict), true),
             strict,
             "and strict, declared so"
         );
         assert_eq!(
-            relayed_to_a_room(strict, None, true),
+            relayed_to_a_machine(strict, None, true),
             strict,
             "a start declaring none stays as judged"
         );
         assert_eq!(
-            relayed_to_a_room(strict, declared(FenceKind::Fence), false),
+            relayed_to_a_machine(strict, declared(FenceKind::Fence), false),
             strict,
             "a room that opens a door, or a link no key proved, keeps it strict"
         );
         assert_eq!(
-            relayed_to_a_room(By::Agent(Kind::None), declared(FenceKind::Fence), true),
+            relayed_to_a_machine(By::Agent(Kind::None), declared(FenceKind::Fence), true),
             By::Agent(Kind::Fence),
             "never looser than the agent fence"
         );
         assert_eq!(
-            relayed_to_a_room(By::Person, declared(FenceKind::Strict), true),
+            relayed_to_a_machine(By::Person, declared(FenceKind::Strict), true),
             By::Person,
             "and the person's starts are judged as they were"
         );
