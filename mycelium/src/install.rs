@@ -32,6 +32,10 @@ pub use ended::keep_in;
 /// How often a far end looks at what is installed.
 const LOOK_EVERY: Duration = Duration::from_secs(60);
 
+/// The longest an end stays that was started as the build the end
+/// before it ran as, before it ends for the same build again.
+const STAYS_MOST: Duration = Duration::from_secs(3600);
+
 /// How long the search path's `mycelium` is given to say what it runs
 /// as, each time it is asked.
 const SAID_WITHIN: Duration = Duration::from_secs(10);
@@ -210,12 +214,12 @@ async fn said_among(
 /// A search path may name a program that starts another build, as a
 /// made machine's does once its node takes one: read alone, such a path
 /// names another build than any end there runs, and each end would end
-/// a minute in, for good (6 December 2026). So the program is asked, at
-/// each look while the path names another, and the end stands for as
-/// long as it says this end's own build. One that says another names
-/// the build installed; one that says nothing, as a build from before
-/// the word, leaves the path's reading to stand, and the end ends for
-/// what the path names, the log saying it wasn't told and why.
+/// a minute in, for good. So the program is asked, at each look while
+/// the path names another, and the end stands for as long as it says
+/// this end's own build. One that says another names the build
+/// installed; one that says nothing, as a build from before the word,
+/// leaves the path's reading to stand, and the end ends for what the
+/// path names, the log saying it wasn't told and why.
 pub async fn replaced(running: Option<PathBuf>) {
     let Some(running) = running else {
         return std::future::pending().await;
@@ -240,7 +244,9 @@ pub async fn replaced(running: Option<PathBuf>) {
 /// where the path names another build than `running`, and by what
 /// the end `before` this one kept as it ended. Where that one ran as
 /// `running` and ended for the build this one hears installed,
-/// ending changed nothing, and the log says so, with what mends it.
+/// ending changed nothing: the log says so once, with what mends it,
+/// and this end stays ([`stays_after`]) for as long as each look
+/// hears that same build, ending at once for any other.
 async fn replaced_as<N, S, F>(
     running: &Path,
     mut named: N,
@@ -257,6 +263,8 @@ where
     // A look may start a program now, so looks missed while this
     // process was held aren't made up one after another.
     looking.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let began = tokio::time::Instant::now();
+    let mut said_so = false;
     loop {
         looking.tick().await;
         let Some(named) = newer(running, named()) else {
@@ -275,24 +283,45 @@ where
                 named
             }
         };
-        if before.is_some_and(|before| before.again(running, &found).is_some()) {
+        let Some(times) = before.and_then(|before| before.again(running, &found)) else {
+            return found;
+        };
+        let stays_for = stays_after(times);
+        if began.elapsed() >= stays_for {
+            return found;
+        }
+        if !std::mem::replace(&mut said_so, true) {
             said!(
                 "mycelium: this end runs {}, as the end before it did that ended for {}, \
                  so what starts an end of this link names that build itself, whatever the \
-                 search path names. Have the link key's command, or the program that \
-                 starts this end, name {}",
+                 search path names, and ending for it again changes nothing: this end \
+                 stays {} min from its start before it does. Have the link key's command, \
+                 or the program that starts this end, name {}",
                 running.display(),
                 found.display(),
+                stays_for.as_secs() / 60,
                 found.display()
             );
         }
-        return found;
     }
+}
+
+/// How long an end stays from its start before it ends again for the
+/// build the `times` ends before it, in a row, ran as it does and
+/// ended for: two looks after one, twice that after each more, and
+/// [`STAYS_MOST`] at the most. Ending sooner changes nothing, since
+/// what starts the next end names this build again; staying for good
+/// would keep an end from ever running what a mended key names.
+fn stays_after(times: u32) -> Duration {
+    let looks = 2_u32.checked_pow(times).unwrap_or(u32::MAX);
+    LOOK_EVERY.saturating_mul(looks).min(STAYS_MOST)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod stays;
 
     /// How long a test gives a stand-in it wrote a moment ago to say:
     /// longer than an end gives, since a loaded machine starts one

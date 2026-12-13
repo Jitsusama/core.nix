@@ -126,3 +126,75 @@ fn write(file: &Path, ended: &Ended) -> io::Result<()> {
         .open(file)?;
     kept.write_all(&whole)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ending_is_kept_under_its_keys_name_and_read_back_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path().join("state");
+        assert_eq!(
+            file_for(&state, Some("osprey")),
+            Some(state.join("ended-for").join("from.osprey")),
+            "a key's name is the file's"
+        );
+        assert_eq!(
+            file_for(&state, None),
+            Some(state.join("ended-for").join("by-no-key")),
+            "an end no key let in has one of its own"
+        );
+        assert_eq!(
+            file_for(&state, Some("../osprey")),
+            None,
+            "a name that is no file's keeps nothing"
+        );
+
+        let file = state.join("ended-for").join("from.osprey");
+        assert_eq!(read(&file), None, "nothing kept yet");
+        let ended = Ended {
+            ran: PathBuf::from("/store/keyed/bin/mycelium"),
+            installed: PathBuf::from("/store/path/bin/mycelium"),
+            times: 3,
+        };
+        write(&file, &ended).expect("kept");
+        assert_eq!(
+            fs::read_to_string(&file).expect("what was kept"),
+            r#"{"ran":"/store/keyed/bin/mycelium","for":"/store/path/bin/mycelium","times":3}"#,
+            "one object of the build it ran as, the build it ended for and the count"
+        );
+        assert_eq!(read(&file), Some(ended), "read back as it was kept");
+
+        fs::write(&file, "{").expect("half an ending");
+        assert_eq!(read(&file), None, "half an ending is none");
+    }
+
+    #[test]
+    fn ends_in_a_row_for_one_build_are_counted_and_another_build_begins_anew() {
+        let ran = Path::new("/store/keyed/bin/mycelium");
+        let path = Path::new("/store/path/bin/mycelium");
+        let other = Path::new("/store/other/bin/mycelium");
+        let first = Ended::after(None, ran, path);
+        assert_eq!(first.times, 1, "the first such end");
+        assert_eq!(first.again(ran, path), Some(1));
+        assert_eq!(first.again(ran, other), None, "it ended for another build");
+        assert_eq!(first.again(other, path), None, "another build ran");
+        let second = Ended::after(Some(&first), ran, path);
+        assert_eq!(second.times, 2, "the second in a row");
+        let anew = Ended::after(Some(&second), ran, other);
+        assert_eq!(
+            anew.times, 1,
+            "an end for another build is the first of its own"
+        );
+        let most = Ended {
+            times: u32::MAX,
+            ..second
+        };
+        assert_eq!(
+            Ended::after(Some(&most), ran, path).times,
+            u32::MAX,
+            "the count stops at the most it holds"
+        );
+    }
+}
