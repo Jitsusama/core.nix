@@ -12,9 +12,15 @@
 # the line that says the clock went unread, and none for the good read
 # behind them, which the burst that stood still holds; one that begins
 # a burst, one behind it whose read threw, said so, and none for the
-# good read behind that; and last a message held at a locked screen
-# while the read throws, whose line for the clock says no sound was
-# made.
+# good read behind that; one that begins a burst and three behind it on
+# a clock with no time on the wall's half, on the running half and on
+# neither, each line naming the half; one read once and one whose
+# running time threw as it was read; a message, one behind it whose
+# read threw, and none for the good one behind that; with no burst
+# standing, a failed read and the good one behind it, both knocked;
+# and last three messages held at a locked screen, the second while
+# the read throws: its line for the clock claims no sound and stands
+# above the line that says it was held, and the third says none.
 #
 # Usage: knocks-said.sh QS, QS being Quickshell's own program.
 set -euo pipefail
@@ -31,9 +37,13 @@ grep -a -o -E 'notices: (knocked for|held the knock for|couldn.t read) [^[:cntrl
 held="notices: held the knock for a message to Joel, since"
 knocked="notices: knocked for a message to Joel"
 word="notices: knocked for Joel's safe word"
-taken="so this knock is taken as a burst's first"
-unread="notices: couldn't read the knock's clock (no clock), $taken"
-nothing="notices: couldn't read the knock's clock (it answered no time), $taken"
+taken="so this knock is inside no burst and begins none"
+clock="notices: couldn't read the knock's clock"
+unread="$clock (no clock), $taken"
+nothing="$clock (it answered no time), $taken"
+wall="$clock (its wall clock answered no time), $taken"
+ran="$clock (its running clock answered no time), $taken"
+threw="$clock (no running clock), $taken"
 if ! diff said - << LINES; then
 $knocked
 $knocked
@@ -74,6 +84,23 @@ $word
 $word
 $unread
 $word
+$word
+$wall
+$word
+$ran
+$word
+$nothing
+$word
+$word
+$threw
+$word
+$knocked
+$unread
+$knocked
+$unread
+$word
+$word
+$held his screen is locked
 $unread
 $held his screen is locked
 LINES
