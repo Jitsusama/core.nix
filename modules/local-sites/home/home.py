@@ -28,8 +28,8 @@ name in sites.json.
 
 A row of sites.json the home can't read is left out alone, and every other row
 is built: one that is no object, has no path, name or kind, says a kind the home
-has no word for, of its own or of a page, has pages that are no object or a
-page that is a file of the home's own, or holds what no strict reader of
+has no word for, of its own or of a page, has pages that are neither an object
+nor null, or a page that is a file of the home's own, or holds what no strict reader of
 rows.json takes. Each is said on standard error, on a line of its own naming the
 row, by its path or by its place in the file where it has none, and why, as
 faults.py, beside this, words what is wrong in a row as written. A page
@@ -166,7 +166,7 @@ class Site:
             kind=row["kind"],
             status=str(row.get("status") or "growing"),
             strip=bool(row.get("strip")),
-            pages=dict(row.get("pages", {})),
+            pages=dict(row.get("pages") or {}),
             row=row,
         )
         return (own_page(site, root) if root else None) or site

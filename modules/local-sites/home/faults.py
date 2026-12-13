@@ -121,7 +121,8 @@ def unlisted(row: dict[str, Any]) -> str | None:
         return "has no kind"
     if fault := wordless(row["kind"]):
         return f"has {fault}"
-    return unpaged(row["pages"]) if "pages" in row else None
+    # JSON's null is how many writers say none, so it is no pages, as an absent key is.
+    return None if row.get("pages") is None else unpaged(row["pages"])
 
 
 def unwritable(row: dict[str, Any]) -> str | None:
