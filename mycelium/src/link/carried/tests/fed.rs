@@ -145,6 +145,34 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
     );
 }
 
+// A run that says it is fed and comes with no input has nothing to
+// feed it. Handed on, the link's process would make it somewhere
+// for input to come, say it takes a piece and wait on one that
+// never comes, so it is answered here and the link is handed none.
+#[tokio::test]
+async fn a_run_that_says_it_is_fed_and_comes_with_no_input_is_answered_here_and_handed_none() {
+    let asks = Asks::default();
+    let mut link = Link::carrying(&asks, feeding()).await;
+    let refused = tokio::time::timeout(PATIENCE, asks.run_fed("tern", a_fed_run(), None))
+        .await
+        .expect("the run is answered in time")
+        .map(drop);
+    assert_eq!(
+        refused,
+        Err(format!(
+            "a run that says it is fed was asked of tern with no input to feed it, so nothing \
+             was asked of tern and nothing started: {}",
+            crate::acts::TELLS
+        )),
+        "its asker is told that it came with no input, and that nothing went"
+    );
+    let (handed, _said) = running(&asks, &mut link).await;
+    assert_eq!(
+        handed, 0,
+        "the fed run took no number, so the link was handed nothing of it"
+    );
+}
+
 // One piece at most is on its way to the link's process: the node
 // says the first only once the link says it takes one, and each
 // after it only against that word again.
