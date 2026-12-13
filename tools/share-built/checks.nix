@@ -1,0 +1,15 @@
+# The checks of share-built, which checks.nix gathers with every other
+# folder's.
+{ lib, pkgs, ... }:
+{
+  # share-built hands a push command the outputs this store built itself
+  # of a kept main's derivations that another builds on, each once, and
+  # ends 0 with one line whatever the push or the store does
+  # (share-built-test.sh, over stand-ins for nix-store, nix and the push).
+  share-built-hands-on-what-this-store-built =
+    pkgs.runCommandLocal "share-built-hands-on-what-this-store-built" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./share-built-test.sh} ${./share-built.sh}
+        touch $out
+      '';
+}
