@@ -429,12 +429,12 @@ pub fn whom(
     Ok(rooms)
 }
 
-/// `room`'s name and how its last take ended, where that take was of
+/// `machine`'s name and how its last take ended, where that take was of
 /// the build at `path` and its trial failed ([`failed`]).
-fn failed_at<'a>(room: &'a Machine, path: &Path) -> Option<(&'a str, &'static str)> {
-    let taken = room.taken.as_ref()?;
+fn failed_at<'a>(machine: &'a Machine, path: &Path) -> Option<(&'a str, &'static str)> {
+    let taken = machine.taken.as_ref()?;
     let named = taken.get("path").and_then(serde_json::Value::as_str)?;
-    (Path::new(named) == path).then_some((room.name.as_str(), failed(taken)?))
+    (Path::new(named) == path).then_some((machine.name.as_str(), failed(taken)?))
 }
 
 /// How `ended`, a take's ending as its machine says it, says a trial
@@ -502,13 +502,13 @@ impl Turns {
         Some(room)
     }
 
-    /// Hears that the ask of `room` came back, as one that never left
+    /// Hears that the ask of `machine` came back, as one that never left
     /// this node where `never_left`.
-    fn came(&mut self, room: String, never_left: bool) {
+    fn came(&mut self, machine: String, never_left: bool) {
         self.out = false;
         if never_left {
-            self.settled.remove(&room);
-            self.dropped.insert(room);
+            self.settled.remove(&machine);
+            self.dropped.insert(machine);
         }
     }
 
@@ -523,7 +523,8 @@ impl Turns {
     fn over(&self) -> String {
         let asked = self.settled.len();
         let unleft = self.asks.len() - asked;
-        let waits = |room: &&String| !self.asks.contains_key(*room) && self.last.contains(*room);
+        let waits =
+            |machine: &&String| !self.asks.contains_key(*machine) && self.last.contains(*machine);
         let waited = self.found.iter().filter(waits).count();
         let gone = self.found.len() - self.asks.len() - waited;
         let over = window_over(asked, unleft, waited, gone);
@@ -740,32 +741,36 @@ fn window_over(asked: usize, unleft: usize, waited: usize, gone: usize) -> Strin
     format!("the {minutes} minutes after its proof are over, and {asked}{gone}")
 }
 
-/// The line a node says as it asks `room` to take `take`, which it
+/// The line a node says as it asks `machine` to take `take`, which it
 /// proved.
 #[must_use]
-pub fn passing(room: &str, take: &Take) -> String {
-    format!("take passed on to {}: {}", told::plain(room), build(take))
+pub fn passing(machine: &str, take: &Take) -> String {
+    format!(
+        "take passed on to {}: {}",
+        told::plain(machine),
+        build(take)
+    )
 }
 
-/// The line a node says as `room` answers `take`, passed on to it,
+/// The line a node says as `machine` answers `take`, passed on to it,
 /// with `reply`, as any take's ending is said ([`told::outcome`]).
 #[must_use]
-pub fn ended(room: &str, take: &Take, reply: &Reply) -> String {
+pub fn ended(machine: &str, take: &Take, reply: &Reply) -> String {
     format!(
         "take passed on to {} ended: {} at {}: {}",
-        told::plain(room),
+        told::plain(machine),
         take.kind,
         take.path.display(),
         told::outcome(reply)
     )
 }
 
-/// The line a node says where its ask of `room` to take `take`, passed
+/// The line a node says where its ask of `machine` to take `take`, passed
 /// on to it, never left this node, and `why`.
-pub(super) fn never_left_for(room: &str, take: &Take, why: &str) -> String {
+pub(super) fn never_left_for(machine: &str, take: &Take, why: &str) -> String {
     format!(
         "take passed on to {} never left: {} at {}: {}",
-        told::plain(room),
+        told::plain(machine),
         take.kind,
         take.path.display(),
         told::plain(why)

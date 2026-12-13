@@ -1786,18 +1786,18 @@ mod tests {
         room
     }
 
-    /// `room` as one this node reached as no worker, a room by what it
+    /// `machine` as one this node reached as no worker, a room by what it
     /// declares of itself alone, as a room's own node holds the rooms
     /// beside it and itself.
-    fn declared(mut room: Machine) -> Machine {
-        room.worker = false;
-        room.declared = Some(
+    fn declared(mut machine: Machine) -> Machine {
+        machine.worker = false;
+        machine.declared = Some(
             serde_json::from_value(json!({
                 "reach": ["internet"], "outlives": [], "costs_money": true, "taints": [],
             }))
             .expect("what a machine declares"),
         );
-        room
+        machine
     }
 
     /// Kestrel, then four rooms: tern linking two, wren one, gull none,

@@ -94,11 +94,11 @@ async fn passes(
     mut whom: impl FnMut() -> Result<Vec<String>, String>,
     asked: mpsc::UnboundedSender<String>,
 ) {
-    let ask = move |room: String| {
+    let ask = move |machine: String| {
         let asked = asked.clone();
         async move {
-            let (uncrossed, unlinked) = (room == "osprey", room == "finch");
-            let _ = asked.send(room);
+            let (uncrossed, unlinked) = (machine == "osprey", machine == "finch");
+            let _ = asked.send(machine);
             if unlinked {
                 return Err(Unasked(UNLINKED.to_owned()));
             }
@@ -112,21 +112,21 @@ async fn passes(
     passed::on(&take, moved, whom, ask).await;
 }
 
-/// The line a node says as `room` answers `take`, passed on to it, with
+/// The line a node says as `machine` answers `take`, passed on to it, with
 /// `reply`.
-fn said_as_ended(room: &str, take: &Take, reply: &Reply) -> String {
-    passed::ended(room, take, reply)
+fn said_as_ended(machine: &str, take: &Take, reply: &Reply) -> String {
+    passed::ended(machine, take, reply)
 }
 
-/// The line a node says as it asks `room` to take `take`.
-fn said_as_asked(room: &str, take: &Take) -> String {
-    passed::passing(room, take)
+/// The line a node says as it asks `machine` to take `take`.
+fn said_as_asked(machine: &str, take: &Take) -> String {
+    passed::passing(machine, take)
 }
 
-/// The line a node says where its ask of `room` to take `take` never
+/// The line a node says where its ask of `machine` to take `take` never
 /// left this node, and `why`.
-fn said_as_never_left(room: &str, take: &Take, why: &str) -> String {
-    passed::never_left_for(room, take, why)
+fn said_as_never_left(machine: &str, take: &Take, why: &str) -> String {
+    passed::never_left_for(machine, take, why)
 }
 
 /// A machine named `name` that declares itself a worker, as a room does.
