@@ -27,6 +27,7 @@ mod kept;
 mod left_unsaid;
 mod named_here;
 mod outlived;
+mod path_named;
 mod raced;
 mod refused;
 mod restarts;

@@ -21,7 +21,7 @@ use crate::store::memory::Memory;
 
 /// A presence of `session` that says it ended, as a harness says
 /// one before it hangs up.
-fn ended(session: &str, address: &str) -> Value {
+pub(super) fn ended(session: &str, address: &str) -> Value {
     let mut said = presence(session, address);
     said["ended"] = json!("2026-11-24T07:05:00Z");
     said
@@ -29,7 +29,7 @@ fn ended(session: &str, address: &str) -> Value {
 
 /// Whether `store` keeps a presence of `session` that says it
 /// ended.
-fn says_ended(store: &impl Store, session: &str) -> bool {
+pub(super) fn says_ended(store: &impl Store, session: &str) -> bool {
     let ended = |body: &Value| body.get("ended").is_some_and(|ended| !ended.is_null());
     (store.presences().iter()).any(|kept| kept.session == session && ended(&kept.body))
 }
@@ -37,7 +37,7 @@ fn says_ended(store: &impl Store, session: &str) -> bool {
 /// Whether a link here would say `session` as living, by what it
 /// reads of the presence `store` keeps: this machine's own, living,
 /// standing as a link reads it, and saying no end.
-fn lives_to_a_link(store: &impl Store, session: &str) -> bool {
+pub(super) fn lives_to_a_link(store: &impl Store, session: &str) -> bool {
     store.presences().iter().any(|kept| {
         kept.session == session
             && kept.elsewhere.is_none()
@@ -58,7 +58,7 @@ type Becomes<'a> = &'a dyn Fn(&Path);
 
 /// How many lines this thread's log holds that say the end of
 /// `session` was held, and that it was written since `why`.
-fn said_of(session: &str, why: &str) -> (usize, usize) {
+pub(super) fn said_of(session: &str, why: &str) -> (usize, usize) {
     let held = format!(
         "a worker's presence of {session} said it ended, and that end is held and not \
          written: the hold it ran in lives, and starts that session again"
@@ -631,7 +631,7 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
 /// which names no session, and be named `command` as what it
 /// starts with next, in the file `named` (`again`, its program's
 /// own word, or `next`, anyone's from outside).
-fn named_for(hold: &Path, named: &str, command: &Value) {
+pub(super) fn named_for(hold: &Path, named: &str, command: &Value) {
     let sprouts = crate::sprout::command("hello", None);
     records(hold, "command", json!(sprouts));
     fs::write(hold.with_extension(named), command.to_string()).expect("its start is named");
@@ -639,7 +639,7 @@ fn named_for(hold: &Path, named: &str, command: &Value) {
 
 /// The node of a machine laid under `dir`, as each case here lays
 /// one.
-fn machine(dir: &Path) -> Shared<Memory> {
+pub(super) fn machine(dir: &Path) -> Shared<Memory> {
     reads::room(dir, None)
 }
 
