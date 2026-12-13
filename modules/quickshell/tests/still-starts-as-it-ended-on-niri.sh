@@ -226,9 +226,9 @@ fi
 ended
 
 # A machine asleep says nothing, so a line last said eleven minutes ago
-# is a sleep to the first thing the shell hears after it, here a lock
-# asked for: his keys are still from that last saying, and the line says
-# so before the journal does.
+# is a sleep to the first thing the shell hears after it, here the
+# minute's own saying of the line: his keys are still from that last
+# saying, and the line says so before the journal does.
 rm -f "$line"
 export STILL_CHECK_SLEPT=yes
 started asleep
@@ -242,7 +242,7 @@ if [[ ! $last =~ ^[1-9][0-9]*$ ]]; then
   cat "$said" >&2
   exit 1
 fi
-slept="^\{\"word\":\"still\",\"since\":$last,\"said\":[0-9]+,\"locked\":true\}$"
+slept="^\{\"word\":\"still\",\"since\":$last,$ends"
 looked "$unsaid" "$slept" "a shell whose line went unsaid eleven minutes"
 reads "$slept" "a shell whose line went unsaid eleven minutes"
 hour "not gone" "a shell whose line went unsaid eleven minutes"

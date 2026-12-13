@@ -118,7 +118,7 @@ QtObject {
             [Stillness.slept(kept(back), asleep, asleep + 10 * minute),
                 Stillness.slept(kept(back, { asked: shut, pressed: true }), asleep,
                     asleep + 500 * minute),
-                Stillness.slept(kept(unseen), noon, noon + 10 * minute)],
+                Stillness.slept(kept(unseen), noon, noon + 45 * minute)],
             [{ all: kept({ word: "still", since: asleep, stillFrom: 0 }),
                 said: `${unsaid} it was last said` },
                 { all: kept({ word: "still", since: shut, stillFrom: 0 },

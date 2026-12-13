@@ -13,8 +13,9 @@
 //
 // Started with STILL_CHECK_SLEPT=yes it then stands in for a machine that
 // slept, which no check can make one do: it puts when Still last said its
-// line eleven minutes back, says the time it put, and asks for the lock,
-// the first thing Still hears after it.
+// line eleven minutes back, says the time it put, and has Still say its
+// line as the minute's tick does, the first thing a shell may hear after
+// a sleep and the one that would close the gap a sleep is read from.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -42,7 +43,7 @@ ShellRoot {
     function slept(): void {
         Still.said -= 660000;
         console.info(`still check: asleep, the line last said at ${Still.said}`);
-        Still.locked = true;
+        Still.say();
     }
 
     function say(): void {
