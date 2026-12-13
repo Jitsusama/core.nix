@@ -34,8 +34,8 @@ const ROAD: &str = "mycelium/";
 /// each other alone: the head moves a file, no file is both's, and
 /// they don't both move files under [`ROAD`].
 fn alone(head: &HashSet<String>, main: &HashSet<String>) -> bool {
-    let _ = (head, main, ROAD);
-    false
+    let road = |files: &HashSet<String>| files.iter().any(|file| file.starts_with(ROAD));
+    !head.is_empty() && head.is_disjoint(main) && !(road(head) && road(main))
 }
 
 /// What is said of a yes that stands as weighed at `at` though main is
@@ -61,8 +61,15 @@ fn line(files: usize, at: &str, is: &str) -> String {
 /// repository at `repo`; nothing where main's move has the head
 /// weighed again.
 pub fn said(repo: &Path, commit: &str, at: &str, is: &str) -> Result<Option<String>, String> {
-    let _ = (repo, commit, at, is, line);
-    Ok(None)
+    let moved = |from: &str, to: &str| {
+        let asked = ["diff", "--name-only", "--no-renames", "-z", from, to];
+        crate::gits::names(repo, &asked)
+    };
+    let base = crate::git_at(repo, &["merge-base", at, commit])?;
+    let (head, main) = (moved(&base, commit)?, moved(at, is)?);
+    // Asked last: git writes the merge's tree to answer.
+    let stands = alone(&head, &main) && crate::earlier::merged_tree(repo, is, commit).is_some();
+    Ok(stands.then(|| line(head.len(), at, is)))
 }
 
 #[cfg(test)]

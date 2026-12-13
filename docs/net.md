@@ -77,10 +77,15 @@ at each commit.
 Asked of a head origin's main already holds, it says so and
 ends 1, nothing being left to merge, before it asks whether it is main's own.
 
-A yes is said, printed and kept only where origin's main, read again, still
-stands where the head was weighed against it: where it moved, the head is
-weighed again at the main that is, three times at most, and then told to ask
-again (`tools/merge-net/src/ready/stands.rs`).
+A yes is said, printed and kept where origin's main, read again, still
+stands where the head was weighed against it, or moved and left the head
+alone: it moved no file the head moves, the two don't both move files under
+`mycelium/`, and git merges them with no conflict. Such a yes is said as
+weighed, with both mains, and what the two make together is the net's to
+judge after the merge (`tools/merge-net/src/ready/weighed/apart.rs`). Where
+main moved otherwise, the head is weighed again at the main that is, three
+times at most, and then told to ask again
+(`tools/merge-net/src/ready/stands.rs`).
 
 A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write

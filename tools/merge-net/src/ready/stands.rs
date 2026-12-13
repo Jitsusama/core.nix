@@ -11,8 +11,12 @@
 //! long as it weighed.
 //!
 //! So main is read again before the yes is said, printed or kept, and
-//! where it moved the head is weighed again at the main that is, up to
-//! [`ROUNDS`] times; a main that moves under each is told to ask again.
+//! where it moved in a way that may meet the head, the head is weighed
+//! again at the main that is, up to [`ROUNDS`] times; a main that so
+//! moves under each is told to ask again. A main that moved and left
+//! the head alone leaves its yes standing as weighed, which is said
+//! (`weighed/apart.rs`): weighed again for every move, a head was
+//! answered no faster than main stood still.
 //! A no is given as it is, since nothing merges on it, and so is what
 //! a merge-net handed the ask answered, which read main for itself.
 //! A weighing again costs a writer little that it didn't pay before:
@@ -242,9 +246,10 @@ fn asked_with(
 }
 
 /// What `say` answers, which says a yes, prints it and keeps it, where
-/// origin's main still stands as the ask in hand weighed against it;
-/// where it moved, nothing is said and the ask weighs again. A yes said
-/// outside an ask, as a case says one, reads nothing.
+/// origin's main still stands as the ask in hand weighed the head at
+/// `commit` against it, or moved and left that head alone; where it
+/// moved otherwise, nothing is said and the ask weighs again. A yes
+/// said outside an ask, as a case says one, reads nothing.
 pub fn yes(commit: &str, say: &dyn Fn() -> ExitCode) -> ExitCode {
     let tell = |line: &str| eprintln!("merge-net: {line}");
     let apart = |at: &str, is: &str| {
@@ -289,17 +294,19 @@ fn yes_with(
     say: &dyn Fn() -> ExitCode,
     tell: &dyn Fn(&str),
 ) -> Result<ExitCode, String> {
-    let _ = (apart, tell);
     let weighed = WEIGHED.with_borrow(|weighed| weighed.as_ref().map(|(at, _)| at.clone()));
     let Some(at) = weighed else {
         return Ok(say());
     };
     let is = now()?;
-    if is == at {
-        return Ok(say());
+    if is != at {
+        let Some(stands) = apart(&at, &is) else {
+            WEIGHED.set(Some((at, Some(is))));
+            return Ok(ExitCode::FAILURE);
+        };
+        tell(&stands);
     }
-    WEIGHED.set(Some((at, Some(is))));
-    Ok(ExitCode::FAILURE)
+    Ok(say())
 }
 
 /// Says the change at `head` is ready, as `ready` words it, with what is
