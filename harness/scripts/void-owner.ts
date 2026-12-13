@@ -10,6 +10,10 @@
  * request is attached, the last two days of mesh messages and the
  * files it touches, asked of Delta through `dt` or of GitHub through
  * `gh` with the sign-ins already on the machine (about a second).
+ * Delta is the host this machine's config names as its change host
+ * (`lib/internal/workplace/change-host.ts`): a machine told none asks
+ * GitHub alone, and a line naming any other host is placed without its
+ * files.
  *
  *   printf '%s' "$LINE" | node scripts/void-owner.ts
  */
@@ -17,6 +21,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { loadPackageConfigSync } from "../lib/internal/config/loader.ts";
 import { questsDir, stateDir } from "../lib/internal/paths.ts";
 import { discoverQuests } from "../lib/internal/quest/discovery/discovery.ts";
 import { isRecord } from "../lib/internal/record.ts";
@@ -26,6 +31,7 @@ import {
 	type PullRequest,
 	placeLine,
 } from "../lib/internal/void-owner.ts";
+import { settledChangeHost } from "../lib/internal/workplace/change-host.ts";
 
 /** The void's own addresses and the orchestrator's, which only pass lines on. */
 export const RELAYS: ReadonlySet<string> = new Set([
@@ -35,8 +41,6 @@ export const RELAYS: ReadonlySet<string> = new Set([
 ]);
 
 const CLOSED = new Set(["concluded", "retired"]);
-const DELTA_HOSTS = new Set(["delta.shopify.io", "src.shopify.io"]);
-const DELTA_ORIGIN = "https://delta.shopify.io";
 const GITHUB_HOST = "github.com";
 const FILES_PAGE = "files?per_page=100";
 /** Joel waits on the void's answer, so a slow listing is given up on. */
@@ -113,15 +117,23 @@ function senderIfHolds(
 /** Runs a command and gives back what it printed, throwing when it fails. */
 export type Run = (command: string, args: readonly string[]) => string;
 
+/** The change host this machine's config names now, or nothing. */
+function toldChangeHost(): string | undefined {
+	return settledChangeHost(loadPackageConfigSync()).value;
+}
+
 /**
  * The paths a pull request touches, from the first page of its files,
  * or nothing when its host can't be asked or the asking fails.
+ * `changeHost` is the host `dt` is asked of, unless the one this
+ * machine's config names.
  */
 export function filesOf(
 	pull: PullRequest,
 	run: Run = asked,
+	changeHost: string | undefined = toldChangeHost(),
 ): string[] | undefined {
-	const request = requestFor(pull);
+	const request = requestFor(pull, changeHost);
 	if (!request) return undefined;
 	let listing: unknown;
 	try {
@@ -139,15 +151,16 @@ export function filesOf(
 
 function requestFor(
 	pull: PullRequest,
+	changeHost: string | undefined,
 ): { command: string; args: string[] } | undefined {
 	const route = `repos/${pull.repo}/pulls/${pull.number}/${FILES_PAGE}`;
-	if (pull.host && DELTA_HOSTS.has(pull.host))
+	if (changeHost !== undefined && pull.host === changeHost)
 		return {
 			command: "dt",
 			args: [
 				"api",
 				"--host",
-				DELTA_ORIGIN,
+				`https://${changeHost}`,
 				"-R",
 				pull.repo,
 				`/api/v3/${route}`,

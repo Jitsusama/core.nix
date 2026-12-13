@@ -83,14 +83,19 @@ describe("the files a pull request touches", () => {
 		{ filename: "areas/incubating/cistern/b.rs" },
 	]);
 
-	it("asks Delta for a Delta pull request's files", () => {
+	it("asks the change host the machine is told for a pull request's files there", () => {
 		const asked: string[][] = [];
 		const files = filesOf(
-			{ host: "delta.shopify.io", repo: "quay/world", number: "2431000" },
+			{
+				host: "changes.tideline.example",
+				repo: "quay/world",
+				number: "2431000",
+			},
 			(command, args) => {
 				asked.push([command, ...args]);
 				return listing;
 			},
+			"changes.tideline.example",
 		);
 
 		expect(files).toEqual([
@@ -102,7 +107,7 @@ describe("the files a pull request touches", () => {
 				"dt",
 				"api",
 				"--host",
-				"https://delta.shopify.io",
+				"https://changes.tideline.example",
 				"-R",
 				"quay/world",
 				"/api/v3/repos/quay/world/pulls/2431000/files?per_page=100",
@@ -123,6 +128,25 @@ describe("the files a pull request touches", () => {
 		expect(asked).toEqual([
 			["gh", "api", "repos/a/b/pulls/7/files?per_page=100"],
 		]);
+	});
+
+	// The package holds no host's name, so a machine told none asks
+	// nobody of a pull request anywhere but GitHub.
+	it("knows nothing of a change host's pull request on a machine told another, or none", () => {
+		const pull = {
+			host: "changes.tideline.example",
+			repo: "quay/world",
+			number: "2431000",
+		};
+		const asked: string[] = [];
+		const run = (command: string) => {
+			asked.push(command);
+			return listing;
+		};
+
+		expect(filesOf(pull, run, "changes.shoal.example")).toBeUndefined();
+		expect(filesOf(pull, run, undefined)).toBeUndefined();
+		expect(asked).toEqual([]);
 	});
 
 	it("knows nothing of a host it can't ask, or when asking fails", () => {
