@@ -306,12 +306,14 @@ relaid tests/to.rs '   so' '#[ignore]'
 commit 'test(tests): the comment names an ignore'
 expect 0 from-note-open to-note-open "Tests that stood, changed: 0." \
   "an attribute inside a comment a line of code left open is none of the test's"
-# An attribute whose hash, bracket and first word a comment or a line's
-# end parts is one to Rust and would be none here, so a head that holds
-# one is not judged: over a case that moves, and over a pin in a file
-# that stood. A comment past an attribute's first word parts nothing.
+# An attribute whose hash, bracket and first word a blank, a comment or
+# a line's end parts is one to Rust and would be none here, so a head
+# that holds one is not judged: over a case that moves, and over a pin
+# in a file that stood. A comment past an attribute's first word parts
+# nothing.
 parted=0
-for apart in '#/* */[ignore]' $'#[ // why\n  ignore]' $'#\n[ignore]' $'#![\n  ignore]'; do
+for apart in '#/* */[ignore]' $'#[ // why\n  ignore]' $'#\n[ignore]' $'#![\n  ignore]' \
+  '# [ignore]'; do
   moves "apart$((parted += 1))" "${one}" "${one}" '' "${apart}"$'\n#[test]'
   expect 2 "from-apart${parted}" "to-apart${parted}" \
     "tests/to.rs holds an attribute whose hash, bracket and first word stand apart" \
