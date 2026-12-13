@@ -18,6 +18,7 @@ mod old;
 mod opens;
 mod reads;
 mod said;
+mod takes;
 mod words;
 
 /// The crate's folder of sources.
