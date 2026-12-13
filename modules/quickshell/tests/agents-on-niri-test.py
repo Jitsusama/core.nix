@@ -751,6 +751,12 @@ def test_a_step_out_of_an_ask_is_timed_as_the_step_it_is(shell: Shell) -> None:
     assert steps == [("\u2190 From a Link", True)], f"- out of new work's words: {work}"
 
 
+def jumped_back(shell: Shell) -> None:
+    """Press Ctrl+O, and wait for a key framed under its name as the keys' table writes it."""
+    with shell.told("key framed Ctrl+o"):
+        shell.send_key("ctrl-o")
+
+
 def test_a_jump_out_of_an_ask_is_timed_as_the_key_it_is(shell: Shell) -> None:
     """Ctrl+O out of an ask is timed to its frame once, said by its own key and as no step.
 
@@ -765,8 +771,7 @@ def test_a_jump_out_of_an_ask_is_timed_as_the_key_it_is(shell: Shell) -> None:
     """
 
     def jump_back() -> None:
-        with shell.told("key framed Ctrl+o"):
-            shell.send_key("ctrl-o")
+        jumped_back(shell)
 
     talk = out_of_a_links_ask(shell, ["talkTo", "LISTEN"], ("", ""), jump_back)
     keys = [(one.get("step"), (one.get("listed") or 0) > 0) for one in talk]
@@ -795,6 +800,49 @@ def test_a_jump_out_of_an_ask_is_timed_as_the_key_it_is(shell: Shell) -> None:
     launcher_on_niri.keys_presented_settled(shell)
     moved = [said for said in shell.said_since(since)[0] if said.startswith("arrow ")]
     assert not moved, f"a jump said an arrow's move: {moved}"
+    shell.close_launcher()
+
+
+def test_a_way_back_is_one_key_or_none(shell: Shell) -> None:
+    """A way back is one key whatever its words do as they're put back, and none where it stays.
+
+    Words put back that step in again, a word and a space, empty the field a second time, and
+    that change was a second key for the one press (a council, 2026-12-13): the press is one
+    key, said as the step its words took. Ctrl+T back from where Ctrl+] went is one key under
+    its own name. Pressed for the place he already stands in, its words as they are, as after
+    Ctrl+O came back first, it may draw nothing, so its frame would be whatever came next, and
+    nothing times it.
+    """
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.send_chars("network ")
+    shell.launcher_until(lambda shown: shown["path"][-1:] == ["Network"])
+    before = len(launcher_on_niri.keys_presented_settled(shell))
+    shell.normal()
+    shell.send_key("ctrl-o")
+    shell.launcher_until(
+        lambda _: len(json.loads(shell.as_account(shell.ipc("keysPresented")))) > before
+    )
+    again = launcher_on_niri.keys_presented_settled(shell)[before:]
+    steps = [one.get("step") for one in again]
+    assert steps == ["\u2192 Network"], f"Ctrl+O back to words that step in again: {again}"
+    shell.close_launcher()
+    into_orchestration(shell)
+    before = len(launcher_on_niri.keys_presented_settled(shell))
+    shell.normal()
+    with shell.told("key framed Ctrl+t"):
+        shell.send_key("ctrl-t")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents"])
+    tagged = launcher_on_niri.keys_presented_settled(shell)[before:]
+    keys = [(one.get("step"), (one.get("listed") or 0) > 0) for one in tagged]
+    assert keys == [("", True)], f"Ctrl+T back from the orchestration: {tagged}"
+    shell.step_in("ctrl-bracketright")
+    jumped_back(shell)
+    shell.launcher_until(lambda shown: shown["held"] == ["agents"])
+    before = len(launcher_on_niri.keys_presented_settled(shell))
+    shell.send_key("ctrl-t")
+    stood = launcher_on_niri.keys_presented_settled(shell)[before:]
+    assert stood == [], f"Ctrl+T to the place he stood in was timed: {stood}"
     shell.close_launcher()
 
 

@@ -37,8 +37,9 @@ WRITTEN_WITHIN = 2.0
 TOOK = re.compile(r"launcher: (.+?) took \d+ ms to its frame")
 # An arrow as its line says it whole, quoted as Presented.typedShown quotes.
 ARROWS = {'"\u2193"', '"\u2191"'}
-# A jump back and forward as their lines say them whole, by their keys as the table writes them.
-JUMPS = {'"Ctrl+o"', '"Ctrl+i"'}
+# A jump back, a jump forward and the last place's key as their lines say them whole, by their
+# keys as the table writes them, a sequence's a space apart.
+WAYS = {'"Ctrl+o"', '"Ctrl+i"', '"Space Tab"'}
 # Programs' and Network's own keys, which a step into either says, so each place is timed apart.
 PROGRAMS = "collection:applications"
 NETWORK = "category:network"
@@ -176,17 +177,21 @@ def test_a_step_in_and_out_says_its_arrow_and_the_places_key(shell: Shell) -> No
     assert not any("rograms" in key for key in said), f"a key said the row's name: {said}"
 
 
-def test_a_jump_back_and_forward_are_each_said_by_their_key(shell: Shell) -> None:
-    """Ctrl+O and Ctrl+I are each said as themselves, never as the letters the field changes by.
+def test_a_way_back_is_said_by_its_key_whichever_way_it_is_timed(shell: Shell) -> None:
+    """Ctrl+O, Ctrl+I and Space Tab are each said as themselves, never as letters typed.
 
-    A jump puts back the words typed where it lands, and the field's change was the only key
-    timed for it: Ctrl+O back to a home with eight letters typed was said as eight letters,
-    and Ctrl+I into Programs again, whose field is empty, as none (Launcher.qml's wayKey).
-    Eight letters is what the word's last letter says too, so the line that tells the old
-    saying apart is the one of no letters, which nothing else here types.
+    A way back puts back the words typed where it lands, and the field's change was the only
+    key timed for it: Ctrl+O back to a home with eight letters typed was said as eight
+    letters, and one that left the words as they were by no line (Launcher.qml's wayKey).
+    Each of the launcher's two timings is pressed. Ctrl+O changes the field's words, so it is
+    timed as that change. With home's words erased, Ctrl+I into Programs and Space Tab back
+    leave them as they are, so each is timed where it lands. A way's name said more often than
+    it was pressed would be another key said under it, as a letter typed after one.
     """
+    pressed = itertools.count(1)
 
     def back_and_forward() -> None:
+        next(pressed)
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
         shell.type_in("programs", selecting="Programs")
@@ -194,13 +199,23 @@ def test_a_jump_back_and_forward_are_each_said_by_their_key(shell: Shell) -> Non
         shell.normal()
         shell.send_key("ctrl-o")
         shell.launcher_until(lambda shown: not shown["held"] and shown["typed"] == "programs")
+        shell.on_find()
+        for _ in "programs":
+            shell.send_key("backspace")
+        shell.launcher_until(lambda shown: shown["typed"] == "")
+        shell.normal()
         shell.send_key("ctrl-i")
-        shell.launcher_until(lambda shown: bool(shown["held"]) and shown["typed"] == "")
+        shell.launcher_until(lambda shown: bool(shown["held"]))
+        shell.send_key("spc")
+        shell.send_key("tab")
+        shell.launcher_until(lambda shown: not shown["held"])
         shell.close_launcher()
 
-    said = said_by(shell, back_and_forward, lambda keys: set(keys) >= JUMPS)
-    assert set(said) >= JUMPS, f"a jump went unsaid as itself: {said}"
-    assert "0 letters" not in said, f"a jump forward was counted as typed: {said}"
+    said = said_by(shell, back_and_forward, lambda keys: set(keys) >= WAYS)
+    assert set(said) >= WAYS, f"a way back went unsaid as itself: {said}"
+    tries = next(pressed) - 1
+    often = {way: said.count(way) for way in sorted(WAYS)}
+    assert max(often.values()) <= tries, f"a way's name was said for another key: {often}"
 
 
 def test_a_word_and_a_space_says_the_step_it_took(shell: Shell) -> None:

@@ -5381,30 +5381,46 @@ Scope {
     }
     // A way back's key as it's pressed, before the place it leads to is
     // held: Ctrl+O, Ctrl+I, the last place's and Ctrl+T, each by `act`'s
-    // first key in the table. Timed to its frame as one key, said whole by
+    // first key in the table, a sequence's keys a space apart, as the
+    // foot says Space Tab. Timed to its frame as one key, said whole by
     // that key, as an arrow is, since nobody wrote it (keyTimed's "way").
     // None was timed: one that left the field's words as they were was
     // said by no line, and one that changed them was said as that many
     // letters typed, as Ctrl+O back to a home with eight letters typed was.
+    // `from` is the place it's pressed in.
     function wayKey(act) {
         searchParts = null;
-        return { text: QueryKeys.keyOf(act, "normal"), began: Date.now(),
-            heard: KeyTimes.now(), pressed: KeyTimes.pressed(), collected: Heap.collected(),
-            thread: threadNow(), way: true };
+        const row = QueryKeys.table.find(one => one.act === act
+            && QueryKeys.inMode(one, "normal"));
+        const keys = row ? row.keys[0] : "";
+        return { text: Array.isArray(keys) ? keys.join(" ") : keys, from: Held.placeOf(held),
+            began: Date.now(), heard: KeyTimes.now(), pressed: KeyTimes.pressed(),
+            collected: Heap.collected(), thread: threadNow(), way: true };
     }
     // Lists the place a way back leads `to`, now held, and times `key`
     // for it: where its words change the field, as the key the field's
-    // change makes, as a step out is (stepOut); otherwise here, once
-    // listed. Untimed while an opening is, as a step is, and into an ask,
-    // whose words are timed by nothing.
+    // first change makes, as a step out is (stepOut); otherwise here,
+    // once listed. Every other change the listing makes to the field is
+    // no key (steppingIn): words put back that step in again, a word and
+    // a space, empty the field once more, and were a second key for the
+    // one press (a council, 2026-12-13); that press is said as the step
+    // its words took (searchedNow). Timed by nothing while an opening is,
+    // as a step is; into an ask, whose line times nothing; and back to
+    // the place it was pressed in with its words as they are, as Ctrl+T
+    // is after Ctrl+O came back first, which may draw nothing, so its
+    // frame would be whatever came next (arrowed).
     function wayLanded(to, key) {
-        const timed = stepTimed() && !asking;
         const wordsBack = to.here.typed !== prompt.text;
+        const timed = stepTimed() && !asking
+            && (wordsBack || Held.placeOf(held) !== key.from);
+        const stepping = steppingIn;
         stepOut = timed && wordsBack ? key : null;
+        steppingIn = stepOut === null;
         try {
             restart(to.here.typed);
         } finally {
             stepOut = null;
+            steppingIn = stepping;
         }
         reselect(to.here);
         if (timed && !wordsBack)
@@ -9703,6 +9719,11 @@ Scope {
             stepKey: out.stepKey ?? "", thread: out.thread, way: out.way === true }
             : { text, began, heard, pressed, collected: Heap.collected(), step: "",
                 thread: threadNow(), untimed: untimed === true }]);
+        // A way back's key is the field's first change alone (wayLanded).
+        if (out?.way === true) {
+            stepOut = null;
+            steppingIn = true;
+        }
         if (searchedThisTurn)
             return;
         searchedThisTurn = true;
@@ -9778,8 +9799,10 @@ Scope {
             const last = into !== "" && at === timed.length - 1;
             const way = key.way === true && !last;
             const step = last ? `\u2192 ${into}` : key.step;
-            keyTimed(step || key.text, key.began, key.heard, key.pressed, key.collected,
-                way ? "way" : !!step, key.thread, last ? intoKey : key.stepKey);
+            // A way is said whole, so by its key's name alone, never by
+            // the field's words, which only letters counted may say.
+            keyTimed(way ? key.step : step || key.text, key.began, key.heard, key.pressed,
+                key.collected, way ? "way" : !!step, key.thread, last ? intoKey : key.stepKey);
         });
     }
     // The place a key's word and space stepped into as it was searched,

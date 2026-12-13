@@ -35,8 +35,10 @@
   talk left empty, and out of its new work's words with a letter typed before them, is
   each timed once, as a step out named by the row that asked, in a frame that lists the
   place, the letter no key beside it, and Ctrl+O out of each is timed once, framed under
-  its own key's name and as no step, Ctrl+I back into the ask is timed by nothing, and a
-  jump after an arrow says none of that arrow's move; the chord after a
+  its own key's name and as no step, Ctrl+I back into the ask is timed by nothing, a jump
+  after an arrow says none of that arrow's move, Ctrl+O back to a word and a space that step
+  in again is one key, said as that step, and Ctrl+T back from where Ctrl+] went is one key
+  under its own name but none for the place he already stands in; the chord after a
   link's talk draws the place's rows from what was kept, not the ask; a talk asked while
   a copy's parting word stands leaves the shut card's words, Ctrl+O out of it listing the
   place afresh and - out of the place listing home with nothing typed;
