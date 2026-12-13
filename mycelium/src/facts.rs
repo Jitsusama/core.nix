@@ -34,7 +34,7 @@ pub enum HeldFor {
     #[default]
     AsBooked,
     /// Agents to share, as a room made for them
-    /// ([`crate::made::Book::agent_rooms`]): already up and paid for by
+    /// ([`crate::made::Book::agent_machines`]): already up and paid for by
     /// being so, so work naming none of its workers may go to it though
     /// it costs money, an agent's whoever it is booked for, the person's
     /// only where it is booked for the person.

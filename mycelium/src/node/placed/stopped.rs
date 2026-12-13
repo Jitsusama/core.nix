@@ -84,7 +84,7 @@ impl<S: Store> Shared<S> {
         } else {
             Admits::Asker(who.told.clone())
         };
-        let rooms = self.book.agent_rooms();
+        let rooms = self.book.agent_machines();
         let named = |need: &Need| matches!(need, Need::Machine(_));
         let named = asked.work.needs.iter().any(named);
         let mut why_not = None;

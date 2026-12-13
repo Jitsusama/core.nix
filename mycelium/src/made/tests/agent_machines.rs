@@ -38,7 +38,10 @@ fn lay(dir: &tempfile::TempDir, name: &str, said: &str) {
 fn a_machine_named_is_written_by_the_earlier_name_alone() {
     let (dir, book) = a_book();
 
-    assert!(book.name_room("tern").expect("named"), "it wasn't one");
+    assert!(
+        book.name_agent_machine("tern").expect("named"),
+        "it wasn't one"
+    );
 
     assert_eq!(
         list(&dir, EARLIER).as_deref(),
@@ -59,7 +62,7 @@ fn a_machine_only_the_later_name_lists_is_written_by_the_earlier_when_named() {
     let (dir, book) = a_book();
     lay(&dir, LATER, "tern\n");
 
-    book.name_room("tern").expect("named");
+    book.name_agent_machine("tern").expect("named");
 
     assert_eq!(
         list(&dir, EARLIER).as_deref(),
@@ -78,7 +81,10 @@ fn taking_a_machine_out_makes_no_list_by_the_later_name() {
     let (dir, book) = a_book();
     lay(&dir, EARLIER, "tern\n");
 
-    assert!(book.unname_room("tern").expect("taken out"), "it was one");
+    assert!(
+        book.unname_agent_machine("tern").expect("taken out"),
+        "it was one"
+    );
 
     assert_eq!(list(&dir, LATER), None, "nothing stands by the later");
     assert!(
@@ -94,7 +100,7 @@ fn a_machine_named_by_either_name_is_one() {
     lay(&dir, LATER, "# by hand\nwren # the big one\n\n  tern  \n");
 
     assert_eq!(
-        book.agent_rooms(),
+        book.agent_machines(),
         machines(&["tern", "wren"]),
         "the two lists are read as one, each as the earlier is read"
     );
@@ -106,7 +112,7 @@ fn a_list_by_the_later_name_alone_is_read() {
     lay(&dir, LATER, "wren\n");
 
     assert_eq!(
-        book.agent_rooms(),
+        book.agent_machines(),
         machines(&["wren"]),
         "a machine it names is one, with no list by the earlier name"
     );
@@ -121,7 +127,10 @@ fn a_machine_is_taken_out_of_both_names() {
     lay(&dir, EARLIER, "tern\nwren\n");
     lay(&dir, LATER, "# kept\ntern # twice\nskiff\n");
 
-    assert!(book.unname_room("tern").expect("taken out"), "it was one");
+    assert!(
+        book.unname_agent_machine("tern").expect("taken out"),
+        "it was one"
+    );
 
     assert_eq!(
         list(&dir, EARLIER).as_deref(),
@@ -134,7 +143,7 @@ fn a_machine_is_taken_out_of_both_names() {
         "nor does the later, its other lines as they stood"
     );
     assert_eq!(
-        book.agent_rooms(),
+        book.agent_machines(),
         machines(&["skiff", "wren"]),
         "so it is one no longer"
     );
@@ -145,7 +154,7 @@ fn a_machine_only_the_later_name_lists_is_taken_out() {
     let (dir, book) = a_book();
     lay(&dir, LATER, "tern\nwren\n");
 
-    let was_one = book.unname_room("tern").expect("taken out");
+    let was_one = book.unname_agent_machine("tern").expect("taken out");
 
     assert!(was_one, "it was one, by the later name");
     assert_eq!(
@@ -174,7 +183,7 @@ fn a_machine_released_is_taken_out_of_both_names() {
         .expect("the release is kept");
 
     assert_eq!(
-        book.agent_rooms(),
+        book.agent_machines(),
         machines(&["wren"]),
         "released, it is one no longer, though only the later name listed it"
     );
@@ -183,7 +192,7 @@ fn a_machine_released_is_taken_out_of_both_names() {
     book.released(&tern, "its work is done")
         .expect("the release is kept");
     assert!(
-        book.agent_rooms().is_empty(),
+        book.agent_machines().is_empty(),
         "nor where both listed it: {:?} {:?}",
         list(&dir, EARLIER),
         list(&dir, LATER)
@@ -201,7 +210,7 @@ fn a_list_by_the_later_name_that_cant_be_read_names_none_and_is_said_once() {
 
     for _ in 0..2 {
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             machines(&["tern"]),
             "the earlier name's machines are still ones"
         );

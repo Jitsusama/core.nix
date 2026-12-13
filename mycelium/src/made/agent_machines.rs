@@ -1,9 +1,9 @@
 //! The list of the machines made for agents to share
-//! ([`super::Book::agent_rooms`]), by either of its names: how one
+//! ([`super::Book::agent_machines`]), by either of its names: how one
 //! list is read, and how it is written again.
 //!
 //! The list is a file beside the book, named by an earlier word
-//! ([`super::AGENT_ROOMS`]), and is to be [`LATER`]. More than the node
+//! ([`EARLIER`]), and is to be [`LATER`]. More than the node
 //! reads and writes it: a provider's program adds the machines it
 //! makes and takes out those it releases, a program of a machine's own
 //! reads it each minute, and a hand may write a line placement trusts.
@@ -29,7 +29,11 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use super::ROOMS_AT_MOST;
+use super::LIST_AT_MOST;
+
+/// The name the list has: the file beside the book that names the
+/// machines made for agents to share ([`super::Book::agent_machines`]).
+pub const EARLIER: &str = "agent-rooms";
 
 /// The name the list is to have.
 pub(super) const LATER: &str = "agent-machines";
@@ -48,7 +52,7 @@ const LOCK_EVERY: Duration = Duration::from_millis(50);
 /// there names none, and so does one that can't be read or isn't a
 /// plain file, said in the node's journal once each time that
 /// changes, `last` holding why it couldn't be at the last read. Only
-/// its first [`ROOMS_AT_MOST`] bytes are read.
+/// its first [`LIST_AT_MOST`] bytes are read.
 pub(super) fn named_at(path: &Path, last: &Mutex<Option<String>>) -> BTreeSet<String> {
     let read = said_at(path);
     let unread = read
@@ -82,7 +86,7 @@ pub(super) fn named_at(path: &Path, last: &Mutex<Option<String>>) -> BTreeSet<St
 /// with its own ending as it stood, where it says it changed them,
 /// holding the lock beside it meanwhile, and putting the new file in
 /// place whole and synced, so a placement never reads half of one. A
-/// list of [`ROOMS_AT_MOST`] bytes or more is refused, read or to be
+/// list of [`LIST_AT_MOST`] bytes or more is refused, read or to be
 /// written, since what lay past it would be lost or cut, and so is a
 /// link, which a rewrite would replace with a file.
 pub(super) fn rewrite_at(
@@ -132,10 +136,10 @@ pub(super) fn rewrite_at(
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
         Err(error) => return Err(error),
     };
-    if said.len() as u64 >= ROOMS_AT_MOST {
+    if said.len() as u64 >= LIST_AT_MOST {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("it holds {ROOMS_AT_MOST} bytes or more, so it isn't written again"),
+            format!("it holds {LIST_AT_MOST} bytes or more, so it isn't written again"),
         ));
     }
     let mut lines: Vec<String> = said.split_inclusive('\n').map(str::to_owned).collect();
@@ -143,10 +147,10 @@ pub(super) fn rewrite_at(
         return Ok(false);
     }
     let text = lines.concat();
-    if text.len() as u64 >= ROOMS_AT_MOST {
+    if text.len() as u64 >= LIST_AT_MOST {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("it would hold {ROOMS_AT_MOST} bytes or more, past what is read"),
+            format!("it would hold {LIST_AT_MOST} bytes or more, past what is read"),
         ));
     }
     let next = path.with_file_name(format!("{name}.next"));
@@ -177,7 +181,7 @@ pub(super) fn machine_of(line: &str) -> Option<&str> {
 
 /// What the list at `path` says, read only where it is a plain file,
 /// so a pipe or a device left there never holds a placement, and only
-/// so far as [`ROOMS_AT_MOST`].
+/// so far as [`LIST_AT_MOST`].
 fn said_at(path: &Path) -> io::Result<String> {
     if !std::fs::metadata(path)?.is_file() {
         return Err(io::Error::new(
@@ -187,7 +191,7 @@ fn said_at(path: &Path) -> io::Result<String> {
     }
     let mut said = String::new();
     std::fs::File::open(path)?
-        .take(ROOMS_AT_MOST)
+        .take(LIST_AT_MOST)
         .read_to_string(&mut said)?;
     Ok(said)
 }

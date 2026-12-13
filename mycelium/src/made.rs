@@ -32,6 +32,7 @@ use serde_json::json;
 use crate::offer::{Costs, Offer};
 
 mod agent_machines;
+pub use agent_machines::EARLIER as AGENTS;
 use agent_machines::machine_of;
 
 /// How long a program has to make a machine: a provider makes one in
@@ -284,10 +285,6 @@ pub async fn start_again(program: &str, place: &str, asker: &str) -> Result<(), 
 /// The file beside the book that holds the person's grants.
 pub const GRANTS: &str = "grants.json";
 
-/// The file beside the book that names the machines made for agents to
-/// share ([`Book::agent_rooms`]).
-pub const AGENT_ROOMS: &str = "agent-rooms";
-
 /// The person's word that a session may have machines made and placed for
 /// it as though the person asked, until `until`: its makes are told to
 /// the provider as [`PERSON`] and booked for the person, so the person's
@@ -315,9 +312,9 @@ pub struct Book {
     realm: Option<String>,
     /// Why the rooms file last couldn't be read, if it couldn't, so the
     /// journal says so once each time that changes, not on every read.
-    rooms_unread: Arc<Mutex<Option<String>>>,
+    earlier_unread: Arc<Mutex<Option<String>>>,
     /// The same of that file by the name it is to have.
-    machines_unread: Arc<Mutex<Option<String>>>,
+    later_unread: Arc<Mutex<Option<String>>>,
     /// The ends last read, with the file as it was then, so the book is
     /// read again only once it changes, and the journal says once each
     /// time that changes why the book can't say every end.
@@ -536,7 +533,7 @@ enum Torn {
 
 /// The most of the rooms file read, far past any list of machines, so a
 /// file grown without end costs a placement no more than this.
-const ROOMS_AT_MOST: u64 = 64 * 1024;
+const LIST_AT_MOST: u64 = 64 * 1024;
 
 /// The machines a book says are made and not yet released, and how many
 /// of its lines it couldn't read.
@@ -565,8 +562,8 @@ impl Book {
         Self {
             path,
             realm: None,
-            rooms_unread: Arc::default(),
-            machines_unread: Arc::default(),
+            earlier_unread: Arc::default(),
+            later_unread: Arc::default(),
             ends_read: Arc::default(),
         }
     }
@@ -606,13 +603,13 @@ impl Book {
     /// names none, and so does one that can't be read or isn't a plain
     /// file, said in the node's journal once each time that changes,
     /// since agents' work then goes back to the machines it would
-    /// leave. Only the first [`ROOMS_AT_MOST`] bytes of each are read.
+    /// leave. Only the first [`LIST_AT_MOST`] bytes of each are read.
     #[must_use]
-    pub fn agent_rooms(&self) -> BTreeSet<String> {
-        let earlier = self.path.with_file_name(AGENT_ROOMS);
+    pub fn agent_machines(&self) -> BTreeSet<String> {
+        let earlier = self.path.with_file_name(AGENTS);
         let later = self.path.with_file_name(agent_machines::LATER);
-        let mut machines = agent_machines::named_at(&earlier, &self.rooms_unread);
-        machines.extend(agent_machines::named_at(&later, &self.machines_unread));
+        let mut machines = agent_machines::named_at(&earlier, &self.earlier_unread);
+        machines.extend(agent_machines::named_at(&later, &self.later_unread));
         machines
     }
 
@@ -623,8 +620,8 @@ impl Book {
     /// # Errors
     ///
     /// When the file can't be read whole or written again.
-    pub fn name_room(&self, machine: &str) -> io::Result<bool> {
-        self.rewrite(AGENT_ROOMS, |lines| {
+    pub fn name_agent_machine(&self, machine: &str) -> io::Result<bool> {
+        self.rewrite(AGENTS, |lines| {
             if lines.iter().any(|line| machine_of(line) == Some(machine)) {
                 return false;
             }
@@ -648,13 +645,13 @@ impl Book {
     /// # Errors
     ///
     /// When either file can't be read whole or written again.
-    pub fn unname_room(&self, machine: &str) -> io::Result<bool> {
+    pub fn unname_agent_machine(&self, machine: &str) -> io::Result<bool> {
         let take_out = |lines: &mut Vec<String>| {
             let before = lines.len();
             lines.retain(|line| machine_of(line) != Some(machine));
             lines.len() != before
         };
-        let earlier = self.rewrite(AGENT_ROOMS, take_out);
+        let earlier = self.rewrite(AGENTS, take_out);
         // Never made for a name to be taken out of, nor its lock.
         let later = self.stands(agent_machines::LATER);
         let later = later && self.rewrite(agent_machines::LATER, take_out)?;
@@ -685,11 +682,11 @@ impl Book {
     /// name is a room only once it is judged one too. Said in the
     /// journal where it can't be.
     fn unname_released(&self, machine: &str) {
-        if !self.stands(AGENT_ROOMS) && !self.stands(agent_machines::LATER) {
+        if !self.stands(AGENTS) && !self.stands(agent_machines::LATER) {
             return;
         }
         let said = named(machine);
-        match self.unname_room(machine) {
+        match self.unname_agent_machine(machine) {
             Ok(true) => said!("{said} is a room no longer, since it was released"),
             Ok(false) => {}
             Err(error) => said!("{said} was released, but stays named a room: {error}"),
@@ -1059,25 +1056,25 @@ mod tests {
     fn the_rooms_made_for_agents_are_named_a_line_each_beside_the_book() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
-        assert!(book.agent_rooms().is_empty(), "no file names none");
+        assert!(book.agent_machines().is_empty(), "no file names none");
         fs::write(
-            dir.path().join(AGENT_ROOMS),
+            dir.path().join(AGENTS),
             "# rooms for agents\nwren # the big one\n\n  tern  \n",
         )
         .expect("written");
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             BTreeSet::from(["tern".to_owned(), "wren".to_owned()]),
             "each name a line, trimmed, past blanks and comments"
         );
-        fs::remove_file(dir.path().join(AGENT_ROOMS)).expect("removed");
-        fs::create_dir(dir.path().join(AGENT_ROOMS)).expect("a folder in its place");
+        fs::remove_file(dir.path().join(AGENTS)).expect("removed");
+        fs::create_dir(dir.path().join(AGENTS)).expect("a folder in its place");
         assert!(
-            book.agent_rooms().is_empty(),
+            book.agent_machines().is_empty(),
             "what isn't a file names none"
         );
         assert!(
-            book.rooms_unread
+            book.earlier_unread
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .is_some(),
@@ -1090,44 +1087,44 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         assert!(
-            book.name_room("wren").expect("named"),
+            book.name_agent_machine("wren").expect("named"),
             "a file not there is made"
         );
         assert_eq!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS)).expect("read"),
+            fs::read_to_string(dir.path().join(AGENTS)).expect("read"),
             "wren\n",
             "holding the one name"
         );
         fs::write(
-            dir.path().join(AGENT_ROOMS),
+            dir.path().join(AGENTS),
             "# rooms for agents\nwren # the big one\n",
         )
         .expect("written");
         assert!(
-            !book.name_room("wren").expect("read"),
+            !book.name_agent_machine("wren").expect("read"),
             "a room already is one"
         );
-        assert!(book.name_room("tern").expect("named"), "is named");
+        assert!(book.name_agent_machine("tern").expect("named"), "is named");
         assert_eq!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS)).expect("read"),
+            fs::read_to_string(dir.path().join(AGENTS)).expect("read"),
             "# rooms for agents\nwren # the big one\ntern\n",
             "at the end, the rest as they stood"
         );
         assert!(
-            book.unname_room("wren").expect("taken out"),
+            book.unname_agent_machine("wren").expect("taken out"),
             "a room is taken out"
         );
         assert!(
-            !book.unname_room("skiff").expect("read"),
+            !book.unname_agent_machine("skiff").expect("read"),
             "what isn't one stays so"
         );
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             BTreeSet::from(["tern".to_owned()]),
             "only the rest are rooms"
         );
         assert!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS))
+            fs::read_to_string(dir.path().join(AGENTS))
                 .expect("read")
                 .starts_with("# rooms for agents\n"),
             "and its comment stays"
@@ -1138,17 +1135,20 @@ mod tests {
     fn a_room_named_keeps_each_line_ending_as_written_by_hand() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
-        let rooms = dir.path().join(AGENT_ROOMS);
-        fs::write(&rooms, "# rooms\r\nwren").expect("written");
-        assert!(book.name_room("tern").expect("named"), "is named");
+        let list = dir.path().join(AGENTS);
+        fs::write(&list, "# rooms\r\nwren").expect("written");
+        assert!(book.name_agent_machine("tern").expect("named"), "is named");
         assert_eq!(
-            fs::read_to_string(&rooms).expect("read"),
+            fs::read_to_string(&list).expect("read"),
             "# rooms\r\nwren\ntern\n",
             "a last line with no end is given one, and the rest stand"
         );
-        assert!(book.unname_room("wren").expect("taken out"), "is taken out");
+        assert!(
+            book.unname_agent_machine("wren").expect("taken out"),
+            "is taken out"
+        );
         assert_eq!(
-            fs::read_to_string(&rooms).expect("read"),
+            fs::read_to_string(&list).expect("read"),
             "# rooms\r\ntern\n",
             "and the rest stand still"
         );
@@ -1160,8 +1160,8 @@ mod tests {
         let book = Book::at(dir.path().join("made.jsonl"));
         let elsewhere = dir.path().join("elsewhere");
         fs::write(&elsewhere, "wren\n").expect("written");
-        std::os::unix::fs::symlink(&elsewhere, dir.path().join(AGENT_ROOMS)).expect("linked");
-        let refused = book.name_room("tern");
+        std::os::unix::fs::symlink(&elsewhere, dir.path().join(AGENTS)).expect("linked");
+        let refused = book.name_agent_machine("tern");
         assert!(
             refused
                 .as_ref()
@@ -1174,7 +1174,7 @@ mod tests {
             "what it leads to stands"
         );
         assert!(
-            fs::symlink_metadata(dir.path().join(AGENT_ROOMS))
+            fs::symlink_metadata(dir.path().join(AGENTS))
                 .expect("there")
                 .file_type()
                 .is_symlink(),
@@ -1186,15 +1186,15 @@ mod tests {
     fn a_rooms_list_too_long_to_read_whole_is_never_written_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
-        let times = usize::try_from(ROOMS_AT_MOST).expect("small");
+        let times = usize::try_from(LIST_AT_MOST).expect("small");
         let long = "tern\n".repeat(times);
-        fs::write(dir.path().join(AGENT_ROOMS), &long).expect("written");
+        fs::write(dir.path().join(AGENTS), &long).expect("written");
         assert!(
-            book.name_room("wren").is_err(),
+            book.name_agent_machine("wren").is_err(),
             "what lay past it would be lost"
         );
         assert_eq!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS)).expect("read"),
+            fs::read_to_string(dir.path().join(AGENTS)).expect("read"),
             long,
             "so it stands as it was"
         );

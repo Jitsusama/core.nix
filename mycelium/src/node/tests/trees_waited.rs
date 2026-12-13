@@ -236,7 +236,7 @@ async fn a_room_another_booked_as_a_start_waited_takes_none_by_the_carrys_line()
         made.asker = Some("QUAY".to_owned());
         shared.book_for(&made);
         let socket = dir.path().join("skiff").join("work.sock");
-        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
         terns_link_back(&shared);
         tokio::time::resume();
     };
