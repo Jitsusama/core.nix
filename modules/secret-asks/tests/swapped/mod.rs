@@ -9,6 +9,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use secret_asks::ask::WAITS_MS;
 use serde_json::{Value, json};
 
 use super::{Stood, TURNED, WITHHELD};
@@ -219,6 +220,28 @@ fn a_yes_that_found_its_ask_gone_isnt_told_gone_of_one_written_there_since() {
         &stood,
         &answer,
         "that found its ask taken away, with one written there after",
+    );
+}
+
+#[test]
+fn a_yes_past_an_asks_ten_minutes_ends_no_ask_written_over_it_since() {
+    // An ask past its ten minutes is ended by the yes that finds it
+    // so. The file is read again before that: ended first, the ask
+    // held was answered, and the answer's writing took away the file
+    // of an ask written over it that nothing had read.
+    let stood = Stood::with_an_ask("over-late");
+    let yes = stood.yes();
+    let said: Value =
+        serde_json::from_str(&std::fs::read_to_string(stood.file()).expect("the ask reads"))
+            .expect("the ask is JSON");
+    let asked = said["asked_ms"].as_i64().expect("the ask says when");
+    stood.now.store(asked + WAITS_MS + 1, Ordering::SeqCst);
+    stood.written_over_once_read();
+    let answer = stood.engine.release(&yes);
+    touched_nothing(
+        &stood,
+        &answer,
+        "past its ask's ten minutes, with an ask written over it after",
     );
 }
 

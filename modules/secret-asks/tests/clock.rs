@@ -7,6 +7,7 @@
 //! journal can be read as it says them (journal/mod.rs).
 
 mod journal;
+mod piped;
 mod swapped;
 
 use std::os::unix::net::UnixDatagram;
@@ -720,5 +721,40 @@ fn a_yes_to_an_ask_whose_file_was_taken_away_answers_nothing() {
         stood.answered(),
         "",
         "an answer was written for an ask its asker took away"
+    );
+}
+
+#[test]
+fn a_yes_naming_no_ask_held_has_nothing_read_or_asked_for_it() {
+    // A yes's key is whatever its sender says. One naming a file of
+    // the folder the engine holds no ask of is refused before that
+    // file is read or its releaser asked, so a key reaches nothing of
+    // an ask never drawn (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("unheld");
+    let unheld = "b".repeat(32);
+    let first = std::fs::read_to_string(stood.file()).expect("the ask reads");
+    let mut ask: Value = serde_json::from_str(&first).expect("the ask is JSON");
+    ask["id"] = json!(unheld);
+    let file = stood.folder.join("asks").join(format!("{unheld}.ask.json"));
+    std::fs::write(file, ask.to_string()).expect("another ask is written");
+    let asked = Arc::new(AtomicBool::new(false));
+    let was = Arc::clone(&asked);
+    *stood
+        .meanwhile
+        .lock()
+        .expect("what happens meanwhile is held by a thread that failed") =
+        Some(Box::new(move || was.store(true, Ordering::SeqCst)));
+    let mut yes = stood.yes();
+    yes["key"] = json!(format!("ask:{unheld}"));
+    let answer = stood.engine.release(&yes);
+
+    assert_eq!(
+        answer["error"]["said"].as_str(),
+        Some(stood.words.fill("gone", &[]).as_str()),
+        "a yes naming an ask the engine doesn't hold: {answer}"
+    );
+    assert!(
+        !asked.load(Ordering::SeqCst),
+        "the releaser was asked of an ask the engine never held"
     );
 }
