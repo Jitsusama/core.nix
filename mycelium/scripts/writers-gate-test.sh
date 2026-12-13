@@ -261,7 +261,7 @@ if [[ -e ${STUB}/stale ]]; then
   echo "FAIL the last run's rc is gone before a step of the next runs: it stood" >&2
   failed=1
 fi
-# Asked as text, as a room asks main's copy, the run names the same
+# Asked as text, as a machine asks main's copy, the run names the same
 # content as the file's: a shell drops the file's last newline as it
 # reads the text, and the run puts it back before it names it.
 orders
