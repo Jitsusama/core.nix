@@ -63,4 +63,5 @@ if [[ -n $out && -f stuck ]]; then
   mkdir -p "$out/gate-stuck.log"
   touch "$out/gate-stuck.log/rc.txt"
 fi
+[[ -z $out || ! -f unlisted ]] || chmod a-r "$out"
 exit "$ends"

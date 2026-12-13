@@ -8,7 +8,7 @@
  * repository's top, ask for none, whatever folder the machine names.
  */
 
-import { readdirSync } from "node:fs";
+import { chmodSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../support/git-fixture.ts";
@@ -64,6 +64,16 @@ const NONE_LEFT =
 /** What a run says of the log it left for `sha` whose run ended as `end`. */
 const endedAs = (sha: string, end: string): string =>
 	`pass: none, since gate-${sha.slice(0, 8)}.log in out/ ends its run with ${end}, not rc=0; out/gate.log may say why\n`;
+
+/**
+ * A case that stands on a mode keeping this account out, which keeps
+ * out no account that may open and list anything: it isn't that one's
+ * to run.
+ */
+const barred = it.skipIf(process.getuid?.() === 0);
+
+/** How an end is said that reads rc=0 by what is shown of it, and isn't. */
+const UNSHOWN = "rc=0 and characters that aren't shown";
 
 /** What a run that ended as `code` says of the `count` files it took out. */
 const tookOut = (code: number, count: number): string =>
@@ -184,6 +194,33 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		]);
 	});
 
+	// The gate above opens the head's log by its name, so a look through
+	// out/ that names nothing doesn't show that log gone.
+	barred(
+		"says the head's log lies there still, at a check that failed, where out/ can't be looked through",
+		async () => {
+			const on = await holding();
+			const sha = await pushed(on, {
+				...CHANGE,
+				ends: "1\n",
+				passes: "\n",
+				unlisted: "\n",
+			});
+
+			const { code, result } = await ran(on, sha, IN);
+			chmodSync(join(on.run, "out"), 0o755);
+
+			expect(code).toBe(1);
+			expect(result).toContain(
+				`pass: none, since the run ends 1; a look through out/, after what lay under a pass's names was taken out, found nothing, yet gate-${sha.slice(0, 8)}.log lies there still, so the repository's own gate may yet read it as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked\n`,
+			);
+			expect(result).not.toContain("were taken out");
+			expect(passNames(on), "what is left under a pass's names").toContain(
+				`gate-${sha.slice(0, 8)}.log`,
+			);
+		},
+	);
+
 	it("says no pass, and how the log ends, where its last line opening rc= only opens with rc=0", async () => {
 		const on = await holding();
 		const log = "head of a log\nrc=0\nrc=01\n";
@@ -259,7 +296,8 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 	});
 
 	// The end is judged as it was written and only said plain: one that
-	// reads rc=0 once a character that isn't shown is gone is no pass.
+	// reads rc=0 once a character that isn't shown is gone is no pass,
+	// and is not said as ending rc=0, not rc=0.
 	it("says no pass where the log's rc=0 holds a character that isn't shown", async () => {
 		const on = await holding();
 		const sha = await pushed(on, {
@@ -270,7 +308,21 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		const { code, result } = await ran(on, sha, IN);
 
 		expect(code).toBe(0);
-		expect(result).toContain("pass: none, since gate-");
+		expect(result).toContain(endedAs(sha, UNSHOWN));
+		expect(result).not.toContain("\npass gate-");
+	});
+
+	it("says no pass where the log's rc=0 is followed by more, past what is said of an end", async () => {
+		const on = await holding();
+		const sha = await pushed(on, {
+			...CHANGE,
+			passlog: `head of a log\nrc=0${" ".repeat(300)}x\n`,
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain(endedAs(sha, UNSHOWN));
 		expect(result).not.toContain("\npass gate-");
 	});
 
