@@ -54,10 +54,10 @@ pub(in crate::node) const MOST: usize = 3;
 pub(in crate::node) const WITHIN: SignedDuration = SignedDuration::from_hours(1);
 
 /// When each failed carry began that a return of a session is noted
-/// of, by the session's id: the [`MOST`] noted last of each, since no
-/// earlier one changes what [`Returns::again`] answers, and one
-/// before those, which counts again where the last is taken back
-/// ([`Returns::forget`]). So what is held is at most four times
+/// of, by the session's id and in the order they began: the
+/// [`MOST`] begun last of each, since no earlier one changes what
+/// [`Returns::again`] answers, and one before those, which counts
+/// again where one of them is taken back ([`Returns::forget`]). So what is held is at most four times
 /// for each session a return was noted of since the node started,
 /// one whose every note was taken back among them with none, and
 /// nothing of any other. No
@@ -73,14 +73,16 @@ impl Returns {
     /// the node leaves. The node notes it of each session
     /// that left for the carry, ahead of the word it leaves for it:
     /// once the word stands the session's own holder may have it run
-    /// again, and a carry asked of it then must find it counted. A
-    /// node brings a session back only from the newest carry it keeps
-    /// of it, so a session's carries are noted in the order they
-    /// began.
+    /// again, and a carry asked of it then must find it counted.
+    /// Each is kept by when its carry began, whatever order they
+    /// are noted in: a look does what an older carry is owed
+    /// whenever it finds it owed, and one begun earlier and noted
+    /// later must put none begun after it behind the count.
     pub(in crate::node) fn note(&self, session: &str, began: Timestamp) {
         let mut returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let carries = returns.entry(session.to_owned()).or_default();
-        carries.push(began);
+        let after = carries.partition_point(|one| *one <= began);
+        carries.insert(after, began);
         if carries.len() > MOST + 1 {
             carries.remove(0);
         }
