@@ -7,6 +7,8 @@ use super::*;
 
 use crate::run::fed::Feed;
 
+mod unfed;
+
 /// What a link says it carries that carries a run and a run's input.
 fn feeding() -> Carries {
     Carries::of([(Newer::Run, true), (Newer::Feeds, true)])

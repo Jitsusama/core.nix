@@ -1,0 +1,16 @@
+# A Fed Run's Input Across a Link, Past One File
+
+The cases of `../fed_runs.rs` that file has no room for, each a
+module of it that shares its helpers:
+
+- `unfed.rs`: a run and the input it comes with that disagree. One
+  that doesn't say it is fed and comes with input is answered where
+  it is asked, in words that end on who is told, and no frame leaves
+  for it. The log says a run refused so, or for saying it is fed
+  with no input, once for a machine and a kind however often it is
+  made, a long name by its first 64 bytes, sixteen machines a kind
+  by name, the seventeenth by one closing line and those after it
+  by nothing. What the log has said is kept for the process, which
+  every case of the program shares, so that one case asks of
+  machines no other case is refused for, and first of tern, the
+  one machine the others are.

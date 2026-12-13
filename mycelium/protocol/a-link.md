@@ -1885,7 +1885,16 @@ The lines are:
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a worker
     machine beside the end asked asks is refused where it is fed, before
-    anything starts. One asked of a machine over a link that machine
+    anything starts. A run that says `"fed"` and comes with no input
+    to feed it, and one that doesn't say it and comes with input, is
+    asked of no end: where it is asked it is answered that nothing
+    was asked of the machine and nothing started, and who to tell,
+    since only the asking node's own code can make either. The log
+    there says so once for each machine and each of the two while
+    its process runs, the machine by the first 64 bytes of its name,
+    of sixteen machines for each at most; the seventeenth is said by
+    one line that runs asked of more machines were refused so, and
+    those after it by none. One asked of a machine over a link that machine
     dialled is fed as any other: the asking machine's node hands
     its input to that link's process beside it a piece at a time
     (The Socket, `Carry`), which says each as above. Where a run's
