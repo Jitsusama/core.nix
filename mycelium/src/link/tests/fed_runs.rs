@@ -229,7 +229,10 @@ async fn input_that_stops_short_of_its_end_has_no_end_said_for_it_across_the_lin
         panic!("the run crosses: {heard:?}");
     };
     let ask = *ask;
-    let gave = feeder.send(Some(b"one".to_vec())).await;
+    // Given in a bound: a piece the link never takes fails here, and
+    // hangs nothing.
+    let gave = tokio::time::timeout(PATIENCE, feeder.send(Some(b"one".to_vec()))).await;
+    let gave = gave.expect("the piece its asker gives is taken in time");
     gave.expect("the link takes the piece its asker gives");
     says(&mut far_writing, &[Frame::FeedTaken { ask }]).await;
     let crossed = heard_until(&mut lines, |frame| matches!(frame, Frame::Feed { .. })).await;
