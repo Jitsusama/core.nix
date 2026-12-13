@@ -403,12 +403,13 @@ Programs run beside the repository rather than built into the command:
   it before any step.
 - `red-first-reads-rust.sh`: its reader of Rust's lines, in awk, which
   says what a line leaves open for the next: a string, a raw string or
-  a block comment; `words_of`, which reads a test's words by it; and
-  `weighed`, which reads a patch by it for the tests the patch adds.
-  `red-first.sh` sources it from beside itself and opens each of its
-  readers of Rust with it, so it has to lie beside `red-first.sh`
-  wherever that is laid; laid without it, that says so, judges nothing
-  and ends 2.
+  a block comment; `words_of`, which reads a test's words by it;
+  `tests_of`, which reads by it where a file's own tests module opens
+  and closes; and `weighed`, which reads a patch by it for the tests
+  the patch adds. `red-first.sh` sources it from beside itself and
+  opens each of its readers of Rust with it, so it has to lie beside
+  `red-first.sh` wherever that is laid; laid without it, or with one
+  that is not whole, that says so, judges nothing and ends 2.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
@@ -506,6 +507,9 @@ Programs run beside the repository rather than built into the command:
   says and ends as a case orders, run beside them
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
+- `red-first-laid-cases.sh`: those of them that ask what it says laid
+  without its reader of Rust whole beside it, sourced by that suite
+  once its repository stands
 - `red-first-names-test.sh`: its cases of a test whose function's line
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
