@@ -995,19 +995,22 @@ one that must waits until a watch sends it.
 
 A node reads the newest of the messages its store holds as it starts,
 apart from what asks of it, and takes its clients while it does, once
-its sessions are judged. Until that read is over it answers four words
+its sessions are judged. Until that read is over it answers six words
 and no other. On its own socket: `Present`, which counts the asking
-process present, and a link end's `StartedBy` and `Returns`, who
-started the sessions it says and how their returns stand. On a
-worker's socket: `Presence`, a session's own presence, the first on
-a connection and each after it. No word of the four writes a kept
-message or anything a reader of messages reads: a presence is its
-session's own row, written whole by its own word, and no reader of
-messages reads it. Every other word waits for the read's end and is
+process present, and a link end's four: `Keeps` and `Guarded`, the
+folders the node keeps and the networks it guards, each as the node
+was started with them and asked before the end says its hello, and
+`StartedBy` and `Returns`, who started the sessions it says and how
+their returns stand. On a worker's socket: `Presence`, a session's
+own presence, the first on a connection and each after it. No word
+of the six writes a kept message or anything a reader of messages
+reads: a presence is its session's own row, written whole by its own
+word, and no reader of messages reads it. Every other word waits for
+the read's end and is
 answered then, once, in its turn on its connection, so none lists a
 part of the node's messages; a word the node doesn't know waits as
-well, so a new one waits until it is named among the four. A line
-is one of the four only where it is that word alone, or an object
+well, so a new one waits until it is named among the six. A line
+is one of the six only where it is that word alone, or an object
 whose one key it is: a line of more keys waits whatever its first
 is. The node sets no clock on that wait and asks nothing again, so
 each asker's own bound stands. An asker that hangs up while its word
