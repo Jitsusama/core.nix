@@ -341,9 +341,9 @@ impl Table {
         let held = std::mem::take(&mut self.held);
         self.held_at = Some(now);
         said!(
-            "this node says {WHYS_MOST} lines of a mission that is not kept in ten minutes \
-             and no more, so it held others back, {held} since it last said so: each is \
-             said once it may be, where its session's presence still says that mission then"
+            "this node says no more than {WHYS_MOST} lines in ten minutes of a mission \
+             that is not kept, so it held {held} back since it last said so: each is said \
+             once it may be, where its session's presence still says that mission then"
         );
     }
 
