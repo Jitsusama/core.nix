@@ -27727,6 +27727,8 @@ mod tests {
     mod run_fed;
     // And where a node reads the notes of its sessions' jobs.
     mod jobs_told;
+    // And that it reads none of them.
+    mod no_job_note;
     // And what a node does as its machine's own addresses move.
     mod addresses_moved;
     // And the one budget its dials are taken from.

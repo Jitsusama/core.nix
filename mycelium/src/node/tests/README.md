@@ -361,6 +361,14 @@ areas sharing one would hide one from a reader:
   harness keeps its state in, it reads those under it and none
   beside its steer inboxes; told none, or a name that isn't whole
   from the root, those beside them.
+- `no_job_note.rs`: a node reads no note a harness keeps of a
+  session's jobs. One a running pi wrote, one the node can't
+  read and one under a folder told each count no session as
+  waiting; a lane idle past the mark is told of whatever lies
+  where its note would; and a note holds no parked presence, nor
+  a lane asked here, from an orphan's end. A lease and a
+  presence's `waits` count still, in the minute's telling and
+  for a parked presence.
 - `told_shut.rs`: what a shut launcher's watch hears through a
   running node of a session whose presence moves. Nothing while it
   moves only what a harness says as the session works; one line,
