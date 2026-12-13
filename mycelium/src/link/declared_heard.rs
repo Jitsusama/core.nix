@@ -609,6 +609,7 @@ mod tests {
             ("hears_a_worker", said(&homed.hears_a_worker())),
             ("keeps_copies", said(&homed.keeps_copies())),
             ("siblings", said(&homed.siblings())),
+            ("told_as_beside", said(&told_beside(&homed))),
             ("works_here", said(&homed.works_here())),
             ("both_work", said(&homed.both_work())),
             ("refuses_asks", said(&homed.refuses_asks())),
@@ -619,6 +620,12 @@ mod tests {
                 said(&stands_beside((here, there), made, true)),
             ),
         ]
+    }
+
+    /// Whether `homed` tells the other end each session as a worker
+    /// beside it reads one.
+    fn told_beside(homed: &super::super::Homed) -> bool {
+        homed.siblings()
     }
 
     /// What skiff's log is told as `homed` begins to share quests
@@ -654,13 +661,17 @@ mod tests {
     // opens: sharing as the machine's maker, ways, a room beside,
     // lends, a sibling proven by a dial. So at every end, made or
     // not, and beside each thing the other end may be, what a held
-    // end answers is what one yet to hear answers, but for three
+    // end answers is what one yet to hear answers, but for six
     // that close: it refuses what a worker's end refuses of an end
     // not known to be lasting, so holds that end's words until it
     // says its machine, and it keeps no word said back under a
-    // worker's label. And what an end answers of a machine held is
-    // what it answers of one yet to say what it declares, but that
-    // a lasting machine shares with it in a way of its own.
+    // worker's label; and it tells no more of its sessions than a
+    // worker tells, each as a worker beside reads one, and keeps no
+    // more of a worker's. And what an end answers of a machine held
+    // is what it answers of one yet to say what it declares, but
+    // that a lasting machine shares with it in a way of its own,
+    // and that a worker, or an end held as it is, tells it few and
+    // as a worker beside reads them.
     #[test]
     fn a_machine_held_by_its_reach_is_asked_and_answered_as_one_not_known_to_be_a_worker() {
         let held = taken(&reaching_cove(), &reaching_cove(), &Guarded::of_no_node());
@@ -670,6 +681,10 @@ mod tests {
             .into_iter()
             .chain([There::Worker, There::Lasting, There::Nothing]);
         let closes = ["may_be_kept_as_a_workers", "unheard", "refuses_asks"];
+        let closes = closes
+            .into_iter()
+            .chain(["tells_few", "keeps_few", "told_as_beside"]);
+        let closes: Vec<&str> = closes.collect();
         let mut differed = std::collections::BTreeSet::new();
         for (there, made) in theres.flat_map(|there| [(there, false), (there, true)]) {
             let unlike = differ(
@@ -685,7 +700,7 @@ mod tests {
         assert_eq!(
             differed,
             closes.into_iter().collect(),
-            "and each of the three closes somewhere"
+            "and each of the six closes somewhere"
         );
         let heres = [Here::Unjudged, Here::Asking, Here::Unsaid, ours];
         let heres = heres.into_iter().chain([Here::Worker, Here::Lasting]);
@@ -694,10 +709,10 @@ mod tests {
                 &answers(here, theirs, made),
                 &answers(here, There::Unsaid, made),
             );
-            let own_way = if here == Here::Lasting {
-                vec!["now"]
-            } else {
-                Vec::new()
+            let own_way = match (here, made) {
+                (Here::Lasting, _) => vec!["now"],
+                (Here::Worker | Here::Held, false) => vec!["tells_few", "told_as_beside"],
+                _ => Vec::new(),
             };
             assert_eq!(
                 unlike, own_way,
