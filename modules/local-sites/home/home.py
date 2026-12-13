@@ -599,6 +599,23 @@ def folder(path: str) -> str:
     return "/".join(part for part in path.split("/") if part not in {"", "."}) + "/"
 
 
+def strips(root: Path, sites: list[Site]) -> int:
+    """Write the strip of each page whose site asks for one, and count those pages.
+
+    A page that can't take its strip is said and passed over: the home is
+    written by now, and every page after it still wants its own.
+    """
+    pages: dict[str, tuple[Site, str]] = {}
+    for site in (site for site in sites if site.strip):
+        pages[site.path + ("index.html" if site.path.endswith("/") else "")] = (site, site.kind)
+        pages.update({site.path + page: (site, kind) for page, kind in site.pages.items()})
+    for page, (site, kind) in pages.items():
+        path = inside(root, page)
+        if path and (why := restrip(path, strip(site, page, kind))):
+            print(f"home: the strip of {quoted(page)} wasn't written: {why}", file=sys.stderr)
+    return len(pages)
+
+
 def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) -> str:
     """Build the home in root from its sources, root's sites.json, the theme and declared rows.
 
@@ -651,18 +668,9 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     listed = {"sites": [site.row for site in sites], "taken": taken}
     write(root / "rows.json", json.dumps(listed, indent=2) + "\n")
 
-    pages: dict[str, tuple[Site, str]] = {}
-    for site in (site for site in sites if site.strip):
-        pages[site.path + ("index.html" if site.path.endswith("/") else "")] = (site, site.kind)
-        pages.update({site.path + page: (site, kind) for page, kind in site.pages.items()})
-    # A page that can't take its strip is said and passed over: the home is
-    # written by now, and every page after it still wants its own.
-    for page, (site, kind) in pages.items():
-        path = inside(root, page)
-        if path and (why := restrip(path, strip(site, page, kind))):
-            print(f"home: the strip of {quoted(page)} wasn't written: {why}", file=sys.stderr)
+    pages = strips(root, sites)
     kept = sum(site.kept for site in sites)
-    said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {len(pages)} pages"
+    said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {pages} pages"
     owning = own_scripts(root, sites)
     said += f"; scripts of their own in {', '.join(owning)}" if owning else ""
     said += f"; left out {len(unread)} row{'s' if len(unread) > 1 else ''}" if unread else ""
