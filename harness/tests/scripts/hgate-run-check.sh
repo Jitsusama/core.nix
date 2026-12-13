@@ -16,9 +16,12 @@
 # and where it passes it leaves there the log and the rc.txt main's
 # gate does (gate_passed), unless the commit holds a `nopass` file;
 # a `passes` file has it leave them however it ends, as the gate's
-# own would be left by anything that wrote them and then failed. A
-# `passlog` file is what it leaves as the log in place of its own,
-# and a `halves` file has it leave an rc.txt half-written beside it.
+# own would be left by anything that wrote them and then failed.
+# Where it leaves them, a `passlog` file is what the log holds in
+# place of its own, and a `halves` file has it stop where main's
+# gate can be stopped, between writing rc.txt under its own process
+# number and naming it rc.txt (gate_passed): the log and that half
+# lie there, and no rc.txt.
 sha=$(git rev-parse HEAD)
 main=$(git ls-remote "$(git remote get-url origin)" refs/heads/main | cut -f1)
 echo "lent-check-gate: main's gate judged $sha against $main, runtime ${PI_HOST_RUNTIME-none}"
@@ -48,7 +51,7 @@ if [[ -n $out && ! -f nopass ]] && [[ $ends == 0 || -f passes ]]; then
   printf 'head %s base %s tip none\nthe folder pkg, judged as %s against %s\nrc=0\n' \
     "$sha" "$main" "$sha" "$main" > "$out/gate-${sha:0:8}.log"
   [[ ! -f passlog ]] || cat passlog > "$out/gate-${sha:0:8}.log"
-  echo "rc=0" > "$out/rc.txt"
-  [[ ! -f halves ]] || echo "rc=" > "$out/rc.txt.part"
+  echo "rc=0" > "$out/rc.txt.$$"
+  [[ -f halves ]] || mv "$out/rc.txt.$$" "$out/rc.txt"
 fi
 exit "$ends"
