@@ -15,6 +15,13 @@ reader.
   writes and ending as it ended; a refusal said in the node's words
   and ending 255, never asked again; and a node from before named
   acts said as that, with nothing run
+- `another_accounts_node.rs`: the command told a worker socket that
+  another account holds, with no node's socket where its realm's
+  goes, as a session is where the node on its machine runs as
+  another account: a read that socket takes, what the holds ask of
+  it and what asks no node each asked as before and refused
+  nothing, and an act asked where the worker socket is the asker's
+  own asked of its node's socket
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
