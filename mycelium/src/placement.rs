@@ -3593,8 +3593,8 @@ pub(crate) mod tests {
             key: format!("lacks-{name}"),
             effect: Effect::Never,
             why: format!(
-                "its room says a session there would lack {name} and 1 more, each by \
-                 its own key; no run is kept off"
+                "its own record says a session there would lack {name} and 1 more, each by \
+                 its key; no run is kept off"
             ),
         };
         let skiff = lacking(&["tool-gateway", "delta"]);
@@ -3609,7 +3609,7 @@ pub(crate) mod tests {
             vec![Taint {
                 key: "lacks-github".to_owned(),
                 effect: Effect::Never,
-                why: "its room says a session there would lack github (key \
+                why: "its own record says a session there would lack github (key \
                       lacks-github); no run is kept off"
                     .to_owned(),
             }],
@@ -3782,14 +3782,14 @@ pub(crate) mod tests {
             longest(&eight)
         );
         assert_eq!(
-            longest(&["x".repeat(23)]),
+            longest(&["x".repeat(20)]),
             Some(most),
-            "and one name of twenty-three letters does alone, to the letter"
+            "and one name of twenty letters does alone, to the letter"
         );
         assert_eq!(
-            longest(&["x".repeat(24)]),
+            longest(&["x".repeat(21)]),
             Some(most + 2),
-            "one of twenty-four is cut, by its last two letters"
+            "one of twenty-one is cut, by its last two letters"
         );
     }
 

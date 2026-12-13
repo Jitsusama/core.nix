@@ -73224,7 +73224,7 @@ esac
         let start = || skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
         let beside = || {
             (crate::lines::said().iter())
-                .filter(|line| line.contains(WAITS_BESIDE))
+                .filter(|line| line.contains("its own record says") && line.contains(WAITS_BESIDE))
                 .count()
         };
         let mut first = Box::pin(start());
@@ -74215,7 +74215,7 @@ esac
         // The feed comes late: the room, up still, says it lacks nothing.
         osprey_links_lacking(&skiff, &[]);
         until_told(
-            "osprey's room says a session there would lack nothing, where it lacked \
+            "osprey's own record says a session there would lack nothing, where it lacked \
              delta as the time it was given to be handed that ran out",
         )
         .await;
@@ -74250,7 +74250,7 @@ esac
         );
         osprey_links_lacking(&skiff, &["github"]);
         until_told(
-            "osprey's room says a session there would lack github, where it lacked \
+            "osprey's own record says a session there would lack github, where it lacked \
              delta and github as the time it was given to be handed that ran out",
         )
         .await;
@@ -74609,7 +74609,7 @@ esac
         // Handed GitHub's sign-in: a name of those kept anew is gone.
         osprey_links_lacking(&skiff, &["delta"]);
         until_told(
-            "osprey's room says a session there would lack delta, where it lacked delta \
+            "osprey's own record says a session there would lack delta, where it lacked delta \
              and github as the time it was given",
         )
         .await;
@@ -75044,7 +75044,7 @@ esac
             .expect("the mark kept anew is watched, and taken out on a turn of its own");
         let taken = |lacked: &str| {
             let words = format!(
-                "osprey's room says a session there would lack nothing, where it lacked \
+                "osprey's own record says a session there would lack nothing, where it lacked \
                  {lacked} as the time it was given to be handed that ran out"
             );
             said.iter().any(|line| line.contains(&words))

@@ -71,7 +71,7 @@ fn room_kept_ago(told: &Path, ago: i64) {
 fn unsaid_by(told: &Path) -> String {
     format!(
         "no session the boot before this one ended is begun again at this look, since \
-         this machine would run none now: its room's record doesn't say what a session \
+         this machine would run none now: its own record doesn't say what a session \
          there would lack, since {}",
         told.display()
     )
@@ -186,7 +186,7 @@ async fn a_return_held_back_for_what_its_room_lacks_is_begun_once_the_room_lacks
         "and its line is as it was, to be asked at a later look"
     );
     let held = "no session the boot before this one ended is begun again at this look, since \
-                this machine would run none now: its room says a session there would lack \
+                this machine would run none now: its own record says a session there would lack \
                 tool-gateway and 1 more";
     assert_eq!(said_since(before, held), 1, "said once for the cause");
     room_lacks(&told, "");
@@ -316,7 +316,7 @@ async fn a_long_reason_no_return_is_begun_is_said_by_its_opening_and_a_count() {
         "none is begun while its room's record isn't there"
     );
     let whole = format!(
-        "its room's record doesn't say what a session there would lack, since {} isn't there: \
+        "its own record doesn't say what a session there would lack, since {} isn't there: \
          no queue keeps it yet, or this node was told the wrong file",
         told.display()
     );
@@ -375,7 +375,7 @@ async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
         looks_and_begins_none(&skiff, dir.path()).await,
         "nor while the record's first word is that a session would lack a thing"
     );
-    let lacks = "since this machine would run none now: its room says a session there would \
+    let lacks = "since this machine would run none now: its own record says a session there would \
                  lack tool-gateway";
     assert_eq!(
         said_since(before, lacks),
