@@ -6467,9 +6467,12 @@ fn run_as_asked(
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
-        Ok(KeyAsked::AttachHosted { host, session }) => {
-            attach_hosted(&realm, &socket, &host, &session)
-        }
+        Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
+            &realm,
+            &socket,
+            (&host, &session),
+            mycelium::ssh::by(original),
+        ),
         Ok(KeyAsked::AttachOn { machine, id }) => {
             // Told to any key alike, before the record is read, so it
             // says nothing of it; and kept nowhere, since no key was
@@ -10661,7 +10664,7 @@ fn join(socket: &Path, realm: &str, held: &Path, joined: Joined) -> io::Result<E
             hosted_attach::host_of(realm, &host).map_err(|why| {
                 not_found(format!("{name} says a pi host that isn't joined: {why}"))
             })?;
-            attach_hosted(realm, socket, &host, &conversation)
+            attach_hosted(realm, socket, (&host, &conversation), None)
         }
         By::Words(words) => join_started(&words)
             .map(|()| ExitCode::SUCCESS)
@@ -11403,7 +11406,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             attach_on(realm, socket, &on, target, words, waits)
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
-            attach_hosted(realm, socket, &host, &conversation)
+            attach_hosted(realm, socket, (&host, &conversation), None)
         }
         (None, rejoin::Target::Held(_)) => unreachable!("a held session here is read as its tree"),
     }

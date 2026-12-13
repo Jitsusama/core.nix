@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use mycelium::hold::journal::SystemJournal;
+use mycelium::ssh::By;
 use mycelium::{hold, hosted_attach, place};
 
 use super::{break_journalled, runtime};
@@ -18,12 +19,13 @@ use super::{break_journalled, runtime};
 /// ([`hold::say_gone`]), and told whether the host was ever here since it
 /// started ([`hold::say_reached`]), so the window says which. While it
 /// joins, the node at `node` is told of the join whenever somebody is at
-/// it ([`mycelium::viewed::told_while`]), a link key's ask as any.
+/// it ([`mycelium::viewed::told_while`]), a link key's ask as any
+/// but one that key's words said, as `by`, is an agent's.
 pub(super) fn attach_hosted(
     realm: &str,
     node: &Path,
-    host: &str,
-    session: &str,
+    (host, session): (&str, &str),
+    by: Option<By>,
 ) -> io::Result<ExitCode> {
     let runtime_dir = place::login_runtime().ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "this login has no runtime folder")
@@ -49,7 +51,8 @@ pub(super) fn attach_hosted(
     }
     let runtime = runtime()?;
     let joining = hosted_attach::join_here(&socket, session);
-    let left = runtime.block_on(mycelium::viewed::told_while(node, (host, session), joining));
+    let telling = mycelium::viewed::told_while(node, (host, session), by, joining);
+    let left = runtime.block_on(telling);
     // Typing is read on a thread of its own, waiting on a key nobody will
     // press now.
     runtime.shutdown_background();

@@ -116,7 +116,8 @@ impl Asked {
 /// A node asks `mycelium link --realm REALM` for a link and `mycelium
 /// --realm REALM attach ID` to join a session, or `holds ID attach` as
 /// it is spelt now, or `attach --host KEY --session ID` for a
-/// conversation within a pi host, each word plain,
+/// conversation within a pi host, which may end in `--by person` or
+/// `--by agent` ([`by`]), each word plain,
 /// since those are all that a node dials with, and a person's `mycelium
 /// attach --through` asks `attach --on MACHINE ID`, a session held on
 /// another machine joined through this one; any other words are
@@ -170,19 +171,48 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
             host,
             "--session",
             session,
-        ] if is_mycelium(program) => realm_is(asked)
-            // A host its realm has none of is refused here, and so kept,
-            // as any other ask a key may not make is.
-            .and_then(|()| crate::hosted_attach::host_of(realm, host))
-            .map(|()| Asked::AttachHosted {
-                host: (*host).to_owned(),
-                session: (*session).to_owned(),
-            }),
+            by @ ..,
+        ] if is_mycelium(program) && matches!(by, [] | ["--by", "person" | "agent"]) => {
+            realm_is(asked)
+                // A host its realm has none of is refused here, and so kept,
+                // as any other ask a key may not make is.
+                .and_then(|()| crate::hosted_attach::host_of(realm, host))
+                .map(|()| Asked::AttachHosted {
+                    host: (*host).to_owned(),
+                    session: (*session).to_owned(),
+                })
+        }
         _ => Err(format!(
             "{original:?} isn't a link or an attach, all a link key may ask"
         )),
     }
     .and_then(|ask| listed(ask, &ASKS))
+}
+
+/// Whose a view of a conversation a pi host holds is, as the words its
+/// machine's link key asked in say it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum By {
+    /// The person's, at the machine the key is of.
+    Person,
+    /// An agent's there, whose view is nobody's.
+    Agent,
+}
+
+/// Whose view `original` says it asks, by its last two words: `--by
+/// person` or `--by agent`. None where they say neither, as a client
+/// from before it could say leaves them. It is the word of whatever
+/// holds the far machine's key, read only of words [`asked`] took as
+/// joining a conversation a pi host holds, which end so in no other
+/// way.
+#[must_use]
+pub fn by(original: Option<&str>) -> Option<By> {
+    let words: Vec<&str> = original?.split_ascii_whitespace().collect();
+    match words.as_slice() {
+        [.., "--by", "person"] => Some(By::Person),
+        [.., "--by", "agent"] => Some(By::Agent),
+        _ => None,
+    }
 }
 
 /// Joining the session held as `id`, if it names one in the realm's own
