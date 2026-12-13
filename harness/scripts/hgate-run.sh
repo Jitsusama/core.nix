@@ -548,10 +548,20 @@ if [[ -n $pass ]]; then
   first=$(plain <<< "$first")
   closing=$(plain <<< "$closed")
   if [[ $worst != 0 ]]; then
-    took=$(find "$pass" -maxdepth 1 \( -name 'gate-*.log' -o -name 'rc.txt' -o -name 'rc.txt.*' \) -print -delete 2> /dev/null) || true
-    gone=0
-    [[ -z $took ]] || gone=$(wc -l <<< "$took")
-    say "pass: none, since the run ends $worst; $gone file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
+    # What was taken out is told by what lies there after, never by
+    # the names found: a name that couldn't be taken out is found too.
+    under=(-maxdepth 1 \( -name 'gate-*.log' -o -name 'rc.txt' -o -name 'rc.txt.*' \) -print)
+    took=$(find "$pass" "${under[@]}" -delete 2> /dev/null) || true
+    found=0
+    [[ -z $took ]] || found=$(wc -l <<< "$took")
+    kept=$(find "$pass" "${under[@]}" 2> /dev/null) || true
+    stays=0
+    [[ -z $kept ]] || stays=$(wc -l <<< "$kept")
+    if [[ $stays == 0 ]]; then
+      say "pass: none, since the run ends $worst; $found file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
+    else
+      say "pass: none, since the run ends $worst; of $found file(s) under a pass's names that lay in out/, $stays couldn't be taken out, so the repository's own gate may yet read what is left as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked"
+    fi
   elif [[ -z $lain ]]; then
     say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
   elif [[ $closed == "rc=0" ]]; then
