@@ -227,8 +227,8 @@ How this repository keeps Joel's repository standard:
   only an optimised build shows, a line that only a static build
   compiles under a `cfg` the head doesn't move, and the command
   linked statically, which `mycelium-needs-no-libraries` reads as
-  asking for no library. The
-  three are built with the fourth left for main, by the set laid at
+  asking for no library. The three
+  checks are built with the fourth left for main, by the set laid at
   main's tip once the head is in it, which may cover more than one
   pull. The set's log names a check and its failed tests and never
   a pull: its keeper reads which pull a red is and tells each lander
@@ -343,13 +343,13 @@ How this repository keeps Joel's repository standard:
   lays it again. The same both ways, the head keeps its road, and
   otherwise it is remade.
   Where one alone of the head and main moved that list and the other
-  moved a file that a line so moved counts, git reads neither as both's
-  and each side's checks passed alone, yet the merge may hold more old
-  words in the file than its line lets it. The head's writer then runs
-  `cargo test --test sources` on the merge's tree, unless it ran on one
-  made since main last moved the list or one of those files, and nothing
-  more where main moved no file of the head's. The landing line says
-  that tree's id, its main and the program's counts.
+  moved a file that a line so moved counts, git finds no file that both
+  moved and each side's checks passed alone, yet the merge may hold more
+  old words in the file than its line lets it. The head's writer then
+  runs `cargo test --test sources` on the merge's tree, unless it ran on
+  one made since main last moved the list or one of those files, and
+  nothing more where main moved no file of the head's. The landing line
+  says that tree's id, its main and the program's counts.
   Where a code file's id moves over the merge with no conflict and
   its id made with `--unified=0` is the same both ways, lines around
   the change moved and none of the change's own. The gate and step
@@ -473,8 +473,8 @@ How this repository keeps Joel's repository standard:
   where the head's copy has the word, what its whole run would refuse
   ahead of a build, ending there on a no, asks the head's
   `scripts/rust-is-formatted.sh`, where the head moves Rust here,
-  whether rustfmt would lay any of it out otherwise, ending there on
-  a no as well, then runs `scripts/red-first.sh`,
+  whether rustfmt would lay any of the crate's Rust out otherwise,
+  ending there on a no as well, then runs `scripts/red-first.sh`,
   the library's tests, the rest of the tests and the doc tests at
   the head on a lent machine, and says each step's end in one log. It
   tests the head alone, not what main gained since it was cut, and
