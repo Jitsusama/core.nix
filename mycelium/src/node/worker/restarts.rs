@@ -16,7 +16,15 @@
 //! said, where the session is the one that connection holds already
 //! and the hold its process runs in starts that session again
 //! ([`starts`]). Its asker is answered as one whose presence was
-//! kept. A record whose holder has gone vouches for nothing, since
+//! kept. What a hold starts again is what it starts with next: a
+//! command named for it where one stands, by its own program or
+//! from outside, and only else the one it keeps
+//! ([`crate::hold::named::starts_with`]). A session that begins
+//! again in place names itself so and quits, and the command a
+//! sprout's hold keeps names no session: read by that command
+//! alone, such an end was written, and the session read as ended
+//! to every machine until what was named presented. A record whose
+//! holder has gone vouches for nothing, since
 //! [`crate::hold::held`] passes it over. And the end of a session
 //! that left for a carry is held nowhere: a session told to carry
 //! writes its done file and ends, whoever told it and from which
@@ -32,7 +40,10 @@
 //!   end, or that its holder is gone;
 //! - as its connection closes and the presence stands for no hold
 //!   ([`Present::leave`]);
-//! - as a look finds the hold's command names that session no more;
+//! - as a look finds the hold starts with a command that names that
+//!   session no more: its holder keeps a command named in its record
+//!   before it takes the naming away, and the look reads the naming
+//!   before the record, so none finds neither;
 //! - as a look finds that [`UNSAID_AFTER`] has passed since the end
 //!   was first said, the wait after which whoever leads a session
 //!   that hung up is told so;
@@ -60,6 +71,7 @@ use super::stands::wakes;
 use super::unsaid::UNSAID_AFTER;
 use super::{Holdings, Present, reads};
 use crate::carry::through;
+use crate::hold::named::starts_with;
 use crate::store::Store;
 
 /// How long since a session's done file says it left that its end
@@ -86,14 +98,17 @@ fn lives(held: &Path, wake: &str) -> bool {
 }
 
 /// Whether the hold `wake` wakes, kept in `held`, starts `session`
-/// again: it lives ([`lives`]), and the command it keeps names that
-/// session by its whole id ([`crate::hold::turn::names`]).
+/// again: it lives ([`lives`]), and the command it starts with next
+/// ([`crate::hold::named::starts_with`]), read once the hold is
+/// found among those held, names that session by its whole id
+/// ([`crate::hold::turn::names`]).
 fn starts(held: &Path, wake: &str, session: &str) -> bool {
     lives(held, wake)
-        && crate::hold::held(held).iter().any(|one| {
-            crate::hold::wake(held, &one.id).to_str() == Some(wake)
-                && crate::hold::turn::names(&one.command, session)
-        })
+        && crate::hold::held(held)
+            .iter()
+            .find(|one| crate::hold::wake(held, &one.id).to_str() == Some(wake))
+            .and_then(|one| starts_with(held, &one.id))
+            .is_some_and(|command| crate::hold::turn::names(&command, session))
 }
 
 /// Whether `session` says, by its done file, that it left for a
@@ -249,7 +264,7 @@ impl<S: Store> Present<'_, S> {
 
     /// Settles the end held on this connection, if any, as a look
     /// is made: it is written where its hold lives no more, where
-    /// that hold's command names the session no more, and where
+    /// that hold starts the session no more ([`starts`]), and where
     /// [`UNSAID_AFTER`] has passed since the end was first said;
     /// and stays held otherwise.
     fn settles_end(&self) {
