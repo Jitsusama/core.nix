@@ -503,7 +503,8 @@ def own_scripts(root: Path, sites: list[Site]) -> list[str]:
     """Name each document whose pages load a script file of their own, with the files.
 
     A page that can't be read is passed over rather than failing the build,
-    since this only reports.
+    since this only reports. An address is the page's to write, so each is
+    quoted as any value of a row's is, for the line it is said on.
     """
     owning = []
     for site in (site for site in sites if site.kind != "app"):
@@ -518,7 +519,7 @@ def own_scripts(root: Path, sites: list[Site]) -> list[str]:
             scripts += [s for s in sources if not s.startswith(KIT) or ".." in s]
         if scripts:
             # Each named once, though several of its pages load it.
-            owning.append(f"{site.path} ({', '.join(dict.fromkeys(scripts))})")
+            owning.append(f"{site.path} ({', '.join(map(quoted, dict.fromkeys(scripts)))})")
     return owning
 
 
