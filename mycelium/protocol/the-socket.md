@@ -5324,7 +5324,9 @@ attends, is attended from then.
 As a node keeps a carry of a session from its machine it keeps the
 word on the carry's line (`"unattended": true`), as its book says it
 of the hold that session runs in then, read as that line's `starter`
-is, and never as a caller's word: one handed in makes no session
+is, or, where the carry's proof of that hold failed and so keeps no
+starter, of the hold the session's presence names (A Held Session);
+it is never a caller's word: one handed in makes no session
 unattended and takes the word from none. It keeps the word so whoever
 asked the carry, the person among them: a move changes the machine a
 session runs on, never who answers it. The arrival that carry asks
