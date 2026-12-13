@@ -91,7 +91,7 @@ import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
-import { type SaidToDo, toDosToSay } from "./presence-to-dos.ts";
+import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
 import { heldTreesOf } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
@@ -944,8 +944,8 @@ export function localPeer(at: Surroundings): Peer {
 				"looks",
 				ended ? [] : (looks ?? []).filter((look) => !kept(look.at)),
 			),
-			// Said by an ended session too: what waits on him still waits.
-			...listed("toDos", toDos),
+			// Its loaded quest's: none ended, none of a quest kept home.
+			...listed("toDos", toDosNow(toDos, quest, Boolean(ended) || home)),
 			// An ended session runs nothing, whatever it last said.
 			...(code && !ended ? { code } : {}),
 			...listed(
@@ -1290,8 +1290,7 @@ export function localPeer(at: Surroundings): Peer {
 			publish();
 		},
 		setToDos(next) {
-			const home = (quest: string) => questKeptHome(at.records.quests, quest);
-			toDos = toDosToSay(next, home);
+			toDos = toDosToSay(next);
 			publish();
 		},
 		setCode(next) {

@@ -120,17 +120,15 @@ describe("what a session has waiting on its person, in its presence", () => {
 		const { raise } = await telling();
 		await raise(TO_DO);
 		addWaiting(waiting(), kept("laid-since"));
-		expect(said(), "nothing told it of the file yet").toEqual([[TO_DO.id, 1]]);
+		const ids = () => said()?.map(([id]) => id);
+		expect(ids(), "nothing told it of the file yet").toEqual([TO_DO.id]);
 
 		await vi.advanceTimersByTimeAsync(60_000);
-		const taken = said();
+		const taken = ids();
 		addWaiting(waiting(), kept(TO_DO.id, "session-elsewhere"));
 		await vi.advanceTimersByTimeAsync(60_000);
 
-		expect(taken).toEqual([
-			[TO_DO.id, 1],
-			["laid-since", 0],
-		]);
+		expect(taken).toEqual([TO_DO.id, "laid-since"]);
 		expect(said(), "one another session now holds is that one's").toEqual([
 			["laid-since", 0],
 		]);

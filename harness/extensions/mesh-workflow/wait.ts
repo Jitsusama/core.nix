@@ -34,6 +34,7 @@ import {
 	verdictsIn,
 	verdictsOff,
 	type WaitingItem,
+	waitingKnown,
 	waitingOf,
 	waitingOff,
 	withVerdicts,
@@ -246,7 +247,7 @@ function unreachedSaid(ready: boolean): string {
 const RELAYED =
 	"No launcher reads this machine, so it reaches the person only through their steward, who was told of it. Settle it with done: true once it no longer waits.";
 
-/** How often `was` has been said: none of one whose file counts none. */
+/** The number `was` was last said under: none where its file has none. */
 function sayings(was: WaitingItem | undefined): number {
 	const said = was?.said;
 	return typeof said === "number" && Number.isSafeInteger(said) && said > 0
@@ -265,7 +266,9 @@ export function sayToDos(
 	peer: Pick<Peer, "session" | "setToDos">,
 ): void {
 	const quest = waiting.quest();
-	const held = quest ? waitingOf(waiting.folder, quest) : [];
+	const held = quest ? waitingKnown(waiting.folder, quest) : [];
+	// A file that can't be read says nothing new: what was said stands.
+	if (held === undefined) return;
 	peer.setToDos(
 		held.filter(
 			(one) => one.owner?.session === peer.session && one.quest === quest,
@@ -399,7 +402,8 @@ export function waitOnPerson(
 			steps,
 			...(owner ? { owner } : {}),
 			raisedAt: was?.raisedAt ?? now.toISOString(),
-			said: sayings(was) + 1,
+			// Its time, so a settle and a raise again give no number twice.
+			said: Math.max(sayings(was) + 1, now.getTime()),
 			checkedAt: now.toISOString(),
 		};
 		return { before, item, items: addWaiting(waiting.folder, item, now) };

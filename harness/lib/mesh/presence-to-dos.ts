@@ -6,16 +6,19 @@
  *
  * They are said on every machine alike, the person's own too, and are
  * no want: none rings and none takes a session's place for one. A
- * session that ended says them still, since what waits on him still
- * waits, until one carries its quest on and says them as its own.
+ * session says its loaded quest's alone, and one that ended says
+ * none: its list would stand as it last was, with nothing to take a
+ * settled item out, until one carries its quest on and says them as
+ * its own.
  *
  * How an item will be known done, and ready, is said in one word
  * each: `person`, `check`, or `signal:` and a signal's name. A
- * check's command is never said: it is its session's to run, on its
- * own machine, and a presence is read by every peer and crosses a
- * link whole. `said` counts how often its session has said the item
- * anew, which an answer names, so one about an earlier saying is
- * passed over.
+ * check's command is never said, nor the path of a file it waits
+ * on, said as `signal:file`: each is its session's, on its own
+ * machine, and a presence is read by every peer and crosses a link
+ * whole. `said` numbers the saying, which an answer names, so one
+ * about an earlier saying is passed over: it only grows, and is
+ * never one an earlier saying of that id had.
  *
  * An item's words are its session's own, so each is held, as it is
  * said and again as it is read, to one line of bounded length with
@@ -40,9 +43,11 @@ const MOST_TO_DOS_READ = MOST_TO_DOS_SAID * 4;
 const MOST_STEPS = 8;
 const NAME_CHARS = 200;
 
-/** The most characters of why it waits on him, and of a signal. */
+/** The most characters of why it waits on him. */
 const WHY_CHARS = 400;
-const SIGNAL_CHARS = 2000;
+
+/** How a file an item waits on is said: its path is its machine's. */
+const A_FILE = "signal:file";
 
 /** The most minutes an item says it takes: a week. */
 const MOST_MINUTES = 7 * 24 * 60;
@@ -67,24 +72,24 @@ export interface SaidToDo {
 	readonly machine?: string;
 	readonly steps?: readonly string[];
 	readonly raisedAt?: string;
-	readonly checkedAt?: string;
-	/** Which saying of it this is: 0 from before sayings were counted. */
+	/** Which saying of it this is: 0 from before sayings were numbered. */
 	readonly said: number;
-	/** How it will be known done: `person`, `check` or `signal:NAME`. */
+	/** How it will be known done: `person`, `check`, `signal:NAME`. */
 	readonly done: string;
-	/** How it will be known ready, in the same words, when it isn't yet. */
+	/** How it will be known ready, in the same words, while it isn't. */
 	readonly readyBy?: string;
 }
 
 /**
- * One word of how an item will be known, held to the three a reader
- * knows, or nothing: a signal is one an item may wait on, said whole.
+ * One word of how an item will be known, held to those a reader
+ * knows, or nothing: a signal is one an item may wait on, said whole,
+ * but a file, which is said as that and never with its path.
  */
 function known(word: unknown): string | undefined {
-	if (word === "person" || word === "check") return word;
-	const said = exact(word, SIGNAL_CHARS);
+	if (word === "person" || word === "check" || word === A_FILE) return word;
+	const said = exact(word, NAME_CHARS);
 	const signal = said.startsWith("signal:") ? said.slice(7) : "";
-	return isSignal(signal) ? said : undefined;
+	return isSignal(signal) && !signal.startsWith("file:") ? said : undefined;
 }
 
 /** How an item's file says it will be known, in one word. */
@@ -92,9 +97,19 @@ function knownBy(knowing: unknown): string | undefined {
 	if (!isRecord(knowing)) return undefined;
 	if (knowing.by === "person") return "person";
 	if (typeof knowing.check === "string") return "check";
-	return typeof knowing.signal === "string"
-		? known(`signal:${knowing.signal}`)
-		: undefined;
+	if (typeof knowing.signal !== "string") return undefined;
+	return isSignal(knowing.signal) && knowing.signal.startsWith("file:")
+		? A_FILE
+		: known(`signal:${knowing.signal}`);
+}
+
+/**
+ * A time its session's machine reads, as two machines place it alike:
+ * mesh_wait keeps one that names no zone, which is this machine's.
+ */
+function placed(value: unknown): unknown {
+	const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+	return Number.isNaN(at) ? value : new Date(at).toISOString();
 }
 
 /** `name: time` where `value` is a time two machines place alike. */
@@ -156,7 +171,6 @@ function saidToDo(one: {
 		...(machine === "" ? {} : { machine }),
 		...stepsOf(one.steps),
 		...timed("raisedAt", one.raisedAt),
-		...timed("checkedAt", one.checkedAt),
 		said: counted(one.said, Number.MAX_SAFE_INTEGER),
 		done,
 		...(readyBy === undefined ? {} : { readyBy }),
@@ -183,29 +197,42 @@ function inOrder(toDos: readonly SaidToDo[]): SaidToDo[] {
 
 /**
  * The to-dos a presence says for `items`, a session's own as its
- * quest's file keeps them, none of a quest `keptHome` answers for. A
- * file is whatever was written to it, so an item out of shape is left
- * out rather than failing the rest.
+ * quest's file keeps them. A file is whatever was written to it, so
+ * an item out of shape is left out rather than failing the rest.
  */
-export function toDosToSay(
-	items: readonly WaitingItem[],
-	keptHome: (quest: string) => boolean = () => false,
-): readonly SaidToDo[] {
+export function toDosToSay(items: readonly WaitingItem[]): SaidToDo[] {
 	const said = items.flatMap((item) => {
-		if (!isRecord(item) || keptHome(String(item.quest))) return [];
+		if (!isRecord(item)) return [];
 		const one = saidToDo({
 			...item,
+			minutes: Math.min(Number(item.minutes) || 0, MOST_MINUTES),
+			at: placed(item.at),
+			deadline: placed(item.deadline),
 			machine: isRecord(item.where) ? item.where.machine : undefined,
 			done: knownBy(item.doneWhen),
 			// One that says how in no word a reader knows is left out whole.
 			readyBy:
-				item.readyWhen === undefined
+				item.ready === true || item.readyWhen === undefined
 					? undefined
 					: (knownBy(item.readyWhen) ?? null),
 		});
 		return one === undefined ? [] : [one];
 	});
 	return inOrder(said);
+}
+
+/**
+ * Those of `toDos` a presence says now: the ones of the `quest` its
+ * session has loaded, and none where it says none at all, as one that
+ * ended or whose quest is kept home does. A quest it put down or left
+ * is not its to say, whatever it last read of that quest's file.
+ */
+export function toDosNow(
+	toDos: readonly SaidToDo[],
+	quest: string | undefined,
+	none: boolean,
+): readonly SaidToDo[] {
+	return none ? [] : toDos.filter((one) => one.quest === quest);
 }
 
 /**

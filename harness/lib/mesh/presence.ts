@@ -364,8 +364,8 @@ export interface Presence extends Roles {
 	/**
 	 * What it has waiting on the person for its quest, as it raised
 	 * each, so a launcher on another machine lists them
-	 * (presence-to-dos.ts). Said by a session that ended too, until
-	 * one carries its quest on. Missing while none waits.
+	 * (presence-to-dos.ts): its loaded quest's alone, and none once
+	 * it ended or of a quest kept home. Missing while none waits.
 	 */
 	readonly toDos?: readonly SaidToDo[];
 	/**

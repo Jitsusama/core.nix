@@ -11,9 +11,10 @@
  * its items, each with an id, what it is, why it waits, how many
  * minutes it takes, when, the window it is done in, its quest, and
  * whether he can do it now. The file outlives the session that wrote
- * it, so what waits on him is not lost when a session ends. Presence
- * says none of it: the session carries on while he does it, so it is
- * free to answer, and the launcher already shows the file.
+ * it, so what waits on him is not lost when a session ends. A
+ * presence says it as a to-do and never as a want
+ * (presence-to-dos.ts): the session carries on while he does it, so
+ * it is free to answer.
  *
  * Each file is written whole under a temporary name beside it and
  * renamed in, so a reader never sees half of one, and a file left with
@@ -149,9 +150,11 @@ export interface WaitingItem {
 	 */
 	readonly checkedAt?: string;
 	/**
-	 * How often its session has said it anew, which an answer to it
-	 * names, so one about an earlier saying is passed over. Left out
-	 * by sessions from before sayings were counted.
+	 * The number of its saying, which an answer to it names, so one
+	 * about an earlier saying is passed over: the saying's time, or
+	 * one past the last where the clock stood still, so it only grows
+	 * and a settle and a raise again give no number twice. Left out by
+	 * sessions from before sayings were numbered.
 	 */
 	readonly said?: number;
 	/**
@@ -494,11 +497,23 @@ export function waitingFile(folder: string, quest: string): string {
 
 /** What a quest has waiting now, oldest first. */
 export function waitingOf(folder: string, quest: string): WaitingItem[] {
+	// No file, or one that can't be read: nothing waits.
+	return waitingKnown(folder, quest) ?? [];
+}
+
+/**
+ * What a quest has waiting now, or nothing known where its file can't
+ * be read or parsed: only no file means nothing waits, as a clock
+ * that says what waits must tell apart (see {@link waitingOff}).
+ */
+export function waitingKnown(
+	folder: string,
+	quest: string,
+): WaitingItem[] | undefined {
 	try {
 		return itemsOf(readFileSync(waitingFile(folder, quest), "utf8"));
-	} catch {
-		// No file, or one being replaced: nothing waits.
-		return [];
+	} catch (error) {
+		return isRecord(error) && error.code === "ENOENT" ? [] : undefined;
 	}
 }
 
