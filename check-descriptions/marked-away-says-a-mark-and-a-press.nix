@@ -25,9 +25,11 @@
   row's note says a press being asked,
   then what it became, before what the mark holds; and his keys say him back over a mark
   once they have been back in use ten minutes after a stillness that ended since the mark
-  was said, with a key heard in five or more of the minutes since, never while still, in
+  was said, with a key heard in five or more of the last ten minutes, never while still, in
   use from before it or from as it was said, in a shell that has seen no stillness, over a
-  mark with no time, by a time that is none, or by a tally of fewer minutes, of another
-  coming back or of none; a key is counted once for the minute it comes in and anew at
-  each coming back; and what the journal says of that names his keys and never a press
+  mark with no time, by a time that is none, or by a tally of fewer minutes, of minutes
+  further back than ten, of another coming back or of none; a key is counted once for the
+  minute it comes in, a minute further back than ten is kept no longer, and the count is
+  begun anew at each coming back; and what the journal says of that names his keys and
+  never a press
 ''

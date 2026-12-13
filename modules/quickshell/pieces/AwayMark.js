@@ -39,7 +39,7 @@ const OWN = {
     off: "The usual way to take the mark off is to tell a session on this machine you're "
         + "back.",
     press: "Say You're Back takes the mark off for every session on this machine. Ten "
-        + "minutes back at your keys takes it off too.",
+        + "minutes back at your keys, after ten or more away from them, takes it off too.",
     fault: "The press went wrong by the launcher's own fault, which its journal names."
 };
 
