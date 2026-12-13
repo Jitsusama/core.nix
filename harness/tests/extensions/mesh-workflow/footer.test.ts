@@ -34,9 +34,10 @@ const laidIn = (emitted: readonly [string, unknown][]) =>
 		.map(([, laid]) => laid);
 
 describe("a session's footer on the mesh", () => {
-	// The status line stands down only on this word: a footer its
-	// presence never took leaves pi drawing its own line.
-	it("says on the bus each one its presence took, and no other", async () => {
+	// The status line stands down only on this word, and a footer in
+	// the presence is not yet one a window reads: so with no node read
+	// to hold it, here none at all, pi goes on drawing its own line.
+	it("says nothing on the bus of windows drawing where no node was read to hold it", async () => {
 		const { emit, emitted } = await startSession();
 
 		emit(SESSION_FOOTER, said({ ...footer, drawn: false }));
@@ -44,7 +45,7 @@ describe("a session's footer on the mesh", () => {
 		emit(SESSION_FOOTER, "~/work  main");
 
 		expect(ownPresence()?.footer).toMatchObject({ drawn: false });
-		expect(laidIn(emitted)).toEqual([{ session, drawn: false }]);
+		expect(laidIn(emitted)).toEqual([]);
 	});
 
 	it("says so for one said before its peer was made, once that peer holds it", async () => {
@@ -281,6 +282,18 @@ describe("a session's tones, tried at its own node", () => {
 				...(ownPresence()?.addresses ?? []).map((one) => `cell:${one}`),
 				`cell:${sessionAddress(session)}`,
 			]),
+		);
+	});
+
+	it("has its windows said to draw once its node is read to hold that footer", async () => {
+		const { env } = await node(true);
+		const { emit, emitted } = await startSession(env);
+
+		emit(SESSION_FOOTER, said({ ...footer, drawn: false }));
+
+		await vi.waitFor(
+			() => expect(laidIn(emitted)).toEqual([{ session, drawn: false }]),
+			{ timeout: 5_000 },
 		);
 	});
 
