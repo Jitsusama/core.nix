@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::config::{Config, Package};
+use crate::crossing::{self, Crossing};
 use crate::environment;
 use crate::follows::{self, Followed, Names};
 use crate::hold::{self, Hold};
@@ -85,8 +86,8 @@ pub enum Done {
 pub struct Outcome {
     pub done: Done,
     /// `current` moved to a commit of a branch that doesn't hold the
-    /// one it left, which that one doesn't hold either: nothing says
-    /// the move was forward (follows.rs).
+    /// one it left, whether the package follows a ref or its branch's
+    /// head: nothing says the move was forward (follows.rs).
     pub crossed: bool,
     /// Old versions removed, nothing using them.
     pub removed: usize,
@@ -194,10 +195,11 @@ pub fn update_one(
 }
 
 /// The commit an update takes: the branch's head, or the one named once
-/// it is on the branch's line and at or past what is installed. One
-/// named where the branch doesn't hold what is installed, and what is
-/// installed doesn't hold it, is no step back to tell, and crosses as
-/// a followed ref's commit does (follows.rs).
+/// it is on the branch's line and at or past what is installed. Either,
+/// where the branch doesn't hold what is installed, is no step back to
+/// guard, and crosses as a followed ref's commit does (follows.rs): a
+/// head is said to cross only where git says the branch doesn't hold
+/// it, so a mirror git can't read stops no update that follows none.
 fn chosen(
     config: &Config,
     package: &Package,
@@ -206,8 +208,18 @@ fn chosen(
     named: Option<&str>,
     env: &[(String, String)],
 ) -> Result<Followed, String> {
+    // Whether the branch holds what is installed.
+    let on_branch = |installed: &str| version::reaches(config, place, installed, head, env);
     let Some(named) = named else {
-        return Ok(Followed::Takes(head.to_owned()));
+        let crosses = place
+            .current_commit()
+            .is_some_and(|installed| !on_branch(&installed).unwrap_or(true));
+        let head = head.to_owned();
+        return Ok(if crosses {
+            Followed::Crosses(head)
+        } else {
+            Followed::Takes(head)
+        });
     };
     if !version::reaches(config, place, named, head, env)? {
         return Err(format!(
@@ -221,15 +233,51 @@ fn chosen(
     if version::reaches(config, place, &installed, named, env)? {
         return Ok(Followed::Takes(named.to_owned()));
     }
-    if version::reaches(config, place, named, &installed, env)?
-        || version::reaches(config, place, &installed, head, env)?
-    {
-        return Err(format!(
-            "{named} is behind {installed}, which is installed, so nothing was built; \
-             a step back is its own act"
-        ));
+    if !on_branch(&installed)? {
+        return Ok(Followed::Crosses(named.to_owned()));
     }
-    Ok(Followed::Crosses(named.to_owned()))
+    Err(
+        if version::reaches(config, place, named, &installed, env)? {
+            format!(
+                "{named} is behind {installed}, which is installed, so nothing was built; \
+             a step back is its own act"
+            )
+        } else {
+            format!(
+                "{named} neither holds {installed}, which is installed, nor is held by it, \
+             so nothing was built; a step aside is its own act"
+            )
+        },
+    )
+}
+
+/// Swap `folder` in as `current` and mark the swap. A move that is a
+/// crossing, given as the commit left and the one taken, is kept on
+/// file once `current` reads the commit taken, whatever failed after
+/// the link moved: a crossing that landed is kept though its update
+/// ends in an error and says nothing of it.
+fn swap_in(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    folder: &str,
+    now: SystemTime,
+    crossing: Option<(&str, &str)>,
+) -> Result<(), String> {
+    let swapped = version::swap(place, folder, now);
+    let landed = crossing.filter(|(_, to)| place.current_commit().as_deref() == Some(*to));
+    if let Some((from, to)) = landed {
+        let made = Crossing::of(now, from, to, &package.branch);
+        crossing::keep(place, &made).map_err(|why| {
+            format!(
+                "it moved from {from} to {to} of {}, which doesn't hold {from}, and that \
+                 couldn't be kept: {why}",
+                package.branch
+            )
+        })?;
+    }
+    swapped?;
+    mark_swap(config, now)
 }
 
 /// What an update takes, by the name its version goes by: a commit, or
@@ -343,8 +391,11 @@ fn update_to(
                 if let Some(hold) = hold::standing(config, now).filter(|_| from.is_some()) {
                     Done::OnHold { commit, hold }
                 } else {
-                    version::swap(&place, &folder, now)?;
-                    mark_swap(config, now)?;
+                    let crossing = from
+                        .as_deref()
+                        .filter(|_| crosses && !installed)
+                        .map(|from| (from, commit.as_str()));
+                    swap_in(config, package, &place, &folder, now, crossing)?;
                     if stale {
                         Done::Rebuilt { commit }
                     } else if installed {

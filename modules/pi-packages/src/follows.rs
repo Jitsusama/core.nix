@@ -18,16 +18,19 @@
 //! nothing yet moves nothing either, and installs nothing where no
 //! version is: the branch's head is never taken in its stead.
 //!
-//! One state has no step back to tell. What is installed that the
-//! branch doesn't hold, and that doesn't hold the ref's commit either,
-//! as after the package turned to another repository or its branch was
-//! made again without it, sits apart from everything the ref can come
-//! to name: the ref's commit is taken, as a package that follows no
-//! ref takes such a branch's head, and the update says it crossed
-//! ([`Followed::Crosses`]). Nothing there says the commit taken is the
-//! newer, so whoever may make the branch again and move the ref can
-//! put an older tree on a follower so, and the saying is the trail it
-//! leaves.
+//! One state has no step back to guard. What is installed that the
+//! branch doesn't hold, as after the package turned to another
+//! repository or its branch was made again without it, is held by
+//! nothing the ref can come to name: the ref's commit is taken, as a
+//! package that follows no ref takes such a branch's head, and the
+//! update says it crossed ([`Followed::Crosses`]). That is so though
+//! what is installed holds the commit, as on a branch wound back: a
+//! mirror keeps what its branch dropped only until git prunes it, so
+//! staying there would end on a day nothing the repository did
+//! decides. Nothing there says the commit taken is the newer, so
+//! whoever may make the branch again and move the ref can put an older
+//! tree on a follower so; the saying, kept beside the package's
+//! versions (crossing.rs), is the trail it leaves.
 
 use crate::config::{Config, Package};
 use crate::environment::run;
@@ -40,8 +43,8 @@ pub enum Followed {
     /// past what is installed.
     Takes(String),
     /// The commit the ref names, on the branch's own line, where the
-    /// branch doesn't hold what is installed and what is installed
-    /// doesn't hold the commit: nothing says which is the newer.
+    /// branch doesn't hold what is installed: nothing the ref can come
+    /// to name is past it.
     Crosses(String),
     /// What is installed, since the ref names a commit that isn't past
     /// it, or none yet.
@@ -55,7 +58,8 @@ pub enum Followed {
 /// it sits against what is installed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Names {
-    /// One what is installed holds: the ref has yet to reach it.
+    /// One what is installed holds, on a branch that holds what is
+    /// installed: the ref has yet to reach it.
     Behind(String),
     /// One that neither holds what is installed nor is held by it,
     /// where the branch holds what is installed: a commit named by hand
@@ -277,14 +281,16 @@ pub fn followed(
     if version::reaches(config, place, &installed, &commit, env)? {
         return Ok(Followed::Takes(commit));
     }
+    if !version::reaches(config, place, &installed, head, env)? {
+        // The branch doesn't hold what is installed, so the ref never
+        // comes to hold it: weighed before the two below, which a
+        // mirror that pruned what is installed can no longer tell.
+        return Ok(Followed::Crosses(commit));
+    }
     let names = if version::reaches(config, place, &commit, &installed, env)? {
         Names::Behind(commit)
-    } else if version::reaches(config, place, &installed, head, env)? {
-        Names::Apart(commit)
     } else {
-        // The branch doesn't hold what is installed, so the ref never
-        // comes to hold it and nothing says which of the two is newer.
-        return Ok(Followed::Crosses(commit));
+        Names::Apart(commit)
     };
     Ok(Followed::Stays {
         installed,
