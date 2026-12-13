@@ -49,7 +49,9 @@ while its machine's boot holds it and takes the presence back once it
 doesn't, so no marker of it is asked for here, and whether its holder
 is still there to wake it only that machine says, as a wake is asked
 of it, and one whose machine has gone out of reach is `parked` by the
-last it said; `closed` here,
+last it said, though a link tells a park naming no `wake` as ended
+once the hold it parked in has ended and its session has written
+nothing since, so such a park is `parked` nowhere; `closed` here,
 ended this boot unparked; and no `standing` for one passed over.
 Its `told` is a digest of what a shut launcher reads of the record, so
 a change whose records carry no new `told` tells a shut one nothing it

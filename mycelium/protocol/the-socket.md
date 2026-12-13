@@ -5511,7 +5511,12 @@ or waits its turn is not told. A lane held on another machine is
 judged by less, as a link says only that a session ended: it is told,
 as `ended, and how is kept on <machine>, not said to this node`, with
 when its presence was last written, once the node has known it gone
-for ten minutes, where its presence didn't say `parked`, carries no
+for ten minutes, where its presence didn't say `parked` (a link takes
+`parked` from the last presence it tells of a park of its machine's
+own that names no `wake`, saying `ended` there at the time the hold it
+parked in ended, once the end its node kept of that hold says the
+hold's program ran as its `owner.pid`, began by its `at` and ended no
+earlier, so nothing is left to start it), carries no
 `unreachableSince` (a session given up after its link dropped, which
 nothing said ended), its id is present on no machine, no later
 presence of its id went from another machine (a lane carried on is
