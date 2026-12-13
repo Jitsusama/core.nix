@@ -46,13 +46,13 @@ const WOULD_FAIL: [&str; 2] = [LOW_BATTERY, DISK_FULL];
 /// Whether no flag is told for the refusal `taint`. One no
 /// toleration lifts has none, since a flag would change nothing.
 /// The rest a toleration does lift, and a session told the flag
-/// follows it: what a room says a session started there would
-/// lack ([`lack_said`]), where it would land to fail in its first
-/// minute, so its key is named, as its why names it, and nothing
-/// is urged; a condition its work would fail under
-/// ([`WOULD_FAIL`]); and a key that isn't one plain word
-/// ([`one_word`]), which after the flag would read as more of the
-/// call than a key.
+/// follows it: what the machine's own record says a session
+/// started there would lack ([`lack_said`]), where it would land
+/// to fail in its first minute, so its key is named, as its why
+/// names it, and nothing is urged; a condition its work would
+/// fail under ([`WOULD_FAIL`]); and a key that isn't one plain
+/// word ([`one_word`]), which after the flag would read as more
+/// of the call than a key.
 fn unurged(taint: &Taint) -> bool {
     let key = taint.key.as_str();
     NEVER_LIFTED.contains(&key) || lack_said(taint) || WOULD_FAIL.contains(&key) || !one_word(key)
@@ -67,9 +67,10 @@ fn one_word(key: &str) -> bool {
     key.chars().all(plain) && key.starts_with(|first: char| first.is_ascii_alphanumeric())
 }
 
-/// Whether `key` is of what a room says a session started there
-/// would lack: one that opens as those do and isn't the node's own
-/// of a folder, which no name a room says makes.
+/// Whether `key` is of what a machine's own record says a session
+/// started there would lack: one that opens as those do and isn't
+/// the node's own of a folder, which no name such a record says
+/// makes.
 fn rooms_lack(key: &str) -> bool {
     key.starts_with(LACKS) && key != LACKS_FOLDER
 }
@@ -128,14 +129,14 @@ fn key_ending(machine: &str) -> String {
     )
 }
 
-/// What the refusal of a start ends with where what `machine`'s
-/// room lacks is among its reasons: no flag, and no ask of that
-/// machine, mends a lack, so it says whose it is to mend, the start
-/// that is taken meanwhile, and who is told.
+/// What the refusal of a start ends with where what a session on
+/// `machine` would lack is among its reasons: no flag, and no ask
+/// of that machine, mends a lack, so it says whose it is to mend,
+/// the start that is taken meanwhile, and who is told.
 fn lack_ending(machine: &str) -> String {
     format!(
-        "; what its room lacks is for whoever keeps {machine} to mend, and a start that \
-         names no machine goes wherever one takes it: {}",
+        "; what a session there would lack is for whoever keeps {machine} to mend, and a \
+         start that names no machine goes wherever one takes it: {}",
         crate::acts::TELLS
     )
 }
@@ -213,10 +214,11 @@ fn told(work: &Work, misses: &[Miss]) -> (String, String) {
 /// saying so is the one thing that changes the answer; beside any
 /// other reason they follow it and no flag does, since asked again
 /// with one the work is refused again. Where one of those other
-/// reasons is what its room lacks, the refusal ends as a lack's
-/// does ([`lack_ending`]); where none is and one is a key that
-/// isn't one plain word, as that does ([`key_ending`]); and for
-/// any other, on what is taken meanwhile ([`unlifted_ending`]).
+/// reasons is what a session there would lack, the refusal ends
+/// as a lack's does ([`lack_ending`]); where none is and one is a
+/// key that isn't one plain word, as that does ([`key_ending`]);
+/// and for any other, on what is taken meanwhile
+/// ([`unlifted_ending`]).
 fn its_own(miss: &Miss) -> (String, String) {
     let refuses = |by: fn(&Taint) -> bool| {
         (miss.because.iter()).any(|because| matches!(because, Because::Refuses(taint) if by(taint)))
