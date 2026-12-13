@@ -43,7 +43,7 @@ pub(super) fn runs_in(here: &Machine, realm: &str) -> usize {
 }
 
 /// How many acts `here` was asked of `builder`'s node in `realm`.
-fn acts_in(here: &Machine, realm: &str) -> usize {
+pub(super) fn acts_in(here: &Machine, realm: &str) -> usize {
     let act = format!("mycelium stops keep --realm {realm} -- builder ");
     asked_with(here, &act).len()
 }
