@@ -206,12 +206,21 @@ it("a class whose line couldn't be read is not judged, and a line beside the cla
   assert.equal(said("the filesystem's own"), "no line set", "which can have no line");
 });
 
-it("a line passed says since when, as far as the days kept say", () => {
+it("a line passed says since when by its name, as far as the days kept say", () => {
   const { budget } = day();
   assert.equal(
-    budget && sinceSaid(budget),
-    "Past it on each of the 30 days the disk's use is kept for, the oldest 11 Nov.",
+    budget && sinceSaid(budget, "your line"),
+    "Past your line on each of the 30 days the disk's use is kept for, the oldest 11 Nov.",
     "a line past on every day kept says how many those are",
+  );
+  const oneDay = (theDay()["budgets"] as { on: string }[]).map((held) =>
+    held.on === "used" ? { ...held, days_past: 1, past_each_day_since: "2026-12-09" } : held,
+  );
+  const lone = day({ budgets: oneDay }).budget;
+  assert.equal(
+    lone && sinceSaid(lone, "the guard's budget"),
+    "Past the guard's budget on 9 Dec, the one day the disk's use is kept for.",
+    "a line past on the one day kept says that day, and no count of days",
   );
   const within = (theDay()["budgets"] as { on: string }[]).map((held) =>
     held.on === "used"
@@ -226,19 +235,19 @@ it("a line passed says since when, as far as the days kept say", () => {
   );
   const last = day({ budgets: within }).budget;
   assert.equal(
-    last && sinceSaid(last),
-    "Last within it on 2 Dec, and past it on each of the 7 days kept since.",
+    last && sinceSaid(last, "your line"),
+    "Last within your line on 2 Dec, and past it on each of the 7 days kept since.",
     "a line last kept says the day, and the days kept since",
   );
   assert.equal(
     last && sinceSaid(last, "the guard's budget"),
     "Last within the guard's budget on 2 Dec, and past it on each of the 7 days kept since.",
-    "a line said apart from its row is named, and only once",
+    "a line is named once, and «it» after",
   );
   assert.equal(
     budget && sinceSaid(budget, "the guard's budget"),
     "Past the guard's budget on each of the 30 days the disk's use is kept for, the oldest 11 Nov.",
-    "a line named and past on every day kept is named where «it» stood",
+    "the guard's budget is said by its own name",
   );
 });
 
@@ -249,12 +258,12 @@ it("names are listed as a sentence lists them", () => {
   assert.equal(listed(["/", "/home", "/nix"]), "/, /home and /nix", "three weren't listed");
 });
 
-it("a daemon never heard is said by why: none on this machine, or one that didn't answer", () => {
+it("a daemon never heard is said by why: its socket isn't there, or it didn't answer", () => {
   const socket = "/run/user/1000/daemons/disk-account.sock doesn't answer";
   assert.equal(
     unheardSaid(`${socket}: No such file or directory (os error 2)`),
-    "No disk-account daemon is listening on this machine, so there is no account to draw.",
-    "a socket that isn't there is a machine where no daemon listens, as systemd holds one's",
+    "Its daemon's socket isn't there, so there is no account to draw.",
+    "a socket that isn't there is said as that, and never as a machine that runs no daemon",
   );
   for (const reason of [
     `${socket}: Connection refused (os error 111)`,

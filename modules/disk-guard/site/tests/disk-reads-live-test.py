@@ -18,7 +18,7 @@ again as the clock moves; name the crates a narrowed window leaves room for,
 and again those a wider one does; say broken when the daemon stops while
 keeping what it drew
 and live once it's back, stale when the server goes, a daemon it never
-reached as unheard, a machine that runs none as that and a socket that
+reached as unheard, a socket that isn't there as that and a socket that
 refuses as a daemon not answering, with why and no path; say a record it
 can't read and name the disk it shows beside one, or that it could read none;
 walk nothing of an outline nobody can see; draw a record's words as
@@ -120,13 +120,16 @@ LIVE = re.compile(
 UNDECLARED = "/home/someone/undeclared"
 HELD_BACK = "/home/someone/held-back"
 NESTED = "/home/someone/nested"
-# What the page says on a machine where no daemon listens, on the two lines in its outline's
+# What the page says where its daemon's socket isn't there, on the two lines in its outline's
 # place.
-NONE_LISTENS = (
-    "Not hearing the disk's account. No disk-account daemon is listening on this machine, "
+NO_SOCKET = (
+    "Not hearing the disk's account. Its daemon's socket isn't there, "
     "so there is no account to draw."
 )
-NONE_HERE = "The disk's account shows on a machine where its daemon is listening."
+NONE_HERE = (
+    "A machine without the daemon shows none. "
+    "Where it is installed, its socket's unit has stopped or failed."
+)
 # What its second line says as it opens, of a daemon that will tell an account.
 ONE_WILL = (
     "The disk's account shows here once its daemon tells one. Until then, "
@@ -309,7 +312,7 @@ PRESSED_AT = """(nth) => {
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
 # record went unread. One more is since when the disk has been past the guard's budget,
 # said where the budget is.
-# As measured on 13 December 2026: 32 files, 471.1 KB (482,403 bytes) and 245 elements.
+# As measured on 13 December 2026: 32 files, 471.1 KB (482,410 bytes) and 245 elements.
 BUDGET = Budget(files=32, kilobytes=472, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
@@ -1758,9 +1761,9 @@ def heard_once_told(page: Page, asked: Path, day: Record) -> None:
 
 
 def none_here(page: Page, stands: str) -> None:
-    """Read the page as a machine that runs no daemon leaves it, its foot saying `stands`."""
-    expect(page.locator("#lede"), "the page didn't say no daemon listens here").to_have_text(
-        NONE_LISTENS
+    """Read the page as a socket that isn't there leaves it, its foot saying `stands`."""
+    expect(page.locator("#lede"), "the page didn't say the socket isn't there").to_have_text(
+        NO_SOCKET
     )
     expect(page.locator("#asof"), "the foot said more or other").to_have_text(stands)
     expect(

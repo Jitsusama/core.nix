@@ -295,8 +295,8 @@ it("each field the feed passes changes what the page reads once it alone is drop
 // The most swap in use is drawn in the row of the class the guard counts swap files in,
 // which the daemon's record has, as it has the one for files under no class's root. Its
 // store is no class's, so it is a row of its own. Since when the disk's use has been past
-// the guard's budget is read, above, and drawn nowhere yet: only the line's days are. How
-// far past a line a row is drawn is the page's own reckoning from what the row holds and
+// the guard's budget is read, above, and said under the hold's facts after your line's
+// days. How far past a line a row is drawn is the page's own reckoning from what the row holds and
 // may, and no figure the record says.
 it("every part of the page the daemon's record feeds is drawn from it", () => {
   const account = read(theDaemons());
@@ -364,7 +364,8 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
         "As Btrfs counts it data, metadata, and cut but empty 63 B",
         "the guard's budget 36 B, over by 22 B",
         "data stored 44 B",
-        "Last within it on 7 Dec, and past it on each of the 2 days kept since.",
+        "Last within your line on 7 Dec, and past it on each of the 2 days kept since.",
+        "Past the guard's budget on each of the 9 days the disk's use is kept for, the oldest 1 Dec.",
         "The count had two notes",
         "open in your machines m",
       ],

@@ -40,8 +40,8 @@
   is away with the account kept and live once it's back, stale once the server goes with it
   kept through its next try, the server back while the daemon is gone said broken over the
   account kept with why and no socket's path, a daemon the server never reached said
-  unheard with no disk drawn, as no disk-account daemon running on this machine where its
-  socket isn't there and as not answering, with why and no path, where its socket refuses,
+  unheard with no disk drawn, as its daemon's socket not being there where it
+  isn't and as not answering, with why and no path, where its socket refuses,
   each at a phone's width and a desk's and held to the skill's probes unfed, then live and
   as it opens once a daemon answers there with no disk yet and drawn once it tells one, a
   record it can't read said so at the foot while the rest stays drawn with the disk shown

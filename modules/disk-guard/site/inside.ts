@@ -212,8 +212,8 @@ function holdInside(account: Account, deepest: boolean, context: Context): strin
           says: "data, metadata, and cut but empty",
           figure: size(Math.max(0, pool.devices - pool.unallocated)),
         });
-  const since = line !== null && line.over > 0 ? escaped(sinceSaid(line)) : "";
-  // The budget's days stand under the facts that state it, so the sentence names it.
+  // Both sentences of days stand under the hold's facts, so each names its line.
+  const since = line !== null && line.over > 0 ? escaped(sinceSaid(line, "your line")) : "";
   const budgeted =
     budget !== null && budget.over > 0 ? escaped(sinceSaid(budget, "the guard's budget")) : "";
   const ways = deepest
