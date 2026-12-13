@@ -1310,7 +1310,7 @@ async fn carry(
     let (running, mut ran) = mpsc::channel(crate::run::BACKLOG);
     let (entering, mut entered) = mpsc::channel(crate::run::BACKLOG);
     let (wanting, mut wanted) = mpsc::channel(BACKLOG);
-    let mut readers = Readers::new(lending, running, entering, wanting);
+    let mut readers = Readers::new(lending, running, entering, wanting, machine);
     loop {
         tokio::select! {
             line = hearing.recv() => {
