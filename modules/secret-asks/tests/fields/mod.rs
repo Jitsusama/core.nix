@@ -309,6 +309,42 @@ fn a_command_of_three_long_words_says_both_ends_of_each_and_counts_none_out() {
 }
 
 #[test]
+fn a_long_word_is_taken_where_its_least_of_56_bytes_just_fits_and_left_out_a_byte_under() {
+    // A share of 256 leaves three long words, once its brackets,
+    // its hash and a count of words are taken off, the 174 bytes
+    // that three of 56 and what stands after each come to: all
+    // three are said. A byte under, the middle one is counted out.
+    // Neither edge was held: a least of 55, and a word taken only
+    // where a byte was to spare, each passed every case (hand
+    // faults, 2026-12-13).
+    let argv = vec![two("P", "Q", 450), two("R", "S", 450), two("T", "U", 450)];
+    let room = 256 - 2 - 65;
+    let third = (room - 4) / 3;
+    assert_eq!(
+        told::command(&argv, 256),
+        format!(
+            "[{}, {}, {}]{}",
+            cut_to("P", "Q", 450, third),
+            cut_to("R", "S", 450, third),
+            cut_to("T", "U", 450, third),
+            hash_of(&argv)
+        ),
+        "a command of three long words in a share that just holds the least of each"
+    );
+    let half = (room - 1 - " (cut 1 word) ".len()) / 2;
+    assert_eq!(
+        told::command(&argv, 255),
+        format!(
+            "[{} (cut 1 word) {}]{}",
+            cut_to("P", "Q", 450, half),
+            cut_to("T", "U", 450, half),
+            hash_of(&argv)
+        ),
+        "a command of three long words in a share a byte short of the least of each"
+    );
+}
+
+#[test]
 fn short_words_between_two_long_ones_are_each_said_whole() {
     // A long word stopped its end, so one on each side of the
     // program that runs had every word between them counted out:
