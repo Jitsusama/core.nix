@@ -283,6 +283,29 @@ echo 'plain weak calm still spare upper twin more' > src/lib.rs
 commit 'fix(src): hold more'
 expect 0 to-after-note less-after-note "stood, changed, passes on main's code: upper" \
   "and one so laid that a test commit changes is run on main's code"
+# The lines over a test are read by that reader too. A helper under an
+# attribute whose string holds what opens a comment is no line of the
+# test below it, and an attribute inside a comment that a line of code
+# left open is none: a `test` commit that changes either changes no
+# test that stood.
+git checkout -q -b from-mark-held main
+printf '%s\n' '#[doc = "a /*' ' b"]' 'fn helper() {}' "${unbroken[@]}" > tests/to.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands under a helper'
+git checkout -q -b to-mark-held from-mark-held
+relaid tests/to.rs 'fn helper() {}' 'fn helper() -> u8 { 0 }'
+commit 'test(tests): the helper says more'
+expect 0 from-mark-held to-mark-held "Tests that stood, changed: 0." \
+  "a helper under a string that holds a comment's mark is no line of the test below it"
+git checkout -q -b from-note-open main
+printf '%s\n' 'fn helper() {} /* why' '   so' '*/' "${unbroken[@]}" > tests/to.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands under a long comment'
+git checkout -q -b to-note-open from-note-open
+relaid tests/to.rs '   so' '#[ignore]'
+commit 'test(tests): the comment names an ignore'
+expect 0 from-note-open to-note-open "Tests that stood, changed: 0." \
+  "an attribute inside a comment a line of code left open is none of the test's"
 across unshut $'        let it = m!(r#"a \\\n            b");' \
   $'    let it = m!(r#"a \\\n      b");' \
   "a test whose raw opening nothing shuts is told as no other test"
