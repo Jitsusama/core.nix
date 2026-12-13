@@ -231,11 +231,11 @@ async fn a_hold_that_reads_its_own_machine_alone_is_told_nothing_of_how_a_take_w
     ];
     for (fence, why) in holds {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = worker_machine(dir.path(), fence);
-        let (mut lines, _writing) = carried(&room, &beside("pipit")).await;
+        let shared = worker_machine(dir.path(), fence);
+        let (mut lines, _writing) = carried(&shared, &beside("pipit")).await;
         for machine in ["skiff", "pipit"] {
             let ask = json!({"Stood": {"machine": machine}});
-            let refusal = handed_nothing(&mut lines, refused(&room, &ask)).await;
+            let refusal = handed_nothing(&mut lines, refused(&shared, &ask)).await;
             assert!(
                 refusal.contains(why) && refusal.contains("reads its own machine's cells alone"),
                 "a hold that {why} asks {ask} and is told why not: {refusal}"
@@ -640,9 +640,9 @@ async fn a_machine_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
 /// ask in the words `chosen`.
 pub(super) async fn refused_by(machine: &str, chosen: &str) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside(machine)).await;
-    let mut session = asked(&room, json!({"Stood": {"machine": machine}}));
+    let shared = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&shared, &beside(machine)).await;
+    let mut session = asked(&shared, json!({"Stood": {"machine": machine}}));
     assert_eq!(
         handed(&mut lines, &mut session).await,
         json!({"ask": 0, "asked": "Stood"}),

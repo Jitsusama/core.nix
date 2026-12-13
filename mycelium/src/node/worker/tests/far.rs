@@ -73,11 +73,11 @@ pub(super) fn hanging_to_wait(dir: &Path, said: &str, wait: Option<Duration>) ->
 /// The link osprey dialled, as its end of a `Carry` connection to
 /// `room`'s node, opened saying `carry`, once the node carries.
 pub(super) async fn dialled(
-    room: &Shared<Memory>,
+    shared: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
     let machine = carry["Carry"]["machine"].as_str().expect("its machine");
-    let end = crate::node::tests::carried::ends_link(room, machine);
+    let end = crate::node::tests::carried::ends_link(shared, machine);
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(serve(nodes, end));
     let (reading, mut writing) = ours.into_split();

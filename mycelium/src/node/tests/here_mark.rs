@@ -19,12 +19,12 @@ fn asked(machine: &Shared<Memory>) -> Value {
 
 /// Keeps in `room`'s store what `machine` said of itself, `mark`
 /// with it.
-fn said_by(room: &Shared<Memory>, machine: &str, mark: &Value) {
+fn said_by(shared: &Shared<Memory>, machine: &str, mark: &Value) {
     let measured = facts::measure(machine, &facts::Sources::nowhere());
     let mut said = serde_json::to_value(measured).expect("a machine is JSON");
     said["here_mark"] = mark.clone();
     let said: facts::Machine = serde_json::from_value(said).expect("a machine as it crosses");
-    room.store.put_machine(&said).expect("its word is kept");
+    shared.store.put_machine(&said).expect("its word is kept");
 }
 
 #[tokio::test]

@@ -269,16 +269,16 @@ async fn an_end_asked_before_a_hold_began_again_ends_nothing_it_sprouts_since() 
 #[tokio::test]
 async fn a_machines_session_ends_the_lane_it_sprouted_below_its_own_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let below = sprouts(&room, json!({"words": ["Look"]}))
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let below = sprouts(&skiff, json!({"words": ["Look"]}))
         .await
         .expect("it sprouts below its hold");
     assert_eq!(below.machine, "skiff", "begun here");
-    let (holder, program) = holds_for_real(&room.held, &below.held);
+    let (holder, program) = holds_for_real(&skiff.held, &below.held);
     let _let_go = LetGo(vec![holder, program]);
-    lane(&room, "c1c1c1c1", &below.held);
+    lane(&skiff, "c1c1c1c1", &below.held);
 
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": below.held}})).await;
+    let ended = asks_socket(&skiff, &json!({"EndStarted": {"held": below.held}})).await;
 
     assert_eq!(
         ended,
@@ -286,16 +286,16 @@ async fn a_machines_session_ends_the_lane_it_sprouted_below_its_own_hold() {
         "the cell that sprouted it ends it, answered of this machine and its hold"
     );
     assert!(
-        !record(&room, &below.held).exists(),
+        !record(&skiff, &below.held).exists(),
         "the lane's record stands though its end was answered"
     );
     assert!(
-        record(&room, "5e551011").exists(),
+        record(&skiff, "5e551011").exists(),
         "its asker's own hold was ended with it"
     );
-    swept(&room).await;
+    swept(&skiff).await;
     assert!(
-        !record(&room, "c1c1c1c1").exists(),
+        !record(&skiff, "c1c1c1c1").exists(),
         "what the lane sprouted stands though its starter ended it"
     );
 }

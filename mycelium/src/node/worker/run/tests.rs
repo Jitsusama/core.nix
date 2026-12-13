@@ -193,9 +193,9 @@ async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_
 #[tokio::test]
 async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", Vec::new());
-    let kestrel = room.asks.running_as("kestrel", Vec::new());
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.running_as("tern", Vec::new());
+    let kestrel = skiff.asks.running_as("kestrel", Vec::new());
     for (machine, lacks) in [
         (
             "skiff",
@@ -213,7 +213,7 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
         ("wren", "no link here reaches it now"),
     ] {
         assert_eq!(
-            refused(&room, on(machine)).await,
+            refused(&skiff, on(machine)).await,
             format!(
                 "{machine:?} is no room beside skiff that a run here may name, since {lacks}, \
                  so 5e551011 runs nothing there: it could be tern"
@@ -222,10 +222,10 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
     }
     // A machine that keeps none as having made it is no room: one it
     // made would take its run as its maker's.
-    let mut unshared = room.clone();
+    let mut unshared = skiff.clone();
     unshared.shares = None;
     fs::remove_file(dir.path().join("state").join("made-by")).expect("its maker's record goes");
-    for unmade in [&room, &unshared] {
+    for unmade in [&skiff, &unshared] {
         assert_eq!(
             refused(unmade, on("tern")).await,
             "skiff keeps no machine as having made it, so it is no room and none stands \
@@ -238,7 +238,7 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
         "no machine is asked a run by any of them"
     );
     assert!(
-        !room.runs.journal.exists(),
+        !skiff.runs.journal.exists(),
         "nor placed: the record of runs keeps none"
     );
 }

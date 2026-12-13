@@ -183,19 +183,19 @@ fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
     };
     let (to_dial, _) = mpsc::unbounded_channel();
     let hello = (membership.hello(), socket.to_owned());
-    let (mut room, _) = Shared::of(store.clone(), hello, given, to_dial);
-    room.starts_apart = true;
-    hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
-    room.read_sessions();
+    let (mut skiff, _) = Shared::of(store.clone(), hello, given, to_dial);
+    skiff.starts_apart = true;
+    hold::say_fenced(&skiff.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
+    skiff.read_sessions();
     let listener = UnixListener::bind(socket).expect("skiff's node listens");
     // Its own socket is opened by the end of its link with tern alone.
-    let node = carried::ends_link(&room, "tern");
+    let node = carried::ends_link(&skiff, "tern");
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             tokio::spawn(serve(stream, node.clone()));
         }
     });
-    room
+    skiff
 }
 
 /// What skiff's seat is answered the run of `command` on tern, asked
