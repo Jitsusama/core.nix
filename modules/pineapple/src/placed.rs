@@ -205,8 +205,8 @@ fn folder_of(path: &Path) -> &Path {
 /// there that doesn't stay, the folder is held from a second read of
 /// it to the place (src/placed/hold.rs), so one another resumed,
 /// pressed or widened since the first is weighed as it then stands.
-/// What is no object is no record at either read; with none at the
-/// first, no hold is taken. Answers whether it was placed.
+/// What is no record reads as none at either ([`there`]); with none
+/// at the first, no hold is taken. Answers whether it was placed.
 ///
 /// # Errors
 ///
@@ -217,23 +217,23 @@ pub(crate) fn unless(
     unsynced: Unsynced,
     stays: impl Fn(&Value) -> bool,
 ) -> io::Result<bool> {
-    let read = || Ok::<_, io::Error>(there(path)?.filter(Value::is_object));
-    let Some(first) = read()? else {
+    let Some(first) = there(path)? else {
         return place(path, record, unsynced).map(|()| true);
     };
     if stays(&first) {
         return Ok(false);
     }
     let _alone = alone(folder_of(path));
-    if read()?.is_some_and(|now| stays(&now)) {
+    if there(path)?.is_some_and(|now| stays(&now)) {
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)
 }
 
-/// What reads at `path` as JSON, a record where it is an object and
-/// else taken for no stop. Nothing there answers none, as does what
-/// is no JSON, which a power loss may leave of a record unsynced.
+/// The record that reads at `path`, which is a JSON object. Nothing
+/// there answers none, as does what is no JSON, which a power loss
+/// may leave of a record unsynced, and JSON that is no object: no
+/// stop, so whoever reads a place by this weighs and marks records.
 ///
 /// # Errors
 ///
@@ -242,7 +242,7 @@ pub(crate) fn unless(
 /// write over.
 pub(crate) fn there(path: &Path) -> io::Result<Option<Value>> {
     match fs::read(path) {
-        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
+        Ok(read) => Ok(serde_json::from_slice(&read).ok().filter(Value::is_object)),
         // No record is kept under this name yet.
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(io::Error::new(

@@ -253,7 +253,10 @@ fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<()> {
     let mut pressed = match placed::there(&path)? {
         Some(there) if there["shadow"] == false && !resume::ended(&there) => there,
         there => {
-            if let Some(was) = there.as_ref().map(was) {
+            // What is there and reads as no record, torn or JSON
+            // that is no object, is said as that.
+            let none = || path.exists().then(|| json!("no record"));
+            if let Some(was) = there.as_ref().map(was).or_else(none) {
                 journalled(&format!(
                     "<5>writing Joel's stop of {id} over what held nothing there: {was}"
                 ));
@@ -283,11 +286,8 @@ fn journalled(line: &str) {
 
 /// What a record written over said, for the journal: who said its
 /// stop or pressed it, when it was heard, what it reached, and how it
-/// came to hold nothing; or that it was no record.
+/// came to hold nothing.
 fn was(there: &Value) -> Value {
-    if !there.is_object() {
-        return json!("no record");
-    }
     json!({
         "said_by": there["said_by"],
         "stopped_by": there["stopped_by"],
@@ -322,17 +322,15 @@ fn widen(stops: &Path, key: &str, id: &str, now: u64) -> Result<(), Refused> {
         return Err(unread_stop(stops, &unread, "widens", key, id).unwrap_or_else(gone));
     };
     let _alone = placed::alone(stops);
+    // What reads there as no record, as JSON that is no object, is
+    // none: the stop listed stands no longer, and it is left as it is.
     let mut record = placed::there(&stop.file)
         .map_err(failed)?
         .filter(|there| !resume::ended(there))
         .ok_or_else(gone)?;
-    // What reads there as no object is no record: the stop listed
-    // stands no longer, and what is there is left as it is.
-    let fields = record.as_object_mut().ok_or_else(gone)?;
-    let was = fields.get("reaches").cloned().unwrap_or(Value::Null);
-    fields.insert("was_reaching".to_owned(), was);
-    fields.insert("reaches".to_owned(), json!(["everything"]));
-    fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
+    record["was_reaching"] = record["reaches"].take();
+    record["reaches"] = json!(["everything"]);
+    record["widened"] = json!({"at": now, "by": BY});
     placed::place(&stop.file, &record, Unsynced::Left).map_err(failed)
 }
 
@@ -595,13 +593,6 @@ mod tests {
             "a live stop that stands is left, marked as pressed when the press was, \
              and nothing is said of it: {stands:?} {said:?}"
         );
-        fs::write(stops.join("s1.json"), "{\"id\": \"s1\", \"resu").expect("one torn");
-        let (stands, said) = stood(&stops, "s1", &mine);
-        assert!(
-            stands.is_ok() && said.is_empty() && record_of(&dir, "s1") == mine,
-            "what doesn't read as a record is written over, having said nothing: \
-             {stands:?} {said:?}"
-        );
         let resumed = json!({"id": "s1", "shadow": false, "said_by": "U0OTHER001",
             "words": "pineapple", "heard_at": 5, "reaches": ["quest:QEST-A"],
             "widened": {"at": 6, "by": "joel"}, "pressed": {"at": 6, "by": "joel"},
@@ -625,11 +616,23 @@ mod tests {
             stands.is_ok() && record_of(&dir, "s1") == later,
             "and his stop stands in its place: {stands:?}"
         );
-        fs::write(stops.join("s1.json"), "[1]").expect("no record");
+        for none in ["[1]", "{\"id\": \"s1\", \"resu"] {
+            fs::write(stops.join("s1.json"), none).expect("no record");
+            let (stands, said) = stood(&stops, "s1", &mine);
+            assert!(
+                stands.is_ok()
+                    && said == over(&json!("no record"))
+                    && record_of(&dir, "s1") == mine,
+                "what is there and is no record, JSON that is no object or a \
+                 record torn, is written over and said as that, {none}: \
+                 {stands:?} {said:?}"
+            );
+        }
+        fs::remove_file(stops.join("s1.json")).expect("the stop is taken away");
         let (stands, said) = stood(&stops, "s1", &mine);
         assert!(
-            stands.is_ok() && said == over(&json!("no record")),
-            "what reads and is no record says so: {stands:?} {said:?}"
+            stands.is_ok() && said.is_empty() && record_of(&dir, "s1") == mine,
+            "and a stop written where nothing is says nothing: {stands:?} {said:?}"
         );
         // A folder where the stop is written first, so it can't be.
         fs::write(stops.join("s1.json"), resumed.to_string()).expect("one resumed");
