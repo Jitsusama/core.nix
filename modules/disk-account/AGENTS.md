@@ -146,7 +146,10 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 - Before a get, a list or a watch that names a disk it serves is
   answered it reads each disk whole, as the command does, though at
   most once a second however many ask. An ask that names none of its
-  disks, by key or by place, reads nothing.
+  disks, by key or by place, reads nothing. What the guards kept,
+  which every disk's account says and which reads a README for each
+  quest that owns a root of the store, is read once a whole read, at
+  the first disk that is a mount.
 - While a watch of a disk it serves is open it looks once a minute: one
   `statvfs` a disk, the kernel's list of mounts where it serves a disk
   that isn't `/` (once a look, and once more for each such disk a

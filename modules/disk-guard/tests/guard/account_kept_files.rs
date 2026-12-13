@@ -17,7 +17,10 @@ use crate::account_kept::{DECEMBER_9, least, measured, store_read, written};
 use crate::accounting::{account, counted, sysfs};
 use crate::cli::{Machine, write_file};
 use disk_guard::accounting::{names_no_place, pool};
-use disk_guard::cli::{account_answer, account_kept_files, owed_at_a_glance, used_at_a_glance};
+use disk_guard::cli::{
+    AccountBeside, account_answer, account_answer_beside, account_kept_files, owed_at_a_glance,
+    used_at_a_glance,
+};
 use disk_guard::least::dated;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -232,6 +235,29 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         "a glance doesn't say since when a measure is owed as the answer does"
     );
     names_each_field(&said);
+}
+
+// A reader of several disks reads what the guards kept once and hands
+// it to each disk's answer (the disk-account daemon does): the answer
+// says that as it was handed. One that read the guards' files again
+// would read each quest's README once a disk.
+#[test]
+fn an_answer_handed_what_the_guards_kept_says_that_and_not_what_they_keep_now() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let before = AccountBeside::of(env);
+    write_file(&env.state.join(disk_guard::swap::FILE), PEAKS);
+    let handed = account_answer_beside(env, root, &before).unwrap();
+    let read_now = account_answer(env, root).unwrap();
+    assert_ne!(
+        read_now["swap_peaks"], handed["swap_peaks"],
+        "handed what the guards kept before swap's peaks came, the answer read them again"
+    );
+    let now = account_answer_beside(env, root, &AccountBeside::of(env)).unwrap();
+    assert_eq!(
+        now["swap_peaks"], read_now["swap_peaks"],
+        "handed what the guards keep now, the answer doesn't say what the command's does"
+    );
 }
 
 // The command and the guard are different builds for the length of a

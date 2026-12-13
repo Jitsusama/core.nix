@@ -218,6 +218,38 @@ fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_rea
     );
 }
 
+// What the guards kept is the same whichever disk is asked about, and
+// reading it reads a README for each quest that owns a root of the
+// store: read with each disk's account, a daemon of three disks read
+// those three times at every whole read.
+#[test]
+fn a_whole_read_reads_what_the_guards_kept_once_for_all_its_disks() {
+    let served = Served::saying(&["more", "third"], &json!({"used_bytes": 1}));
+    for disk in ["more", "third"] {
+        std::fs::create_dir(served.root.path().join(disk)).expect("the disk is there");
+    }
+    let read = || {
+        let set = locked(&served.set);
+        (set.reads, set.kept_read)
+    };
+    served.listed();
+    assert_eq!(
+        read(),
+        (3, 1),
+        "a whole read of three disks should read each, and what the guards kept once"
+    );
+    // A disk that is no mount is asked nothing, so a read that finds
+    // none of them one has nothing to say the guards' files beside.
+    served.set(|set| set.mounts.clear());
+    served.at(200.0);
+    served.listed();
+    assert_eq!(
+        read(),
+        (3, 1),
+        "a read that finds no disk a mount should read none, and nothing the guards kept"
+    );
+}
+
 // The root is a mount wherever it is, so the unit's daemon, which names
 // no disk, reads no list at a read or a look.
 #[test]

@@ -292,10 +292,12 @@ fn swapping(account: &Account) -> Vec<String> {
     account.swap.iter().map(said).collect()
 }
 
-/// A disk's account with what the guards kept beside it, read once for
-/// the words and the JSON alike.
-struct Read {
-    account: Account,
+/// What the guards kept that an account says beside a disk, the same
+/// whichever disk is asked about, so a reader of several disks reads
+/// it once: `ends` reads a README for each quest that owns a root of
+/// the store, and the disk-account daemon answers every disk it serves
+/// in one read.
+pub struct Beside {
     /// What the account's guard kept of swap's most each day, if it runs.
     peaks: Peaks,
     /// What the machine's guard kept of its disks' writes each day: the
@@ -317,13 +319,12 @@ struct Read {
     owed: Option<f64>,
 }
 
-impl Read {
-    /// The disk `path` is on as it is now, and what the guards kept.
-    fn of(env: &Env, path: &Path) -> std::io::Result<Read> {
-        let swaps = env.processes.join("swaps");
+impl Beside {
+    /// What the guards under `env` kept, as it is now.
+    #[must_use]
+    pub fn of(env: &Env) -> Beside {
         let store = crate::store_kept::load(&env.system_state);
-        Ok(Read {
-            account: Account::read(path, &swaps, &env.system_state)?,
+        Beside {
             peaks: crate::swap::load(&env.state),
             written: crate::written::load(&env.system_state),
             ends: super::store::Ends::of(env, store.as_ref()),
@@ -332,25 +333,30 @@ impl Read {
             // measured nothing, as the guard itself takes it.
             measured: crate::ledger::load(&env.state).last().map(|last| last.at),
             owed: owed_at_a_glance(env),
-        })
-    }
-
-    /// It as `disk-guard.account/2`.
-    fn json(&self, env: &Env) -> Value {
-        let mut answer = self.account.json();
-        answer["swap_peaks"] = peaks_said(&self.peaks).into();
-        answer["written"] = super::written::json(&self.written).into();
-        // None kept is said as null, as one that won't be said is.
-        answer["store"] = serde_json::to_value(&self.store).unwrap_or_default();
-        if let Some(kept) = &self.store {
-            super::store::say_ended(&mut answer["store"], kept, &self.ends);
         }
-        answer["quests_unread_long"] = self.ends.long_unread();
-        answer["holders_measured_at"] = self.measured.into();
-        answer["holders_owed_since"] = self.owed.into();
-        super::budgets::json(env, &self.account, &mut answer);
-        answer
     }
+}
+
+/// The disk `path` is on as it is now, read for an account.
+fn disk(env: &Env, path: &Path) -> std::io::Result<Account> {
+    Account::read(path, &env.processes.join("swaps"), &env.system_state)
+}
+
+/// `account` with `beside` as `disk-guard.account/2`.
+fn json(env: &Env, account: &Account, beside: &Beside) -> Value {
+    let mut answer = account.json();
+    answer["swap_peaks"] = peaks_said(&beside.peaks).into();
+    answer["written"] = super::written::json(&beside.written).into();
+    // None kept is said as null, as one that won't be said is.
+    answer["store"] = serde_json::to_value(&beside.store).unwrap_or_default();
+    if let Some(kept) = &beside.store {
+        super::store::say_ended(&mut answer["store"], kept, &beside.ends);
+    }
+    answer["quests_unread_long"] = beside.ends.long_unread();
+    answer["holders_measured_at"] = beside.measured.into();
+    answer["holders_owed_since"] = beside.owed.into();
+    super::budgets::json(env, account, &mut answer);
+    answer
 }
 
 /// The account of the disk `path` is on as `disk-guard.account/2`, what
@@ -364,7 +370,20 @@ impl Read {
 ///
 /// When the path isn't there, or its disk won't say its size.
 pub fn answer(env: &Env, path: &Path) -> std::io::Result<Value> {
-    Ok(Read::of(env, path)?.json(env))
+    // The disk first, as `answer_beside` reads it: a path that isn't
+    // there is refused before any file the guards kept is opened.
+    Ok(json(env, &disk(env, path)?, &Beside::of(env)))
+}
+
+/// `answer`, with what the guards kept handed in as `beside`, so a
+/// reader of several disks reads that once: the disk at `path` is read
+/// now, and `beside` says what it said when it was read.
+///
+/// # Errors
+///
+/// As `answer`.
+pub fn answer_beside(env: &Env, path: &Path, beside: &Beside) -> std::io::Result<Value> {
+    Ok(json(env, &disk(env, path)?, beside))
 }
 
 /// What the disk `path` is on holds by the kernel's own count, in one
@@ -429,24 +448,25 @@ pub(super) fn account(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let read = Read::of(env, path).map_err(|error| {
+    let account = disk(env, path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         } else {
             failed(error)
         }
     })?;
+    let beside = Beside::of(env);
     if context.format().is_json() {
-        return context.answer_to(out, &read.json(env)).map_err(failed);
+        let answer = json(env, &account, &beside);
+        return context.answer_to(out, &answer).map_err(failed);
     }
-    let Read {
-        account,
+    let Beside {
         peaks,
         written,
         store,
         ends,
         ..
-    } = read;
+    } = beside;
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
     let opening = format!(
         "{} is on a {} disk: {} used as the guard counts it ({}), {} free for files.",

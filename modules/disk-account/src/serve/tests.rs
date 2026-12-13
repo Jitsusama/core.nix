@@ -94,8 +94,10 @@ struct Set {
     panics: bool,
     /// The disks whose read doesn't, where one does.
     spared: Vec<PathBuf>,
-    /// How many disks were read whole.
+    /// How many disks were read whole, and how many times what the
+    /// guards kept was read for them.
     reads: usize,
+    kept_read: usize,
     /// The daemon the case serves, once it does, and how often it read
     /// the time with its last whole read's lock free.
     holder: Weak<Holder>,
@@ -128,6 +130,7 @@ impl Set {
             panics: false,
             spared: Vec::new(),
             reads: 0,
+            kept_read: 0,
             holder: Weak::new(),
             unheld: 0,
         }))
@@ -168,10 +171,11 @@ fn mid(set: &mut Set) {
 /// it sets none.
 fn reads(set: &Arc<Mutex<Set>>) -> Reads {
     let (whole, used, clock) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
+    let kept = Arc::clone(set);
     let (mounts, reaches, says) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
     let ticks = AtomicU64::new(0);
     Reads {
-        whole: Box::new(move |env, disk| {
+        whole: Box::new(move |env, disk, beside| {
             let answer = {
                 let mut set = locked(&whole);
                 set.reads += 1;
@@ -194,8 +198,12 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
             };
             match answer {
                 Some(answer) if disk.exists() => Ok(answer),
-                _ => cli::account_answer(env, disk),
+                _ => cli::account_answer_beside(env, disk, beside),
             }
+        }),
+        beside: Box::new(move |env| {
+            locked(&kept).kept_read += 1;
+            cli::AccountBeside::of(env)
         }),
         used: Box::new(move |disk| {
             let mut set = locked(&used);
