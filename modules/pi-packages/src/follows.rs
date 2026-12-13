@@ -12,7 +12,11 @@
 //! more than they do, and what it names is held to the branch here: a
 //! commit the branch's own line never stood at is refused, as one a
 //! merge brought in is, and so is a step back from what is installed,
-//! which stays until the ref names a commit at or past it. That keeps
+//! which stays until the ref names a commit at or past it. What is
+//! installed that the branch doesn't hold at all, as after the package
+//! turned to another repository or its branch was made again, is no
+//! step back to tell: the ref's commit is taken, as a package that
+//! follows no ref takes such a branch's head. That keeps
 //! out a commit from elsewhere; a landing of the branch's own that
 //! nothing judged is kept out by the ref alone. A ref that names
 //! nothing yet moves nothing either, and installs nothing where no
@@ -26,7 +30,7 @@ use crate::version::{self, Place};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Followed {
     /// The commit the ref names: on the branch's own line, and at or
-    /// past what is installed.
+    /// past what is installed where the branch holds that at all.
     Takes(String),
     /// What is installed, since the ref names a commit that isn't past
     /// it, or none yet.
@@ -190,9 +194,7 @@ fn on_line(
 ///
 /// Says why nothing is taken: the ref couldn't be read or names what
 /// is no commit, or it names no commit and nothing is installed, or it
-/// names one off the branch's own line, or one apart from what is
-/// installed where the branch doesn't hold that either, as one made
-/// again without it: the ref would never come to hold it.
+/// names one off the branch's own line.
 pub fn followed(
     config: &Config,
     package: &Package,
@@ -236,11 +238,9 @@ pub fn followed(
     } else if version::reaches(config, place, &installed, head, env)? {
         Names::Apart(commit)
     } else {
-        return Err(format!(
-            "{reference} of {} names {commit}, and {} doesn't hold {installed}, \
-             which is installed, so nothing was built",
-            package.url, package.branch
-        ));
+        // The branch doesn't hold what is installed, so the ref never
+        // comes to hold it and nothing says which of the two is newer.
+        return Ok(Followed::Takes(commit));
     };
     Ok(Followed::Stays {
         installed,
