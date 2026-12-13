@@ -10,6 +10,7 @@
 }:
 let
   inherit (config.jitsusama.pi.harness) settings;
+  hidden = import ./harness-hidden.nix { inherit lib; };
 in
 {
   options.jitsusama.pi.harness.settings = lib.mkOption {
@@ -25,21 +26,37 @@ in
       written while none is declared, and a setting taken out of here stays
       in the file until it is taken out there too. The values sit in the
       store, readable by every account, so none may be a secret.
+
+      `sections.workplace.hidden`, the places this machine hides from fenced
+      commands of its own, fails the build where it isn't in the shape the
+      harness reads, since the harness runs nothing fenced on a machine
+      whose rows it can't read.
     '';
   };
 
-  # A file left not JSON is said and skipped rather than stopping the rest
-  # of the switch, since a person edits it by hand.
-  config.home.activation.piHarnessTakesItsSettings = lib.mkIf (settings != { }) (
-    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${
-        lib.getExe (
-          import ./settings.nix {
-            inherit pkgs settings;
-            forgets = false;
-          }
-        )
-      } ${lib.escapeShellArg "${config.xdg.configHome}/pi/agentic-harness.pi/config.json"} || :
-    ''
-  );
+  config = {
+    # A machine whose rows the harness can't read runs nothing fenced
+    # (harness-hidden.nix), so rows out of shape stop here, at the build.
+    assertions = [
+      {
+        assertion = hidden.shaped (settings.sections.workplace or null);
+        message = "jitsusama.pi.harness.settings.sections.workplace isn't in the shape the harness reads its hidden places from, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine.";
+      }
+    ];
+
+    # A file left not JSON is said and skipped rather than stopping the rest
+    # of the switch, since a person edits it by hand.
+    home.activation.piHarnessTakesItsSettings = lib.mkIf (settings != { }) (
+      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run ${
+          lib.getExe (
+            import ./settings.nix {
+              inherit pkgs settings;
+              forgets = false;
+            }
+          )
+        } ${lib.escapeShellArg "${config.xdg.configHome}/pi/agentic-harness.pi/config.json"} || :
+      ''
+    );
+  };
 }
