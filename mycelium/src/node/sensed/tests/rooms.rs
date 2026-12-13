@@ -48,8 +48,8 @@ pub(super) fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.client = i32::try_from(std::process::id()).ok();
     shared.sensing.tray.opened(&opening(dir, table));
-    for room in ROOMS {
-        drop(shared.asks.taking_a_run(room));
+    for machine in ROOMS {
+        drop(shared.asks.taking_a_run(machine));
     }
     shared
 }
@@ -89,15 +89,15 @@ fn told(shared: &Shared<Memory>, units: &[&str], after: u64) -> (Vec<Value>, u64
     }
 }
 
-/// The lines of what `shared` answers `room` asking of `units` of
+/// The lines of what `shared` answers `machine` asking of `units` of
 /// changes after `after`.
 pub(super) fn told_to(
     shared: &Shared<Memory>,
-    room: &str,
+    machine: &str,
     units: &[&str],
     after: u64,
 ) -> Vec<Value> {
-    match asks_as(shared, room, "changes", units, after) {
+    match asks_as(shared, machine, "changes", units, after) {
         Ok(Response::RoomSensed { lines, .. }) => lines,
         other => panic!("a room's ask is answered what it senses: {other:?}"),
     }
@@ -646,8 +646,8 @@ async fn the_machines_of_a_node_ask_of_4096_units_between_them_at_most() {
     let shared = asked_by_its_link(dir.path());
     let many: Vec<String> = (0..1024).map(|number| format!("{TERN}/{number}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    for room in ["wren", "heron", "dipper", "plover"] {
-        told_to(&shared, room, &many, 0);
+    for machine in ["wren", "heron", "dipper", "plover"] {
+        told_to(&shared, machine, &many, 0);
     }
     let past = format!("{TERN}/5000");
     let why = asks_as(&shared, "siskin", "changes", &[&past], 0).expect_err("one too many");
