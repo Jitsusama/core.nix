@@ -1,0 +1,7 @@
+/two<CR> -> lit n 1,4
+/two<CR><C-l> -> unlit n 1,4
+/two<CR>3<C-l> -> unlit n 1,4
+/two<CR><C-l>n -> lit n 2,0
+/two<CR>v -> lit v 1,4
+/two<CR>v<C-l> -> lit v 1,4
+/two<CR>V<C-l> -> lit V 1,4
