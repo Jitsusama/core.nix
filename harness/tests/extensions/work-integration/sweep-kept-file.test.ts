@@ -7,10 +7,12 @@
  * file as it was, and a file that can't be written is said.
  */
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	// For the tree a linked home names by another road than the disk's.
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -179,4 +181,7 @@ it("says so where the file can't be written, the run's line told all the same", 
 		expect.stringMatching(/^ran in/),
 		"its file of the trees it kept was not written",
 	]);
+	expect(existsSync(join(work(), "sweep.log")), "its line is on file").toBe(
+		true,
+	);
 });
