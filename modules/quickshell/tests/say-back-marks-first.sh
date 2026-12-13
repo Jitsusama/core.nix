@@ -140,8 +140,23 @@ $asked
 mark: none
 pi-here: marked here" "$door"
 
-if ! bash "$say_back" --help | grep -q '^say-back  '; then
+bash "$say_back" --help > "$work/help"
+if ! grep -q '^say-back  ' "$work/help"; then
   echo "FAIL --help didn't open with the command's name and what it does" >&2
+  failed=1
+fi
+# The help's exits once drifted from the script's, one number held by
+# nothing (a council, 2026-12-13): each exit a case above saw has its
+# row, and node's own, which pass through with no row, are said.
+for code in 0 1 20 21 64 69; do
+  if ! grep -q -E "^  $code  +[^ ]" "$work/help"; then
+    echo "FAIL --help's EXIT has no row for $code, which a case here saw say-back end with" >&2
+    failed=1
+  fi
+done
+if ! grep -q -F 'node itself ends 1 or 9' "$work/help"; then
+  echo "FAIL --help doesn't say that node's own 1 and 9 pass through where it couldn't" \
+    "run the door" >&2
   failed=1
 fi
 
