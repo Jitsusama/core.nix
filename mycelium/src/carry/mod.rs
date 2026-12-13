@@ -6684,10 +6684,10 @@ mod tests {
         assert_eq!(
             last_said(&lines),
             format!(
-                "{QUEST} isn't carried, since this machine's node couldn't say whether tern \
-                 would start its sessions: {why}"
+                "{QUEST} isn't carried, since skiff's node couldn't say whether tern would \
+                 start its sessions: {why}"
             ),
-            "saying it was this machine's node that couldn't say"
+            "saying it was skiff's node that couldn't say"
         );
         assert!(
             realm.steered.is_empty() && realm.shared.is_empty() && realm.started.is_empty(),
