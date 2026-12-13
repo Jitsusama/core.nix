@@ -5,8 +5,9 @@
 //! writers' gate and its second step where main moves under it, and
 //! says what is still to run by which of the head's files main moved.
 //! None of them: nothing. Pages alone, `PROTOCOL.md`, a page under
-//! `protocol/` or `RETRIES.md`: the four programs that read the
-//! pages, and rumdl, on the merge's tree, and the library's tests
+//! `protocol/` or `RETRIES.md`: the two programs that read the
+//! pages, the pages' own cases and rumdl, on the merge's tree, and
+//! the library's tests
 //! with them where the head touches the crate's code and no earlier
 //! merge's tree was run. Any other file: the library's tests whole
 //! and each test program the head adds or changes, on that tree. A
@@ -167,9 +168,12 @@ pub struct Under<'a> {
     pub tree: Option<&'a str>,
 }
 
-/// What is still to run where main moved pages alone.
-const PAGES_RUN: &str = "`cargo test --test written --test mission_written --test sources \
-     --test pinned` and rumdl, main having moved pages alone, and with them, where the head \
+/// What is still to run where main moved pages alone: each reader
+/// of a page that `mycelium/AGENTS.md` names for that run, where a
+/// case of the crate's holds the names to what its tree shows.
+const PAGES_RUN: &str = "`cargo test --test written --test mission_written`, \
+     `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/ in the \
+     crate's shell and rumdl, main having moved pages alone, and with them, where the head \
      touches the crate's code and no earlier merge's tree was run, the library's tests whole \
      and every test program the head adds or changes; the landing line says that tree's id \
      and the main it was made with, and, where an earlier merge's tree was run, that tree's \
@@ -214,8 +218,9 @@ const OWNERS: &str = "a gate and a second step that passed stand only where each
 const OWNERS_RUN: &str = "the library's tests whole and every test program the head adds or \
      changes; the landing line quotes the line that moved and says each id both ways";
 
-/// Whether `file` is one of the folder's pages, which four test
-/// programs and rumdl read and no other code does.
+/// Whether `file` is one of the folder's pages, which the two test
+/// programs and the script [`PAGES_RUN`] names read, and rumdl, and
+/// which no Rust under the folder's `src` takes in.
 fn page(file: &str) -> bool {
     file.strip_prefix(JUDGED).is_some_and(|within| {
         within == "PROTOCOL.md" || within == "RETRIES.md" || within.starts_with("protocol/")
