@@ -233,6 +233,26 @@ fn a_command_of_two_long_words_says_the_shorter_whole_and_cuts_the_longer() {
 }
 
 #[test]
+fn a_command_of_two_words_past_half_each_cuts_both_and_counts_none_between() {
+    // Neither fits in half of the room, so each has half, the odd
+    // byte the first's. Nothing stands between the two, so only
+    // what stands between any two words is said there: a count of
+    // no words left out passed every case (hand faults, 2026-12-13).
+    let argv = vec![two("P", "Q", 450), two("T", "U", 450)];
+    let room = ROOM - 2;
+    assert_eq!(
+        told::command(&argv, 1024),
+        format!(
+            "[{}, {}]{}",
+            cut_to("P", "Q", 450, room - room / 2),
+            cut_to("T", "U", 450, room / 2),
+            hash_of(&argv)
+        ),
+        "a command of two words of 900 bytes"
+    );
+}
+
+#[test]
 fn a_command_of_three_long_words_cuts_its_first_and_last_and_counts_the_one_between() {
     // None fits whole in what is kept for whole words, so the first
     // and the last are each cut to half of the room, less the 14
