@@ -344,6 +344,12 @@ impl<S: Store> End<S> {
     /// is said. `id` is of the one count of this end's asks, so it
     /// is said for no other while the link stands. A run that is
     /// fed is fed over the link from here on ([`Self::feeds`]).
+    ///
+    /// Entries whose asker left while they waited on this end's loop
+    /// are asked of nobody: the other end would start a reader only
+    /// to be told behind the ask to end it, and would hold a turn
+    /// for it meanwhile that an asker who stays is then refused. A
+    /// run so left is still asked and let go, as it was.
     async fn ask_followed(
         &mut self,
         id: u64,
@@ -360,6 +366,7 @@ impl<S: Store> End<S> {
                 }
                 (Frame::Run { ask: id, run }, Response::Running { machine })
             }
+            Asked::Entries(_, asker) if asker.is_closed() => return Ok(()),
             Asked::Entries(which, asker) => {
                 let entered = self.follow(id, asker, RunSaid::Unentries(id));
                 self.runs.entered.insert(id, entered);
