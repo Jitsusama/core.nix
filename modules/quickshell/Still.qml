@@ -84,23 +84,36 @@ Singleton {
     }
 
     function say(): void {
-        said = Date.now();
-        kept.setText(Stillness.line(all.state, said, locked));
+        write(all);
+    }
+
+    // Writes the line for `next` and only then keeps it and when it was
+    // written. The write is asked of a file that blocks on it and has
+    // returned before anything else moves: the hour, which is read from
+    // what is kept here, was said gone or back before its line was
+    // written, at a start and in a look (a council, 2026-12-12). A
+    // write that fails says nothing yet and is kept as written all the
+    // same.
+    function write(next: var): void {
+        const now = Date.now();
+        kept.setText(Stillness.line(next.state, now, locked));
+        all = next;
+        said = now;
     }
 
     // What one thing heard gives (Stillness.js): kept, and where it has
-    // words for the journal, written on the line and then said there, as
-    // Away.qml's settle does, so the journal's word means the line is
-    // written. Said first, a reader of the journal found the line of a
-    // moment before: a check of a start that had done the right thing
-    // failed at a gate on the line the shell wrote as it started
+    // words for the journal, written on the line and then said there,
+    // so the journal's word follows a write that was asked and had
+    // returned. Said first, a reader of the journal found the line of
+    // a moment before: a check of a start that had done the right
+    // thing failed at a gate on the line the shell wrote as it started
     // (2026-12-12).
     function take(heard: var): void {
-        all = heard.all;
         if (heard.said === "") {
+            all = heard.all;
             return;
         }
-        say();
+        write(heard.all);
         console.info(`still: ${heard.said}`);
     }
 

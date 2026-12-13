@@ -2,11 +2,16 @@
 // account's own file beside it, for a check that starts it on a real niri
 // (modules/quickshell/tests/still-starts-as-it-ended-on-niri.sh) rather than
 // in a machine. It says whether the hour is gone as it starts and each time
-// that changes, which Still's own look does before it says how it ended, so
-// the check reads the last of these once that look is said and waits on no
-// time of its own. It says too when two seconds have passed with no key, a
+// that changes, so the check reads the last of these once Still's look is
+// said and waits on no time of its own. It says each write of the line as
+// Still says it made one: when, whether a look is owed with it, and the
+// line as this shell reads it back from the file there and then, so the
+// check holds a look's line to be in the file before the look is said,
+// and a start that owes no look to say so as it starts, by the order of
+// this log alone. It says too when two seconds have passed with no key, a
 // second after a look would have been, for a start that owes none.
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 
@@ -16,10 +21,37 @@ ShellRoot {
     // Still is made at its first use, so the root names it as the shell starts.
     readonly property bool gone: Still.gone
     onGoneChanged: say()
-    Component.onCompleted: say()
+    // When Still last wrote its line. Still moves it once the write has
+    // returned, so the file is read here with nothing between the two.
+    readonly property real written: Still.said
+    onWrittenChanged: wrote()
+    Component.onCompleted: {
+        say();
+        wrote();
+    }
 
     function say(): void {
         console.info(`still check: the hour is ${root.gone ? "gone" : "not gone"}`);
+    }
+
+    // The file is asked for again and waited on: a view that has read
+    // once answers what it read then until its next read lands, so the
+    // word here was of the line before (2026-12-13).
+    function wrote(): void {
+        line.reload();
+        line.waitForJob();
+        const owed = Still.all.owed ? "yes" : "no";
+        console.info(`still check: the line written at ${root.written}, a look owed ${owed}, `
+            + `reads ${line.text().trim()}`);
+    }
+
+    FileView {
+        id: line
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/quickshell-still`
+        printErrors: false
+        // Read whole as it is asked for, so the word above is of the file
+        // as it stood at the write.
+        blockLoading: true
     }
 
     IdleMonitor {
