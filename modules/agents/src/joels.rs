@@ -6,7 +6,7 @@
 //! Waiting.js, whose cases these tests carry; apart from session.rs since
 //! the rule changes with the kinds of want, not with a session's record.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
@@ -17,12 +17,14 @@ use crate::session::{Session, is_set};
 /// might give them: a quest, or a session's own address (Waiting.standing);
 /// and the instant that is judged at, which a want riding out its machine's
 /// redial is weighed by (`Session::rides`), with the sessions elsewhere he
-/// could join before their machines went out of reach (`joined_still`).
+/// could join before their machines went out of reach (`joined_still`)
+/// and when each was last heard in reach (ride.rs's `reached_still`).
 #[derive(Debug, Default)]
 pub struct JoelCan {
     names: HashSet<String>,
     at: i64,
     joined: HashSet<String>,
+    reached: HashMap<String, i64>,
 }
 
 impl JoelCan {
@@ -57,6 +59,20 @@ impl JoelCan {
         self.joined.contains(address)
     }
 
+    /// The same, knowing when each session elsewhere was last heard in
+    /// reach, by address, in milliseconds since 1970.
+    #[must_use]
+    pub fn reaching(mut self, reached: &HashMap<String, i64>) -> Self {
+        self.reached.clone_from(reached);
+        self
+    }
+
+    /// When the session at `address` was last heard in reach, or none
+    /// where it never was while this daemon ran.
+    pub fn reached(&self, address: &str) -> Option<i64> {
+        self.reached.get(address).copied()
+    }
+
     /// Who has something Joel can do now, from the to-do daemon's
     /// records (modules/to-do), which judge each to-do `now`, `later` or
     /// `done`: each one now names its quest, the address the harness
@@ -80,6 +96,7 @@ impl JoelCan {
             names,
             at: 0,
             joined: HashSet::new(),
+            reached: HashMap::new(),
         }
     }
 }
@@ -89,7 +106,7 @@ impl JoelCan {
 /// each `earlier` held whose machine is out of reach now, when the node
 /// gives none (mycelium says how to attach only while a link reaches the
 /// machine). One no longer among `sessions` is held no more. The shell
-/// keeps the same (Waiting.js's joinedStill), so a want rides a redial in
+/// keeps the same (Rides.js's joinedStill), so a want rides a redial in
 /// the Agents row exactly where it rides in For You.
 pub fn joined_still<'a, S: std::hash::BuildHasher>(
     earlier: &HashSet<String, S>,
