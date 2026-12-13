@@ -1,7 +1,8 @@
 # shellcheck shell=bash # The check that reads it runs under bash.
 # What a case of chunks-given-back-check.sh,
-# chunks-given-back-floor-check.sh or
-# chunks-given-back-packing-check.sh expects of the run before it,
+# chunks-given-back-floor-check.sh,
+# chunks-given-back-packing-check.sh or
+# chunks-given-back-room-check.sh expects of the run before it,
 # read after chunks-given-back-stand-ins.sh, whose folder of files
 # ($work) these read: each says what the run did where its case
 # expected otherwise, with what the script said, and ends the check.

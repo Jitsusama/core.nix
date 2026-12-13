@@ -11,7 +11,9 @@
 # than 8 GiB, until a quarter of it, 4 GiB at least, is empty or the
 # chunks left are 70% full, ending and failing as the data steps do;
 # what a unit may name in their place, and what a night of packing
-# says it cost, are chunks-given-back-packing-check.sh's.
+# says it cost, are chunks-given-back-packing-check.sh's, and the
+# room it may name to pack the fuller chunks under is
+# chunks-given-back-room-check.sh's.
 # It starts no step while someone is at the machine, asking each half
 # minute until they go or 06:00 comes; and a step under way as someone
 # comes is ended and run again once they have gone, one that outlives

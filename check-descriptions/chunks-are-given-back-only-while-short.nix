@@ -52,12 +52,16 @@
   stops at chunks 40% full, saying the room and that it stops there and how far it went
   as it ends, ending well and failing by that step as another night does by the one at
   70%, and waiting for nobody before it ends, one with fewer packs to 70% and says so,
-  the room judged as a wait for someone left it, before the first step, between two or
-  before the step at 25% or 40%, and as the steps before left it with what they handed
-  back, said again where it differs, and not once the step at 40% has started, a room
-  no larger than packing wants said as one that never packs them, one whose unit
-  names none packs to 70% whatever is in no chunk and says nothing of it, none at all
-  named never packs the fuller chunks, and a name that isn't one whole number of six
+  the room judged as a wait for someone left it, before the first step, between two,
+  before the step at 25% or 40% or before the step at 40% is run again, and as the
+  steps before left it with what they handed back, one alone or two between them, said
+  again where it differs, and not once a fuller step has begun, a reading after a step
+  under what packing wants sending the night to the data chunks as one after a wait
+  does, a room no larger than packing wants, on a disk whose tenth is under 50 GiB
+  too, said as one that never packs them with what packing wants to a tenth of a GiB,
+  one whose unit names none reads no room after a step and packs to 70% whatever is in
+  no chunk, saying nothing of it, none at all named never packs the fuller chunks and
+  says nothing of what packing wants, and a name that isn't one whole number of six
   digits at the most with no zero before it, nothing, a line break after it and
   another alphabet's digits in a locale of wider letters too, is refused by day as by
   night, before anything is read, with what it was read as and a command to try, the

@@ -1,6 +1,7 @@
 # shellcheck shell=bash # The check that reads it runs under bash.
-# What chunks-given-back-check.sh, chunks-given-back-floor-check.sh
-# and chunks-given-back-packing-check.sh run chunks-given-back.sh,
+# What chunks-given-back-check.sh, chunks-given-back-floor-check.sh,
+# chunks-given-back-packing-check.sh and
+# chunks-given-back-room-check.sh run chunks-given-back.sh,
 # the script named first, among: stand-ins for btrfs, date, timeout
 # and sleep, each answering only the calls the script may make, the
 # accounts' runtime folders in a folder of its own, where a mark says
@@ -157,6 +158,19 @@ felled() {
   trap - TERM
   kill "-\$1" "\$\$"
 }
+# What a step gives, the bytes named: to what is in no chunk for a
+# data step, and off what the metadata chunks take for a metadata
+# one. Where a case says so, what a metadata step takes off its
+# chunks goes into no chunk, both copies of it, as chunks handed back
+# do, however the step ends. Only where a case says so: the cases
+# older than the script's reading after a step hold their bounds with
+# the room in no chunk left as the case set it.
+gave() {
+  echo \$((\$(cat "\$room") + sign * \$1)) >"\$room"
+  if [ "\$sign" -eq -1 ] && [ -e "$work/hands-back" ]; then
+    echo \$((\$(cat "$work/free") + 2 * \$1)) >"$work/free"
+  fi
+}
 said() {
   case "\${moves:-1}" in
   unsaid) ;;
@@ -206,7 +220,7 @@ lasts() {
     mv "\$written.new" "\$written"
   fi
   echo "\$step" >>"$work/ended"
-  echo \$((\$(cat "\$room") + sign * \$1)) >"\$room"
+  gave "\$1"
 }
 comes() {
   : >"$mark"
@@ -252,7 +266,7 @@ ends)
   exit 124
   ;;
 ends+*)
-  echo \$((\$(cat "\$room") + sign * \${gives#ends+})) >"\$room"
+  gave "\${gives#ends+}"
   echo 06:00:00 >"$work/clock"
   exit 124
   ;;
@@ -306,16 +320,11 @@ stays+*)
     echo "\$step" >>"$work/ended"
     felled TERM
   fi
-  echo \$((\$(cat "\$room") + sign * \${gives#stays+})) >"\$room"
+  gave "\${gives#stays+}"
   said
   ;;
 *)
-  echo \$((\$(cat "\$room") + sign * \${gives:-0})) >"\$room"
-  # Where a case says so, what a metadata step takes off its chunks
-  # goes into no chunk, both copies of it, as chunks handed back do.
-  if [ "\$sign" -eq -1 ] && [ -e "$work/hands-back" ]; then
-    echo \$((\$(cat "$work/free") + 2 * \${gives:-0})) >"$work/free"
-  fi
+  gave "\${gives:-0}"
   said
   ;;
 esac
