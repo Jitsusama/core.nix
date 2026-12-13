@@ -253,23 +253,25 @@ impl Own for At<'_> {
 /// `named`, this ask's environment, then mycelium's counts, asked of
 /// main's copy of their script (`lists.rs`), then the rows of the
 /// lists that only shrink, held to main's (`lists/rows.rs`), then which road a head
-/// of mycelium's is on where main moved under it, which is told and
-/// owes nothing (`which/`). The last four read main in the
-/// repository at `repo`.
+/// of mycelium's is on where main moved under it and whether a run made before
+/// it moved stands, each told and owing nothing (`which/`, `which/past.rs`).
+/// The last five read main in the repository at `repo`.
 fn gates(
     repo: &std::path::Path,
     (commit, main): (&str, &str),
     files: &[String],
     named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
-) -> [Result<Option<String>, String>; 5] {
+) -> [Result<Option<String>, String>; 6] {
     let writers = named(super::writers::FOLDER);
     let harness = named(super::harness::FOLDER);
+    let past = super::which::past::here(repo, (commit, main), files, named);
     [
         super::writers::here(commit, main, files, writers.as_deref()),
         super::harness::here(repo, commit, main, files, harness.as_deref()),
         super::lists::here(repo, commit, main, files),
         super::lists::rows::here(repo, commit, main),
         Ok(super::which::here(repo, commit, main, files)),
+        Ok(past),
     ]
 }
 
@@ -310,7 +312,7 @@ mod tests {
         let only = |word: &'static str| {
             move |asked: &str| (asked == word).then(|| "/no/such/folder".into())
         };
-        let [writers, harness, _, _, _] = gates(
+        let [writers, harness, ..] = gates(
             &repo,
             at,
             &moves("harness/a/b.ts"),
@@ -323,17 +325,17 @@ mod tests {
             "a harness head with its folder named wasn't asked the harness's gate of that \
              folder alone: {writers:?} {harness:?}"
         );
-        let [writers, harness, counts, rows, road] = gates(
+        let [writers, harness, counts, rows, road, past] = gates(
             &repo,
             at,
             &moves("harness/a/b.ts"),
             &only("WRITERS_GATE_OUT"),
         );
         assert_eq!(
-            [counts, rows, road],
-            [Ok(None), Ok(None), Ok(None)],
+            [counts, rows, road, past],
+            [Ok(None), Ok(None), Ok(None), Ok(None)],
             "a head moving nothing under mycelium/ and no row of a list that only shrinks \
-             was asked of its counts or its rows, or told its road"
+             was asked of its counts or its rows, or told its road or of a run past"
         );
         assert!(
             writers == Ok(None)
@@ -342,7 +344,7 @@ mod tests {
                     .is_err_and(|why| why.contains("HARNESS_GATE_OUT names no folder here")),
             "the writers' folder was read as the harness's: {writers:?} {harness:?}"
         );
-        let [writers, harness, counts, _, road] = gates(
+        let [writers, harness, counts, _, road, _] = gates(
             &repo,
             at,
             &moves("mycelium/src/main.rs"),
@@ -378,7 +380,7 @@ mod tests {
         std::fs::write(repo.join(row), "{ \"x\" = 1; }\n").unwrap();
         crate::tests::git_in(&repo, &["add", row]);
         let head = crate::tests::commit(&repo, "b");
-        let [.., rows, _] = gates(&repo, (&head, &main), &[row.to_owned()], &|_| None);
+        let [.., rows, _, _] = gates(&repo, (&head, &main), &[row.to_owned()], &|_| None);
         std::fs::remove_dir_all(&repo).unwrap();
         assert!(
             rows.as_ref()

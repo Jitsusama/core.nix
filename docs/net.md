@@ -184,6 +184,30 @@ are the writer's, on a machine lent for builds, and a head that holds a
 merge of main's is read from its base with main as any other
 (`tools/merge-net/src/ready/which/mod.rs`).
 
+Beside its road such a head is told whether a run made on a merge's tree
+still stands once main has moved past the main it was made with, by four
+terms of mycelium's road (mycelium/AGENTS.md), so no writer counts them
+by hand. The writer names that main in `MERGED_RUN_MAIN`; with none
+named the terms are read since the head's base, which asks more, and
+where main moved none of the head's files since a named main, the run
+stands as it is. The line says each term passed or failed: (1) git merges
+the two with no conflict and each shared file's change reads the same
+over that merge as at the head, as the road reads it; (2) in each file
+both moved since, no line main changed lies ten lines or fewer from one
+the head changed, in the merged file, and where one does, the file and
+both lines; (3) no name a line the head takes out of a file of Rust
+defines, and no quoted string a line it takes out holds, is in a line
+main added since, and where one is, the name or the string, the file it
+left and main's first line with it; (4) `cargo check --all-targets` on
+the merge's tree, which `ready` doesn't run yet and tells the writer to.
+Each is plain reading of one line: a name is what stands after `fn`,
+`struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
+`macro_rules!` and the head defines nowhere again, counted as a whole
+word; a string is counted as it is written, its quote marks with it, and
+one that holds no letter is passed over. The line refuses nothing and
+reads no run: that the run named was green is its writer's to say
+(`tools/merge-net/src/ready/which/past.rs`).
+
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
 at origin's main and run inside the `harness` folder of a tree at the head
