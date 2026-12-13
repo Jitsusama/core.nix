@@ -290,18 +290,21 @@ impl<W: AsFd> Aside<W> {
         } else {
             taken != ended && taken != counted && taken != whole.len()
         };
-        if taken == whole.len() {
+        // A count taken whole has said its lines lost, and why:
+        // said again with the line behind it, a tally of the counts
+        // came to more than was lost.
+        let count_said = unsaid > 0 && taken >= counted;
+        if count_said {
             door.why = None;
-            self.unsaid.store(0, Ordering::SeqCst);
-        } else if unsaid > 0 && taken >= counted {
-            // The count was taken whole, so its lines were said
-            // lost: said again with this one, a tally of the counts
-            // came to more than was lost.
-            door.why = None;
-            self.unsaid.store(1, Ordering::SeqCst);
-        } else {
-            self.unsaid.store(unsaid + 1, Ordering::SeqCst);
         }
+        let left = if taken == whole.len() {
+            0
+        } else if count_said {
+            1
+        } else {
+            unsaid + 1
+        };
+        self.unsaid.store(left, Ordering::SeqCst);
     }
 
     /// Tells the journal at `journal` how many lines went unsaid,
