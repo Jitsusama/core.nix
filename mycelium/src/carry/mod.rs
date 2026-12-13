@@ -1087,7 +1087,7 @@ pub fn failed_here_said(
 const FAILED_SAID: usize = 1000;
 
 /// What whoever ordered the carry of `names`, the sessions of `quest`
-/// going to `to`, is told once this machine's node has carried it on
+/// going to `to`, is told once the node of `here` has carried it on
 /// and it `ended`: where it went through, how many started there and
 /// which were passed over; where it failed, the step and that step's
 /// own words, as [`failed_at`] read them, since they are the only place
@@ -1098,7 +1098,7 @@ const FAILED_SAID: usize = 1000;
 /// which nothing a session wrote reads as the node's.
 #[must_use]
 pub fn ended_said(
-    (quest, names, to): (&str, &str, &str),
+    (quest, names, here, to): (&str, &str, &str, &str),
     ended: Result<&Carried, Option<&(String, String)>>,
 ) -> String {
     let carry = format!("The carry of {names} ({quest}) to {to} that you ordered");
@@ -1115,22 +1115,13 @@ pub fn ended_said(
             };
             format!("{carry} went through: {started} started on {to}{passed}.")
         }
-        Err(Some((step, said))) => format!(
-            "{carry} failed at its {} step, and this machine's node carries it no \
-             further: {}",
-            step_said(step),
-            said_whole(said)
-        ),
-        Err(None) => format!(
-            "{carry} failed, and this machine's node carries it no further; no step \
-             said why."
-        ),
+        Err(failed) => no_further(&carry, here, failed),
     }
 }
 
 /// What the cell that orchestrates `quest` is told where a carry of
-/// `names`, its sessions, to `to`, which `by` ordered and it didn't,
-/// `failed` and left one of them closed where it was: the step and
+/// `names`, its sessions on `here`, to `to`, which `by` ordered and it
+/// didn't, `failed` and left one closed where it was: the step and
 /// that step's own words, escaped and cut as [`ended_said`] cuts
 /// them. A session that asked its own carry, and one its node carried
 /// to ease the machine, has nobody else that reads why it rests: the
@@ -1138,17 +1129,17 @@ pub fn ended_said(
 /// orderer is no address at all.
 #[must_use]
 pub fn orchestrator_said(
-    (quest, names, to): (&str, &str, &str),
+    (quest, names, here, to): (&str, &str, &str, &str),
     by: &str,
     failed: Option<&(String, String)>,
 ) -> String {
     let carry =
         format!("The carry of {names} ({quest}, which you orchestrate) to {to}, ordered by {by},");
-    no_further(&carry, failed)
+    no_further(&carry, here, failed)
 }
 
-/// What the cell that started `names`, sessions of `quest`, is told
-/// where their carry to `to`, which `by` ordered and it didn't,
+/// What the cell that started `names`, sessions of `quest` on `here`,
+/// is told where their carry to `to`, which `by` ordered and it didn't,
 /// `failed` and left them closed where they were: that it hears as
 /// the cell that started them, which says no more of whose they are
 /// than that, then the step and that step's own words, escaped and
@@ -1157,7 +1148,7 @@ pub fn orchestrator_said(
 /// is most often the cell that started the quest's sessions.
 #[must_use]
 pub fn starter_said(
-    (quest, names, to): (&str, &str, &str),
+    (quest, names, here, to): (&str, &str, &str, &str),
     by: &str,
     failed: Option<&(String, String)>,
 ) -> String {
@@ -1165,24 +1156,24 @@ pub fn starter_said(
         "You are told this as the cell that started {names}, whose carry ({quest}) to {to}, \
          ordered by {by},"
     );
-    no_further(&carry, failed)
+    no_further(&carry, here, failed)
 }
 
 /// That what `carry` opens by naming `failed`, at the step and with
 /// the step's own words where one said why, escaped and cut as
-/// [`ended_said`] cuts them, and that the node carries it no further.
-fn no_further(carry: &str, failed: Option<&(String, String)>) -> String {
+/// [`ended_said`] cuts them, and that the node of `here`, said by its
+/// machine's name since whoever is told may be on another, carries it
+/// no further.
+fn no_further(carry: &str, here: &str, failed: Option<&(String, String)>) -> String {
     match failed {
         Some((step, said)) => format!(
-            "{carry} failed at its {} step, and this machine's node carries it no \
-             further: {}",
+            "{carry} failed at its {} step, and {here}'s node carries it no further: {}",
             step_said(step),
             said_whole(said)
         ),
-        None => format!(
-            "{carry} failed, and this machine's node carries it no further; no step \
-             said why."
-        ),
+        None => {
+            format!("{carry} failed, and {here}'s node carries it no further; no step said why.")
+        }
     }
 }
 
@@ -6419,16 +6410,20 @@ mod tests {
         assert_eq!(failed_at(&doing), None, "only a line that failed");
         let at = failed_at(&failed);
         assert_eq!(
-            ended_said((QUEST, "BUSY01", "tern"), Err(at.as_ref())),
+            ended_said((QUEST, "BUSY01", "skiff", "tern"), Err(at.as_ref())),
             format!(
                 "The carry of BUSY01 ({QUEST}) to tern that you ordered failed at its push \
-                 step, and this machine's node carries it no further: BUSY01 refused its \
+                 step, and skiff's node carries it no further: BUSY01 refused its \
                  carry: it holds a lease."
             ),
         );
-        assert!(
-            ended_said((QUEST, "BUSY01", "tern"), Err(None)).contains("no step said why"),
-            "and one that failed with no line says that much"
+        assert_eq!(
+            ended_said((QUEST, "BUSY01", "skiff", "tern"), Err(None)),
+            format!(
+                "The carry of BUSY01 ({QUEST}) to tern that you ordered failed, and skiff's \
+                 node carries it no further; no step said why."
+            ),
+            "one that failed with no line says whose node gave up, and that no step said why"
         );
 
         // A refusal's reason is the session's own words, and the node
@@ -6438,7 +6433,7 @@ mod tests {
             "push".to_owned(),
             format!("BUSY01 refused its carry: {why}"),
         );
-        let said = ended_said((QUEST, "BUSY01", "tern"), Err(Some(&long)));
+        let said = ended_said((QUEST, "BUSY01", "skiff", "tern"), Err(Some(&long)));
         let quoted = said.split_once("no further: ").expect("its words").1;
         assert!(!said.contains('\n'), "one line whatever it wrote: {said}");
         assert!(
@@ -6460,7 +6455,7 @@ mod tests {
         let (done, lines) = told(&mut realm, "s-busy01", false, "WCJQSG");
         let mut carried = done.unwrap_or_else(|_| panic!("carried: {lines:?}"));
         assert_eq!(
-            ended_said((QUEST, "BUSY01", "tern"), Ok(&carried)),
+            ended_said((QUEST, "BUSY01", "skiff", "tern"), Ok(&carried)),
             format!(
                 "The carry of BUSY01 ({QUEST}) to tern that you ordered went through: 1 \
                  session started on tern."
@@ -6468,7 +6463,7 @@ mod tests {
         );
         carried.skipped = vec!["NAPS02".to_owned()];
         assert!(
-            ended_said((QUEST, "BUSY01", "tern"), Ok(&carried))
+            ended_said((QUEST, "BUSY01", "skiff", "tern"), Ok(&carried))
                 .ends_with("1 session started on tern; passed over, each as it was: NAPS02."),
             "with each passed over"
         );
@@ -8347,7 +8342,7 @@ mod tests {
     // on tern …»).
     #[test]
     fn a_failed_steps_words_end_in_a_stop_before_what_is_said_after_them() {
-        let places = (QUEST, "BUSY01", "tern");
+        let places = (QUEST, "BUSY01", "skiff", "tern");
         for (said, ends) in [
             ("it failed", "it failed."),
             ("it failed.", "it failed."),
@@ -8383,7 +8378,7 @@ mod tests {
     // were given a second stop after it.
     #[test]
     fn words_that_close_inside_a_quote_or_a_bracket_gain_no_second_stop() {
-        let places = (QUEST, "BUSY01", "tern");
+        let places = (QUEST, "BUSY01", "skiff", "tern");
         for (said, ends) in [
             ("tern said \"no room.\"", "tern said \"no room.\""),
             ("it failed (see its log.)", "it failed (see its log.)"),
@@ -8419,7 +8414,7 @@ mod tests {
             "start-unsent".to_owned(),
             "nowhere: tern is stopped".to_owned(),
         );
-        let places = (QUEST, "BUSY01", "tern");
+        let places = (QUEST, "BUSY01", "skiff", "tern");
         for told in [
             ended_said(places, Err(Some(&failed))),
             super::orchestrator_said(places, "WCJQSG", Some(&failed)),
