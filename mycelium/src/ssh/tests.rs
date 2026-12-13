@@ -444,3 +444,42 @@ fn a_word_that_begins_with_a_dash_names_no_held_session() {
         );
     }
 }
+
+// What an attach of a held session is let end in is said once,
+// last and whole. Anything else after its own words is refused as
+// any words a key may not ask are, so no word is read as another's.
+#[test]
+fn an_attach_of_a_held_session_ends_in_no_other_words() {
+    for attach in [
+        "attach 7bf12940",
+        "holds 7bf12940 attach",
+        "attach --on tern 7bf12940",
+    ] {
+        for more in [
+            "--viewers",
+            "--viewers=status-line",
+            "--viewers status-line bell-2",
+            "--viewers status-line --viewers bell-2",
+            "--viewers status-line 7bf12940",
+            "status-line",
+            "--by person",
+        ] {
+            let original = format!("mycelium --realm work {attach} {more}");
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Err(format!(
+                    "{original:?} isn't a link or an attach, all a link key may ask"
+                )),
+                "{attach:?} ends in no words such as {more:?}"
+            );
+        }
+    }
+    let hosted = "mycelium --realm work attach --host work-attended --session 0193-ab --viewers a";
+    assert_eq!(
+        asked(Some(hosted), "work"),
+        Err(format!(
+            "{hosted:?} isn't a link or an attach, all a link key may ask"
+        )),
+        "and a conversation a pi host holds is asked with none"
+    );
+}
