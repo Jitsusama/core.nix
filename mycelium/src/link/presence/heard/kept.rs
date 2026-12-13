@@ -210,7 +210,9 @@ impl<S: Store> End<S> {
             }
             // The word in its way went for it, so it waits for the
             // next put: dropped here, the session would stand under
-            // no machine until the other end said it anew.
+            // no machine until the other end said it anew. That put
+            // comes as the word's going moves presence, and one that
+            // fails so too falls to the arm below.
             Err(_) if went => {
                 self.unkept.insert(session.to_owned(), (body, leases));
             }
@@ -255,18 +257,26 @@ impl<S: Store> End<S> {
     /// for a mark no run of it has seen. A node that is stopped sees
     /// nothing, and a link that outlives it reads the marks the node
     /// put away from the drop, by the clock, so a machine linked as the
-    /// node stopped has its ten minutes of the stop and no more.
+    /// node stopped has its ten minutes of the stop and no more. A node
+    /// killed leaves what it saw on the mark, so its time down counts
+    /// as seen. The count is a session's own: it ends as its machine's
+    /// link says that session again, and no sooner. A link that dropped
+    /// before it said the session leaves a mark that bears a time seen
+    /// as it was; one that bears none takes the drop as its time seen
+    /// where the node keeps that link, so the count runs from then,
+    /// beside what earlier runs saw.
     ///
     /// A machine linked again holds its claim before it has said each
     /// session again, so a word whose mark still stands then is left to
-    /// that link, and for ten minutes from when that link was let in,
-    /// since it may drop before it has said the session and leave the
-    /// mark as old as it was ([`store::last_linked`]). A word held came
-    /// over a link, which left its mark as it was let in: where none
-    /// reads, when its machine was last linked can't be told and the
-    /// word is left. The word is judged by the reading every link
-    /// shares and again under the machine's claim, so a link of its
-    /// machine's that came and went between the two is read.
+    /// that link, and for ten minutes from when that link last stood
+    /// or was let in, since it may drop before it has said the session
+    /// and leave the mark as old as it was ([`store::last_linked`]). A
+    /// word held came over a link, which left its mark as it was let
+    /// in: where none reads, when its machine was last linked can't be
+    /// told and the word is left. The word is judged by the reading
+    /// every link shares and again under the machine's claim, so a
+    /// link of its machine's that came and went between the two is
+    /// read.
     ///
     /// The stub waits among the unkept meanwhile and is put again as
     /// presence moves and at each minute's catch-up, so it lands once
@@ -284,21 +294,29 @@ impl<S: Store> End<S> {
     /// before.
     ///
     /// A word let go is said, with whose it was, before the stub is put
-    /// again: a put that then fails leaves the stub waiting for the
-    /// next put, and the log says that failure after. A removal that
-    /// found the word gone already let nothing go and says nothing, and
-    /// the stub waits as any refused. A claim or a removal that ends in
-    /// an error is said once for as long as the stub waits, whether or
-    /// not the word went before the error: the folders let a word go
-    /// before its leases, which then stand under the old machine's
-    /// name.
+    /// again: a put that then fails, otherwise than as another's word
+    /// refuses it, leaves the stub waiting for the next put, which the
+    /// word's going brings, and the log says that failure after. Where
+    /// that put fails so too the stub is let go and the log says so
+    /// again: the session then stands under no machine here until the
+    /// other end says it anew. A removal that found the word gone
+    /// already let nothing go, and where presence stood still through
+    /// it says nothing, and the stub waits as any refused; where
+    /// another hand moved presence meanwhile it reads as a word let go
+    /// and is said as one, and the stub put again lands where the word
+    /// is gone and waits where another's stands. A claim or a removal
+    /// that ends in an error is said once for as long as the stub
+    /// waits, whether or not the word went before the error: the
+    /// folders let a word go before its leases, which then stand under
+    /// the old machine's name.
     ///
     /// The reading is asked on the link's own thread, after a put that
     /// read the session's record there itself, and only for a maker's
-    /// stub refused outright: it is the one every link shares until
-    /// presence moves, which each word let go does, so a link whose
-    /// maker tells many such stubs at once reads the presences once for
-    /// each.
+    /// stub refused outright, at each put of one, before it is known
+    /// how long the word has been gone: it is the one every link
+    /// shares until presence moves, which each word let go does, so a
+    /// link whose maker tells many such stubs at once reads the
+    /// presences once for each.
     ///
     /// [`Places::maker_said_first`]: crate::share::exchange::Places::maker_said_first
     fn left_behind(&mut self, session: &str, body: &Value) -> bool {
@@ -315,7 +333,9 @@ impl<S: Store> End<S> {
             return false;
         };
         // A link holds its machine's claim for as long as it runs, and
-        // this holds it until the word has gone.
+        // this holds it until the word has gone, no longer: the stub is
+        // put again past it. While it is held, what asks whether a link
+        // with that machine stands reads that one does.
         let _claim = match self.store.claim(&whose) {
             Ok(Some(claim)) => claim,
             Ok(None) => return false,
@@ -335,13 +355,14 @@ impl<S: Store> End<S> {
             return false;
         }
         said!(
-            "{other}, which made this machine, says {} lives on {}, and {whose}, whose word \
-             of it was held here, has been seen out of reach for {} min: let {whose}'s word \
+            "{other}, which made {here}, says {} lives on {}, and {whose}, whose word of it \
+             was held on {here}, has been seen out of reach for {} min: let {whose}'s word \
              of it go for {other}'s",
             id_said(session),
             cut(lives_on),
             seen / 60_000,
             other = self.other,
+            here = self.here,
         );
         true
     }
@@ -369,9 +390,10 @@ impl<S: Store> End<S> {
     fn not_let_go(&mut self, session: &str, whose: &str, error: &io::Error) -> bool {
         if self.refused_since.first_unlet(session) {
             said!(
-                "letting go of {whose}'s word of {} for the stub {} tells of it ended in \
-                 an error, so the stub waits to be put again: {error}",
+                "letting go of {whose}'s word of {}, held on {}, for the stub {} tells of \
+                 it ended in an error, so the stub waits to be put again: {error}",
                 id_said(session),
+                self.here,
                 self.other
             );
         }

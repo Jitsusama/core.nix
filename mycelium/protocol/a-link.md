@@ -5362,7 +5362,12 @@ Three seams shape a link:
   left, and one released since says nothing more, so its word
   would stand for good. The ten minutes are of time this machine's
   node saw the other gone; while the node is stopped a link that
-  outlives it counts them from the drop, by the clock. The maker's
+  outlives it counts them from the drop, by the clock. They are
+  counted for each session, and end as its machine's link says
+  that session again and no sooner. A link that dropped before it
+  said the session leaves them as they were where the mark bears
+  a time seen; where it bears none and this node keeps that link,
+  they run from that drop, beside what earlier runs saw. The maker's
   stub leaves the word of a machine in reach, linked again, let in
   within the ten minutes though its link dropped since, bearing no
   mark here of when it was last linked, or seen out of reach a
@@ -5372,8 +5377,10 @@ Three seams shape a link:
   go that ends in an error is said once while the stub waits,
   whether or not the word went before the error; where it went,
   the session's leases may stand under the old machine's name. A
-  stub whose put fails once the word has gone waits for the next
-  put. No other end's stub takes any word, nor that of an end kept
+  stub whose put fails once the word has gone, otherwise than as
+  another's word refuses it, waits for the next put, which the
+  word's going brings, and is let go where that fails so too. No
+  other end's stub takes any word, nor that of an end kept
   as the maker on its own first word, which a record kept so
   before that was marked does not show, or that the record, read
   as the stub is put, names no more. A machine's own word of a

@@ -131,8 +131,8 @@ impl Held {
 
 /// When the store first refused each word an end holds among its
 /// unkept, for as long as it holds it there, and the words among
-/// them that stand in the way of one whose letting go ended in an
-/// error the log has said.
+/// them that wait behind one whose letting go ended in an error the
+/// log has said.
 #[derive(Default)]
 pub(super) struct Refused {
     /// When each word was first refused.
