@@ -34,8 +34,8 @@ use crate::reach::Asked;
 
 /// How long the session shown is waited for once its join has ended:
 /// half as long again as the slowest of the sessions timed beginning
-/// again took, which was half a minute.
-const WITHIN: Duration = Duration::from_secs(45);
+/// again took, which was near forty seconds.
+const WITHIN: Duration = Duration::from_secs(60);
 
 /// How long apart the node is asked how the cell is joined.
 const APART: Duration = Duration::from_secs(1);
