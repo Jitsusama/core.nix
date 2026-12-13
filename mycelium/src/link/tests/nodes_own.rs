@@ -31,12 +31,12 @@ enum LetIn {
     AWaysKey,
 }
 
-/// A link of skiff's with `room`, a worker, over a connection as
+/// A link of skiff's with `machine`, a worker, over a connection as
 /// `shaped` makes it, let in as `by` says, the room having said its
 /// hello and that it has nothing: skiff's store and the room's two
 /// halves of the link.
 async fn skiff_hearing_a_worker(
-    room: &'static str,
+    machine: &'static str,
     shaped: Shaped,
     by: LetIn,
 ) -> (Memory, ReadHalf<DuplexStream>, WriteHalf<DuplexStream>) {
@@ -51,7 +51,7 @@ async fn skiff_hearing_a_worker(
     tokio::spawn(async move {
         let by_its_key = Proven {
             by: realm("skiff"),
-            far: room.to_owned(),
+            far: machine.to_owned(),
         };
         match by {
             LetIn::Unkeyed => run(store, &realm("skiff"), made, None, None).await,
@@ -64,7 +64,11 @@ async fn skiff_hearing_a_worker(
         messages: Vec::new(),
         living: Some(Vec::new()),
     };
-    says(&mut far_writing, &[Frame::Hello(realm(room).hello()), have]).await;
+    says(
+        &mut far_writing,
+        &[Frame::Hello(realm(machine).hello()), have],
+    )
+    .await;
     (skiff, far_reading, far_writing)
 }
 
@@ -179,12 +183,13 @@ async fn a_worker_a_program_reached_under_a_name_it_was_first_to_say_speaks_as_n
 }
 
 /// Whether skiff keeps neither of `signed`, each a line signed as a
-/// node, that `room` says over a connection as `shaped` makes it,
+/// node, that `machine` says over a connection as `shaped` makes it,
 /// ahead of a line of a session of its own, once that one is kept:
 /// each waits for a presence, as any line whose sender holds none
 /// does.
-async fn waits_as_any_other(room: &'static str, shaped: Shaped, signed: [&str; 2]) -> bool {
-    let (skiff, _reading, mut writing) = skiff_hearing_a_worker(room, shaped, LetIn::Unkeyed).await;
+async fn waits_as_any_other(machine: &'static str, shaped: Shaped, signed: [&str; 2]) -> bool {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker(machine, shaped, LetIn::Unkeyed).await;
     let ids = [recent(0, "MYCELIUM", 1), recent(0, "MYCELIUM", 2)];
     let after = recent(0, "SAK9FZ", 3);
     says(

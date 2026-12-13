@@ -34270,8 +34270,8 @@ mod tests {
         // talks no reading judges: the home that made a room.
         let kept = dir.path().join("room");
         steer::open_talk(&kept.join("inboxes"), "GAPS02", "t1").expect("its talk opened");
-        let room = Memory::default();
-        let (_home, mut lines, mut writing) = skiff_linking(&room, (&kept, true), HOME).await;
+        let machine = Memory::default();
+        let (_home, mut lines, mut writing) = skiff_linking(&machine, (&kept, true), HOME).await;
         heard_until(&mut lines, again).await;
         says(&mut writing, &[replied("GAPS02", 8, "{\"b\":2}\n")]).await;
         let heard = heard_until(&mut lines, again).await;
@@ -34363,8 +34363,8 @@ mod tests {
             let talk = steer::replies(&inboxes, &named(n), "t1").expect("a talk");
             std::fs::set_permissions(&talk, unwritable.clone()).expect("its mode set");
         }
-        let room = Memory::default();
-        let (_home, mut lines, mut writing) = skiff_linking(&room, (&kept, true), HOME).await;
+        let machine = Memory::default();
+        let (_home, mut lines, mut writing) = skiff_linking(&machine, (&kept, true), HOME).await;
         let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
         heard_until(&mut lines, again).await;
 
@@ -37207,8 +37207,8 @@ mod tests {
     async fn a_room_tells_the_machine_that_made_it_who_lives_on_a_room_it_links() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
@@ -37239,8 +37239,8 @@ mod tests {
     async fn a_machine_tells_its_maker_of_no_machine_the_makers_own_links_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
-        let room = dir.path().join("room");
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
         says(&mut writing, &[tern_linking(&["wren"])]).await;
@@ -37269,8 +37269,8 @@ mod tests {
             .collect();
         let ids: Vec<&str> = ids.iter().map(|id| &id[..]).collect();
         let skiff = skiff_beside_wren(&ids);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
         heard.extend(said_before(&skiff, &mut lines, "tide01").await);
@@ -37327,8 +37327,8 @@ mod tests {
         let skiff = Memory::default();
         linked_since(&skiff, "wren", (1_000, 1_000));
         linked_since(&skiff, "gull", (90_000, 30_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let both = Some(vec!["gull".to_owned(), "wren".to_owned()]);
         let heard = heard_until(&mut lines, |frame| stands_said(frame) == both).await;
@@ -37386,8 +37386,8 @@ mod tests {
         skiff
             .mark_ended("heron", now() - 1_000)
             .expect("heron's drop marked");
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| {
             stands_said(frame).is_some_and(|said| !said.is_empty())
@@ -37413,8 +37413,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         linked_since(&skiff, "wren", (1_000, 1_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let wren = Some(vec!["wren".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
 
@@ -37489,8 +37489,8 @@ mod tests {
             let skiff = Memory::default();
             let beside = dir.path().join("beside");
             let _wrens = skiff_linking(&skiff, (&beside, true), wren).await;
-            let room = dir.path().join("room");
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let machine = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
             let heard = heard_until(&mut lines, |frame| stands_said(frame).is_some()).await;
 
@@ -37564,8 +37564,8 @@ mod tests {
         };
         let again = dir.path().join("again");
         let _wrens = skiff_linking(&skiff, (&again, true), keyed).await;
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let wren = Some(vec!["wren".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
@@ -37582,8 +37582,8 @@ mod tests {
         let skiff = Memory::default();
         linked_since(&skiff, "wren", (1_000, 1_000));
         linked_since(&skiff, "gull", (20 * 60_000, -60 * 60_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| {
             stands_said(frame).is_some_and(|said| !said.is_empty())
@@ -37703,8 +37703,8 @@ mod tests {
         linked_since(&skiff, "wren", (1_000, 1_000));
         linked_since(&skiff, "gull", (1_000, 1_000));
         skiff.mark_worker("wren", true);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let both = Some(vec!["gull".to_owned(), "wren".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == both).await;
 
@@ -37732,8 +37732,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         linked_since(&skiff, "gull", (1_000, 6 * 60_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let gull = Some(vec!["gull".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == gull).await;
@@ -37752,8 +37752,8 @@ mod tests {
         for name in &names {
             linked_since(&skiff, name, (1_000, 1_000));
         }
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| {
             stands_said(frame).is_some_and(|said| !said.is_empty())
@@ -37935,8 +37935,8 @@ mod tests {
     async fn an_end_whose_node_keeps_no_word_of_who_lives_beside_a_worker_says_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Hello(_))).await;
 
@@ -37961,8 +37961,8 @@ mod tests {
         for ended in [true, false] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let skiff = skiff_beside_wren(&["wren01"]);
-            let room = dir.path().join("room");
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let machine = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
             heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
             if ended {
@@ -38449,8 +38449,8 @@ mod tests {
             starting_declaring(&cost, &declares(true)),
             top_and_child(&cost, Some("tern")),
         );
-        let room = tern_opening(Some(declares(true)));
-        let shared = shares_unasked(&mut lines, &mut far, room, 1).await;
+        let machine = tern_opening(Some(declares(true)));
+        let shared = shares_unasked(&mut lines, &mut far, machine, 1).await;
         assert!(
             shared.iter().any(|frame| names(frame, CHILD)),
             "skiff reached tern as a worker, so it says the child given to it at its \
@@ -38507,8 +38507,8 @@ mod tests {
         };
         let given = top_and_child(&silent, Some("tern"));
         let (mut lines, mut far, ended) = skiff_reaching_a_worker(unanswered, given);
-        let room = tern_opening(Some(declares(true)));
-        let shared = shares_unasked(&mut lines, &mut far, room, 1).await;
+        let machine = tern_opening(Some(declares(true)));
+        let shared = shares_unasked(&mut lines, &mut far, machine, 1).await;
         assert!(
             shared.iter().any(|frame| names(frame, CHILD)),
             "skiff's node has yet to say what it declares, and it waits no keep on it \
@@ -39824,11 +39824,11 @@ mod tests {
         }
     }
 
-    /// A link the node holding `asks` keeps to `room` in its own
+    /// A link the node holding `asks` keeps to `machine` in its own
     /// process, until what this answers is dropped.
-    fn kept_link(asks: &starts::Asks, room: &str) -> impl Sized + use<> {
+    fn kept_link(asks: &starts::Asks, machine: &str) -> impl Sized + use<> {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
-        asks.keep(room, there)
+        asks.keep(machine, there)
     }
 
     /// A runtime with one thread to block on, kept however long a
@@ -40035,8 +40035,8 @@ mod tests {
 
         // Fewer rooms than the most: a link that comes moves nothing.
         let few = top_and_child(&dir.path().join("few"), Some("tern"));
-        for room in ["room-00", "room-01", "room-02"] {
-            few.give(room, CHILD).expect("given to a room");
+        for machine in ["room-00", "room-01", "room-02"] {
+            few.give(machine, CHILD).expect("given to a room");
         }
         let asks = starts::Asks::default();
         let kept = dir.path().join("few");
@@ -44966,9 +44966,9 @@ mod tests {
     /// shares \`quests\` with it and which other machines were \`given\`
     /// each, as that word crosses: the record is kept by the room's
     /// own keeping, and osprey as the machine that made it.
-    fn maker_says(room: &Places, quests: &[&str], given: &Value) {
+    fn maker_says(machine: &Places, quests: &[&str], given: &Value) {
         let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
-        let mut maker = exchange_with(room.clone(), &skiff, &osprey, false, KEYED);
+        let mut maker = exchange_with(machine.clone(), &skiff, &osprey, false, KEYED);
         let said = json!({"Shares": {"quests": quests, "given": given}});
         let said: Say = serde_json::from_value(said).expect("what an end shares");
         maker.hear(said).expect("heard");
@@ -45257,8 +45257,8 @@ mod tests {
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = tern_opening(Some(declares(true)));
-        let mut maker = room.clone();
+        let machine = tern_opening(Some(declares(true)));
+        let mut maker = machine.clone();
         if let Some(Frame::Hello(hello)) = maker.first_mut() {
             hello.releases = true;
         }
@@ -45278,9 +45278,9 @@ mod tests {
         // says it, the word is unsaid and tern a room beside
         // ([`weighed`]).
         for (name, stood, opening, refused, recorded) in [
-            ("beside", ROOM, &room, None, true),
-            ("unkeyed", unkeyed, &room, Some(UNKEYED), true),
-            ("lasting", lasting, &room, Some(NEITHER), true),
+            ("beside", ROOM, &machine, None, true),
+            ("unkeyed", unkeyed, &machine, Some(UNKEYED), true),
+            ("lasting", lasting, &machine, Some(NEITHER), true),
             ("first to say it", ROOM, &maker, Some(NEITHER), false),
             ("against", ROOM, &maker, None, true),
             ("peer", ROOM, &peer, Some(NEITHER), true),
@@ -45354,9 +45354,9 @@ mod tests {
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = tern_opening(Some(declares(true)));
+        let machine = tern_opening(Some(declares(true)));
         let lasting = tern_opening(Some(declares(false)));
-        let mut maker = room.clone();
+        let mut maker = machine.clone();
         if let Some(Frame::Hello(hello)) = maker.first_mut() {
             hello.releases = true;
         }
@@ -45377,14 +45377,14 @@ mod tests {
         // Answered, refused in these words, or refused in whatever
         // words skiff's own marks give a machine it made.
         for (name, stood, opening, refused) in [
-            ("a line", dialled, &room, None),
+            ("a line", dialled, &machine, None),
             (
                 "a way a program keeps",
                 over_a_way,
-                &room,
+                &machine,
                 Some(Some(UNKEYED)),
             ),
-            ("a program's dial", a_programs, &room, Some(None)),
+            ("a program's dial", a_programs, &machine, Some(None)),
             ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
             // A room that says it made skiff.
             ("a maker's word", dialled, &maker, None),
@@ -45435,8 +45435,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("skiff");
         let here = room_holding(&kept, &[BOTH, WRENS]);
-        let room = here.clone();
-        let maker_names = |given: Value| maker_says(&room, &[BOTH, WRENS], &given);
+        let machine = here.clone();
+        let maker_names = |given: Value| maker_says(&machine, &[BOTH, WRENS], &given);
         maker_names(json!({BOTH: ["tern"], WRENS: ["wren"]}));
         let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
         let answered = |answer: &Option<Reply>| matches!(answer, Some(Ok(Response::Hypha(_))));
@@ -45455,7 +45455,7 @@ mod tests {
 
         // Wren's mark is no file now, so it can't be taken out, and
         // what stands is no longer what the maker said.
-        let stuck = sibling_mark(&room, "wren", WRENS);
+        let stuck = sibling_mark(&machine, "wren", WRENS);
         std::fs::remove_file(&stuck).expect("the mark taken away");
         std::fs::create_dir_all(stuck.join("stuck")).expect("a folder that holds one put there");
         maker_names(json!({BOTH: ["tern"]}));
@@ -45487,9 +45487,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("skiff");
         let here = room_holding(&kept, &[BOTH]);
-        let room = here.clone();
-        maker_says(&room, &[BOTH], &json!({BOTH: ["wren"]}));
-        let siblings = room.state.join("siblings");
+        let machine = here.clone();
+        maker_says(&machine, &[BOTH], &json!({BOTH: ["wren"]}));
+        let siblings = machine.state.join("siblings");
         let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
 
         // Wren was given it, and tern's folder is a link to wren's.
@@ -45509,13 +45509,13 @@ mod tests {
 
         // Named by the maker, tern is answered, until the name of the
         // machine whose word that is can't be read, or is none.
-        maker_says(&room, &[BOTH], &json!({BOTH: ["tern"]}));
+        maker_says(&machine, &[BOTH], &json!({BOTH: ["tern"]}));
         let answer = beside_asked((&mut lines, &mut far_writing), 3, BOTH).await;
         assert!(
             matches!(answer, Some(Ok(Response::Hypha(_)))),
             "named by the maker in folders of its own: {answer:?}"
         );
-        let made_by = room.state.join("made-by");
+        let made_by = machine.state.join("made-by");
         std::fs::write(&made_by, "no machine's name").expect("no name written there");
         let why = "a maker's name that is none";
         let logged = Some("made-by: names no machine");
@@ -52803,9 +52803,9 @@ mod tests {
         };
         let ends = [("unattended", unattended), ("untold", untold)];
         for (n, (case, far)) in ends.into_iter().enumerate() {
-            let room = dir.path().join(case);
+            let machine = dir.path().join(case);
             let (skiff, own) = skiff_said_to_wrens(n);
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), far).await;
             let heard = keeps_until_went(&mut lines, std::slice::from_ref(&own), 1).await;
             assert_eq!(
                 times(&heard, &own),
@@ -53607,8 +53607,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_room_reads_its_own_lines_a_day_back_once_for_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let old = own_said_ago(&skiff, HALF, 0);
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
@@ -53616,7 +53616,7 @@ mod tests {
         let body = json!({"id": overheard, "from": "GU11ED", "to": ["@WREN09"], "text": "a line"});
         skiff.send_here(&overheard, said_on_worker(body, "gull"));
         let before = crate::lines::said().len();
-        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // A machine is said apart from a keep too, so no count of
         // them says the keep that reads back has run: the log does.
         let read = |_: &[Frame]| !said_read_back(before).is_empty();
@@ -53669,7 +53669,7 @@ mod tests {
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = through_keeps(&mut lines, 4).await;
         assert_eq!(
             times(&heard, &old),
@@ -53696,13 +53696,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_machine_that_kept_no_mark_reads_back_an_hour_before_its_links_reach_and_no_more() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let within = own_said_ago(&skiff, HALF, 0);
         let older = own_said_ago(&skiff, 2 * HOUR, 1);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The oldest goes first, so one older that went came before
         // the line waited on, and the log said the reading by then.
         let went = |heard: &[Frame]| times(heard, &within) > 0;
@@ -53729,8 +53729,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_machine_that_kept_a_mark_reads_on_from_it_a_day_back_at_most() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         skiff
             .mark_told_whole("tern", now() - 26 * HOUR)
@@ -53738,7 +53738,7 @@ mod tests {
         let old = own_said_ago(&skiff, 2 * HOUR, 0);
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The oldest goes first, so one older that went came before
         // the line waited on, and the log said the reading by then.
         let went = |heard: &[Frame]| times(heard, &old) > 0;
@@ -53779,15 +53779,15 @@ mod tests {
         ];
         for (name, linked, inside, outside) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let room = dir.path().join("room");
-            made_by_tern(&room);
+            let machine = dir.path().join("room");
+            made_by_tern(&machine);
             let skiff = skiff_among_machines();
             skiff
                 .mark_linked("tern", now() - linked)
                 .expect("a memory store marks");
             let within = own_said_ago(&skiff, inside, 0);
             let before = own_said_ago(&skiff, outside, 1);
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
             let went = |heard: &[Frame]| times(heard, &within) > 0;
             let heard = keeps_until(&mut lines, went).await;
             assert_eq!(
@@ -53806,8 +53806,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_kept_mark_is_where_a_long_reading_starts_and_the_log_says_a_day() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         skiff
             .mark_told_whole("tern", now() - 3 * HOUR)
@@ -53815,7 +53815,7 @@ mod tests {
         let sent_before = own_said_ago(&skiff, 4 * HOUR, 300);
         let own = own_said_since(&skiff, 2 * HOUR, 250);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let read = |_: &[Frame]| !said_read_back(before).is_empty();
         let mut heard = keeps_until(&mut lines, read).await;
         let last = own.last().expect("lines were said");
@@ -53852,18 +53852,18 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_reading_its_link_stood_no_keep_past_is_read_again_by_the_next() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let old = own_said_ago(&skiff, HALF, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             times(&heard, &old),
@@ -53883,14 +53883,14 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_first_reading_cut_short_is_read_again_from_where_it_began() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         skiff
             .mark_linked("tern", now() - 10 * MINUTE)
             .expect("a memory store marks");
         let old = own_said_ago(&skiff, 75 * MINUTE, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
@@ -53900,7 +53900,7 @@ mod tests {
         skiff
             .mark_linked("tern", now())
             .expect("a memory store marks");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             times(&heard, &old),
@@ -53945,12 +53945,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_goes_two_hundred_lines_a_keep_the_oldest_first() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The link's opening catches up as each keep after it does,
         // and a machine is said apart from a keep too: so a minute
         // of the link's clock sees a keep at most, and the opening
@@ -54007,8 +54007,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_leaves_out_what_a_session_of_another_machine_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let lane = |session: &str| json!({"session": session, "addresses": ["QUEST1"]});
         skiff.start_here("tide02", lane("tide02"), true);
@@ -54024,7 +54024,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The oldest goes first, so each has gone that goes at all
         // once the newest has.
         let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
@@ -54057,8 +54057,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_leaves_out_what_a_session_let_go_as_the_link_opened_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let lane = |session: &str, name: &str| json!({"session": session, "addresses": [name]});
         skiff.start_here("tide02", lane("tide02", "QUEST1"), true);
@@ -54082,7 +54082,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
         let heard = keeps_until(&mut lines, read).await;
         assert!(
@@ -54121,8 +54121,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_holds_this_nodes_own_lines_and_no_other_nodes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let nodes = |from: &str, n: usize| {
             let later = 1_000 * i64::try_from(n).expect("a small count");
@@ -54139,7 +54139,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 4_000, 4),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let read = |heard: &[Frame]| times(heard, &said[4]) > 0;
         let heard = keeps_until(&mut lines, read).await;
         assert_eq!(
@@ -54166,8 +54166,8 @@ mod tests {
     async fn a_days_reading_leaves_out_none_where_the_presences_held_were_not_all_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         for (which, refused) in [("refused", true), ("given-up", false)] {
-            let room = dir.path().join(which);
-            made_by_tern(&room);
+            let machine = dir.path().join(which);
+            made_by_tern(&machine);
             let skiff = skiff_among_machines();
             let gull = json!({"session": "lane-7", "addresses": ["GU11ED"]});
             skiff
@@ -54180,7 +54180,7 @@ mod tests {
                 skiff.give_up_presences(&["lane-7"]);
             }
             let before = crate::lines::said().len();
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
             let read = |heard: &[Frame]| times(heard, &said[1]) > 0;
             let heard = keeps_until(&mut lines, read).await;
             assert_eq!(
@@ -54224,12 +54224,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_slice_of_a_days_reading_goes_at_a_keep_and_at_no_catch_up_between() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         // What skiff says through a catch-up `started` begins, to
         // the second of two lines said behind it.
@@ -54369,11 +54369,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_reading_cut_short_is_read_on_from_the_last_slice_its_home_was_heard_past() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let own = own_said_since(&skiff, HALF, 850);
-        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         heard_until(&mut lines, |frame| message_of(frame, &own[199])).await;
         // A first reading lays its mark where it starts, before its
         // oldest line, and no keep moves it until a slice is stood
@@ -54412,7 +54412,7 @@ mod tests {
         end.abort();
         let _ = end.await;
 
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let mut went = Vec::new();
         for _ in 0..60 {
             if went.len() >= own.len() - 199 {
@@ -54439,11 +54439,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_reading_its_home_was_unheard_past_is_marked_by_no_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
         let skiff = skiff_among_machines();
         let old = own_said_ago(&skiff, HALF, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = through_keeps(&mut lines, 8).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
         let marked = skiff.told_whole_until("tern");
@@ -54454,7 +54454,7 @@ mod tests {
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
@@ -54483,17 +54483,17 @@ mod tests {
             ("no key proved it", skiff_among_machines(), BY_NO_KEY, true),
             ("a desk", skiff_among_machines(), DESK, true),
         ] {
-            let room = dir.path().join(name);
+            let machine = dir.path().join(name);
             if laid {
-                made_by_tern(&room);
+                made_by_tern(&machine);
             }
             let old = own_said_ago(&skiff, HALF, 0);
             let before = crate::lines::said().len();
-            let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), far).await;
             let first = through_keeps(&mut lines, 1).await;
             end.abort();
             let _ = end.await;
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), far).await;
             let second = through_keeps(&mut lines, 4).await;
             assert_eq!(
                 times(&first, &old) + times(&second, &old),
@@ -54516,13 +54516,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_counts_what_the_last_link_held_back_from_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, own) = skiff_said_to_wrens(0);
         skiff
             .keep_held_back("tern", &BTreeSet::from([own.clone()]), 0)
             .expect("a memory store keeps");
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let said = said_of_its_own(&mut lines, "tern", before, 1).await;
         let wanted = "skiff sends tern each line its own sessions say, since tern made this \
                       machine, and judges again the 1 it held back";
@@ -54536,14 +54536,14 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_the_machine_that_made_a_room_is_sent_each_line_with_no_person_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
         let unattended = Far {
             attended: Some(false),
             ..HOME
         };
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), unattended).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), unattended).await;
         let said = said_of_its_own(&mut lines, "tern", before, 1).await;
         let wanted = "skiff sends tern each line its own sessions say, since tern made this \
                       machine, and judges again the ";
@@ -54561,17 +54561,17 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_why_a_room_stops_sending_the_machine_that_made_it_each_line() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
         let unattended = Far {
             attended: Some(false),
             ..HOME
         };
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), unattended).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), unattended).await;
         said_of_its_own(&mut lines, "tern", before, 1).await;
         let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        std::fs::write(machine.join("declared.json"), declared).expect("it is written");
         let said = said_of_its_own(&mut lines, "tern", before, 2).await;
         assert_eq!(
             said.get(1).map(String::as_str),
@@ -54591,10 +54591,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_a_maker_is_sent_each_line_as_the_maker_whoever_works_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let said = said_of_its_own(&mut lines, "tern", before, 1).await;
         let wanted = "skiff sends tern each line its own sessions say, since tern made this \
                       machine, and judges again the ";
@@ -54626,8 +54626,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn an_end_whose_word_that_it_made_a_machine_is_struck_is_sent_no_line_whole() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        let state = places_in(&room).state;
+        let machine = dir.path().join("room");
+        let state = places_in(&machine).state;
         std::fs::create_dir_all(&state).expect("its state");
         std::fs::write(state.join("made-by"), "kestrel").expect("its maker kept");
         let (skiff, own) = skiff_said_to_wrens(0);
@@ -54636,7 +54636,7 @@ mod tests {
             attended: Some(false),
             ..HOME
         };
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), claims).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), claims).await;
         let heard = through_keeps(&mut lines, 2).await;
         assert!(
             !said_past(before, AGAINST_ITS_RECORD).is_empty(),
@@ -54658,9 +54658,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_word_said_while_no_link_stood_goes_at_the_first_link_after() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = (&*dir.path().join("room"), true);
+        let machine = (&*dir.path().join("room"), true);
         let skiff = skiff_among_machines();
-        let (end, mut lines, writing) = skiff_linking(&skiff, room, HOME).await;
+        let (end, mut lines, writing) = skiff_linking(&skiff, machine, HOME).await;
         through_keeps(&mut lines, 2).await;
         drop((lines, writing));
         let ended = within_patience(end).await;
@@ -54675,7 +54675,7 @@ mod tests {
         skiff
             .keep_held_back("tern", &BTreeSet::from([left.clone()]), 0)
             .expect("a memory store keeps");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, room, HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, machine, HOME).await;
         let heard = through_keeps(&mut lines, 2).await;
         for id in [&unlinked, &left] {
             assert_eq!(
@@ -54700,13 +54700,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_word_set_aside_past_the_hour_goes_as_a_person_is_first_said_to_work_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let skiff = skiff_among_machines();
         let untold = Far {
             attended: None,
             ..DESK
         };
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), untold).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), untold).await;
         let (old, marker) = (recent(2 * 3_600_000, "TIDE01", 0), recent(0, "TIDE01", 1));
         said(&skiff, &old, "@WREN09");
         said(&skiff, &marker, "@N0B0DY");
@@ -54807,8 +54807,8 @@ mod tests {
         let skiff = skiff_among_machines();
         let (homes, body) = line_to(0, "WREN09", "@H0ME01");
         skiff.send_here(&homes, said_on_worker(body, "wren"));
-        let room = dir.path().join("home");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("home");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = through_keeps(&mut lines, 2).await;
         assert_eq!(
             times(&heard, &homes),
@@ -54824,8 +54824,8 @@ mod tests {
         let skiff = skiff_among_machines();
         let (wrens, body) = line_to(1, "GU11ED", "@WREN09");
         skiff.send_here(&wrens, said_on_worker(body, "gull"));
-        let room = dir.path().join("desk");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let machine = dir.path().join("desk");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let heard = until_kept_as_held(&skiff, &mut lines, ("osprey", &wrens)).await;
         assert_eq!(
             times(&heard, &wrens),
@@ -54977,9 +54977,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_far_word_that_comes_and_goes_has_what_is_held_read_again_at_a_keep_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let skiff = skiff_among_machines();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let unattended = Far {
             attended: Some(false),
             ..DESK
@@ -55013,12 +55013,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_as_an_end_comes_to_be_sent_each_line_and_as_it_stops() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
         // A desk that made no room here: the machine that made one
         // is sent each line whatever it says of a person.
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let unattended = Far {
             attended: Some(false),
             ..DESK
@@ -55045,7 +55045,7 @@ mod tests {
         let said = said_of_its_own(&mut lines, "osprey", before, 3).await;
         assert_eq!(said, wanted[..3]);
         let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        std::fs::write(machine.join("declared.json"), declared).expect("it is written");
         let said = said_of_its_own(&mut lines, "osprey", before, 4).await;
         assert_eq!(said, wanted);
     }
@@ -55058,16 +55058,16 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_machine_that_comes_to_declare_a_worker_sends_what_it_held_at_its_next_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, own) = skiff_said_to_wrens(0);
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, false), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, false), HOME).await;
         let early = until_kept_as_held(&skiff, &mut lines, ("tern", &own)).await;
         assert!(
             !went(&early, &[&own]),
             "a lasting machine sent its home a word for a room beside: {early:?}"
         );
         let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        std::fs::write(machine.join("declared.json"), declared).expect("it is written");
         let heard = until_said(&mut lines, &own).await;
         assert_eq!(
             times(&heard, &own),
@@ -55082,9 +55082,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_far_ends_last_word_of_a_person_rules_and_one_untold_moves_nothing() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let skiff = skiff_among_machines();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let untold = Far {
             attended: None,
             ..DESK
@@ -55109,11 +55109,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn what_stays_held_from_an_end_told_whole_is_read_at_no_later_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let skiff = skiff_among_machines();
         let (wrens, body) = line_to(0, "GU11ED", "@WREN09");
         skiff.send_here(&wrens, said_on_worker(body, "gull"));
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         until_kept_as_held(&skiff, &mut lines, ("osprey", &wrens)).await;
         let read = skiff.messages_read();
         // A machine said isn't always a keep ([`until_kept_as_held`]),
@@ -57908,13 +57908,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_machine_apart_says_which_word_it_passes_on_stops_here_and_which_is_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        std::fs::create_dir_all(&room).expect("its folder");
+        let machine = dir.path().join("room");
+        std::fs::create_dir_all(&machine).expect("its folder");
         let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("what it declares");
+        std::fs::write(machine.join("declared.json"), declared).expect("what it declares");
         let (_noting, noted) = watch::channel(Noting::Noted);
         let (hearing, mut heard) = mpsc::unbounded_channel();
-        noting_node(&room, noted, hearing);
+        noting_node(&machine, noted, hearing);
         let skiff = skiff_among_machines();
         skiff.mark_worker("osprey", true);
         let (stops, said) = SkiffsLines::line(5, "0SPREY");
@@ -57925,9 +57925,9 @@ mod tests {
         let (near, pipe) = tokio::io::duplex(1 << 16);
         let starting = Starting {
             asking: Some(Asking::Dialled),
-            ..steering(&room)
+            ..steering(&machine)
         };
-        let (store, shares) = (skiff.clone(), places_in(&room));
+        let (store, shares) = (skiff.clone(), places_in(&machine));
         let (reading, writing) = tokio::io::split(near);
         let _end = tokio::spawn(async move {
             let wren = connection(reading, writing);
