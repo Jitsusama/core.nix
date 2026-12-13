@@ -130,7 +130,7 @@ impl Record {
     /// which is nothing where the end couldn't tell and in a record
     /// from before the word, since a node from before it kept a
     /// take by name as passed on too.
-    fn passed_on_by_a_room(&self) -> Option<bool> {
+    fn passed_on_by_a_worker_machine(&self) -> Option<bool> {
         self.vouched
             .filter(|_| self.passed_on)
             .or_else(|| (!self.passed_on).then_some(false))
@@ -518,7 +518,7 @@ pub fn answer(given: &Given, machine: &str) -> Stood {
         took: mine.and_then(|record| record.took.clone()),
         passed_on: mine
             .filter(|record| record.took.is_some())
-            .and_then(Record::passed_on_by_a_room),
+            .and_then(Record::passed_on_by_a_worker_machine),
         proved: mine.and_then(|record| record.proved.clone()),
         restarts: mine.and_then(|record| record.starts.checked_sub(1)),
         went_back,

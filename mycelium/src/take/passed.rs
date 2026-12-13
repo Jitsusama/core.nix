@@ -392,41 +392,41 @@ pub fn whom(
             "which machine made {name} can't be read, so any machine in reach may be it: {error}"
         ))
     })?;
-    let asked_already = |room: &Machine| {
-        let path = room.taken.as_ref().and_then(|taken| taken.get("path"));
+    let asked_already = |machine: &Machine| {
+        let path = machine.taken.as_ref().and_then(|taken| taken.get("path"));
         path.and_then(serde_json::Value::as_str)
             .is_some_and(|path| Path::new(path) == take.path)
     };
-    let beside = |room: &&Machine| {
-        maker.as_deref() != Some(room.name.as_str())
-            && !room.worker
-            && (room.declared.as_ref()).is_some_and(|said| said.is_worker(here.guarded))
+    let beside = |machine: &&Machine| {
+        maker.as_deref() != Some(machine.name.as_str())
+            && !machine.worker
+            && (machine.declared.as_ref()).is_some_and(|said| said.is_worker(here.guarded))
     };
     let failed = others
         .iter()
         .filter(beside)
-        .filter_map(|room| failed_at(room, &take.path));
-    if let Some((room, ended)) = failed.min() {
+        .filter_map(|machine| failed_at(machine, &take.path));
+    if let Some((machine, ended)) = failed.min() {
         return Err(Unpassed::Never(format!(
             "{}'s last take was of it and ended {ended}, and a build whose trial failed on one \
              machine is passed on by no machine that knows of it",
-            told::plain(room)
+            told::plain(machine)
         )));
     }
-    let mut rooms: Vec<String> = others
+    let mut machines: Vec<String> = others
         .iter()
         .filter(beside)
-        .filter(|room| {
-            reached.contains(&room.name)
-                && take.onward.reaches(&room.name)
-                && (room.system.as_deref(), room.arch.as_str())
+        .filter(|machine| {
+            reached.contains(&machine.name)
+                && take.onward.reaches(&machine.name)
+                && (machine.system.as_deref(), machine.arch.as_str())
                     == (Some(here.built_for.0), here.built_for.1)
-                && !asked_already(room)
+                && !asked_already(machine)
         })
-        .map(|room| room.name.clone())
+        .map(|machine| machine.name.clone())
         .collect();
-    rooms.sort_unstable();
-    Ok(rooms)
+    machines.sort_unstable();
+    Ok(machines)
 }
 
 /// `machine`'s name and how its last take ended, where that take was of
@@ -481,25 +481,25 @@ struct Turns {
 }
 
 impl Turns {
-    /// The room of `rooms`, which a look named in the order of their
+    /// The room of `machines`, which a look named in the order of their
     /// names, whose turn it is now: the first not asked already, or
     /// asked fewer than [`ASKS_MOST`] times where no ask of it left,
     /// and none while an ask is out.
-    fn next(&mut self, rooms: Vec<String>) -> Option<String> {
-        self.found.extend(rooms.iter().cloned());
-        self.last = rooms.iter().cloned().collect();
+    fn next(&mut self, machines: Vec<String>) -> Option<String> {
+        self.found.extend(machines.iter().cloned());
+        self.last = machines.iter().cloned().collect();
         if self.out {
             return None;
         }
-        let room = rooms.into_iter().find(|room| {
-            self.asks.get(room).copied().unwrap_or_default() < ASKS_MOST
-                && !self.settled.contains(room)
-                && !self.dropped.contains(room)
+        let machine = machines.into_iter().find(|machine| {
+            self.asks.get(machine).copied().unwrap_or_default() < ASKS_MOST
+                && !self.settled.contains(machine)
+                && !self.dropped.contains(machine)
         })?;
-        *self.asks.entry(room.clone()).or_default() += 1;
-        self.settled.insert(room.clone());
+        *self.asks.entry(machine.clone()).or_default() += 1;
+        self.settled.insert(machine.clone());
         self.out = true;
-        Some(room)
+        Some(machine)
     }
 
     /// Hears that the ask of `machine` came back, as one that never left
@@ -607,8 +607,8 @@ async fn turns<A>(
     let mut turns = Turns::default();
     let (back, mut answers) = mpsc::unbounded_channel();
     loop {
-        let room = match whom() {
-            Ok(rooms) => turns.next(rooms),
+        let machine = match whom() {
+            Ok(machines) => turns.next(machines),
             Err(Unpassed::Never(why)) => {
                 said!("{}", no_further(take, &why));
                 return;
@@ -618,16 +618,16 @@ async fn turns<A>(
                 None
             }
         };
-        if let Some(room) = room {
-            said!("{}", passing(&room, take));
-            let (asking, take, back) = (ask(room.clone()), take.clone(), back.clone());
+        if let Some(machine) = machine {
+            said!("{}", passing(&machine, take));
+            let (asking, take, back) = (ask(machine.clone()), take.clone(), back.clone());
             // Apart, since a room that restarts on the build answers
             // only once its own proof ends, minutes on: the window may
             // end first, and the passing with it.
             tokio::spawn(async move {
                 let came = match asking.await {
                     Ok(reply) => {
-                        said!("{}", ended(&room, &take, &reply));
+                        said!("{}", ended(&machine, &take, &reply));
                         let failed = reply.as_ref().ok().and_then(|said| match said {
                             crate::wire::Response::Taken(ended) => failed(ended),
                             _ => None,
@@ -635,12 +635,12 @@ async fn turns<A>(
                         failed.map_or(Came::Answered, Came::Failed)
                     }
                     Err(Unasked(why)) => {
-                        said!("{}", never_left_for(&room, &take, &why));
+                        said!("{}", never_left_for(&machine, &take, &why));
                         Came::NeverLeft
                     }
                 };
                 // The passing may be over by now.
-                let _ = back.send((room, came));
+                let _ = back.send((machine, came));
             });
         }
         // An answer has the next room asked, and so does a move of
@@ -650,12 +650,12 @@ async fn turns<A>(
         // is gone, it asks no more and says nothing.
         tokio::select! {
             biased;
-            Some((room, came)) = answers.recv() => {
+            Some((machine, came)) = answers.recv() => {
                 if let Came::Failed(ended) = came {
-                    said!("{}", no_further(take, &trial_failed(&room, ended)));
+                    said!("{}", no_further(take, &trial_failed(&machine, ended)));
                     return;
                 }
-                turns.came(room, matches!(came, Came::NeverLeft));
+                turns.came(machine, matches!(came, Came::NeverLeft));
                 if tokio::time::Instant::now() < until {
                     continue;
                 }
@@ -697,7 +697,7 @@ fn trial_failed(machine: &str, ended: &str) -> String {
 /// found.
 fn window_over(asked: usize, unleft: usize, waited: usize, gone: usize) -> String {
     let minutes = WITHIN.as_secs() / 60;
-    let rooms = |count: usize| match count {
+    let machines = |count: usize| match count {
         1 => "1 machine".to_owned(),
         count => format!("{count} machines"),
     };
@@ -707,25 +707,25 @@ fn window_over(asked: usize, unleft: usize, waited: usize, gone: usize) -> Strin
         (0, 0, _) => "it found no machine to ask in them".to_owned(),
         (0, unleft, 0) => format!(
             "no ask of the {} it found in them left this node",
-            rooms(unleft)
+            machines(unleft)
         ),
-        (asked, 0, 0) => format!("it asked {} in them", rooms(asked)),
+        (asked, 0, 0) => format!("it asked {} in them", machines(asked)),
         (asked, unleft, 0) => format!(
             "it asked {asked} of the {} it found in them, and no ask of the {} left this node",
-            rooms(found),
+            machines(found),
             others(unleft)
         ),
         (asked, 0, waited) => format!(
             "it asked {asked} of the {} it found in them, and the turn of the {} never came, \
              each asked only once the one before it answered",
-            rooms(found),
+            machines(found),
             others(waited)
         ),
         (asked, unleft, waited) => format!(
             "it asked {asked} of the {} it found in them, no ask of {unleft} left this node, \
              and the turn of {waited} never came, each asked only once the one before it \
              answered",
-            rooms(found)
+            machines(found)
         ),
     };
     let gone = match gone {

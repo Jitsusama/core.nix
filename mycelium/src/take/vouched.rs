@@ -38,11 +38,11 @@ impl Passed {
     }
 
     /// Which it is, as an end heard the take: whether it holds the
-    /// asker as a `room` beside its machine, and whether the asker
+    /// asker as a `worker_machine` beside its machine, and whether the asker
     /// said its node `proved` the build and passes it on.
     #[must_use]
-    pub const fn heard(room: bool, proved: bool) -> Self {
-        match (proved, room) {
+    pub const fn heard(worker_machine: bool, proved: bool) -> Self {
+        match (proved, worker_machine) {
             (true, true) => Self::Vouched,
             (true, false) => Self::Unknown,
             (false, _) => Self::ByName,

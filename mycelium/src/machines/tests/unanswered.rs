@@ -3,7 +3,7 @@
 //! where it is given a worker's standing, which a reach gives only
 //! by a network a node named or by the one the source names.
 
-use super::super::is_room;
+use super::super::is_worker_machine;
 use crate::guarded::Guarded;
 use crate::placement::tests::machine;
 
@@ -16,15 +16,15 @@ use crate::placement::tests::machine;
 fn a_machine_is_told_as_a_room_by_a_reach_only_where_a_node_named_its_network() {
     let tern = machine("tern", "linux", 60, &["cove"]);
     assert!(
-        is_room(&tern, &Guarded::of(&["cove"])),
+        is_worker_machine(&tern, &Guarded::of(&["cove"])),
         "a room to a node that named the network"
     );
     assert!(
-        !is_room(&tern, &Guarded::of(&[])),
+        !is_worker_machine(&tern, &Guarded::of(&[])),
         "one of the person's own to a node that guards nothing"
     );
     assert!(
-        !is_room(&tern, &Guarded::of_no_node()),
+        !is_worker_machine(&tern, &Guarded::of_no_node()),
         "and given no standing by a reach where no node answered"
     );
 }
