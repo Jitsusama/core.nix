@@ -262,3 +262,29 @@ fn an_ask_a_yes_takes_in_is_said_in_words_as_one_looked_at_is() {
         "the journal isn't told once of each ask held, the one a yes took in last: {asked:?}"
     );
 }
+
+#[test]
+fn a_yes_for_another_line_of_the_ask_held_is_said_as_no_ask_taken_in() {
+    // A yes for a line drawn before its tree moved, or one carrying
+    // no digest, finds the ask it holds and takes none in. The journal
+    // was told who asked for what again at each, so one ask read there
+    // as several (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("stale-line-told");
+    let mut yes = stood.yes();
+    yes["digest"] = json!("0".repeat(64));
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["code"], "changed",
+        "a yes for another line than its ask draws: {answer}"
+    );
+    let asked: Vec<String> = stood
+        .told_of(&stood.id)
+        .into_iter()
+        .filter(|line| line.contains(" asked by "))
+        .collect();
+    assert_eq!(
+        asked.len(),
+        1,
+        "the journal is told of an ask held and unchanged other than once: {asked:?}"
+    );
+}

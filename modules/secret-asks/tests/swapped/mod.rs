@@ -228,7 +228,9 @@ fn a_yes_past_an_asks_ten_minutes_ends_no_ask_written_over_it_since() {
     // An ask past its ten minutes is ended by the yes that finds it
     // so. The file is read again before that: ended first, the ask
     // held was answered, and the answer's writing took away the file
-    // of an ask written over it that nothing had read.
+    // of an ask written over it that nothing had read. That is a
+    // yes's order alone: the engine's tidy ends an ask past its time
+    // by the ask it holds, and reads no file again.
     let stood = Stood::with_an_ask("over-late");
     let yes = stood.yes();
     let said: Value =

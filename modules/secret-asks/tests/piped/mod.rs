@@ -1,17 +1,25 @@
 //! What stands at an ask's path and is no file of the folder's own. An
 //! asker writes the folder, so it can leave a pipe there, or a link to
-//! a file elsewhere. A pipe opened as a file is holds its reader until
-//! something writes to it, and the engine reads an ask's file with the
-//! asks held: read so, a pipe nobody writes holds up every answer
-//! until the daemon starts again (a review, 2026-12-13). Each case has
-//! a writer wait at the pipe with an ask's own words, so an engine
-//! that reads the pipe reads an ask and goes on, and the case says
-//! what it took, where a pipe nobody wrote would end no case at all.
+//! a file elsewhere, or a folder. A pipe opened as a file holds its
+//! reader until something opens it to write, and the engine reads an
+//! ask's file with the asks held: read so, a pipe nobody writes holds
+//! up every answer until the daemon starts again (a review,
+//! 2026-12-13).
+//!
+//! Two kinds of case lay a pipe. Where a writer waits at it with an
+//! ask's own words, an engine that reads the pipe reads an ask and
+//! goes on, and the case says what it took. A writer lets an engine
+//! that waits to open the pipe go on too, though, so those cases
+//! can't say whether it waits. Where nothing writes, the engine works
+//! on a thread of its own, and one that waits fails the case after a
+//! minute rather than never ending it (a council, 2026-12-13).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -32,12 +40,7 @@ impl Piped {
     /// writer wait at it to give `words` to whatever first opens it to
     /// read.
     fn waiting(stood: &Stood, id: &str, words: String) -> Piped {
-        let kept = stood.folder.join(format!("{id}.pipe"));
-        let made = Command::new("mkfifo")
-            .arg(&kept)
-            .status()
-            .expect("mkfifo runs");
-        assert!(made.success(), "no pipe was made at {}", kept.display());
+        let kept = pipe_for(stood, id);
         let at = kept.clone();
         let writer = std::thread::spawn(move || {
             // A pipe opened to write waits until something has it
@@ -55,9 +58,7 @@ impl Piped {
 
     /// Has the pipe stand at `path` too, in place of what stood there.
     fn stands_at(&self, path: &Path) {
-        // Nothing stood there for a path never written.
-        let _ = std::fs::remove_file(path);
-        std::fs::hard_link(&self.kept, path).expect("the pipe is linked at the ask's path");
+        linked(&self.kept, path);
     }
 
     /// Lets the writer go where it still waits, and waits for it to
@@ -73,7 +74,64 @@ impl Piped {
     }
 }
 
+/// A pipe made in `stood`'s folder under a name of the test's own,
+/// for `id`, which no answer's writing takes away.
+fn pipe_for(stood: &Stood, id: &str) -> PathBuf {
+    let kept = stood.folder.join(format!("{id}.pipe"));
+    let made = Command::new("mkfifo")
+        .arg(&kept)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "no pipe was made at {}", kept.display());
+    kept
+}
+
+/// Has the pipe kept at `kept` stand at `path` too, in place of what
+/// stood there.
+fn linked(kept: &Path, path: &Path) {
+    // Nothing stood there for a path never written.
+    let _ = std::fs::remove_file(path);
+    std::fs::hard_link(kept, path).expect("the pipe is linked at the ask's path");
+}
+
+/// What `does` answers, done on a thread of its own while nothing
+/// writes the pipe kept at `kept`. An engine that opens such a pipe
+/// with waiting waits for a writer that never comes. A minute bounds
+/// the wait only so that such an engine fails here, said as `what`,
+/// rather than never ends: the pipe is then opened to read and write,
+/// which waits for nothing and lets whatever waits to read it go.
+fn unheld<T: Send>(kept: &Path, what: &str, does: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|scope| {
+        let (done, heard) = mpsc::channel();
+        scope.spawn(move || {
+            // Nothing hears the answer of a case that has failed.
+            let _ = done.send(does());
+        });
+        heard
+            .recv_timeout(Duration::from_secs(60))
+            .unwrap_or_else(|_| {
+                let freed = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(kept);
+                drop(freed);
+                panic!("{what} waited at a pipe nobody writes")
+            })
+    })
+}
+
 impl Stood {
+    /// Has the pipe kept at `kept` put over the drawn ask's file once
+    /// the next yes has read it, with the asks not yet held.
+    fn piped_once_read(&self, kept: &Path) {
+        let (kept, file) = (kept.to_owned(), self.file());
+        *self
+            .once_read
+            .lock()
+            .expect("what happens once the ask is read is held by a thread that failed") =
+            Some(Box::new(move || linked(&kept, &file)));
+    }
+
     /// The path of the ask `id`'s file.
     fn file_of(&self, id: &str) -> PathBuf {
         self.folder.join("asks").join(format!("{id}.ask.json"))
@@ -150,15 +208,7 @@ fn a_yes_whose_ask_became_a_pipe_as_it_read_holds_nothing_up() {
     let yes = stood.yes();
     let words = std::fs::read_to_string(stood.file()).expect("the ask reads");
     let pipe = Piped::waiting(&stood, &stood.id, words);
-    let (kept, file) = (pipe.kept.clone(), stood.file());
-    *stood
-        .once_read
-        .lock()
-        .expect("what happens once the ask is read is held by a thread that failed") =
-        Some(Box::new(move || {
-            std::fs::remove_file(&file).expect("the ask is taken away");
-            std::fs::hard_link(&kept, &file).expect("the pipe is linked at the ask's path");
-        }));
+    stood.piped_once_read(&pipe.kept);
     let answer = stood.engine.release(&yes);
     pipe.let_go();
     assert_eq!(
@@ -176,13 +226,81 @@ fn a_yes_whose_ask_became_a_pipe_as_it_read_holds_nothing_up() {
         "",
         "an answer was written for an ask whose file changed as the yes read it"
     );
+}
+
+#[test]
+fn a_pipe_nobody_writes_holds_no_look_up() {
+    let stood = Stood::with_an_ask("piped-unwritten");
+    let id = "e".repeat(32);
+    let kept = pipe_for(&stood, &id);
+    linked(&kept, &stood.file_of(&id));
+    let engine = Arc::clone(&stood.engine);
+    unheld(&kept, "a look", move || engine.look());
+    stood.refused_no_file(&id, "whose path holds a pipe nobody writes");
+}
+
+#[test]
+fn a_yes_whose_ask_became_a_pipe_nobody_writes_holds_nothing_up() {
+    // The second reading is the one made with the asks held, where an
+    // engine that waited held every yes, no and look with it.
+    let stood = Stood::with_an_ask("piped-unwritten-read");
+    let kept = pipe_for(&stood, &stood.id);
+    stood.piped_once_read(&kept);
+    let (engine, yes) = (Arc::clone(&stood.engine), stood.yes());
+    let answer = unheld(&kept, "a yes", move || engine.release(&yes));
+    assert_eq!(
+        answer["error"]["code"], "changed",
+        "a yes whose ask became a pipe nobody writes once it was read: {answer}"
+    );
+    let row = stood.row();
+    assert_eq!(
+        row["state"], "waiting",
+        "after a yes whose ask became a pipe nobody writes, its row doesn't wait: {row}"
+    );
 
     // The pipe is what the next yes reads, and ends the ask there.
-    let answer = stood.engine.release(&yes);
+    let (engine, yes) = (Arc::clone(&stood.engine), stood.yes());
+    let answer = unheld(&kept, "the next yes", move || engine.release(&yes));
     assert_eq!(
         answer["error"]["code"], "refused",
         "the next yes to an ask whose path holds a pipe: {answer}"
     );
     stood.waits_no_more();
     stood.told_no_file(&stood.id, "that became a pipe once drawn");
+}
+
+#[test]
+fn a_folder_at_an_asks_path_is_passed_over_unanswered() {
+    // A folder can't be taken away as an ask's file is. Refused, its
+    // answer's writing woke the daemon's next look, which found it
+    // still there and refused it again, without end (a council,
+    // 2026-12-13). So a look passes it over: no answer is written and
+    // the journal is told nothing, however often it looks.
+    let stood = Stood::with_an_ask("foldered");
+    let id = "f".repeat(32);
+    std::fs::create_dir(stood.file_of(&id)).expect("a folder is made at an ask's path");
+    stood.engine.look();
+    stood.engine.look();
+    let answer = stood.folder.join("asks").join(format!("{id}.answer.json"));
+    assert!(
+        !answer.exists(),
+        "a folder at an ask's path was answered, which wakes the look that answers it again"
+    );
+    let told: Vec<String> = stood
+        .told
+        .lock()
+        .expect("the lines told are held by a thread that failed")
+        .iter()
+        .filter(|line| line.contains(&id))
+        .cloned()
+        .collect();
+    assert!(
+        told.is_empty(),
+        "the journal was told of a folder at an ask's path: {told:?}"
+    );
+    let (rows, _) = stood.engine.rows();
+    assert!(
+        !rows.iter().any(|row| row["thing"] == format!("ask:{id}")),
+        "a folder at an ask's path was drawn: {rows:?}"
+    );
 }
