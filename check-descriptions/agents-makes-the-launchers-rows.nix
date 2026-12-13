@@ -9,7 +9,10 @@
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
   folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; what a session asks him is served on
+  together as the launcher's vocabulary says them; what a session is for, the purpose of
+  the mission on its record and never of its presence's own, is its row's note and its
+  drawer's prose before what its quest is about, which is folded then, and after what it
+  asks him; what a session asks him is served on
   its row's record on one line, and as nothing where its line is held back, draws
   nothing or it asks him nothing; one whose machine went out of reach keeps what it asks,
   its standing and its count for a minute from the node's mark of that, the clock passed in,

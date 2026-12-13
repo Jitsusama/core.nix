@@ -552,8 +552,9 @@ fn landed_last(presence: Option<&Value>) -> [Fact; 2] {
 /// had to ask it what for ("You needed me for somtehing?",
 /// 2026-12-11). Five lines at rest and
 /// the rest under z a, as any prose not one line by contract; what its
-/// quest is about is folded then, and what one at the top stands for
-/// waits unsaid until it has been answered.
+/// quest is about is folded then, and what it is for and what one at
+/// the top stands for wait unsaid until it has been answered. With no
+/// ask, what it is for is its prose where its record says a mission.
 pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known) -> Value {
     let presence = session.presence();
     let (title, folder) = session.named();
@@ -589,17 +590,23 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
     let gave_way = placed(&given_way(under));
     // Its prose: the whole of what it asks him where it asks more than
     // its line, cut by the shell to its lines at rest; else what it
-    // stands for at the top, else what its quest is about, that one
-    // drawn whole, since z a opens the fold rather than reading on
-    // (VKCF3Z, e3bb38e5); what runs past the card is its more line's.
+    // is for (`mission::purpose`), its own line where its quest's is
+    // every session's of it, what the quest is about folded then; else
+    // what it stands for at the top, else what its quest is about.
+    // What it is for and what its quest is about are drawn whole,
+    // since z a opens the fold rather than reading on (VKCF3Z,
+    // e3bb38e5); what runs past the card is its more line's.
     let stands_for = session.stands_for();
-    let prose = if asks.is_empty() && stands_for.is_empty() {
+    let purpose = crate::mission::purpose(session);
+    let for_itself = asks.is_empty() && !purpose.is_empty();
+    let prose = if asks.is_empty() && stands_for.is_empty() && !for_itself {
         taken(&mut told, "works")
     } else {
         None
     };
     let body = match &prose {
         _ if !asks.is_empty() => asks.as_str(),
+        _ if for_itself => purpose.as_str(),
         Some(about) => text(Some(about), "/value"),
         None => stands_for,
     };
@@ -619,7 +626,7 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
             "body": body
         }
     });
-    if prose.is_some() {
+    if prose.is_some() || for_itself {
         drawn["drawer"]["prose"] = json!(true);
         drawn["drawer"]["whole"] = json!(true);
     } else if !asks.is_empty() {
@@ -2920,6 +2927,51 @@ mod tests {
                 "none unsaid, nor of one not at the top"
             );
         }
+    }
+
+    /// A session whose record says a mission says what it is for as
+    /// its prose, whole, before what one at the top stands for and
+    /// before what its quest is about, which is folded then so it is
+    /// not lost. What it asks him at length still takes the prose, and
+    /// a presence's own mission, unjudged, is never said.
+    #[test]
+    fn a_mission_is_its_prose_before_what_its_quest_is_about() {
+        let for_it = "Keep the reef whole, reach by reach.";
+        let mission = json!({"purpose": for_it, "end": {"standing": "keeper"},
+            "by": "cell", "at": "2026-12-12T15:56:00.000Z", "changes": 0});
+        let about =
+            |drawn: &Value| listed(&drawn["drawer"]["nerd"]).contains("what it's for, at length");
+        let mut presence = busy();
+        presence["mission"] = mission.clone();
+        let mut record = record(&presence);
+        let unjudged = drawer(Session(&record), false, &words(), &known(None, None));
+        assert_eq!(unjudged["drawer"]["body"], "what it's for, at length");
+        assert!(!about(&unjudged), "its prose, so not folded too");
+        record["mission"] = mission;
+        let drawn = drawer(Session(&record), false, &words(), &known(None, None));
+        assert_eq!(drawn["drawer"]["body"], for_it);
+        assert_eq!(
+            (&drawn["drawer"]["prose"], &drawn["drawer"]["whole"]),
+            (&json!(true), &json!(true)),
+            "read as prose, never cut"
+        );
+        assert!(about(&drawn), "what its quest is about is folded");
+        record["presence"]["standsAtTop"] = json!({"name": "The Reef", "what": "Stands."});
+        let at_top = drawer(Session(&record), false, &words(), &known(None, None));
+        assert_eq!(
+            at_top["drawer"]["body"], for_it,
+            "before what it stands for"
+        );
+        let list = "Pick one:\n- rebase onto main\n- merge main in\n\nWhich way?";
+        record["presence"]["wants"] = json!({"kind": "question", "said": "Pick one",
+            "asked": list});
+        let asking = drawer(Session(&record), false, &words(), &known(None, None));
+        assert_eq!(asking["drawer"]["body"], list, "what it asks him leads");
+        assert_ne!(
+            asking["drawer"]["whole"],
+            json!(true),
+            "cut to its lines at rest"
+        );
     }
 
     #[test]
