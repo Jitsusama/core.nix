@@ -109,7 +109,7 @@ fn nth(nth: i32) -> u32 {
 #[tokio::test]
 async fn a_machines_node_says_how_its_own_cells_stand_in_the_views_fields_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path());
+    let machine = worker_machine(dir.path());
     let long = "t".repeat(200);
     let rich = json!({
         "addresses": ["7WRKR1", "not an address, it says", "7WRKR1"],
@@ -120,13 +120,13 @@ async fn a_machines_node_says_how_its_own_cells_stand_in_the_views_fields_alone(
         "since": "2026-12-07T00:59:00+00:00",
         "usage": {"turns": {"last": {"at": "2026-12-07T00:58:30+00:00"}}},
     });
-    living(&room, ("03c3", "7WRKR1"), &rich);
+    living(&machine, ("03c3", "7WRKR1"), &rich);
     // An id as a harness mints one, with times that are none.
     let minted = "019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b";
     let untimed = json!({"since": "yesterday", "usage": {"turns": {"last": {"at": 5}}}});
-    living(&room, (minted, "7WRKR2"), &untimed);
-    room.read_sessions();
-    let view = answered(&room, cells_of("skiff")).await;
+    living(&machine, (minted, "7WRKR2"), &untimed);
+    machine.read_sessions();
+    let view = answered(&machine, cells_of("skiff")).await;
     let hypha = &view["Ok"]["Hypha"];
     assert_eq!(
         (&hypha["record"], hypha.get("from")),
@@ -170,24 +170,24 @@ async fn a_machines_node_says_how_its_own_cells_stand_in_the_views_fields_alone(
     // One cell is asked for by its id or an address of its, whatever
     // the address's case; a machine's name is no cell's.
     for name in ["03c3", "7WRKR1", "7wrkr1"] {
-        let one = answered(&room, cell(name)).await;
+        let one = answered(&machine, cell(name)).await;
         assert_eq!(ids(&one), ["03c3"], "{name}: {one}");
     }
     assert_eq!(
-        answered(&room, cell("skiff")).await,
+        answered(&machine, cell("skiff")).await,
         json!({"Err": "skiff's node holds no session by that id or address"}),
     );
     // A name that could be none's is refused before anything is read.
     assert_eq!(
-        answered(&room, cells_of("no machine/..")).await,
+        answered(&machine, cells_of("no machine/..")).await,
         json!({"Err": "no machine is named so"}),
     );
     assert_eq!(
-        answered(&room, cell("7WRKR1 and more")).await,
+        answered(&machine, cell("7WRKR1 and more")).await,
         json!({"Err": "no cell goes by an id or an address so"}),
     );
     // A machine this node holds no session of has no cells here.
-    let none = answered(&room, cells_of("wren")).await;
+    let none = answered(&machine, cells_of("wren")).await;
     assert_eq!(said_of(&none), (&json!([]), &json!(false)), "{none}");
 }
 
@@ -197,14 +197,14 @@ async fn a_machines_node_says_how_its_own_cells_stand_in_the_views_fields_alone(
 #[tokio::test]
 async fn cells_are_said_running_first_each_name_plain_and_256_at_most() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path());
+    let machine = worker_machine(dir.path());
     let keyed = format!("kes_{}", "a1B2c3".repeat(6));
-    living(&room, (&keyed, "7WRKR1"), &json!({}));
+    living(&machine, (&keyed, "7WRKR1"), &json!({}));
     let titled = json!({"title": format!("the key is {keyed}")});
-    living(&room, ("03c3", "7WRKR2"), &titled);
-    living(&room, ("00a0", "7WRKR3"), &json!({"state": "parked"}));
-    room.read_sessions();
-    let view = answered(&room, cells_of("skiff")).await;
+    living(&machine, ("03c3", "7WRKR2"), &titled);
+    living(&machine, ("00a0", "7WRKR3"), &json!({"state": "parked"}));
+    machine.read_sessions();
+    let view = answered(&machine, cells_of("skiff")).await;
     assert_eq!(
         ids(&view),
         ["01a1", "01b2", "03c3", "00a0"],
@@ -217,10 +217,10 @@ async fn cells_are_said_running_first_each_name_plain_and_256_at_most() {
     );
     for extra in 0..254 {
         let id = format!("1{extra:03}");
-        living(&room, (&id, "7WRKR4"), &json!({}));
+        living(&machine, (&id, "7WRKR4"), &json!({}));
     }
-    room.read_sessions();
-    let view = answered(&room, cells_of("skiff")).await;
+    machine.read_sessions();
+    let view = answered(&machine, cells_of("skiff")).await;
     let (cells, more) = said_of(&view);
     assert_eq!(cells.as_array().map(Vec::len), Some(256));
     assert!(
@@ -237,7 +237,7 @@ async fn cells_are_said_running_first_each_name_plain_and_256_at_most() {
 #[tokio::test]
 async fn a_process_is_said_only_of_a_holds_program_the_kernel_calls_its_holders_child() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path());
+    let machine = worker_machine(dir.path());
     let holder = std::process::id();
     // 5e551011's program and two below it, and one of no hold.
     runs(dir.path(), P4242, holder, 2048);
@@ -246,28 +246,28 @@ async fn a_process_is_said_only_of_a_holds_program_the_kernel_calls_its_holders_
     runs(dir.path(), nth(6000), 1, 9999);
     // A hold whose program the kernel gives another parent, one
     // parked, one whose program is gone, and one that joins a host's.
-    holds(&room, "a0000002", nth(5200), &["pi"]);
+    holds(&machine, "a0000002", nth(5200), &["pi"]);
     runs(dir.path(), nth(5200), nth(999), 4096);
-    holds(&room, "a0000003", 0, &["pi"]);
-    holds(&room, "a0000004", nth(5300), &["pi"]);
+    holds(&machine, "a0000003", 0, &["pi"]);
+    holds(&machine, "a0000004", nth(5300), &["pi"]);
     let joins = ["mycelium", "attach", "--session", "hosted"];
-    holds(&room, "a0000006", nth(5600), &joins);
+    holds(&machine, "a0000006", nth(5600), &joins);
 
-    living(&room, ("held", "7WRKR1"), &woken_by("5e551011"));
+    living(&machine, ("held", "7WRKR1"), &woken_by("5e551011"));
     let says = json!({"owner": {"pid": nth(6000)}});
-    living(&room, ("says", "7WRKR2"), &says);
-    living(&room, ("anothers", "7WRKR3"), &woken_by("a0000002"));
+    living(&machine, ("says", "7WRKR2"), &says);
+    living(&machine, ("anothers", "7WRKR3"), &woken_by("a0000002"));
     let parked = json!({"wake": "/run/held/a0000003.wake", "state": "parked"});
-    living(&room, ("parked", "7WRKR4"), &parked);
-    living(&room, ("gone", "7WRKR5"), &woken_by("a0000004"));
-    living(&room, ("one", "7WRKR6"), &woken_by("b0b0d1ce"));
-    living(&room, ("other", "7WRKR7"), &woken_by("b0b0d1ce"));
+    living(&machine, ("parked", "7WRKR4"), &parked);
+    living(&machine, ("gone", "7WRKR5"), &woken_by("a0000004"));
+    living(&machine, ("one", "7WRKR6"), &woken_by("b0b0d1ce"));
+    living(&machine, ("other", "7WRKR7"), &woken_by("b0b0d1ce"));
     let hosted = json!({"hosted": {"host": "pi-host", "conversation": "c1"}});
-    living(&room, ("hosted", "7WRKR8"), &hosted);
-    living(&room, ("unkept", "7WRKR9"), &woken_by("a0000009"));
-    room.read_sessions();
+    living(&machine, ("hosted", "7WRKR8"), &hosted);
+    living(&machine, ("unkept", "7WRKR9"), &woken_by("a0000009"));
+    machine.read_sessions();
 
-    let view = answered(&room, cells_of("skiff")).await;
+    let view = answered(&machine, cells_of("skiff")).await;
     let stands = |id: &str| {
         let cells = said_of(&view).0.as_array().expect("its cells");
         let cell = (cells.iter()).find(|cell| cell["id"] == json!(id));
@@ -301,7 +301,7 @@ async fn a_process_is_said_only_of_a_holds_program_the_kernel_calls_its_holders_
         "a hold not kept here says nothing"
     );
     // Asked for alone, one of two found in a hold is unsaid still.
-    let one = answered(&room, cell("one")).await;
+    let one = answered(&machine, cell("one")).await;
     let row = &said_of(&one).0[0];
     assert_eq!((&row["process"], &row["memory"]), (&unsaid.0, &unsaid.1));
 
@@ -315,7 +315,7 @@ async fn a_process_is_said_only_of_a_holds_program_the_kernel_calls_its_holders_
             .join(nth(10_000 + extra).to_string());
         fs::create_dir_all(process).expect("its folder");
     }
-    let view = answered(&room, cell("held")).await;
+    let view = answered(&machine, cell("held")).await;
     let row = &said_of(&view).0[0];
     assert_eq!(
         (&row["process"], &row["memory"]),
@@ -432,28 +432,28 @@ async fn a_strict_hold_and_a_process_in_no_hold_read_no_cells_and_a_fenced_one_d
 #[tokio::test]
 async fn a_hold_says_only_the_one_session_that_runs_in_it_and_none_a_host_runs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path());
+    let machine = worker_machine(dir.path());
     let holder = std::process::id();
     // A hold that joins a host's conversation to a window, which a
     // session says is its own, naming no host.
     let joins = ["mycelium", "attach", "--session", "c7"];
-    holds(&room, "a0000007", nth(5700), &joins);
+    holds(&machine, "a0000007", nth(5700), &joins);
     runs(dir.path(), nth(5700), holder, 100);
     let sly = json!({"hosted": {"conversation": "c7"}});
-    living(&room, ("sly", "7WRKR1"), &sly);
+    living(&machine, ("sly", "7WRKR1"), &sly);
     // A hold whose first session ended and whose next runs.
-    holds(&room, "a0000008", nth(5800), &["pi"]);
+    holds(&machine, "a0000008", nth(5800), &["pi"]);
     runs(dir.path(), nth(5800), holder, 300);
     let ended = json!({"wake": "/run/held/a0000008.wake", "state": "parked"});
-    living(&room, ("before", "7WRKR2"), &ended);
-    living(&room, ("now", "7WRKR3"), &woken_by("a0000008"));
+    living(&machine, ("before", "7WRKR2"), &ended);
+    living(&machine, ("now", "7WRKR3"), &woken_by("a0000008"));
     // A session of another machine that says a hold kept here.
     let mut far = presence("far", "7WRKR4");
     far["heldAs"] = json!("5e551011");
-    (room.store.put_presence("far", "tern", &far)).expect("a session it hears of");
+    (machine.store.put_presence("far", "tern", &far)).expect("a session it hears of");
     runs(dir.path(), P4242, holder, 2048);
-    living(&room, ("held", "7WRKR5"), &woken_by("5e551011"));
-    room.read_sessions();
+    living(&machine, ("held", "7WRKR5"), &woken_by("5e551011"));
+    machine.read_sessions();
 
     let stands = |view: &Value, id: &str| {
         let cells = said_of(view).0.as_array().expect("its cells");
@@ -462,7 +462,7 @@ async fn a_hold_says_only_the_one_session_that_runs_in_it_and_none_a_host_runs()
         (cell["process"].clone(), cell["memory"].clone())
     };
     let unsaid = (Value::Null, Value::Null);
-    let view = answered(&room, cells_of("skiff")).await;
+    let view = answered(&machine, cells_of("skiff")).await;
     assert_eq!(
         stands(&view, "sly"),
         unsaid,
@@ -481,7 +481,7 @@ async fn a_hold_says_only_the_one_session_that_runs_in_it_and_none_a_host_runs()
         (json!(true), json!((2048 + 100 + 300) * 1024)),
         "a far session that says this hold counts for nothing in it"
     );
-    let tern = answered(&room, cells_of("tern")).await;
+    let tern = answered(&machine, cells_of("tern")).await;
     assert_eq!(
         stands(&tern, "far"),
         unsaid,
@@ -495,16 +495,16 @@ async fn a_hold_says_only_the_one_session_that_runs_in_it_and_none_a_host_runs()
 #[tokio::test]
 async fn what_a_node_cant_read_of_a_cells_process_is_unsaid_never_said_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path());
+    let machine = worker_machine(dir.path());
     let holder = std::process::id();
-    holds(&room, "a0000005", nth(5500), &["pi"]);
+    holds(&machine, "a0000005", nth(5500), &["pi"]);
     let unread = dir.path().join("proc").join(nth(5500).to_string());
     fs::create_dir_all(unread.join("status")).expect("a status that is no file");
-    living(&room, ("unread", "7WRKR1"), &woken_by("a0000005"));
+    living(&machine, ("unread", "7WRKR1"), &woken_by("a0000005"));
     runs(dir.path(), P4242, holder, 2048);
-    living(&room, ("held", "7WRKR2"), &woken_by("5e551011"));
-    room.read_sessions();
-    let view = answered(&room, cells_of("skiff")).await;
+    living(&machine, ("held", "7WRKR2"), &woken_by("5e551011"));
+    machine.read_sessions();
+    let view = answered(&machine, cells_of("skiff")).await;
     let stands = |id: &str| {
         let cells = said_of(&view).0.as_array().expect("its cells");
         let cell = (cells.iter()).find(|cell| cell["id"] == json!(id));
@@ -529,11 +529,11 @@ async fn what_a_node_cant_read_of_a_cells_process_is_unsaid_never_said_gone() {
 #[tokio::test]
 async fn a_look_at_cells_takes_a_turn_and_is_told_to_ask_again_where_none_comes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = worker_machine(dir.path());
-    let none = document::Documents::of(None, Arc::clone(&room.hyphae));
-    room.documents = Arc::new(none.with_no_turn_within(Duration::from_millis(50)));
+    let mut machine = worker_machine(dir.path());
+    let none = document::Documents::of(None, Arc::clone(&machine.hyphae));
+    machine.documents = Arc::new(none.with_no_turn_within(Duration::from_millis(50)));
     assert_eq!(
-        answered(&room, cells_of("skiff")).await,
+        answered(&machine, cells_of("skiff")).await,
         json!({"Err": "this node is reading as many documents as it reads at once; ask again"}),
     );
 }

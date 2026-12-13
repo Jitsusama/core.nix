@@ -8,8 +8,8 @@ use super::*;
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_whether_the_person_is_at_its_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let mut reader = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let mut reader = client_of(&machine);
     let read = tokio::task::spawn_blocking(move || {
         // Asked again on the one connection, as any read is.
         (

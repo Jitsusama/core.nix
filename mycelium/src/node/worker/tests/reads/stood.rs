@@ -41,7 +41,7 @@ pub(super) async fn refused(machine: &Shared<Memory>, ask: &Value) -> String {
 #[tokio::test]
 async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     let build = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium";
     let moves = [
         json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": build}}),
@@ -56,7 +56,7 @@ async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
             serde_json::from_value::<Request>(ask.clone()).is_ok(),
             "{ask} is an ask of a node's own socket"
         );
-        let why = refused(&room, ask).await;
+        let why = refused(&machine, ask).await;
         assert!(
             why.starts_with(NO_SUCH_ASK),
             "{ask} opens no connection of the worker socket: {why}"
@@ -73,7 +73,7 @@ async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
     }
     // Nor after a read of the realm, on the connection that read.
     for ask in moves {
-        let mut session = client_of(&room);
+        let mut session = client_of(&machine);
         let answers = tokio::task::spawn_blocking(move || {
             let read = session.ask(&json!("Builders"));
             (read, session.ask(&ask), ask)
@@ -134,13 +134,13 @@ pub(super) fn unanswered(session: &Client) -> bool {
 #[tokio::test]
 async fn a_hold_that_reads_the_realm_asks_how_its_own_machines_take_went() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let own = serde_json::to_value(Answer::from(room.stood("skiff").await)).expect("an answer");
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let own = serde_json::to_value(Answer::from(machine.stood("skiff").await)).expect("an answer");
     assert_eq!(
         own["Ok"]["Stood"]["machine"], "skiff",
         "the node answers for its own machine: {own}"
     );
-    let mut session = client_of(&room);
+    let mut session = client_of(&machine);
     let answers = tokio::task::spawn_blocking(move || {
         // One connection, which takes it again beside the other reads.
         let of_skiff = json!({"Stood": {"machine": "skiff"}});
@@ -178,9 +178,9 @@ async fn a_hold_that_reads_the_realm_asks_how_its_own_machines_take_went() {
 #[tokio::test]
 async fn a_session_asks_how_a_machine_besides_take_went_over_its_link_one_at_a_time() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("wren")).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "wren"}}));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("wren")).await;
+    let mut first = asked(&machine, json!({"Stood": {"machine": "wren"}}));
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -188,9 +188,9 @@ async fn a_session_asks_how_a_machine_besides_take_went_over_its_link_one_at_a_t
     );
     // A second seat asks of wren too; and a read of the realm sent
     // after it is answered, so the node has had its line.
-    let mut second = client_of(&room);
+    let mut second = client_of(&machine);
     second.say(&json!({"Stood": {"machine": "wren"}}));
-    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+    let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(
@@ -265,20 +265,20 @@ pub(super) fn next(mut session: Client) -> JoinHandle<Value> {
 #[tokio::test]
 async fn a_second_sessions_ask_of_a_machine_crosses_its_link_once_the_first_is_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("avocet")).await;
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("avocet")).await;
     let of_avocet = json!({"Stood": {"machine": "avocet"}});
-    let mut first = asked(&room, of_avocet.clone());
+    let mut first = asked(&machine, of_avocet.clone());
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
         "avocet's link is handed the first seat's ask"
     );
-    let mut second = client_of(&room);
+    let mut second = client_of(&machine);
     second.say(&of_avocet);
     // A read of the realm answered after, so the node has had the
     // second seat's line.
-    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+    let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
@@ -304,10 +304,10 @@ async fn a_second_sessions_ask_of_a_machine_crosses_its_link_once_the_first_is_a
 #[tokio::test]
 async fn a_session_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("knot")).await;
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("knot")).await;
     let of_knot = json!({"Stood": {"machine": "knot"}});
-    let mut gone = client_of(&room);
+    let mut gone = client_of(&machine);
     gone.say(&of_knot);
     assert_eq!(
         heard(&mut lines).await,
@@ -321,9 +321,9 @@ async fn a_session_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is
         .shutdown(std::net::Shutdown::Both)
         .expect("it hangs up");
     drop(gone);
-    let mut behind = client_of(&room);
+    let mut behind = client_of(&machine);
     behind.say(&of_knot);
-    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+    let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
@@ -348,7 +348,7 @@ async fn a_session_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is
 #[tokio::test]
 async fn an_ask_of_its_own_machines_take_waits_its_turn_among_the_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     // Taken only where all four are free, never waited for: a waiter
     // for all four keeps every read of another test behind it, one
     // that holds three of them as it asks for the fourth among them
@@ -367,9 +367,9 @@ async fn an_ask_of_its_own_machines_take_waits_its_turn_among_the_reads() {
         let free = turns.available_permits();
         panic!("the four turns come free inside a minute: {free} of them are free")
     });
-    let mut session = client_of(&room);
+    let mut session = client_of(&machine);
     session.say(&json!({"Stood": {"machine": "skiff"}}));
-    let read = asked(&room, json!("Builders"))
+    let read = asked(&machine, json!("Builders"))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
@@ -391,9 +391,9 @@ async fn an_ask_of_its_own_machines_take_waits_its_turn_among_the_reads() {
 #[tokio::test]
 async fn an_ask_of_its_own_machines_take_waits_on_no_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("dunlin")).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "dunlin"}}));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("dunlin")).await;
+    let mut first = asked(&machine, json!({"Stood": {"machine": "dunlin"}}));
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -401,7 +401,7 @@ async fn an_ask_of_its_own_machines_take_waits_on_no_room_beside() {
     );
     let own = handed_nothing(
         &mut lines,
-        asked(&room, json!({"Stood": {"machine": "skiff"}})),
+        asked(&machine, json!({"Stood": {"machine": "skiff"}})),
     )
     .await
     .expect("the seat's run");
@@ -420,16 +420,16 @@ async fn an_ask_of_its_own_machines_take_waits_on_no_room_beside() {
 #[tokio::test]
 async fn a_session_gone_by_its_turn_has_no_room_asked_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("godwit")).await;
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("godwit")).await;
     let of_godwit = json!({"Stood": {"machine": "godwit"}});
-    let mut first = asked(&room, of_godwit.clone());
+    let mut first = asked(&machine, of_godwit.clone());
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
         "godwit's link is handed the first seat's ask"
     );
-    let mut gone = client_of(&room);
+    let mut gone = client_of(&machine);
     gone.say(&of_godwit);
     gone.say(&json!("Builders"));
     // It hangs up by ending its socket both ways, which the node
@@ -447,13 +447,13 @@ async fn a_session_gone_by_its_turn_has_no_room_asked_for_it() {
     // A read of the realm answered after, so the node has had the
     // gone seat's lines. Its place and the first's are the two a
     // hold has, so one more seat asks once the first is answered.
-    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+    let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
     said(&mut writing, &json!({"ask": 0, "reply": went("godwit")})).await;
     assert_eq!(first.await.expect("the seat's run"), went("godwit"));
-    let mut last = asked(&room, of_godwit);
+    let mut last = asked(&machine, of_godwit);
     // So the next frame is the second its link is handed, and the
     // last seat's: the one that went had none.
     assert_eq!(
@@ -479,9 +479,9 @@ async fn a_session_gone_by_its_turn_has_no_room_asked_for_it() {
 #[tokio::test]
 async fn a_session_that_ends_its_sending_once_it_asked_of_a_machine_beside_hears_how_it_went() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("turnstone")).await;
-    let mut session = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("turnstone")).await;
+    let mut session = client_of(&machine);
     // Both before the node has run, so it meets them together.
     session.say(&json!({"Stood": {"machine": "turnstone"}}));
     session
@@ -505,21 +505,21 @@ async fn a_session_that_ends_its_sending_once_it_asked_of_a_machine_beside_hears
 #[tokio::test]
 async fn a_hold_that_said_strict_as_its_ask_waited_has_no_room_asked_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("plover")).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "plover"}}));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("plover")).await;
+    let mut first = asked(&machine, json!({"Stood": {"machine": "plover"}}));
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
         "plover's link is handed the first seat's ask"
     );
-    let mut second = client_of(&room);
+    let mut second = client_of(&machine);
     second.say(&json!({"Stood": {"machine": "plover"}}));
-    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+    let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
-    says_its_fence(&room, "01d1", Some(json!("strict"))).await;
+    says_its_fence(&machine, "01d1", Some(json!("strict"))).await;
     said(&mut writing, &json!({"ask": 0, "reply": went("plover")})).await;
     let since = "has said since this connection opened";
     let first = first.await.expect("the seat's run");
@@ -546,9 +546,9 @@ async fn a_hold_that_said_strict_as_its_ask_waited_has_no_room_asked_for_it() {
 #[tokio::test]
 async fn a_refusal_a_machine_chose_is_never_read_as_this_sockets_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("curlew")).await;
-    let mut session = asked(&room, json!({"Stood": {"machine": "curlew"}}));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("curlew")).await;
+    let mut session = asked(&machine, json!({"Stood": {"machine": "curlew"}}));
     assert_eq!(
         handed(&mut lines, &mut session).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -587,16 +587,16 @@ pub(super) async fn soon<T>(doing: impl Future<Output = T>) -> T {
 #[tokio::test]
 async fn an_ask_of_one_machine_waits_on_no_ask_of_another() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut silent, mut to_silent) = carried(&room, &beside("stint")).await;
-    let (mut lines, mut writing) = carried(&room, &beside("ruff")).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "stint"}}));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut silent, mut to_silent) = carried(&machine, &beside("stint")).await;
+    let (mut lines, mut writing) = carried(&machine, &beside("ruff")).await;
+    let mut first = asked(&machine, json!({"Stood": {"machine": "stint"}}));
     assert_eq!(
         handed(&mut silent, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
         "stint's link is handed the first seat's ask"
     );
-    let mut second = asked(&room, json!({"Stood": {"machine": "ruff"}}));
+    let mut second = asked(&machine, json!({"Stood": {"machine": "ruff"}}));
     assert_eq!(
         soon(handed(&mut lines, &mut second)).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -614,9 +614,9 @@ async fn an_ask_of_one_machine_waits_on_no_ask_of_another() {
 #[tokio::test]
 async fn a_machine_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("sanderling")).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "sanderling"}}));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("sanderling")).await;
+    let mut first = asked(&machine, json!({"Stood": {"machine": "sanderling"}}));
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -624,7 +624,7 @@ async fn a_machine_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
     );
     let of_egret = json!({"Stood": {"machine": "egret"}});
     assert_eq!(
-        soon(handed_nothing(&mut lines, refused(&room, &of_egret))).await,
+        soon(handed_nothing(&mut lines, refused(&machine, &of_egret))).await,
         "no link reaches egret now",
         "said while sanderling answers nothing, and no link is asked for it"
     );
@@ -674,9 +674,9 @@ async fn a_refusal_of_as_many_characters_as_are_passed_on_is_said_whole() {
 #[tokio::test]
 async fn a_refusal_a_machine_chose_reaches_a_session_plain_and_no_longer_than_its_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("whimbrel")).await;
-    let mut session = asked(&room, json!({"Stood": {"machine": "whimbrel"}}));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("whimbrel")).await;
+    let mut session = asked(&machine, json!({"Stood": {"machine": "whimbrel"}}));
     assert_eq!(
         handed(&mut lines, &mut session).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -704,9 +704,9 @@ async fn a_refusal_a_machine_chose_reaches_a_session_plain_and_no_longer_than_it
 #[tokio::test]
 async fn the_log_says_which_hold_read_how_which_machines_take_went_and_nothing_it_heard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("phalarope")).await;
-    let mut session = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("phalarope")).await;
+    let mut session = client_of(&machine);
     let mut answers = tokio::task::spawn_blocking(move || {
         // Opened with another read, so its first says nothing of a take.
         let read = session.ask(&json!("Builders"));

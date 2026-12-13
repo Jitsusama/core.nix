@@ -309,8 +309,8 @@ async fn a_page_of_the_index_holds_so_many_records_and_says_how_many_follow() {
     for at in 0..many {
         quest(&store, &format!("QEST-20261116-N{at:05}"), "One of Many");
     }
-    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
-    let first = answered(&room, json!({"Hyphae": {}})).await;
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
+    let first = answered(&machine, json!({"Hyphae": {}})).await;
     let listed = ids(&first);
     assert_eq!(
         (listed.len(), &first["Ok"]["Hyphae"]["more"]),
@@ -325,7 +325,7 @@ async fn a_page_of_the_index_holds_so_many_records_and_says_how_many_follow() {
         ),
         "the first by id"
     );
-    let rest = answered(&room, json!({"Hyphae": {"after": listed.last()}})).await;
+    let rest = answered(&machine, json!({"Hyphae": {"after": listed.last()}})).await;
     let followed: Vec<String> = (MOST_LISTED..many)
         .map(|at| format!("QEST-20261116-N{at:05}"))
         .collect();
@@ -334,13 +334,17 @@ async fn a_page_of_the_index_holds_so_many_records_and_says_how_many_follow() {
         (followed, &json!(0)),
         "the rest, asked for from after the last: {rest}"
     );
-    let past = answered(&room, json!({"Hyphae": {"after": "QEST-20261116-N99999"}})).await;
+    let past = answered(
+        &machine,
+        json!({"Hyphae": {"after": "QEST-20261116-N99999"}}),
+    )
+    .await;
     assert_eq!(
         past,
         json!({"Ok": {"Hyphae": {"records": [], "more": 0}}}),
         "nothing after the last"
     );
-    let no_id = answered(&room, json!({"Hyphae": {"after": "../N00000"}})).await;
+    let no_id = answered(&machine, json!({"Hyphae": {"after": "../N00000"}})).await;
     assert_eq!(
         no_id,
         json!({"Err": "the index is listed from after a quest's id"})
@@ -362,7 +366,7 @@ async fn a_page_of_the_index_is_held_to_its_bytes_and_cuts_no_record() {
             write(&store, &format!("{id}/plans/{name}.md"), "- [ ] one\n");
         }
     }
-    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
     let mut read: Vec<String> = Vec::new();
     let mut pages = 0;
     // How many bytes the page before held, were there one.
@@ -371,7 +375,7 @@ async fn a_page_of_the_index_is_held_to_its_bytes_and_cuts_no_record() {
         let asking = read
             .last()
             .map_or_else(|| json!({}), |last| json!({"after": last}));
-        let page = answered(&room, json!({"Hyphae": asking})).await;
+        let page = answered(&machine, json!({"Hyphae": asking})).await;
         let listed = ids(&page);
         let bytes: usize = page["Ok"]["Hyphae"]["records"]
             .as_array()
@@ -626,10 +630,14 @@ async fn the_log_says_which_hold_read_which_quest_and_never_what_it_held() {
     for id in [logged, "QEST-20261116-LOGGE2", "QEST-20261116-LOGGE3"] {
         quest(&store, id, "Told to Nobody");
     }
-    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
-    let _ = answered(&room, json!({"Hyphae": {}})).await;
-    let _ = answered(&room, json!({"Hyphae": {"quest": logged}})).await;
-    let _ = answered(&room, json!({"Hyphae": {"quest": "QEST-20261116-MADEUP"}})).await;
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
+    let _ = answered(&machine, json!({"Hyphae": {}})).await;
+    let _ = answered(&machine, json!({"Hyphae": {"quest": logged}})).await;
+    let _ = answered(
+        &machine,
+        json!({"Hyphae": {"quest": "QEST-20261116-MADEUP"}}),
+    )
+    .await;
     let said = crate::lines::said();
     for line in [
         "the worker's session in 5e551011 read the index of quests: 3 records",
@@ -660,17 +668,17 @@ async fn the_log_names_so_many_reads_of_one_hold_in_a_minute_and_then_says_only_
     for at in 0..many {
         quest(&store, &format!("QEST-20261116-L{at:05}"), "One of Many");
     }
-    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
     for at in 0..many {
         let one = json!({"Hyphae": {"quest": format!("QEST-20261116-L{at:05}")}});
-        let record = answered(&room, one).await;
+        let record = answered(&machine, one).await;
         assert!(
             record["Ok"]["Hypha"].is_object(),
             "each is answered: {record}"
         );
     }
     let again = json!({"Hyphae": {"quest": "QEST-20261116-L00000"}});
-    let _ = answered(&room, again).await;
+    let _ = answered(&machine, again).await;
     let said = crate::lines::said();
     let reader = "the worker's session in 5e551011 read";
     let named = said
