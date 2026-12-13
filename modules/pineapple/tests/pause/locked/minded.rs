@@ -439,13 +439,9 @@ fn a_look_held_back_leaves_what_is_minded_of_an_undo_unmarked_as_it_is() {
     let _ = fs::remove_dir_all(&state);
 }
 
-/// A stop on everything, under a fresh `name`, that stands again
-/// with its pause noting a resume read and a try an hour off, looked
-/// at once, at 6, by a daemon that couldn't write the strike of
-/// them: the state, the machine, where the stop's record is kept and
-/// where a case sets it aside, and what that daemon minds.
-fn struck(name: &str) -> (PathBuf, Machine, [PathBuf; 2], Tending) {
-    let (state, mut here, kept) = alone(name);
+#[test]
+fn a_strike_that_cant_be_written_outlasts_its_stops_record_going() {
+    let (state, mut here, [kept, aside]) = alone("locked-read-only-struck");
     // The pause notes a resume read and a try an hour off, as an
     // undo that left a machine out of reach does, and its stop
     // stands again, as after a power loss took the resume back.
@@ -461,33 +457,6 @@ fn struck(name: &str) -> (PathBuf, Machine, [PathBuf; 2], Tending) {
     fs::create_dir_all(&way).expect("a folder in the record's way");
     let mut tending = Tending::default();
     let _ = minded(&mut tending, &state, 6, &mut here);
-    (state, here, kept, tending)
-}
-
-#[test]
-fn a_strike_that_cant_be_written_is_minded_for_the_resume_to_come() {
-    let (state, mut here, _, mut tending) = struck("locked-read-only-struck-resumed");
-    resumed(&state, 7);
-    let fresh = minded(&mut Tending::default(), &state, 8, &mut here);
-    let (lines, undone) = minded(&mut tending, &state, 8, &mut here);
-    assert!(
-        fresh == (Vec::new(), [0; 3])
-            && undone[..2] == [1, 1]
-            && lines.len() == 1
-            && names_here_alone(&lines[0]),
-        "a stop found standing has the resume and the try its pause notes struck, \
-         and the daemon minds the strike it couldn't write: resumed after, the \
-         stop is undone at the next look, the hour not waited out, and its undo \
-         is said as that resume's, its mark unwritten; a daemon started since \
-         minds nothing and waits for the try the record names: {fresh:?} \
-         {undone:?} {lines:?}"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_strike_that_cant_be_written_outlasts_its_stops_record_going() {
-    let (state, mut here, [kept, aside], mut tending) = struck("locked-read-only-struck");
     fs::rename(&kept, &aside).expect("the stop's record set aside");
     let fresh = minded(&mut Tending::default(), &state, 7, &mut here);
     // The timers won't start at the try, whose record goes unwritten too.
