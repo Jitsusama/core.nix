@@ -327,49 +327,104 @@ fn a_stop_found_standing_forgets_only_what_was_minded_of_itself() {
     let _ = fs::remove_dir_all(&state);
 }
 
-#[test]
-fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
-    let state = scratch("locked-read-only-stood-told");
+/// A stop on everything said at 1 under a fresh `name` that reached
+/// no other machine, so the line of its undo names this one alone,
+/// with where its record is kept and where a case sets it aside.
+fn alone(name: &str) -> (PathBuf, Machine, [PathBuf; 2]) {
+    let state = scratch(name);
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    // A stop that reached no other machine, so a look that can't read
-    // its record and its resume say the same of it.
     let paused = state.join("paused/stop-all-1.json");
     let mut record = json(&paused);
     record["machines"] = serde_json::json!([]);
     fs::write(&paused, record.to_string()).expect("the record of what it paused");
+    let kept = [
+        state.join("stops/stop-all-1.json"),
+        state.join("stop-all-1.aside"),
+    ];
+    (state, here, kept)
+}
+
+/// What opens the line of an undo no resume asked, and ends that
+/// opening.
+const UNASKED: &str = "<4>no resume of the stop stop-all-1 was read: ";
+const SAID_AGAIN: &str = " has to be said again: ";
+
+#[test]
+fn an_undo_no_resume_asked_says_so_until_its_mark_is_written() {
+    let (state, mut here, [kept, aside]) = alone("locked-read-only-unasked");
     let Some(shut) = Shut::at(&state) else {
         return;
     };
-    let (kept, aside) = (
-        state.join("stops/stop-all-1.json"),
-        state.join("stop-all-1.aside"),
+    fs::rename(&kept, &aside).expect("the stop's record set aside");
+    let mut tending = Tending::default();
+    let (first, _) = minded(&mut tending, &state, 6, &mut here);
+    let again = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    drop(shut);
+    let (last, marking) = minded(&mut tending, &state, 6 + 120_000, &mut here);
+    let unasked = first.first().and_then(|line| line.split_once(SAID_AGAIN));
+    let (why, undo) = unasked.unwrap_or_default();
+    assert!(
+        first.len() == 1
+            && why.starts_with(UNASKED)
+            && names_here_alone(&format!("<4>{undo}"))
+            && again == (Vec::new(), [0; 3]),
+        "an undo no resume asked that couldn't be marked says both in one warning; \
+         a minute on, the try of the mark alone is that undo still and says the \
+         same words, which are held back for their hour, where words of a resume \
+         would be told: {first:?} {again:?}"
     );
+    assert_eq!(
+        (last, marking),
+        (
+            vec![format!("{why}{SAID_AGAIN}resuming every session on here")],
+            [0; 3]
+        ),
+        "and the try that writes the mark, asking nothing, says the undo done as \
+         a warning that no resume was read, so the last word of it isn't a \
+         resume's"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
+    let (state, mut here, [kept, aside]) = alone("locked-read-only-stood-told");
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
     fs::rename(&kept, &aside).expect("the stop's record set aside");
     let mut tending = Tending::default();
     let (mistaken, _) = minded(&mut tending, &state, 6, &mut here);
     fs::rename(&aside, &kept).expect("and put back");
     let (standing, _) = minded(&mut tending, &state, 7, &mut here);
-    resumed(&state, 8);
-    let (told, _) = minded(&mut tending, &state, 9, &mut here);
+    fs::rename(&kept, &aside).expect("set aside again");
+    let (again, _) = minded(&mut tending, &state, 8, &mut here);
+    fs::rename(&aside, &kept).expect("and put back again");
+    let (stood, _) = minded(&mut tending, &state, 9, &mut here);
+    resumed(&state, 10);
+    let (told, _) = minded(&mut tending, &state, 11, &mut here);
     let nth = |nth: usize| format!("line {nth} of at most 4 in the last hour");
     // The look that found no record says so ahead of its undo's line.
     let unasked = mistaken.first().and_then(|line| {
-        let (why, undo) = line.split_once(" has to be said again: ")?;
+        let (why, undo) = line.split_once(SAID_AGAIN)?;
         Some((why.to_owned(), format!("<4>{undo}")))
     });
     let (why, undo) = unasked.unwrap_or_default();
     assert!(
         mistaken.len() == 1
-            && why.starts_with("<4>no resume of the stop stop-all-1 was read: ")
+            && why.starts_with(UNASKED)
             && names_here_alone(&undo)
             && undo.ends_with(&nth(1))
-            && told == [undo.replace(&nth(1), &nth(2))],
+            && again == [mistaken[0].replace(&nth(1), &nth(2))]
+            && told == [undo.replace(&nth(1), &nth(3))],
         "a look that found no record of a stop undid what it paused, saying that no \
          resume was read, and told the mark unwritten; found standing since, the \
-         stop's resume is told at the first look after it comes, in the words of \
-         an undo a resume asked, as the second of the hour's lines and not held \
-         back as told within the hour: {mistaken:?} {standing:?} {told:?}"
+         stop is undone afresh by a look that finds no record again, which says \
+         the same words as the second of the hour's lines, not held back as told \
+         within the hour; found standing once more, its resume is told at the \
+         first look after it comes, in the words of an undo a resume asked, as \
+         the third: {mistaken:?} {standing:?} {again:?} {stood:?} {told:?}"
     );
     drop(shut);
     let _ = fs::remove_dir_all(&state);

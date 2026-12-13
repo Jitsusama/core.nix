@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{NO_MYCELIUM, NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
 use super::{
@@ -171,8 +171,9 @@ fn a_taking_names_its_stop_where_nothing_is_asked_of_any_machine() {
         .collect();
     assert!(
         marking.as_ref().is_some_and(|tried| !tried.recordless),
-        "a try with only its writing left read no record, so it says of none \
-         that no resume asked it, though nothing is under its stop's name here"
+        "a try with only its writing left, of an undo nothing here minds, read no \
+         record, so it says of none that no resume asked it, though nothing is \
+         under its stop's name here"
     );
     let at = Reached {
         machine: "mac".to_owned(),
@@ -258,6 +259,77 @@ fn a_try_is_recordless_only_where_what_is_under_its_stops_name_was_read_and_is_n
         );
         let _ = std::fs::remove_dir_all(&state);
     }
+}
+
+#[test]
+fn an_undo_no_resume_asked_is_one_still_at_each_try_of_its_writing() {
+    let state = resumed("recordless-unwritten");
+    std::fs::remove_file(state.join("stops/stop-all-1.json")).expect("the record is taken away");
+    // A file where the pause's folder would be takes no record.
+    write(&state.join("paused"), "");
+    let record = json!({"id": "stop-all-1", "undone": null});
+    let (plan, mut runs) = (Plan::default(), Nowhere(0));
+    let mut minded = Unmarked::default();
+    let mut said = Vec::new();
+    for at in [6, 6 + RETRY_MS, 6 + 2 * RETRY_MS] {
+        if at == 6 + 2 * RETRY_MS {
+            std::fs::remove_file(state.join("paused")).expect("the folder's place is freed");
+        }
+        let mut paused = record.clone();
+        let one = minded.undo(&plan, &state, &mut paused, "here", at, &mut runs);
+        said.push(one.map(|tried| (tried.recordless, tried.took[0].failed.len())));
+    }
+    assert_eq!(
+        said,
+        [Some((true, 1)), Some((true, 1)), Some((true, 0))],
+        "an undo no resume asked, whole but for its writing, is that undo at the \
+         try a minute on that only writes it down, and at the one that does, so \
+         each says no resume asked it"
+    );
+    let _ = std::fs::remove_dir_all(&state);
+}
+
+#[test]
+fn an_undo_a_resume_asked_is_one_still_though_its_record_goes_before_a_later_try() {
+    let state = resumed("recordless-asked");
+    let plan = Plan {
+        mycelium: Some("/mycelium".into()),
+        ..Plan::default()
+    };
+    let mut paused = json!({"id": "stop-all-1", "undone": null, "machines": [
+        {"machine": "room", "realm": null, "asked": true},
+    ]});
+    let mut runs = Nowhere(0);
+    let mut minded = Unmarked::default();
+    let mut said = Vec::new();
+    let mut look = |minded: &mut Unmarked, paused: &mut Value, at: u64| {
+        let one = minded.undo(&plan, &state, paused, "here", at, &mut runs);
+        said.push(one.map(|tried| tried.recordless));
+    };
+    look(&mut minded, &mut paused, 6);
+    std::fs::remove_file(state.join("stops/stop-all-1.json")).expect("the record is taken away");
+    look(&mut minded, &mut paused, 6 + RETRY_MS);
+    minded.forget("stop-all-1");
+    write(
+        &state.join("stops/stop-all-1.json"),
+        r#"{"id": "stop-all-1"}"#,
+    );
+    look(&mut minded, &mut paused, 6 + 2 * RETRY_MS);
+    std::fs::remove_file(state.join("stops/stop-all-1.json")).expect("and taken away again");
+    look(&mut minded, &mut paused, 6 + 3 * RETRY_MS);
+    assert_eq!(
+        (said, paused["undone"].is_null()),
+        (
+            vec![Some(false), Some(false), Some(false), Some(true)],
+            true
+        ),
+        "an undo a resume asked, a room out of reach left, is asked by it still at \
+         the try after its stop's record went, which says of none that no resume \
+         was read; once its stop is found standing that is forgotten, a try that \
+         reads the stop standing is asked by no resume, and the try after, which \
+         reads no record, says so"
+    );
+    let _ = std::fs::remove_dir_all(&state);
 }
 
 /// Writes `text` in a record's place at `file`.

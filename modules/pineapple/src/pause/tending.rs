@@ -208,7 +208,8 @@ impl Tending {
     /// hold, and how each machine took each stop's resume. A resume that
     /// finished and starts refused are told each time, and an undo
     /// taken though no resume of its stop was read says so first, as
-    /// a warning (src/pause/told.rs); a failure of
+    /// a warning, unless a machine's part of its line says the
+    /// record is gone (src/pause/told.rs); a failure of
     /// either is told as [`Hourly`] rations it, saying so, and so are
     /// starts refused again within [`LET_GO_MS`] of the last time, which
     /// something keeps letting go. A stop's resume starts over once it

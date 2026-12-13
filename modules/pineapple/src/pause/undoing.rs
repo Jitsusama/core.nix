@@ -1,7 +1,7 @@
 //! Undoing what a resumed stop paused, and minding what an undo left
 //! where its record couldn't be written.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -51,8 +51,17 @@ pub(super) fn undo(
 /// stand once a look finds the stop standing, which holds again what
 /// it names and writes nothing where it can't. Kept in memory only: a
 /// restart undoes what the record still says once more.
+///
+/// With it is minded each stop a try read as resumed whose undo isn't
+/// written down as whole yet, by its id: an undo a resume asked is
+/// asked by it still at each try after, whatever became of the stop's
+/// record between two of them, so none of those says no resume was
+/// read. In memory only too: after a restart a try says what it read.
 #[derive(Default)]
-pub(super) struct Unmarked(BTreeMap<String, Left>);
+pub(super) struct Unmarked {
+    left: BTreeMap<String, Left>,
+    asked: BTreeSet<String>,
+}
 
 /// What one try of an undo took, and whether a resume asked it.
 pub(super) struct Tried {
@@ -61,9 +70,13 @@ pub(super) struct Tried {
     /// Whether no resume asked it: what is under its stop's name here
     /// was read and is no record of that stop, gone, torn, JSON that
     /// is no object or another stop's, so the stop stands no longer
-    /// though none was read as resumed. Never so of a try that only
-    /// writes down what the one before it undid.
+    /// though none was read as resumed. A try that only writes down
+    /// what the one before it undid says what that one did, being
+    /// the same undo; and none says so once a try of this daemon's
+    /// read the stop as resumed ([`Unmarked`]).
     pub(super) recordless: bool,
+    /// Whether it read its stop's own record as resumed.
+    resumed: bool,
 }
 
 /// What one undo left unwritten.
@@ -74,6 +87,8 @@ struct Left {
     unwritten: Value,
     /// When that undo was, in milliseconds.
     tried: u64,
+    /// Whether no resume asked that undo.
+    recordless: bool,
 }
 
 impl Unmarked {
@@ -94,7 +109,8 @@ impl Unmarked {
     ) -> Option<Tried> {
         let id = id_of(paused);
         let read = paused.clone();
-        if let Some(left) = self.0.get(&id).filter(|left| left.read == read) {
+        let mut recordless = false;
+        if let Some(left) = self.left.get(&id).filter(|left| left.read == read) {
             // The writing is a step left here, so it and all else that
             // undo left are tried a minute on, whatever wait its record
             // would have said for machines out of reach.
@@ -102,15 +118,23 @@ impl Unmarked {
                 return None;
             }
             paused.clone_from(&left.unwritten);
+            recordless = left.recordless;
         }
         let mut tried = if paused["undone"].is_null() {
             steps(plan, state, paused, host, at, runs)
         } else {
             Tried {
                 took: vec![here(host, &id, Vec::new())],
-                recordless: false,
+                recordless,
+                resumed: false,
             }
         };
+        // By what a try before this one read: one that reads its
+        // stop as resumed says so itself.
+        tried.recordless &= !self.asked.contains(&id);
+        if tried.resumed {
+            self.asked.insert(id.clone());
+        }
         if let Err(why) = write_paused(state, &id, paused) {
             tried.took[0].failed.push(mark_unwritten(&why.to_string()));
             // As after any step left here, the wait for machines out
@@ -121,8 +145,11 @@ impl Unmarked {
                 read,
                 unwritten,
                 tried: at,
+                recordless: tried.recordless,
             };
-            self.0.insert(id, left);
+            self.left.insert(id, left);
+        } else if !paused["undone"].is_null() {
+            self.asked.remove(&id);
         }
         Some(tried)
     }
@@ -132,7 +159,8 @@ impl Unmarked {
     /// look that took it for resumed, as one that found its own record
     /// torn does.
     pub(super) fn forget(&mut self, id: &str) {
-        self.0.remove(id);
+        self.left.remove(id);
+        self.asked.remove(id);
     }
 }
 
@@ -666,7 +694,11 @@ fn steps(
         paused["retry_wait"] = if far { json!(wait) } else { Value::Null };
         paused["retry_at"] = json!(now.saturating_add(wait));
     }
-    Tried { took, recordless }
+    Tried {
+        took,
+        recordless,
+        resumed: said.is_some() && !stands,
+    }
 }
 
 #[cfg(test)]
