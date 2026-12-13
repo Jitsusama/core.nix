@@ -3,13 +3,26 @@
 //! rolled over from, and read on from where it was left. Where a
 //! session's log is on another machine, another source gives the
 //! page the same entries, and none of this is asked.
+//!
+//! A long session's logs are tens of megabytes, and read whole
+//! before a row is written they keep him from where the talk is
+//! for as long as they take (Joel, 2026-12-11: "usable quickly
+//! eveen before it loads everything in"). So the end of its log
+//! alone is read first, as a page of its newest entries that
+//! stands while the whole is read behind it (`Log::newest`).
 
 use std::collections::HashMap;
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Page;
 use crate::wrote;
+
+/// How much of a log's end is read as the page of its newest
+/// entries: read in a few hundredths of a second, and more talk
+/// than he scrolls back through while the whole is read.
+const NEWEST: u64 = 4 << 20;
 
 /// One session's record as its log on this machine holds it: read
 /// whole once, and from where it was left after that.
@@ -54,6 +67,35 @@ impl Log {
         let mut log = Self { path, to: 0, page };
         log.more()?;
         Ok(log)
+    }
+
+    /// The newest entries of `session` as a page, read from the end
+    /// of its log under `folder` alone: what is shown while `of`
+    /// reads the record whole, with a first line that says the talk
+    /// before it is being read still. None where the log's end is
+    /// the whole record, which `of` reads as soon, where it holds
+    /// no line of a page, or where the session has no log here. A
+    /// log that can't be read on is a page as far as it was, and
+    /// `of` says why it couldn't.
+    pub fn newest(folder: &Path, session: &str) -> Option<Page> {
+        let mut by = HashMap::new();
+        wrote::logs(folder, true, &mut by);
+        let path = by.get(session)?;
+        let from = fs::metadata(path).ok()?.len().saturating_sub(NEWEST);
+        // Read from partway in, the first line heard is the end of
+        // one: the end of an entry is no entry whole, and is taken
+        // as none.
+        let (mut page, mut rolled) = (Page::default(), false);
+        let _ = wrote::read(path, from, |line| {
+            rolled |= wrote::rolled_from(line).is_some();
+            page.take(line);
+        });
+        let before = from > 0 || rolled;
+        if !before || page.lines().is_empty() {
+            return None;
+        }
+        page.starts_unread(false);
+        Some(page)
     }
 
     /// Reads what the log holds past where it was last read to, and
@@ -121,9 +163,44 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::record::MISSING;
     use crate::record::tests::said;
+    use crate::record::{COMING, MISSING};
     use crate::wrote::{Folder, add, replied, typed};
+
+    #[test]
+    fn a_long_log_s_end_alone_is_read_as_the_page_of_its_newest_entries() {
+        let folder = Folder::of("record-newest");
+        let log = |session: &str| format!("--src--/2026-12-09T10-00-00-000Z_{session}.jsonl");
+        let newest = |session| Log::newest(&folder.0, session).map(|page| said(&page));
+        let coming = format!("Missing : {COMING}");
+        // Its first entry is longer than the end read, which so
+        // starts inside it: the entry is none of the page's.
+        let huge = "a".repeat(usize::try_from(NEWEST).expect("a length") + 1);
+        let wrote = [
+            typed("e1", &huge),
+            typed("e2", "Two"),
+            replied("e3", "Three"),
+        ];
+        folder.log(&log("s1"), None, &wrote);
+        let held = [coming.as_str(), "Person e2: Two", "Model e3: Three"];
+        assert_eq!(newest("s1").as_deref(), Some(&held.map(str::to_owned)[..]));
+        let whole = Log::of(&folder.0, "s1").expect("the log is read whole");
+        assert_eq!(said(whole.page()).len(), 3, "the whole of it, after");
+        // A log read whole as soon is no page before the whole.
+        folder.log(&log("s2"), None, &[typed("e1", "One")]);
+        assert_eq!(newest("s2"), None, "a short log");
+        // One that rolled over is short, and the talk before it is
+        // in logs as long as any.
+        let before = folder.0.join(log("s2")).to_string_lossy().into_owned();
+        folder.log(&log("s3"), Some(&before), &[replied("e2", "Two")]);
+        let held = [coming.as_str(), "Model e2: Two"];
+        assert_eq!(newest("s3").as_deref(), Some(&held.map(str::to_owned)[..]));
+        // An end that holds no line of a page says nothing of the
+        // talk before it, and neither does a session with no log.
+        folder.log(&log("s4"), None, &[typed("e1", "One"), typed("e2", &huge)]);
+        assert_eq!(newest("s4"), None, "the end of one long entry");
+        assert_eq!(newest("s5"), None, "a session with no log here");
+    }
 
     #[test]
     fn a_session_s_log_is_read_whole_and_then_what_was_added_to_it() {
