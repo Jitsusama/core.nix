@@ -77,6 +77,8 @@ let
   # first run rather than after it, so the check takes no longer for it
   # where a builder has a second core; each suite of that run is said as
   # it is asked, so a red there names the suite and how to ask it again.
+  # The layout script's cases run once: it reads no repository, so where
+  # the crate lies in one changes nothing it does.
   # The rise cases, the cases of the lists and of the files no head
   # lengthens and the red-first check's run again under the one true
   # awk, a Mac's own, since the gate weighs a rise, the counts read each
@@ -104,7 +106,8 @@ let
         scripts/red-first-words-cases.sh scripts/writers-gate-pins-test.sh \
         scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh \
         scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh \
-        scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh
+        scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
+        scripts/rust-is-formatted-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -138,6 +141,7 @@ let
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
+      bash scripts/rust-is-formatted-test.sh scripts/rust-is-formatted.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
