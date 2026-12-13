@@ -3,12 +3,11 @@
 //! never refused.
 //!
 //! The road (`mod.rs`) asks a run on the merge's tree made since main
-//! last moved one of the head's files. On 13 December 2026 a head
-//! stood 28 minutes past its yes and spent three green runs, each
-//! stale as it ended, main having moved a file of its four times in
-//! an hour. Mycelium's lead ruled that a head may land on a green run
-//! main has moved past where four terms hold, and until this was
-//! written a writer counted them by hand.
+//! last moved one of the head's files. Where main moves a head's
+//! files often, each green run is stale as it ends and the head never
+//! lands; a run main moved past still proves the head where four
+//! terms hold, and a writer who counted them by hand would count them
+//! wrong.
 //!
 //! The writer names the main its run was made with in [`RAN_WITH`],
 //! and what main moved since is read from there; with none named it
@@ -377,9 +376,10 @@ fn read(
         Err(failed) => format!("(3) FAILED: {}", listed(failed.into_iter())),
     };
     let ends = if stands {
-        "so a green run made on that merge's tree stands where (4) ends 0, and the head may \
-         land on it: the library's tests are laid whole on the landed merge at once, and a \
-         red there is its writer's revert"
+        "so a green run of the library whole made on that merge's tree stands where (4) ends \
+         0, and the head may land on it: the library's tests are laid whole on the landed \
+         merge at once, their counts said with the landing, and a red there is its writer's \
+         revert inside ten minutes"
             .to_owned()
     } else {
         format!(

@@ -89,8 +89,11 @@ fn a_run_main_moved_past_far_from_the_heads_lines_stands_by_each_term() {
              or fewer from one the head changed, in the merged file; (3) passed: none of the \
              0 names and 0 quoted strings the head takes out is in one of the 1 line main \
              added since; (4) not run here: `cargo check --all-targets` in mycelium/ on that \
-             tree is its writer's to run and to say with its end; so a green run made on \
-             that merge's tree stands where (4) ends 0, and the head may land on it"
+             tree is its writer's to run and to say with its end; so a green run of the \
+             library whole made on that merge's tree stands where (4) ends 0, and the head \
+             may land on it: the library's tests are laid whole on the landed merge at \
+             once, their counts said with the landing, and a red there is its writer's \
+             revert inside ten minutes"
         ),
         "a head whose file main moved twenty lines from its own since its run wasn't told \
          the run stands, each term said: {said}"
@@ -119,7 +122,8 @@ fn a_line_of_mains_ten_from_the_heads_fails_the_run_and_one_eleven_from_it_does_
          file and both lines: {near}"
     );
     assert!(
-        far.contains("(2) passed: ") && far.contains("so a green run made on that merge's"),
+        far.contains("(2) passed: ")
+            && far.contains("so a green run of the library whole made on that merge's"),
         "a line of main's eleven lines from the head's failed the run: {far}"
     );
 }
