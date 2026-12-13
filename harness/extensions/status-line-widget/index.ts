@@ -169,10 +169,10 @@ export default function statusLine(pi: ExtensionAPI) {
 	};
 	// The line's parts, said on the bus as they change (parts.ts).
 	let footer: Paced<SaidFooter> | null = null;
-	// The session this line is, and whether the footer its presence
-	// last took says pi draws the line: unknown until the mesh says it
-	// took one, and again for a session started anew, whose presence
-	// holds none yet.
+	// The session this line is, and whether the footer its node was
+	// last read to hold says pi draws the line: unknown until the mesh
+	// says so, and again for a session started anew, whose node holds
+	// none yet.
 	let current: string | null = null;
 	let laid: boolean | null = null;
 	onFooterLaid(pi.events, (said) => {

@@ -98,19 +98,20 @@ export function untoned(footer: SaidFooter): SaidFooter {
 }
 
 /**
- * What a node's answer to a `get` of the cells of `addresses` says
- * `session`'s footer holds, or nothing where it is no answer that lists
- * records, as a refusal or a node that knows no cells gives. A
- * session answers to more than one address and its cell is kept by
- * the one it signs with, while a name it lists can be one another
- * session's cell is kept by: so its own is the record that says the
- * session's id, and no other is read.
+ * The footer `session`'s cell holds in a node's answer to a `get` of
+ * the cells of `addresses`, as the node keeps it: null where the cell
+ * has none or no cell is there, and nothing where the line is no
+ * answer that lists records, as a refusal or a node that knows no
+ * cells gives. A session answers to more than one address and its
+ * cell is kept by the one it signs with, while a name it lists can
+ * be one another session's cell is kept by: so its own is the record
+ * that says the session's id, and no other is read.
  */
-export function cellFooterFrom(
+export function ownFooterFrom(
 	line: string,
 	addresses: readonly string[],
 	session: string,
-): CellFooter | undefined {
+): Record<string, unknown> | null | undefined {
 	let answer: unknown;
 	try {
 		answer = JSON.parse(line);
@@ -123,15 +124,38 @@ export function cellFooterFrom(
 	for (const record of answer.records) {
 		if (!isRecord(record) || typeof record.key !== "string") continue;
 		if (!keys.has(record.key) || record.id !== session) continue;
-		if (!isRecord(record.footer)) return "none";
-		const parts = [record.footer.left, record.footer.right].flatMap(
-			(side: unknown): unknown[] => (Array.isArray(side) ? side : []),
-		);
-		return parts.some((part) => isRecord(part) && isTone(part.tone))
-			? "toned"
-			: "plain";
+		return isRecord(record.footer) ? record.footer : null;
 	}
-	return "none";
+	return null;
+}
+
+/** What a node's answer `line` says `session`'s footer holds of tones ({@link ownFooterFrom}). */
+export function cellFooterFrom(
+	line: string,
+	addresses: readonly string[],
+	session: string,
+): CellFooter | undefined {
+	const footer = ownFooterFrom(line, addresses, session);
+	if (!footer) return footer === null ? "none" : undefined;
+	const parts = [footer.left, footer.right].flatMap(
+		(side: unknown): unknown[] => (Array.isArray(side) ? side : []),
+	);
+	return parts.some((part) => isRecord(part) && isTone(part.tone))
+		? "toned"
+		: "plain";
+}
+
+/** The answer line of the node serving `socket` to a `get` of the cells of `addresses`; nothing where none answers or no address is given. */
+export async function cellLineAt(
+	socket: string | undefined,
+	addresses: readonly string[],
+): Promise<string | undefined> {
+	if (addresses.length === 0) return undefined;
+	return await getAt(
+		socket,
+		addresses.map((address) => `cell:${address}`),
+		TONE_READ_PATIENCE_MS,
+	);
 }
 
 /** What the node serving `socket` says `session`'s cell, kept by one of `addresses`, holds of its footer. */
@@ -140,12 +164,7 @@ export async function cellFooterAt(
 	addresses: readonly string[],
 	session: string,
 ): Promise<CellFooter | undefined> {
-	if (addresses.length === 0) return undefined;
-	const line = await getAt(
-		socket,
-		addresses.map((address) => `cell:${address}`),
-		TONE_READ_PATIENCE_MS,
-	);
+	const line = await cellLineAt(socket, addresses);
 	return line === undefined
 		? undefined
 		: cellFooterFrom(line, addresses, session);

@@ -213,10 +213,13 @@ that draws the parts can colour a failed check as pi's line does.
 its line down where every window on its conversation said `status`
 as it attached, which its host tells it (`viewersSay` in
 `lib/core/session/host.ts`); `drawn` is then said false. It draws
-no row only once the mesh says the session's presence took that
-footer (`onFooterLaid`), since until then a window has nothing to
-draw the line from: with no mesh, before its peer is made, and for
-a session started again, pi keeps its line. A window that said no
+no row only once the mesh says the session's node was read to hold
+that footer (`onFooterLaid`), since until then a window has nothing
+to draw the line from: with no mesh, before its peer is made, where
+its node never shows the footer, and for a session started again,
+pi keeps its line. The mesh looks again each minute and takes the
+word back where the node holds the footer no more or another node
+stands there (`lib/mesh/footer-laid.ts`). A window that said no
 such thing brings pi's line back in the frame its joining draws.
 `drawn` stays true for a plain pi, which has no host to ask, under
 a host from before the ask, and while a status that says the fence
