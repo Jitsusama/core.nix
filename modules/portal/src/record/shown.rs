@@ -290,13 +290,6 @@ impl Shown {
         self.wide = wide;
     }
 
-    /// Whether the terminal holds no line of a page yet and isn't
-    /// to be cleared for one: what is written it next is a page's
-    /// first rows, under whatever stood there.
-    pub fn begins(&self) -> bool {
-        self.lines.is_empty() && !self.anew
-    }
-
     /// Has a page longer than the `rows` its terminal keeps written
     /// as its newest rows, under a first row that says how many came
     /// before them. None, or no rows at all, and the page is written

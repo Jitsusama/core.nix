@@ -159,6 +159,9 @@ struct Screen<'context> {
     inks: Inks,
     out: io::StdoutLock<'static>,
     context: &'context Context,
+    /// Whether it was written nothing yet: what it is written next
+    /// is under whatever stood there, and clears none of it.
+    blank: bool,
     /// Set once the terminal's size has changed.
     resized: Arc<AtomicBool>,
     /// Whether it took no more, which is the window letting it go.
@@ -191,8 +194,9 @@ impl Screen<'_> {
     }
 
     /// Writes what `page` gained, at the width the terminal has now.
-    /// A page's first rows are one update of the terminal's, as a
-    /// page written again over what stood is (`Shown::write`): the
+    /// A page that is the first thing a terminal is written is one
+    /// update of it, as a page written over what stood, the words
+    /// that the node is asked too, is already (`Shown::write`): the
     /// window draws a screen as it is written, so a long record came
     /// down it from its first row to its last before he could read
     /// where the talk is (Joel, 2026-12-13: "Things still scroll
@@ -201,7 +205,7 @@ impl Screen<'_> {
     fn write(&mut self, page: &Page) -> io::Result<()> {
         self.turned();
         self.refused = None;
-        let at_once = self.shown.begins() && self.wide().is_some();
+        let at_once = std::mem::take(&mut self.blank) && self.wide().is_some();
         let written = self.written(page, at_once);
         self.gone |= written.is_err();
         written
@@ -221,6 +225,7 @@ impl Screen<'_> {
 
     /// Says that the node is asked, until the page takes its place.
     fn asking(&mut self) -> io::Result<()> {
+        self.blank = false;
         let written = self.shown.waits(&[ASKING], &self.inks, &mut self.out);
         self.gone |= written.is_err();
         written
@@ -476,6 +481,7 @@ fn shows(context: &Context) -> Result<(), Failure> {
         inks: Inks::of(&theme),
         out: io::stdout().lock(),
         context,
+        blank: true,
         resized,
         gone: false,
         refused: None,
