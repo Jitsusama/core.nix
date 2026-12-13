@@ -606,61 +606,72 @@ if made=$(git log -1 --no-show-signature --format=%ct "${H}" 2>> "${L}") &&
     echo "the head's last commit is dated ${dated}, ${aged} seconds before this run began" >> "${L}"
   fi
 fi
-# The one address the head's commits bear is main's own, or nothing
-# is run. The rule is a file of its own, read here from origin's main
-# as this run was, so no head is held to its own copy of it. A main
-# that holds none, one where no plain file stands in its place, or
-# one that isn't a whole script or ends before its last line, judges
-# nothing: nothing is run.
-address_red() {
-  echo "ADDRESS IS RED: $*" >> "${L}"
+# A part of this run that is a file of its own is read here from
+# origin's main as the run was, so no head is held to its own copy
+# of it. `part RED WORD FILE WHAT UNREAD LACK` leaves the file's
+# words in `part_words` and says its id in the log after WORD. A
+# main that holds none, one where no plain file stands in its place,
+# or one that isn't a whole script judges nothing: nothing is run,
+# and the run ends in a line that opens RED and `IS RED`.
+red() {
+  echo "$1 IS RED: ${*:2}" >> "${L}"
   end 1
   exit 1
 }
-rule_at=${crate:+${crate}/}scripts/writers-gate-address.sh
-rule_call="git show 'refs/remotes/origin/main:${rule_at}'"
-rule_lists="git ls-tree --full-tree 'refs/remotes/origin/main' -- '${rule_at}'"
-unread() {
-  address_red "git could not read the rule of a head's address under origin's main, so nothing" \
-    "reads what address the commits of ${H:0:12} bear and nothing was run; what git said stands" \
-    "above this line. \`${rule_call}\` in this checkout says it again: where main holds no such" \
-    "file, whoever keeps main's merge rules says how it is mended; else mend what git names," \
-    "then run this again."
+part_unread() {
+  red "${part_red}" "git could not read ${part_what} under origin's main, so $1 and nothing was" \
+    "run; what git said stands above this line. \`${part_call}\` in this checkout says it" \
+    "again: where main holds no such file, whoever keeps main's merge rules says how it is" \
+    "mended; else mend what git names, then run this again."
 }
-# One listing of main says what stands at the rule's path and the id
-# git gives it, and the rule is read by that id, so what is run is
+# A part that ends before its last line has done nothing: whatever
+# reads one asks this once that line's word was not said.
+part_short() {
+  red "${part_red}" "${part_what} under origin's main is not whole, as bash reads it or by its" \
+    "last line, so ${part_lack} and nothing was run; what bash said of it, if anything, stands" \
+    "above this line. \`${part_call}\` in this checkout shows that copy, and whoever keeps" \
+    "main's merge rules says how it is mended."
+}
+# One listing of main says what stands at the part's path and the id
+# git gives it, and the part is read by that id, so what is run is
 # the file the log names, for whoever holds a pass to main's copy.
 # Where nothing stands there the listing is empty and says nothing,
 # so git is asked to show the path for its words alone. What git
 # shows of a link is where it points, and of a folder the names of
-# what it holds: words that are no rule, and none is run.
-rule_is=$(git ls-tree --full-tree refs/remotes/origin/main -- "${rule_at}" 2>> "${L}")
-if [[ -z ${rule_is} ]]; then
-  git show "refs/remotes/origin/main:${rule_at}" > /dev/null 2>> "${L}"
-  unread
-fi
-[[ ${rule_is} =~ ^100(644|755)\ blob\ ([0-9a-f]+) ]] ||
-  address_red "the rule of a head's address under origin's main is no plain file as git lists" \
-    "it, so the address the commits of ${H:0:12} bear is judged by nothing and nothing was run." \
-    "\`${rule_lists}\` in this checkout shows what stands there, and whoever keeps main's merge" \
-    "rules says how it is mended."
-rule_id=${BASH_REMATCH[2]}
-rule=$(git cat-file blob "${rule_id}" 2>> "${L}") || unread
-echo "rule ${rule_id}" >> "${L}"
-cut_short() {
-  address_red "the rule of a head's address under origin's main is not whole, as bash reads it" \
-    "or by its last line, so the address the commits of ${H:0:12} bear is judged by nothing and" \
-    "nothing was run; what bash said of it, if anything, stands above this line." \
-    "\`${rule_call}\` in this checkout shows that copy, and whoever keeps main's merge rules" \
-    "says how it is mended."
+# what it holds: words that are no script, and none is run.
+part() {
+  local at=${crate:+${crate}/}scripts/$3 is id
+  part_red=$1 part_what=$4 part_lack=$6
+  part_call="git show 'refs/remotes/origin/main:${at}'"
+  is=$(git ls-tree --full-tree refs/remotes/origin/main -- "${at}" 2>> "${L}")
+  if [[ -z ${is} ]]; then
+    git show "refs/remotes/origin/main:${at}" > /dev/null 2>> "${L}"
+    part_unread "$5"
+  fi
+  [[ ${is} =~ ^100(644|755)\ blob\ ([0-9a-f]+) ]] ||
+    red "$1" "$4 under origin's main is no plain file as git lists it, so $6 and nothing was" \
+      "run. \`git ls-tree --full-tree 'refs/remotes/origin/main' -- '${at}'\` in this checkout" \
+      "shows what stands there, and whoever keeps main's merge rules says how it is mended."
+  id=${BASH_REMATCH[2]}
+  part_words=$(git cat-file blob "${id}" 2>> "${L}") || part_unread "$5"
+  echo "$2 ${id}" >> "${L}"
+  "${BASH}" -n -c "${part_words}" 2>> "${L}" || part_short
 }
-"${BASH}" -n -c "${rule}" 2>> "${L}" || cut_short
+# The one address the head's commits bear is main's own, or nothing
+# is run. The rule ends the run by `address_red` on a refusal, and
+# its last line tells the head to `address_judged`.
+address_red() {
+  red ADDRESS "$@"
+}
+part ADDRESS rule writers-gate-address.sh "the rule of a head's address" \
+  "nothing reads what address the commits of ${H:0:12} bear" \
+  "the address the commits of ${H:0:12} bear is judged by nothing"
 addressed=
 address_judged() {
   addressed=$1
 }
-eval "${rule}"
-[[ ${addressed} == "${H}" ]] || cut_short
+eval "${part_words}"
+[[ ${addressed} == "${H}" ]] || part_short
 # What an earlier run left in the checkout is there for this one.
 left_there=$(git status --short)
 left_count=$(grep -c . <<< "${left_there}")
