@@ -57,6 +57,10 @@ const passNames = (on: Kept): string[] =>
 		/^(rc\.txt|gate-.*\.log)/.test(name),
 	);
 
+/** What a run says of the log it left for `sha` whose run ended as `end`. */
+const endedAs = (sha: string, end: string): string =>
+	`pass: none, since gate-${sha.slice(0, 8)}.log in out/ ends its run with ${end}, not rc=0; out/gate.log may say why\n`;
+
 /** What a run that ended as `code` says of the `count` files it took out. */
 const tookOut = (code: number, count: number): string =>
 	`pass: none, since the run ends ${code}; ${count} file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0\n`;
@@ -155,7 +159,7 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		expect(passNames(on), "what is left under a pass's names").toEqual([]);
 	});
 
-	it("says no pass where the log holds rc=0 on a line that isn't its last, and closes on a line that only opens with it", async () => {
+	it("says no pass, and how the log ends, where its last line opening rc= only opens with rc=0", async () => {
 		const on = await holding();
 		const log = "head of a log\nrc=0\nrc=01\n";
 		const sha = await pushed(on, { ...CHANGE, passlog: log });
@@ -164,10 +168,72 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 
 		expect(code).toBe(0);
 		expect(read(passOf(on, sha))).toBe(log);
+		expect(result).toContain(endedAs(sha, "rc=01"));
+		expect(result).not.toContain("\npass gate-");
+		expect(result).not.toContain("pass: none left");
+	});
+
+	// The repository's own gate reads a log's end as its last line that
+	// opens rc=, with the space about it gone, whatever follows it: a run
+	// that read the last line whole said no pass of a log that gate takes.
+	it("says the pass where the log's last line opening rc= is rc=0, with space about it and a line after it", async () => {
+		const on = await holding();
+		const log = "head of a log\nrc=1\n \trc=0 \r\na line more\n";
+		const sha = await pushed(on, { ...CHANGE, passlog: log });
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
 		expect(result).toContain(
-			"pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why\n",
+			`pass gate-${sha.slice(0, 8)}.log: head of a log\n`,
+		);
+		expect(result).not.toContain("pass: none");
+	});
+
+	it("says the pass where the log's rc=0 ends on no new line", async () => {
+		const on = await holding();
+		const sha = await pushed(on, {
+			...CHANGE,
+			passlog: "head of a log\nrc=0",
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain(
+			`pass gate-${sha.slice(0, 8)}.log: head of a log\n`,
+		);
+	});
+
+	it("says no pass where the log left holds no line opening rc=", async () => {
+		const on = await holding();
+		const sha = await pushed(on, {
+			...CHANGE,
+			passlog: "head of a log\nits rc=0 is not at a line's start\n",
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain(
+			`pass: none, since gate-${sha.slice(0, 8)}.log in out/ holds no line rc=N, which the gate writes last; out/gate.log may say why\n`,
 		);
 		expect(result).not.toContain("\npass gate-");
+		expect(result).not.toContain("pass: none left");
+	});
+
+	it("says how the log ends with no control character of the head's, cut at 40 characters", async () => {
+		const on = await holding();
+		const long = "9".repeat(100);
+		const sha = await pushed(on, {
+			...CHANGE,
+			passlog: `head of a log\nrc=\u001b\b\u0007${long}\n`,
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain(endedAs(sha, `rc=${long}`.slice(0, 40)));
 	});
 
 	it("says the pass's first line with no control character of the head's but a tab, cut at 160 characters", async () => {
