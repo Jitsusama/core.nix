@@ -609,9 +609,10 @@ describe("waiting on the tray", () => {
 		expect(signals[0]?.aborted, "the command is stopped with the job").toBe(
 			true,
 		);
-		expect(await call({ action: "wait" }), "a stopped wait holds none").toMatch(
-			/as j8/,
-		);
+		expect(
+			await call({ action: "wait", seconds: 60 }),
+			"a stopped wait holds none",
+		).toMatch(/as j8/);
 		await until("the second wait's end", () => finished.length > 0);
 		change(holding(record({ seq: 9 })));
 		await settled();
