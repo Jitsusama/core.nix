@@ -43998,7 +43998,7 @@ mod tests {
     }
 
     /// A unit of the source tern's cells sense.
-    const SENSED: &str = "threads/harbour/rooms/1";
+    const SENSED: &str = "threads/harbour/channels/1";
 
     /// skiff's program's way to the place tern.
     const PLACED_WAY: &str = "maker-link tern";
@@ -44023,7 +44023,7 @@ mod tests {
         Response::RoomSensed {
             lines: vec![json!({"unit": SENSED, "fields": {"replies": "3"}})],
             count: 9,
-            shut: vec!["threads/harbour/rooms/2".to_owned()],
+            shut: vec!["threads/harbour/channels/2".to_owned()],
         }
     }
 
@@ -44241,7 +44241,7 @@ mod tests {
     async fn a_rooms_fences_reach_the_node_only_from_a_room_a_make_booked() {
         let fences = BTreeMap::from([
             (SENSED.to_owned(), Kind::None),
-            ("threads/harbour/rooms/2".to_owned(), Kind::Fence),
+            ("threads/harbour/channels/2".to_owned(), Kind::Fence),
         ]);
         for (room, handed) in [
             (Room::Booked, true),
@@ -44302,7 +44302,7 @@ mod tests {
     async fn a_rooms_fences_reach_the_node_from_a_room_its_program_placed_or_reached_before() {
         let fences = BTreeMap::from([
             (SENSED.to_owned(), Kind::None),
-            ("threads/harbour/rooms/2".to_owned(), Kind::Fence),
+            ("threads/harbour/channels/2".to_owned(), Kind::Fence),
         ]);
         for (room, handed) in [
             (Room::Placed, true),
@@ -44403,7 +44403,7 @@ mod tests {
     async fn an_ask_of_senses_with_one_unit_amiss_or_too_many_is_refused_whole() {
         let mut sensing = skiff_sensing_for(Room::Worker, Some(Ok(sensed()))).await;
         let many: Vec<String> = (0..=SENSES_MOST)
-            .map(|room| format!("threads/harbour/rooms/{room}"))
+            .map(|at| format!("threads/harbour/channels/{at}"))
             .collect();
         let many: Vec<&str> = many.iter().map(String::as_str).collect();
         let another = "changes/git.example/jsama/tern/12";
@@ -44630,7 +44630,7 @@ mod tests {
         let frame = senses_asked(7, "threads", &[SENSED]);
         assert_eq!(
             serde_json::to_string(&frame).expect("a frame writes"),
-            r#"{"Senses":{"ask":7,"source":"threads","units":["threads/harbour/rooms/1"],"after":7}}"#
+            r#"{"Senses":{"ask":7,"source":"threads","units":["threads/harbour/channels/1"],"after":7}}"#
         );
         let unsaid = r#"{"Senses":{"ask":7,"source":"threads","units":[]}}"#;
         let unsaid: Frame = serde_json::from_str(unsaid).expect("a frame reads");
