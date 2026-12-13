@@ -12,8 +12,7 @@ use std::io::{self, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use base64::Engine;
@@ -169,7 +168,7 @@ pub fn journal(journal: &Path, line: &Value) {
 #[must_use]
 pub fn journaled(
     file: PathBuf,
-    (id, input): (String, Option<Arc<AtomicU64>>),
+    (id, input): (String, Option<fed::Taken>),
     mut said: mpsc::Receiver<Ran>,
 ) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(BACKLOG);
@@ -193,7 +192,7 @@ pub fn journaled(
         let at = jiff::Timestamp::now().to_string();
         let mut line = json!({"run": id, "at": at, "ended": ended});
         if let Some(input) = input {
-            line["input"] = json!(input.load(Ordering::Relaxed));
+            line["input"] = json!(input.ended());
         }
         journal(&file, &line);
     });

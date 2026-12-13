@@ -57,6 +57,9 @@ use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 #[path = "main/asking.rs"]
 mod asking;
 use asking::Asked;
+#[path = "main/began.rs"]
+mod began;
+use began::{began_elsewhere, started_said};
 #[path = "main/sharing.rs"]
 mod sharing;
 use sharing::{Gift, Sharing, Unsharing};
@@ -946,9 +949,9 @@ enum Action {
     /// dash. A session running as a worker's account, which can't reach
     /// the node's own socket, sprouts through the worker socket instead:
     /// a lane on its own machine below its own hold, in its tree or a
-    /// folder within it, or with --on a lane on a room beside its own,
-    /// in a tree that room cuts for the zone --in names; strict, or at
-    /// the fence level where it begins on a room. A model, a need, a
+    /// folder within it, or with --on a lane on a machine beside its own,
+    /// in a tree that machine cuts for the zone --in names; strict, or at
+    /// the fence level where it begins on a worker machine. A model, a need, a
     /// cell it comes from and a name for its start go with it, counted
     /// toward its own cell whatever cell it names; --join starts it
     /// and joins nothing from there yet.
@@ -1517,9 +1520,9 @@ struct Node {
     /// try is refused. Unnamed, as on a person's machine, a refusal
     /// stands until its record is removed, since each try is a failed
     /// login someone may see. A machine linking only to machines like
-    /// it, whose keys are let in as each is made, as rooms do each other,
-    /// names it, so a key not let in yet when it first dials isn't kept
-    /// out for good.
+    /// it, whose keys are let in as each is made, as made machines do
+    /// each other, names it, so a key not let in yet when it first dials
+    /// isn't kept out for good.
     #[arg(long, value_name = "SECS")]
     refused_again_after: Option<u64>,
     /// A machine to keep linked with through a provider's program, as
@@ -1647,9 +1650,9 @@ struct Node {
     /// `{host}` for the builder's host, such as `/run/{host}/health.json`.
     #[arg(long)]
     lent_health: Option<String>,
-    /// The queue's record another account than the node's keeps, as a
-    /// room's worker does, read for what this machine's queue would
-    /// start now, named whole from the root. A unit says it as
+    /// The queue's record another account than the node's keeps, as
+    /// the worker's does on a worker machine, read for what this machine's
+    /// queue would start now, named whole from the root. A unit says it as
     /// `MYCELIUM_QUEUE_RECORD` in the node's environment, which a build
     /// from before this flag reads past. Told of none, the node looks
     /// for `mycelium/queue.json` in its data home, the folder
@@ -1676,7 +1679,7 @@ struct Node {
     /// the node keeps them in `pineapple/stops` in its state home,
     /// the folder `XDG_STATE_HOME` names or `.local/state` under its
     /// home, only where that stands as a folder already, as on a
-    /// room made before its unit named one, and makes none; where
+    /// machine made before its unit named one, and makes none; where
     /// none stands it keeps no stop's record and says so when asked.
     #[arg(
         long,
@@ -1694,7 +1697,7 @@ struct Node {
     /// whole from the root. A unit says it as `MYCELIUM_HOLDS_KEPT`
     /// in the node's environment, which a build from before this
     /// flag reads past. It is for a machine whose state a boot may
-    /// replace, as a room's is when its image is swapped: name a
+    /// replace, as a made machine's is when its image is swapped: name a
     /// folder on a disk that is kept. The node makes that folder,
     /// and none above it, for its account alone, and keeps no line
     /// where it can't, or where the folder there is another
@@ -1797,14 +1800,14 @@ struct Node {
     #[arg(long, requires = "worker_socket")]
     worker_uid: Option<u32>,
     /// Opens `--worker-socket` to what this machine's cells sense of
-    /// outside sources, as a room needs, where nothing but the node
-    /// opens the node's own socket. It says the units they want, and
+    /// outside sources, as a worker machine needs, where nothing but the
+    /// node opens the node's own socket. It says the units they want, and
     /// nothing of which cell wants one, to any process of the
-    /// worker's account, as a room's reader asks them with
+    /// worker's account, as a worker machine's reader asks them with
     /// `receptors wants`; takes what that reader found, marked as
     /// that account's word; and says a lane what its own cell was
     /// told. Given only where every session of that account may know
-    /// and say them, as on a room; without it the worker socket
+    /// and say them, as on a worker machine; without it the worker socket
     /// refuses each, whatever is said to it.
     #[arg(long, requires = "worker_socket")]
     worker_senses: bool,
@@ -1848,7 +1851,7 @@ struct Node {
     /// The file this machine's desktop keeps one word in, `here` or
     /// `away`, as the person is at the machine or not. The node says
     /// the word, and when the file was last written, with its machine
-    /// to each link, so a seat on a room this machine made can tell
+    /// to each link, so a session on a machine this one made can tell
     /// here from away. Read each time the node says its machine, 16
     /// bytes at most; a file that isn't there, isn't a plain file,
     /// can't be read or holds any other word is said as nothing.
@@ -2454,7 +2457,7 @@ struct Attaching {
     /// With `--on`, the first wait to join again, in milliseconds.
     #[arg(long, hide = true, requires = "on")]
     first_wait: Option<u64>,
-    /// A room this node's link reaches, to open the cell named through
+    /// A machine this node's link reaches, to open the cell named through
     /// while no link of this node's reaches the machine that holds it.
     #[arg(long, conflicts_with_all = ["on", "host"])]
     through: Option<String>,
@@ -2856,8 +2859,8 @@ enum ReceptorAct {
     /// that didn't says nothing of what is wanted. No line and a run
     /// that ended well mean no sense of that source is taken here, as
     /// of a word no unit opens with, since no list of sources is kept.
-    /// A room's reader, with no node's socket, asks the worker socket
-    /// it is told, where it is told the realm asked of too.
+    /// A worker machine's reader, with no node's socket, asks the worker
+    /// socket it is told, where it is told the realm asked of too.
     #[command(after_help = "Example:\n  mycelium receptors wants changes")]
     Wants(ReceptorWants),
     /// Hands the node what a reader found a source's units hold now.
@@ -2871,8 +2874,8 @@ enum ReceptorAct {
     /// rest are still taken, and the run then ends 1. Prints how many
     /// units moved, held what they held, weren't wanted or were
     /// refused. Taken only from the person's own login, never a cell;
-    /// or on a room, through the worker socket the reader is told,
-    /// from the account its lanes run as, and marked as its word.
+    /// or on a worker machine, through the worker socket the reader is
+    /// told, from the account its lanes run as, and marked as its word.
     #[command(
         after_help = "Example:\n  mycelium receptors wants changes | a-reader | mycelium receptors found changes"
     )]
@@ -8893,64 +8896,10 @@ fn sprout(
     }
 }
 
-/// What `mycelium sprout` says where `started` began in none of the
-/// `folders` judged here, and nothing where it began in one. A sprout
-/// asked for no repository names a folder by an id made here, and the
-/// node that judged it by one of its own making
-/// ([`mycelium::sprout::own_folder`]): begun in any such folder, it
-/// began as asked. Begun elsewhere, it is on a machine that makes no
-/// such folder, as a room, whose launcher begins each session with no
-/// tree in its sessions' home and passes over the guard: said as that,
-/// since the folder asked is none that machine lacked.
-fn began_elsewhere(folders: &[PathBuf], started: &mycelium::wire::Started) -> Option<String> {
-    use mycelium::sprout::{is_sprout_id, own_folder, own_id};
-    let began = &started.folder;
-    if folders.iter().any(|judged| began.ends_with(judged)) {
-        return None;
-    }
-    if !folders.iter().any(|judged| own_id(judged).is_some()) {
-        return Some(format!(
-            "{} began it in {}, not the folder asked; if that is its home, its guard ends it",
-            started.machine,
-            began.display()
-        ));
-    }
-    let id = began.file_name().and_then(|name| name.to_str());
-    if id.is_some_and(|id| is_sprout_id(id) && began.ends_with(own_folder(id))) {
-        return None;
-    }
-    Some(format!(
-        "{} makes no folder for work with no repository, so it began in {}, as its sessions \
-         with no tree do",
-        started.machine,
-        began.display()
-    ))
-}
-
 /// The most characters `mycelium sprout` shows of an address that is
 /// none as one is typed, twice the longest a cell's address is: a
 /// presence may say megabytes, and the line is read by a person.
 const SHOWN_MOST: usize = 2 * mycelium::forage::ADDRESS_MOST;
-
-/// What `mycelium sprout` says of where `started` began, the line
-/// before its last: the machine and the folder, and after them the
-/// words that join the hold only where the last line has none that
-/// open the session ([`opens`]), since it then sends the person to
-/// them. On a room they are the room's program and its whole
-/// command, hundreds of letters nobody types, and until 11 December
-/// 2026 they stood above the one line the person acts on.
-fn started_said(started: &mycelium::wire::Started) -> String {
-    let began = format!(
-        "started on {} in {}",
-        started.machine,
-        started.folder.display()
-    );
-    if opens(started.address.as_deref()) {
-        began
-    } else {
-        format!("{began}; join it with: {}", started.attach.join(" "))
-    }
-}
 
 /// Whether `mycelium sprout` says last, of a session present as
 /// `address`, the words that open it ([`opened_by`]): where it is a

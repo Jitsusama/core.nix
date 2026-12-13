@@ -136,6 +136,16 @@ across led "${one}" "${one}" "a string over a test's attribute that lost its emp
   $'    #[cfg_attr(a, doc = "a\n\nb")]\n    #[test]' $'#[cfg_attr(a, doc = "a\nb")]\n#[test]'
 along led-whole "${one}" "${one}" "one over a test's attribute that kept its empty line moves" \
   $'    #[cfg_attr(a, doc = "a\n\nb")]\n    #[test]' $'#[cfg_attr(a, doc = "a\n\nb")]\n#[test]'
+# An attribute's brackets are counted less what its strings hold, on
+# whichever line a string began. A bracket a string holds leaves no
+# attribute open, so a case under one is read whole and moves; and one
+# a string holds on its second line ends no attribute, so an attribute
+# laid above that one is over the case, which is another for it.
+along strung-open "${one}" "${one}" "a case under a string that holds a bracket moves" \
+  $'    #[test]\n    #[should_panic(expected = "an open [")]' \
+  $'#[test]\n#[should_panic(expected = "an open [")]'
+across shut-under "${one}" "${one}" "an attribute over a string's shut bracket is the case's" \
+  '' $'#[ignore]\n#[doc = "a ]\n b"]\n#[test]'
 along aligned '        let it = m!(r#"a"b"#,   x, "c");' '    let it = m!(r#"a"b"#, x, "c");' \
   "code after a raw string that holds a quote is code, its blanks laid again"
 along chared $'        let it = [\'"\',   1, \'"\'];' $'    let it = [\'"\', 1, \'"\'];' \
@@ -247,6 +257,32 @@ printf '%s\n' 'mod a {' "${unbroken[@]}" '}' '/*' 'mod b {' "${unbroken[@]}" '}'
   > tests/to.rs
 commit 'refactor(tests): move a case and its copy in a comment'
 asked twice-whole same "a case moved with its copy in a comment is the same two tests moved" ""
+# A comment is found as Rust finds one. A case laid again whole inside
+# one is no test there, so it left its file and no file took it; and one
+# laid again under a test attribute a comment stands before on its line
+# is a test there, another for the comment's words, and none that left;
+# changed where it stands by a `test` commit, it is run on main's code.
+git checkout -q -b from-noted-whole main
+printf '%s\n' 'mod a {' "${unbroken[@]}" '}' > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands'
+git checkout -q -b to-noted-whole from-noted-whole
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' '/*' "${unbroken[@]}" '*/' > tests/to.rs
+commit 'refactor(tests): move a case into a comment'
+expect 0 from-noted-whole to-noted-whole \
+  "left its file, and no file of the change takes it: upper" \
+  "a case moved whole into a comment is said as one that left"
+across after-note "${one}" "${one}" "a case under a comment and its test attribute is another" \
+  '' '/* why */ #[test]'
+unsaid from-after-note to-after-note "left its file" "and is none that left"
+git checkout -q -b less-after-note to-after-note
+relaid tests/to.rs "${one}" '        let it = 2;'
+commit 'test(tests): ask another thing of the case'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 to-after-note less-after-note "stood, changed, passes on main's code: upper" \
+  "and one so laid that a test commit changes is run on main's code"
 across unshut $'        let it = m!(r#"a \\\n            b");' \
   $'    let it = m!(r#"a \\\n      b");' \
   "a test whose raw opening nothing shuts is told as no other test"

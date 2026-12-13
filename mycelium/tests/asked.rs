@@ -381,6 +381,31 @@ fn the_help_of_what_a_made_machine_is_asked_calls_it_a_machine() {
     }
 }
 
+/// The help of a sprout, a start, an attach, the receptors and a
+/// node's flags said the same old word of a machine another made,
+/// and one flag of the node's an old word of a session there. Each
+/// is held to none of the forms that mean a machine, and the node's
+/// to not saying the session's old word where it stood.
+#[test]
+fn the_help_of_a_sprout_and_of_a_nodes_flags_calls_a_machine_a_machine() {
+    let helps: [&[&str]; 6] = [
+        &["sprout", "--help"],
+        &["start", "--help"],
+        &["attach", "--help"],
+        &["receptors", "wants", "--help"],
+        &["receptors", "found", "--help"],
+        &["node", "--help"],
+    ];
+    for words in helps {
+        calls_a_machine_a_machine(words);
+    }
+    let help = help_of(&["node", "--help"]);
+    assert!(
+        !help.contains(" a seat on"),
+        "a node's help says the old word of a session on a machine: {help}"
+    );
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {

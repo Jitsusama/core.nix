@@ -7,7 +7,7 @@
 
 import { type Shown, tell } from "../../local-sites/kit/status.ts";
 import { type Foot, footWords, needsWords, troubleWords } from "./foot.ts";
-import { escaped } from "./rows.ts";
+import { escaped, part } from "./rows.ts";
 import { NUMBER } from "./words.ts";
 
 /** Where a machine's or a builder's row is home on this page, by its row's key. */
@@ -17,44 +17,46 @@ function troubleAddress(key: string): string {
 }
 
 /**
- * One part of the foot after its first, a dot before it; `wide` where a
- * phone leaves it out. A line may break before a part's dot and never
- * after it: the space that follows the dot is one no line breaks at, and
- * the sheet keeps a part that is pressed whole, so a line starts on a part
- * and none ends on a dot.
+ * The words of one in trouble: its name, with its colon, set apart from
+ * why where they open with it, so the sheet can cut a name too long for a
+ * phone's line at its end, with an ellipsis, and still say why. The space
+ * between the two is drawn by the sheet, so a cut name keeps it, and is
+ * written here too, for whoever reads or copies the words.
  */
-function part(inside: string, wide = false): string {
-  const dot = '<span aria-hidden="true"> ·&nbsp;</span>';
-  return `<wbr><span class="part${wide ? " wide" : ""}">${dot}${inside}</span>`;
+function troubled(words: string, name: string | undefined): string {
+  const who = `${name}: `;
+  return name === undefined || !words.startsWith(who)
+    ? escaped(words)
+    : `<span class="who">${escaped(who.trimEnd())}</span> <span>${escaped(words.slice(who.length))}</span>`;
 }
 
 /**
- * The foot's parts as markup, a dot between each, all in one run of words,
- * which a narrow window cuts at the end of its third line.
+ * The foot's parts as markup, a dot before each but the first (rows.ts's
+ * part), which a narrow window cuts at the end of its third line; `wide`
+ * is on a part a phone leaves out.
  */
 function markup(foot: Foot): string {
-  const parts = [escaped(foot.lead)];
+  const parts = [part(escaped(foot.lead), false)];
   if (foot.pairs !== "") {
-    parts.push(part(escaped(foot.pairs), true));
+    parts.push(part(escaped(foot.pairs), true, " wide"));
   }
   if (foot.needs > 0) {
     const words = escaped(needsWords(foot.needs));
-    parts.push(
-      part(`<button type="button" class="needs" data-act="needs">${words} <kbd>n</kbd></button>`),
-    );
+    const press = `<button type="button" class="needs" data-act="needs">${words} <kbd>n</kbd></button>`;
+    parts.push(part(press, true));
   }
   if (foot.read !== "") {
-    parts.push(part(escaped(foot.read), true));
+    parts.push(part(escaped(foot.read), true, " wide"));
   }
-  for (const each of troubleWords(foot.troubles)) {
-    const words = escaped(each.words);
-    parts.push(part(`<a class="trouble" href="${escaped(troubleAddress(each.key))}">${words}</a>`));
+  for (const { key, words, name } of troubleWords(foot.troubles)) {
+    const said = troubled(words, name);
+    parts.push(part(`<a class="trouble" href="${escaped(troubleAddress(key))}">${said}</a>`, true));
   }
   if (foot.unbalanced) {
-    parts.push(part('<a class="trouble" href="#balance">unbalanced</a>'));
+    parts.push(part('<a class="trouble" href="#balance">unbalanced</a>', true));
   }
   if (foot.note !== "") {
-    parts.push(part(escaped(foot.note)));
+    parts.push(part(escaped(foot.note), true));
   }
   return `<span class="words">${parts.join("")}</span>`;
 }

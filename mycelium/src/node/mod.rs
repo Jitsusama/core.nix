@@ -24710,7 +24710,7 @@ impl<S: Store> Shared<S> {
         far: Option<&str>,
     ) -> Result<(run::Folder, Option<spares::Ground>), String> {
         if let By::Agent(_) = by {
-            self.enterable(&self.machine, &folder)
+            self.enterable(&self.machine, &folder, enters::Begin::Run)
                 .inspect_err(|why| refused(why))?;
         }
         let (By::Agent(_), Some(far)) = (by, far) else {
@@ -24734,13 +24734,13 @@ impl<S: Store> Shared<S> {
     /// or one on its way there, naming the first that stops it, since
     /// begun there it could only fail. Where the launcher runs it as the
     /// node's own account, or that account's groups are unknown, any
-    /// folder passes, as before.
-    fn enterable(&self, machine: &str, folder: &Path) -> Result<(), String> {
+    /// folder passes, as before. The refusal ends as `of` a run or a start.
+    fn enterable(&self, machine: &str, folder: &Path, of: enters::Begin) -> Result<(), String> {
         let Some(account) = self.launches_as.and_then(enters::Account::of) else {
             return Ok(());
         };
         match account.first_barred(folder) {
-            Some(barred) => Err(account.refusal(machine, folder, &barred)),
+            Some(barred) => Err(account.refusal(machine, folder, &barred, of)),
             None => Ok(()),
         }
     }
@@ -24754,7 +24754,7 @@ impl<S: Store> Shared<S> {
     /// it failed saying only that permission was denied.
     fn holdable(&self, machine: &str, folder: &Path, launched: bool) -> Result<(), String> {
         if launched {
-            self.enterable(machine, folder)?;
+            self.enterable(machine, folder, enters::Begin::Start)?;
         }
         match enters::bars_the_node(folder) {
             Some(barred) => Err(enters::held_refusal(machine, folder, &barred)),
@@ -37841,11 +37841,8 @@ esac
         tern: facts::Machine,
     ) -> tokio::task::JoinHandle<()> {
         let began = Started {
-            machine: "tern".to_owned(),
-            held: "5e55".to_owned(),
             folder: dir.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         };
         let answers = vec![Ok(Response::Started(began))];
         let carries = |one: &facts::Machine| {
@@ -62934,10 +62931,7 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", resolved.display()))
-                && why.ends_with(
-                    "ask again naming a folder that account can enter: --folder /tmp names one \
-                     on every machine"
-                ),
+                && why.ends_with(&runs_where::a_starts_mend("skiff", &resolved, "")),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -62991,10 +62985,7 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", closed.display()))
-                && why.ends_with(
-                    "ask again naming a folder that account can enter too: --folder /tmp names \
-                     one on every machine"
-                ),
+                && why.ends_with(&runs_where::a_starts_mend("skiff", &closed, " too")),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -66033,11 +66024,8 @@ exec sleep 30 >/dev/null 2>&1
         let skiff = holding_skiff(folder, store.clone(), None, processes);
         let lacks = start::no_folder("tern", folder);
         let began = Started {
-            machine: "heron".to_owned(),
-            held: "5e55".to_owned(),
             folder: folder.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("heron".to_owned(), "5e55".to_owned(), Vec::new())
         };
         let tern = reaching_basin("tern", false, true);
         let heron = reaching_basin("heron", false, true);
@@ -66558,11 +66546,12 @@ exec sleep 30 >/dev/null 2>&1
             panic!("the first ask under it leads");
         };
         let landed = Started {
-            machine: "skiff".to_owned(),
-            held: "h-reopened".to_owned(),
             folder: dir.path().to_owned(),
-            attach: vec!["mycelium".to_owned(), "attach".to_owned()],
-            address: None,
+            ..Started::held_on(
+                "skiff".to_owned(),
+                "h-reopened".to_owned(),
+                vec!["mycelium".to_owned(), "attach".to_owned()],
+            )
         };
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
@@ -70407,10 +70396,10 @@ esac
             (
                 said(format!(
                     "wren{}{}, since its launcher runs it as account 1001, which can't enter \
-                     /home/kestrel; ask again naming a folder that account can enter: --folder \
-                     /tmp names one on every machine",
+                     /home/kestrel; {}",
                     enters::CANT_BEGIN_IN,
-                    folder.display()
+                    folder.display(),
+                    runs_where::a_starts_mend("wren", Path::new("/home/kestrel"), "")
                 )),
                 None,
                 true,
@@ -70993,11 +70982,8 @@ esac
             "slower than what was left"
         );
         let started = Ok(Ok(Response::Started(Started {
-            machine: "wren".to_owned(),
-            held: "388f9b98".to_owned(),
             folder: "/home/kestrel".into(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("wren".to_owned(), "388f9b98".to_owned(), Vec::new())
         })));
         assert_eq!(
             passed_over_for(&started, fair, ("wren", &[])),
@@ -71162,11 +71148,8 @@ esac
         );
 
         let started = Ok(Response::Started(Started {
-            machine: "tern".to_owned(),
-            held: "5e55".to_owned(),
             folder: folder.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         }));
         let silent = Err("tern didn't answer within 90s".to_owned());
         let saturated = Err("tern doesn't take it now: it's saturated".to_owned());

@@ -1,0 +1,180 @@
+// Marks first, words few and light, on a fleet's realm. Joel, of the map on
+// his own fleet: "text overtaking the map, i can barely see the nodes". Nine
+// names stood bold with "needs you" after each, some cut to one word, and a
+// step or two closer forty lay on plates through the web's middle. These hold
+// what a name at rest may be: no note, since its mark's ring says it; two
+// words or nothing; and closer, one mark in four named a step in, in open
+// ground to twice in, and every cell in view only at the closest.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import { askedOf, saidOf } from "../scene.ts";
+import { seen, WHOLE } from "../view.ts";
+import { widthOf } from "../web.ts";
+import { about, CLOSEST, clearedAt, STEP, spanOf } from "../zoom.ts";
+import { DESKS, made, marksUnder, NARROW, said, web, wide } from "./fleet-said.ts";
+import { crosses } from "./ground.ts";
+
+/** How plain a line must be at the whole web for a name to keep off it (scene.ts's PLAIN). */
+const PLAIN = 0.5;
+
+type Stood = ReturnType<typeof said>;
+
+/**
+ * How many ties plain to see at the whole web's measure run under `box` among the marks
+ * `shown`, those of the cell `but` left out.
+ */
+const plainUnder = (shown: Stood["shown"], box: Stood["names"][number]["named"]["box"], but = "") =>
+  web.pairs.filter((pair) => {
+    const [one, other] = [shown.get(pair.a), shown.get(pair.b)];
+    const plain = widthOf(pair.share, false) * pair.fresh >= PLAIN;
+    const ends = one !== undefined && other !== undefined && pair.a !== but && pair.b !== but;
+    return plain && ends && crosses([one.x, one.y, other.x, other.y], box);
+  }).length;
+
+/** Each of `names` at rest that lies over a tie plain to see at the whole web's measure. */
+const overPlain = ({ names, shown }: Stood): string[] =>
+  names
+    .filter(({ named, here }) => !here && plainUnder(shown, named.box) > 0)
+    .map((each) => each.asked.words);
+
+// A step closer his fleet's window named sixteen of the busiest and each that needs him,
+// and twice in forty, on plates laid across the middle's lines: the words overtook the marks.
+for (const [name, frame] of DESKS) {
+  it(`names one mark in four a step closer at ${name}, in open ground to twice in, and every cell in view at the closest`, () => {
+    const whole = said(frame, WHOLE, null);
+    const ground = { view: WHOLE, frame, span: spanOf(whole.places.values()) };
+    const keys = whole.places.get(made.cursor);
+    assert.ok(keys);
+    // Closer by key about the keys' mark, as plus goes: a step, twice in, three steps, six times.
+    const at = (z: number) => {
+      const view = about(ground, keys, z);
+      const stood = said(frame, view, null);
+      const cleared = clearedAt(frame, view);
+      const sight = [...stood.shown.values()].filter(({ x, y }) => seen({ x, y }, frame, cleared));
+      return { ...stood, sight, asked: askedOf(stood.scene, stood.shown) };
+    };
+    const step = at(STEP);
+    assert.ok(step.sight.length > 40, `only ${step.sight.length} marks are in view a step closer`);
+    assert.ok(
+      step.asked.length <= Math.ceil(step.sight.length / 4),
+      `${step.asked.length} names are asked for among ${step.sight.length} marks in view`,
+    );
+    const urgent = step.asked.filter((each) => !each.minor).length;
+    assert.ok(
+      step.asked.slice(0, urgent).every((each) => made.asks.includes(each.id)),
+      "those that need him first",
+    );
+    const talks = step.asked.slice(urgent).map((each) => web.marks.get(each.id)?.degree ?? 0);
+    assert.deepEqual(
+      talks,
+      [...talks].sort((one, other) => other - one),
+      "then those that talk with most",
+    );
+    for (const z of [STEP, 2]) {
+      assert.deepEqual(overPlain(at(z)), [], `${z} times in, names lie across the web's lines`);
+    }
+    const [third, closest] = [at(STEP ** 3), at(CLOSEST)];
+    const cells = closest.sight.filter((each) => each.mark.cell !== null);
+    assert.equal(closest.asked.length, cells.length, "at the closest, every cell in view");
+    const share = (each: ReturnType<typeof at>): number => each.names.length / each.sight.length;
+    assert.ok(
+      share(step) < share(third) && share(third) < share(closest),
+      `the share named, ${[step, third, closest].map((each) => share(each).toFixed(2))}, grows`,
+    );
+    for (const { names, lines, shown } of [third, closest]) {
+      assert.ok(names.length > 2, `only ${names.length} names stand`);
+      for (const { named, asked } of names) {
+        const over = lines.heavy.filter((run) => crosses(run, named.box));
+        assert.equal(over.length, 0, `${asked.words} lies over a heavy line`);
+        assert.equal(marksUnder(shown, named.box).length, 0, `${asked.words} lies over a mark`);
+      }
+    }
+  });
+}
+
+// The name the keys are on is the one that must be said, and says where he is: closer it
+// lies over a line a name at rest keeps off, as it did, so it stays longer than one at rest.
+it("lets the keys' own name, twice in, stand longer than a name at rest over a line one at rest keeps off", () => {
+  const [name, frame] = DESKS[1];
+  const whole = said(frame, WHOLE, null);
+  const ground = { view: WHOLE, frame, span: spanOf(whole.places.values()) };
+  let over = 0;
+  for (const cursor of [...web.marks.values()].filter((mark) => mark.cell !== null)) {
+    const keys = whole.places.get(cursor.id);
+    assert.ok(keys);
+    const { names, shown } = said(frame, about(ground, keys, 2), cursor.id);
+    const own = names.find((each) => each.here);
+    assert.ok(own, `at ${name} the keys' own name is said on ${cursor.id}`);
+    const long = own.asked.words.length > 28;
+    over += long && plainUnder(shown, own.named.box, cursor.id) > 0 ? 1 : 0;
+  }
+  assert.ok(
+    over > 5,
+    `only ${over} names of the keys' own stood so, the keys on each cell in turn`,
+  );
+});
+
+for (const [name, frame] of DESKS) {
+  it(`says a name at rest at ${name} with no note, drawn as a name at rest is, and only the keys' own with its note`, () => {
+    const { names } = said(frame, WHOLE, null);
+    const urgent = names.filter((each) => !each.asked.minor);
+    assert.ok(urgent.length > 3, `only ${urgent.length} that need him are said`);
+    assert.deepEqual(
+      names.map((each) => each.asked.note).filter(Boolean),
+      [],
+      "a name at rest says no note: its mark's ring does",
+    );
+    assert.deepEqual(
+      urgent.map((each) => each.classes),
+      urgent.map(() => "lbl"),
+      "one that needs him is drawn as a name at rest is, in the full ink",
+    );
+    const own = said(frame).names.find((each) => each.here);
+    assert.deepEqual([own?.asked.note, own?.classes], ["needs you", "lbl here"]);
+  });
+}
+
+/** One word and an ellipsis, which says less of a cell than its ring does. */
+const ONE_WORD = /^\S+\.\.\.$/u;
+
+// "Portal...", "Prepare...": a name cut to twenty characters whose second word is long.
+it("says a name at rest as a shorter cut sooner than leave it out, and in two words or not at all", () => {
+  // Every cut past twenty characters is too wide for any place, so each stands as its
+  // shorter cut or not at all.
+  const short = (asked: { words: string; note: string }, classes: string): number =>
+    asked.words.length > 20 ? 5000 : wide(asked, classes);
+  const cut = (of: typeof web) => {
+    const { scene, shown, lines } = said(NARROW, WHOLE, null, of);
+    const { said: names } = saidOf(scene, {
+      shown,
+      lines,
+      room: null,
+      kept: new Map(),
+      wide: short,
+    });
+    return names.filter((each) => !each.asked.minor);
+  };
+  const stood = cut(web);
+  assert.ok(stood.length > 1, `only ${stood.length} stand as their shorter cuts, proving nothing`);
+  for (const { named, asked } of stood) {
+    assert.ok((named.cut ?? 0) > 0 && asked.words.length <= 20, `${asked.words} is no shorter cut`);
+  }
+  // One of those, named anew so that its shorter cut is a single word, where it had a place.
+  const [first] = stood;
+  const mark = web.marks.get(first?.named.id ?? "");
+  assert.ok(first && mark?.cell);
+  const long = "Harbour: A Lighthouse's Keeper Counts The Boats In";
+  const renamed = new Map(web.marks).set(mark.id, { ...mark, cell: { ...mark.cell, short: long } });
+  const again = cut({ ...web, marks: renamed });
+  assert.deepEqual(
+    again.map((each) => each.asked.words).filter((words) => ONE_WORD.test(words)),
+    [],
+    "a name is said as one word and an ellipsis",
+  );
+  assert.deepEqual(
+    again.map((each) => each.named.id),
+    stood.map((each) => each.named.id).filter((id) => id !== mark.id),
+    `the rest stand as they did, and ${mark.id} is left to its ring`,
+  );
+});

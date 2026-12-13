@@ -116,6 +116,7 @@ beforeEach(() => {
 	});
 	const slot = reloadSlot();
 	slot.request = undefined;
+	slot.presentAt = undefined;
 });
 
 afterEach(() => {
@@ -145,6 +146,8 @@ function seat(quits = true) {
 	const tools = new Map<string, Tool>();
 	// Words typed in its editor and not yet sent.
 	const typed = { text: "" };
+	// What listens to its terminal, as pi hands it each key.
+	const hearing: ((data: string) => unknown)[] = [];
 	const pi = {
 		events: createEventBus(),
 		on: (name: string, handler: Handler) => {
@@ -179,6 +182,12 @@ function seat(quits = true) {
 			setStatus: () => undefined,
 			notify: () => undefined,
 			getEditorText: () => typed.text,
+			onTerminalInput: (hear: (data: string) => unknown) => {
+				hearing.push(hear);
+				return () => {
+					hearing.splice(hearing.indexOf(hear), 1);
+				};
+			},
 			theme: { fg: (_colour: string, text: string) => text },
 		},
 		// pi's quit ends the process; here it only reads the code the seat
@@ -217,12 +226,19 @@ function seat(quits = true) {
 		told,
 		toldWith,
 		typed,
+		/** A key pressed at its window. */
+		press: (key: string) => {
+			for (const hear of [...hearing]) hear(key);
+		},
 		reload,
 		/** How many exit listeners the seat has armed and not taken back. */
 		armed: () =>
 			process.listeners("exit").filter((one) => !before.has(one)).length,
 	};
 }
+
+/** Why a seat stays while its person may be watching it. */
+const AT_ITS_WINDOW = "its person was at its window in the last ten minutes";
 
 const NAMED = '{"Ok":{"Named":{"held":"hold-7"}}}';
 const UNNAMED = '{"Ok":{"Unnamed":{"held":"hold-7"}}}';
@@ -347,6 +363,68 @@ describe("a room's seat, from its start to its quit", () => {
 			await room.fire("ui_prompt_end");
 			await room.fire("agent_settled");
 
+			await until("the seat to quit", () => room.exits.length > 0);
+		},
+	);
+
+	it("holds once its person presses a key at its window", LANDS, async () => {
+		const heard = await node(taking);
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
+		vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
+		vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+		const room = seat();
+		await room.fire("session_start", { reason: "startup" });
+
+		room.press("a");
+		await room.fire("agent_settled");
+
+		await until("it to say why it stays", () => room.entries.length > 0);
+		expect(room.entries.at(-1)?.data, "what its log says").toMatchObject({
+			reason: `another harness is laid, and ${AT_ITS_WINDOW}, so it keeps the code it runs`,
+		});
+		expect(heard.connections, "its node isn't asked").toEqual([]);
+		expect(room.exits).toEqual([]);
+	});
+
+	// A reload starts a runtime that heard no key, and the run that asked
+	// for one is most often a run they started a moment before.
+	it("holds through a reload for a key pressed before it", LANDS, async () => {
+		const heard = await node(taking);
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
+		vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
+		vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+		const was = seat();
+		await was.fire("session_start", { reason: "startup" });
+		was.press("a");
+		await was.fire("session_shutdown", { reason: "reload" });
+
+		const room = seat();
+		await room.fire("session_start", { reason: "reload" });
+		await room.fire("agent_settled");
+
+		await until("it to say why it stays", () => room.entries.length > 0);
+		expect(room.entries.at(-1)?.data, "what its log says").toMatchObject({
+			reason: `another harness is laid, and ${AT_ITS_WINDOW}, so it keeps the code it runs`,
+		});
+		expect(heard.connections, "its node isn't asked").toEqual([]);
+	});
+
+	it(
+		"goes where its window only lost their eyes or the pointer passed over",
+		LANDS,
+		async () => {
+			const heard = await node(taking);
+			vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
+			vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
+			vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+			const room = seat();
+			await room.fire("session_start", { reason: "startup" });
+
+			room.press("\x1b[O");
+			room.press("\x1b[<35;10;10M");
+			await room.fire("agent_settled");
+
+			await until("its node to be asked", () => heard.connections.length > 0);
 			await until("the seat to quit", () => room.exits.length > 0);
 		},
 	);

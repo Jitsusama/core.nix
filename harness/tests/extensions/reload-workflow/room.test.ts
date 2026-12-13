@@ -25,6 +25,7 @@ import {
 	WAITING_ENTRY,
 } from "../../../extensions/reload-workflow/follow.ts";
 import {
+	AT_ITS_WINDOW_MS,
 	followLaid,
 	stopFollowingLaid,
 } from "../../../extensions/reload-workflow/room.ts";
@@ -43,7 +44,11 @@ import {
 	letMoveGo,
 } from "../../../lib/internal/session/move-waiting.ts";
 import {
+	isParking,
+	isParkUndone,
 	isRestartAsk,
+	PARK_UNDONE,
+	PARKING,
 	RESTART_ASK,
 	type RestartAsk,
 } from "../../../lib/internal/session/park.ts";
@@ -218,6 +223,8 @@ function seat({
 		prompting: false,
 		pending: false,
 		typed: "",
+		// When its person was last at its window, where they have been.
+		presentAt: undefined as number | undefined,
 		stale: false,
 		// Whether pi's quit holds; where it doesn't, the seat stays up.
 		quitHolds: true,
@@ -237,6 +244,8 @@ function seat({
 	const restarts: RestartAsk[] = [];
 	// Each ask as the bus carried it, which whoever heard it reads later.
 	const said: RestartAsk[] = [];
+	// What it said on the bus of parking, and of taking that back.
+	const parks: ("parking" | "parking with a wake" | "undone")[] = [];
 	const quits: number[] = [];
 	// What the seat told its own session, in the order told.
 	const told: string[] = [];
@@ -249,6 +258,14 @@ function seat({
 		if (!isRestartAsk(data)) return;
 		restarts.push({ ...data });
 		said.push(data);
+	});
+	events.on(PARKING, (data) => {
+		if (!isParking(data) || data.session !== SESSION) return;
+		// A wake names a file a park leaves, and this one leaves none.
+		parks.push(data.wake === undefined ? "parking" : "parking with a wake");
+	});
+	events.on(PARK_UNDONE, (data) => {
+		if (isParkUndone(data) && data.session === SESSION) parks.push("undone");
 	});
 	const pi = {
 		events,
@@ -340,6 +357,7 @@ function seat({
 			},
 			underWay: () => state.underWay,
 			prompting: () => state.prompting,
+			presentAt: () => state.presentAt,
 			tell: (text) => {
 				told.push(text);
 			},
@@ -362,6 +380,7 @@ function seat({
 		steps,
 		restarts,
 		said,
+		parks,
 		quits,
 		told,
 		events,
@@ -445,6 +464,10 @@ describe("a room's seat whose node has laid another harness", () => {
 		expect(room.restarts).toEqual([
 			{ session: SESSION, sessionFile: room.log, restarting: true },
 		]);
+		expect(
+			room.parks,
+			"and that it parks, so the seconds it is away read as no end",
+		).toEqual(["parking"]);
 	});
 
 	it("asks once, however many looks pass before it has gone", async () => {
@@ -1228,6 +1251,15 @@ const HOLDS: [string, (room: Room) => () => void][] = [
 		},
 	],
 	[
+		"its person was at its window in the last ten minutes",
+		(room) => {
+			room.state.presentAt = Date.now();
+			return () => {
+				room.state.presentAt = Date.now() - AT_ITS_WINDOW_MS;
+			};
+		},
+	],
+	[
 		"a background job is out",
 		(room) => {
 			const host: JobHost = { start: () => ({}) as never, pending: () => 1 };
@@ -1401,6 +1433,7 @@ describe("a room's seat choosing its moment", () => {
 		expect(room.quits, "the run goes on").toEqual([]);
 		expect(room.entries).toEqual([]);
 		expect(room.restarts).toEqual([]);
+		expect(room.parks, "and one that stays says no park").toEqual([]);
 		expect(room.order, "what it named is taken back").toEqual([
 			"take back",
 			"name",
@@ -1412,6 +1445,37 @@ describe("a room's seat choosing its moment", () => {
 
 		await until("the seat to quit", () => room.quits.length > 0);
 		expect(room.order).toEqual(["take back", "name", "take back", "name"]);
+	});
+
+	it("stays when its person came to its window while its node was asked", async () => {
+		const room = seat({ spreadMs: MINUTE });
+		room.gate.hold = true;
+		room.follower?.consider(true);
+		await until("the node to be asked", () => room.asked.length > 0);
+
+		room.state.presentAt = Date.now();
+		room.gate.hold = false;
+		room.answer();
+		await quietFor(LOOK_MS);
+
+		expect(room.quits, "they keep their window").toEqual([]);
+		expect(room.parks).toEqual([]);
+		expect(room.order, "what it named is taken back").toEqual([
+			"take back",
+			"name",
+			"take back",
+		]);
+	});
+
+	// A clock set back would otherwise hold it for the whole step and
+	// ten minutes more, on a reason that says ten.
+	it("isn't held by a presence dated after its clock", async () => {
+		const room = seat({ spreadMs: MINUTE, at: 1_000 });
+		room.state.presentAt = 2_000;
+
+		room.follower?.consider(true);
+
+		await until("the seat to quit", () => room.quits.length > 0);
 	});
 
 	it("asks again to take back a naming its node didn't take back the first time", async () => {
@@ -1483,6 +1547,7 @@ describe("a room's seat choosing its moment", () => {
 			"name",
 			"take back",
 		]);
+		expect(room.parks, "and the park it said").toEqual(["parking", "undone"]);
 
 		room.state.quitHolds = true;
 		room.clock.at = 1_000 + MINUTE;
@@ -1627,6 +1692,19 @@ describe("a room's seat asked to start again now", () => {
 		expect(answer).toEqual({ leaving: true });
 		expect(room.quits, "it quits as parked").toHaveLength(1);
 		expect(room.entries.map((entry) => entry.type)).toEqual([RESTARTING_ENTRY]);
+	});
+
+	// Council 000001 of 13 December: an ordered carry asks from the
+	// window its person just used, and held there it went on the code
+	// laid before or was refused. The order is theirs, so they expect it.
+	it("starts again though its person was just at its window", async () => {
+		const { room, now } = waiting();
+		room.state.presentAt = 1_000;
+
+		const answer = await now();
+
+		expect(answer).toEqual({ leaving: true });
+		expect(room.quits, "it quits as parked").toHaveLength(1);
 	});
 
 	it("runs what it is given once its node has named its start, before it quits", async () => {
@@ -2066,6 +2144,16 @@ describe("a room's seat asked where it stands as its run ends", () => {
 		const room = seat({ busy: true });
 		room.state.underWay = true;
 		Object.assign(room.state, holds);
+
+		expect(room.follower?.atRunsEnd()).toEqual({ laid: room.laid });
+	});
+
+	// Whether they are there as the run ends is not known as it is
+	// asked, and most runs a person starts have a key just behind them.
+	it("leaves out its person at its window, which only the run's end can read", async () => {
+		const room = seat({ busy: true });
+		room.state.underWay = true;
+		room.state.presentAt = Date.now();
 
 		expect(room.follower?.atRunsEnd()).toEqual({ laid: room.laid });
 	});

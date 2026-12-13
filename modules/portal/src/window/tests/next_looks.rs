@@ -67,7 +67,7 @@ fn next_tells_the_look_it_comes_to_that_he_saw_it_and_g_x_opens_what_it_points_a
     };
     let heard = Told::Opened(Pointed::Seen(lowered));
     opened.window.hear(heard).expect("it hears");
-    notes(&opened, &["The Mirror Builds is told you saw it", &opens]);
+    notes(&opened, &["telling The Mirror Builds you saw it", &opens]);
     // His `g x` hands the page to the opener, as Return on its
     // row would; its session, told already, is told no more.
     at += Duration::from_secs(60);
@@ -526,7 +526,7 @@ fn a_look_opened_by_the_words_it_carried_says_so_with_why_no_copy_was_made() {
     };
     let lowered = |went| seen_by("The Mirror Builds", went);
     let taken = || Ok(String::new());
-    let told = "The Mirror Builds is told you saw it";
+    let told = "telling The Mirror Builds you saw it";
     // Its session is being told he saw it, and how that went is
     // said next: the line waits for it, and says the two as one.
     let mut at = Instant::now() + Duration::from_secs(2);
@@ -536,7 +536,7 @@ fn a_look_opened_by_the_words_it_carried_says_so_with_why_no_copy_was_made() {
     // Another cell's telling isn't its own, and leaves it waiting.
     let other = seen_by("The Gate Holds", taken());
     opened.window.hear(other).expect("it hears");
-    notes(&opened, &["The Gate Holds is told you saw it"]);
+    notes(&opened, &["telling The Gate Holds you saw it"]);
     opened.window.hear(lowered(taken())).expect("it hears");
     notes(&opened, &[told, carried, why]);
     // It is said once, and of no look opened by its copy.
@@ -583,7 +583,7 @@ fn an_answer_its_session_refused_is_said_with_why_whichever_word_comes_first() {
     };
     // The node hands it on, and then its session refuses it.
     opened.window.hear(seen("t-1")).expect("it hears");
-    notes(&opened, &["The Mirror Builds is told you saw it"]);
+    notes(&opened, &["telling The Mirror Builds you saw it"]);
     let waits = fails("t-1", "it still waits");
     opened.window.hear(waits).expect("it hears");
     notes(
@@ -604,6 +604,66 @@ fn an_answer_its_session_refused_is_said_with_why_whichever_word_comes_first() {
     let other = fails("t-3", "it still waits");
     opened.window.hear(other).expect("it hears");
     notes(&opened, &[]);
+}
+
+// The node's word that it handed his answer on is not its session's
+// that it took it: the line says a session is told only at that.
+#[test]
+fn a_session_is_said_to_be_told_only_once_it_took_the_answer() {
+    let (mut opened, _steered) = over_a_plan_of("session:s2");
+    let seen = |talk: &str| {
+        let (by, picked) = ("The Mirror Builds".to_owned(), None);
+        let went = Ok(talk.to_owned());
+        Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
+    };
+    let record = |talk: &str, field: &str| {
+        let mut changed = json!({"key": format!("said:{talk}"), "kind": "said", "id": talk,
+            "address": "MIRROR", "act": "answer", "at": "2026-12-08T11:00:00Z"});
+        changed[field] = json!("2026-12-08T11:00:01Z");
+        Told::Node(Heard::Said(json!({"changed": [changed]})))
+    };
+    let telling = "telling The Mirror Builds you saw it";
+    let told = "The Mirror Builds is told you saw it";
+    // Handed on, and taken up by its session: being told still.
+    opened.window.hear(seen("t-1")).expect("it hears");
+    notes(&opened, &[telling]);
+    let taken_up = record("t-1", "taken_up");
+    opened.window.hear(taken_up).expect("it hears");
+    notes(&opened, &[telling]);
+    // Its session took it: told, in the place that said so, with
+    // what else the line said left as it was.
+    let aside = "what the line said beside it";
+    let both = vec![telling.to_owned(), aside.to_owned()];
+    opened.window.modes.note = Some(both);
+    opened
+        .window
+        .hear(record("t-1", "answered"))
+        .expect("it hears");
+    notes(&opened, &[told, aside]);
+    // One its session took before the node's own word came is
+    // said as told at that word.
+    opened
+        .window
+        .hear(record("t-2", "answered"))
+        .expect("it hears");
+    notes(&opened, &[told, aside]);
+    opened.window.hear(seen("t-2")).expect("it hears");
+    notes(&opened, &[told]);
+    // A line that has come to say something else since is left.
+    opened.window.hear(seen("t-3")).expect("it hears");
+    opened.window.modes.note = Some(vec![aside.to_owned()]);
+    opened
+        .window
+        .hear(record("t-3", "answered"))
+        .expect("it hears");
+    notes(&opened, &[aside]);
+    // And one taken is followed no more: a late refusal of it
+    // says nothing.
+    let failed = json!({"at": "2026-12-08T11:00:02Z", "why": "late"});
+    let late = json!({"key": "said:t-3", "kind": "said", "id": "t-3", "failed": failed});
+    let late = Told::Node(Heard::Said(json!({"changed": [late]})));
+    opened.window.hear(late).expect("it hears");
+    notes(&opened, &[aside]);
 }
 
 #[test]

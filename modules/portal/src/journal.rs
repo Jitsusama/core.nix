@@ -212,7 +212,8 @@ impl Journal {
 
     /// Says `how` the wait for the session of `cell` stands, the join
     /// the window showed having ended by itself: that it waits and
-    /// how long, that the session began again, or that it didn't.
+    /// how long, that the session began again, that it didn't, or
+    /// that it was waited for too often of late to be waited for.
     /// How long a session takes to begin again is read here.
     pub fn rejoined(&self, cell: &Cell, how: &str) {
         let message = format!("over {} its join {how}", named(cell));

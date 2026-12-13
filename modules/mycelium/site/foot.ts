@@ -93,18 +93,24 @@ function troublesOf(now: Now): Trouble[] {
 /** How many in trouble the foot names, each with why; more than that it counts. */
 const NAMED = 2;
 
+/** What the foot says of one in trouble, or of several: its row's key, and the words. */
+interface TroubleSaid {
+  readonly key: string;
+  readonly words: string;
+  /** The name its words open with, which a line too short for them cuts before why. */
+  readonly name?: string;
+}
+
 /**
  * What the foot says of `troubles`, each with the row it leads to: every
  * one by name with why, or, once there are more than it names, how many in
  * one phrase that leads to the first, so the foot stays one line whatever
  * the day.
  */
-function troubleWords(
-  troubles: readonly Trouble[],
-): readonly { readonly key: string; readonly words: string }[] {
+function troubleWords(troubles: readonly Trouble[]): readonly TroubleSaid[] {
   const [first] = troubles;
   return first === undefined || troubles.length <= NAMED
-    ? troubles.map((each) => ({ key: each.key, words: `${each.name}: ${each.why}` }))
+    ? troubles.map(({ key, name, why }) => ({ key, words: `${name}: ${why}`, name }))
     : [{ key: first.key, words: `${NUMBER.format(troubles.length)} want tending` }];
 }
 

@@ -742,13 +742,11 @@ impl<S: Store> End<S> {
                         answer.id(),
                         answer.quest()
                     );
-                    let started = Started {
-                        machine: self.here.clone(),
-                        held: format!("{}-{}", answer.act().noun(), &answer.id()[..12]),
-                        folder: PathBuf::new(),
-                        attach: Vec::new(),
-                        address: None,
-                    };
+                    let started = Started::held_on(
+                        self.here.clone(),
+                        format!("{}-{}", answer.act().noun(), &answer.id()[..12]),
+                        Vec::new(),
+                    );
                     // Its place is held until it ends, at the latest at
                     // its limit.
                     tokio::spawn(async move {

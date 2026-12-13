@@ -57,7 +57,7 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::{Told, Window};
-use super::taken::Followed;
+use super::taken::{self, Followed};
 use crate::cells::{self, Cell};
 use crate::finder::Found;
 use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
@@ -423,7 +423,8 @@ impl<Out: Write> Window<Out> {
     /// look's whole file has its session told so; one that went
     /// well says nothing more, and has each session whose look it
     /// opened told he saw it. How telling one went is said by the
-    /// cell's name, and once one is told the list is asked for again.
+    /// cell's name, as being told until its session has taken it,
+    /// and once the node has it the list is asked for again.
     pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
         let opened = match pointed {
             Pointed::Page(opened) => opened,
@@ -455,8 +456,10 @@ impl<Out: Write> Window<Out> {
                     // and his next coming to its cell tells it.
                     self.beheld.told.clear();
                 }
+                // The node handed it on, which is not yet its
+                // session taking it (taken.rs).
                 let said = match &went {
-                    Ok(_) => format!("{by} is told you {did}"),
+                    Ok(_) => taken::telling(&by, &did),
                     Err(why) => format!("couldn't tell {by} you {did}: {why}"),
                 };
                 // A look he came for still says what opens it.
@@ -469,7 +472,7 @@ impl<Out: Write> Window<Out> {
                 // Its session may have refused it already.
                 if let Ok(talk) = went {
                     self.beheld.followed.follows(talk, by, did);
-                    self.says_refused();
+                    self.says_what_became();
                 }
                 return;
             }

@@ -12,11 +12,8 @@ const QUEST: &str = "QEST-20261118-KESTRL";
 /// The start tern's stand-in answers the ask it holds as `held` with.
 fn began_on_tern(dir: &Path, held: &str) -> Started {
     Started {
-        machine: "tern".to_owned(),
-        held: held.to_owned(),
         folder: dir.to_owned(),
-        attach: Vec::new(),
-        address: None,
+        ..Started::held_on("tern".to_owned(), held.to_owned(), Vec::new())
     }
 }
 

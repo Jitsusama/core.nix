@@ -60,8 +60,13 @@ pub fn typed(word: &str) -> String {
     if !word.is_empty() && word.chars().all(plain) {
         word.to_owned()
     } else {
-        super::quoted(word)
+        quoted(word)
     }
+}
+
+/// `text` as one word for sh, in single quotes.
+pub(super) fn quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\\''"))
 }
 
 /// `said` with each run of characters that [`breaks`] told as `gap`,
