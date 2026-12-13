@@ -77,6 +77,13 @@ fn hashed(text: &str) -> String {
         })
 }
 
+/// The hash a reading says of a command, so a line that names the
+/// command cut can say the start of the same.
+#[must_use]
+pub fn argv_hash(argv: &[String]) -> String {
+    hashed(&json!(argv).to_string())
+}
+
 /// A quest's id as a field may carry it: an agent writes the ask, so
 /// anything but a plain id is said as unknown rather than let in, where
 /// a line break would start a field of its own.
@@ -98,7 +105,6 @@ fn plain(id: Option<&str>) -> &str {
 /// answered, as the launcher says, where it said.
 #[must_use]
 pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
-    let argv = json!(ask.argv).to_string();
     let quest = plain(ask.quest.as_ref().map(|(id, _)| id.as_str()));
     let id = plain(Some(&ask.id));
     let mut fields = vec![
@@ -108,7 +114,7 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
         ("ASK_ID", id.to_owned()),
         ("ASK_OUTCOME", outcome.name().to_owned()),
         ("ASK_ITEM_HASH", hashed(&ask.item)),
-        ("ASK_ARGV_HASH", hashed(&argv)),
+        ("ASK_ARGV_HASH", argv_hash(&ask.argv)),
         ("ASK_QUEST", quest.to_owned()),
         // Whether a minted token could have served instead is the asking
         // tool's to say; the experiment's checker can't tell.

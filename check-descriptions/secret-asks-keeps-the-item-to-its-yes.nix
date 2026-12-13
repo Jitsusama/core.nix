@@ -17,8 +17,11 @@
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
   journal that takes no more, and is one line of 2048 bytes at most whatever an ask's file
-  says, each field of an ask it names said in quotes and held to a share of its own, both
-  ends of a long one kept, so none reads as another's and a long one leaves the rest said, a
+  says, each field of an ask it names said in quotes and held to a share of its own, every
+  character outside plain ASCII an escape, both ends of a long one kept, a command past its
+  share keeping each word that fits from its two ends and followed by the start of the hash
+  its reading says, so none reads as another's and a long one leaves the rest said, the name
+  a refused ask gives its value in quotes too, a
   value unread said at warning in its releaser's fixed words for a fault of the machine's,
   and at notice with no why for none; a line the journal didn't take waits on neither the
   journal nor a standard error that takes no more, where it is counted, as one is that

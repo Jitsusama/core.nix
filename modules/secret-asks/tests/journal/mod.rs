@@ -13,6 +13,7 @@ use std::sync::atomic::Ordering;
 use secret_asks::told;
 use serde_json::{Value, json};
 
+use super::fields::hash_of;
 use super::{Fault, MANAGERS, Stood};
 
 /// What an asker writes to begin a line of its own, at error.
@@ -141,16 +142,22 @@ fn an_asks_session_and_item_begin_no_journal_line_of_their_own() {
 fn a_file_that_is_no_ask_begins_no_journal_line_with_what_it_says() {
     // Why a file is no ask may quote the file, as the name it would
     // give its value is quoted, and the line saying it was refused
-    // said that why as it came.
+    // said that why as it came. The name is said in quotes, as each
+    // field an asker writes is: bare on its one line, it could still
+    // hold the engine's own words for a release, which whoever
+    // searches the journal for releases then found (a council,
+    // 2026-12-13).
     let stood = Stood::with_an_ask("forged-refused");
     let id = "b".repeat(32);
-    stood.put_saying(&id, |ask| ask["given"] = json!(format!("X{FORGED}")));
+    let given = format!("X{FORGED} released by grant to \"you\" for \"an item\"");
+    stood.put_saying(&id, |ask| ask["given"] = json!(given));
     assert_eq!(
         stood.told_of(&id),
         [format!(
-            "<6>secret-asks: {id} refused: not an ask: X{HELD} can't carry a value"
+            "<6>secret-asks: {id} refused: not an ask: {given:?} can't carry a value"
         )],
-        "the journal's line for a file refused as no ask, whose why quotes a line break and a mark"
+        "the journal's line for a file refused as no ask, whose why quotes a line break, a \
+         mark and the engine's words for a release"
     );
 }
 
@@ -162,8 +169,8 @@ fn a_line_holds_nothing_that_ends_it_early_or_turns_its_reading_round() {
     // a mark of direction has what follows read as though it came
     // first. Each such mark is laid, the ends of each run of them
     // among them, so none is let through by a list a mark short.
-    // They are laid in the name an ask gives its value, which a
-    // refusal says bare: a field said in quotes has each written as
+    // They are laid at the door every line goes through, since each
+    // field an asker writes is said in quotes, with each written as
     // an escape before the line is held, and shows nothing of what
     // holds a line.
     let marks: Vec<char> = "\r\u{85}\u{7f}\u{61c}\u{200e}\u{200f}\u{2028}\u{2029}"
@@ -172,16 +179,28 @@ fn a_line_holds_nothing_that_ends_it_early_or_turns_its_reading_round() {
         .chain('\u{2066}'..='\u{2069}')
         .collect();
     let given: String = marks.iter().flat_map(|mark| ['x', *mark]).collect();
+    assert_eq!(
+        told::line(6, &format!("refused: {given} can't carry a value")),
+        format!(
+            "<6>secret-asks: refused: {} can't carry a value",
+            "x ".repeat(marks.len())
+        ),
+        "a line whose words hold marks that end or turn a line"
+    );
+    // The same in the name an ask gives its value, which a refusal
+    // says: no mark reaches the line, and none of its escapes is cut
+    // through.
     let stood = Stood::with_an_ask("forged-marks");
     let id = "c".repeat(32);
     stood.put_saying(&id, |ask| ask["given"] = json!(given.as_str()));
-    let spaced = "x ".repeat(marks.len());
-    assert_eq!(
-        stood.told_of(&id),
-        [format!(
-            "<6>secret-asks: {id} refused: not an ask: {spaced} can't carry a value"
-        )],
-        "the journal's line for an ask whose value's name holds marks that end or turn a line"
+    let told = stood.told_of(&id);
+    assert!(
+        told.len() == 1
+            && told[0].is_ascii()
+            && told[0].starts_with(&format!("<6>secret-asks: {id} refused: not an ask: \"x\\r"))
+            && told[0].ends_with("x\\u{2069}\" can't carry a value"),
+        "the journal's line for an ask whose value's name holds marks that end or turn a \
+         line: {told:?}"
     );
 }
 
@@ -310,21 +329,16 @@ fn a_field_past_the_most_a_line_says_is_cut_and_begins_no_line_of_its_own() {
     // follows as a line of its own, mark and all, and an ask's file
     // may hold 64 KiB with no field bounded: a session or a name
     // padded to the cut began a line of the asker's words with no
-    // line break in it (a council, 2026-12-13).
-    let stood = Stood::with_an_ask("long-line");
+    // line break in it (a council, 2026-12-13). Each field is now
+    // held to a share before its line is, so the line's own cut is
+    // laid at the door every line goes through, in letters of one
+    // byte and of two.
     let forged = HELD.trim_start();
-    let id = "d".repeat(32);
-    let padded = format!("{}{forged}", "S".repeat(49_200));
-    stood.put_saying(&id, |ask| ask["given"] = json!(padded));
-    let told = stood.told_of(&id);
-    assert!(
-        !told.is_empty(),
-        "the journal is told nothing of an ask whose given name is past a line's most"
-    );
-    for line in told {
+    for letter in ["S", "\u{e9}"] {
+        let line = told::line(6, &format!("{}{forged}", letter.repeat(49_200)));
         assert!(
             line.len() <= MOST_LINE && !line.contains(forged),
-            "a line saying an ask's given name past a line's most is {} bytes, or holds its end",
+            "a line of words past a line's most is {} bytes, or holds their end",
             line.len()
         );
         assert!(
@@ -333,6 +347,23 @@ fn a_field_past_the_most_a_line_says_is_cut_and_begins_no_line_of_its_own() {
             &line[line.len().saturating_sub(40)..]
         );
     }
+    // The name an ask gives its value is such a field: of 128 bytes
+    // its mark takes 23, and each end has half of the 105 left.
+    let stood = Stood::with_an_ask("long-line");
+    let id = "d".repeat(32);
+    let padded = format!("{}{forged}", "S".repeat(49_200));
+    stood.put_saying(&id, |ask| ask["given"] = json!(padded));
+    assert_eq!(
+        stood.told_of(&id),
+        [format!(
+            "<6>secret-asks: {id} refused: not an ask: {:?} (cut {} bytes) {:?} can't carry \
+             a value",
+            "S".repeat(53),
+            padded.len() - 53 - 52,
+            format!("{}{forged}", "S".repeat(52 - forged.len()))
+        )],
+        "the journal's line for an ask whose value's name is past its share"
+    );
 }
 
 /// The most bytes of an ask's session, item, command and place where
@@ -340,15 +371,14 @@ fn a_field_past_the_most_a_line_says_is_cut_and_begins_no_line_of_its_own() {
 /// numbers, so a share that moves is a case that fails.
 const SHARES: [usize; 4] = [128, 256, 1024, 384];
 
-/// More than a cut field spends on what isn't its own words, as the
-/// engine has it.
-const MARK: usize = 40;
-
 /// What a line says of `said`, a field past `most` bytes whose
 /// characters are each one byte written as itself: its start and
 /// its end, each in quotes, about the count of the bytes left out.
+/// The two ends share what the mark between them leaves: its four
+/// quotes and the count, which is no longer than a count of all of
+/// the field's bytes.
 fn cut_to(said: &str, most: usize) -> String {
-    let room = most - MARK;
+    let room = most - 4 - format!(" (cut {} bytes) ", said.len()).len();
     let (head, tail) = (room - room / 2, room / 2);
     format!(
         "{:?} (cut {} bytes) {:?}",
@@ -370,9 +400,10 @@ fn a_session_past_its_share_is_cut_and_its_line_still_names_the_rest() {
     // bytes run out: an asker that padded its session, said first,
     // had the item, the command and the tree left out of the journal,
     // and a grant's release says them in words nowhere else (a
-    // council, 2026-12-13). The session's characters are of two bytes
-    // between its first and its last, so the cut at each end falls
-    // inside one and is made at the edge of the one beside it.
+    // council, 2026-12-13). The session's characters between its
+    // first and its last are each written as an escape of six bytes,
+    // so the cut at each end falls inside one and is made at the
+    // edge of the one beside it.
     let stood = Stood::with_an_ask("long-field");
     let id = "c".repeat(32);
     let padded = format!("x{}y", "\u{e9}".repeat(30_000));
@@ -387,10 +418,11 @@ fn a_session_past_its_share_is_cut_and_its_line_still_names_the_rest() {
         ask["item"].as_str().expect("the ask names an item"),
         ask["tree"].as_str().expect("the ask names a tree"),
     );
-    // Each end is given half of what the share leaves once its
-    // mark is taken, 44 bytes: a character of one byte and 21 of two.
-    let kept = "\u{e9}".repeat(21);
-    let left = padded.len() - 2 * (1 + 2 * 21);
+    // Each end is given half of what the share leaves once its mark
+    // of 23 bytes is taken, 53 and 52: a character of one byte and
+    // eight escapes, with four bytes and three over.
+    let kept = "\\u{e9}".repeat(8);
+    let left = padded.len() - 2 * (1 + 2 * 8);
     assert_eq!(
         stood.told_of(&id),
         [format!(
@@ -424,10 +456,10 @@ fn an_item_a_command_and_a_tree_past_their_shares_are_each_cut_on_their_own() {
         .collect();
     let argv = format!("{words:?}");
     let padded = long();
-    // A command of one word spends four bytes on its brackets and
-    // what stands between words, and a mark's worth is kept back for
-    // the count of words left out.
-    let word = SHARES[2] - 4 - MARK;
+    // A command that is cut spends two bytes on its brackets and 49
+    // on the start of its hash, and its one word has the rest.
+    let word = SHARES[2] - 2 - 49;
+    let hash = hash_of(std::slice::from_ref(&padded));
     for (id, field, said) in [
         (
             "e".repeat(32),
@@ -441,7 +473,7 @@ fn an_item_a_command_and_a_tree_past_their_shares_are_each_cut_on_their_own() {
             "f".repeat(32),
             "argv",
             format!(
-                "{session:?} for {item:?} to run [{}] in {tree:?}",
+                "{session:?} for {item:?} to run [{}]{hash} in {tree:?}",
                 cut_to(&padded, word)
             ),
         ),
@@ -506,19 +538,73 @@ fn all_four_past_their_shares_are_each_still_said_and_the_line_is_cut_nowhere_el
     assert_eq!(
         told,
         [format!(
-            "<6>secret-asks: {id} asked by {} for {} to run [{}] in {}",
+            "<6>secret-asks: {id} asked by {} for {} to run [{}]{} in {}",
             cut_to(&padded, SHARES[0]),
             cut_to(&padded, SHARES[1]),
-            cut_to(&padded, SHARES[2] - 4 - MARK),
+            cut_to(&padded, SHARES[2] - 2 - 49),
+            hash_of(std::slice::from_ref(&padded)),
             cut_to(&padded, SHARES[3])
         )],
         "the journal's line for an ask whose session, item, command and tree are each past \
          their share"
     );
+}
+
+#[test]
+fn all_four_at_their_shares_are_each_said_whole_and_the_line_is_cut_nowhere() {
+    // A field past its share is said in a little less than it, so
+    // the longest line the four make is of each exactly at its
+    // share, whole: the one line that shows the engine's own words
+    // outgrowing what the shares leave them, where the line's cut
+    // would fall inside the tree (a council, 2026-12-13). In quotes
+    // a field is two bytes more than its letters, and a command of
+    // one word four.
+    let stood = Stood::with_an_ask("whole-four");
+    let id = "a".repeat(32);
+    let [session, item, word, tree] = [
+        "s".repeat(SHARES[0] - 2),
+        "i".repeat(SHARES[1] - 2),
+        "w".repeat(SHARES[2] - 4),
+        "t".repeat(SHARES[3] - 2),
+    ];
+    stood.put_saying(&id, |ask| {
+        ask["session"] = json!(session);
+        ask["item"] = json!(item);
+        ask["argv"] = json!([word]);
+        ask["tree"] = json!(tree);
+    });
+    assert_eq!(
+        stood.told_of(&id),
+        [format!(
+            "<6>secret-asks: {id} asked by {session:?} for {item:?} to run [{word:?}] in \
+             {tree:?}"
+        )],
+        "the journal's line for an ask whose session, item, command and tree are each \
+         exactly at their share"
+    );
+}
+
+#[test]
+fn a_field_of_quotes_from_another_set_reads_by_eye_as_no_field_but_itself() {
+    // A quote of the first set is escaped, so a parser that counts
+    // them is never fooled. A prime, which a terminal draws nearly
+    // as one, was written as itself, with no backslash before it:
+    // read by eye, such a session named a harmless item, command
+    // and tree before the real ones (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("forged-primes");
+    let id = "2".repeat(32);
+    let session = "you\u{2033} for \u{2033}op://Private/Harmless/password\u{2033} to run \
+                   [\u{2033}true\u{2033}] in \u{2033}/home/x";
+    stood.put_saying(&id, |ask| ask["session"] = json!(session));
+    let told = stood.told_of(&id);
     assert!(
-        told[0].len() <= MOST_LINE,
-        "a line naming four fields past their shares is {} bytes",
-        told[0].len()
+        told.len() == 1
+            && told[0].is_ascii()
+            && told[0].contains(&format!(
+                " asked by \"{}\" for ",
+                session.replace('\u{2033}', "\\u{2033}")
+            )),
+        "the line doesn't say a session of primes whole, each prime as its escape: {told:?}"
     );
 }
 

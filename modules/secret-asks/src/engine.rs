@@ -370,21 +370,41 @@ type Stands = Result<(Ask, Tree), Unserved>;
 /// was asked on.
 fn who_what_where(ask: &Ask) -> String {
     let place = match &ask.from {
-        Some(machine) => format!("apart, for {}", told::quoted(machine, told::MOST_PLACE)),
-        None => format!("in {}", told::quoted(&ask.tree, told::MOST_PLACE)),
+        Some(machine) => format!("{APART_FOR}{}", told::quoted(machine, told::MOST_PLACE)),
+        None => format!("{IN}{}", told::quoted(&ask.tree, told::MOST_PLACE)),
     };
     format!(
-        "{} for {} to run {} {place}",
+        "{}{FOR}{}{TO_RUN}{}{place}",
         told::quoted(&ask.session, told::MOST_SESSION),
         told::quoted(&ask.item, told::MOST_ITEM),
         told::command(&ask.argv, told::MOST_COMMAND)
     )
 }
 
+/// The engine's own words on a line that names an ask's four
+/// fields: what was done, after the ask's id, and what stands
+/// between the four.
+const ASKED_BY: &str = " asked by ";
+const BY_GRANT: &str = " released by grant to ";
+const FOR: &str = " for ";
+const TO_RUN: &str = " to run ";
+const IN: &str = " in ";
+const APART_FOR: &str = " apart, for ";
+
+// The longest of them, after an id of 32 bytes, come to no more
+// than the fields' shares leave a line, so a line of four fields
+// each at its share is cut nowhere.
+const _: () = assert!(
+    ASKED_BY.len() <= BY_GRANT.len()
+        && IN.len() <= APART_FOR.len()
+        && 32 + BY_GRANT.len() + FOR.len() + TO_RUN.len() + APART_FOR.len() <= told::MOST_WORDS,
+    "the engine's words on a line naming an ask's four fields pass what their shares leave it"
+);
+
 /// What the journal is told of an ask as it's taken in, in words: who
 /// asked, for what, to run what, and where.
 fn asked(ask: &Ask) -> String {
-    format!("{} asked by {}", ask.id, who_what_where(ask))
+    format!("{}{ASKED_BY}{}", ask.id, who_what_where(ask))
 }
 
 /// What takes a line of the engine's own, with its level.
@@ -808,10 +828,7 @@ impl Engine {
     /// the lock's say, since Joel's yes that made it was given unlocked.
     fn release_by_grant(self: &Arc<Self>, one: &mut Held, now: i64) {
         let ask = &one.ask;
-        self.tell(
-            6,
-            &format!("{} released by grant to {}", ask.id, who_what_where(ask)),
-        );
+        self.tell(6, &format!("{}{BY_GRANT}{}", ask.id, who_what_where(ask)));
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
         one.since_ms = now;
