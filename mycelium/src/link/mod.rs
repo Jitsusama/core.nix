@@ -1999,9 +1999,9 @@ impl Sends {
                 "{here} has yet to say whether it is a worker, and {unproven}, {not_yet}"
             )),
             Self::Held => Some(format!(
-                "{here} is held by its reach until {here}'s node answers what networks it \
-                 guards, which {here}'s end asks of it at each keep of the link, and where \
-                 none comes ask whoever started {here}'s node; and {unproven}, {not_yet}"
+                "{here} is held by its reach until its node says what networks it guards, \
+                 and where none comes ask whoever started that node; its end asks that \
+                 node at each keep of the link, and {unproven}, {not_yet}"
             )),
             Self::Unproven => Some(format!("{here} is a worker, and {unproven}, {worker}")),
         }
