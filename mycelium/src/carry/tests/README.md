@@ -17,3 +17,9 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   carry is handed as where it runs, in an ordered carry, a session's
   own and the person's, which names the machine each is run again
   on too, and on the line of a carry handed on in part.
+- `refused_later.rs`: what a carry says once its node refused to
+  tell a later session. The node that carries on those told, or
+  couldn't judge their starts, is said by its machine's name: in
+  the last line, held whole, in each clause where both stand, and
+  in the line said ahead of it where the command carries the rest
+  on itself, held as one of those said.
