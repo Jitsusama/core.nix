@@ -1584,15 +1584,15 @@ The lines are:
    to its own node's socket as `{"Relayed": {"from", "start",
    "proven", "made"}}`, `from` the machine that asked, with a need for
    its own machine added, and `proven` true only once its link is
-   proven, or, for a start a room takes of a sibling room, once this
-   node's own dial of a line of its SSH file reached it (below), left
-   out otherwise. `made` is true, and left out otherwise, only where
-   a key a hand pinned proved the link and this machine's record of
-   the machine that made it (`made-by`, A Shared Quest) names
+   proven, or, for a start a worker machine takes of a sibling machine,
+   once this node's own dial of a line of its SSH file reached it
+   (below), left out otherwise. `made` is true, and left out otherwise,
+   only where a key a hand pinned proved the link and this machine's
+   record of the machine that made it (`made-by`, A Shared Quest) names
    `from`: what that
    machine relays, its node has judged, counted and booked, its
    person's and its agents' alike, and by this word a node may tell
-   it from any other machine's relay, a room beside it's among them.
+   it from any other machine's relay, a sibling machine's among them.
    A record that can't be read, or that names none or another, says
    it of none; where none is kept as a link opens, the first end a
    key proved to say it made this machine is kept, as for a carry
@@ -1641,7 +1641,7 @@ The lines are:
    stops waiting on its answer within 90 seconds. Where no person
    works, an agent's SSH login can't be told from a link's end, so
    every relay but its own process's is taken so, and its own
-   process's too where marked `proven`, as a sibling room's start is
+   process's too where marked `proven`, as a sibling machine's start is
    over a link this node dialled, whose end it holds itself. A machine made
    from a basin still takes the starts placed on it, where its strict
    fence declares `runs` (The Socket). An agent's start relayed there
@@ -1707,8 +1707,8 @@ The lines are:
    `"carries"` mark only once its link is proven, and clears it
    otherwise, so a carry arrives as its cell only where the leaving
    machine dialled the arriving one, whose end its key proves. A
-   sibling room's arrival of a carry its maker told of keeps the
-   mark over a line the arriving room dialled too (see what a
+   sibling machine's arrival of a carry its maker told of keeps the
+   mark over a line the arriving machine dialled too (see what a
    worker is asked, below). The
    node places a relay from its own process or the person's pinned to
    its own machine, so its facts as they are then still refuse it and
@@ -1745,9 +1745,9 @@ The lines are:
     worker by what it declares, or the other end has said it is
     none. A machine that declares itself a worker says none to
     another that does, which would drop them, and the names of a
-    room's talks are no sibling's to hear. Where either has yet to
-    say what it is the telling waits for that word, and is made at
-    the next look once the other end says it is no worker. A
+    worker machine's talks are no sibling's to hear. Where either has
+    yet to say what it is the telling waits for that word, and is made
+    at the next look once the other end says it is no worker. A
     machine's own end with a node behind it, linked with an end
     that didn't make it, opens waiting on its node, so where that
     machine is no worker its telling too comes at the first look
@@ -1755,7 +1755,7 @@ The lines are:
     whose hello takes no facts never says what it is, so it is
     told only by a machine that is no worker or one it made. Two
     limits stand. An end whose node answers that it declares
-    nothing is taken as no worker, so a sibling room whose
+    nothing is taken as no worker, so a sibling machine whose
     declaration reads as nothing as the link opens is told once,
     before it says it is a worker. And each of these words is the
     other end's own of what it is, which nothing here proves.
@@ -1816,7 +1816,7 @@ The lines are:
     cross in order, so if the
     other end then waits on no file from it, it holds all of them: its
     link ends, and its node releases the machine and dials it no more,
-    but for a room made for agents with more than ten minutes left,
+    but for a machine made for agents with more than ten minutes left,
     which it dials again and keeps while cells run there.
     An end older than this never hands over, so it is never released.
 14. `{"Update": {"ask"}}`: update the other end's machine to its
@@ -1829,20 +1829,20 @@ The lines are:
 15. `{"Run": {"ask", "run"}}`: run a command on the other end's machine,
     as a `"Run"` request says it. The other end takes it only if its
     membership proved which machine asked, as for an update, or, for
-    a run a room takes of a sibling room, once this node's own dial
-    of a line of its SSH file reached that room (see what a worker
-    is asked, below). It hands it to its own node's socket pinned to
-    its machine, its `from` the asking machine and, where it says no
-    `by`, as a strictly fenced agent's, a sibling room's so whatever
+    a run a worker machine takes of a sibling machine, once this node's
+    own dial of a line of its SSH file reached that machine (see what a
+    worker is asked, below). It hands it to its own node's socket pinned
+    to its machine, its `from` the asking machine and, where it says no
+    `by`, as a strictly fenced agent's, a sibling machine's so whatever
     it says; otherwise it refuses. Its `quest`, where it says one, is
     the quest of the session the asking node proved asks, handed on as
     said; the node running it takes it only for a quest it shares with
     the asking machine. Its `proven` is dropped as it is heard:
     only the end that hands a run to its node says it, and only of
-    a sibling room's run it let (see what a worker is asked,
+    a sibling machine's run it let (see what a worker is asked,
     below). Its `made_alike` is dropped as it is heard as well:
-    only that end says it, of a sibling room's run it let on which
-    machine made both rooms, and of none it says `proven`. Its
+    only that end says it, of a sibling machine's run it let on which
+    machine made both, and of none it says `proven`. Its
     `made` is dropped as it is heard too: the end that
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
@@ -1883,8 +1883,8 @@ The lines are:
     No clock bounds the
     wait for a `FeedTaken`: the run's end or the link's ends it, and
     a link that drops hangs up on the far node with no end said, so
-    the command there is stopped having read none. A run a room
-    beside the end asked asks is refused where it is fed, before
+    the command there is stopped having read none. A run a worker
+    machine beside the end asked asks is refused where it is fed, before
     anything starts. One asked of a machine over a link that machine
     dialled is fed as any other: the asking machine's node hands
     its input to that link's process beside it a piece at a time
@@ -1912,8 +1912,8 @@ The lines are:
     as having made its own (`made-by`, A Shared Quest) and its hello
     doesn't say `homes`, before its node is asked anything: that
     machine's end starts nothing a worker asks but a gate, so each
-    session would end on the room and start nowhere. No session is
-    told, and the refusal says each runs on. An end that says `homes`
+    session would end on the made machine and start nowhere. No session
+    is told, and the refusal says each runs on. An end that says `homes`
     hands its node the `Start` a worker asks where the start is
     word for word the arrival of a carry nobody ordered, from that
     worker, needing this machine by name and saying nothing more,
@@ -1976,23 +1976,23 @@ The lines are:
     cell each carried session stands as. One that
     declares no fence is handed on
     declaring the agent fence, so this machine's node starts it in
-    that fence or not at all, since an agent on the room wrote the
-    handover it reads. By reading the node, one that holds its
+    that fence or not at all, since an agent on the made machine wrote
+    the handover it reads. By reading the node, one that holds its
     fences runs the whole arrival within that fence's launcher, and
     one whose pi fences itself lays none, so there the arrival's
     steps before pi read the handover as the node's own account.
-    The room weighed the arrival as it declared it, before this end
+    That machine weighed the arrival as it declared it, before this end
     raised its fence, which is why the carry is sent only where
     this machine's node would start one in the agent fence as it
     stood; one that can't by the time an arrival comes refuses it,
-    its session ended on the room. A
+    its session ended on that machine. A
     carry to this machine that another machine's end asks the
     worker is held by neither end: its arrivals are no carry's this
     end asked, and are weighed as any other start of that worker's.
     Every other start of a worker's stays refused
     as it was:
-    an agent on a room starts nothing on the machine that made it,
-    and this lets only what the person asked there. No time limits
+    an agent on a made machine starts nothing on the machine that made
+    it, and this lets only what the person asked there. No time limits
     the answer, since a carry waits minutes for its sessions to end.
     Said with `asked`, `{"unit", "why"}`, it is no person's carry:
     a program on this end's machine asks it, by the unit it runs
@@ -2008,7 +2008,7 @@ The lines are:
     told, or why it wasn't. An end from before the word drops it,
     and so refuses the carry as one nobody saw the person ask.
     A node sends it only for a program on its own machine that asks
-    a carry between two rooms made for agents (The Daemon Interface,
+    a carry between two machines made for agents (The Daemon Interface,
     `carry` said with `why`), once, with `checked` false. A dialled
     end of that node's own, started before this build, drops the
     word from what its node says to it and frames the carry with
@@ -2091,7 +2091,7 @@ The lines are:
     whatever it is set to, is refused with all told beside it, and
     what that end told before is let go: that mark is the receiving
     machine's own, for what the end that made it told, by which alone
-    a sibling room's arrival starts there (see what a worker is
+    a sibling machine's arrival starts there (see what a worker is
     asked, below).
 18. `{"End": {"ask", "held", "by"}}`: end the session held on the
     other end's machine as `held` for good, answered by `Started` with
@@ -2106,9 +2106,9 @@ The lines are:
     takes it only if its membership proved which machine asked, as for
     an update, and `by` is the person or the starter, since a session's
     orchestration is proved only where both run; otherwise it refuses,
-    saying why. A room takes of a sibling room a starter's end alone,
-    by the proofs its whole start goes by (see what a worker is
-    asked, below). A starter's end is sent only where both hellos say
+    saying why. A worker machine takes of a sibling machine a starter's
+    end alone, by the proofs its whole start goes by (see what a worker
+    is asked, below). A starter's end is sent only where both hellos say
     `ends_starts`, and the other end's node ends the hold only where its
     own book took that start as relayed from this end's machine, an
     agent's or, over a link its key proved, the person's, refusing one
@@ -2131,10 +2131,10 @@ The lines are:
     way in releases, each known by the link alone, and its node was
     started with `--lend`; otherwise it refuses 403, saying why. Its
     lender names the borrowing machine by the link's other end, never
-    by what the lend says. A room takes it as well from a room beside
-    it that a pinned key or a line of its SSH file proved, and lends
-    it of what it was handed alone (A Worker Machine Lends One Beside
-    It). It answers
+    by what the lend says. A worker machine takes it as well from one
+    beside it that a pinned key or a line of its SSH file proved, and
+    lends it of what it was handed alone (A Worker Machine Lends One
+    Beside It). It answers
     `{"Lent": {"ask", "lent"}}` a line for each `Lent`, the last its
     `"Done"` or `"Refused"`, at most four ahead of `{"Taken": {"ask"}}`,
     which the asking end sends as its asker takes each, as for a run.
