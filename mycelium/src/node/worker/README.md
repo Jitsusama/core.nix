@@ -29,6 +29,8 @@ What a session does with the hold it runs in:
 - `stands.rs`: a session standing through its program's start-again.
 - `went.rs`: how the hold such a session stood for went, by its id,
   as the log says it where a look lets the session's presence go.
+- `unheld.rs`: the parks a harness marked whose holder runs no
+  more, which the node says closed and names once in its log.
 - `restarts.rs`: the end such a session says, held and not written
   while its hold starts it again, unless it left for a carry.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that

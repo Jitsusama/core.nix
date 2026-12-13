@@ -14,7 +14,7 @@ use crate::store::memory::Memory;
 
 /// How the node of `shared` says `session` stands, its sessions
 /// judged anew: null where its record says nothing of it.
-fn stands_as(shared: &Shared<Memory>, session: &str) -> Value {
+pub(super) fn stands_as(shared: &Shared<Memory>, session: &str) -> Value {
     shared.read_sessions();
     let records = crate::daemon::Holds::records(shared, "session").unwrap_or_default();
     let record = records.get(&format!("session:{session}"));
