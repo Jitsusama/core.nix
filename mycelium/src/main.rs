@@ -8577,9 +8577,9 @@ fn sprout(
 ) -> io::Result<()> {
     use mycelium::sprout;
     use std::io::IsTerminal as _;
-    // A quest named is held to a quest's id here, before either socket
-    // is asked, in this option's own name.
-    if let Some(refused) = no_quests_id(asked.quest.as_deref()) {
+    // A quest named is held to a quest's id here, and the taints it
+    // tolerates to what a sprout may name, before either socket is asked.
+    if let Some(refused) = sprouting::asked_wrongly(&asked, by.0) {
         return quest_refused(&asked.output, refused);
     }
     // A worker's session can't open the node's own socket, so it asks the
@@ -8813,13 +8813,6 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
                             makes a quest of its own";
-
-/// What refuses `quest`, the word `--quest` was given, where it is no
-/// quest's id: said in the option's own name, as a call asked wrongly.
-fn no_quests_id(quest: Option<&str>) -> Option<io::Error> {
-    let why = mycelium::sprout::a_quests_id(quest?, "--quest", None).err()?;
-    Some(asked_wrongly_by(why))
-}
 
 /// Whether `answer` is how a node from before a sprout named its
 /// quest refuses, at its own socket, the sprout that names one: as a
