@@ -110,7 +110,11 @@ fn senses_that_wait_as_their_session_goes_are_said_let_go_where_they_were_all_it
 fn senses_that_wait_are_said_newly_sensed_once_refused_and_told_after() {
     let (sensing, judged) = sensing_of_three();
     sensing.keep(judged(true), 1_000);
-    sensing.keep(judged(false), 2_000);
+    let waiting = sensing.keep(judged(false), 2_000);
+    assert!(
+        matches!(&waiting[..], [look] if look.contains("with 2 senses waiting on it")),
+        "the look's line alone says the two that wait: {waiting:?}"
+    );
     let refused = sensing.keep(judged(false), 32_000);
     assert_eq!(
         refused.len(),
