@@ -19,7 +19,10 @@
   that ends nothing wakes the daemon to, at a locked screen too, and a locked screen is
   said before anything of its file is, shut or written over; a look that can't list the
   asks' folder lets go of no ask held and takes none in, tells the journal once as that
-  begins and once as it ends, and leaves each ask held to end at its wait; a yes while
+  begins and once as it ends, and leaves each ask held to end at its wait; an answer the
+  folder doesn't take, an ask's that ran out or a no's, is written once it does, its ask
+  read as ended once and never taken in again, and while one is owed or the folder can't
+  be listed the daemon looks again soon whatever it holds; a yes while
   locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
