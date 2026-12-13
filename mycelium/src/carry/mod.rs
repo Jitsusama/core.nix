@@ -4327,7 +4327,7 @@ mod tests {
     // from that room, and each near miss is refused naming what it
     // lacks.
     #[test]
-    fn a_sibling_rooms_arrival_is_a_carrys_word_for_word_from_the_room_that_asks() {
+    fn a_sibling_machines_arrival_is_a_carrys_word_for_word_from_the_machine_that_asks() {
         let ordered = Ordered {
             by: "WCJQSG".to_owned(),
             why: "it needs the lens".to_owned(),
@@ -4476,7 +4476,7 @@ mod tests {
     // cell and reasons of one-byte letters, so a cell named as the
     // person or a reason that turns a line's direction went untried.
     #[test]
-    fn a_seats_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
+    fn a_sessions_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
         let one = Done {
             session: "s1".to_owned(),
             started_before: None,
@@ -4551,7 +4551,7 @@ mod tests {
     // beside would start no arrival of it. The node's name comes
     // under the holds a cell's address does.
     #[test]
-    fn a_seats_own_arrival_may_name_the_node_of_the_room_it_left_and_no_other() {
+    fn a_sessions_own_arrival_may_name_the_node_of_the_machine_it_left_and_no_other() {
         let one = Done {
             session: "s1".to_owned(),
             started_before: None,
