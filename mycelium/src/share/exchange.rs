@@ -49,6 +49,7 @@ use crate::wire::Draft;
 
 mod ended_here;
 mod kept_word;
+mod quest_looked;
 mod seat_shared;
 mod spent;
 
@@ -8847,105 +8848,22 @@ impl Exchange {
         self.cloning.reap();
         let replay = self.retake();
         let ledgers = self.places.ledgers();
-        let mut shares = BTreeMap::new();
-        let mut holds = Vec::new();
-        let mut whole = BTreeSet::new();
+        let mut look = quest_looked::Gathered::default();
         let quests = self.served_watching(&ledgers)?;
         self.says_what_failed();
         let looked: BTreeSet<&String> = self.told.keys().chain(&self.passed_over).collect();
         let decide = std::mem::take(&mut self.above_again)
             || quests.len() != looked.len()
             || quests.iter().any(|id| !looked.contains(id));
-        let mut passed_over = BTreeSet::new();
         for id in quests {
-            let ended = self.ended_as_looked(&id);
-            if ended && self.has_ended_there(&id) && self.stops_ended(&ledgers, &id)? {
-                continue;
-            }
-            if decide && self.spent_here(&ledgers, &id)? {
-                let why = "was shared for the quests under it, and none is shared now";
-                self.stop(&ledgers, &id, why)?;
-                continue;
-            }
-            self.hears_again(&id);
-            // Looked at without holding it, since most looks change
-            // nothing, and held only when the look must write it.
-            let looked = ledgers.look(&id)?;
-            if !looked.above && self.ends_stopped(&ledgers, &id)? {
-                continue;
-            }
-            if self.withholds(&id, &looked) {
-                passed_over.insert(id);
-                continue;
-            }
-            let looked = if !ended && looked.ended_by.is_some() {
-                self.lives_again(&ledgers, &id)?
-            } else {
-                looked
-            };
-            // A quest newly said, or whose whole record this link carries
-            // now where it carried only its README, or the other way, is
-            // walked and said whole. So is one said ended and live again:
-            // the other end may have stopped sharing it meanwhile, and
-            // takes it up again only from what this Holds names.
-            let carried = self.quest_as(&id, &looked, ended);
-            let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
-            let anew = !self.told.contains_key(&id)
-                || reopened
-                || self.whole.contains(&id) == carried.readme_alone;
-            let (walk, record, due) = self.walks(&id, &looked);
-            let record = record || anew;
-            // A record waiting to move aside is none of the shared quest's,
-            // so only its scratch is walked.
-            let quest = carried.clone().walking(&walk).record_waits(looked.aside);
-            // A quest nothing was heard to change in isn't walked, so an
-            // idle look reads no file's size and time. Nor is one walked
-            // for a folder found to be itself a clone, which a look is
-            // told to walk each time where no watch holds it: the clone
-            // is read here, the ledger unheld ([`scans_for`]).
-            let found = quest.clones()?;
-            let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
-            let writes = scans || clones_from(&looked, &walk, &found) != looked.clones;
-            let held = if writes {
-                let shape = |ledger: &Ledger| {
-                    let quest = self.quest(&id, ledger).walking(&walk);
-                    quest.record_waits(ledger.aside)
-                };
-                Self::scan_held(&ledgers, &id, shape, &self.machine, scans, &walk)?
-            } else {
-                Some(Scanned::of_none(looked))
-            };
-            // Stopped since the look, so it is left out as a quest stopped
-            // before it would be.
-            let Some(held) = held else {
-                self.unlooked.remove(&id);
-                continue;
-            };
-            self.passes_over(&id, &carried, &walk, due, held.unread);
-            let (ledger, scanned) = (held.ledger, held.changed);
-            if !carried.readme_alone {
-                whole.insert(id.clone());
-            }
-            let mut changed: BTreeSet<String> = scanned.into_iter().collect();
-            let ledger = self.entered_ahead(&ledgers, &id, ledger, &mut changed)?;
-            changed.extend(self.unsaid.remove(&id).unwrap_or_default());
-            changed.extend(self.moved_since_looked(&id, &ledger));
-            self.looked_to_the_end(&id, &changed);
-            self.above_again |= changed.contains(README);
-            // The machine that keeps copies is said the quest anew as
-            // its README changes, so what stayed home for the README's
-            // word, or for what the README held, is said once it may be.
-            let all = anew || (self.untaken.keeper.is_some() && changed.contains(README));
-            let files = self.files_said(&id, &ledger, (!all).then_some(&changed), &carried);
-            if !files.is_empty() || anew {
-                holds.extend(holds_of(&id, files));
-            }
-            let reads = self.worker && !self.sent_whole(&id);
-            // The machine that keeps copies is told no folder of a
-            // quest's scratch, as an end sent its README alone isn't.
-            let bare = carried.readme_alone || self.untaken.keeper.is_some();
-            shares.insert(id, self.says_of(&ledger, (bare, reads), ended));
+            self.looks_at_quest(&ledgers, id, decide, &mut look)?;
         }
+        let quest_looked::Gathered {
+            mut shares,
+            holds,
+            whole,
+            passed_over,
+        } = look;
         let reached = self.name_given(&mut shares);
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
