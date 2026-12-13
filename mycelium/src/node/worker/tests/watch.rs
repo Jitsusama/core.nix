@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod keys;
+
 // A watch's first state was cut to the latest the node held for
 // anyone and only then to what its session hears, so a session whose
 // watch opened again, as after a harness's reload or a socket slow to
