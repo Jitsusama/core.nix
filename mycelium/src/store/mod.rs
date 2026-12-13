@@ -1685,5 +1685,12 @@ fn put_away_out_of_reach(store: &impl Store, at: i64, held: &mut BTreeMap<String
     }
 }
 
+/// Stands in for the marking of a link's drop, held to when the link
+/// was let in, until the change its cases wait on gives it a body:
+/// they build on it and fail for want of that.
+pub fn mark_dropped(_store: &impl Store, _machine: &str, _at: i64) -> io::Result<()> {
+    todo!("a drop marked no earlier than its link was let in")
+}
+
 #[cfg(test)]
 mod tests;

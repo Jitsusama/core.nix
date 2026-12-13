@@ -174,6 +174,13 @@ impl<S: Store> Drop for Owed<S> {
     }
 }
 
+/// Stands in for the time a link with `machine` is let in at, past
+/// each drop marked of it, until the change its cases wait on gives
+/// it a body: they build on it and fail for want of that.
+pub(super) fn past_each_drop(_store: &impl Store, _machine: &str, _from: i64) -> i64 {
+    todo!("a link let in past its machine's last drop")
+}
+
 /// Whether `machine` reads as linked with no drop marked: a link was
 /// let in with it, none has marked its drop since ([`link_stands`]),
 /// and its record, where one is kept, stands ready.

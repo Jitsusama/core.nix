@@ -8162,6 +8162,7 @@ mod tests {
     mod keeps_copies;
     mod left_behind;
     pub(super) mod makers;
+    mod marks_ahead;
     mod nobody_attends;
     mod node_away;
     mod nodes_own;
@@ -37492,12 +37493,11 @@ mod tests {
         }
     }
 
-    // Council 000024 (F6): nothing held how far a leaving's stamp
-    // leads the clock, and the test under this one, which met a lead
-    // once, waits any lead out now. A stamp is later than the one
-    // before it, and is the clock's own once the clock is past the
-    // last: the links of other tests leave meanwhile and may take
-    // that millisecond first, so it is looked for until one is,
+    // Nothing held how far a leaving's stamp leads the clock, which
+    // the test under this one met once. A stamp is later than the
+    // one before it, and is the clock's own once the clock is past
+    // the last: the links of other tests leave meanwhile and may
+    // take that millisecond first, so it is looked for until one is,
     // each look after the clock has passed the stamp before, which
     // pushes the leaving clock no further than the links do.
     #[test]
@@ -37538,33 +37538,16 @@ mod tests {
             ended.await.is_ok(),
             "the link wren's word let in ran and ended"
         );
-        // The wait below is of that drop, and is none where none was
-        // kept (council 000024: F3, F7).
         assert_eq!(skiff.endings("wren", 0), 1, "and its drop was kept");
-        // A drop stamped at the millisecond the next link is let in
-        // reads as one since it, so the clock moves past the drop:
-        // past the mark the store keeps of it, and not past a reading
-        // of the clock made here. A leaving is stamped by a clock
+        // That drop may be marked at the millisecond the next link is
+        // let in, or ahead of it, as a leaving is stamped by a clock
         // that says no millisecond twice in one process
-        // ([`left_now`]), which runs ahead of the machine's while
-        // the links of other tests leave several to a millisecond,
-        // so the mark can be later than any reading made after it:
-        // this test waited one millisecond past its own, and failed
-        // twice on 9 December 2026 under a whole run, the keyed link
-        // let in before its drop's mark and read as dropped since.
-        // The wait is as long as the mark is ahead, which the code
-        // under test says, so it is held to the machine's own clock
-        // and fails saying why (council 000024: F2, F5, F10, F13).
-        let passed = within_patience(async {
-            while skiff.endings("wren", now()) > 0 {
-                tokio::task::yield_now().await;
-            }
-        });
-        assert!(
-            passed.await.is_some(),
-            "the clock, at {}, never passed the mark of wren's drop",
-            now()
-        );
+        // ([`left_now`]), and a clock set back leaves one further
+        // ahead, as the one laid here is. The next link is let in
+        // just past the last of them, so this case waits for no
+        // clock to pass a mark.
+        let ahead = now() + 5_000;
+        skiff.mark_ended("wren", ahead).expect("a drop marked");
         let keyed = Far {
             proved: true,
             ..SIBLING
