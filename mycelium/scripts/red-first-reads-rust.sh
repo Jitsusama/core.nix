@@ -58,11 +58,16 @@
 # What `bare` holds less the words of its strings and characters, each
 # left as its quotes alone, is left in `lean`: a bracket counted there
 # is one Rust reads as a bracket, on whichever line its string began.
+# `spans` says how many more of them a line opens than it shuts.
 wide=$'\303\251'
 wide_spaces=$'\302\205|\342\200\216|\342\200\217|\342\200\250|\342\200\251'
 order_mark=$'\357\273\277'
 rust_reader() {
   printf '%s\n' '
+  function spans(line,  opened) {
+    opened = gsub(/\[/, "", line)
+    return opened - gsub(/\]/, "", line)
+  }
   function byted(    k) {
     if (length("'"${wide}"'") < 2) return 0
     if (!trails_made) {
