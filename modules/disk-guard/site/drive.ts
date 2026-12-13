@@ -9,7 +9,7 @@
 // (tests/drive.test.ts).
 
 import { type Day, upTo } from "./kept.ts";
-import { dayOf } from "./words.ts";
+import { dayOf, keptDay } from "./words.ts";
 
 /** How many days the row draws at the most: the thirty the guard keeps. */
 const KEPT = 30;
@@ -54,20 +54,24 @@ interface Drive {
 interface Log {
   /** Every drive the days hold, in the order of their names. */
   readonly drives: readonly Drive[];
-  /** The days drawn, as their bars' span is said: "1 to 10 Dec". */
+  /** The days drawn, as their bars' span is said: "1 to 10 Dec UTC". */
   readonly span: string;
   /** What the machine swapped out on the newest day, where it did and a drive was there. */
   readonly swapped: Written | undefined;
 }
 
-/** The days from `first` to `last` as a strip's span is said: "1 to 10 Dec", "28 Nov to 3 Dec". */
+/**
+ * The days from `first` to `last` as a strip's span is said: "1 to 10 Dec UTC", "28 Nov to
+ * 3 Dec UTC". They are days the guard kept, so the span's last says whose clock both are by.
+ */
 function spanOf(first: string, last: string): string {
-  const [from, to] = [dayOf(first), dayOf(last)];
-  if (from === to) {
+  const [from, to] = [dayOf(first), keptDay(last)];
+  if (first === last) {
     return to;
   }
   const [date, month] = from.split(" ");
-  return month !== undefined && to.endsWith(` ${month}`) ? `${date} to ${to}` : `${from} to ${to}`;
+  const shared = month !== undefined && dayOf(last).endsWith(` ${month}`);
+  return shared ? `${date} to ${to}` : `${from} to ${to}`;
 }
 
 /** What the drive `name` last said of its wear, from the newest day that holds all three. */

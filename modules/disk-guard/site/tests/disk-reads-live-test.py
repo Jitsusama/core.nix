@@ -126,9 +126,12 @@ NO_SOCKET = (
     "Not hearing the disk's account. Its daemon's socket isn't there, "
     "so there is no account to draw."
 )
+# The unit it names is the one the daemon's module has systemd hold the socket by, which the
+# build hands in (DISK_SOCKET_UNIT) from that module, so a unit renamed there fails here.
 NONE_HERE = (
     "A machine without the daemon shows none. "
-    "Where it is installed, the unit to look at is your account's disk-account.socket."
+    f"Where it is installed, the unit to look at is {os.environ['DISK_SOCKET_UNIT']}, "
+    "in the account that serves these pages."
 )
 # What its second line says as it opens, of a daemon that will tell an account.
 ONE_WILL = (
@@ -594,7 +597,7 @@ STATES: dict[str, tuple[list[str], str, list[str]]] = {
     "the drive opened": (
         [DRIVE],
         DRIVE,
-        ["Written a day", "1 to 10 Dec", "Rated life used", "11 in 100", "Swapped out"],
+        ["Written a day", "1 to 10 Dec UTC", "Rated life used", "11 in 100", "Swapped out"],
     ),
 }
 # A crate's name as the hull shows it: one the face as drawn would cut is in the hull and

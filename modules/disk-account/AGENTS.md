@@ -11,7 +11,7 @@ nothing and clears nothing.
 - **Where:** `$XDG_RUNTIME_DIR/daemons/disk-account.sock`, held by systemd
   ([`home.nix`][home]) and removed once its unit stops, so a machine
   that came to run none leaves no node that refuses whoever asks. A
-  socket unit that failed has none either: the machine's failed units
+  socket unit that failed has none either: the account's failed units
   then say a daemon is meant here, and no node does. Its
   path under the runtime folder is written
   once, in [`socket.nix`][socket], which the unit and the disk's page's

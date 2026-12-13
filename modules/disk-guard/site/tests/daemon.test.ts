@@ -54,6 +54,14 @@ function beside(
 }
 
 /**
+ * A day named with no clock: «10 Dec» with no UTC after it, as a day the guard kept has,
+ * and no time by this machine's clock, as a moment has, its year first where it says one.
+ * The first day of a span, «28 Nov to 3 Dec UTC», is said by the clock its last names.
+ */
+const BARE_DAY =
+  /\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?! UTC| to |(?: \d{4})?, \d\d:\d\d)/u;
+
+/**
  * When a disk read and counted on days long before the one they are said on was, as the
  * hold's facts say the daemon's record's moments: each by its day and the clock, the
  * count with its age.
@@ -329,9 +337,9 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       [
         "swap files 16 B to spare 8 B",
         "Under its line by 16 B",
-        "Fullest on 10 Dec 4 B",
-        "the most written to the disk 3 B, on 10 Dec",
-        "programs' memory at its most 6 B, on 10 Dec",
+        "Fullest on 10 Dec UTC 4 B",
+        "the most written to the disk 3 B, on 10 Dec UTC",
+        "programs' memory at its most 6 B, on 10 Dec UTC",
         "may hold 24 B",
       ],
     ],
@@ -374,10 +382,10 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       "the drive",
       opened(DRIVE),
       [
-        "The drive 11 B on 10 Dec, the one day kept · 3 in 100 of its life 99 B",
-        "Written on 10 Dec, the one day kept 11 B",
+        "The drive 11 B on 10 Dec UTC, the one day kept · 3 in 100 of its life 99 B",
+        "Written on 10 Dec UTC, the one day kept 11 B",
         "Rated life used 3 in 100",
-        "Swapped out on 10 Dec 2 B",
+        "Swapped out on 10 Dec UTC 2 B",
         "written in all 99 B, in 12 hours on",
       ],
     ],
@@ -407,6 +415,11 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
     ],
   ];
   for (const [part, drawn, wanted] of parts) {
+    assert.doesNotMatch(
+      drawn,
+      BARE_DAY,
+      `${part} names a day without saying whose clock it is by: ${drawn}`,
+    );
     for (const each of wanted) {
       assert.ok(
         drawn.includes(each),

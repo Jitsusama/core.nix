@@ -1440,8 +1440,8 @@ or launchd, and [`home.nix`][2] the account's.
   socket with it, the page says where its outline would stand that its
   daemon's socket isn't there and draws no disk, the line after says of
   each machine what holds of it, that one without the daemon shows none
-  and that on one with it the unit to look at is the account's
-  `disk-account.socket`, and
+  and that on one with it the unit to look at is
+  `disk-account.socket`, in the account that serves these pages, and
   the foot that none is here to reach: it can't tell the two apart, so
   it never says that none runs; it names no command,
   since such a machine needn't have the guard's, and says nothing of

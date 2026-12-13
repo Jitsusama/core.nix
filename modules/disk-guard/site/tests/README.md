@@ -157,9 +157,11 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
 - `budget.test.ts` tries the days a line has been passed, as the hold
   says them: the guard's budget's by its name after the hold's facts,
   your line's by its own and before the budget's where the disk is past
-  both, a budget last kept by that day and the days since, and nothing,
-  with no empty sentence, of a line the disk is within or one whose days
-  the record doesn't tell.
+  both, the two as one sentence naming both where the record tells the
+  same days of each and as two where a day differs, a budget last kept
+  by that day and the days since, and nothing, with no empty sentence,
+  of a line the disk is within or at, or one whose days the record
+  doesn't tell.
 - `drive.test.ts` tries the drives' days reckoned: one drive's mean a
   day and its fullest day, its wear from one day, two drives by name and
   one there on only some days, one whose only day is the newest kept,

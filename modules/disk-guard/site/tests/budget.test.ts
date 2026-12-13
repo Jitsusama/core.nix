@@ -1,9 +1,10 @@
 // The days a line has been passed, as the hold says them: your line's and
 // the guard's budget's each by its own name, under the hold's facts and in
 // that order, before the count's notes, since both stand there and «it»
-// would read as either; and a
-// line the disk is within, or one whose days the record doesn't tell, says
-// nothing and leaves no empty sentence.
+// would read as either; the two as one sentence where the record tells the
+// same days of both, since two alike but for a name read as a repeat; and a
+// line the disk is within or at, or one whose days the record doesn't tell,
+// says nothing and leaves no empty sentence.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -29,13 +30,20 @@ const NO_DAYS = {
 };
 /** Your line's days as a record tells them once the disk has been past it. */
 const LAST_WITHIN = { last_within: "2026-12-02", days_past_since: 7 };
+/** The day's disk, as its record says its size. */
+const DISK = 952.9 * GIB;
+/** A use past your line, which the day's disk is within, and so past the guard's budget too. */
+const PAST_BOTH = { used_bytes: 700 * GIB, free_bytes: DISK - 700 * GIB };
 
 /** The day's record, read and counted at moments on this machine's clock. */
 function day(more: { readonly [field: string]: unknown } = {}): Account {
   return read(told({ read_at: NOW - 60, counted_at: at("2026-12-09T23:32"), ...more }));
 }
 
-/** The day's budgets with the one on `on` changed by `more`: "healthy" is your line, "used" the guard's. */
+/**
+ * The day's budgets with the one on `on` changed by `more`: "healthy" is your line, "used"
+ * the guard's.
+ */
 function budgeted(on: string, more: { readonly [field: string]: unknown }): unknown[] {
   return (theDay()["budgets"] as { on: string }[]).map((held) =>
     held.on === on ? { ...held, ...more } : held,
@@ -65,12 +73,7 @@ it("your line with days told says none of them while the disk is within it", () 
 });
 
 it("a disk past both says your line's days and then the budget's, each by its name", () => {
-  const used = 700 * GIB;
-  const drawn = hold({
-    used_bytes: used,
-    free_bytes: 952.9 * GIB - used,
-    budgets: budgeted("healthy", LAST_WITHIN),
-  });
+  const drawn = hold({ ...PAST_BOTH, budgets: budgeted("healthy", LAST_WITHIN) });
   const line = drawn.indexOf(PAST_YOUR_LINE);
   const budget = drawn.indexOf(PAST_THE_BUDGET);
   const facts = drawn.indexOf("</dl>");
@@ -78,6 +81,58 @@ it("a disk past both says your line's days and then the budget's, each by its na
   assert.ok(facts >= 0 && line > facts, "your line's days stand before the facts that state it");
   assert.ok(budget > line, "the budget's days weren't said after your line's");
   assert.ok(!(drawn.includes("ithin it on") || drawn.includes("Past it on")), "a line was «it»");
+});
+
+it("a disk past both over the same days says them once, of both by name", () => {
+  // The day's budget is past on each of the thirty days kept; here your line is too.
+  const each = { days_past: 30, past_each_day_since: "2026-11-11" };
+  const drawn = hold({ ...PAST_BOTH, budgets: budgeted("healthy", each) });
+  assert.ok(
+    drawn.includes(
+      '<p class="fact">Past your line and the guard&#39;s budget on each of the 30 days the disk&#39;s use is kept for, the oldest 11 Nov UTC.</p>',
+    ),
+    "two lines past over the same days weren't said as one sentence naming both",
+  );
+  assert.ok(!drawn.includes(PAST_THE_BUDGET), "and the budget's days were said again");
+  assert.equal(drawn.split('<p class="fact">Past ').length, 2, "more than one sentence of days");
+});
+
+it("a disk last within both on the same day says it once, and both past since", () => {
+  const last = (theDay()["budgets"] as { on: string }[]).map((held) =>
+    held.on === "healthy" || held.on === "used" ? { ...held, ...NO_DAYS, ...LAST_WITHIN } : held,
+  );
+  const drawn = hold({ ...PAST_BOTH, budgets: last });
+  assert.ok(
+    drawn.includes(
+      '<p class="fact">Last within your line and the guard&#39;s budget on 2 Dec UTC, and past both on each of the 7 days kept since.</p>',
+    ),
+    "two lines last kept on the same day weren't said as one sentence naming both",
+  );
+  assert.equal(drawn.split("Last within ").length, 2, "more than one sentence of days");
+});
+
+it("a disk past both says each line's days where one day of them differs", () => {
+  const each = { days_past: 29, past_each_day_since: "2026-11-12" };
+  const drawn = hold({ ...PAST_BOTH, budgets: budgeted("healthy", each) });
+  assert.ok(
+    drawn.includes(
+      '<p class="fact">Past your line on each of the 29 days the disk&#39;s use is kept for, the oldest 12 Nov UTC.</p>',
+    ),
+    "your line's own days weren't said where the budget's differ",
+  );
+  assert.ok(drawn.includes(PAST_THE_BUDGET), "the budget's own days weren't said beside them");
+});
+
+it("a disk at your line, nearer than the page's tenths tell, says no days of it", () => {
+  // Your line is 667 GiB of the day's disk; a use 20 MiB past it is said as at it.
+  const used = 667 * GIB + 20 * 2 ** 20;
+  const drawn = hold({
+    used_bytes: used,
+    free_bytes: DISK - used,
+    budgets: budgeted("healthy", { budget_bytes: 667 * GIB, ...LAST_WITHIN }),
+  });
+  assert.ok(!drawn.includes("your line on"), "a line the disk is at said days it was past");
+  assert.ok(drawn.includes(PAST_THE_BUDGET), "and the budget's days went with them");
 });
 
 it("a disk last within the guard's budget says the day, and the days kept since", () => {
@@ -93,8 +148,10 @@ it("a disk last within the guard's budget says the day, and the days kept since"
 it("the budget's days stand before the count's notes", () => {
   const drawn = hold({ count_notes: 2 });
   const notes = drawn.indexOf("The count had two notes");
+  const days = drawn.indexOf(PAST_THE_BUDGET);
   assert.ok(notes >= 0, "a count with notes didn't say so");
-  assert.ok(drawn.indexOf(PAST_THE_BUDGET) < notes, "the notes stand before the budget's days");
+  assert.ok(days >= 0, "a budget the disk is past didn't say since when");
+  assert.ok(days < notes, "the notes stand before the budget's days");
 });
 
 it("a disk within the guard's budget says no days of it", () => {
