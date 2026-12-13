@@ -278,8 +278,9 @@
   # sender asked, else five seconds, ten with something to do; and a line
   # waiting on its frame stops asking for one niri dropped ten seconds on;
   # and the journal's line for a knock whose clock went unread says why
-  # on one line, whatever was thrown, a moment being one only with a
-  # number on both clocks (modules/quickshell/tests/notice-line.qml).
+  # on one line of a bounded length, whatever was thrown, and which
+  # clock answered no time, a moment being one only with a number on
+  # both clocks (modules/quickshell/tests/notice-line.qml).
   the-arrival-line-shows-what-still-waits =
     let
       qt = pkgs.qt6.qtdeclarative;
