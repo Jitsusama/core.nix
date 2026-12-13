@@ -539,6 +539,10 @@ fn no_frame_is_drawn_of_a_record_s_page_until_its_screen_has_said_no_more() {
     // that long, and the window asks to be woken then.
     let long = Duration::from_secs(20);
     let pours = &mut opened.window.recorded.pours;
+    // A slow machine hears the record's own screen while it waits
+    // for the page above, and the read below would then be more of
+    // that page, put off from when it began: this page is its own.
+    let _earlier = std::mem::take(pours);
     (pours.quiet, pours.most) = (long, long);
     let before = Instant::now();
     let read = Told::Cell(u64::MAX, Said::Wakeup);
