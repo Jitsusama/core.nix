@@ -14,7 +14,11 @@
 //!
 //! A cell he said to close from this window is waited for at no
 //! time, and neither is a join that failed, or one with no other
-//! buffer to turn to, which end the window as they did.
+//! buffer to turn to, which end the window as they did. A session
+//! that falls at each start begins again without end, each join
+//! lasting long enough to be said, so a cell is waited for only so
+//! often in a while: its next end turns the window as an end always
+//! did, and the line says why it wasn't waited for.
 
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
@@ -44,6 +48,14 @@ const LASTS: Duration = Duration::from_secs(2);
 /// How long after he said to close a cell its end is taken for that.
 const CLOSED: Duration = Duration::from_secs(60);
 
+/// How many waits one cell is given inside `OFTEN`: a session takes
+/// up newer tools more seldom than that, and one that falls at each
+/// start would hold the window on itself for as long as it did.
+const ROUNDS: usize = 3;
+
+/// How long a wait that began counts against its cell's next.
+const OFTEN: Duration = Duration::from_secs(300);
+
 /// One wait for the session shown.
 #[derive(Debug)]
 struct Waited {
@@ -71,6 +83,8 @@ pub(in crate::window) struct Rejoins {
     pub(super) lapsed: Vec<String>,
     waited: Option<Waited>,
     closed: Option<(Vec<String>, Instant)>,
+    /// The waits that began lately, each by its cell's address.
+    begun: Vec<(String, Instant)>,
 }
 
 impl Rejoins {
@@ -89,6 +103,19 @@ impl Rejoins {
         matches!(&self.closed, Some((closed, at)) if lately(*at) && named(closed))
     }
 
+    /// Whether the cell at `address` is waited for once more at
+    /// `now`, which then counts against its next wait.
+    fn waits_again(&mut self, address: &str, now: Instant) -> bool {
+        let lately = |at: Instant| now.saturating_duration_since(at) < OFTEN;
+        self.begun.retain(|(_, at)| lately(*at));
+        let its = |(cell, _): &&(String, Instant)| cell == address;
+        let waits = self.begun.iter().filter(its).count() < ROUNDS;
+        if waits {
+            self.begun.push((address.to_owned(), now));
+        }
+        waits
+    }
+
     /// When the window is to be woken to look at its wait.
     pub(in crate::window) fn wakes(&self) -> Option<Instant> {
         self.waited.as_ref().map(|waited| waited.next)
@@ -105,7 +132,8 @@ impl<Out: Write> Window<Out> {
     /// end does, with another buffer listed and no word of his to
     /// close it, begins the wait for its session; one made again in
     /// that wait is waited on with it; any other ends as it always
-    /// did, which may end the window.
+    /// did, which may end the window, as does the end of a cell
+    /// waited for too often of late, the line then saying so.
     pub(in crate::window) fn join_ended(&mut self) -> Option<Ended> {
         let went = Ended::Went {
             code: self.went,
@@ -129,6 +157,17 @@ impl<Out: Write> Window<Out> {
         let his = self.rejoins.closed(&address, now);
         if !ends(code) || self.other_buffer().is_none() || his {
             return self.outlives(went);
+        }
+        if !self.rejoins.waits_again(&address, now) {
+            let minutes = OFTEN.as_secs() / 60;
+            let often = format!("waited for {ROUNDS} times in {minutes} min, no more");
+            let how = format!("ended with {code}: {often}");
+            self.journal.rejoined(&self.cell, &how);
+            let ended = self.outlives(went);
+            if let Some((_, says)) = &mut self.gone {
+                says.insert(1, often);
+            }
+            return ended;
         }
         let name = cut(&self.cell.name, NAMED);
         let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
@@ -254,6 +293,36 @@ mod tests {
             "his word stood past a minute"
         );
         assert_eq!(rejoins.wakes(), None, "a wake with no wait");
+    }
+
+    #[test]
+    fn a_cell_is_waited_for_three_times_in_five_minutes_and_no_more() {
+        let mut rejoins = Rejoins::default();
+        let first = Instant::now();
+        let at = |seconds: u64| first + Duration::from_secs(seconds);
+        for seconds in [0, 10, 20] {
+            assert!(
+                rejoins.waits_again("GATE01", at(seconds)),
+                "no wait at {seconds} s, inside the three"
+            );
+        }
+        assert!(!rejoins.waits_again("GATE01", at(30)), "a fourth wait");
+        assert!(
+            rejoins.waits_again("ROOMS1", at(30)),
+            "another cell's count"
+        );
+        assert!(
+            !rejoins.waits_again("GATE01", at(299)),
+            "the first wait lapsed short of five minutes"
+        );
+        assert!(
+            rejoins.waits_again("GATE01", at(300)),
+            "the first wait counted at five minutes, or one refused did"
+        );
+        assert!(
+            !rejoins.waits_again("GATE01", at(301)),
+            "a wait given wasn't counted"
+        );
     }
 
     #[test]
