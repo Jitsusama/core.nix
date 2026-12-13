@@ -1,7 +1,8 @@
 # Where a Run Goes, by What It Names
 
-The tests of `../runs_where.rs` that are of the machine a run names,
-where that file's own are of the folder, each a module of it:
+The tests kept as modules of `../runs_where.rs`: those of the machine
+a run names, where that file's own are of the folder, and those of
+the lines the node's log says of what it refuses:
 
 - `named.rs`: what a run that names its machine is told where no
   machine takes it. It is told that machine's reasons and no other
@@ -23,3 +24,7 @@ where that file's own are of the folder, each a module of it:
   would lack, end on who mends it; and a taint a machine declares
   under a key that opens as a lack's does is told as any taint is.
   A run that names two machines is told every machine's reasons.
+- `said_most.rs`: how long a line of the log may be that says a
+  sprout is refused before any start of it is asked. The longest,
+  of one that names more taints than it may, is under 500 bytes at
+  either socket in a realm named in 200 bytes.

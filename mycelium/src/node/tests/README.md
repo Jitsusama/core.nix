@@ -603,7 +603,8 @@ areas sharing one would hide one from a reader:
   fresh one begins at home with the log saying so, and one that brings
   a session back naming no folder is held to none.
 - `runs_where/`: what a run that names its machine is told where no
-  machine takes it; the folder's own README has a row for each case.
+  machine takes it, and how long a line of the log may be that says
+  a sprout is refused; the folder's own README has a row for each.
 - `runs_where.rs`: a run that names a folder this machine hasn't. An
   agent's that its launcher runs as another account is refused as
   naming a folder that isn't there; any other still begins at home.
