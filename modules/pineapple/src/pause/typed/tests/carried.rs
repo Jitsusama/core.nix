@@ -21,6 +21,16 @@ fn a_resume_names_each_machine_still_owed_a_resume_only_the_daemon_gives() {
             ..typed(&ids, &[], &[])
         })
     };
+    let many: Vec<String> = (0..10).map(|n| format!("m{n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    assert_eq!(
+        said(&many),
+        "resumed stop-all-1; m0, m1, m2, m3, m4, m5, m6, m7, m8 and m9 are still owed the \
+         resume of a stop resumed here, which the daemon gives, trying until each takes \
+         it; other agents carry on within a minute\n",
+        "a resume's line names each machine however many, and counts none: it says \
+         no place to find one it didn't name, as the list of stops does"
+    );
     assert_eq!(
         (said(&["room\n1"]), said(&["room-1", "room\n2"]), said(&[])),
         (

@@ -57,6 +57,11 @@ fn end_owed(state: &Path, machine: &str) -> String {
     )
 }
 
+/// What the list says a stop on everything that stands no longer
+/// holds still, where it froze the jobs' service.
+const HELD: &str = "a stop on everything that doesn't read as standing here isn't all undone, \
+    as what is kept of it reads: still jobs.service frozen";
+
 /// Takes away the one stop a scratch state is made with.
 fn none_read(state: &Path) {
     fs::remove_file(state.join("pineapple/stops/slack-C1-1.0.json")).expect("the stop taken away");
@@ -131,8 +136,7 @@ fn a_listing_with_no_stop_here_says_so_of_here_alone_where_something_is_held_sti
     let pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs.service"],
         "machines": [{"machine": "mac", "realm": null, "asked": true}]});
     fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause not yet undone");
-    let held = "a stop on everything that doesn't read as standing here isn't all undone: \
-                still jobs.service frozen, mac not yet resumed";
+    let held = format!("{HELD}, mac not yet resumed");
     assert_eq!(
         (alone, answer, notes, listing(&state)),
         (
@@ -181,16 +185,17 @@ fn a_listing_names_what_went_unread_first_whatever_holds_an_undo_back() {
     fs::create_dir_all(&held).expect("a folder in the place of a paused stop's record");
     let paused = state.join("pineapple/paused");
     fs::create_dir_all(&paused).expect("the pauses' folder");
-    let pause = json!({"id": "stop-all-1", "undone": null});
+    let pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs.service"]});
     fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause not yet undone");
     assert_eq!(
         listing(&state),
-        format!("no stop that could be read stands\n{may}\n"),
+        format!("no stop that could be read stands\n{may}\n{HELD}\n"),
         "what the list says went unread it takes from no pause, so of two records \
          unread it names the first as \
          they sort, where what stands after a resume that resumed or undid something \
          names the one that holds its pause's undo back, as the cases of what stands \
-         after a resume hold"
+         after a resume hold; what the stop whose record went unread holds still is \
+         said after it, under no word that no stop stands here, since one may"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -261,6 +266,8 @@ fn the_answer_for_a_program_is_the_same_beside_a_record_unread_which_a_note_says
 #[test]
 fn a_resume_answered_for_a_program_notes_a_record_unread_beside_its_answer() {
     let state = scratch("unseen-json-resumed");
+    // What the list alone says, so the note is weighed against it.
+    let _ = end_owed(&state, "far");
     let may = may_stand(&unread(&state));
     let under_pi = agents_run_this("the resume for a program beside a record unread");
     let said = pineapple(&state, &["resume", "pr:example/shop#12", "--json"], false);

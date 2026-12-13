@@ -95,7 +95,7 @@ pub struct Beside {
 /// so, and of a note torn under a stop resumed nothing here mends
 /// that.
 fn carried(beside: &Beside) -> String {
-    let owed = still_owed(&beside.carried, RESUME_OWED);
+    let owed = still_owed(&beside.carried, RESUME_OWED, usize::MAX);
     let unread = beside.carried_unread.as_deref().map(given_unread);
     let mut said = String::new();
     for one in [owed, unread].into_iter().flatten() {
@@ -112,31 +112,20 @@ const RESUME_OWED: &str = "the resume of a stop resumed here";
 /// no longer, which the daemon ends there ([`carry::end_owed`]).
 const END_OWED: &str = "the end of a stop kept here no longer";
 
-/// The most machines a line names as still owed something before
-/// it only counts the rest: a line Joel reads at each listing, which
-/// machines gone for good would otherwise fill.
+/// The most machines a line of the list names as still owed
+/// something before it only counts the rest: a line Joel reads at
+/// each listing, which machines gone for good would otherwise fill.
+/// The list says where the notes that name the rest are kept; a
+/// resume's line, which says no such place, names each.
 const OWED_MOST: usize = 8;
-
-/// A machine's name as a line says it of one still owed something:
-/// plain and on one line, in quotes where it is more than a word of
-/// letters, digits, dots, dashes and underscores, so no name passes
-/// for the line's own words, and said as nameless where nothing of
-/// it is drawn.
-fn owed_name(machine: &str) -> String {
-    let plain = one_line(machine, " ");
-    if plain.is_empty() {
-        "a machine with no name to go by".to_owned()
-    } else {
-        super::words::typed(&plain)
-    }
-}
 
 /// What is said of the `machines` still owed `what` of a stop, its
 /// resume or its end; nothing of none. Each is named once as it is
-/// said ([`owed_name`]), and past [`OWED_MOST`] the rest are counted.
-fn still_owed(machines: &[String], what: &str) -> Option<String> {
+/// said ([`machine`](super::words::machine)), and past `most` the
+/// rest are counted.
+fn still_owed(machines: &[String], what: &str, most: usize) -> Option<String> {
     let mut names: Vec<String> = Vec::new();
-    for name in machines.iter().map(String::as_str).map(owed_name) {
+    for name in machines.iter().map(|one| super::words::machine(one)) {
         if !names.contains(&name) {
             names.push(name);
         }
@@ -146,8 +135,8 @@ fn still_owed(machines: &[String], what: &str) -> Option<String> {
         1 => ("is", "it"),
         _ => ("are", "each"),
     };
-    let more = names.len().saturating_sub(OWED_MOST);
-    names.truncate(OWED_MOST);
+    let more = names.len().saturating_sub(most);
+    names.truncate(most);
     let said = match more {
         0 => listed(&names),
         more => format!("{} and {more} more", names.join(", ")),
@@ -188,7 +177,7 @@ pub fn elsewhere(state: &Path) -> Vec<String> {
     let (resumes, unread) = carry::resume_owed(state);
     let noted = closed(&state.join(carry::CARRIED).display().to_string());
     let owed = |machines: &[String], what: &str| {
-        let line = still_owed(machines, what)?;
+        let line = still_owed(machines, what, OWED_MOST)?;
         Some(format!(
             "{line}; the daemon's notes of what it gave are under {noted}"
         ))
@@ -207,22 +196,32 @@ pub fn elsewhere(state: &Path) -> Vec<String> {
 /// press reached that isn't resumed yet ([`super::left`]), which no
 /// note of the daemon's names ([`elsewhere`]). One whose record went
 /// unread may stand, which the list says before this, so the line
-/// says only that it doesn't read as standing. Nothing where each
-/// stands or is undone.
+/// says only that it doesn't read as standing. It is what is kept
+/// of the stop that is read, and the line says so: an undo whose
+/// record took no write is undone and reads here as not, until a
+/// write lands (`only_unwritten` in src/pause/undoing.rs). After it
+/// comes what a stop paused here that couldn't be read, by its path
+/// with why, as a resume typed says it (`left_paused`): nothing
+/// undoes that, whatever stands, so the list doesn't pass it over.
+/// Nothing where each stop stands or is undone and each record of
+/// a pause reads.
 #[must_use]
-pub fn unfinished(state: &Path) -> Option<String> {
+pub fn unfinished(state: &Path) -> Vec<String> {
     let left: Vec<String> = super::left(state)
         .iter()
         .map(String::as_str)
         .map(closed)
         .collect();
-    (!left.is_empty()).then(|| {
+    let held = (!left.is_empty()).then(|| {
         format!(
-            "a stop on everything that doesn't read as standing here isn't all undone: \
-             still {}",
+            "a stop on everything that doesn't read as standing here isn't all undone, \
+             as what is kept of it reads: still {}",
             left.join(", ")
         )
-    })
+    });
+    let unread = super::pauses_read(state).1;
+    let unread = unread.first().map(left_paused);
+    held.into_iter().chain(unread).collect()
 }
 
 /// What [`line`] says of what a stop paused that couldn't be read.

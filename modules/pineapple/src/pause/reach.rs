@@ -9,7 +9,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::system::Runs;
-use super::words::says;
+use super::words::{self, says};
 use super::{Plan, couldnt, file_of, one_line, quoted};
 
 /// A machine in a realm, as a stop asks it: `realm` none for mycelium's
@@ -38,7 +38,19 @@ impl Reached {
     /// couldn't take is told, so neither can break the line it is
     /// said on or turn it around, whoever says it.
     pub fn named(&self) -> String {
-        let machine = one_line(&self.machine, " ");
+        self.in_realm(one_line(&self.machine, " "))
+    }
+
+    /// As [`Reached::named`], its machine said as a line names one
+    /// beside words of its own ([`words::machine`]): in quotes where
+    /// it is more than a word, and as nameless where nothing of it
+    /// is drawn, so the name passes for none of the line's words.
+    pub fn said(&self) -> String {
+        self.in_realm(words::machine(&self.machine))
+    }
+
+    /// `machine`, with this one's realm in brackets where it has one.
+    fn in_realm(&self, machine: String) -> String {
         match &self.realm {
             Some(realm) => format!("{machine} (in {})", one_line(realm, " ")),
             None => machine,

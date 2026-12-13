@@ -64,6 +64,21 @@ pub fn typed(word: &str) -> String {
     }
 }
 
+/// A machine's `name` as a line says it beside words of its own:
+/// plain and on one line, each run of blanks and of what is never
+/// drawn closed ([`closed`]), in quotes where it is more than a word
+/// of letters, digits, dots, dashes and underscores, so no name
+/// passes for the line's own words, and said as nameless where
+/// nothing of it is drawn.
+pub(super) fn machine(name: &str) -> String {
+    let plain = closed(&one_line(name, " "));
+    if plain.is_empty() {
+        "a machine with no name to go by".to_owned()
+    } else {
+        typed(&plain)
+    }
+}
+
 /// `text` as one word for sh, in single quotes.
 pub(super) fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))

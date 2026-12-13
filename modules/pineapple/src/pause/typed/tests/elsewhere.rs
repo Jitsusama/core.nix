@@ -104,9 +104,12 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     let stands = record("gone", None);
     let odd = [
         "",
+        " ",
+        "\u{ad}",
         "room",
         "room\u{200b}",
         "far took its end, so no machine",
+        "far  took its end, so no machine",
     ];
     let held = |names: &[&str]| -> Vec<(String, Value)> {
         let one = |name: &&str| ((*name).to_owned(), stands.clone());
@@ -119,6 +122,8 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
             .collect();
         noted(&state, name, &machines);
     };
+    note("gone", &held(&["room", "room\u{200b}"]));
+    let one = elsewhere(&state);
     note("gone", &held(&odd));
     let few = elsewhere(&state);
     let many: Vec<String> = (0..10).map(|n| format!("m{n}")).collect();
@@ -128,8 +133,13 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     let owed = "still owed the end of a stop kept here no longer, which the daemon gives, \
                 trying until each takes it";
     assert_eq!(
-        (few, most),
+        (one, few, most),
         (
+            vec![format!(
+                "room is still owed the end of a stop kept here no longer, which the \
+                 daemon gives, trying until it takes it{}",
+                under(&state)
+            )],
             vec![format!(
                 "a machine with no name to go by, 'far took its end, so no machine' \
                  and room are {owed}{}",
@@ -141,9 +151,11 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
                 under(&state)
             )]
         ),
-        "a name nothing of which is drawn is said as nameless, one of more than a \
-         word is said in quotes, so it can't pass for the line's own words, and two \
-         said alike are named once; past eight names the rest are counted"
+        "a name nothing of which is drawn, empty, of blanks or of a character never \
+         drawn, is said as nameless, one of more than a word is said in quotes, so \
+         it can't pass for the line's own words, and two said alike, a run of \
+         blanks apart or a character never drawn, are named once, as one machine \
+         where they are all that is named; past eight names the rest are counted"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -155,7 +167,7 @@ fn the_list_says_what_a_stop_on_everything_that_stands_no_longer_holds_still() {
     let paused = state.join("paused");
     fs::create_dir_all(&paused).expect("a folder for what stops paused");
     let reached = json!({"machine": "mac\n1", "realm": null, "asked": true});
-    let mut pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs.service"],
+    let mut pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs\n1.service"],
         "machines": [reached]});
     let write = |pause: &Value| {
         fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause is written");
@@ -169,22 +181,36 @@ fn the_list_says_what_a_stop_on_everything_that_stands_no_longer_holds_still() {
     pause["undone"] = json!(9);
     write(&pause);
     let undone = unfinished(&state);
-    let line = "a stop on everything that doesn't read as standing here isn't all undone: \
-                still jobs.service frozen, mac 1 not yet resumed";
+    let torn = paused.join("torn.json");
+    fs::write(&torn, "{").expect("a pause torn");
+    let unread = unfinished(&state);
+    let line = "a stop on everything that doesn't read as standing here isn't all undone, \
+                as what is kept of it reads: still jobs 1.service frozen, 'mac 1' not yet \
+                resumed";
+    let line = vec![line.to_owned()];
     assert_eq!(
         (none, lost, stands, resumed, undone),
-        (
-            None,
-            Some(line.to_owned()),
-            None,
-            Some(line.to_owned()),
-            None
-        ),
+        (Vec::new(), line.clone(), Vec::new(), line, Vec::new()),
         "what a stop on everything paused that isn't undone yet is said where its \
-         record is gone or resumed, with each machine its press reached that isn't \
-         resumed, which no note of the daemon's names; nothing is said of one that \
-         stands, which the list names, of one all undone, or where none paused \
-         anything"
+         record is gone or resumed, as what is kept of it reads, with each machine \
+         its press reached that isn't resumed, which no note of the daemon's \
+         names, in quotes where its name is more than a word, and what it froze \
+         by a name closed as a path unread is; nothing is said of \
+         one that stands, which the list names, of one all undone, or where none \
+         paused anything"
+    );
+    assert!(
+        unread.len() == 1
+            && unread[0].starts_with(&format!(
+                "what a stop paused here couldn't be read ({}: ",
+                torn.display()
+            ))
+            && unread[0].ends_with(
+                "), so what it froze, stopped or refused here may stay so until it reads"
+            ),
+        "what a stop paused here that can't be read is said by its path, each stop \
+         undone or standing: nothing undoes it, so the list doesn't pass it over: \
+         {unread:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
