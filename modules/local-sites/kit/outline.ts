@@ -15,7 +15,8 @@
 //   which grows and folds away, so a box whose block-size can be moved. It
 //   holds the rows the row holds, so a row's holders are the rows it is
 //   drawn inside, and may hold as its own child the row's ways out, a
-//   `.ways` of links each wearing its key as `data-way`;
+//   `.ways` of links each wearing its key as `data-way`, last in the block
+//   or with more of what the row holds after them;
 // - `deepest` on the row open deepest, the one whose ways out the keys
 //   follow, and `fold` on a row its page opens itself (its `unfold`).
 // What the kit sets, which the markup never writes and the sheet draws:
@@ -130,9 +131,12 @@ function strengths(outline: HTMLElement, part: Part = line): Map<string, string>
  * Lets what an opening or a closing changed arrive, once `outline` is drawn again: the block
  * under the row named `opened` grows from nothing to its own height while its lines come to
  * full strength, and each row drawn stronger or fainter than `before` says goes there over
- * the same time. The page scrolls only where the opened row's first line or its ways out
- * would be outside the window, and only that far. With less motion asked for nothing travels
- * or fades, and a scroll that is needed jumps.
+ * the same time. The page scrolls only where the opened row's first line or the end of what
+ * it opened to would be outside the window, and only that far: its ways out where they are
+ * the last of its block, and the block's own end where the page sets more after them or the
+ * row has none, so a row whose ways out come first is not left with the rest of it under
+ * the window. With less motion asked for nothing travels or fades, and a scroll that is
+ * needed jumps.
  */
 function arrive(
   outline: HTMLElement,
@@ -145,7 +149,9 @@ function arrive(
   const block = row?.querySelector<HTMLElement>(":scope > [role=group]") ?? undefined;
   if (row !== undefined && block !== undefined) {
     const first = row.firstElementChild?.getBoundingClientRect();
-    const last = (block.querySelector(":scope > .ways") ?? block).getBoundingClientRect();
+    const last = (
+      block.querySelector(":scope > .ways:last-child") ?? block
+    ).getBoundingClientRect();
     const under = Math.max(0, last.bottom - globalThis.innerHeight);
     const over = Math.max(0, first?.top ?? 0);
     if (under > 0) {

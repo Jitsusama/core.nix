@@ -1,7 +1,8 @@
 // How an opened cell and the outline's rows are put into markup: every word
 // the node says made safe; an opened cell's parts in the order the eye
 // should meet them, what it asks and its ways out before all it holds and
-// what is said aside last; what a cell is for and a plan's name marked as
+// what is said aside last, a name's words parts of their own and a folder
+// the line under its place; what a cell is for and a plan's name marked as
 // its quest's own words, a plan's steps a strip of bars, a row a link only
 // where it leads somewhere, and the outline a tree a screen reader can walk.
 
@@ -14,6 +15,13 @@ import { escaped, hung, outline } from "../rows.ts";
 /** A strip of bars as rows.ts draws one: how wide, then its ticked bars and its others. */
 const BARS =
   /<svg class="bars" viewBox="0 0 (?<wide>\d+) 12"[^>]*>(?:<path class="ticked" d="(?<ticked>[^"]*)"\/>)?(?:<path d="(?<open>[^"]*)"\/>)?<\/svg>/u;
+
+/** The dot between two parts of a run, its space or its letters, hidden from a screen reader. */
+const DOT_HIDDEN = /class="sep(?:-said)?[^"]*" aria-hidden/u;
+
+/** The folder the cell of these cases works in: a quote in it, which an attribute must not end on. */
+const FOLDER = '~/src/the "harbour"';
+const FOLDER_SAFE = "~/src/the &quot;harbour&quot;";
 
 const opened: Opened = {
   id: "TERN02",
@@ -55,7 +63,7 @@ const opened: Opened = {
     {
       kind: "place",
       lead: "",
-      named: [{ name: "harbour · sails", href: "../code/#repo=harbour", title: "~/src/harbour" }],
+      named: [{ name: "harbour · sails", href: "../code/#repo=harbour", title: FOLDER }],
       rest: "",
       note: "",
     },
@@ -81,10 +89,19 @@ it("makes safe every word the node says", () => {
     "what it asks is made safe",
   );
   assert.ok(
-    markup.includes('<span class="cut">Chart &lt;The&gt; Harbour,</span>'),
+    markup.includes('<span class="w">Chart</span><span class="w"> &lt;The&gt;</span>'),
     "and a name said aside",
   );
   assert.ok(!markup.includes("<The>"));
+  // A quote would end the attribute it is written in, and what followed it be read as markup.
+  assert.ok(
+    markup.includes(`<a href="../code/#repo=harbour" title="${FOLDER_SAFE}">`),
+    "a folder with a quote in it is made safe where resting on its place says it",
+  );
+  assert.ok(
+    markup.includes(`<bdi>${FOLDER_SAFE}</bdi>`) && !markup.includes(FOLDER),
+    "and in the line under its place",
+  );
 });
 
 /** How many bars a strip in `markup` draws ticked and not, and how wide it is drawn. */
@@ -233,38 +250,39 @@ it("hangs a cell's name and age, what it asks, its ways out, what it holds, and 
   assert.ok(inOrder(pressed), `Tab reaches its ways out before what is said aside: ${pressed}`);
 });
 
+/** A name as rows.ts writes one: each word a part of its own, the space before it inside it. */
+const worded = (...words: string[]): string =>
+  words.map((word, at) => `<span class="w">${at === 0 ? "" : " "}${word}</span>`).join("");
+
 it("says who made a cell, who it talks with and where it works a line each, each name a link", () => {
   const markup = hung(opened);
   assert.ok(
     markup.includes(
-      '<span class="said"><i>made by</i> <a href="#cell=SKIFF1"><span class="cut">Rig The Skiff' +
-        "</span></a> <i>2h ago</i></span></p>",
+      '<span class="said"><span class="named"><i>made by</i> <a href="#cell=SKIFF1">' +
+        `<span class="cut">${worded("Rig", "The", "Skiff")}</span></a></span> ` +
+        '<span class="rest"><i>2h ago</i></span></span></p>',
     ),
     "who made it leads to that cell, how it was made before its name and how long ago after",
   );
   assert.ok(
     markup.includes(
-      '<span class="said"><i>talks with</i> <a href="#cell=HERON1"><span class="cut">' +
-        'Chart &lt;The&gt; Harbour,</span></a> <a href="#cell=GULL01"><span class="cut">' +
-        "Tar The Hull</span></a> <i>and 44 more</i>" +
-        '<span class="sep" aria-hidden="true"> </span><span class="part">' +
-        '<span class="sep-said" aria-hidden="true">· </span><i>9 notes this hour</i></span></span></p>',
+      '<span class="said"><span class="named"><i>talks with</i> <a href="#cell=HERON1">' +
+        `<span class="cut">${worded("Chart", "&lt;The&gt;", "Harbour,")}</span></a> ` +
+        `<a href="#cell=GULL01"><span class="cut">${worded("Tar", "The", "Hull")}</span></a>` +
+        '</span> <span class="rest"><i>and 44 more</i><span class="sep"> </span>' +
+        '<span class="part"><span class="sep-said">· </span><i>9 notes this hour</i></span>' +
+        "</span></span></p>",
     ),
-    "each it talks with leads to that cell, a comma cut with the first, then the rest and its notes",
+    "each it talks with leads to that cell, a comma cut with the first; apart, the rest and its notes",
   );
   assert.ok(
     markup.includes(
-      '<span class="said code" translate="no"><a href="../code/#repo=harbour" ' +
-        'title="~/src/harbour"><span class="cut">harbour · sails</span></a></span></p>',
+      '<span class="said code" translate="no"><span class="named">' +
+        `<a href="../code/#repo=harbour" title="${FOLDER_SAFE}">` +
+        `<span class="cut">${worded("harbour", "·", "sails")}</span></a></span></span>`,
     ),
     "where it works is its repository and its tree, as identifiers, and leads to the repository",
   );
-  assert.equal(
-    markup.split("~/src/harbour").length - 1,
-    1,
-    "the folder is in no line: it is what resting on the place says, and that alone",
-  );
-  assert.ok(!markup.includes("<bdi>"), "so nothing is set from the right to be cut at its start");
   assert.equal(
     markup.split('class="kid').length - 1,
     1,
@@ -279,10 +297,15 @@ it("parts a thing's facts by a dot that is a space between two, gone where a lin
   assert.ok(
     markup.includes(
       '<p class="fact"><span class="part">context 12% of 1M</span>' +
-        '<span class="sep" aria-hidden="true"> </span>' +
-        '<span class="part"><span class="sep-said" aria-hidden="true">· </span>$1.20 today</span></p>',
+        '<span class="sep"> </span>' +
+        '<span class="part"><span class="sep-said">· </span>$1.20 today</span></p>',
     ),
     "each fact is a part of its own, and the dot a space between two, gone where a line breaks",
+  );
+  // Hidden, the two facts were read out as one word: "context 12% of 1M$1.20 today".
+  assert.ok(
+    !DOT_HIDDEN.test(markup),
+    "neither the space nor the dot it says is hidden from a screen reader",
   );
   assert.ok(
     hung({ ...opened, facts: ["", "$1.20 today"] }).includes(

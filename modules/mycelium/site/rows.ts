@@ -3,7 +3,8 @@
 // should meet them: under its name what it asks, then its ways out, each a
 // word wearing its key; then what it is for, a row for each plan with its
 // steps as a strip of bars, and last what is said aside, a line each with
-// a small mark for what it is of, and one line of facts. The same markup
+// a small mark for what it is of, the folder a cell works in under its
+// place, and one line of facts. The same markup
 // hangs from a cell on the map and opens under its row in the outline, so
 // a cell reads alike in both. What a quest wrote, a purpose and a plan's
 // title, is marked as its own words (the web-design skill's data-said-by),
@@ -69,12 +70,14 @@ const LINE_MARKS: Readonly<Record<Exclude<Line["kind"], "cell">, string>> = {
  * may break between two parts, and a space at a line's break is gone: so
  * the browser wraps the parts as it does words, and no line starts or
  * ends on a dot. The part still says the dot, in letters of no size, to
- * whoever copies the line or reads its text.
+ * whoever copies the line or hears it read: neither the space nor the dot
+ * is hidden from a screen reader, which would else run two parts together
+ * as one word.
  */
 function part(words: string, led: boolean, more = ""): string {
-  const between = `<span class="sep${more}" aria-hidden="true"> </span>`;
-  const copied = '<span class="sep-said" aria-hidden="true">· </span>';
-  return `${led ? between : ""}<span class="part${more}">${led ? copied : ""}${words}</span>`;
+  const between = `<span class="sep${more}"> </span>`;
+  const said = '<span class="sep-said">· </span>';
+  return `${led ? between : ""}<span class="part${more}">${led ? said : ""}${words}</span>`;
 }
 
 /**
@@ -101,27 +104,60 @@ function ask({ says, tone, since }: Opened): string {
 }
 
 /**
- * A line said aside: its mark, the words that lead it, each thing it names
- * a link, a comma between two, then how many more or how long ago, and
- * its note as a part after a dot. A name is a part of its own inside its
- * link, so the sheet can cut one too long for the line at its end and
- * leave the link its press; the comma after it is cut with it, since an
- * ellipsis says as well that another follows. A place is named by
- * identifiers, so it is set as code and left as written.
+ * A name as words the sheet can hide one at a time: each word a part of
+ * its own, the space before it inside it, so a name too long for its line
+ * is cut at a word's end and the ellipsis stands where the first word
+ * hidden began. The words read, and are copied, as they were written.
+ */
+function worded(name: string): string {
+  return name
+    .split(" ")
+    .map((word, at) => `<span class="w">${at === 0 ? "" : " "}${escaped(word)}</span>`)
+    .join("");
+}
+
+/**
+ * The folder a place is in, the line under it: what resting on the place
+ * says, said as text too, since a phone and the keys rest on nothing. It
+ * is longer than its line and its last parts say where the cell works, so
+ * the sheet cuts it at its start, by setting its line from the right; the
+ * folder itself is set apart from that direction (bdi), so its own letters
+ * and slashes keep their order.
+ */
+function folder(named: Aside["named"]): string {
+  const title = named[0]?.title;
+  return title === undefined
+    ? ""
+    : `<span class="folder code" translate="no"><bdi>${escaped(title)}</bdi></span>`;
+}
+
+/**
+ * A line said aside: its mark; the words that lead it and each thing it
+ * names, a link, a comma between two; then, apart, how many more or how
+ * long ago, and its note as a part after a dot. What it names and what
+ * follows are two parts of the line, so a phone can set the second under
+ * the first. A name's words are parts of their own inside its link
+ * (`worded`), so the sheet can cut one too long for the line at a word's
+ * end and leave the link its press; the comma after it is cut with it,
+ * since an ellipsis says as well that another follows. A place is named
+ * by identifiers, so it is set as code and left as written, its folder
+ * the line under it.
  */
 function aside({ kind, lead, named, rest, note }: Aside): string {
   const quiet = (words: string): string => (words === "" ? "" : `<i>${escaped(words)}</i>`);
   const links = named.map(({ name, href, title }, at) => {
     const rested = title === undefined ? "" : ` title="${escaped(title)}"`;
     const comma = at < named.length - 1 ? "," : "";
-    return `<a href="${escaped(href)}"${rested}><span class="cut">${escaped(name)}${comma}</span></a>`;
+    return `<a href="${escaped(href)}"${rested}><span class="cut">${worded(`${name}${comma}`)}</span></a>`;
   });
-  const said = [quiet(lead), ...links, quiet(rest)].filter(Boolean).join(" ");
-  const after = note === "" ? "" : part(`<i>${escaped(note)}</i>`, true);
-  const open = kind === "place" ? '<span class="said code" translate="no">' : '<span class="said">';
+  const names = [quiet(lead), ...links].filter(Boolean).join(" ");
+  const after = `${quiet(rest)}${note === "" ? "" : part(`<i>${escaped(note)}</i>`, true)}`;
+  const more = after === "" ? "" : ` <span class="rest">${after}</span>`;
+  const place = kind === "place";
+  const open = place ? '<span class="said code" translate="no">' : '<span class="said">';
   return (
     `<p class="aside ${kind}"><span class="g">${ASIDE_MARKS[kind]}</span>` +
-    `${open}${said}${after}</span></p>`
+    `${open}<span class="named">${names}</span>${more}</span>${place ? folder(named) : ""}</p>`
   );
 }
 

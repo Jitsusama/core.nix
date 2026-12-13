@@ -60,9 +60,13 @@
   it is for and a row for each document it keeps, six and a count past seven, its steps a strip of
   at most twenty bars and its count saying steps, never that it is done, both marked as its quest's
   own words, and last, said aside, a line each for who made it, the two it talks with most and how
-  many more, its maker named once, and its repository and tree, a sprouted tree cut at its stamp and
-  its folder in no line, then how it stands where it asks nothing and its facts, each fact a part of
-  its own, the dot between two a space that a line's break takes away; a
+  many more, its maker named once, counted among those more or said as its maker where it is the
+  one left, what its talk came to this hour, else today, else when it last heard, and its
+  repository and tree, only a sprouted tree cut at its stamp, each word of a name a part of its
+  own so a line hides one whole, its folder the line under its place, set apart from that line's
+  direction and a quote in it made safe, since when left unsaid for a last turn that is no time,
+  then how it stands where it asks nothing and its facts, each fact a part of its own, the dot
+  between two a space that a line's break takes away and no screen reader is kept from; a
   narrow window's outline never hung over its own cell; the foot's words, reaching until the web is
   drawn, or that a node too old to tell its ties gives no map, and its line for a machine or
   builder in trouble, its name told apart from why, and the realm out of balance; the
