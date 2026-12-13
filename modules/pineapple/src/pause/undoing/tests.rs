@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{NO_MYCELIUM, NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
 use super::{
     Plan, RETRY_MOST_MS, RETRY_MS, Reached, Took, UNTIL_NOTED, UNTIL_REACHED, Unmarked, beyond,
-    no_record, strike, undo, wait, waits,
+    strike, undo, wait, waits,
 };
 use crate::pause::{Runs, System};
 
@@ -251,17 +251,13 @@ fn a_try_is_recordless_only_where_what_is_under_its_stops_name_was_read_and_is_n
         let (plan, mut runs) = (Plan::default(), Nowhere(0));
         let tried = Unmarked::default().undo(&plan, &state, &mut paused, "here", 6, &mut runs);
         assert_eq!(
-            (
-                tried.map(|tried| tried.recordless),
-                no_record(&state, "stop-all-1")
-            ),
-            (Some(recordless), recordless),
+            tried.map(|tried| tried.recordless),
+            Some(recordless),
             "{name}: a try says no resume asked it where what is under its stop's name \
              was read and is no record of that stop, gone, torn, JSON that is no object \
              or another stop's, and not where the stop's own record reads, resumed or \
              standing, by the id it gives or its file's name, nor where what is there \
-             couldn't be read, which may be a resume; and a try that only writes an \
-             undo down weighs what is there the same"
+             couldn't be read, which may be a resume and leaves a step that says so"
         );
         let _ = std::fs::remove_dir_all(&state);
     }

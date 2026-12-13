@@ -451,9 +451,10 @@ fn a_strike_that_cant_be_written_is_minded_for_the_resume_to_come() {
     record["retry_at"] = serde_json::json!(3_600_000);
     record["retry_wait"] = serde_json::json!(1_800_000);
     fs::write(&paused, record.to_string()).expect("the record, noting a resume read");
-    let Some(shut) = Shut::at(&state) else {
-        return;
-    };
+    // A folder where the record's new copy is put refuses each write
+    // whoever asks, root too, whom no shut folder refuses.
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
     let mut tending = Tending::default();
     let _ = minded(&mut tending, &state, 6, &mut here);
     fs::rename(&kept, &aside).expect("the stop's record set aside");
@@ -463,12 +464,13 @@ fn a_strike_that_cant_be_written_is_minded_for_the_resume_to_come() {
     let (lines, undone) = minded(&mut tending, &state, 7, &mut here);
     here.refusing = None;
     let (_, again) = minded(&mut tending, &state, 7 + 60_000, &mut here);
-    drop(shut);
     assert!(
         fresh == (Vec::new(), [0; 3])
             && undone[..2] == [1, 1]
             && lines.len() == 1
             && lines[0].starts_with(UNASKED)
+            && lines[0].contains(", tried again each minute")
+            && !lines[0].contains("until the try its record notes")
             && again[..2] == [1, 0],
         "a stop found standing has the resume and the try its pause notes struck, \
          and the daemon minds the strike it couldn't write: its record gone at \
@@ -506,6 +508,40 @@ fn a_resume_read_while_another_stop_held_its_undo_back_is_a_resumes_once_its_rec
          notes the resume it read; its record lost before the other is resumed, \
          its undo is that resume's, said as one, and no line says no resume was \
          read of a stop Joel resumed: {held:?} {noted} {undone:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_resume_read_by_a_look_that_waits_a_try_is_a_resumes_once_its_record_goes() {
+    let (state, mut here, [kept, aside]) = alone("waited-then-lost");
+    // No record of the stop at the first try, which the timers
+    // refuse, so it notes a try a minute on.
+    fs::rename(&kept, &aside).expect("the stop's record set aside");
+    let mut tending = Tending::default();
+    here.refusing = Some("start -- cadence");
+    let (first, _) = minded(&mut tending, &state, 6, &mut here);
+    here.refusing = None;
+    // Back before that try, resumed, and gone again by it.
+    let mut record = json(&aside);
+    record["resumed"] = serde_json::json!({"at": 7, "by": "joel"});
+    fs::write(&kept, record.to_string()).expect("the stop's record back, resumed");
+    let waited = minded(&mut tending, &state, 8, &mut here);
+    let noted = json(&state.join("paused/stop-all-1.json"))["resume_read"].clone();
+    fs::remove_file(&kept).expect("the stop's record is lost");
+    let (undone, _) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    assert!(
+        first.len() == 1
+            && first[0].starts_with(UNASKED)
+            && waited == (Vec::new(), [0; 3])
+            && noted == true
+            && undone.len() == 1
+            && !undone[0].starts_with(UNASKED),
+        "a try that found no record of its stop says no resume was read; a look \
+         that waits the try it left reads the stop resumed, asks and says \
+         nothing, and notes the resume, so the try that comes is that resume's \
+         though the record is lost again before it: {first:?} {waited:?} {noted} \
+         {undone:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

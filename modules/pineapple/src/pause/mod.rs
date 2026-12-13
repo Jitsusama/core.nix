@@ -384,18 +384,16 @@ fn tend_minding(
         } else if let Some(missed) = unread_of(paused) {
             tended.unheld.push(standing::unread(&id, missed));
             tended.unread.push(id);
-        } else if held {
-            // No try reads its resume yet, so the look notes one.
+        } else if held || !minded.undone.due(paused, at) {
+            // No try reads its resume at this look, so the look notes one.
             minded.undone.resume_noted(state, paused);
-        } else if minded.undone.due(paused, at) {
+        } else if let Some(tried) = minded.undone.undo(plan, state, paused, host, at, runs) {
             // A record its undo couldn't write fails that undo's last
             // step and no more of the look: the stops after are undone too.
-            if let Some(tried) = minded.undone.undo(plan, state, paused, host, at, runs) {
-                tended
-                    .recordless
-                    .extend(tried.recordless.then(|| id.clone()));
-                tended.took.push((id, tried.took));
-            }
+            tended
+                .recordless
+                .extend(tried.recordless.then(|| id.clone()));
+            tended.took.push((id, tried.took));
         }
     }
     let Tended { froze, missed, .. } = &mut tended;

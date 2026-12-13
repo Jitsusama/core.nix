@@ -50,8 +50,8 @@ pub(super) struct Tried {
     /// was read and is no record of that stop, gone, torn, JSON that
     /// is no object or another stop's, so the stop stands no longer
     /// though none was read as resumed. A try that only writes down
-    /// what the one before it undid is that undo, and says so while
-    /// no record of the stop reads there still. None says so of an
+    /// what the one before it undid is that undo, and says so until
+    /// the stop's record reads there, resumed. None says so of an
     /// undo a try before it read its stop as resumed for, whoever
     /// took that try, a resume typed or a daemon stopped since:
     /// the pause's record notes it ([`RESUME_READ`]).
@@ -201,9 +201,10 @@ pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of
 /// of them, so none of those says no resume was read. In the record,
 /// so a try of the daemon's knows it of a resume typed, and of a try
 /// before the daemon was started again, and noted too at a look
-/// that reads the resume while another stop holds its undo back
-/// ([`Unmarked::resume_noted`]). Struck once the stop is found standing again,
-/// by a look ([`strike`]) or a try: the resume then read is none.
+/// that reads the resume and tries nothing, another stop holding
+/// its undo back or its try waiting ([`Unmarked::resume_noted`]).
+/// Struck once the stop is found standing again, by a look
+/// ([`strike`]) or a try: the resume then read is none.
 const RESUME_READ: &str = "resume_read";
 
 /// Whether what is under the stop `id`'s name here reads as that
@@ -211,13 +212,6 @@ const RESUME_READ: &str = "resume_read";
 fn reads_resumed(state: &Path, id: &str) -> bool {
     let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(id))));
     own(&read, id).is_some_and(|said| resume::ended(&said))
-}
-
-/// Whether what is under the stop `id`'s name here was read and is
-/// no record of that stop, as an undo's try weighs it ([`steps`]).
-fn no_record(state: &Path, id: &str) -> bool {
-    let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(id))));
-    own(&read, id).is_none() && read.err().is_none_or(|why| resume::reads_as_none(&why))
 }
 
 /// The stop `id`'s own record out of what was `read` under its name,
@@ -644,12 +638,16 @@ fn steps(
 
 /// How the undo of the stop `id` that only writes down what the one
 /// before it undid is taken: that undo, said as it was, `unasked`
-/// where no resume asked it, while no record of its stop reads here
-/// still; one back since, resumed, is a resume's.
+/// where no resume asked it, until its stop's record reads here,
+/// resumed, which makes it a resume's. Whatever else is under the
+/// stop's name, nothing, a record that stands or what can't be
+/// read, is no resume read: the undo is whole, so no step waits on
+/// what can't be read as one of a try with steps left does, and a
+/// stop that stands is held again by the look that finds it so.
 fn writing(state: &Path, host: &str, id: &str, unasked: bool) -> Tried {
     Tried {
         took: vec![here(host, id, Vec::new())],
-        recordless: unasked && no_record(state, id),
+        recordless: unasked && !reads_resumed(state, id),
     }
 }
 
