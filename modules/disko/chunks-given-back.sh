@@ -66,17 +66,20 @@
 # any step, which hands what it empties back into no chunk; the
 # night says which way it went, and again where a later judging
 # differs. Once a step of chunks over 40% full has begun it is
-# judged no more, nor read after a step, and the night packs on to
-# 70%. A reading after a step is held to what packing wants in no
-# chunk as one after a wait is: with less, the night says so and
-# goes to the data chunks. So a room no
+# judged no more, and the night packs on towards 70%. Every night,
+# its unit naming a room or none, reads the room again after each
+# step, whichever the next, and holds it to what packing wants in
+# no chunk as it holds one read after a wait: with less, the night
+# says so and goes to the data chunks. A rule kept only where a
+# reading happened to be made would end the same disk's night two
+# ways, and the read costs a second. So a room no
 # larger than packing itself wants, a tenth of the disk and 50 GiB
 # at the most, never packs the fuller chunks, as 0 never does, which
 # the night says of such a room. A disk that stops at 40% may be
 # left chunks that hold empty more than begins packing, so the next
 # night begins again and finds little to move: that is how such a
-# disk rests. A unit that names none reads the room after no step
-# and packs up to 70% full whatever is in no chunk.
+# disk rests. A unit that names none judges no step by the room
+# and packs up to 70% full while what packing wants is in no chunk.
 #
 #   chunks-given-back MOUNT   MOUNT a Btrfs file system's mount point
 #
@@ -995,11 +998,12 @@ balance_step() {
 # came, and failed when no step finished or the last didn't. The
 # chunks left are 40% full instead where the unit names the GiB in no
 # chunk under which fuller ones are packed and as much is there as a
-# step up to 40% full is about to start, read again after a wait or
-# a step and held to what packing wants either way, which the night
-# says where it differs from the last such judging and as it ends.
+# step up to 40% full is about to start, which the night says where
+# it differs from the last such judging and as it ends. The room is
+# read again after a wait or a step, every night's and before every
+# step, and held to what packing wants either way.
 # It comes back only where too little is left in no chunk: less than
-# is wanted, as a wait for someone or such a reading after a step
+# is wanted, as a wait for someone or a reading after a step
 # found it, or under the floor with them still there, which data
 # chunks don't wait under.
 pack_metadata() {
@@ -1046,8 +1050,10 @@ pack_metadata() {
       # A wait may be hours of someone's writes: packing goes on only
       # with enough still in no chunk, and else data chunks are balanced.
       # A step hands what it empties back into no chunk, and whatever
-      # else wrote may have taken more: where the room is to be judged
-      # it is read again once a step has run, and held to the same.
+      # else wrote may have taken more: the room is read again once a
+      # step has run, and held to the same, whether or not its unit
+      # names a room to judge by and however full the next step's
+      # chunks, so the same disk ends every unit's night the same way.
       # Read apart: a reading btrfs doesn't give ends the night here,
       # as it does after a wait, with the room left as last read.
       judges=0
@@ -1055,7 +1061,7 @@ pack_metadata() {
         judges=1
       fi
       reads=$waited
-      if [ "$judges" -eq 1 ] && [ "$stepped" -eq 1 ]; then
+      if [ "$stepped" -eq 1 ]; then
         reads=1
       fi
       if [ "$reads" -eq 1 ]; then
@@ -1076,7 +1082,7 @@ pack_metadata() {
       # as packing begins, since the first wait may be the longest,
       # and before a step run again as before its first run, which
       # finished nothing. Not judged once a step of chunks over 40%
-      # full has begun: the night finishes at 70%.
+      # full has begun: the night goes on towards 70%.
       if [ "$judges" -eq 1 ]; then
         fullest=70
         if [ "$free" -ge $((fuller_under * gib)) ]; then

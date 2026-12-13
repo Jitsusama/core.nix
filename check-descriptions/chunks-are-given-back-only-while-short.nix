@@ -55,16 +55,18 @@
   the room judged as a wait for someone left it, before the first step, between two,
   before the step at 25% or 40% or before the step at 40% is run again, and as the
   steps before left it with what they handed back, one alone or two between them, said
-  again where it differs, and neither judged nor read after a step once a fuller step
-  has begun, a reading after a step under what packing wants judged by no step and
+  again where it differs, and not judged once a fuller step has begun, a reading after
+  a step under what packing wants, before a step at 55% as before one at 40%, judged by
+  no step and
   sending the night to the data chunks as one after a wait does, the night saying both
   to a tenth of a GiB and that packing gives way, which one a wait sent there
   doesn't say, a room no larger than packing
   wants, on a disk whose tenth is under 50 GiB too, said as one that never packs them
   with what packing wants to a tenth of a GiB, gone under by no reading after a step
   and left out of the night's last line,
-  one whose unit names none reads no room after a step and packs to 70% whatever is in
-  no chunk, saying nothing of it, none at all named never packs the fuller chunks and
+  one whose unit names none held to what packing wants after a step as any, packing on
+  at just that much and to 70% with more, saying nothing of a room, and no night reading
+  after its last step, none at all named never packs the fuller chunks and
   says nothing of what packing wants, and a name that isn't one whole number of six
   digits at the most with no zero before it, nothing, a line break after it and
   another alphabet's digits in a locale of wider letters too, is refused by day as by

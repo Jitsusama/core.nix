@@ -27,11 +27,12 @@ source "$3"
 # 40% full is about to start, one run again as its first run, read
 # again after any wait for someone, whose writes may have taken it,
 # and after any step, which hands what it empties back; once a
-# fuller step has begun the night packs on, and one that stops at
-# 40% waits for nobody before it ends. A reading under what packing
-# wants sends the night to the data chunks, after a step as after a
-# wait, so a room no larger than that is said as one that never
-# packs the fuller chunks.
+# fuller step has begun the night is judged no more, and one that
+# stops at 40% waits for nobody before it ends. A reading under what
+# packing wants sends the night to the data chunks, after a step as
+# after a wait, whichever step is next and whether its unit names a
+# room or none, so a room no larger than that is said as one that
+# never packs the fuller chunks.
 disk 950 136 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
@@ -176,9 +177,11 @@ expect_said_once "101 GiB is in no chunk, not under the 100 below which" \
 # this disk, as one after a wait is: a step that left its chunks
 # taking more left less in no chunk, and the night says so, judges
 # nothing by it and goes to the data chunks. So a room just what
-# packing wants is gone under by no reading. A unit that names no
-# room reads nothing after a step, and packs on; and one that names
-# one reads none once a fuller step has begun.
+# packing wants is gone under by no reading. Every night is held so
+# after every step but its last, which nothing follows: one whose
+# unit names no room, and one whose next step is of chunks over 40%
+# full, which a room named no longer judges. The same disk would
+# else end its night three ways by who named what.
 disk 950 51 "m10 -1"
 metadata 48 22
 : >"$work/hands-back"
@@ -207,16 +210,47 @@ disk 950 51 "m10 -1"
 metadata 48 22
 : >"$work/hands-back"
 give
-expect "m10 m25 m40 m55 m70 " 0 "a unit that names no room reads none after a step"
-expect_unsaid "packing gives way" "a unit that names no room has no step send it anywhere"
+expect "m10 0 5 10 20 30 40 50 " 0 \
+  "a unit that names no room is sent to the data chunks by a step as one that names one"
+expect_said_once "49.0 GiB is in no chunk after a step, under the 50.0 packing wants, so packing" \
+  "a unit that names no room says the reading and what packing wants"
+expect_unsaid "below which" "a unit that names no room judges no step by the reading"
+
+disk 950 52 "m10 -1"
+metadata 48 22
+: >"$work/hands-back"
+give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "a step that leaves just what packing wants has a unit that names no room pack on"
+expect_unsaid "packing gives way" "a reading of just what packing wants sends no night anywhere"
 
 disk 950 60 "m40 -6"
 metadata 48 22
 : >"$work/hands-back"
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 0 5 10 20 30 40 50 " 0 \
+  "a step at 40% that leaves under what packing wants sends the night to the data chunks"
+expect_said_once "48.0 GiB is in no chunk after a step, under the 50.0 packing wants, so packing" \
+  "a night the step at 40% sends to the data chunks says the reading"
+expect_unsaid "48 GiB is in no chunk, under the 100" \
+  "a reading before a fuller step is judged by no room named"
+
+disk 950 60 "m55 -6"
+metadata 48 22
+: >"$work/hands-back"
+give
+expect "m10 m25 m40 m55 0 5 10 20 30 40 50 " 0 \
+  "a step at 55% that leaves under what packing wants sends the night to the data chunks"
+expect_said_once "48.0 GiB is in no chunk after a step, under the 50.0 packing wants, so packing" \
+  "a night the step at 55% sends to the data chunks says the reading"
+
+disk 950 60 "m70 -6"
+metadata 48 22
+: >"$work/hands-back"
+give
 expect "m10 m25 m40 m55 m70 " 0 \
-  "a step at 40% that leaves under what packing wants leaves packing to go on to 70%"
-expect_unsaid "packing gives way" "the room isn't read after a step once a fuller step is next"
+  "a last step that leaves under what packing wants ends the night as packing's end does"
+expect_unsaid "packing gives way" "no reading follows a night's last step"
 
 disk 950 136 "m10 1" "m40 comes+1"
 metadata 48 22
