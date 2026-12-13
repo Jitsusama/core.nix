@@ -9373,12 +9373,12 @@ fn run_where_taken(
 /// writing what it writes as it comes, and ends as it ended, or as
 /// [`run_where_taken`] says where a machine turned it away. A worker machine's
 /// session can't open the node's own socket, so a run that is a
-/// session's ([`seats_room`]) asks the worker socket its node told it
+/// session's ([`sessions_room`]) asks the worker socket its node told it
 /// for the realm it is held in, `below` ([`run_below`]); any other
 /// asks the node's own as ever.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
     if let Some(worker) = below
-        && let Some(room) = seats_room(&asked)
+        && let Some(room) = sessions_room(&asked)
     {
         if asked.input {
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
@@ -9715,7 +9715,7 @@ fn entries_answered(
 /// would rather and tolerates nothing, may not wait, says no time it
 /// lasts and names no folder, which is all a node takes of a run on
 /// its worker socket.
-fn seats_room(asked: &Running) -> Option<String> {
+fn sessions_room(asked: &Running) -> Option<String> {
     let work = &asked.work;
     let plain = work.prefers.is_empty()
         && work.tolerates.is_empty()
