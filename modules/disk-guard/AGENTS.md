@@ -1395,7 +1395,8 @@ or launchd, and [`home.nix`][2] the account's.
   since when that guard owes one for a disk short of room
   (`holders_owed_since`, from its memory), or nothing where it owes
   none, or owes one for a clear by hand alone.
-  `--json` answers one function's value (`cli::account_answer`), which
+  `--json` answers one function's value (`cli::account_answer`, and
+  `cli::account_answer_beside` for a reader of several disks), which
   the [disk-account daemon][5] holds ready on a socket for a page that
   watches, so the command and the page never say a disk differently;
   neither guard serves it. The daemon's record tells no path and no

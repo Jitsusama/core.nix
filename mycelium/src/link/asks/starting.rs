@@ -761,7 +761,7 @@ impl<S: Store> End<S> {
                             answer.quest(),
                         );
                     });
-                    Ok(Response::Started(started))
+                    Ok(Response::Started(Box::new(started)))
                 }
             },
         };

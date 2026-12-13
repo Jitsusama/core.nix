@@ -246,7 +246,7 @@ impl<S: Store> Shared<S> {
         let back = Arc::new(self.failed_left(id, &start.command));
         asking.brings_back = Some(back.clone());
         let why = match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => return Ok(started),
+            Answer::Ok(Response::Started(started)) => return Ok(*started),
             Answer::Ok(other) => format!("its start was answered {other:?}"),
             Answer::Err(why) => why,
             Answer::Refused(refused) => refused.why,

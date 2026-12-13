@@ -60,16 +60,22 @@ const KINDS = { 0: "back", 20: "refused", 21: "never" };
 // 2026-12-13). They go once no machine keeps a door from before the
 // harness's 81b3f8f9, the first that ends 20 and 21.
 const OLDER = { 1: "refused", 3: "never" };
-const DOORS = /^pi-here:(\s|$)/;
+const DOORS = /^pi-here:\s/;
 
 // What say-back ends with where it found no door to ask, said with its
-// line as a refusal is. It is say-back's only under its name on the
-// last line stderr bore: the door's every exit passes through say-back
-// as it is, and 69 is any command's for what it needs not answering, so
-// by the number alone a door that ended so would have the row forget a
-// door that stands there (a council, 2026-12-13).
+// line as a refusal is. It is say-back's only where the last line
+// stderr bore that says anything opens as its line of a door that isn't
+// there does (ABSENT; ../say-back.sh writes it, and
+// tests/say-back-marks-first.sh holds it whole): the door's every exit
+// passes through say-back as it is, and 69 is any command's for what it
+// needs not answering, so by the number alone a door that ended so
+// would have the row forget a door that stands there (a council,
+// 2026-12-13). By say-back's name alone it did too: say-back writes
+// under that name that it couldn't mark someone at the keys, before it
+// runs the door, and a door that then ended 69 in silence left that
+// line the last (a later council, that day).
 const NO_DOOR = 69;
-const SAYS_BACK = /^say-back:(\s|$)/;
+const ABSENT = /^say-back:\s+this machine's pi has no door\b/;
 
 // The word the row's note says for what a press became: a press that
 // took nothing off says so whatever stopped it, and the drawer says why.
@@ -203,15 +209,24 @@ function plain(text) {
     return said.trim();
 }
 
+// Whether a press found no door to ask, by its exit (`code`) and the
+// last line stderr bore that says anything (`last`). It is asked here
+// alone, for the kind and for what the row forgets: read from the exit
+// again where the row is told, the two agreed only while no table gave
+// 69 a kind (a council, 2026-12-13).
+function doorless(code, last) {
+    return code === NO_DOOR && ABSENT.test(last);
+}
+
 // The kind of what a press became, by its exit (`code`) and the last
-// line stderr bore (`last`). An exit that names a member every object
+// line stderr bore that says anything (`last`). An exit that names a member every object
 // has, as "constructor" does, is a fault like any other unknown.
 function kindOf(code, last) {
     const named = KINDS[String(code)];
     if (typeof named === "string") {
         return named;
     }
-    if (code === NO_DOOR && SAYS_BACK.test(last)) {
+    if (doorless(code, last)) {
         return "refused";
     }
     const older = DOORS.test(last) ? OLDER[String(code)] : undefined;
@@ -326,15 +341,16 @@ function pressed(code, out, err, signalled) {
     const said = lines(out);
     const failed = lines(err);
     const ended = signalled === true;
-    const last = lastSaid(failed);
-    const kind = ended ? "fault" : kindOf(code, last < 0 ? "" : failed[last]);
+    const at = lastSaid(failed);
+    const last = at < 0 ? "" : failed[at];
+    const kind = ended ? "fault" : kindOf(code, last);
     if (kind === "fault") {
         return { kind, line: faulted(failed, said, ended) };
     }
     const its = kind === "back" ? closing(said) || closing(failed)
         : closing(failed) || closing(said);
     const became = { kind, line: its };
-    if (code === NO_DOOR) {
+    if (doorless(code, last)) {
         became.doorless = true;
     }
     if (its === "" && said.length + failed.length > 0) {

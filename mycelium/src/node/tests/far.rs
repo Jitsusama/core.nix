@@ -46,7 +46,7 @@ pub(super) async fn skiff_asking_tern(
     skiff.declared = dir.join("declared.json");
     fs::write(&skiff.declared, serde_json::to_vec(&here).expect("JSON")).expect("declared");
     let tern = tern_fencing_agents();
-    let began = |held: &&str| Ok(Response::Started(began_on_tern(dir, held)));
+    let began = |held: &&str| Ok(Response::Started(Box::new(began_on_tern(dir, held))));
     let answers = holds.iter().map(began).collect();
     linked_to_one_answering((&skiff, store), dir, tern, answers).await;
     skiff.lock().state.set_sessions(vec![asker()]);
@@ -77,7 +77,7 @@ async fn started_on_tern(skiff: &Shared<Memory>, command: &[&str], person: bool)
     let Ok(Response::Started(started)) = started else {
         panic!("tern's node answers {command:?} as started: {started:?}");
     };
-    started
+    *started
 }
 
 /// What `skiff`'s node answers a start of `command` pinned to tern,
@@ -123,7 +123,7 @@ pub(super) fn tern_keeping_what_it_is_asked(dir: &Path) -> Arc<Mutex<Vec<Value>>
                     let mut kept = keeps.lock().expect("no test panicked holding it");
                     kept.push(said["Relayed"]["start"].clone());
                     let held = format!("5e55aa{:02x}", kept.len());
-                    Ok(Response::Started(began_on_tern(&folder, &held)))
+                    Ok(Response::Started(Box::new(began_on_tern(&folder, &held))))
                 }
                 _ => Err("the stand-in node answers nothing else".to_owned()),
             };

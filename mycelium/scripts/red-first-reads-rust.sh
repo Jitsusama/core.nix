@@ -59,6 +59,18 @@
 # left as its quotes alone, is left in `lean`: a bracket counted there
 # is one Rust reads as a bracket, on whichever line its string began.
 # `spans` says how many more of them a line opens than it shuts.
+# `misleads` says of a line's `lean`, in words that end a refusal, what
+# it holds that Rust reads and no rule of red-first's would, and nothing
+# where it holds none. One is a line that opens with one of Rust's five
+# blanks outside ASCII: each rule reads a line from its margin past
+# ASCII's blanks, so such a line's attribute is none to it, and a line
+# of that blank alone is a line of code. The other is an attribute whose
+# hash, bracket and first word stand apart, a blank of Rust's, a comment
+# or a line's end between them, wherever on the line: a rule reads no
+# attribute there. Either hides an `#[ignore]` or a test, and rustfmt
+# leaves some of each where they stand. A blank outside ASCII further
+# along a line parts tokens as Rust parts them and is left to the reader
+# of a test's words.
 wide=$'\303\251'
 wide_spaces=$'\302\205|\342\200\216|\342\200\217|\342\200\250|\342\200\251'
 order_mark=$'\357\273\277'
@@ -67,6 +79,19 @@ rust_reader() {
   function spans(line,  opened) {
     opened = gsub(/\[/, "", line)
     return opened - gsub(/\]/, "", line)
+  }
+  function misleads(lean,    wide) {
+    wide = "'"${wide_spaces}"'"
+    if (lean ~ "^[\t\v\f\r ]*(" wide ")")
+      return "holds a line that opens, outside any comment or string, with one of the five" \
+        " blanks outside ASCII that Rust reads as a blank and this reads as none: lay a" \
+        " plain space there."
+    gsub(wide, " ", lean)
+    if (lean ~ /#!?([[:space:]]+\[|\[[[:space:]]|\[?[[:space:]]*$)/)
+      return "holds an attribute whose hash, bracket and first word stand apart, a blank," \
+        " a comment or a line\047s end between them, where this would read no attribute:" \
+        " lay the three together on one line, and any comment above it."
+    return ""
   }
   function byted(    k) {
     if (length("'"${wide}"'") < 2) return 0

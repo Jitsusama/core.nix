@@ -9599,7 +9599,7 @@ fn held_by_an_id(
         return Err("it answered with no session".to_owned());
     };
     if hold::is_an_id(&started.held) || run == Some(started.held.as_str()) {
-        return Ok(started);
+        return Ok(*started);
     }
     let room = &started.machine;
     // Who asked is this node's own reading, held to an address's shape.
@@ -20895,7 +20895,7 @@ impl<S: Store> Shared<S> {
             )
             .await;
         let started = match started {
-            Ok(Response::Started(started)) => Ok(started),
+            Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
         };
@@ -21045,7 +21045,7 @@ impl<S: Store> Shared<S> {
         match present {
             Ok(address) => {
                 started.address = self.its_own(&started, address);
-                Ok(Response::Started(started))
+                Ok(Response::Started(Box::new(started)))
             }
             Err(ended_first) => Err(self.never_present(&started, patience, ended_first).await),
         }
@@ -21432,11 +21432,11 @@ impl<S: Store> Shared<S> {
                     started.machine,
                     started.held
                 );
-                ControlFlow::Break(Ok(Response::Started(started)))
+                ControlFlow::Break(Ok(Response::Started(Box::new(started))))
             }
             once::Joined::Landing(joining) => {
                 self.starts.joined(by, started_by, said);
-                ControlFlow::Break(joining.outcome().await.map(Response::Started))
+                ControlFlow::Break(joining.outcome().await.map(Box::new).map(Response::Started))
             }
             once::Joined::Leads(lead) => {
                 if let Some((machine, held)) = self.starts.landed(by, started_by, said, at) {
@@ -21914,7 +21914,7 @@ impl<S: Store> Shared<S> {
             self.rejudge.notify_one();
             self.looks_for_it_elsewhere(started, sought);
         }
-        started.map(Response::Started)
+        started.map(Box::new).map(Response::Started)
     }
 
     /// The hold here whose session sprouted the start this node asks
@@ -23756,9 +23756,9 @@ impl<S: Store> Shared<S> {
             let name = once::Name::of(by, None, said)?;
             let now = jiff::Timestamp::now().as_millisecond();
             match self.onces.joins(&name, now) {
-                Some(once::Joined::Landed(started)) => return Ok(Response::Started(started)),
+                Some(once::Joined::Landed(began)) => return Ok(Response::Started(Box::new(began))),
                 Some(once::Joined::Landing(joining)) => {
-                    return joining.outcome().await.map(Response::Started);
+                    return joining.outcome().await.map(Box::new).map(Response::Started);
                 }
                 Some(once::Joined::Leads(_) | once::Joined::Resends { .. }) | None => {}
             }
@@ -24340,9 +24340,9 @@ impl<S: Store> Shared<S> {
                 .onces
                 .join(once::Name::of(by, None, said)?, &self.machine, now)
             {
-                once::Joined::Landed(started) => return Ok(Response::Started(started)),
+                once::Joined::Landed(started) => return Ok(Response::Started(Box::new(started))),
                 once::Joined::Landing(joining) => {
-                    return joining.outcome().await.map(Response::Started);
+                    return joining.outcome().await.map(Box::new).map(Response::Started);
                 }
                 once::Joined::Leads(lead) | once::Joined::Resends { lead, .. } => Some(lead),
             },
@@ -24377,7 +24377,7 @@ impl<S: Store> Shared<S> {
             })
         });
         let started = match self.here(asked, fence, false, Some(relay)).await {
-            Ok(Response::Started(started)) => Ok(started),
+            Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
         };
@@ -24408,7 +24408,7 @@ impl<S: Store> Shared<S> {
         if let Some(lead) = lead {
             lead.ends(jiff::Timestamp::now().as_millisecond(), &started);
         }
-        let started = started.map(Response::Started);
+        let started = started.map(Box::new).map(Response::Started);
         // Noted only once it started, so a carry refused here leaves no
         // note for a later start of the session to be read by. Cells are
         // read each minute, so one that registered first is read at the
@@ -37844,7 +37844,7 @@ esac
             folder: dir.to_owned(),
             ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         };
-        let answers = vec![Ok(Response::Started(began))];
+        let answers = vec![Ok(Response::Started(Box::new(began)))];
         let carries = |one: &facts::Machine| {
             let said = one.declared.as_ref();
             said.map(|said| (said.takes_carries, said.starts_carried.is_none()))
@@ -66030,7 +66030,7 @@ exec sleep 30 >/dev/null 2>&1
         let tern = reaching_basin("tern", false, true);
         let heron = reaching_basin("heron", false, true);
         linked_to_one_answering((&skiff, &store), folder, tern, vec![Err(lacks)]).await;
-        let answers = vec![Ok(Response::Started(began.clone()))];
+        let answers = vec![Ok(Response::Started(Box::new(began.clone())))];
         linked_to_one_answering((&skiff, &store), folder, heron, answers).await;
         let weighed = jiff::Timestamp::now();
         skiff.lock().starts.placed("tern", weighed);
@@ -66055,7 +66055,7 @@ exec sleep 30 >/dev/null 2>&1
             .await;
         assert_eq!(
             started,
-            Ok(Response::Started(began)),
+            Ok(Response::Started(Box::new(began))),
             "it begins on the next machine that placement chooses"
         );
         assert_eq!(
@@ -66565,7 +66565,7 @@ exec sleep 30 >/dev/null 2>&1
             .await
             .expect("the resend is answered the start that landed");
         assert!(
-            matches!(&answered, Response::Started(started) if *started == landed),
+            matches!(&answered, Response::Started(started) if **started == landed),
             "answered the first start, not another: {answered:?}"
         );
         assert!(
@@ -70981,10 +70981,10 @@ esac
             PassOver::Ended,
             "slower than what was left"
         );
-        let started = Ok(Ok(Response::Started(Started {
+        let started = Ok(Ok(Response::Started(Box::new(Started {
             folder: "/home/kestrel".into(),
             ..Started::held_on("wren".to_owned(), "388f9b98".to_owned(), Vec::new())
-        })));
+        }))));
         assert_eq!(
             passed_over_for(&started, fair, ("wren", &[])),
             PassOver::Ended,
@@ -71147,10 +71147,10 @@ esac
             "a wrapped one is tern's too"
         );
 
-        let started = Ok(Response::Started(Started {
+        let started = Ok(Response::Started(Box::new(Started {
             folder: folder.to_owned(),
             ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
-        }));
+        })));
         let silent = Err("tern didn't answer within 90s".to_owned());
         let saturated = Err("tern doesn't take it now: it's saturated".to_owned());
         for (reply, why) in [

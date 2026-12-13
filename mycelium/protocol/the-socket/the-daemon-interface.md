@@ -764,7 +764,13 @@ was kept, and of a mark's machine only a machine's name is kept. Where
 the seats can't be written the log says so once, and a seat that left
 may then be noted ended once what said so is cleared away. The seats
 are kept beside the ends (`seats-<realm>.jsonl`), each for thirty days
-past its hold. One that stands here again, running, parked to be woken
+past its hold. That file is to be `hold-sessions-<realm>.jsonl`, and
+the name moves readers first: a node reads the file by both names
+wherever both stand, taking a mark in either and a session both keep
+as where it was taken later, and writes the first until no build runs
+that reads it alone. Either unreadable is as the seats unread, above;
+a node never writes the one of the two it doesn't keep, nor takes it
+away. One that stands here again, running, parked to be woken
 or waiting its turn, is forgotten, and ends afresh should it end
 again. A park the node marked beside its hold stands whatever reads of
 the hold. One that left for another machine is never one: a carry kept

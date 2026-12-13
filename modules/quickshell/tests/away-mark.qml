@@ -125,6 +125,10 @@ QtObject {
             const one = AwayMark.pressed(code, out, err, signalled);
             return `${one.kind} | ${one.line}`;
         };
+        // How say-back's line of a door that isn't there opens, which is
+        // what its 69 is known by (tests/say-back-marks-first.sh holds the
+        // line whole).
+        const absent = "say-back: this machine's pi has no door";
         // The last two are what stays wrong, held so a mend meets them
         // knowingly: a door that ended 0 or 20 and said nothing is
         // believed by its exit alone (a council, 2026-12-13).
@@ -134,12 +138,13 @@ QtObject {
                 pressed(20, "out", "say-back: couldn't mark\npi-here: nothing was marked\n\n"),
                 pressed(21, "", "pi-here: this is a cloud machine"),
                 pressed(20, "say-back: only here", ""), pressed(0, "", "pi-here: marked"),
-                pressed(20, "", "pi-here: a\tb\u0007c"), pressed(69, "", "say-back: no door"),
+                pressed(20, "", "pi-here: a\tb\u0007c"), pressed(69, "", absent),
                 pressed(20, "", `pi-here: ${"x".repeat(600)}`).length,
                 pressed(20, "", ""), pressed(0, undefined, undefined)], [
                 "back | marked here at 2026", "refused | nothing was marked",
                 "never | this is a cloud machine", "refused | only here", "back | marked",
-                "refused | a b c", "refused | no door", 490, "refused | ", "back | "]);
+                "refused | a b c", "refused | this machine's pi has no door", 490, "refused | ",
+                "back | "]);
         // The row's own filter let through what a terminal or a line of
         // text takes as more than a character: the second set of
         // controls, the separators that break a line, the marks that
@@ -225,12 +230,13 @@ QtObject {
             + "nothing and what no line says after the door's own line is passed by",
             [kinded(1, "TypeError: boom\n    at file:///x.ts:3\npi-here: \u200b"),
                 kinded(1, "pi-here: an older door refused\n\u0007"),
-                kinded(69, "say-back: no door here\n\u0007"),
+                kinded(69, `${absent} here\n\u0007`),
                 kinded(20, "pi-here: real\npi-here: "), kinded(20, "pi-here: real\npi-here:\u00a0"),
                 kinded(20, "pi-here: "), kinded(1, "pi-here:"),
                 kinded(1, "pi-here: older\npi-here:")],
             ["fault | TypeError: boom | at file:///x.ts:3 | pi-here: | false",
-                "refused | an older door refused | false", "refused | no door here | true",
+                "refused | an older door refused | false",
+                "refused | this machine's pi has no door here | true",
                 "refused | real | false", "refused | real | false", "refused |  | false",
                 "fault | pi-here: | false", "refused | older | false"]);
         // A door that ended 0 or 20 after lines without end that say
@@ -253,6 +259,7 @@ QtObject {
                 pressed(1, "pi-here: on stdout", "SyntaxError: stood\tin\n\nNode.js v22\n"),
                 pressed(1, "", "pi-here: first\nsay-back: last"),
                 pressed(1, "", "Error: pi-here: threw"),
+                pressed(1, "", "pi-here:\tan older door's tab"),
                 pressed(2, "out", "pi-here: back takes nothing"),
                 pressed(64, "", "say-back needs the door's path\n  try  say-back --help"),
                 pressed(127, "only stdout\nsaid this", ""), pressed("constructor", "", "x"),
@@ -261,6 +268,7 @@ QtObject {
                 "refused | an older door refused", "never | an older door's cloud",
                 "fault | SyntaxError: stood in | Node.js v22",
                 "fault | pi-here: first | say-back: last", "fault | Error: pi-here: threw",
+                "refused | an older door's tab",
                 "fault | pi-here: back takes nothing",
                 "fault | say-back needs the door's path | try  say-back --help",
                 "fault | only stdout | said this", "fault | x", "fault | pi-here: x",
@@ -353,17 +361,27 @@ QtObject {
             const one = AwayMark.pressed(code, "", err, signalled);
             return `${one.kind} | ${one.doorless === true}`;
         };
-        Expect.same("a press found no door to ask only where it ended 69 under say-back's "
-            + "name on stderr's last line: the same exit under the door's name, under none, "
-            + "with say-back's line not the last or its name not first, or by a signal, is a "
-            + "fault, and no other exit under say-back's name says so",
-            [doorless(69, "say-back: no door here"), doorless(69, "pi-here: no node"),
-                doorless(69, ""), doorless(69, "say-back: no door here\nNode.js v22"),
-                doorless(69, "say-back: no door here", true),
-                doorless(20, "say-back: no door here"), doorless("69", "say-back: no door"),
-                doorless(69, "pi-here: it said say-back: no door")],
+        // say-back writes a second line under its name, before it runs the
+        // door: that it couldn't mark someone at the keys. A door that
+        // then ended 69 in silence left that line the last, and the row
+        // forgot a door that stood there (a later council, that day).
+        const unmarked = "say-back: couldn't mark someone at the keys (/run/user/1000/someone-at-"
+            + "the-machine), so the door may say nobody is there";
+        Expect.same("a press found no door to ask only where it ended 69 and the last line "
+            + "stderr bore opens as say-back's line of a door that isn't there does, a tab "
+            + "after its name or a space: the same exit under the door's name, under none, "
+            + "under say-back's other line, with say-back's line not the last or its name "
+            + "not first, or by a signal, is a fault, and no other exit under that line "
+            + "says so",
+            [doorless(69, `${absent} for a press yet`), doorless(69, "pi-here: no node"),
+                doorless(69, ""), doorless(69, `${absent}\nNode.js v22`),
+                doorless(69, absent, true), doorless(20, absent), doorless("69", absent),
+                doorless(69, `pi-here: it said ${absent}`), doorless(69, unmarked),
+                doorless(69, "say-back: no door here"),
+                doorless(69, "say-back:\tthis machine's pi has no door")],
             ["refused | true", "fault | false", "fault | false", "fault | false",
-                "fault | false", "refused | false", "fault | false", "fault | false"]);
+                "fault | false", "refused | false", "fault | false", "fault | false",
+                "fault | false", "fault | false", "refused | true"]);
         const words = {
             holds: "holds", soundless: "soundless", asking: "asking", told: "told",
             refused: "refused"
