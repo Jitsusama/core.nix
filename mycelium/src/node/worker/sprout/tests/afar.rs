@@ -211,3 +211,29 @@ async fn a_far_view_from_what_is_shaped_as_no_machine_is_refused() {
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
+
+// A view from another machine that its key's words said is the
+// person's is somebody at the conversation, as a join on this
+// machine is: it is counted while it stands.
+#[tokio::test]
+async fn a_far_view_said_the_persons_is_counted_while_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = keeping(dir.path(), &socket, &store, None).await;
+    hosted_here(dir.path(), &socket, &store).await;
+
+    let (viewing, answer) = asks_from_afar(dir.path(), &socket, &persons_from("kestrel")).await;
+
+    assert_eq!(answer, JOINED, "the view is kept");
+    asks_as_its_hosts(dir.path());
+    let change = sprout_here(dir.path(), "harbour#900", &said_typed());
+    let line = kept_of(&socket, change).await;
+    assert_eq!(
+        line["asked"]["joined"], 1,
+        "the person's view from another machine is somebody there: {line}"
+    );
+    drop(viewing);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}

@@ -333,6 +333,31 @@ mod tests {
         }
     }
 
+    // Whose a view is said to be is one of two words, said once and
+    // last. Anything else there is refused as any words a key may
+    // not ask are, so no word is read as another's.
+    #[test]
+    fn a_hosted_attach_says_whose_view_it_is_in_those_words_alone() {
+        for more in [
+            "--by",
+            "--by nobody",
+            "--by=person",
+            "--by person --by agent",
+            "--by agent 0193-ab",
+        ] {
+            let original = format!(
+                "mycelium --realm work attach --host work-attended --session 0193-ab {more}"
+            );
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Err(format!(
+                    "{original:?} isn't a link or an attach, all a link key may ask"
+                )),
+                "{more} says whose view it is in no words a key may"
+            );
+        }
+    }
+
     #[test]
     fn the_acts_a_pinned_key_reaches_are_these_alone() {
         // Pins what a linked machine's key reaches here, so an act added
