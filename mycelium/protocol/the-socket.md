@@ -5048,7 +5048,7 @@ or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
 address, and one start saying both, and `--made-by person` names a cell
 of that name. `mycelium fork` gives a start none yet, and `mycelium
 sprout` none but where a worker's session sprouts onto a sibling machine
-(`--on MACHINE --in ZONE`): the node gives it the asking session's
+(`--on MACHINE --in ZONE`): the node gives that start its asker's
 address itself, as it found it. A line does not say which of the two
 gave its `made_by`, so a reader trusts neither further than a word. A
 start joined to an earlier one of its name, as `--once` joins it, keeps
