@@ -149,6 +149,12 @@ export interface WaitingItem {
 	 */
 	readonly checkedAt?: string;
 	/**
+	 * How often its session has said it anew, which an answer to it
+	 * names, so one about an earlier saying is passed over. Left out
+	 * by sessions from before sayings were counted.
+	 */
+	readonly said?: number;
+	/**
 	 * Set while an item only the person settles was ready but no session
 	 * runs on its quest, so it waits later rather than now (see
 	 * {@link sweptItems}); a session that takes the quest up makes it

@@ -396,6 +396,30 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		).toEqual(["look-own"]);
 	});
 
+	it("says no to-do raised for the quest, and says one raised for another", () => {
+		loaded("documents: home\n");
+		const at = around();
+		const peer = localPeer(at);
+		const raised = {
+			title: "Sign Robin's form",
+			why: "Only he may sign it",
+			minutes: 2,
+			window: null,
+			ready: true,
+			doneWhen: { by: "person" as const },
+		};
+
+		peer.setToDos([
+			{ ...raised, id: "errand-form", quest: HOME },
+			{ ...raised, id: "own-form", quest: "QEST-20261203-0WN0WN" },
+		]);
+
+		expect(
+			at.presences.of(session)?.toDos?.map((one) => one.id),
+			"the one of a quest not kept home is said",
+		).toEqual(["own-form"]);
+	});
+
 	it("says no word of the step it was on when the quest is put down mid-run", () => {
 		loaded("documents: home\n");
 		const at = around();

@@ -98,6 +98,7 @@ import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
 import { ownedPrefixes, subjectsOf } from "./subjects.ts";
 import { carriedUsage, type SessionUsage } from "./usage.ts";
+import type { WaitingItem } from "./waiting.ts";
 import {
 	shownFirst,
 	type Want,
@@ -331,6 +332,11 @@ export interface Peer {
 	 * has none (see Presence's `looks`).
 	 */
 	setLooks(looks: readonly Look[]): void;
+	/**
+	 * Say what it has waiting on the person, as its quest's file
+	 * keeps them, at once (see Presence's `toDos`).
+	 */
+	setToDos(items: readonly WaitingItem[]): void;
 	/**
 	 * Say what code it runs and whether it follows its install, at once,
 	 * in place of what it said before (see Presence's `code`).
@@ -1277,6 +1283,9 @@ export function localPeer(at: Surroundings): Peer {
 			);
 			looks = looksToSay(said);
 			publish();
+		},
+		setToDos() {
+			// Said by the commit after this one.
 		},
 		setCode(next) {
 			code = codeToSay(next);

@@ -102,6 +102,7 @@ import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import type { SaidToDo } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
@@ -360,6 +361,13 @@ export interface Presence extends Roles {
 	 * none runs, never empty.
 	 */
 	readonly waits?: readonly JobWait[];
+	/**
+	 * What it has waiting on the person for its quest, as it raised
+	 * each, so a launcher on another machine lists them
+	 * (presence-to-dos.ts). Said by a session that ended too, until
+	 * one carries its quest on. Missing while none waits.
+	 */
+	readonly toDos?: readonly SaidToDo[];
 	/**
 	 * Its strip: what last landed, what it does now and what it waits
 	 * on, as it says them above its input, each with when it was said, so

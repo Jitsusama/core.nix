@@ -1,0 +1,117 @@
+/**
+ * What a session has waiting on its person, said in its presence: as
+ * it raises, says again and settles an item, as it starts on what it
+ * raised before, and at each tick of its looks' clock.
+ */
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import {
+	addWaiting,
+	waitingFile,
+	waitingOf,
+} from "../../../lib/mesh/waiting.ts";
+import { useStandInNode } from "../../support/worker-node.ts";
+import {
+	QUEST,
+	TO_DO,
+	telling,
+	useAsksClock,
+	waiting,
+} from "./support/asks.ts";
+import { onQuest, ownPresence, session } from "./support/mesh.ts";
+
+useStandInNode();
+useAsksClock();
+
+/** The item the fixture's to-do makes, as another writer would keep it. */
+const kept = (id: string, owner = session) => ({
+	...TO_DO,
+	id,
+	doneWhen: { by: "person" } as const,
+	window: null,
+	quest: QUEST,
+	ready: true,
+	owner: { session: owner, address: "7M6JKG" },
+});
+
+/** The ids its presence says, with how often each was said. */
+const said = () => ownPresence()?.toDos?.map((one) => [one.id, one.said]);
+
+describe("what a session has waiting on its person, in its presence", () => {
+	it("is said as it is raised, counted as it is said again, and gone as it settles", async () => {
+		onQuest();
+		const { raise } = await telling();
+		expect(ownPresence()).not.toHaveProperty("toDos");
+
+		await raise(TO_DO);
+		const first = ownPresence()?.toDos;
+		await raise({ ...TO_DO, title: "Log in to eero again" });
+		const again = ownPresence()?.toDos;
+		await raise({ id: TO_DO.id, done: true });
+
+		expect(first).toMatchObject([
+			{
+				quest: QUEST,
+				id: TO_DO.id,
+				title: TO_DO.title,
+				why: TO_DO.why,
+				minutes: 2,
+				ready: true,
+				steps: TO_DO.steps,
+				said: 1,
+				done: "person",
+			},
+		]);
+		expect(again).toMatchObject([{ title: "Log in to eero again", said: 2 }]);
+		expect(ownPresence()).not.toHaveProperty("toDos");
+	});
+
+	it("keeps the count in the quest's file, where a far answer's is held against it", async () => {
+		onQuest();
+		const { raise } = await telling();
+
+		await raise(TO_DO);
+		await raise(TO_DO);
+		await raise(TO_DO);
+
+		expect(waitingOf(waiting(), QUEST).map((one) => one.said)).toEqual([3]);
+	});
+
+	it("is said as a session starts on what it raised before, and none another session holds", async () => {
+		onQuest();
+		addWaiting(waiting(), { ...kept("its-own"), said: 4 });
+		addWaiting(waiting(), kept("another's", "session-elsewhere"));
+		// A file is whatever was written to it: an item in this quest's
+		// that names another quest is said under neither.
+		const file = waitingFile(waiting(), QUEST);
+		const held = JSON.parse(readFileSync(file, "utf8"));
+		held.items.push({ ...kept("misfiled"), quest: "QEST-20261021-5GV2AH" });
+		writeFileSync(file, JSON.stringify(held));
+
+		await telling();
+
+		expect(said()).toEqual([["its-own", 4]]);
+	});
+
+	it("follows the file at each tick of the clock: what settled goes, what it took up comes", async () => {
+		onQuest();
+		const { raise } = await telling();
+		await raise(TO_DO);
+		addWaiting(waiting(), kept("laid-since"));
+		expect(said(), "nothing told it of the file yet").toEqual([[TO_DO.id, 1]]);
+
+		await vi.advanceTimersByTimeAsync(60_000);
+		const taken = said();
+		addWaiting(waiting(), kept(TO_DO.id, "session-elsewhere"));
+		await vi.advanceTimersByTimeAsync(60_000);
+
+		expect(taken).toEqual([
+			[TO_DO.id, 1],
+			["laid-since", 0],
+		]);
+		expect(said(), "one another session now holds is that one's").toEqual([
+			["laid-since", 0],
+		]);
+	});
+});
