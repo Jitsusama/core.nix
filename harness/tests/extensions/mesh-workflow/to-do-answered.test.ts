@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
+import { TO_DO_GONE } from "../../../extensions/mesh-workflow/wait.ts";
 import type { GivenAnswer } from "../../../lib/internal/session/wants.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
 import {
@@ -58,6 +59,7 @@ function sessionHolding(held: readonly WaitingItem[], quest = QUEST) {
 	const waiting = folder();
 	for (const one of held) addWaiting(waiting, one);
 	const said: string[][] = [];
+	const told: string[] = [];
 	const state = {
 		peer: {
 			addresses: [ADDRESS],
@@ -75,7 +77,8 @@ function sessionHolding(held: readonly WaitingItem[], quest = QUEST) {
 		},
 		ctx: {
 			isIdle: () => true,
-			hasUI: false,
+			hasUI: true,
+			ui: { notify: (text: string) => told.push(text) },
 			sessionManager: { getSessionId: () => SESSION },
 		},
 		pi: {
@@ -86,7 +89,7 @@ function sessionHolding(held: readonly WaitingItem[], quest = QUEST) {
 	// The steerer is wired against the whole peer state; these are the
 	// parts an answer to a to-do reaches.
 	const m = state as unknown as MeshState;
-	return { m, said, kept: () => waitingOf(waiting, QUEST) };
+	return { m, said, told, kept: () => waitingOf(waiting, QUEST) };
 }
 
 /** Hand the session an answer to a to-do from away, as its inbox does. */
@@ -119,6 +122,7 @@ describe("an answer from away that names a to-do", () => {
 
 		expect(one.kept().map((held) => held.id)).toEqual(["beside"]);
 		expect(one.said).toEqual([["beside: true"]]);
+		expect(one.told, "nothing is said in its window").toEqual([]);
 	});
 
 	it("marks ready what the machine found ready, and says it so", () => {
@@ -154,6 +158,7 @@ describe("an answer from away that names a to-do", () => {
 
 		expect(one.kept().map((held) => held.id)).toEqual(["eero-login"]);
 		expect(one.said, "nothing new to say").toEqual([]);
+		expect(one.told, "and its window says why").toEqual([TO_DO_GONE]);
 	});
 
 	it("takes neither words nor a value that is no state", () => {
