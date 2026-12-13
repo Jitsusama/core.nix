@@ -39,6 +39,7 @@ pub(in crate::node) fn runs_of(socket: &Path) -> run::Given {
             root: socket.with_file_name("trees"),
             records: socket.with_file_name("cut"),
             sessions: socket.with_file_name("sessions"),
+            told: None,
         },
     }
 }

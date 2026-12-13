@@ -13,17 +13,13 @@ use super::*;
 /// Where skiff's node, told that its sessions' harness keeps its
 /// state in `harness`, finds the work trees.
 fn found(harness: &Path) -> Trees {
-    // The node is told nothing yet: whatever this is, it finds them
-    // under the state home it runs with.
-    let _ = harness;
-    crate::place::trees()
+    crate::place::harness::trees_as(Some(harness), Path::new("/node/state"), "skiff")
 }
 
 /// The quest a run that s-apart is proved to ask at skiff's own
 /// socket runs for, the trees found as `trees` says.
 fn quest_here(trees: &Trees) -> Result<String, String> {
-    // As the node asks it yet: of pi's record, wherever it lies.
-    quest_of("s-apart", &trees.sessions).ok_or_else(|| "pi keeps no quest for it".to_owned())
+    quest_asked_here("s-apart", trees, "skiff")
 }
 
 /// What judges a run tern asks in the `src` of `tree`, the trees found
@@ -324,23 +320,14 @@ fn a_run_asked_at_the_nodes_own_socket_is_named_no_quest_by_a_record_under_a_fol
 /// Where skiff's node, told `told` and with `own` as its own state
 /// home, finds the work trees.
 fn found_own(told: Option<&Path>, own: &Path) -> Trees {
-    // The node is told nothing yet: whatever it would be told, it
-    // finds them under its own state home, laid as the harness does.
-    let _ = told;
-    let harness = own.join("pi").join("agentic-harness.pi");
-    Trees {
-        root: harness.join("work").join("trees"),
-        records: harness.join("work").join("cut"),
-        sessions: harness.join("quest-workflow").join("sessions"),
-    }
+    crate::place::harness::trees_as(told, own, "skiff")
 }
 
 /// Where skiff's node finds the work trees laid under `harness` as
 /// the harness lays them, told `told` as the folder they are under.
 fn found_at(told: &Path, harness: &Path) -> Trees {
-    // The node is told nothing yet, and finds them as its own.
-    let _ = told;
     Trees {
+        told: Some(told.to_owned()),
         root: harness.join("work").join("trees"),
         records: harness.join("work").join("cut"),
         sessions: harness.join("quest-workflow").join("sessions"),

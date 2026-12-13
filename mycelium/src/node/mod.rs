@@ -18330,8 +18330,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// The quest `asked` runs for, kept in its record `started`: that of
-    /// the `session` proved to ask it here, as pi's record of it says, or
-    /// the one its node said where it was asked from another machine.
+    /// the `session` proved to ask it here ([`spares::quest_asked_here`]),
+    /// or the one its node said where it was asked from another machine.
     async fn quest(
         &self,
         asked: &mut Run,
@@ -18341,11 +18341,9 @@ impl<S: Store> Shared<S> {
         if asked.from.is_none() {
             let proved = match session {
                 Some(id) => {
-                    let sessions = self.runs.trees.sessions.clone();
+                    let (trees, machine) = (self.runs.trees.clone(), self.machine.clone());
                     tokio::task::spawn_blocking(move || {
-                        spares::quest_of(&id, &sessions)
-                            .map(Some)
-                            .ok_or_else(|| format!("pi keeps no quest for {id:?}"))
+                        spares::quest_asked_here(&id, &trees, &machine).map(Some)
                     })
                     .await
                     .unwrap_or_else(|error| Err(format!("its quest couldn't be read: {error}")))

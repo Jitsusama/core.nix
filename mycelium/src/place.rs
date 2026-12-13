@@ -10,10 +10,10 @@ use std::sync::OnceLock;
 
 use crate::share::exchange::Places;
 
-mod harness;
+pub(crate) mod harness;
 mod records;
 
-pub use harness::{hosts, mesh, parked, steer, trees};
+pub use harness::{HARNESS_STATE, hosts, mesh, parked, steer, trees};
 pub use records::{
     joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
     settle_realm,

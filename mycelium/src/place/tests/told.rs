@@ -15,10 +15,9 @@ const MACHINE: &str = "skiff";
 /// Where skiff's node finds the work trees, told `told` and its own
 /// state home being `own`, and what it said in its log as it did.
 fn found(told: Option<&Path>, own: &Path) -> (Trees, Vec<String>) {
-    // The node is told nothing yet: it finds them under the state
-    // home it runs with, whatever these are, and says nothing.
-    let _ = (told, own, MACHINE);
-    (trees(), Vec::new())
+    let before = crate::lines::said().len();
+    let trees = harness::trees_as(told, own, MACHINE);
+    (trees, crate::lines::said().split_off(before))
 }
 
 /// The trees' three folders as `trees` names them: where they are

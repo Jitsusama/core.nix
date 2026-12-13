@@ -4,6 +4,8 @@
 use std::io;
 use std::path::Path;
 
+use mycelium::place::HARNESS_STATE;
+
 use super::Node;
 
 /// The variable a node's unit names the queue's record another account
@@ -45,12 +47,15 @@ const BOOT_BEGINS_NONE_SAID: &str = "MYCELIUM_BOOT_BEGINS_NONE";
 /// and the folder of its holds' lines ([`HOLDS_KEPT_SAID`]), which
 /// said as nothing is none and is otherwise passed on as it is said,
 /// and that it begins no session again after a boot
-/// ([`BOOT_BEGINS_NONE_SAID`]), which said as nothing is unsaid.
+/// ([`BOOT_BEGINS_NONE_SAID`]), which said as nothing is unsaid,
+/// and where its sessions' harness keeps its state
+/// ([`HARNESS_STATE`]), passed on as the folder of its holds' lines is.
 /// Whatever the node starts inherits its environment, and a node a
 /// session started with these there would take builds by the key,
 /// count no start of its own, let its link go for a build its own unit
-/// never said, and take what another machine's queue would. It returns
-/// only where the unit said nothing there.
+/// never said, take what another machine's queue would, and judge a
+/// run by the work trees of a harness that isn't its sessions'. It
+/// returns only where the unit said nothing there.
 ///
 /// # Errors
 ///
@@ -68,8 +73,9 @@ pub(super) fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     let stops = std::env::var_os(STOPS_SAID);
     let holds = std::env::var_os(HOLDS_KEPT_SAID);
     let begins = std::env::var_os(BOOT_BEGINS_NONE_SAID);
+    let harness = std::env::var_os(HARNESS_STATE);
     let unsaid = key.is_none() && also.is_none() && counted.is_none() && stops.is_none();
-    let unsaid = unsaid && holds.is_none() && begins.is_none();
+    let unsaid = unsaid && holds.is_none() && begins.is_none() && harness.is_none();
     if unsaid && own.is_none() && record.is_none() {
         return Ok(());
     }
@@ -83,7 +89,9 @@ pub(super) fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .env_remove(QUEUE_RECORD_SAID)
         .env_remove(STOPS_SAID)
         .env_remove(HOLDS_KEPT_SAID)
-        .env_remove(BOOT_BEGINS_NONE_SAID);
+        .env_remove(BOOT_BEGINS_NONE_SAID)
+        .env_remove(HARNESS_STATE);
+    again.args(harness_told(harness, node));
     if begins.is_some_and(|said| !said.is_empty()) && !node.after_boot.boot_begins_none {
         again.arg("--boot-begins-none");
     }
@@ -169,4 +177,16 @@ pub(super) fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         again.arg("--start-counted");
     }
     Err(again.exec())
+}
+
+/// The word that tells the node started again where its sessions'
+/// harness keeps its state, as its unit `said` it: none where it said
+/// nothing, or `node` was given the flag too. A name not whole from
+/// the root is passed on as it is said, and the node it starts says
+/// so of it, as of one typed after the flag.
+fn harness_told(said: Option<std::ffi::OsString>, node: &Node) -> Option<std::ffi::OsString> {
+    let said = said.filter(|said| !said.is_empty() && node.harness_state.is_none())?;
+    let mut word = std::ffi::OsString::from("--harness-state=");
+    word.push(said);
+    Some(word)
 }
