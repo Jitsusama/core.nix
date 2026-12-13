@@ -72,7 +72,9 @@
 # no chunk as it holds one read after a wait: with less, the night
 # says so and goes to the data chunks. A rule kept only where a
 # reading happened to be made would end the same disk's night two
-# ways, and the read costs a second. So a room no
+# ways, packed on or sent to the data chunks, by whether its unit
+# names a room and which step came next, and the read costs a
+# second. So a room no
 # larger than packing itself wants, a tenth of the disk and 50 GiB
 # at the most, never packs the fuller chunks, as 0 never does, which
 # the night says of such a room. A disk that stops at 40% may be
@@ -80,6 +82,13 @@
 # night begins again and finds little to move: that is how such a
 # disk rests. A unit that names none judges no step by the room
 # and packs up to 70% full while what packing wants is in no chunk.
+# A night sent to the data chunks packs no more: they end it once
+# what packing wants is in no chunk again, and the next night packs
+# on from there. So a disk that rests just above what packing wants
+# may be packed a step a night, where a night that read nothing
+# after a step packed it to 70% in one: slow and safe, the data
+# chunks having such a disk first, and a way back to packing in
+# the same night would be a state no night has run.
 #
 #   chunks-given-back MOUNT   MOUNT a Btrfs file system's mount point
 #
@@ -90,7 +99,14 @@
 # so they kill it, and the kernel cancels a balance whose process is
 # dying. A step that fails, or is killed by something else before 06:00,
 # is said and the next is tried, since a fuller step can find room an
-# emptier one didn't. A night left short only because the data chunks
+# emptier one didn't. Not after a step of packing's that left under
+# what packing wants in no chunk: the night goes to the data chunks
+# then, and once they are done it ends failed, saying which step,
+# where that step failed otherwise than for want of room or was
+# killed, since no fuller one was tried after it and a failed balance
+# nobody is told of is the worse cost. One that failed for want of
+# room is what the data chunks are for, and is known by btrfs's own
+# words for it, asked for in the C locale. A night left short only because the data chunks
 # are full, as the half-full step running out of chunks or failing for
 # want of room shows, or because 06:00 came, says so and ends well, and
 # so does one whose half-full step moved as many as it might and left
@@ -343,7 +359,8 @@ fi
 # one with: left to run, it would yield to nobody. Only a step bash
 # still holds as running is signalled, never a number it has let go.
 # A night that met a folder it couldn't look in ends failed and says
-# so, however it ended otherwise. One that ends with under the floor
+# so, however it ended otherwise, and so does one whose packing gave
+# way to the data chunks after a step that failed. One that ends with under the floor
 # in no chunk, by its last reading, keeps the word and then says so,
 # and one that ends with the floor or more forgets it; neither changes
 # how the night ends, nor can what the trap says, and one that read no
@@ -389,6 +406,7 @@ heard=""
 unseen=0
 unseen_said="an account's folder couldn't be looked in for a mark, so the night"
 unseen_said+=" ends failed: its unit must see every account's folder"
+unpacked=""
 floor=""
 free=""
 ended=0
@@ -451,10 +469,15 @@ trap 'trap : TERM INT HUP
       "that can'\''t wait: the disk is short of room in no chunk" >&2 || true
   fi
   [ -z "$lost" ] || echo "$lost" >&2 || true
+  if [ -n "$unpacked" ]; then
+    echo "$unpacked, and packing gave way to the data chunks before a fuller one" \
+      "was tried, so the night ends failed" >&2 || true
+  fi
   if [ "$unseen" -eq 1 ]; then
     echo "$unseen_said" >&2 || true
     exit 1
-  fi' EXIT
+  fi
+  [ -z "$unpacked" ] || exit 1' EXIT
 
 # What was in no chunk as data chunks began to be balanced with someone
 # at the machine, and nothing while they aren't. Says what that gave,
@@ -1005,9 +1028,12 @@ balance_step() {
 # It comes back only where too little is left in no chunk: less than
 # is wanted, as a wait for someone or a reading after a step
 # found it, or under the floor with them still there, which data
-# chunks don't wait under.
+# chunks don't wait under. Where the step it last ran failed otherwise
+# than for want of room, or was killed by something else, it comes
+# back having noted that step for the night's end, which is then a
+# failed one: no fuller step is tried after it.
 pack_metadata() {
-  local empty spare keep full onward again before was reread ran=0 last=finished
+  local empty spare keep full onward again before was reread ran=0 last=finished broke=""
   local fullest=70 judged="" far="which is as far as they're packed" stepped=0 judges reads
   local never
   read_metadata
@@ -1045,6 +1071,7 @@ pack_metadata() {
         exit 0
       fi
       if [ "$paced" -eq 1 ]; then
+        unpacked=$broke
         return
       fi
       # A wait may be hours of someone's writes: packing goes on only
@@ -1075,6 +1102,7 @@ pack_metadata() {
               "under the $((want / gib)).$((want * 10 / gib % 10)) packing wants, so" \
               "packing gives way to the data chunks"
           fi
+          unpacked=$broke
           return
         fi
       fi
@@ -1123,6 +1151,14 @@ pack_metadata() {
       balance_step metadata "$full" "$onward" 4 1
       step_ends
       stepped=1
+      # The last step alone: one that finished after it tried what a
+      # fuller step can find.
+      broke=""
+      case "$went" in
+      failed) broke="the step of metadata chunks up to $full% full failed" ;;
+      killed) broke="the step of metadata chunks up to $full% full was killed" ;;
+      *) ;;
+      esac
       read_metadata
       empty=$((held - filled))
       if [ "$went" = finished ]; then

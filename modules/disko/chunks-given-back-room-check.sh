@@ -22,8 +22,8 @@ source "$3"
 # many times what it hands back: with that much or more in no chunk
 # as packing begins a night packs up to 40% full, says why it goes no
 # further and ends as a night at 70% does. With less it packs as far
-# as any, and a unit that names none packs so whatever is in no
-# chunk, saying nothing of it. The room is judged as each step up to
+# as any, and a unit that names none packs so while what packing
+# wants is in no chunk, saying nothing of a room. The room is judged as each step up to
 # 40% full is about to start, one run again as its first run, read
 # again after any wait for someone, whose writes may have taken it,
 # and after any step, which hands what it empties back; once a
@@ -32,7 +32,9 @@ source "$3"
 # packing wants sends the night to the data chunks, after a step as
 # after a wait, whichever step is next and whether its unit names a
 # room or none, so a room no larger than that is said as one that
-# never packs the fuller chunks.
+# never packs the fuller chunks. Such a night ends by the data
+# chunks, but where the step before the reading failed otherwise
+# than for want of room, or was killed: then it ends failed.
 disk 950 136 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
@@ -181,7 +183,8 @@ expect_said_once "101 GiB is in no chunk, not under the 100 below which" \
 # after every step but its last, which nothing follows: one whose
 # unit names no room, and one whose next step is of chunks over 40%
 # full, which a room named no longer judges. The same disk would
-# else end its night three ways by who named what.
+# else end its night two ways, packed on or sent to the data chunks,
+# by who named what and which step came next.
 disk 950 51 "m10 -1"
 metadata 48 22
 : >"$work/hands-back"
@@ -232,8 +235,17 @@ expect "m10 m25 m40 0 5 10 20 30 40 50 " 0 \
   "a step at 40% that leaves under what packing wants sends the night to the data chunks"
 expect_said_once "48.0 GiB is in no chunk after a step, under the 50.0 packing wants, so packing" \
   "a night the step at 40% sends to the data chunks says the reading"
-expect_unsaid "48 GiB is in no chunk, under the 100" \
-  "a reading before a fuller step is judged by no room named"
+
+# A reading before a fuller step is held to what packing wants and
+# judged by no room named: the room named, reached only once the step
+# at 40% has handed back, stops no night that was to go on.
+disk 950 99 "m40 3"
+metadata 48 22
+: >"$work/hands-back"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "the room named, reached as the step at 40% hands back, leaves packing to go on to 70%"
+expect_unsaid "not under the 100" "a reading before a fuller step is judged by no room named"
 
 disk 950 60 "m55 -6"
 metadata 48 22
@@ -252,6 +264,101 @@ expect "m10 m25 m40 m55 m70 " 0 \
   "a last step that leaves under what packing wants ends the night as packing's end does"
 expect_unsaid "packing gives way" "no reading follows a night's last step"
 
+# Nor does one follow the last step of a night that stops at 40%,
+# which ends as packing does, by the rule it was judged by and not
+# the room that step left.
+disk 950 136 "m40 -44"
+metadata 48 22
+: >"$work/hands-back"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 0 \
+  "a last step at 40% that leaves under what packing wants ends the night as packing's end does"
+expect_unsaid "packing gives way" "no reading follows the last step of a night that stops at 40%"
+
+# The reading is made before a step run again as before a fuller
+# one: a fullness gone over many times looks at the room each time.
+# Here what else wrote as the night's first step first ran left 48
+# GiB, so no step before it had the room read.
+disk 950 60 "m10 1xmost" "m10 1"
+metadata 48 22
+taken m10 48
+give
+expect "m10 0 5 10 20 30 40 50 " 0 \
+  "a reading under what packing wants before a step is run again sends the night away"
+expect_said_once "48.0 GiB is in no chunk after a step, under the 50.0 packing wants, so packing" \
+  "a night sent to the data chunks before a step is run again says the reading"
+
+# A step that failed for want of room and left under what packing
+# wants is what the data chunks are for: the night ends by them. One
+# that failed otherwise, or was killed by something else, is followed
+# by no fuller step either, so the night ends failed once the data
+# chunks are done and says which step, after a wait as with nobody
+# come, and under the floor with someone still there. A step that
+# finished after one that failed tried what a fuller step can find,
+# so its night ends by the data chunks.
+failed_first="the step of metadata chunks up to 10% full failed, and packing gave way to the data"
+disk 950 60 "m10 fails-full"
+metadata 48 22
+taken m10 48
+give
+expect "m10 0 5 10 20 30 40 50 " 0 \
+  "a step that failed for want of room and left under what packing wants ends by the data chunks"
+expect_said_once "balancing metadata chunks up to 10% full failed for want of room" \
+  "a step that failed for want of room before packing gave way says so"
+expect_said_once "48.0 GiB is in no chunk after a step, under the 50.0 packing wants, so packing" \
+  "a night a failed step sends to the data chunks says the reading"
+expect_unsaid "so the night ends failed" \
+  "a step that failed for want of room before packing gave way fails no night"
+
+disk 950 60 "m10 fails"
+metadata 48 22
+taken m10 48
+give
+expect "m10 0 5 10 20 30 40 50 " 1 \
+  "a step that failed otherwise and left under what packing wants fails the night"
+expect_said_once "$failed_first chunks before a fuller one was tried, so the night ends failed" \
+  "a night that fails by a step packing gave way after says which step and why"
+expect_said "so what's left needs files gone" \
+  "a night that fails by a step packing gave way after runs the data chunks first"
+
+disk 950 60 "m25 killed-by-day"
+metadata 48 22
+taken m25 48
+give
+expect "m10 m25 0 5 10 20 30 40 50 " 1 \
+  "a step killed by something else that left under what packing wants fails the night"
+expect_said_once "the step of metadata chunks up to 25% full was killed, and packing gave way" \
+  "a night that fails by a killed step packing gave way after says which step"
+
+disk 950 60 "m10 fails" "m25 1"
+metadata 48 22
+taken m25 48
+give
+expect "m10 m25 0 5 10 20 30 40 50 " 0 \
+  "a step that finished after one that failed, and left too little, ends by the data chunks"
+expect_unsaid "so the night ends failed" \
+  "a step that failed before one that finished fails no night packing gave way in"
+
+disk 950 60 "m10 comes-fails"
+metadata 48 22
+echo $((48 * gib)) >"$work/takes"
+give
+expect "m10 0 5 10 20 30 40 50 " 1 \
+  "a step that failed before a wait that left too little fails the night"
+expect_said_once "$failed_first chunks before a fuller one was tried, so the night ends failed" \
+  "a night that fails by a step packing gave way after a wait says which step"
+
+disk 950 60 "m10 comes-fails"
+metadata 48 22
+: >"$work/takes"
+give
+expect_said_once "$failed_first chunks before a fuller one was tried, so the night ends failed" \
+  "a night whose wait gave way under the floor after a failed step says which step"
+if [ "$(cat "$work/status")" -ne 1 ]; then
+  echo "a night whose wait gave way under the floor after a failed step didn't end failed"
+  exit 1
+fi
+
 disk 950 136 "m10 1" "m40 comes+1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
@@ -262,7 +369,8 @@ expect_unsaid "balancing waits for them to go" \
 disk 950 136 "m10 1"
 metadata 48 22
 give
-expect "m10 m25 m40 m55 m70 " 0 "a unit that names no room packs to 70% whatever is in no chunk"
+expect "m10 m25 m40 m55 m70 " 0 \
+  "a unit that names no room packs to 70% with more than packing wants left by every step"
 expect_unsaid "below which" "a unit that names no room says nothing of one"
 
 disk 950 50 "m10 1"

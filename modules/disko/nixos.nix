@@ -214,8 +214,13 @@ in
             more is written to hand back what it holds empty. A reading
             after a step that finds less than a night wants before it
             packs sends the night to the data chunks, as one after a wait
-            does, whatever is set here: every night reads after each step.
-            Null packs up to 70% full while that much is in no chunk. 0 never
+            does, whatever is set here: every night reads before each
+            further step. A night sent there packs no more, so a disk
+            that rests just above what a night wants before it packs may
+            be packed a step a night, and one sent there after a step
+            that failed otherwise than for want of room ends failed.
+            Null packs up to 70% full while what a night wants before it
+            packs is in no chunk. 0 never
             packs the fuller chunks, and neither does a room no larger than
             a night wants in no chunk before it packs at all: a tenth of
             the disk, 50 GiB at the most. A disk that stops at 40% may

@@ -301,9 +301,12 @@ expect_said_once "taking 21.0 GiB less a copy, and the device under / was writte
 
 # Each reading is said for itself. Chunks that take more after
 # packing are said as more, beside the writes that were read, and
-# chunks whose size can't be read after a step are said so.
-disk 950 50 "m10 -1"
+# chunks whose size can't be read after a step are said so. The
+# more they take comes out of no chunk, where enough is left for the
+# night to pack on.
+disk 950 60 "m10 -1"
 metadata 48 22
+: >"$work/hands-back"
 give
 expect_said "taking 1.0 GiB more a copy, and the device under / was written 5.4 GiB" \
   "packing that left the chunks taking more says so, and what it was written"
@@ -504,8 +507,9 @@ expect_said_times 2 "and the device under / was written 1124 MiB during it" \
   "each step of packing's says what the device was written as it ran"
 expect_unsaid "$of_step 40% full" "a step packing never reached says nothing"
 
-disk 950 50 "m10 fails" "m25 -1" "m40 22"
+disk 950 60 "m10 fails" "m25 -1" "m40 22"
 metadata 48 22
+: >"$work/hands-back"
 give
 expect_said_once "$of_step 10% full left them taking 0 MiB less a copy, and the device under /" \
   "a step of packing's that failed says it handed nothing back"
