@@ -635,6 +635,64 @@ def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
     assert not shell.showing()["open"], shell.showing()
 
 
+def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shell) -> None:
+    """A link's talk, and its new work, open with none of Agents searched; his step out lists it.
+
+    An ask shows its field and its talk and none of the place's rows, so the place is passed
+    through, as a walk's steps are. Opened and then asked, each of Joel's three talks from a
+    link searched Agents for a frame that drew none of it, 12 to 15 ms of 71 to 91 to its
+    frame (2026-12-12). Stepped out of, the place is listed then, on its first row, as it
+    opened before. Its chord after them lists its rows, and a link that opens Agents itself
+    still searches it.
+    """
+    before = shell.showing()["placesSearched"]
+    did = followed(shell, "talkTo", "LISTEN")
+    assert did["done"], did
+    shell.launcher_until(
+        lambda shown: (
+            shown["open"] and shown["asking"] and shown["held"] == ["agents", "Listening Quest"]
+        )
+    )
+    assert shell.showing()["placesSearched"] == before, shell.showing()
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(
+        lambda shown: (
+            not shown["asking"]
+            and shown["held"] == ["agents"]
+            and shown["rows"][:2] == ["Orchestrating Quest", "Closed"]
+            and (shown["selected"] or {}).get("name") == "Orchestrating Quest"
+        )
+    )
+    shell.close_launcher()
+    asked = shell.ipc("newWork", shlex.quote("words:tidy the rows"), "from:LISTEN")
+    did = cast("Json", json.loads(shell.as_account(asked)))
+    assert did["done"], did
+    time.sleep(LINK_QUIET)
+    shell.launcher_until(
+        lambda shown: shown["open"] and shown["asking"] and shown["typed"] == "tidy the rows"
+    )
+    assert shell.showing()["placesSearched"] == before, shell.showing()
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(
+        lambda shown: (
+            not shown["asking"]
+            and shown["held"] == ["agents"]
+            and (shown["selected"] or {}).get("name") == "Orchestrating Quest"
+        )
+    )
+    shell.close_launcher()
+    # The place's chord after the asks lists its rows, not an ask.
+    opened(shell)
+    shell.close_launcher()
+    listed = shell.showing()["placesSearched"]
+    followed(shell, "talkTo", "repo.core-nix")
+    shell.launcher_until(lambda shown: shown["open"] and shown["held"] == ["agents"])
+    assert shell.showing()["placesSearched"] == listed + 1, shell.showing()
+    shell.close_launcher()
+
+
 def test_a_talks_words_come_back_after_the_shell_starts_again(shell: Shell) -> None:
     """What Joel was typing to a session is in its field again once a switch restarts the shell.
 

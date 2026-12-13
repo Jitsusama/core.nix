@@ -28,7 +28,10 @@
   rests on its first answer with its Open after them and answers nothing, a Return of its
   own on that answer, the landing no longer fresh, answering it; two reopens asked from
   outside while a case holds the rows that wait for the launcher to be gone wait together,
-  neither run though their moment is over, and both run as walked once let go;
+  neither run though their moment is over, and both run as walked once let go; a link's
+  talk to a session, and its new work, search nothing of Agents, his - out of each listing
+  it on its first row and its chord after them listing its rows, where a link that opens
+  Agents itself searches it;
   and a look link followed before For You has heard its looks walks to the look once they're
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is

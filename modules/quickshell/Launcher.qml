@@ -1816,8 +1816,7 @@ Scope {
             prompt.linked();
             return { done: false, said: `${leadless.what}: ${leadless.why}` };
         }
-        into("agents");
-        ask(talk.act);
+        into("agents", [], { row: talk.act });
         prompt.linked();
         return { done: true, said: `${talk.act.name} \u203a ${talk.act.chip}` };
     }
@@ -1846,8 +1845,7 @@ Scope {
         if (offer === null)
             return { error: "the link offered no plain words to start new work with" };
         const told = toldWhence(offer.said);
-        into("agents");
-        ask(offer.act, offer.words);
+        into("agents", [], { row: offer.act, offered: offer.words });
         prompt.linked(true);
         // The foot itself, to say again with its colours, and as words, to know it's said.
         offerHeld = { depth: held.length, foot: told, told: JSON.stringify(told) };
@@ -4830,6 +4828,9 @@ Scope {
     // (RowsKept.lately), and how many times a key listed one again.
     property var listedLately: []
     property int listedAgain: 0
+    // How many places were searched as they were opened into (intoWhole),
+    // for the check that one passed through is searched by none.
+    property int placesSearched: 0
 
     // The same rows listed lately are that list again, as a backspace back
     // to a place's whole list lists them, so what was worked out over every
@@ -6778,8 +6779,11 @@ Scope {
 
     // Asks for words in the field, with nothing to choose from below it,
     // the field holding `offered` where a link offered words (newWork).
-    function ask(row, offered) {
-        held = held.concat([Object.assign(here(), { row: row, rows: [] })]);
+    // Given `stood`, that's where its step out stands rather than where the
+    // launcher is now, as one asked over a place passed through says
+    // (into), where nothing is selected yet.
+    function ask(row, offered, stood) {
+        held = held.concat([Object.assign(stood ?? here(), { row: row, rows: [] })]);
         // One that keeps its words, as a talk does, opens on what Joel was
         // typing to it, or sent and not yet delivered, a shell started
         // again included (Drafts.qml). Words a link offered open with the
@@ -12096,6 +12100,8 @@ Scope {
             actsAsked: root.actsAsked.alone,
             // How many times a key listed a list shown lately again.
             listedAgain: root.listedAgain,
+            // How many places were searched as they were opened into.
+            placesSearched: root.placesSearched,
             typed: root.typed,
             // The line's mode, find, insert or normal, and where its caret
             // is, between letters on a line and on one in normal.
@@ -12694,7 +12700,18 @@ Scope {
     // place and every folder on the way were each searched and listed for
     // a frame showing only the last: 43 of a 108 ms opening went on the
     // place alone (2026-11-25, 23:04).
-    function into(name, way) {
+    //
+    // Given `asks`, a row that asks for words and the words a link offers
+    // for it, the place is passed through the same way and the row asked
+    // over it, inside the ask: the field and its talk are all that shows,
+    // none of the place's rows, so nothing of it is searched for a frame
+    // that draws none. Opened and then asked, a link's talk searched
+    // Agents first, 12 and 15 and 15 ms of the 91, 71 and 78 its three
+    // openings took to their frames (Joel's journal, 2026-12-12, 21:45 to
+    // 22:05). His - out of the ask searches the place then and stands on
+    // its first row, where it opened before. The place isn't kept by it,
+    // since it listed none: its chord draws what it last kept.
+    function into(name, way, asks) {
         // Gone into while the launcher is a viewer's, as by a chord pressed
         // over what its command line said, it shuts first, as :help on the
         // line does, so the place opens as it does from closed. What makes
@@ -12725,10 +12742,15 @@ Scope {
             const begun = stepBegun();
             intoWhole(name, true);
             walkInto(way, begun);
+        } else if (asks) {
+            intoWhole(name, true);
+            openedHere();
+            ask(asks.row, asks.offered, { typed: "", at: 0, key: "", above: 0 });
         } else {
             intoWhole(name);
         }
-        keepPlace(name);
+        if (!asks)
+            keepPlace(name);
         if (asked)
             askDone();
     }
@@ -13112,6 +13134,7 @@ Scope {
             return;
         }
         const searched = KeyTimes.now();
+        placesSearched += 1;
         restart("");
         // Every place opens on its first row, the same each time, so Joel
         // knows where the keys are before he looks (VKCF3Z, 2026-10-29). A
