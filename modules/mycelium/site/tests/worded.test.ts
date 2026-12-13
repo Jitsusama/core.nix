@@ -10,8 +10,8 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Opened, Row } from "../opened.ts";
-import type { Line } from "../outline.ts";
 import { hung, outline } from "../rows.ts";
+import { line } from "./line.ts";
 
 /** The parts of `markup` that are words, each as the text it holds. */
 const wordsOf = (markup: string): string[] =>
@@ -49,23 +49,6 @@ const cell = (more: Partial<Row>): Row => ({
   href: "#cell=TERN02",
   drawn: "moving",
   tone: "",
-  ...more,
-});
-
-const line = (id: string, more: Partial<Line> = {}): Line => ({
-  id,
-  kind: "cell",
-  name: id,
-  code: false,
-  says: "",
-  tone: "",
-  when: "",
-  drawn: "idle",
-  open: false,
-  small: false,
-  cell: id,
-  kids: [],
-  facts: [],
   ...more,
 });
 

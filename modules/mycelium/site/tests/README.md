@@ -51,6 +51,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
 | `reading.ts`               | a reading that holds nothing but what a test says of it    |                            |
+| `line.ts`                  | a row of the outline with nothing said but a test's own    |                            |
 | `ground.ts`                | a window, a name and open ground; a hair judged plainly    |                            |
 | `fleet.ts`                 | a made-up fleet of a real one's size, talk and long names  |                            |
 | `fleet-read.ts`            | that fleet as the page reads it, for the node tests        | `mycelium-site-holds`      |

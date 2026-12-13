@@ -9,8 +9,8 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Opened } from "../opened.ts";
-import type { Line } from "../outline.ts";
 import { escaped, hung, outline } from "../rows.ts";
+import { line } from "./line.ts";
 
 /** A strip of bars as rows.ts draws one: how wide, then its ticked bars and its others. */
 const BARS =
@@ -332,24 +332,6 @@ it("leaves out a line of facts, of ways or said aside that holds nothing", () =>
       bare.includes('class="when"')
     ),
   );
-});
-
-/** A row of the outline with nothing said of it but what `more` says. */
-const line = (id: string, more: Partial<Line> = {}): Line => ({
-  id,
-  kind: "cell",
-  name: id,
-  code: false,
-  says: "",
-  tone: "",
-  when: "",
-  drawn: "idle",
-  open: false,
-  small: false,
-  cell: id,
-  kids: [],
-  facts: [],
-  ...more,
 });
 
 const drawing = { opened: () => opened, deepest: undefined };

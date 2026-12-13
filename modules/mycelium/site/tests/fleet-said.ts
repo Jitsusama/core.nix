@@ -132,18 +132,5 @@ const marksUnder = (
     return mark.x + r > box.x0 && mark.x - r < box.x1 && mark.y + r > box.y0 && mark.y - r < box.y1;
   });
 
-export {
-  carrying,
-  DESK,
-  DESKS,
-  made,
-  marksUnder,
-  NARROW,
-  PHONE,
-  said,
-  stoodOf,
-  THINS,
-  WIDE,
-  web,
-  wide,
-};
+export { DESK, DESKS, NARROW, PHONE, WIDE };
+export { carrying, made, marksUnder, said, stoodOf, THINS, web, wide };
