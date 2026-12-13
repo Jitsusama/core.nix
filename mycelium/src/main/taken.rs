@@ -90,7 +90,7 @@ pub(super) fn of(action: &Action) -> Taken {
             (true, Some(_)) => Taken::Begun,
             (true, None) | (false, Some(_) | None) => Taken::Only(CARRY),
         },
-        Action::Run(asked) => match super::sessions_room(asked) {
+        Action::Run(asked) => match super::sessions_machine(asked) {
             Some(_) => Taken::Begun,
             None => Taken::Only(RUN),
         },

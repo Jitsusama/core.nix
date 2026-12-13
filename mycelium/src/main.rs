@@ -8052,8 +8052,8 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// a seat being less, with what narrows it. A seat asked of a seat
 /// is said nothing.
 fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
-    let seated = shares.given_a_seat(to, quest);
-    match (gift, seated) {
+    let given_a_session = shares.given_a_seat(to, quest);
+    match (gift, given_a_session) {
         (Gift::Seat, true) => {}
         (Gift::Seat, false) => tell!(
             "mycelium: {quest} stays given to {to} to write whole, as it was: --seat \
@@ -8204,8 +8204,8 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         return;
     }
     let (to, quest) = (&reached.machine, &reached.quest);
-    let seated = writing == Some("seat");
-    let how = if seated {
+    let given_a_session = writing == Some("seat");
+    let how = if given_a_session {
         format!("a seat on {quest}")
     } else {
         format!("{quest} only to read")
@@ -8222,7 +8222,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         .map(|folder| format!("{folder:?}"))
         .collect::<Vec<_>>()
         .join(", ");
-    let writes = if seated {
+    let writes = if given_a_session {
         "--write sends a worker the scratch as well"
     } else {
         "--write sends a worker the scratch, and takes home what it writes of the \
@@ -9365,12 +9365,12 @@ fn run_where_taken(
 /// writing what it writes as it comes, and ends as it ended, or as
 /// [`run_where_taken`] says where a machine turned it away. A worker machine's
 /// session can't open the node's own socket, so a run that is a
-/// session's ([`sessions_room`]) asks the worker socket its node told it
+/// session's ([`sessions_machine`]) asks the worker socket its node told it
 /// for the realm it is held in, `below` ([`run_below`]); any other
 /// asks the node's own as ever.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
     if let Some(worker) = below
-        && let Some(machine) = sessions_room(&asked)
+        && let Some(machine) = sessions_machine(&asked)
     {
         if asked.input {
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
@@ -9707,7 +9707,7 @@ fn entries_answered(
 /// would rather and tolerates nothing, may not wait, says no time it
 /// lasts and names no folder, which is all a node takes of a run on
 /// its worker socket.
-fn sessions_room(asked: &Running) -> Option<String> {
+fn sessions_machine(asked: &Running) -> Option<String> {
     let work = &asked.work;
     let plain = work.prefers.is_empty()
         && work.tolerates.is_empty()
@@ -10720,26 +10720,26 @@ struct Opened {
     words: Vec<String>,
 }
 
-/// What joins the session `cell` is, by its `id`, through `room` from a
+/// What joins the session `cell` is, by its `id`, through `via` from a
 /// terminal on the machine whose node `stands` so: the way that node
-/// says reaches `room` ([`way_to`]), asking `room` to join the hold on
-/// its machine, `attach --on MACHINE ID`, which `room` serves by its
+/// says reaches `via` ([`way_to`]), asking `via` to join the hold on
+/// its machine, `attach --on MACHINE ID`, which `via` serves by its
 /// own node's words where this machine made it. The two words of that
 /// ask that this node only read, the machine and the hold, are run by
-/// `room`'s shell, so each is held to its shape first. Only a session
-/// held on a third machine is opened so: one here or on `room` is
+/// `via`'s shell, so each is held to its shape first. Only a session
+/// held on a third machine is opened so: one here or on `via` is
 /// joined as ever, and one in a pi host by nothing yet.
 fn joined_through(
     realm: &str,
-    room: &str,
+    via: &str,
     cell: (&str, Option<&str>),
     id: &str,
     stands: &Stands,
 ) -> Result<Opened, String> {
     let (name, title) = cell;
-    if room == stands.here {
+    if via == stands.here {
         return Err(format!(
-            "{room} is this machine, and a session is opened through another"
+            "{via} is this machine, and a session is opened through another"
         ));
     }
     let Some(session) = stands.sessions.iter().find(|each| each.id == id) else {
@@ -10748,7 +10748,7 @@ fn joined_through(
         ));
     };
     let machine = &session.machine;
-    if *machine == stands.here || machine == room {
+    if *machine == stands.here || machine == via {
         return Err(format!(
             "{name} is on {machine}, which needs no room to open it through: `mycelium attach \
              {name}` joins it"
@@ -10765,20 +10765,20 @@ fn joined_through(
              machine's name"
         ));
     }
-    let Some((way, asks)) = way_to(realm, room, &stands.sessions) else {
+    let Some((way, asks)) = way_to(realm, via, &stands.sessions) else {
         // Round council-20261206T214342956-000066 (F37): which of the
         // two it is, since only one is a link that is down.
-        let stands_there = stands.sessions.iter().any(|each| each.machine == room);
+        let stands_there = stands.sessions.iter().any(|each| each.machine == via);
         return Err(if stands_there {
             format!(
-                "this machine's node says no way to {room} now: it says one in the words that \
+                "this machine's node says no way to {via} now: it says one in the words that \
                  join a session held there, and says none, as while no link of its own \
-                 reaches {room} or nothing there is held"
+                 reaches {via} or nothing there is held"
             )
         } else {
             format!(
-                "this machine's node says no way to {room} now: it says one in the words that \
-                 join a session held there, and reads no session on {room} at all"
+                "this machine's node says no way to {via} now: it says one in the words that \
+                 join a session held there, and reads no session on {via} at all"
             )
         });
     };
@@ -10796,7 +10796,7 @@ fn joined_through(
     let program = way.first().map(Path::new).and_then(Path::file_name);
     if program.is_some_and(|program| program == "mycelium") {
         return Err(format!(
-            "`{}`, which this machine's node says reaches {room}, is no way to it as this \
+            "`{}`, which this machine's node says reaches {via}, is no way to it as this \
              build reads one, so nothing is asked through it",
             way.join(" ")
         ));
@@ -10808,32 +10808,32 @@ fn joined_through(
         .map(str::to_owned);
     let title = title.unwrap_or("untitled");
     Ok(Opened {
-        said: format!("{name} ({title}) on {machine}, held as {held}, through {room}"),
+        said: format!("{name} ({title}) on {machine}, held as {held}, through {via}"),
         on: machine.clone(),
         held: held.clone(),
         words: way.into_iter().chain(asks).chain(on).collect(),
     })
 }
 
-/// The words that run a command on `room` from a terminal here, and
+/// The words that run a command on `via` from a terminal here, and
 /// after them those that ask its `mycelium` to attach in `realm`, each
 /// as this machine's node says them among `sessions`: in the words
-/// that join a session held on `room`, which end in that join. None
+/// that join a session held on `via`, which end in that join. None
 /// where it says no such words, as while no link of its own reaches
-/// `room` or nothing is held there.
+/// `via` or nothing is held there.
 fn way_to(
     realm: &str,
-    room: &str,
+    via: &str,
     sessions: &[mycelium::record::Session],
 ) -> Option<(Vec<String>, Vec<String>)> {
     sessions
         .iter()
-        .filter(|session| session.machine == room)
+        .filter(|session| session.machine == via)
         .find_map(|session| {
             let joins = hold::start::attach_here(realm, session.held.as_deref()?);
             let words = session.attach.as_deref()?;
             // What a way that says it dropped is wrapped in, to join again.
-            let wrap = rejoin::served(room, &joins, Vec::new());
+            let wrap = rejoin::served(via, &joins, Vec::new());
             let there = words.strip_prefix(wrap.as_slice()).unwrap_or(words);
             let (way, join) = there.split_at_checked(there.len().checked_sub(joins.len())?)?;
             // All of the join but its last word, the hold's id; its
@@ -10844,33 +10844,33 @@ fn way_to(
         })
 }
 
-/// Joins the session the cell `asked` names through `room`, from this
-/// terminal as `account`, again each time the way to `room` drops ([`attach_on`]),
+/// Joins the session the cell `asked` names through `via`, from this
+/// terminal as `account`, again each time the way to `via` drops ([`attach_on`]),
 /// once it has said which session that is; or says why it isn't. A
 /// name of no letters is refused first, as `attach` refuses one: every
 /// cell's title holds it.
 fn attach_through(
     realm: &str,
     socket: &Path,
-    room: &str,
+    via: &str,
     asked: &str,
     account: u32,
 ) -> io::Result<ExitCode> {
     if asked.trim().is_empty() {
         return Err(asked_wrongly_by("attach --through takes a cell's name"));
     }
-    if room.trim().is_empty() {
+    if via.trim().is_empty() {
         return Err(asked_wrongly_by("attach --through takes a room's name"));
     }
     // No hold here is looked for by that name: one here needs no way through.
-    let unfound = format!("nothing is opened through {room} as {asked}");
+    let unfound = format!("nothing is opened through {via} as {asked}");
     let opened = cell_found(
         socket,
         realm,
         (asked, &unfound),
         account,
         |cell, id, stands| {
-            joined_through(realm, room, (&cell.name, cell.title.as_deref()), id, stands)
+            joined_through(realm, via, (&cell.name, cell.title.as_deref()), id, stands)
                 .map_err(not_found)
         },
     )?;
@@ -10900,12 +10900,12 @@ fn attach_through(
     };
     let ended = joined_on(realm, socket, joined, waits)?;
     if plainly {
-        ended_plainly(room, ended);
+        ended_plainly(via, ended);
     }
     Ok(ExitCode::from(ended))
 }
 
-/// What is said and put back once a join through `room`, reached by a
+/// What is said and put back once a join through `via`, reached by a
 /// provider's program, ended with the code `ended`. Such a program
 /// needn't end as SSH does when its way drops, so a join that ended
 /// in anything but 0 may have been cut off with the session's modes
@@ -10913,13 +10913,13 @@ fn attach_through(
 /// And a machine whose build is from before `--through-here` reads it as
 /// a usage error, which would read here as this command's own (round
 /// council-20261207T055706156-000066, F20, F21).
-fn ended_plainly(room: &str, ended: u8) {
+fn ended_plainly(via: &str, ended: u8) {
     if ended != 0 {
         mycelium::lines::to_terminal(rejoin::RESET);
     }
     if ended == Exit::Usage.code() {
         tell!(
-            "mycelium: {room} ended as one asked wrongly: where it said above that it \
+            "mycelium: {via} ended as one asked wrongly: where it said above that it \
              doesn't know `--through-here`, its build is from before that word, and a \
              session is opened through it once it runs a newer one"
         );
@@ -11110,11 +11110,11 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             )),
         };
     }
-    if let Some(room) = through {
+    if let Some(via) = through {
         return match id {
             Some(asked) => {
                 let this = rustix::process::geteuid().as_raw();
-                attach_through(realm, socket, &room, &asked, this)
+                attach_through(realm, socket, &via, &asked, this)
             }
             None => Err(asked_wrongly_by("attach --through takes a cell's name")),
         };
@@ -11271,22 +11271,22 @@ fn runtime() -> io::Result<tokio::runtime::Runtime> {
 }
 
 /// The word a take says of going onward, as the command line asked
-/// it: to `rooms`, to every machine where `to_all`, or not at all.
+/// it: to `named`, to every machine where `to_all`, or not at all.
 ///
 /// # Errors
 ///
 /// When `--onward` was said with no machines: the bare word, which names
 /// none and would have gone to every machine.
-fn onward_said(rooms: Option<Vec<String>>, to_all: bool) -> io::Result<mycelium::take::Onward> {
+fn onward_said(named: Option<Vec<String>>, to_all: bool) -> io::Result<mycelium::take::Onward> {
     use mycelium::take::Onward;
-    let Some(rooms) = rooms else {
+    let Some(named) = named else {
         return Ok(if to_all { Onward::All } else { Onward::No });
     };
-    let rooms: BTreeSet<String> = rooms.into_iter().filter(|room| !room.is_empty()).collect();
-    if rooms.is_empty() {
+    let named: BTreeSet<String> = named.into_iter().filter(|name| !name.is_empty()).collect();
+    if named.is_empty() {
         return Err(asked_wrongly_by(mycelium::take::word::UNNAMED));
     }
-    Ok(Onward::To(rooms))
+    Ok(Onward::To(named))
 }
 
 /// Prints each session the node `node` reached keeps a line of, to
