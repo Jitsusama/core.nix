@@ -222,5 +222,16 @@ fn a_resume_refused_in_a_realm_is_journalled_with_that_realm_at_its_head_and_in_
          to type, the same realm in both, which is the one that lists it and \
          not the first the plan joins: {lines:#?}"
     );
+    let acts = ["personal", "work"].map(|realm| {
+        let act = format!("mycelium stops keep --realm {realm} -- room ");
+        asked_with(&here, &act).is_empty()
+    });
+    assert_eq!(
+        acts,
+        [false, true],
+        "and that realm is the one the room's node was asked in, so the line \
+         names where the refusal came from: {:?}",
+        here.asked
+    );
     let _ = fs::remove_dir_all(&state);
 }

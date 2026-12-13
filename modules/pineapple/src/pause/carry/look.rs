@@ -28,7 +28,7 @@ use std::path::Path;
 
 use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
-use crate::pause::words::NAMELESS;
+use crate::pause::words::{NAMELESS, closed};
 use crate::pause::{Plan, Runs, one_line};
 
 /// What a journal line tells where a line of why a give failed broke.
@@ -316,11 +316,13 @@ impl Told {
 /// type says each name, the realm's among them, as a shell takes it,
 /// in quotes where it holds a blank and marked where it isn't whole
 /// (`left.rs`), so no name reads as words of the line's own ahead of
-/// them. A machine of whose name nothing is drawn is said as one
-/// of no name (`words.rs`) where the line names no words to type,
-/// and not as nothing; and only what `unnoted` in `note.rs` made is
-/// said as a give that took and couldn't be noted, whatever a
-/// machine is called and wherever it was asked.
+/// them. A machine of whose name nothing is drawn, as `machine` in
+/// `words.rs` tells one, is said as one of no name where the line
+/// names no words to type, and not as nothing or as blanks; and
+/// only what `unnoted` in `note.rs` made is said as the note's own
+/// failure, whatever a machine is called and wherever it was asked.
+/// That line opens `gave` whether or not a give of that look took:
+/// it is the note of what was given or tried that took no write.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let said = |word: &str| match one.by_hand {
@@ -328,7 +330,7 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         None => one_line(word, " "),
     };
     let name = said(&one.name);
-    let nameless = one.by_hand.is_none() && one_line(&one.machine, " ").is_empty();
+    let nameless = one.by_hand.is_none() && closed(&one.machine).is_empty();
     let shown = if nameless {
         NAMELESS.to_owned()
     } else {

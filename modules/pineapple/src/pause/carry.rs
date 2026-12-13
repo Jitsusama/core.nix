@@ -258,9 +258,11 @@ pub struct Carried {
     /// none otherwise. It is kept apart from why the give failed,
     /// which a journal line cuts where it is long.
     pub by_hand: Option<String>,
-    /// Whether what failed is the note of what was given, and no
-    /// machine: the gives took, and none is named (`unnoted` in
-    /// `note.rs`).
+    /// Whether what failed is the carrier's note of what was given
+    /// or tried, and no machine, so none is named (`unnoted` in
+    /// `note.rs`). A machine that took Joel's stop on everything by
+    /// the press's road, which couldn't note it, is no such one: it
+    /// is said as a machine that failed, and asked again.
     pub unnoted: bool,
 }
 

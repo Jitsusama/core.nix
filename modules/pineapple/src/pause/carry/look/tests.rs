@@ -564,24 +564,31 @@ fn a_machine_of_no_name_is_said_as_one_that_failed_and_never_as_a_give_unnoted()
         realm: Some("work".to_owned()),
         ..nameless.clone()
     };
-    let undrawn = Carried {
-        machine: "\u{200b}".to_owned(),
-        ..nameless.clone()
-    };
     let who = "a machine with no name to go by";
     let tail = "the stop joel-1, tried again in a minute, told again hourly while it fails \
                 the same way: no link";
     assert_eq!(
-        [&nameless, &in_realm, &undrawn].map(|one| carried_line(one, AGAIN_MS)),
+        [&nameless, &in_realm].map(|one| carried_line(one, AGAIN_MS)),
         [
             format!("<4>couldn't give {who} {tail}"),
             format!("<4>couldn't give {who} (in work) {tail}"),
-            format!("<4>couldn't give {who} {tail}"),
         ],
-        "a machine of no name, or of one nothing is drawn of, asked in a realm or in \
-         none, is a machine that failed, and is said as one in words: not as a give \
-         that took and couldn't be noted, nor as nothing between two blanks"
+        "a machine of no name, asked in a realm or in none, is a machine that \
+         failed, and is said as one in words: not as a give that took and couldn't \
+         be noted, nor as nothing between two blanks"
     );
+    for name in ["\u{200b}", " ", "   ", "\u{ad}", "\u{200b} \u{200b}"] {
+        let undrawn = Carried {
+            machine: name.to_owned(),
+            ..nameless.clone()
+        };
+        assert_eq!(
+            carried_line(&undrawn, AGAIN_MS),
+            format!("<4>couldn't give {who} {tail}"),
+            "a name of blanks, or of what is never drawn, is no name either, as \
+             the list of machines a resume owes says it: {name:?}"
+        );
+    }
     let took = Carried {
         failed: None,
         ..in_realm
@@ -619,13 +626,21 @@ fn a_give_unnoted_is_rationed_apart_from_a_machine_of_no_name() {
         unnoted: true,
         ..nameless(Some("couldn't note it"))
     };
-    assert!(
-        spent == [true, true, true, true, false] && told.tells(&unnoted, 5),
+    assert_eq!(
+        spent,
+        [true, true, true, true, false],
         "a machine of no name whose words change at each try spends its own four \
-         lines an hour and none of the note's, whose failure is told all the same"
+         lines an hour"
     );
     assert!(
-        told.tells(&nameless(None), 6) && !told.tells(&unnoted, 7),
+        told.tells(&unnoted, 5),
+        "and none of the note's, whose failure is told all the same"
+    );
+    // A give that worked is always told: it is here for what it
+    // forgets, which is the machine's hour and not the note's.
+    told.tells(&nameless(None), 6);
+    assert!(
+        !told.tells(&unnoted, 7),
         "and a give that machine takes starts the note's failure no hour afresh"
     );
 }
