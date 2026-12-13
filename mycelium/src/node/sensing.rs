@@ -6408,8 +6408,8 @@ mod tests {
         let shut = std::slice::from_ref(&twelve);
         let machines: Vec<Sensing> = (0..16).map(|_| Sensing::at(None)).collect();
         let said = tokio::time::Instant::now();
-        for room in &machines {
-            assert!(room.shut_by_maker("osprey", shut, &fences));
+        for machine in &machines {
+            assert!(machine.shut_by_maker("osprey", shut, &fences));
         }
         let due = || {
             let dues = machines.iter().map(Sensing::shut_asked_again_at);
