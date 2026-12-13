@@ -188,8 +188,9 @@ merge of main's is read from its base with main as any other
 Beside its road such a head is told whether a run made on a merge's tree
 still stands once main has moved past the main it was made with, by four
 terms of mycelium's road (mycelium/AGENTS.md), so no writer counts them
-by hand. The writer names that main in `MERGED_RUN_MAIN`; with none
-named the terms are read since the head's base, which asks more, and
+by hand. The writer names that main in `MERGED_RUN_MAIN` by its whole
+id, a commit of main's own line and no pull's own; with none named
+the terms are read since the head's base, which asks more, and
 where main moved none of the head's files since a named main, the run
 stands as it is. The line says each term passed or failed: (1) git merges
 the two with no conflict and each shared file's change reads the same

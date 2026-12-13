@@ -248,6 +248,206 @@ fn a_head_git_cant_merge_or_a_main_named_off_mains_line_is_told_no_run_stands() 
 }
 
 #[test]
+fn a_file_main_moved_before_the_run_and_put_back_since_is_no_conflict() {
+    let cut = cut("past-back", &[], &[(30, "// thirty, said the head")]);
+    let ran = main_on(&cut, &cut.base, &[(BOTH, &text(&[(5, "// far")]))]);
+    let main = main_on(&cut, &ran, &[(BOTH, &text(&[]))]);
+    let said = told(&cut, &main, Some(&ran)).unwrap_or_default();
+    fs::remove_dir_all(&cut.repo).unwrap();
+    assert!(
+        said.contains(": (1) passed: git merges the two with no conflict as the tree ")
+            && said.contains("; (2) passed: in the 1 file both moved since, ")
+            && said.contains("and the head may land on it"),
+        "a file main moved before the run and put back since, which the road asks no merge \
+         for, was told as a conflict or not read by the terms: {said}"
+    );
+}
+
+#[test]
+fn a_main_named_by_a_name_that_moves_or_by_a_pulls_own_commit_is_no_main_a_tree_ran_with() {
+    let cut = cut("past-named", &[], &[(30, "// thirty, said the head")]);
+    let first = main_on(&cut, &cut.base, &[(BOTH, &text(&[(5, "// far")]))]);
+    let pull = main_on(&cut, &cut.base, &[(MAINS, "// b, by a pull\n")]);
+    git_in(&cut.repo, &["checkout", "-q", &first]);
+    git_in(
+        &cut.repo,
+        &["merge", "-q", "--no-ff", "-m", "a pull", &pull],
+    );
+    let main = git_in(&cut.repo, &["rev-parse", "HEAD"]);
+    let [moving, cut_short, pulls, mains] = ["HEAD", &first[..12], pull.as_str(), first.as_str()]
+        .map(|named| told(&cut, &main, Some(named)).unwrap_or_default());
+    fs::remove_dir_all(&cut.repo).unwrap();
+    let no_id = |named: &str| {
+        format!(
+            "wasn't read here, so that is its writer's to read by mycelium/AGENTS.md: \
+             MERGED_RUN_MAIN names {named}, which isn't a commit's whole id: a name can \
+             move, so the main a tree was run with is named by its id"
+        )
+    };
+    assert!(
+        moving.ends_with(&no_id("HEAD")) && cut_short.ends_with(&no_id(&first[..12])),
+        "a name that moves, or a commit's id cut short, was read as the main a tree was run \
+         with: {moving} AND {cut_short}"
+    );
+    assert!(
+        pulls.ends_with(&format!(
+            "MERGED_RUN_MAIN names {}, which main holds off its own line from {} to {}: a \
+             pull's own commit is no main a tree was run with",
+            short(&pull),
+            short(&cut.base),
+            short(&main)
+        )),
+        "a pull's own commit, which main holds, was read as a main a tree was run with, so \
+         that pull's lines were none main moved since: {pulls}"
+    );
+    assert!(
+        mains.contains(&format!(
+            "MERGED_RUN_MAIN names {} as the main a merge's tree was run with",
+            short(&first)
+        )) && mains.ends_with(", so a run made on that merge's tree stands"),
+        "a commit of main's own line, named whole, wasn't read as the run's main: {mains}"
+    );
+}
+
+/// [`text`] with `count` lines laid after line `after`, or, where
+/// `count` is none, with the line after it taken out.
+fn reshaped(after: usize, count: usize) -> String {
+    let mut lines: Vec<String> = text(&[]).lines().map(str::to_owned).collect();
+    if count == 0 {
+        lines.remove(after);
+    }
+    for laid in 0..count {
+        lines.insert(after + laid, format!("// laid {laid}"));
+    }
+    lines.join("\n") + "\n"
+}
+
+#[test]
+fn the_distance_is_held_below_the_head_too_and_from_where_lines_were_taken_out() {
+    let cut = cut("past-below", &[], &[(20, "// twenty, said the head")]);
+    let [near, far, out_near, out_far] = [
+        text(&[(30, "// said main")]),
+        text(&[(31, "// said main")]),
+        reshaped(30, 0),
+        reshaped(31, 0),
+    ]
+    .map(|mains| {
+        let main = main_on(&cut, &cut.base, &[(BOTH, &mains)]);
+        told(&cut, &main, None).unwrap_or_default()
+    });
+    fs::remove_dir_all(&cut.repo).unwrap();
+    assert!(
+        near.contains(
+            "(2) FAILED: in mycelium/src/a.rs main's line 30 and the head's line 20 lie 10 \
+             lines apart"
+        ) && far.contains("(2) passed: "),
+        "a line of main's ten below the head's passed, or one eleven below failed: {near} \
+         AND {far}"
+    );
+    assert!(
+        out_near.contains(
+            "(2) FAILED: in mycelium/src/a.rs main's lines 30 to 31 and the head's line 20 \
+             lie 10 lines apart"
+        ) && out_far.contains("(2) passed: "),
+        "a line main only took out wasn't held to lie at the line before it and the next: \
+         {out_near} AND {out_far}"
+    );
+    assert_eq!(
+        [
+            apart((30, 34), (20, 24)),
+            apart((20, 24), (30, 34)),
+            apart((20, 30), (25, 26)),
+            apart((5, 5), (5, 6)),
+        ],
+        [6, 6, 0, 0],
+        "two spans weren't counted from their nearest ends, either way round, or ones \
+         that share a line lay apart"
+    );
+}
+
+#[test]
+fn the_distance_is_counted_in_the_merged_file_whose_lines_main_moved() {
+    let cut = cut("past-merged", &[], &[(30, "// thirty, said the head")]);
+    let [far, near] = [18, 22].map(|after| {
+        let main = main_on(&cut, &cut.base, &[(BOTH, &reshaped(after, 12))]);
+        told(&cut, &main, None).unwrap_or_default()
+    });
+    fs::remove_dir_all(&cut.repo).unwrap();
+    assert!(
+        far.contains("(2) passed: "),
+        "twelve lines main laid from line 19, which push the head's line 30 to 42 in the \
+         merged file, twelve past them, failed as if it still lay at 30: {far}"
+    );
+    assert!(
+        near.contains(
+            "(2) FAILED: in mycelium/src/a.rs main's lines 23 to 34 and the head's line 42 \
+             lie 8 lines apart"
+        ),
+        "the head's line wasn't named where it lies in the merged file: {near}"
+    );
+}
+
+#[test]
+fn a_file_whose_id_moved_fails_the_first_term_and_one_held_by_its_own_lines_the_second() {
+    let repo = scratch("past-ids");
+    let less = |lines: &[(usize, &str)]| text(lines).replace("// line 30\n", "");
+    let base = laid(&repo, &[(BOTH, &text(&[])), (MAINS, "// b\n")]);
+    let head = laid(&repo, &[(BOTH, &less(&[(10, "// ten, said the head")]))]);
+    let cut = Cut { repo, base, head };
+    let main = main_on(&cut, &cut.base, &[(BOTH, &less(&[]))]);
+    let moved = told(&cut, &main, None).unwrap_or_default();
+    let main = main_on(&cut, &cut.base, &[(BOTH, &text(&[(13, "// said main")]))]);
+    let own = told(&cut, &main, None).unwrap_or_default();
+    fs::remove_dir_all(&cut.repo).unwrap();
+    assert!(
+        moved.contains(": (1) FAILED: mycelium/src/a.rs's change reads ")
+            && moved.ends_with(
+                "; (2) and (3) are read only over a merge whose ids stand; so no run made \
+                 before stands, and the head is remade on main and gated again"
+            ),
+        "a file both took one line out of, whose change reads another id over the merge \
+         git makes with no conflict, didn't fail the first term: {moved}"
+    );
+    assert!(
+        own.contains(": (1) passed: ")
+            && own.contains(
+                "(2) FAILED: in mycelium/src/a.rs main's line 13 and the head's line 10 lie \
+                 3 lines apart"
+            )
+            && !own.contains("may land"),
+        "a file of Rust whose id moved by a line main laid three from the head's, held by \
+         its own lines alone, was told a run stands: {own}"
+    );
+}
+
+#[test]
+fn a_real_diff_of_a_file_named_with_a_space_and_marked_as_no_text_is_read_by_its_lines() {
+    let repo = scratch("past-shape");
+    let spaced = "mycelium/src/a b.rs";
+    let marked = (".gitattributes", "*.rs -diff\n");
+    let base = laid(&repo, &[(spaced, "fn gone() {}\n"), marked]);
+    let next = laid(&repo, &[(spaced, "fn stays() {}\n")]);
+    let read = lines::between(&repo, &base, &next, None).map(|changes| {
+        changes
+            .into_iter()
+            .map(|change| (rust(&change.file), change.file, change.out, change.laid))
+            .collect::<Vec<_>>()
+    });
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        read,
+        Ok(vec![(
+            true,
+            spaced.to_owned(),
+            vec!["fn gone() {}".to_owned()],
+            vec!["fn stays() {}".to_owned()]
+        )]),
+        "a file an attribute marks as no text had no lines read, or one named with a space \
+         was named with the tab git ends such a name with and read as no Rust"
+    );
+}
+
+#[test]
 fn a_diff_is_read_by_the_counts_its_headings_give_and_no_line_of_a_file_as_a_heading() {
     let diff = "diff --git a/x.rs b/x.rs\n--- a/x.rs\n+++ b/x.rs\n@@ -3,2 +3 @@ fn x() {\n\
                 --- a/not a heading\n-two\n+++ b/nor this\n\\ No newline at end of file\n\
