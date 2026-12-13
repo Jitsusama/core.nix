@@ -2940,9 +2940,17 @@ On any other system, a Mac and an ARM Linux machine among them, no check
 runs, and the package runs them as it builds. A guard built where its code
 can't be run, an ARM machine's on an x86 builder, holds none, since nothing
 would run them: that machine is warned that nothing ran them, until
-`jitsusama.disk-guard.scenariosVouchedSource` names the source that passed
-them on its own system. A warning fails `core.lib.evaluates`, so a machine
-built that way names the source to pass it. Its config files are refused by
+`jitsusama.disk-guard.scenariosVouchedSource` names the source its guard is
+built from, which the warning says. That source holds no scenario: what
+passes them is the machine built on its own system, whose guard is of the
+same source with the scenarios beside it. A warning fails
+`core.lib.evaluates`; a machine built that way names the source, as the
+text its warning gives, once it has been built on its own system and not
+before, since its naming it is all that says the scenarios ran. Once the
+guard's source moves it is warned again, of both paths. The option is the
+machine's word, which nothing checks, and a move of the compiler, of how the
+guard is built, or of a scenario alone moves no source.
+Its config files are refused by
 a guard made for its builder, which holds no scenario whatever that
 builder's system, so a scenario's change makes no new config file either.
 `nix fmt` from the repository root formats the Rust as it formats everything

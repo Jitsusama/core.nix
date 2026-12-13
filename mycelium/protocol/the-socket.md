@@ -333,7 +333,7 @@ own start. Only the
 person's own login says one, so an agent's is refused, as is one
 naming neither a held id nor a host and conversation, one with a
 word or a window written past 65535 bytes, and one past the 256 joins
-a node keeps. It says nothing more. `mycelium attach --on` and
+of this machine's own a node keeps. It says nothing more. `mycelium attach --on` and
 `--through` say it as they join, from kitty's `KITTY_WINDOW_ID`,
 `KITTY_LISTEN_ON` and `MYCELIUM_APP_ID`, while the join runs, saying
 it again after the node comes back, after a second doubling to thirty,
@@ -362,7 +362,23 @@ nothing of who asked it on the other machine; a join begun by a
 build from before this says none until it ends. It is counted
 until that command ends, so one whose other machine went away
 without closing its connection is counted until this machine's SSH
-ends the command. A
+ends the command. A join may say `afar`, that it is such a view:
+`machine`, the machine it is from, shaped as a machine's name, and
+`person`, true where that machine said the view is the person's and
+left out otherwise. A node reads it from 13 December 2026, and
+nothing of mycelium's says it yet: the command a link's key runs
+here is to, once every node reads it, and until then a view from
+another machine is counted as a join of this machine's own, whoever
+looks on there. A view that says `afar` is counted apart from this
+machine's own joins, 64 from one machine and 256 from all at the
+most, and one past either is refused in words that say which and
+that one more is counted once one of those ends, as is one whose
+`machine` is shaped as no machine's name. One said the person's is
+counted as a join here is. While one stands that none said whose,
+the node says neither `joined` nor `unjoined_since` of its
+conversation, since that view may be an agent's or the person's,
+and says them again once it has left, `unjoined_since` then being
+that view's end where no other stands. A
 terminal another machine joins to a hold whose own program is
 such a join is counted all the same, since that hold counts it as
 it does any other. A window
@@ -5031,7 +5047,9 @@ said at that socket (`Joined`): `joined` how many stand, and
 clock read it; neither where it keeps no such leaving, none having
 been told it since it began or 256 other conversations' last joins
 having left since. Neither key means the node can't tell, never
-that nobody is there. From 13 December 2026 a node keeps each join
+that nobody is there. It says neither, too, while a view of that
+conversation from another machine stands that none said whose
+(`Joined`'s `afar`). From 13 December 2026 a node keeps each join
 of such a conversation told it in a file of its own beside
 `carries.jsonl` (`joins-<realm>.json`), by the number of the
 process that told it, written before the join is answered and again
@@ -5044,7 +5062,8 @@ hosted session's sprout, it says `joined` of that conversation only
 while a join told to itself stands, and otherwise neither key,
 never `joined` 0. A process that left while no node ran tells
 nothing again, so its conversation reads so until it ends. A node
-owes 256 joins at the most: where the file names more, it owes none
+owes 256 joins at the most: where the file names more, views from
+other machines among them, it owes none
 and reads each conversation they name so until it ends. A node
 that finds no such file, or one it can't read, as the first to keep
 one does, reads every conversation a host there holds as it begins
@@ -6647,8 +6666,8 @@ session's presence says of it, and is written with the rest where it
 is a whole number from 1 to 9007199254740991, the most the harness
 reads as a count. One of any other shape, and one beside any act but
 `answer`, is passed over as a field of no name is and refuses
-nothing: the answer is written without it, and its session then
-refuses it in its own words where its ask or its look says a showing.
+nothing: the answer is written without it, and what its session makes of
+an answer naming no showing is its harness's.
 A node from before this word (13 December 2026) passes every `raised`
 over so, at a link's far end as where the steer was first asked, so
 nothing is refused for it and no order of nodes is owed. The

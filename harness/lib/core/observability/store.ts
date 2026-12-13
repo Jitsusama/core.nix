@@ -1,0 +1,378 @@
+import { type Db, openDb } from "../internal/sqlite/db.ts";
+import {
+	addedColumn,
+	asOneStep,
+	columnsOf,
+} from "../internal/sqlite/opened-together.ts";
+import { sqlFile } from "../internal/sqlite/sql-file.ts";
+import { turnedToWal } from "../internal/sqlite/wal.ts";
+import type {
+	RunRecord,
+	RunRollup,
+	RunSummary,
+	VerifyOutcome,
+} from "./types.ts";
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Filter for {@link RunStore.queryRuns}. */
+export interface RunQuery {
+	readonly runId?: string;
+}
+
+/** A SQLite-backed store of subagent run records. */
+export interface RunStore {
+	recordRun(record: RunRecord): Promise<void>;
+	queryRuns(filter?: RunQuery): Promise<RunRecord[]>;
+	summarizeRun(runId: string): Promise<RunSummary | null>;
+	/**
+	 * Weekly per-model, per-persona summaries, computed from the rows
+	 * rather than materialised beside them. Nothing has to run for this
+	 * to be current, and no row is ever discarded to produce it.
+	 */
+	queryRollups(): Promise<RunRollup[]>;
+	close(): Promise<void>;
+}
+
+const SCHEMA = sqlFile(new URL("./schema.sql", import.meta.url));
+const KEEP_ONE_ROW_A_SUBAGENT = sqlFile(
+	new URL("./keep-one-row-a-subagent.sql", import.meta.url),
+);
+const RECORD_RUN = sqlFile(new URL("./record-run.sql", import.meta.url));
+const RUN_SUMMARY = sqlFile(new URL("./run-summary.sql", import.meta.url));
+const ROLLUPS = sqlFile(new URL("./rollups.sql", import.meta.url), {
+	week_ms: WEEK_MS,
+});
+
+interface RunRow {
+	run_id: string;
+	subagent_id: string;
+	kind: string;
+	model: string;
+	persona: string;
+	verify_outcome: string;
+	retries_to_valid: number;
+	warning_count: number;
+	exit_code: number;
+	tokens_input: number;
+	tokens_output: number;
+	tokens_cache_read: number;
+	tokens_cache_write: number;
+	tokens_total: number;
+	cost_input: number;
+	cost_output: number;
+	cost_cache_read: number;
+	cost_cache_write: number;
+	cost_total: number;
+	started_at: number;
+	metered: number;
+	session_id: string | null;
+	cwd: string | null;
+	repo: string | null;
+	ended_at: number | null;
+	thinking_level: string | null;
+	subagent_session_ids: string | null;
+}
+
+/**
+ * Open (creating if needed) a run store at the given path.
+ * WAL mode plus a busy timeout keep the single parent writer
+ * safe against readers; subagents never touch the file.
+ */
+export async function openRunStore(dbPath: string): Promise<RunStore> {
+	const db = await openDb(dbPath);
+	try {
+		await turnedToWal(db);
+		await db.exec(SCHEMA);
+		await migrate(db);
+	} catch (error) {
+		// A store that can't be opened holds nothing of its file: a
+		// connection left open would keep any lock its last step held.
+		await db.close().catch(() => undefined);
+		throw error;
+	}
+	return new SqliteRunStore(db);
+}
+
+/**
+ * Bring a store forward to the current shape, in place and without
+ * losing a row.
+ *
+ * This is the only schema path: a new store is created at the original
+ * shape and migrated like any other, so every test that opens a fresh
+ * store also exercises the migration an existing file will meet.
+ * Every step is additive, a column or an index, so nothing a store
+ * already holds can be lost by opening it.
+ *
+ * Several may open one store at once: two conversations of a host, or
+ * two sessions on a machine's first day. Each reads what is missing
+ * and then adds it, so two can both find a column missing, and the
+ * store lets only one add it. The other is not failed for that: each
+ * step is taken as done where the store has it afterwards, whoever
+ * added it.
+ */
+async function migrate(db: Db): Promise<void> {
+	const columns = await columnsOf(db, "runs");
+
+	if (
+		!columns.has("metered") &&
+		(await addedColumn(db, "runs", "metered", "INTEGER NOT NULL DEFAULT 1"))
+	) {
+		// Rows written before this column existed recorded an unmetered
+		// run as zero cost. Zero tokens identifies them: a run that did
+		// anything consumed some, and all 75 such rows in the real store
+		// had none. Only backfilled by the opener that adds the column,
+		// so a later metered run cannot be reclassified. The adding and
+		// this are two calls, as they always were: an opener that dies
+		// between them leaves those old rows read as metered.
+		await db.exec(
+			"UPDATE runs SET metered = 0 WHERE tokens_total = 0 AND cost_total = 0",
+		);
+	}
+
+	for (const [name, type] of [...ATTRIBUTION_COLUMNS, ...LAUNCH_COLUMNS]) {
+		if (!columns.has(name)) await addedColumn(db, "runs", name, type);
+	}
+
+	const indexes = await db.all<{ name: string }>(
+		"SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'runs_identity'",
+	);
+	if (indexes.length === 0) {
+		// A store written before one row a subagent may hold duplicates,
+		// which the file copies aside before it removes them, as one
+		// step: a second opener finds them gone and the index made.
+		await asOneStep(db, KEEP_ONE_ROW_A_SUBAGENT);
+	}
+}
+
+/**
+ * Where a run belonged, all nullable because a row written before these
+ * existed does not know, and a guess would charge work that did not
+ * incur the cost.
+ */
+const ATTRIBUTION_COLUMNS: ReadonlyArray<readonly [string, string]> = [
+	["session_id", "TEXT"],
+	["cwd", "TEXT"],
+	["repo", "TEXT"],
+	["ended_at", "INTEGER"],
+];
+
+/**
+ * How a run was launched, nullable for the same reason: rows written
+ * before these existed never said.
+ */
+const LAUNCH_COLUMNS: ReadonlyArray<readonly [string, string]> = [
+	["thinking_level", "TEXT"],
+	// A JSON array of session ids; null when not known.
+	["subagent_session_ids", "TEXT"],
+];
+
+class SqliteRunStore implements RunStore {
+	private readonly db: Db;
+
+	constructor(db: Db) {
+		this.db = db;
+	}
+
+	async recordRun(record: RunRecord): Promise<void> {
+		await this.db.run(RECORD_RUN, [
+			record.runId,
+			record.subagentId,
+			record.kind,
+			record.model,
+			record.persona,
+			record.verifyOutcome,
+			record.retriesToValid,
+			record.warningCount,
+			record.exitCode,
+			// An unmetered run stores zeros, which leave every sum exactly
+			// as excluding it would, and the flag beside them is what says
+			// the zeros are unknown rather than free.
+			record.tokens?.input ?? 0,
+			record.tokens?.output ?? 0,
+			record.tokens?.cacheRead ?? 0,
+			record.tokens?.cacheWrite ?? 0,
+			record.tokens?.total ?? 0,
+			record.cost?.input ?? 0,
+			record.cost?.output ?? 0,
+			record.cost?.cacheRead ?? 0,
+			record.cost?.cacheWrite ?? 0,
+			record.cost?.total ?? 0,
+			record.startedAt,
+			record.cost ? 1 : 0,
+			record.sessionId ?? null,
+			record.cwd ?? null,
+			record.repo ?? null,
+			record.endedAt ?? null,
+			record.thinkingLevel ?? null,
+			record.subagentSessionIds
+				? JSON.stringify(record.subagentSessionIds)
+				: null,
+		]);
+	}
+
+	async queryRuns(filter: RunQuery = {}): Promise<RunRecord[]> {
+		const where = filter.runId ? "WHERE run_id = ?" : "";
+		const params = filter.runId ? [filter.runId] : [];
+		const rows = await this.db.all<RunRow>(
+			`SELECT * FROM runs ${where} ORDER BY started_at ASC`,
+			params,
+		);
+		return rows.map(rowToRecord);
+	}
+
+	async summarizeRun(runId: string): Promise<RunSummary | null> {
+		const rows = await this.db.all<SummaryRow>(RUN_SUMMARY, [runId]);
+		const row = rows[0];
+		if (!row || row.subagent_count === 0) return null;
+		const freshInput = row.tokens_input + row.tokens_cache_read;
+		return {
+			runId,
+			subagentCount: row.subagent_count,
+			passed: row.passed,
+			failed: row.failed,
+			totalRetries: row.total_retries,
+			totalWarnings: row.total_warnings,
+			unmetered: row.unmetered,
+			tokens: {
+				input: row.tokens_input,
+				output: row.tokens_output,
+				cacheRead: row.tokens_cache_read,
+				cacheWrite: row.tokens_cache_write,
+				total: row.tokens_total,
+			},
+			cost: {
+				input: row.cost_input,
+				output: row.cost_output,
+				cacheRead: row.cost_cache_read,
+				cacheWrite: row.cost_cache_write,
+				total: row.cost_total,
+			},
+			cacheReadRatio: freshInput === 0 ? 0 : row.tokens_cache_read / freshInput,
+		};
+	}
+
+	/**
+	 * Summaries over every row held, unioned with the legacy table.
+	 *
+	 * Computed rather than materialised, because the only reason to
+	 * materialise was that the rows behind it were being deleted. They
+	 * are not any more: the whole corpus is a rounding error on disk and
+	 * discarding detail to save it was never a trade worth making.
+	 *
+	 * The legacy rows are unioned in rather than ignored, since for the
+	 * period before this changed they are all that is left.
+	 */
+	async queryRollups(): Promise<RunRollup[]> {
+		const rows = await this.db.all<RollupRow>(ROLLUPS);
+		return rows.map((row) => ({
+			weekStart: row.week_start,
+			model: row.model,
+			persona: row.persona,
+			runCount: row.run_count,
+			totalRetries: row.total_retries,
+			totalWarnings: row.total_warnings,
+			tokensTotal: row.tokens_total,
+			costTotal: row.cost_total,
+			cacheReadRatio:
+				row.fresh_input === 0 ? 0 : row.cache_read / row.fresh_input,
+		}));
+	}
+
+	async close(): Promise<void> {
+		await this.db.close();
+	}
+}
+
+interface RollupRow {
+	week_start: number;
+	model: string;
+	persona: string;
+	run_count: number;
+	total_retries: number;
+	total_warnings: number;
+	tokens_total: number;
+	cost_total: number;
+	cache_read: number;
+	fresh_input: number;
+}
+
+interface SummaryRow {
+	subagent_count: number;
+	passed: number;
+	failed: number;
+	total_retries: number;
+	total_warnings: number;
+	unmetered: number;
+	tokens_input: number;
+	tokens_output: number;
+	tokens_cache_read: number;
+	tokens_cache_write: number;
+	tokens_total: number;
+	cost_input: number;
+	cost_output: number;
+	cost_cache_read: number;
+	cost_cache_write: number;
+	cost_total: number;
+}
+
+/**
+ * Read the stored session list back. Anything that is not an array of
+ * strings reads as unknown rather than as a partial list, since a list
+ * with a session missing would join a job to less of its bill without
+ * saying so.
+ */
+function sessionIdsFrom(stored: string | null): readonly string[] | null {
+	if (stored === null) return null;
+	try {
+		const parsed: unknown = JSON.parse(stored);
+		return Array.isArray(parsed) &&
+			parsed.every((id): id is string => typeof id === "string")
+			? parsed
+			: null;
+	} catch {
+		// Not JSON, so not something this store wrote: unknown.
+		return null;
+	}
+}
+
+function rowToRecord(row: RunRow): RunRecord {
+	return {
+		runId: row.run_id,
+		subagentId: row.subagent_id,
+		kind: row.kind,
+		model: row.model,
+		persona: row.persona,
+		verifyOutcome: row.verify_outcome as VerifyOutcome,
+		retriesToValid: row.retries_to_valid,
+		warningCount: row.warning_count,
+		exitCode: row.exit_code,
+		tokens:
+			row.metered === 0
+				? null
+				: {
+						input: row.tokens_input,
+						output: row.tokens_output,
+						cacheRead: row.tokens_cache_read,
+						cacheWrite: row.tokens_cache_write,
+						total: row.tokens_total,
+					},
+		cost:
+			row.metered === 0
+				? null
+				: {
+						input: row.cost_input,
+						output: row.cost_output,
+						cacheRead: row.cost_cache_read,
+						cacheWrite: row.cost_cache_write,
+						total: row.cost_total,
+					},
+		startedAt: row.started_at,
+		sessionId: row.session_id ?? null,
+		cwd: row.cwd ?? null,
+		repo: row.repo ?? null,
+		endedAt: row.ended_at ?? null,
+		thinkingLevel: row.thinking_level ?? null,
+		subagentSessionIds: sessionIdsFrom(row.subagent_session_ids),
+	};
+}

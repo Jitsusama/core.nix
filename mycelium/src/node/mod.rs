@@ -15615,7 +15615,7 @@ impl<S: Store> Shared<S> {
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
-            Request::Joined { .. } => Err("a join's window is answered by `be_joined`".to_owned()),
+            Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
             Request::Takes(_) => {
                 Err("whether a start is taken is answered by `would_take`".to_owned())
@@ -26179,16 +26179,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             be_present(&shared, process, lines, writing).await;
             return;
         }
-        if let Ok(Request::Joined {
-            on,
-            held,
-            host,
-            conversation,
-            window,
-        }) = request
-        {
-            let joins = joins::Joins::named(held, host, conversation);
-            joins::be_joined(&shared, (on, joins, window), lines, writing).await;
+        if let Ok(Request::Joined(said)) = request {
+            joins::be_joined(&shared, said, lines, writing).await;
             return;
         }
         if let Ok(Request::Turn { session }) = request {

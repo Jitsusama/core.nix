@@ -1,0 +1,13 @@
+# Existing direct process sites, recorded 2026-11-09 for wave 2 migration.
+# Each extension domain owns its sites; process infrastructure remains here
+# until its owner documents an explicit exemption, which moves it to
+# session-state-exempt.txt with its reason. Counts only shrink.
+# Widened 2026-11-10 to lib/, host/ and packs/, the rest of what a hosted
+# conversation loads; K7 keys or exempts each of these with a reason.
+# Widened 2026-11-12 to module state (a top-level let, map or set): pi
+# caches a module by path within a folder, so a host's conversations
+# there share it. Each domain's owner keys it in a session slot or
+# exempts it with a reason.
+# Emptied 2026-11-13: every site is keyed or exempted, so the package
+# declares pi.sessionStateKeyed and a host shares one copy of its modules
+# across every folder. A new site fails until it is keyed or exempted.

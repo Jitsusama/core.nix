@@ -23,7 +23,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -350,15 +350,37 @@ fn seeing(answer: &Answer, now: i64) -> Value {
 /// Tells a session, as Joel, that he saw the look it wants seen,
 /// which lowers that want: the node hands the steer only to that
 /// session, whose harness takes it only from him and only for the
-/// want or the look it names.
+/// want or the look it names. The node says only that it handed the
+/// steer on; what the session made of it is said in the talk it
+/// went with, so the answer names one, and this gives its name.
 ///
 /// # Errors
 ///
 /// Why it wasn't told, in words for the line: the node didn't
 /// answer in time, which isn't that it handed nothing on, or it
 /// refused, in its words.
-pub fn saw(node: &Node, answer: &Answer, now: i64) -> Result<(), String> {
-    steered(node, &seeing(answer, now))
+pub fn saw(node: &Node, answer: &Answer, now: i64) -> Result<String, String> {
+    static MADE: AtomicU64 = AtomicU64::new(0);
+    let made = MADE.fetch_add(1, Ordering::Relaxed);
+    let talk = talk_named(now, std::process::id(), made);
+    steered(node, &with_talk(seeing(answer, now), &talk)).map(|()| talk)
+}
+
+/// A name for the talk an answer goes with, unlike any other this
+/// portal gives, by how many it has `made`, or another running
+/// beside it or after it does, by its process and the time. The
+/// node takes a name of letters, digits and hyphens no longer than
+/// 64, and refuses the steer of any other.
+fn talk_named(now: i64, process: u32, made: u64) -> String {
+    format!("portal-{now}-{process}-{made}")
+}
+
+/// A steer asked of the node, going with the talk named `talk`: the
+/// node keeps what the person said under that name, and its record
+/// there says whether the session took it.
+fn with_talk(mut ask: Value, talk: &str) -> Value {
+    ask["steer"]["id"] = json!(talk);
+    ask
 }
 
 /// One steer asked of the node, and why it wasn't taken.

@@ -88,6 +88,12 @@ fn node(socket: &Path) -> Receiver<Heard> {
 /// answering nothing, until the sender answered is let go; then it
 /// hangs up and takes no other.
 fn host(home: &Path, key: &str) -> Sender<()> {
+    opened_host(home, key).0
+}
+
+/// The same stand-in host, and the line its first join opened
+/// with, said once it is read.
+fn opened_host(home: &Path, key: &str) -> (Sender<()>, Receiver<String>) {
     let folder = home.join("r").join("pi-host");
     fs::DirBuilder::new()
         .recursive(true)
@@ -96,6 +102,7 @@ fn host(home: &Path, key: &str) -> Sender<()> {
         .expect("the hosts' folder");
     let listener = UnixListener::bind(folder.join(format!("{key}.sock"))).expect("a host's socket");
     let (keeps, kept) = channel::<()>();
+    let (says, opened) = channel();
     std::thread::spawn(move || {
         let Ok((stream, _)) = listener.accept() else {
             return;
@@ -103,10 +110,11 @@ fn host(home: &Path, key: &str) -> Sender<()> {
         let mut opening = String::new();
         let mut reading = BufReader::new(stream);
         let _ = reading.read_line(&mut opening);
+        let _ = says.send(opening);
         // Nothing is ever sent: this ends as the case lets go.
         let _ = kept.recv();
     });
-    keeps
+    (keeps, opened)
 }
 
 /// `mycelium attach --host work-attended --session c0ffee`, begun
@@ -132,14 +140,15 @@ fn attach_in(home: &Path, node: &Path, kitty: Option<&str>) -> Command {
 /// What kestrel's link key runs here, as SSH runs it for a client
 /// asking to join `c0ffee` through the pi host `work-attended`, as
 /// a view from kestrel does, with the node at `node` and its home
-/// `home`.
-fn keyed_in(home: &Path, node: &Path) -> Command {
+/// `home`. Its client's words end in `more`: what a client that
+/// says whose view it is adds, and nothing of one that doesn't.
+fn keyed_saying(home: &Path, node: &Path, more: &str) -> Command {
     let mut command = mycelium_in(home, node, &["ssh", "--from", "kestrel", "--state"]);
     command
         .arg(home.join("kept"))
         .env(
             "SSH_ORIGINAL_COMMAND",
-            "mycelium --realm work attach --host work-attended --session c0ffee",
+            format!("mycelium --realm work attach --host work-attended --session c0ffee{more}"),
         )
         .env_remove("MYCELIUM_FROM_A_WAY");
     command
@@ -271,12 +280,19 @@ fn a_join_through_a_pi_host_here_in_a_terminal_that_names_no_window_is_told_too(
 // longer.
 #[test]
 fn a_join_a_link_key_asks_through_a_pi_host_here_tells_its_node_while_it_joins() {
+    a_keyed_join_tells_its_node_while_it_joins("");
+}
+
+/// Holds a join a link key asks, its key's words ending in `more`,
+/// to telling this machine's node of it for as long as it joins and
+/// no longer.
+fn a_keyed_join_tells_its_node_while_it_joins(more: &str) {
     let home = short_home();
     let socket: PathBuf = home.path().join("node.sock");
     let heard = node(&socket);
     let keeps = host(home.path(), "work-attended");
 
-    let attach = keyed_in(home.path(), &socket)
+    let attach = keyed_saying(home.path(), &socket, more)
         .spawn()
         .expect("mycelium runs");
     let its = attach.id().to_string();
@@ -287,6 +303,40 @@ fn a_join_a_link_key_asks_through_a_pi_host_here_tells_its_node_while_it_joins()
     assert_eq!(said, Ok(joined_in(&window)), "the node is told of it");
     let_go(&heard);
     ended(attach);
+}
+
+// A view from another machine may be an agent's there, and an
+// agent's view is nobody's. Its link key's words may say whose it
+// is: one said an agent's joins the host as any does, and this
+// machine's node is told of no join, so it counts nobody for it.
+#[test]
+fn a_join_a_link_key_says_is_an_agents_joins_its_host_and_tells_no_node() {
+    let home = short_home();
+    let socket: PathBuf = home.path().join("node.sock");
+    let heard = node(&socket);
+    let (keeps, opened) = opened_host(home.path(), "work-attended");
+
+    let attach = keyed_saying(home.path(), &socket, " --by agent")
+        .spawn()
+        .expect("mycelium runs");
+    let joined = opened.recv_timeout(WITHIN);
+    let said = heard.recv_timeout(Duration::from_secs(3));
+    // Whatever was heard, the host lets the join go, so it ends.
+    drop(keeps);
+    assert!(joined.is_ok(), "the host is joined: {joined:?}");
+    assert_eq!(
+        said,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout),
+        "an agent's view is told to no node"
+    );
+    ended(attach);
+}
+
+// One its key's words say is the person's is told as a view from
+// that machine was before its key said whose.
+#[test]
+fn a_join_a_link_key_says_is_the_persons_tells_its_node_while_it_joins() {
+    a_keyed_join_tells_its_node_while_it_joins(" --by person");
 }
 
 // A node that isn't up as the join begins is told once it is: a join

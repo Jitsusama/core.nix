@@ -1,0 +1,310 @@
+/**
+ * The person's word that they are back, pressed at the desk: the
+ * machine's word and the mark beside it turn to here as a session's
+ * word turns them, a cloud machine and a run from no desk are refused,
+ * and each ending says one line of its own and a status to act on.
+ */
+
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	DESK_STATUS,
+	DESK_WORD_HELP,
+	deskAsked,
+	saidBackAtTheDesk,
+} from "../../../../lib/internal/away/desk-word.ts";
+import {
+	hereMarkPath,
+	keepHereMark,
+	publishMachineWord,
+	readMachineWord,
+} from "../../../../lib/internal/away/machine.ts";
+
+let dir: string;
+let word: string;
+
+const LEFT = new Date("2026-12-12T09:00:00.000Z");
+const PRESSED = new Date("2026-12-12T15:40:00.000Z");
+
+beforeEach(() => {
+	dir = mkdtempSync(join(tmpdir(), "desk-word-"));
+	word = join(dir, "away", "machine.json");
+});
+
+afterEach(() => {
+	rmSync(dir, { recursive: true, force: true });
+});
+
+/** The mark beside the word, as its file says it. */
+const mark = (): string => readFileSync(hereMarkPath(word), "utf8");
+
+/** A press with someone at the keys by the desktop's mark, on no cloud machine. */
+const pressed = (
+	desk: "someone" | "nobody" | "unmarked" | "untold" = "someone",
+) => saidBackAtTheDesk({ now: PRESSED, word, room: false, desk });
+
+/** What the word keeps of a press, by what the desk's mark said. */
+const by = (desk: string): string =>
+	`said back by a press at the desk's shell, run by process ${process.ppid}, ${desk}`;
+
+describe("a press at the desk that says the person is back", () => {
+	it("turns the word and the mark to here, dated by the press", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 0,
+			line: "marked here at 2026-12-12T15:40:00.000Z: the absence said at 2026-12-12T09:00:00.000Z is over for every session on this machine",
+		});
+		expect(readMachineWord(word)).toEqual({
+			at: PRESSED.toISOString(),
+			by: by("the desk's mark fresh"),
+		});
+		expect(mark()).toBe("here");
+		expect(statSync(hereMarkPath(word)).mtimeMs).toBe(PRESSED.getTime());
+	});
+
+	it("says in the word's trace that the machine keeps no desk mark, where it keeps none", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		expect(pressed("unmarked").status).toBe(0);
+		expect(readMachineWord(word)?.by).toBe(
+			by("on a machine that keeps no desk mark"),
+		);
+	});
+
+	it("leaves a word that says here as it stands, with its time", () => {
+		publishMachineWord(undefined, LEFT, word, "said back in a session");
+
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 0,
+			line: "the mark already says here, since 2026-12-12T09:00:00.000Z",
+		});
+		expect(readMachineWord(word)).toEqual({
+			at: LEFT.toISOString(),
+			by: "said back in a session",
+		});
+		expect(statSync(hereMarkPath(word)).mtimeMs).toBe(LEFT.getTime());
+	});
+
+	it("puts right a mark that says away beside a word that says here, and leaves the word its time", () => {
+		publishMachineWord(undefined, LEFT, word, "said back in a session");
+		keepHereMark("away", hereMarkPath(word));
+
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 0,
+			line: "the mark already says here, since 2026-12-12T09:00:00.000Z",
+		});
+		expect(mark()).toBe("here");
+		expect(readMachineWord(word)).toEqual({
+			at: LEFT.toISOString(),
+			by: "said back in a session",
+		});
+	});
+
+	it("says a word that says here stands unmarked where its mark can't be put right, and leaves the word", () => {
+		publishMachineWord(undefined, LEFT, word, "said back in a session");
+		rmSync(hereMarkPath(word));
+		mkdirSync(hereMarkPath(word));
+
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 20,
+			line: `the word at ${word} says here since 2026-12-12T09:00:00.000Z, but the mark beside it couldn't be made to say so: what follows the mark still holds what is theirs until that file can be written`,
+		});
+		expect(readMachineWord(word)?.at).toBe(LEFT.toISOString());
+	});
+
+	it("marks here on a machine that never kept a word, and says none stood there", () => {
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 0,
+			line: `marked here at 2026-12-12T15:40:00.000Z, for every session on this machine; no word stood at ${word} before`,
+		});
+		expect(mark()).toBe("here");
+		expect(readMachineWord(word)?.at).toBe(PRESSED.toISOString());
+	});
+
+	it("writes anew a word that can't be read, and says so", () => {
+		mkdirSync(join(dir, "away"));
+		writeFileSync(word, '{"away": {"since"');
+
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 0,
+			line: `marked here at 2026-12-12T15:40:00.000Z, for every session on this machine; the word that stood at ${word} couldn't be read and is written anew`,
+		});
+		expect(readMachineWord(word)).toEqual({
+			at: PRESSED.toISOString(),
+			by: by("the desk's mark fresh"),
+		});
+		expect(mark()).toBe("here");
+	});
+
+	it("writes nothing on a cloud machine, says where the press works, and ends 21", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		const answer = saidBackAtTheDesk({
+			now: PRESSED,
+			word,
+			room: true,
+			desk: "someone",
+		});
+
+		expect(answer).toEqual({
+			status: 21,
+			line: "this is a cloud machine, which keeps no mark of its own and follows the one at the machine the person sits at: nothing run here says they are back, so press it there",
+		});
+		expect(readMachineWord(word)?.away).toEqual({ since: LEFT.toISOString() });
+		expect(mark()).toBe("away");
+	});
+
+	it("marks nothing where the desktop's mark says nobody is at the keys", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		const answer = pressed("nobody");
+
+		expect(answer).toEqual({
+			status: 20,
+			line: "nothing was marked: the desktop's own mark says nobody has touched this machine's keys in ten minutes, and only a press from the desk says they are back. A line typed in a session on this machine, then its away tool, says it too",
+		});
+		expect(readMachineWord(word)).toEqual({
+			away: { since: LEFT.toISOString() },
+			at: LEFT.toISOString(),
+		});
+		expect(mark()).toBe("away");
+	});
+
+	it("marks nothing for a run told of no login's runtime folder", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+
+		const answer = pressed("untold");
+
+		expect(answer).toEqual({
+			status: 20,
+			line: "nothing was marked: this run was told of no login's runtime folder, where the desktop keeps its mark of someone at the keys, and only a press from the desk says they are back. A line typed in a session on this machine, then its away tool, says it too",
+		});
+		expect(readMachineWord(word)?.away).toEqual({ since: LEFT.toISOString() });
+		expect(mark()).toBe("away");
+	});
+
+	it.skipIf(process.getuid?.() === 0)(
+		"says the word couldn't be written, and what to look at, where its folder can't be written",
+		() => {
+			publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+			chmodSync(join(dir, "away"), 0o500);
+			try {
+				const answer = pressed();
+
+				expect(answer).toEqual({
+					status: 20,
+					line: `the word at ${word} couldn't be written, so nothing is marked and no session heard: see whether this login may write its folder, which a fenced command never may`,
+				});
+				expect(readMachineWord(word)?.away).toEqual({
+					since: LEFT.toISOString(),
+				});
+				expect(mark()).toBe("away");
+			} finally {
+				chmodSync(join(dir, "away"), 0o700);
+			}
+		},
+	);
+
+	it("says every session is back and the mark is not, where the word was written and the mark couldn't be", () => {
+		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
+		rmSync(hereMarkPath(word));
+		mkdirSync(hereMarkPath(word));
+
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 20,
+			line: `the word was written at 2026-12-12T15:40:00.000Z, so every session on this machine is back, but the mark at ${hereMarkPath(word)} doesn't say here: a session's start puts it right, and until then what follows the mark still holds what is theirs`,
+		});
+		expect(readMachineWord(word)).toEqual({
+			at: PRESSED.toISOString(),
+			by: by("the desk's mark fresh"),
+		});
+	});
+
+	it("says a time the word keeps on one line, and no more than forty of it", () => {
+		mkdirSync(join(dir, "away"));
+		writeFileSync(
+			word,
+			JSON.stringify({ away: null, at: `2026\nx${"9".repeat(80)}` }),
+		);
+
+		const answer = pressed();
+
+		expect(answer).toEqual({
+			status: 0,
+			line: `the mark already says here, since 2026?x${"9".repeat(34)}`,
+		});
+	});
+});
+
+describe("what a run exits with", () => {
+	it("has four statuses, and ends a press that marked nothing above node's own", () => {
+		expect(DESK_STATUS).toEqual({
+			marked: 0,
+			unmarked: 20,
+			askedWrongly: 2,
+			noMarkHere: 21,
+		});
+		// Node keeps 1 to 13 for its own endings, and a signal's begin at 128.
+		for (const status of [DESK_STATUS.unmarked, DESK_STATUS.noMarkHere]) {
+			expect(status).toBeGreaterThan(13);
+			expect(status).toBeLessThan(126);
+		}
+	});
+
+	it("says in its help the statuses it ends on", () => {
+		expect(DESK_WORD_HELP).toContain(
+			"exits 0 once the mark reads here, 20 where",
+		);
+		expect(DESK_WORD_HELP).toContain("2 when asked wrongly, and 21 on a cloud");
+	});
+});
+
+describe("what a run of the command is asked", () => {
+	it("takes back, alone", () => {
+		expect(deskAsked(["back"])).toEqual({ act: "back" });
+	});
+
+	it("says its help wherever it is asked for", () => {
+		expect(deskAsked(["back", "--help"])).toEqual({ help: true });
+	});
+
+	it("refuses no act, another act and words after back, naming the call", () => {
+		for (const args of [[], ["away"], ["back", "now"]]) {
+			const asked = deskAsked(args);
+			expect("wrong" in asked && asked.wrong).toContain("run `pi-here back`");
+		}
+	});
+
+	it("says back a word nobody knows whole on one line, and no more than forty of it", () => {
+		const asked = deskAsked([`a\nb${"x".repeat(100)}`]);
+
+		expect("wrong" in asked && asked.wrong).toMatch(
+			/^"a\\nbx{37}" is no act of this command/,
+		);
+	});
+});

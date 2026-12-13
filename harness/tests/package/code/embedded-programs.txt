@@ -1,0 +1,11 @@
+# Programs of more than five lines written as strings in the package's
+# code, before programs-live-in-their-own-files.test.ts held them, per
+# file and kind. The list only shrinks: move one into a file of its own
+# language and lower its count, or remove the line at 0.
+#
+# The two left stay for a reason: the ledger's turn insert is written
+# from the columns its facts name, so a new fact is one change, and the
+# article reader's worker is sent as source, for the reason article.ts
+# gives above it.
+lib/core/observability/ledger/shape.ts sql 1
+lib/core/web/article.ts page-js 1

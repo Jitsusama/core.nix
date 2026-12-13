@@ -3,6 +3,74 @@
 use super::*;
 
 #[test]
+fn a_list_opened_is_said_to_the_journal_once_and_again_as_another_takes_its_place() {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    let (heard, journal, folder) = journal::tests::listening("list-opened");
+    opened.window.journal = journal;
+    // What the journal was told of lists by the frames drawn since.
+    let drawn = |opened: &mut Opened| -> Vec<String> {
+        opened.window.draw().expect("it draws");
+        let entries = std::iter::from_fn(|| journal::tests::next(&heard));
+        let lists = entries.filter(|entry| entry.contains(" a list opened: "));
+        let said = |entry: String| entry.lines().next().unwrap_or_default().to_owned();
+        lists.map(said).collect()
+    };
+    assert_eq!(
+        drawn(&mut opened),
+        [""; 0],
+        "a list said with none floating"
+    );
+    opened.finds();
+    let cells = "MESSAGE=over GATE01 (Gate on a Room) a list opened: Cells, 2 listed";
+    assert_eq!(
+        drawn(&mut opened),
+        [cells],
+        "the list of cells as it opened"
+    );
+    // Typed over, left for its rows and under a command line it
+    // is the same list floating still.
+    opened.type_in("gate");
+    assert_eq!(
+        drawn(&mut opened),
+        [""; 0],
+        "typing over it opened it again"
+    );
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.type_in(":");
+    assert_eq!(
+        drawn(&mut opened),
+        [""; 0],
+        "a command line over it opened it"
+    );
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(
+        drawn(&mut opened),
+        [""; 0],
+        "the line left, it opened again"
+    );
+    // A level out is another list, said by its own title.
+    opened.type_in("-");
+    let out = drawn(&mut opened);
+    let [out] = out.as_slice() else {
+        panic!("the list a level out was said as {out:?}");
+    };
+    let named = "MESSAGE=over GATE01 (Gate on a Room) a list opened: Ostiole, ";
+    assert!(out.starts_with(named), "said as {out:?}");
+    // And once it has gone, the list of cells floated again is
+    // opened again.
+    runs(&mut opened, "q");
+    assert_eq!(drawn(&mut opened), [""; 0], "a list gone was said");
+    opened.finds();
+    assert_eq!(
+        drawn(&mut opened),
+        [cells],
+        "the list of cells opened again"
+    );
+    journal::tests::gone(&folder);
+}
+
+#[test]
 fn the_leader_s_f_floats_the_finder_over_the_cell_and_colon_q_takes_it_away() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 15));
     opened.until("ready");

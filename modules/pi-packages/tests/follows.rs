@@ -10,7 +10,8 @@ use std::time::SystemTime;
 
 use common::{Fixture, git};
 use pi_packages::config::{Config, Package};
-use pi_packages::follows;
+use pi_packages::environment;
+use pi_packages::follows::{self, Names};
 use pi_packages::run::{self, Done, Outcome, Pace};
 use serde_json::{Value, json};
 
@@ -131,7 +132,7 @@ fn a_ref_behind_what_is_installed_moves_nothing_and_is_said() {
         outcome.done,
         Done::Stays {
             commit: second.clone(),
-            names: Some(first),
+            names: Some(Names::Behind(first)),
         },
         "what is installed past its ref wasn't said to stay"
     );
@@ -350,6 +351,180 @@ fn a_first_install_whose_ref_is_off_the_branch_installs_nothing() {
 }
 
 #[test]
+fn a_ref_that_names_what_is_no_commit_is_said_so_and_not_as_unnamed() {
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    fixture.update();
+    let tree = git(&fixture.upstream, &["rev-parse", "HEAD^{tree}"]);
+    point(&fixture, JUDGED, &tree);
+
+    let refused = update(&config);
+
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.contains("is no commit") && why.contains(&tree)),
+        "a ref at a tree wasn't said to name what is no commit: {refused:?}"
+    );
+}
+
+#[test]
+fn a_ref_at_a_tag_of_a_commit_on_the_branch_takes_the_commit() {
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let judged = head(&fixture);
+    git(&fixture.upstream, &["tag", "-a", "-m", "judged", "judged"]);
+    let tag = git(&fixture.upstream, &["rev-parse", "refs/tags/judged"]);
+    point(&fixture, JUDGED, &tag);
+    fixture.change("second");
+
+    let taken = update(&config);
+
+    assert_ne!(
+        tag, judged,
+        "the tag is the commit, so the case proves nothing"
+    );
+    assert_eq!(
+        fixture.place().current_commit(),
+        Some(judged),
+        "a tag's commit wasn't taken for the ref that names the tag: {taken:?}"
+    );
+}
+
+#[test]
+fn a_first_install_refused_for_no_ref_says_the_fetch_that_failed_too() {
+    // The ref may be there and unfetched, so the fetch's own reason is
+    // the one to mend.
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let unnamed = update(&config);
+    fs::rename(&fixture.upstream, fixture.upstream.with_file_name("gone")).expect("a move");
+
+    let refused = update(&config);
+
+    assert!(
+        unnamed.as_ref().is_err_and(|why| !why.contains("fetch")),
+        "a fetch that worked was said to fail: {unnamed:?}"
+    );
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.contains("names no commit") && why.contains("fetch")),
+        "a failed fetch went unsaid where its ref named nothing: {refused:?}"
+    );
+}
+
+#[test]
+fn what_is_installed_apart_from_its_ref_stays_and_is_said_until_the_ref_holds_it() {
+    // A commit named by hand may be one a merge brought in, which the
+    // ref's commit neither holds nor is held by until the ref passes
+    // the merge.
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let first = head(&fixture);
+    point(&fixture, JUDGED, &first);
+    update(&config).expect("an update");
+    let (aside, merge) = merged_in(&fixture);
+    let before = git(&fixture.upstream, &["rev-parse", &format!("{merge}^1")]);
+    let key = config.packages[0].key.clone();
+    let (_, named) = run::update_at(&config, SystemTime::now(), Pace::Now, &key, &aside)
+        .expect("the package has that key");
+    point(&fixture, JUDGED, &before);
+
+    let apart = update(&config);
+    point(&fixture, JUDGED, &merge);
+    let held = update(&config);
+
+    assert!(
+        named.is_ok_and(|outcome| matches!(outcome.done, Done::Moved { .. })),
+        "the commit a merge brought in wasn't taken by hand"
+    );
+    assert_eq!(
+        apart.map(|outcome| outcome.done),
+        Ok(Done::Stays {
+            commit: aside.clone(),
+            names: Some(Names::Apart(before)),
+        }),
+        "what is installed apart from its ref wasn't said to stay"
+    );
+    assert_eq!(
+        held.map(|outcome| outcome.done),
+        Ok(Done::Moved {
+            from: Some(aside),
+            to: merge
+        }),
+        "a ref that came to hold what is installed wasn't taken"
+    );
+}
+
+#[test]
+fn what_is_installed_that_its_branch_doesnt_hold_is_refused_and_not_said_to_stay() {
+    // A branch made again without what is installed never comes to
+    // hold it, so «yet» would be false of it for as long as it stood.
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let first = head(&fixture);
+    fixture.change("second");
+    let dropped = head(&fixture);
+    point(&fixture, JUDGED, &dropped);
+    let installed = update(&config).expect("an update");
+    git(&fixture.upstream, &["reset", "--quiet", "--hard", &first]);
+    fixture.change("another second");
+    let remade = head(&fixture);
+    point(&fixture, JUDGED, &remade);
+
+    let refused = update(&config);
+
+    assert_eq!(
+        installed.done,
+        Done::Moved {
+            from: None,
+            to: dropped.clone()
+        },
+        "what the ref named first wasn't installed"
+    );
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.contains(&format!("doesn't hold {dropped}"))),
+        "what its branch doesn't hold wasn't refused by that: {refused:?}"
+    );
+    assert_eq!(
+        fixture.place().current_commit(),
+        Some(dropped),
+        "what was installed moved under a refusal"
+    );
+}
+
+#[test]
+fn the_commit_a_ref_names_is_read_for_whoever_asks() {
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let env = environment::build_env(&config);
+    let place = fixture.place();
+    let unfetched = follows::named(&config, &place, JUDGED, &env);
+    fixture.update();
+    let unnamed = follows::named(&config, &place, JUDGED, &env);
+    let judged = head(&fixture);
+    point(&fixture, JUDGED, &judged);
+    fixture.update();
+
+    let named = follows::named(&config, &place, JUDGED, &env);
+
+    assert_eq!(
+        unfetched,
+        Ok(None),
+        "a ref was read of a mirror not made yet"
+    );
+    assert_eq!(
+        unnamed,
+        Ok(None),
+        "a ref the repository lacks names a commit"
+    );
+    assert_eq!(named, Ok(Some(judged)), "the ref's commit wasn't read");
+}
+
+#[test]
 fn a_ref_at_a_merge_on_the_branch_is_taken() {
     let fixture = Fixture::new();
     let config = following(&fixture);
@@ -394,7 +569,7 @@ fn a_commit_named_by_hand_is_taken_over_the_ref() {
         after.done,
         Done::Stays {
             commit: cleared,
-            names: Some(first),
+            names: Some(Names::Behind(first)),
         },
         "the next update stepped back from the commit named by hand"
     );
@@ -424,7 +599,10 @@ fn a_package_told_no_ref_takes_its_branchs_head_whatever_a_ref_says() {
 
 #[test]
 fn a_package_left_where_it_is_says_what_its_ref_names() {
-    let behind = follows::stays("example.com/harness", "0123abcd", JUDGED, Some("89abcdef"));
+    let named =
+        |names: Names| follows::stays("example.com/harness", "0123abcd", JUDGED, Some(&names));
+    let behind = named(Names::Behind("89abcdef".to_owned()));
+    let apart = named(Names::Apart("89abcdef".to_owned()));
     let unnamed = follows::stays("example.com/harness", "0123abcd", JUDGED, None);
 
     assert_eq!(
@@ -432,6 +610,12 @@ fn a_package_left_where_it_is_says_what_its_ref_names() {
         "example.com/harness: stays at 0123abcd, since refs/judged/main names 89abcdef, \
          which is behind it",
         "a ref behind what is installed is said some other way"
+    );
+    assert_eq!(
+        apart,
+        "example.com/harness: stays at 0123abcd, since refs/judged/main names 89abcdef, \
+         which doesn't hold it yet",
+        "a ref apart from what is installed is said some other way"
     );
     assert_eq!(
         unnamed,
@@ -456,6 +640,26 @@ fn a_package_at_what_its_ref_names_says_so_and_a_folder_says_what_it_is_at() {
         "example.com/harness: at 0123abcd, the last to move inside under what \
          refs/judged/main names",
         "a folder is said to be at the commit its ref names"
+    );
+}
+
+#[test]
+fn status_says_what_the_ref_a_package_follows_names() {
+    let named = follows::told(JUDGED, &Ok(Some("0123abcd".to_owned())));
+    let unnamed = follows::told(JUDGED, &Ok(None));
+    let unread = follows::told(JUDGED, &Err("git said no".to_owned()));
+
+    assert_eq!(
+        named, "it follows refs/judged/main, which names 0123abcd",
+        "what a ref names is said some other way"
+    );
+    assert_eq!(
+        unnamed, "it follows refs/judged/main, which names no commit yet",
+        "a ref that names nothing is said some other way"
+    );
+    assert_eq!(
+        unread, "it follows refs/judged/main, which couldn't be read: git said no",
+        "a ref that couldn't be read is said some other way"
     );
 }
 
