@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{NO_MYCELIUM, NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
 use super::{
     Plan, RETRY_MOST_MS, RETRY_MS, Reached, Took, UNTIL_NOTED, UNTIL_REACHED, Unmarked, beyond,
-    rested, undo, wait, waits,
+    no_record, rested, undo, wait, waits,
 };
 use crate::pause::{Runs, System};
 
@@ -249,85 +249,102 @@ fn a_try_is_recordless_only_where_what_is_under_its_stops_name_was_read_and_is_n
         let (plan, mut runs) = (Plan::default(), Nowhere(0));
         let tried = Unmarked::default().undo(&plan, &state, &mut paused, "here", 6, &mut runs);
         assert_eq!(
-            tried.map(|tried| tried.recordless),
-            Some(recordless),
+            (
+                tried.map(|tried| tried.recordless),
+                no_record(&state, "stop-all-1")
+            ),
+            (Some(recordless), recordless),
             "{name}: a try says no resume asked it where what is under its stop's name \
              was read and is no record of that stop, gone, torn, JSON that is no object \
              or another stop's, and not where the stop's own record reads, resumed or \
              standing, by the id it gives or its file's name, nor where what is there \
-             couldn't be read, which may be a resume"
+             couldn't be read, which may be a resume; and a try that only writes an \
+             undo down weighs what is there the same"
         );
         let _ = std::fs::remove_dir_all(&state);
     }
 }
 
 #[test]
-fn an_undo_no_resume_asked_is_one_still_at_each_try_of_its_writing() {
-    let state = resumed("recordless-unwritten");
-    std::fs::remove_file(state.join("stops/stop-all-1.json")).expect("the record is taken away");
-    // A file where the pause's folder would be takes no record.
-    write(&state.join("paused"), "");
-    let record = json!({"id": "stop-all-1", "undone": null});
-    let (plan, mut runs) = (Plan::default(), Nowhere(0));
-    let mut minded = Unmarked::default();
-    let mut said = Vec::new();
-    for at in [6, 6 + RETRY_MS, 6 + 2 * RETRY_MS] {
-        if at == 6 + 2 * RETRY_MS {
-            std::fs::remove_file(state.join("paused")).expect("the folder's place is freed");
+fn an_undo_no_resume_asked_is_one_at_each_try_of_its_writing_while_no_record_reads() {
+    // Whether the stop's record is back, resumed, before the second
+    // try, and whether each try then says no resume asked the undo.
+    for (back, unasked) in [(false, [true, true, true]), (true, [true, false, false])] {
+        let state = resumed(&format!("recordless-unwritten-{back}"));
+        let stop = state.join("stops/stop-all-1.json");
+        let kept = std::fs::read_to_string(&stop).expect("the stop, resumed");
+        std::fs::remove_file(&stop).expect("the record is taken away");
+        // A file where the pause's folder would be takes no record.
+        write(&state.join("paused"), "");
+        let record = json!({"id": "stop-all-1", "undone": null});
+        let (plan, mut runs) = (Plan::default(), Nowhere(0));
+        let mut minded = Unmarked::default();
+        let mut said = Vec::new();
+        for nth in 0..3 {
+            if nth == 1 && back {
+                write(&stop, &kept);
+            }
+            if nth == 2 {
+                std::fs::remove_file(state.join("paused")).expect("the folder's place is freed");
+            }
+            let (mut paused, at) = (record.clone(), 6 + nth * RETRY_MS);
+            let one = minded.undo(&plan, &state, &mut paused, "here", at, &mut runs);
+            said.push(one.map(|tried| (tried.recordless, tried.took[0].failed.len())));
         }
-        let mut paused = record.clone();
-        let one = minded.undo(&plan, &state, &mut paused, "here", at, &mut runs);
-        said.push(one.map(|tried| (tried.recordless, tried.took[0].failed.len())));
+        assert_eq!(
+            said,
+            [
+                Some((unasked[0], 1)),
+                Some((unasked[1], 1)),
+                Some((unasked[2], 0))
+            ],
+            "back {back}: an undo no resume asked, whole but for its writing, is that \
+             undo at the try a minute on that only writes it down, and at the one \
+             that does, so each says no resume asked it; not once the stop's record \
+             reads there again, resumed, of which that would no longer be so"
+        );
+        let _ = std::fs::remove_dir_all(&state);
     }
-    assert_eq!(
-        said,
-        [Some((true, 1)), Some((true, 1)), Some((true, 0))],
-        "an undo no resume asked, whole but for its writing, is that undo at the \
-         try a minute on that only writes it down, and at the one that does, so \
-         each says no resume asked it"
-    );
-    let _ = std::fs::remove_dir_all(&state);
 }
 
 #[test]
 fn an_undo_a_resume_asked_is_one_still_though_its_record_goes_before_a_later_try() {
     let state = resumed("recordless-asked");
-    let plan = Plan {
-        mycelium: Some("/mycelium".into()),
-        ..Plan::default()
+    let stop = state.join("stops/stop-all-1.json");
+    let (plan, mut runs) = (Plan::default(), Nowhere(0));
+    // The pause's record as the last write left it. Each try after
+    // the first is by a daemon that minds nothing, as one started
+    // since, so what it knows of the tries before is in that record.
+    let kept = || -> Value {
+        let kept = std::fs::read_to_string(state.join("paused/stop-all-1.json"));
+        serde_json::from_str(&kept.expect("the pause is kept")).expect("and reads")
     };
-    let mut paused = json!({"id": "stop-all-1", "undone": null, "machines": [
-        {"machine": "room", "realm": null, "asked": true},
-    ]});
-    let mut runs = Nowhere(0);
-    let mut minded = Unmarked::default();
-    let mut said = Vec::new();
-    let mut look = |minded: &mut Unmarked, paused: &mut Value, at: u64| {
-        let one = minded.undo(&plan, &state, paused, "here", at, &mut runs);
-        said.push(one.map(|tried| tried.recordless));
+    let look = |at: u64, runs: &mut Nowhere| {
+        let mut paused = kept();
+        let one = Unmarked::default().undo(&plan, &state, &mut paused, "here", at, runs);
+        one.map(|tried| (tried.recordless, tried.took[0].failed.len()))
     };
-    look(&mut minded, &mut paused, 6);
-    std::fs::remove_file(state.join("stops/stop-all-1.json")).expect("the record is taken away");
-    look(&mut minded, &mut paused, 6 + RETRY_MS);
-    minded.forget("stop-all-1");
-    write(
-        &state.join("stops/stop-all-1.json"),
-        r#"{"id": "stop-all-1"}"#,
-    );
-    look(&mut minded, &mut paused, 6 + 2 * RETRY_MS);
-    std::fs::remove_file(state.join("stops/stop-all-1.json")).expect("and taken away again");
-    look(&mut minded, &mut paused, 6 + 3 * RETRY_MS);
+    // A resume typed, whose undo leaves here the thaw of what the
+    // stop froze, nothing answering.
+    let mut paused = json!({"id": "stop-all-1", "undone": null, "froze": ["work-1.scope"]});
+    let typed = undo(&plan, &state, &mut paused, "here", 6, &mut runs);
+    std::fs::remove_file(&stop).expect("the record is taken away");
+    let lost = look(6 + RETRY_MS, &mut runs);
+    // Found standing again, which a look strikes before it holds.
+    write(&stop, r#"{"id": "stop-all-1"}"#);
+    let mut standing = kept();
+    rested(&state, &mut standing, 6 + 2 * RETRY_MS);
+    let stood = look(6 + 2 * RETRY_MS, &mut runs);
+    std::fs::remove_file(&stop).expect("and taken away again");
+    let unasked = look(6 + 3 * RETRY_MS, &mut runs);
     assert_eq!(
-        (said, paused["undone"].is_null()),
-        (
-            vec![Some(false), Some(false), Some(false), Some(true)],
-            true
-        ),
-        "an undo a resume asked, a room out of reach left, is asked by it still at \
-         the try after its stop's record went, which says of none that no resume \
-         was read; once its stop is found standing that is forgotten, a try that \
-         reads the stop standing is asked by no resume, and the try after, which \
-         reads no record, says so"
+        (typed[0].failed.len(), lost, stood, unasked),
+        (1, Some((false, 1)), Some((false, 2)), Some((true, 1))),
+        "an undo a resume asked, typed, a thaw left here, is asked by it still at a \
+         daemon's try after its stop's record went, which says of none that no \
+         resume was read; once its stop is found standing that is struck, a try \
+         that reads the stop standing is asked by no resume, and the try after, \
+         which reads no record, says so"
     );
     let _ = std::fs::remove_dir_all(&state);
 }

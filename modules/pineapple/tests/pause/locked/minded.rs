@@ -388,6 +388,31 @@ fn an_undo_no_resume_asked_says_so_until_its_mark_is_written() {
 }
 
 #[test]
+fn an_undo_a_typed_resume_began_is_a_resumes_still_once_its_stops_record_goes() {
+    let (state, mut here, [kept, aside]) = alone("typed-then-lost");
+    resumed(&state, 5);
+    // Agents' timers refuse their start, a step left here.
+    here.refusing = Some("--user start -- cadence");
+    let typed = pause::settle(&plan(), &state, "here", 7, &mut here).expect("settles");
+    fs::rename(&kept, &aside).expect("the stop's record set aside");
+    // Each look is a daemon's that minds nothing, as one started
+    // since the look before.
+    let (left, _) = minded(&mut Tending::default(), &state, 7 + 60_000, &mut here);
+    here.refusing = None;
+    let (done, _) = minded(&mut Tending::default(), &state, 7 + 120_000, &mut here);
+    assert!(
+        typed[0].failed.len() == 1
+            && left.len() == 1
+            && left[0].starts_with("<4>resuming every session on here; here couldn't start ")
+            && done == ["resuming every session on here"],
+        "a resume typed whose undo left a step here is a resume's undo still at \
+         each look after its stop's record went, whichever daemon looks: none \
+         says no resume was read, of a stop Joel resumed: {typed:?} {left:?} {done:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
     let (state, mut here, [kept, aside]) = alone("locked-read-only-stood-told");
     let Some(shut) = Shut::at(&state) else {
