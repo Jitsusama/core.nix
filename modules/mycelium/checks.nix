@@ -12672,52 +12672,50 @@ onLinux {
   # machine names the mycelium its link keys run in one option, core's
   # where it names none, and a system that holds the account's home
   # refuses a path that names another mycelium first, with both builds.
-  # The named build is a stand-in never built, since a key's line and a
-  # refusal are only read as text.
+  # The named build is the one core gives a machine for its nodes, read
+  # and never built, since a key's line and a refusal are only text.
   mycelium-link-keys-run-the-build-the-path-names =
     let
-      named = pkgs.writeShellScriptBin "mycelium" "";
-      source = self.lib.mycelium // {
-        packages = lib.mapAttrs (_: _: { default = named; }) self.lib.mycelium.packages;
+      source = self.lib.myceliumNamed;
+      key = "ecdsa-sha2-nistp256 AAAAone";
+      linked = {
+        account = "someone";
+        linkedFrom.personal.one = key;
       };
-      # A NixOS workstation linked from one machine, whose account's home
-      # is `home` besides its links and whose system says `system` besides.
-      machine =
-        home: system:
-        bareNixos [
-          self.nixosModules.workstation
+      # A workstation whose account's home is `home` besides its links
+      # and whose system says `system` of mycelium.
+      laid =
+        bare: role: home: system:
+        bare [
+          role
           {
             home-manager.users.someone = home // {
               jitsusama.mycelium = links;
             };
           }
-          {
-            jitsusama.mycelium = {
-              account = "someone";
-              linkedFrom.personal.one = "ecdsa-sha2-nistp256 AAAAone";
-            }
-            // system;
-          }
+          { jitsusama.mycelium = system; }
         ];
+      # The same on NixOS, linked from one machine.
+      machine = home: system: laid bareNixos self.nixosModules.workstation home (linked // system);
+      # Core's build and the named one, each of a machine's own system.
+      core = machine: lockedFor machine.pkgs.stdenv.hostPlatform.system;
+      named = machine: source.packages.${machine.pkgs.stdenv.hostPlatform.system}.default;
       path = build: builtins.unsafeDiscardStringContext (toString build);
-      # Whether the one key line of `machine` runs `build`.
+      # Whether the one key line of `who` on `machine` runs `build` with
+      # the words every link key is pinned to, the line read whole.
       runs =
-        build: machine:
-        let
-          lines = machine.config.users.users.someone.openssh.authorizedKeys.keys;
-        in
-        lib.length lines == 1
-        && lib.hasPrefix ''restrict,pty,command="${path build}/bin/mycelium '' (
-          builtins.unsafeDiscardStringContext (lib.head lines)
-        );
+        who: build: machine:
+        map builtins.unsafeDiscardStringContext
+          machine.config.users.users.${who}.openssh.authorizedKeys.keys == [
+          ''restrict,pty,command="${path build}/bin/mycelium --realm personal ssh --from one" ${key}''
+        ];
       # What `machine` refuses of its path and its keys, each message whole.
       refused =
         machine:
         map (check: builtins.unsafeDiscardStringContext check.message) (
           lib.filter (
             check:
-            !check.assertion
-            && lib.hasPrefix "jitsusama.mycelium.linkedFrom: the search path of someone" check.message
+            !check.assertion && lib.hasPrefix "jitsusama.mycelium.linkedFrom: the search path of" check.message
           ) machine.config.assertions
         );
       # Whether `machine` refuses a path naming `first` over keys that
@@ -12728,30 +12726,63 @@ onLinux {
           said = refused machine;
         in
         lib.length said == 1
-        && lib.hasInfix "names the mycelium ${path first} first" (lib.head said)
-        && lib.hasInfix "link keys run ${path keyed}:" (lib.head said);
+        && lib.hasInfix "the search path of someone names the mycelium ${path (first machine)} first" (
+          lib.head said
+        )
+        && lib.hasInfix "link keys run ${path (keyed machine)}:" (lib.head said);
+      # A home that puts the named build on its path ahead of core's, and
+      # one that puts it behind.
       ahead = {
-        home.packages = [ (lib.hiPrio named) ];
+        home.packages = [ (lib.hiPrio (named plain)) ];
+      };
+      behind = {
+        home.packages = [ (lib.lowPrio (named plain)) ];
       };
       naming = {
         linkEndFrom = source;
       };
       plain = machine { } { };
       one = machine ahead naming;
+      # A machine whose keys go to an account it holds no home for.
+      apart = bareNixos [
+        self.nixosModules.workstation
+        { users.users.another.isNormalUser = true; }
+        {
+          jitsusama.mycelium = {
+            account = "another";
+            linkedFrom.personal.one = key;
+          }
+          // naming;
+        }
+      ];
+      onMac = laid bareDarwin self.darwinModules.workstation {
+        home.packages = [ (lib.hiPrio (named (bareDarwin [ ]))) ];
+      } linked;
     in
     holds "mycelium-link-keys-run-the-build-the-path-names"
-      "A machine can't name the mycelium its link keys run, or a system that holds the account's home lets the keys run another build than the account's search path names first."
+      "A machine can't name the mycelium its link keys run, or a system that holds the account's home lets the keys run another build than the account's search path names first, or refuses where it holds no such home or lays no link key."
       (
-        runs keyedFor plain
+        path (named plain) != path (core plain)
+        && runs "someone" (core plain) plain
         && refused plain == [ ]
-        && runs named one
+        && runs "someone" (named one) one
         && refused one == [ ]
-        # The path names the node's build first and the keys stay core's.
-        && refuses named keyedFor (machine ahead { })
+        # The path names the node's build first and the keys stay core's,
+        # on either kind of machine.
+        && refuses named core (machine ahead { })
+        && refuses named core onMac
         # The keys run the named build and the path stays core's.
-        && refuses keyedFor named (machine { } naming)
-        # A system that holds no home for the account reads no path.
-        && refused keyed == [ ]
+        && refuses core named (machine { } naming)
+        # The path's first is the one that wins the name, not the one
+        # named last: a build put behind core's leaves core's first.
+        && refused (machine behind { }) == [ ]
+        && refuses core named (machine behind naming)
+        # A machine that lays no link key has no end to loop.
+        && refused (laid bareNixos self.nixosModules.workstation ahead { account = "someone"; }) == [ ]
+        # A system that holds no home for the account reads no path,
+        # whatever its keys run.
+        && runs "another" (named apart) apart
+        && refused apart == [ ]
       );
 
   # The words each link key is pinned to, read from every line a machine's

@@ -103,9 +103,15 @@ in
         does, names that source here too, or each link to it ends and
         begins again every minute. Where this system holds the account's
         home, a path whose first mycelium is another build than the keys
-        run is refused, as far as a package says its program is
-        mycelium; a home laid apart from its system is read by nothing
-        here.
+        run is refused. That reads the home's own packages alone, those
+        that say their program is mycelium, and tells two builds apart
+        by their store paths: a mycelium the system itself puts on the
+        account's path, or one a home laid apart from its system puts
+        there, is read by nothing here, and a wrapper of the keys' own
+        build is refused though no link would end. The build named here
+        is run by every key filed in `linkedFrom`, under the words core
+        pins its own to; core's checks read core's build alone, so what
+        a named one lets a key do is the naming machine's to read.
       '';
     };
 
@@ -140,7 +146,7 @@ in
       }
       {
         assertion = ahead == null;
-        message = "jitsusama.mycelium.linkedFrom: the search path of ${toString cfg.account} names the mycelium ${toString ahead} first, and the link keys run ${package}: an end of a link ends for the build the path names, so each link here would end and begin again every minute. Name in jitsusama.mycelium.linkEndFrom the source that path's mycelium is built from, or take the other mycelium off the path.";
+        message = "jitsusama.mycelium.linkedFrom: the search path of ${toString cfg.account} names the mycelium ${toString ahead} first, and the link keys run ${package}: an end of a link ends for the build the path names, so each link here would end and begin again every minute. Name in jitsusama.mycelium.linkEndFrom the source that path's mycelium is built from, leaving it unset where that is core's own, or put the build the keys run first on that path.";
       }
       # Both go into the key's command, so each is a plain name.
       {
