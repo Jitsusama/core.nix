@@ -12,15 +12,22 @@
 //! more than they do, and what it names is held to the branch here: a
 //! commit the branch's own line never stood at is refused, as one a
 //! merge brought in is, and so is a step back from what is installed,
-//! which stays until the ref names a commit at or past it. What is
-//! installed that the branch doesn't hold at all, as after the package
-//! turned to another repository or its branch was made again, is no
-//! step back to tell: the ref's commit is taken, as a package that
-//! follows no ref takes such a branch's head. That keeps
+//! which stays until the ref names a commit at or past it. That keeps
 //! out a commit from elsewhere; a landing of the branch's own that
 //! nothing judged is kept out by the ref alone. A ref that names
 //! nothing yet moves nothing either, and installs nothing where no
 //! version is: the branch's head is never taken in its stead.
+//!
+//! One state has no step back to tell. What is installed that the
+//! branch doesn't hold, and that doesn't hold the ref's commit either,
+//! as after the package turned to another repository or its branch was
+//! made again without it, sits apart from everything the ref can come
+//! to name: the ref's commit is taken, as a package that follows no
+//! ref takes such a branch's head, and the update says it crossed
+//! ([`Followed::Crosses`]). Nothing there says the commit taken is the
+//! newer, so whoever may make the branch again and move the ref can
+//! put an older tree on a follower so, and the saying is the trail it
+//! leaves.
 
 use crate::config::{Config, Package};
 use crate::environment::run;
@@ -30,8 +37,12 @@ use crate::version::{self, Place};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Followed {
     /// The commit the ref names: on the branch's own line, and at or
-    /// past what is installed where the branch holds that at all.
+    /// past what is installed.
     Takes(String),
+    /// The commit the ref names, on the branch's own line, where the
+    /// branch doesn't hold what is installed and what is installed
+    /// doesn't hold the commit: nothing says which is the newer.
+    Crosses(String),
     /// What is installed, since the ref names a commit that isn't past
     /// it, or none yet.
     Stays {
@@ -91,6 +102,39 @@ pub fn stays(name: &str, installed: &str, reference: &str, names: Option<&Names>
         ),
         None => format!("{name}: stays at {installed}, since {reference} names no commit yet"),
     }
+}
+
+/// What an update says, once, of the package `name` moved from `from`
+/// to a commit of `branch`, which doesn't hold `from`.
+#[must_use]
+pub fn crossed(name: &str, branch: &str, from: &str) -> String {
+    format!(
+        "{name}: {branch} doesn't hold {from}, which was installed, so nothing says \
+         what it moved to is the newer"
+    )
+}
+
+/// Whether a version that stays at `commit` can be made again as the
+/// settings now say the package is laid: only a commit `head` holds,
+/// which one of a repository the package left isn't, and for a folder
+/// only one that holds the folder as a folder. Where git can't say, it
+/// can't.
+#[must_use]
+pub fn relays(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    commit: &str,
+    head: &str,
+    env: &[(String, String)],
+) -> bool {
+    let mirror = place.mirror();
+    version::reaches(config, place, commit, head, env).unwrap_or(false)
+        && package.folder.as_ref().is_none_or(|folder| {
+            let under = format!("{commit}:{folder}");
+            run(&config.git, &["cat-file", "-t", &under], &mirror, env)
+                .is_ok_and(|kind| kind == "tree")
+        })
 }
 
 /// What status says of the ref a package follows: the commit `names`
@@ -240,7 +284,7 @@ pub fn followed(
     } else {
         // The branch doesn't hold what is installed, so the ref never
         // comes to hold it and nothing says which of the two is newer.
-        return Ok(Followed::Takes(commit));
+        return Ok(Followed::Crosses(commit));
     };
     Ok(Followed::Stays {
         installed,

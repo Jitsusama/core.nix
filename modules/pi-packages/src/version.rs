@@ -130,30 +130,6 @@ pub fn laid_otherwise(package: &Package, dir: &Path) -> bool {
     dir.is_dir() && dir.join(".git").exists() == package.folder.is_some()
 }
 
-/// Whether the mirror holds `commit` as the settings say the package is
-/// laid: any commit as the whole repository, and as a folder of it only
-/// one that holds the folder. A commit of the repository a package left
-/// holds no folder of the one it turned to.
-#[must_use]
-pub fn lays(
-    config: &Config,
-    package: &Package,
-    place: &Place,
-    commit: &str,
-    env: &[(String, String)],
-) -> bool {
-    package.folder.as_ref().is_none_or(|folder| {
-        let held = format!("{commit}:{folder}");
-        run(
-            &config.git,
-            &["cat-file", "-t", &held],
-            &place.mirror(),
-            env,
-        )
-        .is_ok_and(|kind| kind == "tree")
-    })
-}
-
 /// Every branch and tag of a repository, into a mirror's own of the same
 /// name, as a mirror fetches its origin.
 const EVERY_REF: &str = "+refs/*:refs/*";
@@ -359,13 +335,46 @@ pub fn named_by(
     Ok(moved)
 }
 
-/// Whether the mirror holds `older` as `newer` itself or one of its
-/// ancestors: a named commit on its branch's line, or what is installed at
-/// or behind it. A commit the mirror lacks reaches nothing.
+/// Whether `mirror` holds `commit`, as a commit.
 ///
 /// # Errors
 ///
-/// Says why git could not weigh the two.
+/// Says that git could not be run or gave no answer, neither of which
+/// says the mirror lacks it: git ends 1 for a commit it doesn't hold,
+/// and otherwise for a mirror it can't read.
+fn holds(
+    config: &Config,
+    mirror: &Path,
+    commit: &str,
+    env: &[(String, String)],
+) -> Result<bool, String> {
+    let known = format!("{commit}^{{commit}}");
+    let said = Command::new(&config.git)
+        .args(["rev-parse", "--verify", "--quiet", &known])
+        .current_dir(mirror)
+        .env_clear()
+        .envs(env.iter().map(|(key, value)| (key, value)))
+        .output()
+        .map_err(|error| format!("{}: {error}", config.git.display()))?;
+    match said.status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => Err(format!(
+            "{} could not say whether its mirror holds {commit}",
+            config.git.display()
+        )),
+    }
+}
+
+/// Whether the mirror holds `older` as `newer` itself or one of its
+/// ancestors: a named commit on its branch's line, or what is installed at
+/// or behind it. A commit the mirror lacks reaches nothing, and nothing
+/// reaches it: a mirror keeps what its repository dropped only until git
+/// prunes it.
+///
+/// # Errors
+///
+/// Says why git could not be run, or could not weigh the two.
 pub fn reaches(
     config: &Config,
     place: &Place,
@@ -374,8 +383,7 @@ pub fn reaches(
     env: &[(String, String)],
 ) -> Result<bool, String> {
     let mirror = place.mirror();
-    let known = format!("{older}^{{commit}}");
-    if run(&config.git, &["cat-file", "-e", &known], &mirror, env).is_err() {
+    if !holds(config, &mirror, older, env)? || !holds(config, &mirror, newer, env)? {
         return Ok(false);
     }
     let status = Command::new(&config.git)
