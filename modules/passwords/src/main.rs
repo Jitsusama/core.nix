@@ -125,6 +125,10 @@ struct ManagersFile {
     /// The agent fence's list of what it hides, which an ask's command is
     /// kept from too; none refuses every ask.
     hidden: Option<PathBuf>,
+    /// The rows this machine hides from an ask's command of its own,
+    /// beside that list's; none adds nothing.
+    #[serde(default, rename = "alsoHidden")]
+    also_hidden: Vec<String>,
     /// Whether bubblewrap lays a throwaway layer over a folder, as 0.10
     /// and later do; without, the caches that take one are read-only.
     #[serde(default)]
@@ -450,6 +454,7 @@ fn answer_asks(shared: &Shared, given: ManagersFile, words: Option<&str>) -> boo
                 home,
                 profiles: given.profiles,
                 hidden: given.hidden,
+                also_hidden: given.also_hidden,
                 overlays: given.overlays,
                 seen: std::sync::Mutex::default(),
             }),

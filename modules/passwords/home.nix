@@ -90,6 +90,9 @@ let
       # kept from too, read from the harness's install at every ask so its
       # own update reaches it; where it isn't there, every ask is refused.
       hidden = "${config.jitsusama.pi-packages.harness.install}/current/data/fence-hidden.json";
+      # What this machine hides of its own beside that list, held here in
+      # the store, where no agent writes it.
+      inherit (config.jitsusama.passwords) alsoHidden;
     }
   );
   # The launcher's vocabulary, which the daemon says its rows in.
@@ -117,6 +120,22 @@ in
       and read by the manager whose references start as it does. None, the
       default, turns asks off: the daemon watches no folder, and the
       launcher draws no ask. It holds references, never values.
+    '';
+  };
+
+  options.jitsusama.passwords.alsoHidden = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    example = [
+      ".local/state/some-tool/"
+      ".config/some-tool/token"
+    ];
+    description = ''
+      Paths from home an ask's command is kept from, beside those the agent
+      fence's list names, for what only this machine holds and a list
+      published for every machine can't name. A folder's ends in `/` and
+      is made empty; a file is read as empty. One that is no path under
+      home, as an absolute path or one with `..` isn't, refuses every ask.
     '';
   };
 
