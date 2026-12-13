@@ -5,6 +5,10 @@
 
 use std::io::Write;
 
+mod refusal;
+
+pub use refusal::RefusalLine;
+
 /// Writes `line` to stderr as [`tell`] does, keeping it for a test on
 /// this thread to read as it was written. Under test it goes where
 /// libtest captures what a test prints, shown only beside a failure.

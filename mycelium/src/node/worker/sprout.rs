@@ -41,6 +41,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use super::super::{Shared, Vouched};
 use super::own;
 use crate::hold::is_an_id;
+use crate::lines::RefusalLine;
 use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
 use crate::record::Session;
 use crate::store::Store;
@@ -182,7 +183,9 @@ fn said_of(address: &str, hold: &str, keys: &[String], came: Result<&Started, &s
             started.held,
             started.machine
         ),
-        Err(why) => said!("{address} in {hold} sprouted nothing{tolerating}: {why}"),
+        Err(why) => RefusalLine::SproutedNothing.say(&format!(
+            "{address} in {hold} sprouted nothing{tolerating}: {why}"
+        )),
     }
 }
 

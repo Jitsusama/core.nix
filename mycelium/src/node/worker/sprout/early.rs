@@ -28,7 +28,7 @@ type Said<'a> = (String, Option<&'a str>, Option<&'a str>);
 /// ([`RefusedAt::said`]).
 pub(super) fn judged<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, String> {
     read(asked, realm).map_err(|(why, in_its_place)| {
-        said!("{}", RefusedAt::Worker.said(in_its_place.unwrap_or(&why)));
+        RefusedAt::Worker.say(in_its_place.unwrap_or(&why));
         why
     })
 }
