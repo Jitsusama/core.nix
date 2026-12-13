@@ -113,6 +113,18 @@ expect() {
     echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
     failed=1
   fi
+  why_last "${code}" "${said}" "${why}"
+}
+
+# Where the gate ended 4, having judged nothing, the last line it
+# said is its own, opening as its lines do: what asked reads why
+# nothing was judged from that line alone.
+why_last() {
+  local code=$1 said=$2 why=$3
+  if ((code == 4)) && [[ ${said##*$'\n'} != "merge-gate: "* ]]; then
+    echo "FAIL ${why}: it ended 4 on a last line that isn't its own: ${said}" >&2
+    failed=1
+  fi
 }
 
 # Ends the test, failing if any case did.
