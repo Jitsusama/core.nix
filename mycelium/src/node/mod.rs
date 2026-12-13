@@ -74,6 +74,7 @@ mod asked_carry;
 mod asker;
 mod asking_hold;
 mod asks_carry;
+mod at_home;
 pub use asker::Processes;
 mod before_read;
 mod begins_again;
@@ -10039,12 +10040,9 @@ fn names_a_session(word: &str) -> bool {
 /// goes through the launcher, since each loads code or loosens pi
 /// before its fence holds.
 fn runs_pi(words: &[String], agent: &str) -> bool {
-    let Some((program, arguments)) = words.split_first() else {
+    let Some(arguments) = at_home::the_agents(words, agent) else {
         return false;
     };
-    if program != agent && program != "pi" {
-        return false;
-    }
     if let Some(forks) = forks_pi(arguments, &place::logs()) {
         return forks;
     }
@@ -21111,9 +21109,7 @@ impl<S: Store> Shared<S> {
             .to_str()
             .ok_or("its copy's path isn't text")?
             .to_owned();
-        let agent = crate::declared::kept(&self.declared)
-            .and_then(|declared| declared.agents.get(&self.realm).cloned())
-            .unwrap_or_else(|| "pi".to_owned());
+        let agent = self.agent();
         let mut command = Vec::new();
         if let Some(quest) = source.quest.as_deref().filter(|quest| plain(quest)) {
             command.extend([
@@ -21916,9 +21912,7 @@ impl<S: Store> Shared<S> {
     /// and one resuming waits for its turn, parked, and starts by
     /// itself ([`hold::turn`]).
     fn shows_a_session(&self, command: &[String]) -> bool {
-        let agent = crate::declared::kept(&self.declared)
-            .and_then(|declared| declared.agents.get(&self.realm).cloned())
-            .unwrap_or_else(|| "pi".to_owned());
+        let agent = self.agent();
         starts_the_agent(command, &agent)
             && crate::carry::arrives(command).is_none()
             && hold::turn::resumed(command).is_none()
@@ -25016,7 +25010,7 @@ impl<S: Store> Shared<S> {
             if bounds && temporary.is_none() {
                 return Err(begins_nowhere(&from, started["untemporary"].as_str()));
             }
-            let named = asked.folder.as_deref();
+            let named = self.folder_named(by, &asked, temporary.as_deref())?;
             let folder = self.run_begins_in(by, named, temporary.as_deref(), &home, bounds)?;
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             if bounds && !run_beside::stands_in(ground.as_ref(), temporary.as_deref()) {
