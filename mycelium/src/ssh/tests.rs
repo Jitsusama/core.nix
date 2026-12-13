@@ -1,4 +1,5 @@
 use super::*;
+use crate::hosted_attach::viewer::{NAME_LONGEST, NAMES_MOST, REFUSED, VARIABLE};
 
 #[test]
 fn a_link_or_an_attach_in_its_realm_is_let_through() {
@@ -345,4 +346,101 @@ fn an_ask_left_off_the_list_is_refused() {
         "an ask the list doesn't name"
     );
     assert_eq!(listed(Asked::Link, &ASKS), Ok(Asked::Link), "one it names");
+}
+
+// A viewer that wraps an attach names what it draws itself in a
+// variable, and over a link its attach is a key's ask, which
+// carries no variable. So an attach of a held session, here or
+// through here, may say those names as its last words.
+#[test]
+fn an_attach_of_a_held_session_may_end_in_its_viewers_features() {
+    let here = || Asked::Attach("7bf12940".to_owned());
+    let through = || Asked::AttachOn {
+        machine: "tern".to_owned(),
+        id: "7bf12940".to_owned(),
+    };
+    for names in ["status-line", "status-line,bell-2"] {
+        for (attach, joins) in [
+            ("attach 7bf12940", here()),
+            ("holds 7bf12940 attach", here()),
+            ("attach --on tern 7bf12940", through()),
+        ] {
+            let original = format!("mycelium --realm work {attach} --viewers {names}");
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Ok(joins),
+                "{attach:?} saying its viewer draws {names}"
+            );
+        }
+    }
+}
+
+// The names are the word of whatever holds the far machine's key,
+// so they are held to the shape an attach holds its own viewer's
+// to, and a list that breaks it is refused whole in the words that
+// attach says, the list standing where those name the variable.
+#[test]
+fn a_list_no_viewer_may_say_is_refused_in_an_attachs_own_words() {
+    let longer = "x".repeat(NAME_LONGEST + 1);
+    let more = (0..=NAMES_MOST)
+        .map(|at| format!("n{at}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    for names in [
+        "Status",
+        "status_line",
+        "edit",
+        "a,a",
+        "a,,b",
+        "a,",
+        longer.as_str(),
+        more.as_str(),
+    ] {
+        for attach in [
+            "attach 7bf12940",
+            "holds 7bf12940 attach",
+            "attach --on tern 7bf12940",
+        ] {
+            let original = format!("mycelium --realm work {attach} --viewers {names}");
+            let refused = asked(Some(&original), "work").err();
+            assert_eq!(
+                refused,
+                Some(format!(
+                    "{names:?} is no list of a viewer's features: it takes 8 names at \
+                     most with a comma between, none said twice, each 1 to 32 ASCII \
+                     lowercase letters, digits and dashes, and none of edit, suspend \
+                     and direct, which attach says for itself"
+                )),
+                "{attach:?} saying {names:?} is refused"
+            );
+            assert_eq!(
+                refused
+                    .as_deref()
+                    .and_then(|why| why.strip_prefix(&format!("{names:?}"))),
+                REFUSED.strip_prefix(VARIABLE),
+                "in the words an attach refuses its own viewer's list in"
+            );
+        }
+    }
+}
+
+// A holder gives an id that begins with no dash, so a word that
+// does is a flag's and never an id: it names no session, and the
+// words after it are read as no ending of its attach.
+#[test]
+fn a_word_that_begins_with_a_dash_names_no_held_session() {
+    for (attach, id) in [
+        ("attach --on", "--on"),
+        ("attach --viewers", "--viewers"),
+        ("holds --viewers attach", "--viewers"),
+        ("attach --viewers --viewers status-line", "--viewers"),
+        ("holds -7bf12940 attach --viewers status-line", "-7bf12940"),
+    ] {
+        let original = format!("mycelium --realm work {attach}");
+        assert_eq!(
+            asked(Some(&original), "work"),
+            Err(format!("{id:?} names no session held in this realm")),
+            "{attach:?} names no session"
+        );
+    }
 }
