@@ -197,7 +197,7 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     // that can't be read ends nothing, since every hold would read as
     // gone, and one read without the hold ends what stood for it.
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let shared = super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence("05f6", "3WRKR5"));
@@ -311,7 +311,7 @@ async fn a_session_that_starts_again_in_its_hold_takes_its_leases_as_they_stand(
 #[tokio::test(start_paused = true)]
 async fn what_stands_is_said_at_its_own_pace_and_no_let_go_is_hidden_by_it() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let shared = super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let stood = "stands past its connection's close";
     let presented = "presents in the hold it ran in";
@@ -368,7 +368,7 @@ async fn what_stands_is_said_at_its_own_pace_and_no_let_go_is_hidden_by_it() {
 #[tokio::test]
 async fn a_hold_asked_to_end_lets_go_what_stands_for_it() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let shared = super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let mark = shared.held.join("5e551011.ending");
     let closing = connects(&shared, &holdings, Some(500));
@@ -412,7 +412,7 @@ async fn a_hold_asked_to_end_lets_go_what_stands_for_it() {
 #[tokio::test]
 async fn a_connection_whose_process_cant_be_told_is_below_no_hold() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let shared = super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let wake = |session: &str| {
         let kept = shared.store.presences();

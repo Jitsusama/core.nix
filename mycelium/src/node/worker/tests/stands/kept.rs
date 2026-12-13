@@ -85,7 +85,7 @@ fn woken(shared: &Shared<Memory>, holdings: &Holdings, hold: &Path) -> Result<()
 #[tokio::test]
 async fn a_session_that_parked_is_kept_until_its_hold_wakes_or_ends() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
@@ -187,7 +187,7 @@ async fn a_session_that_parked_is_kept_until_its_hold_wakes_or_ends() {
 #[tokio::test]
 async fn a_node_started_again_takes_up_what_it_kept_by_its_own_mark_alone() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
     let (parked, again) = ("living or parked", "stands again as this node starts");
@@ -254,7 +254,7 @@ async fn a_node_started_again_takes_up_what_it_kept_by_its_own_mark_alone() {
 #[tokio::test]
 async fn a_park_no_mark_names_gives_way_to_the_program_its_hold_wakes() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
     let again = "stands again as this node starts";
@@ -331,7 +331,7 @@ async fn a_park_no_mark_names_gives_way_to_the_program_its_hold_wakes() {
 #[tokio::test]
 async fn a_park_bars_its_session_below_no_hold_in_its_boot_and_to_none_after() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let hold = shared.held.join("5e551011.json");
     let wake = shared.held.join("5e551011.wake");
     parks(&shared, &Holdings::default(), &hold);
@@ -435,7 +435,7 @@ async fn a_park_bars_its_session_below_no_hold_in_its_boot_and_to_none_after() {
 #[tokio::test]
 async fn a_node_started_again_takes_up_each_it_kept_past_marks_of_none() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let other = shared.held.join("b0b0d1ce.json");
@@ -482,7 +482,7 @@ async fn a_node_started_again_takes_up_each_it_kept_past_marks_of_none() {
 #[tokio::test]
 async fn a_mark_of_what_was_kept_goes_once_nothing_may_take_it_up() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
     let wake = shared.held.join("5e551011.wake");
@@ -561,7 +561,7 @@ async fn a_mark_of_what_was_kept_goes_once_nothing_may_take_it_up() {
 #[tokio::test]
 async fn a_park_laid_over_what_was_kept_ends_the_hold_and_is_a_park_as_any_other() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
@@ -603,7 +603,7 @@ async fn a_park_laid_over_what_was_kept_ends_the_hold_and_is_a_park_as_any_other
 #[tokio::test]
 async fn a_look_keeps_what_parked_after_it_hung_up_until_another_presents() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
     let kept = "is kept past its connection's close";
@@ -653,7 +653,7 @@ async fn a_look_keeps_what_parked_after_it_hung_up_until_another_presents() {
 async fn a_mark_is_made_anew_whatever_stood_in_its_place() {
     use std::os::unix::fs::PermissionsExt as _;
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
@@ -711,7 +711,7 @@ async fn a_mark_is_made_anew_whatever_stood_in_its_place() {
 #[tokio::test]
 async fn a_reading_that_left_a_session_out_ends_nothing_of_its_park() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");
@@ -776,7 +776,7 @@ async fn a_reading_that_left_a_session_out_ends_nothing_of_its_park() {
 #[tokio::test]
 async fn a_mark_is_spent_only_once_the_woken_programs_presence_is_kept() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let mark = shared.held.join("5e551011.kept");

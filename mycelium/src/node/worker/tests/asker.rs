@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::super::super::Shared;
 use super::super::Holdings;
 use super::leases::refuses;
-use super::reads::{client_with, room, started};
+use super::reads::{client_with, started, worker_machine};
 use super::{Client, presence, said_starting};
 use crate::node::asker::Processes;
 use crate::store::memory::Memory;
@@ -89,7 +89,7 @@ fn sent(machine: &Shared<Memory>, tail: &str) -> String {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let record = dir.path().join("held").join("5e551011.json");
     let before = crate::lines::said().len();
     let client = client_with(&room, &Holdings::default());
@@ -147,7 +147,7 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
 #[tokio::test]
 async fn a_workers_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let pid = std::process::id();
     let stat = dir.path().join("proc").join(pid.to_string()).join("stat");
     let _ = fs::remove_file(&stat);
@@ -184,7 +184,7 @@ async fn a_workers_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
 #[tokio::test]
 async fn a_presence_whose_number_another_took_ends_no_hold_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let record = dir.path().join("held").join("5e551011.json");
     let client = present(&room, &Holdings::default(), "01c3").await;
     started(dir.path(), 501);
@@ -205,7 +205,7 @@ async fn a_presence_whose_number_another_took_ends_no_hold_as_its_own() {
 #[tokio::test]
 async fn a_presence_whose_number_another_took_ends_no_hold_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let record = dir.path().join("held").join("5e551011.json");
     let client = present(&room, &Holdings::default(), "01c3").await;
     started(dir.path(), 501);
@@ -226,7 +226,7 @@ async fn a_presence_whose_number_another_took_ends_no_hold_it_names() {
 #[tokio::test]
 async fn a_process_that_took_a_presences_number_watches_nothing_of_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let held = present(&room, &holdings, "01c3").await;
     let watch = json!({"Watch": {"session": "01c3"}});
@@ -299,7 +299,7 @@ async fn a_process_that_took_a_presences_number_watches_nothing_of_it() {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_sprouts_below_no_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let client = client_with(&room, &Holdings::default());
     // As above: the node has read who connected by the first yield.
     tokio::task::yield_now().await;
@@ -316,7 +316,7 @@ async fn a_process_that_took_an_askers_number_sprouts_below_no_hold() {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_borrows_as_no_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = room(dir.path(), None);
+    let mut room = worker_machine(dir.path(), None);
     room.lends_from = Some("osprey".into());
     let client = client_with(&room, &Holdings::default());
     // As above: the node has read who connected by the first yield.
@@ -341,7 +341,7 @@ async fn a_process_that_took_an_askers_number_borrows_as_no_hold() {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_reads_no_cells_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     // The process that connected, still itself, is read its cells.
     let (_, read) = asked(
         client_with(&room, &Holdings::default()),

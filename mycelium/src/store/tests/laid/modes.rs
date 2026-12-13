@@ -33,7 +33,7 @@ fn sessions_of(store: &Folders) -> Vec<String> {
 /// speaks as a session held here is taken as that session's.
 #[test]
 fn a_file_the_accounts_group_may_write_is_not_taken_as_its_own() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     assert!(store.message_ids(0).is_empty(), "opened, holding nothing");
     let loose = [
         (sent_by("GULL0001", 3_000, "m1"), 0o660),
@@ -93,7 +93,7 @@ fn a_file_the_accounts_group_may_write_is_not_taken_as_its_own() {
 /// holds: the line is read.
 #[test]
 fn a_line_an_end_from_before_relays_after_the_first_opening_is_left_unread() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let id = sent_by("HERON001", 2_000, "r1");
     let said = says(&id, "HERON001", "a line home relays to a seat here");
@@ -117,7 +117,7 @@ fn a_line_an_end_from_before_relays_after_the_first_opening_is_left_unread() {
 /// may write in place is not read, where one it alone may write is.
 #[test]
 fn a_presence_the_accounts_group_may_write_is_not_read_as_its_own() {
-    let (dir, store, _messages, _own) = room();
+    let (dir, store, _messages, _own) = worker_store();
     let presence = dir.path().join("mesh").join("presence");
     assert!(sessions_of(&store).is_empty(), "opened, holding nothing");
     lay_as(
@@ -470,7 +470,7 @@ fn a_holding_its_group_may_write_is_read_only_where_it_stood_at_the_first_start(
 /// written over what was laid.
 #[test]
 fn a_message_put_in_the_words_a_file_holds_already_is_not_new() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let top = sent_by("GULL0001", 3_000, "s1");
     let moved = sent_by("GULL0001", 2_000, "s2");
     let other = sent_by("GULL0001", 1_000, "s3");
@@ -518,7 +518,7 @@ fn a_message_put_in_the_words_a_file_holds_already_is_not_new() {
 /// as messages newer than they are stand in the folder.
 #[test]
 fn a_copy_is_read_while_it_stands_once_the_folder_is_the_accounts_alone() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let old = sent_by("OSPREY01", WEEK + 60_000, "t1");
     let new = sent_by("OSPREY01", 2_000, "t2");
     let bare = sent_by("GULL0001", 1_000, "t3");

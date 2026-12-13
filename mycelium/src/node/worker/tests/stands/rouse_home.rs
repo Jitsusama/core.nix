@@ -56,7 +56,7 @@ pub(super) async fn led_room(
     dir: &std::path::Path,
     leader: Option<&str>,
 ) -> (Shared<Memory>, Holdings) {
-    let shared = reads::room(dir, None);
+    let shared = reads::worker_machine(dir, None);
     let holdings = Holdings::default();
     parks_led(&shared, &holdings, leader).await;
     shared.read_sessions();
@@ -194,7 +194,7 @@ async fn a_pivot_that_reaches_a_parked_session_wakes_it() {
 #[tokio::test(start_paused = true)]
 async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let shared = reads::worker_machine(room.path(), None);
     let wakes = more_parked(&shared, 8);
     shared.read_sessions();
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();
