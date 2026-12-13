@@ -1436,18 +1436,24 @@ or launchd, and [`home.nix`][2] the account's.
   then holds that socket from login and starts the daemon at the first
   ask there. On a machine that imports the sites without that module,
   which the workstation role brings to every account, or one whose
-  socket is gone, the page says where its outline would stand that no
-  disk-account daemon runs on this machine and draws no disk, the line
-  after says only that the account shows on a machine that runs its
-  daemon, and the foot that none is here to reach: it names no command,
-  since such a machine needn't have the guard's, and promises no
-  reading, since none will come. The page
+  socket is gone, as a socket unit that stopped or failed takes its
+  socket with it, the page says where its outline would stand that its
+  daemon's socket isn't there and draws no disk, the line after says of
+  each machine what holds of it, that one without the daemon shows none
+  and that on one with it the unit to look at is the account's
+  `disk-account.socket`, and
+  the foot that none is here to reach: it can't tell the two apart, so
+  it never says that none runs; it names no command,
+  since such a machine needn't have the guard's, and says nothing of
+  how that unit stands, since the server keeps the reason its watch
+  first broke on. It promises no reading, though one comes within
+  seconds of that unit's start. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
   that isn't answering.
-  Where a daemon runs and doesn't answer, the page says it isn't
-  answering, or, where it has drawn the account, keeps what it drew and
+  Where its socket stands and nothing answers there, the page says its
+  daemon isn't answering, or, where it has drawn the account, keeps what it drew and
   says since when that isn't live and why. No reason reaches the
   foot with the socket's whole path, which takes lines the foot keeps no
   room for: the page cuts the server's line for a socket it couldn't

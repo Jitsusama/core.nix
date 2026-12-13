@@ -11,9 +11,9 @@
 # holds the socket from login and starts the daemon at the first ask
 # there. A machine that imports the sites without that module, which the
 # workstation role brings to every account, or one whose socket is gone,
-# has the page mounted and listed all the same, and the page says that no
-# disk-account daemon runs on this machine; where one runs and doesn't
-# answer it says so, or, where it has heard the account, keeps what it
+# has the page mounted and listed all the same, and the page says that the
+# daemon's socket isn't there; where its socket stands and nothing answers
+# there it says so, or, where it has heard the account, keeps what it
 # drew and says since when that isn't live.
 {
   config,
