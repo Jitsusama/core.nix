@@ -8157,6 +8157,7 @@ fn refusal(reason: String) -> io::Error {
 #[cfg(test)]
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
+    mod ahead_unsaid;
     mod catch_up_left;
     mod catch_up_week;
     mod dialled;
@@ -18995,7 +18996,7 @@ mod tests {
         );
     }
 
-    // A worker's words come ahead of its presences as a link opens. One
+    // A worker's word may come ahead of its sayer's presence. One
     // signed by a session home's stub names as the worker's was dropped
     // for good, as signed with a name a session living elsewhere
     // answers to, a moment before that session's own word took the
@@ -52858,8 +52859,8 @@ mod tests {
         assert_eq!(
             logged,
             "skiff says 1 of its own sessions' lines to tern again, behind the presence of a \
-             session that answers to their sender: each went while none lived here, and an \
-             end that waited its time out for a presence let it go",
+             session that answers to their sender: each went while this link stood by none, \
+             and a far end that held no presence for its sender may have let it go",
             "the log says how many went again, to whom and why, as one sentence"
         );
 
@@ -52983,11 +52984,11 @@ mod tests {
         );
     }
 
-    // What the say-again must not move: a line whose sayer lives
-    // here as it goes is the far end's once, though the link sends
-    // its words ahead of its presences as it opens, and though that
-    // sayer's presence moves after; and a line whose sayer never
-    // comes goes once, whichever other session's presence is said.
+    // What the say-again must not move: a line whose sayer's
+    // presence the link said as it opened, ahead of its words, is
+    // the far end's once, though that sayer's presence moves
+    // after; and a line whose sayer never comes goes once,
+    // whichever other session's presence is said.
     #[tokio::test(start_paused = true)]
     async fn a_machines_line_goes_once_where_its_sayer_lives_or_never_comes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53343,10 +53344,10 @@ mod tests {
     }
 
     // Council 000143, what the say-again must not move, each held
-    // by no test as it landed. A line naming its sayer, which lives
-    // here as it goes, is the far end's once, though the link sends
-    // its words ahead of its presences as it opens and that sayer's
-    // presence moves after.
+    // by no test as it landed. A line naming its sayer, whose
+    // presence the link said as it opened, ahead of its words, is
+    // the far end's once, though that sayer's presence moves
+    // after.
     #[tokio::test(start_paused = true)]
     async fn a_line_naming_a_sayer_that_lives_here_goes_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");

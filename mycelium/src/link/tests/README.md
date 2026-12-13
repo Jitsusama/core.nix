@@ -7,6 +7,15 @@ further, and has a file of its own, so two areas sharing one would
 hide one from a reader. An area of more than one file is a folder,
 and `../README.md` says which file is its module:
 
+- `ahead_unsaid.rs`: a line of a session that lives on its machine,
+  sent before its link had said that session's presence, as where
+  the store's watch told of the line and missed the session's start.
+  It goes again behind the presence, once, since the far end may
+  have let it go for want of one. So does a line signed with a name
+  that a session the link leaves the other end untold of and one it
+  comes to tell both answer to, behind that one's presence, also
+  where the reading of presence it was judged by said nothing of
+  some session.
 - `dialled.rs`: how an end starts on a link another machine dialled,
   apart from its node, a helper of the tests that start one so.
 - `entries.rs`: a session's entries asked over a link. An end says in
