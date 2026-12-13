@@ -292,8 +292,15 @@ async fn a_word_that_a_piece_is_taken_said_twice_before_its_asker_gives_one_send
     for _ in 0..2 {
         says(&mut far_writing, &[Frame::FeedTaken { ask }]).await;
         // Skiff's end has read the word by the time these cross. Its
-        // asker has given no piece yet, so none is there to cross.
-        let _ = heard_to_a_steer(&asks, &mut lines).await;
+        // asker has given no piece yet and is still there, so a piece
+        // or an end that crosses here is of the link's own making.
+        let before = heard_to_a_steer(&asks, &mut lines).await;
+        assert_eq!(
+            pieces_in(&before),
+            0,
+            "no piece and no end crosses of the link's own making while its asker is \
+             silent: {before:?}"
+        );
     }
     // The pieces' channel holds one and nothing is in it yet, so the
     // first is kept at once, unless the link let the pieces' end go.

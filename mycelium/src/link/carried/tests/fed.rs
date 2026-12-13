@@ -149,7 +149,8 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
 // feed it. Handed on, the link's process would make it somewhere
 // for input to come, say it takes a piece and wait on one that
 // never comes, so what asks it answers it before the node's end of
-// any link sees it, and the link is handed none.
+// any link sees it, and the link is handed none. An ask left with
+// no answer ends this by the link's read, whose words name the node.
 #[tokio::test]
 async fn a_run_that_says_it_is_fed_and_comes_with_no_input_is_answered_here_and_handed_none() {
     let asks = Asks::default();
