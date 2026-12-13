@@ -4470,7 +4470,7 @@ start runs, its machine's node counts it among the sessions it
 holds, so a start asked there meanwhile may be refused as full. The
 worker machine a session's own make booked so takes the start of that
 session carried there, and of its quest's trees, and no start besides; a
-machine for agents that another's make booked is opened by no such
+worker machine that another's make booked is opened by no such
 line. A carry to a worker machine its session's own make booked and
 agent-rooms doesn't name, that the person or an orchestrator asks,
 is still refused at its look, before anything is kept; the
@@ -4628,8 +4628,8 @@ on a Mac, whose `ps` won't say it. An agent sets its own environment,
 so one on a host may name another of its sessions and charge that cell
 instead. A claim on the node's own process counts for none of this,
 and marks no asker as running below a session: a worker machine's node
-writes each seat's presence and names itself its owner, though no seat
-started what the node starts, a link it dials among them.
+writes each session's presence and names itself its owner, though no
+session started what the node starts, a link it dials among them.
 A start another machine's node relayed for an agent no cell is
 charged for counts beside that machine's relays alone, a cell's
 number of their own, where the link's key proved the relay and the
