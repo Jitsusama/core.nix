@@ -77,7 +77,13 @@ struct Answering {
 impl Entering {
     /// Why an ask that `follows` or doesn't is refused where as many
     /// of its kind as one link has answered at once are being
-    /// answered, naming `here`; none where it has a turn.
+    /// answered, naming `here`; none where it has a turn. The asks
+    /// answered are the count, read anew for each ask and kept
+    /// nowhere beside them: one said again under a number that
+    /// stands takes that ask's place where it has a turn, so the
+    /// turn moves to the kind it now says and none is left held,
+    /// and ends the ask that stood where it is refused, as the
+    /// refusal ends all under its number.
     fn busy(&self, follows: bool, here: &str) -> Option<String> {
         let answered = self.here.values();
         let at_once = answered.filter(|ask| ask.follows == follows).count();

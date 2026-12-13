@@ -1229,15 +1229,21 @@ what one ask may hold, and for how long.
    among them, which run no reader here: so 8 readers stand on one
    machine at the most, each for as long as its asker stays and
    takes its lines. Beside them run the readers of the 8 follows
-   made over links (`FOLLOWS_AFAR_AT_ONCE`), each cut at 300 s, 2
-   over one link at the most (item 3): 16 readers follow on one
-   machine at the most. A ninth of either is refused at once and
-   never held: here as
+   made over links (`FOLLOWS_AFAR_AT_ONCE`), each cut at 300 s,
+   which one link may carry all of (item 3): 16 readers follow on
+   one machine at the most. A ninth of either is refused at once
+   and never held: here as
    `8 asks to follow a session's entries are being answered here
    already, the most at once: ask without following, and follow
    again once one has ended`,
    and over a link the same with `made over links` after
-   `entries` and before `are`. ITS COST: 8 pages left open on
+   `entries` and before `are`. A ninth over a link that already
+   carries 8 is refused by that link's end before the node is
+   asked, in the end's own words (`protocol/a-link.md`, frame
+   33). An asker whose own node keeps to its 8 is so refused only
+   where it asks a follow as it lets another go and the ask
+   crosses the link ahead of the word that lets go, which nothing
+   orders. ITS COST: 8 pages left open on
    sessions of their own machine hold its 8 turns for as long as
    they stay open, with no moment each 300 s in which another
    could take one, and a ninth follow there is refused for that
