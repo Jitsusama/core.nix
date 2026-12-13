@@ -339,7 +339,7 @@ impl<S: Store> Shared<S> {
             .escape_debug()
             .to_string();
         said!(
-            "a start of {program} is kept off {machine} by what its room says a session \
+            "a start of {program} is kept off {machine} by what its own record says a session \
              there would lack alone, {lacked}, with {:.0}s left of the {given}s the room \
              was given to be handed that, so it waits beside the start it linked for",
             left.as_secs_f64()
@@ -520,7 +520,7 @@ impl<S: Store> Shared<S> {
                         names => names,
                     };
                     said!(
-                        "{machine}'s room says a session there would lack {says}, where \
+                        "{machine}'s own record says a session there would lack {says}, where \
                          it lacked {} as the time it was given to be handed that ran \
                          out, so it was handed something since and the next start it \
                          links for waits for it again",

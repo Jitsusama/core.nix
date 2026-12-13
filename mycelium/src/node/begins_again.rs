@@ -415,7 +415,7 @@ impl<S: Store> Shared<S> {
             Err(fault) => fault,
         };
         Some(cut(&format!(
-            "its room's record doesn't say what a session there would lack, since {fault}"
+            "its own record doesn't say what a session there would lack, since {fault}"
         )))
     }
 
