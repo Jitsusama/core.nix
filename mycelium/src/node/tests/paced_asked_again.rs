@@ -17,7 +17,7 @@ use super::*;
 /// Has agents bring back, within the hour, as many sessions through
 /// skiff's node as it leaves uncounted an hour, each begun to
 /// nothing, so the next it brings back counts as new work.
-fn agents_resumed_their_most(skiff: &Shared<Memory>) {
+pub(super) fn agents_resumed_their_most(skiff: &Shared<Memory>) {
     let at = jiff::Timestamp::now().as_millisecond();
     let by = By::Agent(crate::declared::Kind::Fence);
     for nth in 0..starts::RESUMED_AN_HOUR {
@@ -63,7 +63,7 @@ async fn return_paced(dir: &Path) -> (Shared<Memory>, jiff::Timestamp) {
 
 /// The one time skiff's record says there is room for the start
 /// that carry is owed.
-fn room_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> jiff::Timestamp {
+pub(super) fn room_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> jiff::Timestamp {
     let rooms = rooms_kept(skiff, began);
     let [room] = rooms.as_slice() else {
         panic!("its record keeps once that its session is owed a start here: {rooms:?}");
