@@ -609,6 +609,8 @@ mod tests {
             ("hears_a_worker", said(&homed.hears_a_worker())),
             ("keeps_copies", said(&homed.keeps_copies())),
             ("siblings", said(&homed.siblings())),
+            ("told_as_beside", said(&told_beside(&homed))),
+            ("few_by_a_hold", said(&few_held(&homed))),
             ("works_here", said(&homed.works_here())),
             ("both_work", said(&homed.both_work())),
             ("refuses_asks", said(&homed.refuses_asks())),
@@ -619,6 +621,17 @@ mod tests {
                 said(&stands_beside((here, there), made, true)),
             ),
         ]
+    }
+
+    /// Whether `homed` tells the other end each session as a worker
+    /// beside it reads one.
+    fn told_beside(homed: &super::super::Homed) -> bool {
+        homed.siblings()
+    }
+
+    /// Whether `homed` tells the other end few only for a hold.
+    fn few_held(homed: &super::super::Homed) -> bool {
+        homed.made && !homed.made
     }
 
     /// What skiff's log is told as `homed` begins to share quests
@@ -660,7 +673,9 @@ mod tests {
     // says its machine, and it keeps no word said back under a
     // worker's label. And what an end answers of a machine held is
     // what it answers of one yet to say what it declares, but that
-    // a lasting machine shares with it in a way of its own.
+    // a lasting machine shares with it in a way of its own, and
+    // that a worker tells it few of its sessions, each as a worker
+    // beside reads one.
     #[test]
     fn a_machine_held_by_its_reach_is_asked_and_answered_as_one_not_known_to_be_a_worker() {
         let held = taken(&reaching_cove(), &reaching_cove(), &Guarded::of_no_node());
@@ -694,10 +709,10 @@ mod tests {
                 &answers(here, theirs, made),
                 &answers(here, There::Unsaid, made),
             );
-            let own_way = if here == Here::Lasting {
-                vec!["now"]
-            } else {
-                Vec::new()
+            let own_way = match (here, made) {
+                (Here::Lasting, _) => vec!["now"],
+                (Here::Worker, false) => vec!["tells_few", "told_as_beside", "few_by_a_hold"],
+                _ => Vec::new(),
             };
             assert_eq!(
                 unlike, own_way,
