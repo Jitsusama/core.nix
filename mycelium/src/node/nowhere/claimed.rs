@@ -2,17 +2,21 @@
 //! with that machine does while it runs.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::node::asker;
 
 /// Whether process `pid` in `procs` holds `claim`, a machine's claim,
 /// as a link's end does while it runs: open, and locked whole through
 /// that opening, as the kernel says of the one that took the lock. That
-/// word is read first, so no file is looked at but one it says is so.
+/// word is read first, and then the name the kernel gives the opening,
+/// which asks no mount either: two mounts number their files apart, so
+/// a file numbered as the claim may lie under one that answers nothing,
+/// and no file is looked at but one named as the claim really is. A
+/// claim opened under another name of its file is so not held.
 pub(super) fn holds(procs: &Path, pid: i32, claim: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let Ok(wanted) = fs::metadata(claim) else {
+    let (Ok(wanted), Ok(real)) = (fs::metadata(claim), fs::canonicalize(claim)) else {
         return false;
     };
     let process = procs.join(pid.to_string());
@@ -22,10 +26,12 @@ pub(super) fn holds(procs: &Path, pid: i32, claim: &Path) -> bool {
     open.flatten().take(asker::one::FDS_MOST).any(|entry| {
         let same = |held: fs::Metadata| held.dev() == wanted.dev() && held.ino() == wanted.ino();
         let locked = |info: String| info.lines().any(|line| locks(line, wanted.ino()));
+        let named = |held: PathBuf| held == real;
         // What can't be read of an open file says no lock: one closed
         // since it was listed holds none, and a link's end runs as the
         // node's own account, which reads what its own hold open.
         fs::read_to_string(process.join("fdinfo").join(entry.file_name())).is_ok_and(locked)
+            && fs::read_link(entry.path()).is_ok_and(named)
             && fs::metadata(entry.path()).is_ok_and(same)
     })
 }
