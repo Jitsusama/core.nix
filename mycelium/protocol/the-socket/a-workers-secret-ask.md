@@ -93,11 +93,12 @@ by its address on its machine, and four a machine are before the
 person at once, each until its command has gone: a want past either
 isn't put, its session is answered `unasked` saying why, the log says
 so once, and it is asked for no more, so its session asks with a new
-want once it has room. Four such refusals are said for a machine in a
-minute, counted from the first, in the log and to their sessions. The
+want once there is a place for it. Four such refusals are said for a
+machine in a minute, counted from the first, in the log and to their
+sessions. The
 log says once in that minute that the rest wait: they are not refused,
 and each look after judges those still wanted again, four more
-refused a minute and one put where it has room by then. Where no
+refused a minute and one put where there is a place by then. Where no
 session says a word, the judgement of the sessions each minute brings
 that look, so the rest are judged within a minute of that minute's
 end. One kept out
