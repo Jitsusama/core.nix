@@ -281,7 +281,8 @@ fn a_main_named_by_a_name_that_moves_or_by_a_pulls_own_commit_is_no_main_a_tree_
         format!(
             "wasn't read here, so that is its writer's to read by mycelium/AGENTS.md: \
              MERGED_RUN_MAIN names {named}, which isn't a commit's whole id: a name can \
-             move, so the main a tree was run with is named by its id"
+             move and a short id can come to mean another commit, so the main a tree was \
+             run with is named by its whole id"
         )
     };
     assert!(
@@ -292,7 +293,8 @@ fn a_main_named_by_a_name_that_moves_or_by_a_pulls_own_commit_is_no_main_a_tree_
     assert!(
         pulls.ends_with(&format!(
             "MERGED_RUN_MAIN names {}, which main holds off its own line from {} to {}: a \
-             pull's own commit is no main a tree was run with",
+             pull's own commit is no main a tree was run with, so name the merge on main's \
+             line that the tree was run with",
             short(&pull),
             short(&cut.base),
             short(&main)
