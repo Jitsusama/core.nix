@@ -41,7 +41,10 @@
 //! the road asks the list's program on the merge with the main read,
 //! whatever ran before, since it judges files the head may never
 //! move. A run that stands past such a main is told with that run
-//! still to make, so the two lines of one ask agree.
+//! still to make, so the two lines of one ask agree. So is a run
+//! main has since moved its half past, of a line of the list and the
+//! file it counts that the head and main moved between them
+//! (`counted.rs`).
 //!
 //! This judges nothing and reads no run: that the run named was
 //! green is its writer's to say.
@@ -345,23 +348,25 @@ fn unnamed(taken: &Taken, mains: &[lines::Change]) -> Result<String, Vec<String>
 }
 
 /// How the line ends over the merge's `tree`: whether a run made
-/// before `stands` by the second and third terms, and whether the
-/// old-words list's program is `owed` on that tree all the same.
-fn ends(stands: bool, owed: bool, tree: &str) -> String {
+/// before `stands` by the second and third terms, and why the
+/// old-words list's program is `owed` on that tree all the same,
+/// where it is.
+fn ends(stands: bool, owed: Option<&str>, tree: &str) -> String {
     let tree = short(tree);
     if !stands {
         return format!(
             "so no run made before stands: what the road names is run again, on the tree {tree}"
         );
     }
-    let lands = if owed {
-        format!(
-            "once its writer has run `cargo test --test sources` on the tree {tree} of the \
-             merge with this main as well, {LISTED}"
-        )
-    } else {
-        "on it".to_owned()
-    };
+    let lands = owed.map_or_else(
+        || "on it".to_owned(),
+        |why| {
+            format!(
+                "once its writer has run `cargo test --test sources` on the tree {tree} of \
+                 the merge with this main as well, {why}"
+            )
+        },
+    );
     format!(
         "so a green run of the library whole made on that merge's tree stands where (4) ends \
          0, and the head may land {lands}: the library's tests are laid whole on the landed \
@@ -402,14 +407,28 @@ fn read(
         files(moves.len())
     );
     // Where the road asks the list's program whatever ran before, a
-    // run made with an earlier main leaves it still to run: the tree
-    // to run it on, where that is so.
-    let owed = met.shared.iter().any(|shared| shared.list) && since.at != met.main;
+    // run made with an earlier main leaves it still to run, and so
+    // does one main has since moved its half of a counted file and
+    // its line past: the tree to run it on, where that is so.
+    let owed = if met.shared.iter().any(|shared| shared.list) {
+        (since.at != met.main).then(|| LISTED.to_owned())
+    } else {
+        let halved = (met.counted.as_ref()).filter(|counted| counted.moved_in(&touched));
+        halved.map(|_| {
+            format!(
+                "a line of the old-words list and the file it counts having moved, one by \
+                 the head and one by main since {}, which that program alone holds to each \
+                 other",
+                short(&since.at)
+            )
+        })
+    };
+    let owed = owed.as_deref();
     if both.is_empty() {
-        let still = (met.tree.as_deref().filter(|_| owed)).map_or_else(String::new, |tree| {
+        let still = (met.tree.as_deref().zip(owed)).map_or_else(String::new, |(tree, why)| {
             format!(
                 "; `cargo test --test sources` is still its writer's to run, on the tree {} \
-                 of the merge with this main, {LISTED}",
+                 of the merge with this main, {why}",
                 short(tree)
             )
         });

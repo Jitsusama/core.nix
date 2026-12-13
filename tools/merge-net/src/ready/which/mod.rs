@@ -54,7 +54,9 @@
 //!
 //! The old-words list, a line a file that each names head lowers
 //! lines of, is read by its own lines too where its id moves, and
-//! asks the program that holds it to its files (`list.rs`).
+//! asks the program that holds it to its files (`list.rs`). So do
+//! a line of it and the file it counts that the head and main moved
+//! between them, one each, where no file is both's (`counted.rs`).
 //!
 //! Until 12 December 2026 a writer worked out which road it was, and
 //! made each id, by hand, and `ready` said nothing of it. It says
@@ -82,8 +84,11 @@ use std::path::{Path, PathBuf};
 
 use crate::state::short;
 
+mod counted;
 mod list;
 mod taker;
+
+pub use counted::Counted;
 
 #[cfg(test)]
 use taker::taking_by;
@@ -179,6 +184,9 @@ pub struct Under<'a> {
     pub moves: usize,
     /// Those of them main moved too.
     pub shared: &'a [Shared],
+    /// The files the old-words list counts that the head and main
+    /// took one half of each, the file or its line, where any.
+    pub counted: Option<&'a Counted>,
     /// The tree git merges the two as, where it does with no
     /// conflict.
     pub tree: Option<&'a str>,
@@ -308,12 +316,21 @@ pub fn told(under: &Under) -> String {
     );
     let all = files(moves);
     if shared.is_empty() {
-        return format!(
-            "{opens} none of the {all} {head} moves under {JUDGED}, so main's moves ask \
-             nothing more of it: a gate and a second step that passed stand, and nothing is \
-             run again"
+        let none = format!("{opens} none of the {all} {head} moves under {JUDGED}");
+        return counted::alone(under.counted, tree).map_or_else(
+            || {
+                format!(
+                    "{none}, so main's moves ask nothing more of it: a gate and a second \
+                     step that passed stand, and nothing is run again"
+                )
+            },
+            |still| format!("{none}{still}"),
         );
     }
+    // Where both moved the list its program is asked by that.
+    let counted = under
+        .counted
+        .filter(|_| !shared.iter().any(|shared| shared.list));
     let moved = format!(
         "{opens} {} of the {all} {head} moves under {JUDGED}",
         shared.len()
@@ -325,7 +342,7 @@ pub fn told(under: &Under) -> String {
             listed(shared.iter().map(|shared| named(&shared.file)))
         );
     };
-    if let Some(apart) = moved_id(&moved, tree, shared) {
+    if let Some(apart) = moved_id(&moved, tree, shared, counted) {
         return apart;
     }
     let ids = listed(shared.iter().map(|shared| {
@@ -366,7 +383,8 @@ pub fn told(under: &Under) -> String {
     };
     // The list's program is said first and apart: no earlier tree
     // spares its run, as one spares the others'.
-    let run = list::run(shared, &rest).unwrap_or_else(|| {
+    let asked = list::run(shared, &rest).or_else(|| counted::run(counted, &rest));
+    let run = asked.unwrap_or_else(|| {
         format!(", unless it ran on a merge's tree made since main last moved one of them: {rest}")
     });
     format!(
@@ -394,8 +412,14 @@ fn apart(shared: &Shared) -> bool {
 /// What a head is told, after `moved`, where a shared file's id
 /// moved over the merge git made as `tree`: nothing where none did.
 /// A file of Rust whose own lines' id is the same both ways leaves
-/// the head to its owners' read; any other remakes it.
-fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
+/// the head to its owners' read, which the list's program goes
+/// before where `counted` holds files; any other remakes it.
+fn moved_id(
+    moved: &str,
+    tree: &str,
+    shared: &[Shared],
+    counted: Option<&Counted>,
+) -> Option<String> {
     let named = |file: &str| super::plainly(file);
     // An id git gave none of over the merge is no line moved beside
     // the change, whatever the file's own lines read.
@@ -460,7 +484,12 @@ fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
     }));
     // A note or the list among them asks its runs here as it does of
     // a head whose gate stands with no owner's read.
-    let noted = format!("{}{}", list::first(shared), note_first(shared));
+    let noted = format!(
+        "{}{}{}",
+        list::first(shared),
+        counted::first(counted),
+        note_first(shared)
+    );
     Some(format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, where a Rust \
          file's id moved and its id made with `--unified=0`, of its own lines alone, is the \
@@ -579,6 +608,9 @@ pub(super) struct Meeting {
     pub tree: Option<String>,
     /// The head's files main moved too, each with its ids.
     pub shared: Vec<Shared>,
+    /// The files the old-words list counts that the head and main
+    /// took one half of each, where any.
+    pub counted: Option<Counted>,
 }
 
 /// Whether a shared file's change stands over the merge as at the
@@ -616,7 +648,8 @@ pub(super) fn meet(
         .copied()
         .filter(|&file| since.contains(file))
         .collect();
-    let tree = if both.is_empty() {
+    let counted = counted::read(repo, (&base, commit, &main), moves, &since)?;
+    let tree = if both.is_empty() && counted.is_none() {
         None
     } else {
         merge_of(repo, &main, commit)?
@@ -674,6 +707,7 @@ pub(super) fn meet(
         base,
         tree,
         shared,
+        counted,
     })
 }
 
@@ -688,6 +722,7 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
         base: &met.base,
         moves: moves.len(),
         shared: &met.shared,
+        counted: met.counted.as_ref(),
         tree: met.tree.as_deref(),
     });
     Ok(match lays_a_taker(&met.repo, &met.base, commit, moves) {
