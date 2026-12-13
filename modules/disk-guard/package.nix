@@ -68,7 +68,9 @@ rustPlatform.buildRustPackage (
   # without scenarios that says anything a plain build of the crate
   # doesn't, under any name, and one with them that differs from that
   # build under a name the check doesn't list as saying how they run. A
-  # new name is listed there as it is written here.
+  # new name is listed there as the derivation says it, which for an
+  # input is the list it is folded into: `nativeCheckInputs` is said
+  # under `nativeBuildInputs`.
   // lib.optionalAttrs scenarios {
     # The predicate scenarios read a real checkout, through git as the guard does.
     nativeCheckInputs = [ git ];
