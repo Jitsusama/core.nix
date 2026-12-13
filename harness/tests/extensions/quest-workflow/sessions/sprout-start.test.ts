@@ -906,9 +906,9 @@ describe("a sprouted session's start", () => {
 		expect(words).toMatch(/from https:\/\/github\.com\/o\/r\/pull\/1/u);
 	});
 
-	it("ties it to the cell it came from, and says so", async () => {
+	it("asks no tie to the cell it came from, and says who asked", async () => {
 		const ran: string[][] = [];
-		const { state, words } = await start(
+		const { words } = await start(
 			{ words: "tea", from: "TERN02" },
 			{
 				run: async (_program, args) => {
@@ -917,18 +917,9 @@ describe("a sprouted session's start", () => {
 				},
 			},
 		);
-		expect(ran).toEqual([
-			[
-				"web",
-				state.questId,
-				"tie",
-				state.questId,
-				"TERN02",
-				"--how",
-				"sprouted-from",
-			],
-		]);
-		expect(words).toMatch(/tied on the map to the cell it came from, TERN02/u);
+		expect(ran, "no program is run for a tie nothing reads").toEqual([]);
+		expect(words).not.toMatch(/tied on the map|mycelium web/u);
+		expect(words).toContain(" Cell TERN02 asked for it.");
 	});
 
 	it("still ties the quest it made when its mark's lock doesn't come, writing it no more", async () => {

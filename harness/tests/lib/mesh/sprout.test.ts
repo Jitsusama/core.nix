@@ -478,6 +478,26 @@ describe("sprouting", () => {
 		});
 	});
 
+	it("keeps a failed run's cause beside the line said before the node is asked, and that line whole where it was cut off", async () => {
+		const opening = "mycelium sprout: asking the node under the name tea-1a2b";
+		const asking = `${opening}. It answers once a session of the lane is present, which may be minutes where a machine cuts a tree first, and this command waits that long. If this command is ended first the lane may begin all the same: asking again with --once tea-1a2b answers with that lane, or begins it where it never began, and begins no second`;
+		const cause = `mycelium sprout: the node's answer couldn't be read: ${"x".repeat(120)}`;
+		const stderr = `${asking}\n${cause}\nthe socket closed\nask again later\n`;
+		const failed = answering({ code: 1, stdout: "", stderr });
+		expect(await sprout({ words: "tea" }, "/", failed.run)).toEqual({
+			ok: false,
+			reason: `${opening} / ${cause} / the socket closed / ask again later`,
+		});
+		const cutOff = answering({
+			code: null,
+			stdout: "",
+			stderr: `${asking}\n`,
+			timedOut: true,
+		});
+		const unanswered = await sprout({ words: "tea" }, "/", cutOff.run);
+		expect(!unanswered.ok && unanswered.reason).toContain(`(${asking})`);
+	});
+
 	it("says a sprout stopped with its turn may still start", async () => {
 		const { run } = answering({
 			code: null,
