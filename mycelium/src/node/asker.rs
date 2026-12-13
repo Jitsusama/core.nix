@@ -39,7 +39,7 @@ use crate::wire::By;
 pub mod one;
 mod persons;
 
-pub use persons::{agents_own, persons_own, unnamed};
+pub use persons::{agents_own, persons_own, persons_own_or_agents, unnamed};
 
 /// How the names of the units the machine runs its agents in begin, below
 /// the person's service manager's own unit: pi's hosts, the scope each

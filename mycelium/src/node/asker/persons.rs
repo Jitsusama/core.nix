@@ -34,15 +34,31 @@ pub fn unnamed(does: &str) -> String {
 ///
 /// When the asker is an agent's, or nothing can be told of it.
 pub fn persons_own(asker: Option<i32>, processes: &Processes, does: &str) -> Result<(), String> {
+    persons_own_or_agents(asker, processes, does).map_err(|(refused, _)| refused)
+}
+
+/// As [`persons_own`], each refusal with whether what asks was told
+/// an agent's, from the one reading that refused it: for an ask whose
+/// refusal is kept unless an agent made it.
+///
+/// # Errors
+///
+/// When the asker is an agent's, or nothing can be told of it.
+pub fn persons_own_or_agents(
+    asker: Option<i32>,
+    processes: &Processes,
+    does: &str,
+) -> Result<(), (String, bool)> {
     let only = only_the_persons(does);
     let Some(pid) = asker else {
-        return Err(unnamed(does));
+        return Err((unnamed(does), false));
     };
     match processes.tell(pid) {
         Told::Person => Ok(()),
-        Told::Agent(unit) => Err(an_agents(&unit, does)),
-        Told::Untold | Told::Unasked => Err(format!(
-            "nothing could be read of the process that asks, {only}"
+        Told::Agent(unit) => Err((an_agents(&unit, does), true)),
+        Told::Untold | Told::Unasked => Err((
+            format!("nothing could be read of the process that asks, {only}"),
+            false,
         )),
     }
 }
