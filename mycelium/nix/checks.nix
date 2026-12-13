@@ -278,6 +278,14 @@ let
       in
       assert tested.doCheck;
       assert !package.doCheck;
+      # And the package is built from the code alone, so a change of
+      # pages, notes or tests builds no machine its command anew, while
+      # this is built from all the tests read (nix/package.nix).
+      assert !builtins.pathExists "${package.src}/tests";
+      assert !builtins.pathExists "${package.src}/PROTOCOL.md";
+      assert !builtins.pathExists "${package.src}/src/README.md";
+      assert builtins.pathExists "${tested.src}/tests";
+      assert builtins.pathExists "${tested.src}/PROTOCOL.md";
       assert
         profile == {
           inherits = "release";

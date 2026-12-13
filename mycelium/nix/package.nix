@@ -23,18 +23,32 @@ rustPlatform.buildRustPackage {
   version = "0.1.0";
   src = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.unions [
-      ../Cargo.toml
-      ../Cargo.lock
-      ../src
-      # Cargo.toml names the benches, so they must be there to build.
-      ../benches
-      ../tests
-      # Tests read what it says of the node's limits against the code,
-      # its pages in the order its list gives.
-      ../PROTOCOL.md
-      ../protocol
-    ];
+    fileset = lib.fileset.unions (
+      [
+        ../Cargo.toml
+        ../Cargo.lock
+        # Cargo.toml names the benches, so they must be there to build.
+        ../benches
+      ]
+      ++ (
+        if gateTests then
+          [
+            ../src
+            ../tests
+            # Tests read what it says of the node's limits against the
+            # code, its pages in the order its list gives.
+            ../PROTOCOL.md
+            ../protocol
+          ]
+        else
+          # A machine's package runs no test and compiles in no page and
+          # no note, so it is built from the code alone: a change of
+          # pages, notes or tests leaves it, and every VM test that
+          # holds it, as main built them (the `mycelium` check holds
+          # the split).
+          [ (lib.fileset.difference ../src (lib.fileset.fileFilter (file: file.hasExt "md") ../src)) ]
+      )
+    );
   };
   cargoLock = {
     lockFile = ../Cargo.lock;
