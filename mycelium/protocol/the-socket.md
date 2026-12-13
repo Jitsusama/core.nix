@@ -746,10 +746,13 @@ own writing, where the key stands as it was written whether or not
 it was kept. `by`, `at`, `end.standing` and `changes` are the
 session's own claim, and decide nothing a reader does for anyone but
 that session. A mission moves no `told`, the digest a shut launcher
-wakes on, since no launcher draws a mission: a session's record says
-the same `told` with a mission, with another and with none, and its
-cell's record says no `told` at all (The Daemon Interface), so a
-reader that comes to draw a mission reads the record when it draws.
+wakes on, since a launcher draws a mission only while it is open and
+a mission's `at` and `changes` move with every edit its session
+makes: a session's record says the same `told` with a mission, with
+another and with none, and its cell's record says no `told` at all
+(The Daemon Interface), so a reader that draws a mission, as a
+launcher does on its session's row while it is open, reads the record
+when it draws.
 A wider mission, a sixth key or a longer line, is a change every
 reader and writer takes together, since an older node refuses the
 whole mission.
