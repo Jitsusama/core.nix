@@ -73,14 +73,14 @@ pub struct Given {
 }
 
 impl Given {
-    /// What this machine's node takes builds with, keeping its links and
-    /// the last take's ending under `state`, given no key yet, and
-    /// counting its own starts.
+    /// What the node of `machine` takes builds with, keeping its links
+    /// and the last take's ending under `state`, given no key yet, and
+    /// counting its own starts. The name is asked here, so no take is
+    /// served before its node has one to say.
     #[must_use]
-    pub fn here(state: &Path, restart: Restart) -> Self {
+    pub fn here(state: &Path, machine: &str, restart: Restart) -> Self {
         Self {
-            // Until the node says the name it goes by.
-            machine: String::new(),
+            machine: machine.to_owned(),
             store: "/nix/store".into(),
             realise: "nix-store".into(),
             verify: "nix".into(),

@@ -28427,7 +28427,7 @@ mod tests {
             lend: None,
             worker: None,
             gates: None,
-            builds: crate::take::Given::here(Path::new("/nowhere"), Arc::new(|| ())),
+            builds: crate::take::Given::here(Path::new("/nowhere"), "", Arc::new(|| ())),
             secret_asks: Vec::new(),
             recalls: Vec::new(),
             entries: Vec::new(),

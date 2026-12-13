@@ -217,6 +217,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                 gates: None,
                 builds: mycelium::take::Given::here(
                     Path::new("/nowhere"),
+                    "",
                     std::sync::Arc::new(|| ()),
                 ),
                 secret_asks: Vec::new(),
