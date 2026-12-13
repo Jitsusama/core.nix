@@ -7129,8 +7129,8 @@ runs one.
 `"Stays"` asks that the mark that keeps `machine` on the build it
 runs be laid, or lifted where `lift` is `true`: the file
 `links/mycelium.stays` beside its node's link, which has that machine
-take no build a sibling machine passes on (below). It is a brake for the
-machine that made the one it is laid on, and for nobody else. A node
+take no build a machine beside it passes on (below). It is a brake for
+the machine that made the one it is laid on, and for nobody else. A node
 asked for another machine asks it through the link reaching that
 machine, and that machine judges the ask itself; any process of the
 node's account can ask so, and the far end hands the ask on only where
@@ -7398,8 +7398,8 @@ anything, and a machine that links after a stop was said by name is
 stopped only when it is asked again.
 
 The stop the person says of the machine they work at (`"Starts"`)
-reaches other machines by this ask, with nobody asking each by name.
-Once the node there has stopped its own starts it begins to ask
+reaches the machines it made by this ask, with nobody asking each by
+name. Once the node there has stopped its own starts it begins to ask
 each machine a link there reaches, and answers the person, how
 its own starts stand and no more, waiting on none of them. Each is
 asked a `list` first, and a `stop` where
@@ -7557,7 +7557,7 @@ nothing of.
 
 Known wrong: the `list` and the `stop` are two asks, so a machine
 stopped by name between them is kept as stopped by the node; one
-its machine made that no link has reached since the stop was said
+this machine made that no link has reached since the stop was said
 is named nowhere where `rooms_short` says `book-unread` or
 `book-slow` and no read since the node started named it, and may
 be hidden where it says `book-torn`: the word says the names may
@@ -7571,7 +7571,7 @@ stopped until the person resumes them by name; nothing but
 `mycelium starts` reads `rooms` yet, so whatever shows the person
 their stop from `stopped` alone says nothing of a machine it hasn't
 reached; and a stop that stood before a node took this build
-reaches other machines only once it is said again.
+reaches the machines it made only once it is said again.
 
 The node of the machine named does it only at the word of the
 machine that made it, which the end of its link with that machine
