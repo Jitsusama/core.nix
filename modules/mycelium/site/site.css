@@ -364,14 +364,18 @@ kbd {
   color: var(--text);
 }
 
-/* ---- The foot: one small line, and the page's two acts as words. ---- */
+/* ---- The foot: one small line, and the page's acts as words at its
+   right, on the line's first line: where a narrow window wraps the line,
+   its second runs on under them, so a part too long for the room beside
+   them lies under no word. The lines are set in the middle of the foot as
+   one, as a foot that wraps is told to set them. ---- */
 
 .foot {
   position: absolute;
   z-index: 1;
   inset: auto var(--inset) 0;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-content: center;
   gap: var(--items);
   margin: 0;
   min-block-size: var(--target);
@@ -382,6 +386,7 @@ kbd {
 
 .foot .said {
   display: inline-flex;
+  flex: 1 1 0;
   align-items: baseline;
   gap: var(--mark);
   min-inline-size: 0;
@@ -394,13 +399,18 @@ kbd {
   line-height: 1.4;
 }
 
-/* The words at the foot draw no box: each is its words and its key. */
+/* The words at the foot draw no box: each is its words and its key. One
+   that is pressed stands in its line as a link in a sentence does, so a
+   line it is on is no taller than one it isn't; the press it takes is
+   still a whole target tall, round it and behind the words of the lines
+   beside it, so a press on those words is theirs. */
 .foot :is(a, button) {
   pointer-events: auto;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--mark);
-  min-block-size: var(--target);
+  min-block-size: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -410,16 +420,7 @@ kbd {
   cursor: pointer;
 }
 
-/* A word that is pressed stands in its line as a link in a sentence does,
-   so a line it is on is no taller than one it isn't; the press it takes is
-   still a whole target tall, round it and behind the words of the lines
-   beside it, so a press on those words is theirs. */
-.foot [role="status"] :is(a, button) {
-  position: relative;
-  min-block-size: 0;
-}
-
-.foot [role="status"] :is(a, button)::before {
+.foot :is(a, button)::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -444,6 +445,9 @@ kbd {
   display: flex;
   flex: none;
   gap: var(--groups);
+  /* As tall as its keys and no taller, so a second line of the foot's
+     that runs on under its words lies clear of them. */
+  line-height: 1;
 }
 
 .foot .acts button,
@@ -482,6 +486,16 @@ kbd {
 :root[data-view="outline"] .foot {
   position: static;
   margin-block-start: var(--groups);
+}
+
+/* ---- A window under 1024 px, where an opened cell's outline hangs under
+   its cell: the foot's line says what a phone's does, so it and the words
+   at its right stand in two lines at the most. ---- */
+
+@media (width < 64rem) {
+  .foot .part.wide {
+    display: none;
+  }
 }
 
 /* ---- A phone: the head a step smaller, and the foot's line shorter. ---- */
