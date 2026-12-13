@@ -6324,11 +6324,18 @@ The log of the node asked says more of every sprout asked at its own
 socket whose start it asks, by the sprout's id, so a search of the
 log by the id finds where it went, what its seed left out and how
 the proof of its session ended; one refused as it is judged, before
-any start is asked, is said by no line, save one refused before who
-asks is read, for a quest that is no id or for the taints it names,
-of which the log says `a sprout is refused at the node's socket: WHY`
-and no id: the taints' WHY in the refusal's own words, the quest's
-`the quest it names isn't a quest's id` and no letter of the word.
+any start is asked, is said by one line and no id,
+`a sprout is refused at the node's socket: WHY`. WHY is the
+refusal's own words for the taints it names and for one that failed,
+as an agent's whose folders can't be read. For any other it is a
+clause that stands for the refusal, and no letter of what its asker
+named: `the quest it names isn't a quest's id` for a quest that is no
+id, and else the clause of the refusal's code,
+`the cell it says its work comes from isn't a cell`,
+`it says no work`, `the folder it names is a home folder`,
+`the folder it names isn't one here`,
+`the place it names is none here` or
+`the place it names is several here`.
 As its start
 answers it says where it went,
 `sprout ID on MACHINE, held as HELD`, the words each later line of it
