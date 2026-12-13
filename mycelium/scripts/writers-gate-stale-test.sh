@@ -8,7 +8,9 @@
 # beside it ends as it would; a line of another crate's, or one that
 # only holds the words, is no such line; a build that failed is red by
 # its own end and is said no such thing; and cargo is told to say its
-# words unhushed and plain, so the line is there to be read. The rest
+# words unhushed and plain, so the line is there to be read. The line
+# is the crate's where it names the folder the run builds in: a crate
+# of the same name in another folder is another tree's. The rest
 # of the gate's cases are in writers-gate-test.sh, which is long.
 #
 #   writers-gate-stale-test.sh RUN
@@ -61,15 +63,19 @@ ran() {
   [[ ! -f ${work}/out/rc ]] || ended=$(< "${work}/out/rc")
   stale=$(grep '^STALE IS RED: ' <<< "${log}") || stale=
 }
+# The folder the run builds in, as git says the checkout's top and
+# cargo the crate's folder: with no link on the way to it.
+tree=$(realpath "${work}")/run${crate_under:+/${crate_under}}
 # The line the log holds of a half's build that built nothing, whole.
 line_of() {
   local said="STALE IS RED: the step $1-build ended well and cargo said no line «Compiling"
-  said+=" mycelium v» in it, so this run built nothing of this tree: the test programs under"
-  said+=" ${work}/target/gate/$1 are from an earlier build, of this tree or of another, which"
-  said+=" cargo holds fresh while no file here is newer than they are, so what the tests of"
-  said+=" this half say may be another tree's, and the run is red. Lay the tree again in a"
-  said+=" fresh clone cut once the lock on that folder is held, or name by CARGO_TARGET_DIR a"
-  said+=" folder no other run builds in, and ask this run again."
+  said+=" mycelium v» that names this tree's folder, ${tree}, in it, so this run built"
+  said+=" nothing of this tree: the test programs under ${work}/target/gate/$1 are from an"
+  said+=" earlier build, of this tree or of another, which cargo holds fresh while no file"
+  said+=" here is newer than they are, so what the tests of this half say may be another"
+  said+=" tree's, and the run is red. Lay the tree again in a fresh clone cut once the lock on"
+  said+=" that folder is held, or name by CARGO_TARGET_DIR a folder no other run builds in,"
+  said+=" and ask this run again."
   echo "${said}"
 }
 of_lib=$(line_of lib)
@@ -135,9 +141,23 @@ ran
 ends 1 "${every}" "a build that compiled other crates alone built nothing of the tree"
 says "${of_lib}" "and the log says so"
 
+# The crate's line of another folder, as a tree elsewhere would have
+# it said: no line of this tree's.
+orders
+echo "   Compiling mycelium v0.1.0 (/a/tree/mycelium)" > "${STUB}/lib-build"
+ran
+ends 1 "${every}" "a build that compiled the crate of another folder built nothing of the tree"
+says "${of_lib}" "and the log says so"
+# Nor is one of a folder whose name this tree's only ends, or opens.
+orders
+printf '   Compiling mycelium v0.1.0 (%s)\n' "/a${tree}" "${tree}/more" > "${STUB}/rest-build"
+ran
+ends 1 "${every}" "a build that compiled the crate of folders named alike built nothing of it"
+says "${of_rest}" "and the log says so"
+
 # The crate's own line among others, laid as cargo lays it.
 orders
-printf '%s\n' "   Compiling serde v1.0.0" "   Compiling mycelium v0.1.0 (/a/tree/mycelium)" \
+printf '%s\n' "   Compiling serde v1.0.0" "   Compiling mycelium v0.1.0 (${tree})" \
   "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 41.07s" \
   | tee "${STUB}/lib-build" > "${STUB}/rest-build"
 ran
