@@ -15,7 +15,9 @@
 //! though typed in a terminal it writes the same page there, until
 //! it's interrupted.
 //!
-//! A session whose log is on this machine is read from it. One with
+//! A session whose log is on this machine is read from it: for a
+//! terminal the end of a long log first, which is the page at once,
+//! and then all of it, written in that page's place. One with
 //! none here is asked of the node at the socket named, which says
 //! the entries of a session on any machine it can read them from
 //! (`portal::record::Far`). While the node hasn't said a word of it
@@ -290,6 +292,14 @@ impl Source {
     /// `screen` as the node says it. None where the terminal took
     /// no more before the node had said it all.
     ///
+    /// A terminal is written the newest entries of a log here
+    /// before the log is read whole, as it is a record the node
+    /// says: the page made of all of it takes their place the
+    /// once, and he reads where the talk is meanwhile (Joel,
+    /// 2026-12-11: "more recent first is what I would want"). A
+    /// pipe is written the whole alone: nothing there is taken
+    /// back.
+    ///
     /// A node that gives none has said why, or why it couldn't be
     /// asked is said for it, in one sentence. A terminal is written
     /// it whole as the page, which stays while the node is asked
@@ -302,6 +312,10 @@ impl Source {
         socket: Option<&Path>,
         screen: &mut Screen,
     ) -> Result<Option<Self>, Failure> {
+        let newest = screen.wide().and_then(|_| Log::newest(folder, session));
+        if newest.is_some_and(|newest| screen.write(&newest).is_err()) {
+            return Ok(None);
+        }
         let unread = match (Log::of(folder, session), socket) {
             (Ok(log), _) => return Ok(Some(Self::Here(log))),
             (Err(why), Some(socket)) if why.kind() == io::ErrorKind::NotFound => {
