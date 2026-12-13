@@ -420,24 +420,28 @@ ShellRoot {
                 piece.stoodAt = piece.readAt + 60000;
                 return piece.there;
             }, () => {
-                piece.stoodAt = Number.NaN;
                 Expect.same("once a look the moved reading asked finds the door again the "
                     + "press is offered again, and the drawer says what it does and no "
                     + "longer that there is no door", told(), [[act], holds, pressing]);
                 Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", gone] };
+                const looks = piece.looked;
                 piece.actions[0].run(root.his);
-                back();
+                back(looks);
             });
         });
     }
 
     // A door swapped under a press is back within the moment, and the
     // row offered nothing for up to a minute (a council, 2026-12-13): the
-    // look asked at once finds it, with no reading moved. The press's end
-    // isn't waited on apart: the look may end before a wait is taken up.
-    function back() {
-        const found = () => !piece.asking && piece.there;
+    // look asked at once finds it. The reading stays stood in where the
+    // case before left it, so no tick of the clock asks for a look, and
+    // what is waited on is a look ended since the press: waiting on the
+    // door alone held before the press had ended, with no look asked (a
+    // hand fault, 2026-12-13).
+    function back(looks) {
+        const found = () => !piece.asking && piece.looked > looks;
         root.after("the look asked at once as a press found no door", found, () => {
+            piece.stoodAt = Number.NaN;
             Expect.same("a door gone only for the moment of a press is found by the look "
                 + "asked at once: the press is offered again and the drawer says what it "
                 + "does", told(), [[act], holds, pressing]);

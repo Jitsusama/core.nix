@@ -39,11 +39,14 @@ ShellRoot {
 
     // The piece as shipped: its clock read, and the time a line is made
     // its own. Each case that needs it so asks, and each that stands one
-    // in sets what it needs, so none leans on the one before it.
+    // in sets what it needs, so none leans on the one before it. Both
+    // are kept as the piece was made with them: with no reading written
+    // here as stood in, a piece shipped with one stood in held every
+    // case (a hand fault, 2026-12-13).
     property var shipped: null
     function unstood() {
-        piece.stoodAt = Number.NaN;
-        piece.madeAt = root.shipped;
+        piece.stoodAt = root.shipped.stoodAt;
+        piece.madeAt = root.shipped.madeAt;
     }
 
     // The mark stood in, and the row's side of it.
@@ -163,7 +166,7 @@ ShellRoot {
     // wait for the event loop.
     Component.onCompleted: {
         PiSource.markKind = { state: "answering", answeredThisWatch: true };
-        root.shipped = piece.madeAt;
+        root.shipped = { stoodAt: piece.stoodAt, madeAt: piece.madeAt };
         Qt.callLater(() => Expect.run(root.cases));
     }
 }
