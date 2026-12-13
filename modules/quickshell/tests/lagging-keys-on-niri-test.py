@@ -4,8 +4,8 @@ modules/quickshell/checks/core.nix runs this through pytest inside tests/lib/nes
 the shell's reports off. A key slower to its frame than launcher/Trials.js's FELT_MS is said in the
 journal by what it was (Presented.timedShown): words typed by how many letters, a step by its
 arrow and the key of the launcher's own place or program it took, else the letters of the row it
-named, and a key the launcher names itself, an arrow, whole, since nobody wrote it. Each of
-Launcher.qml's callers of keyTimed says which its key is, which no case in Qt's engine reaches,
+named, and a key the launcher names itself, an arrow or a jump, whole, since nobody wrote it. Each
+of Launcher.qml's callers of keyTimed says which its key is, which no case in Qt's engine reaches,
 so these press each kind and read its line. A key listed without a daemon's answer, and the
 answer that comes late, count its letters the same way, and a lagging program's drawer is said by
 its desktop entry's id (Presented.rowShown), never the name its window shows, so each program's
@@ -37,6 +37,8 @@ WRITTEN_WITHIN = 2.0
 TOOK = re.compile(r"launcher: (.+?) took \d+ ms to its frame")
 # An arrow as its line says it whole, quoted as Presented.typedShown quotes.
 ARROWS = {'"\u2193"', '"\u2191"'}
+# A jump back and forward as their lines say them whole, by their keys as the table writes them.
+JUMPS = {'"Ctrl+o"', '"Ctrl+i"'}
 # Programs' and Network's own keys, which a step into either says, so each place is timed apart.
 PROGRAMS = "collection:applications"
 NETWORK = "category:network"
@@ -172,6 +174,33 @@ def test_a_step_in_and_out_says_its_arrow_and_the_places_key(shell: Shell) -> No
     assert {key[:2] for key in steps} == STEPS, f"a step wasn't said: {said}"
     assert all(key[2:] == PROGRAMS for key in steps), f"a step said more than its key: {said}"
     assert not any("rograms" in key for key in said), f"a key said the row's name: {said}"
+
+
+def test_a_jump_back_and_forward_are_each_said_by_their_key(shell: Shell) -> None:
+    """Ctrl+O and Ctrl+I are each said as themselves, never as the letters the field changes by.
+
+    A jump puts back the words typed where it lands, and the field's change was the only key
+    timed for it: Ctrl+O back to a home with eight letters typed was said as eight letters,
+    and Ctrl+I into Programs again, whose field is empty, as none (Launcher.qml's wayKey).
+    Eight letters is what the word's last letter says too, so the line that tells the old
+    saying apart is the one of no letters, which nothing else here types.
+    """
+
+    def back_and_forward() -> None:
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.type_in("programs", selecting="Programs")
+        shell.step_in()
+        shell.normal()
+        shell.send_key("ctrl-o")
+        shell.launcher_until(lambda shown: not shown["held"] and shown["typed"] == "programs")
+        shell.send_key("ctrl-i")
+        shell.launcher_until(lambda shown: bool(shown["held"]) and shown["typed"] == "")
+        shell.close_launcher()
+
+    said = said_by(shell, back_and_forward, lambda keys: set(keys) >= JUMPS)
+    assert set(said) >= JUMPS, f"a jump went unsaid as itself: {said}"
+    assert "0 letters" not in said, f"a jump forward was counted as typed: {said}"
 
 
 def test_a_word_and_a_space_says_the_step_it_took(shell: Shell) -> None:

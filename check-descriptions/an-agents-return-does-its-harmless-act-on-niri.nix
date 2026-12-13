@@ -34,7 +34,9 @@
   its first row with nothing typed and no jump leading further back; a - out of a link's
   talk left empty, and out of its new work's words with a letter typed before them, is
   each timed once, as a step out named by the row that asked, in a frame that lists the
-  place, the letter no key beside it; the chord after a
+  place, the letter no key beside it, and Ctrl+O out of each is timed once, framed under
+  its own key's name and as no step, Ctrl+I back into the ask is timed by nothing, and a
+  jump after an arrow says none of that arrow's move; the chord after a
   link's talk draws the place's rows from what was kept, not the ask; a talk asked while
   a copy's parting word stands leaves the shut card's words, Ctrl+O out of it listing the
   place afresh and - out of the place listing home with nothing typed;
