@@ -125,6 +125,13 @@ to an area, each a module of `tests.rs` that shares its helpers:
   sprouted below its own hold, and none sprouted from another. An
   end asked under a name that is a path takes away nothing beside
   the held sessions, at that call and at the two below it.
+- `refused.rs`: what a hosted session's sprout keeps of its asking
+  once its node refused a join of its conversation. The view
+  refused may stand and tells nothing more, so the node keeps the
+  conversation as untold and never says none stands on it; one
+  refused before any host said it is kept until one has. Past 256
+  kept so, or named in more than 512 bytes, every conversation
+  hosted here is untold, in the file too, the log saying so once.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
