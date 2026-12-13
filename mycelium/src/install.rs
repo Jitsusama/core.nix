@@ -286,8 +286,8 @@ where
         let Some(times) = before.and_then(|before| before.again(running, &found)) else {
             return found;
         };
-        let stays = stays_after(times);
-        if began.elapsed() >= stays {
+        let stays_for = stays_after(times);
+        if began.elapsed() >= stays_for {
             return found;
         }
         if !std::mem::replace(&mut said_so, true) {
@@ -299,7 +299,7 @@ where
                  or the program that starts this end, name {}",
                 running.display(),
                 found.display(),
-                stays.as_secs() / 60,
+                stays_for.as_secs() / 60,
                 found.display()
             );
         }
