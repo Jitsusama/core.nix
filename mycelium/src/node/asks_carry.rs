@@ -171,7 +171,7 @@ impl<S: Store> Shared<S> {
 
     /// The room `quest`'s sessions all run on, among `sessions`,
     /// where it and `to` are both machines made for agents
-    /// ([`crate::made::Book::agent_rooms`]) and neither is this
+    /// ([`crate::made::Book::agent_machines`]) and neither is this
     /// machine, whatever that file names.
     ///
     /// # Errors
@@ -180,7 +180,7 @@ impl<S: Store> Shared<S> {
     /// answered what an agent's carry always was.
     fn between_rooms(&self, sessions: &[Session], quest: &str, to: &str) -> Result<String, String> {
         let from = crate::carry::runs_on(sessions, quest)?;
-        let rooms = self.book.agent_rooms();
+        let rooms = self.book.agent_machines();
         for one in [from.as_str(), to] {
             if one == self.machine || !rooms.contains(one) {
                 return Err(format!("{} is no room made for agents", one.escape_debug()));
