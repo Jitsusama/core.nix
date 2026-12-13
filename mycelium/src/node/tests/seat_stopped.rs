@@ -27,18 +27,22 @@ fn stop_refused(said: &Value) -> bool {
 async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
-    let (mut asks, says) = weighs_when_told(&room, "tern").await;
-    room.starts.stop().expect("the person stops agents' starts");
-    let said = session_asks(&room, carry_to("tern")).await;
+    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
+    let (mut asks, says) = weighs_when_told(&machine, "tern").await;
+    machine
+        .starts
+        .stop()
+        .expect("the person stops agents' starts");
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(stop_refused(&said), "refused for the stop: {said}");
     assert!(asks.try_recv().is_err(), "tern is asked nothing");
     assert!(untold(dir.path()), "its seat is told nothing");
-    room.starts
+    machine
+        .starts
         .resume()
         .expect("the person resumes agents' starts");
-    let again = session_asks(&room, carry_to("tern"));
+    let again = session_asks(&machine, carry_to("tern"));
     tokio::pin!(again);
     let asked = tokio::select! {
         asked = handed(&mut asks) => asked,
@@ -58,17 +62,20 @@ async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() 
 async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
-    let (mut asks, says) = weighs_when_told(&room, "tern").await;
-    let first = session_asks(&room, carry_to("tern"));
+    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
+    let (mut asks, says) = weighs_when_told(&machine, "tern").await;
+    let first = session_asks(&machine, carry_to("tern"));
     tokio::pin!(first);
     let asked = tokio::select! {
         asked = handed(&mut asks) => asked,
         early = &mut first => panic!("its asking waits on tern: {early}"),
     };
     assert!(asked.is_some(), "tern is asked");
-    room.starts.stop().expect("the person stops agents' starts");
+    machine
+        .starts
+        .stop()
+        .expect("the person stops agents' starts");
     says.send(WEIGHED).expect("tern says yes");
     let said = first.await;
     assert!(stop_refused(&said), "refused for the stop: {said}");

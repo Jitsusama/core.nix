@@ -34,17 +34,17 @@ fn ended(how: &Value) -> Value {
 /// Skiff, a room [`MAKER`] made that no person works on, asked by the
 /// end of a link, with its book of starts.
 fn skiff_a_machine(dir: &Path) -> Shared<Memory> {
-    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
-    room.starts = Arc::new(starts::Starts::at(dir.join("starts.jsonl")));
-    room
+    let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
+    machine.starts = Arc::new(starts::Starts::at(dir.join("starts.jsonl")));
+    machine
 }
 
 /// How skiff says an ask of its starts ended, said as `said` says at
 /// its socket: `ended` as JSON, or why it answered none.
-async fn asked_of_starts(room: &Shared<Memory>, said: Value) -> Result<Value, String> {
+async fn asked_of_starts(machine: &Shared<Memory>, said: Value) -> Result<Value, String> {
     let asked =
         serde_json::from_value(json!({"StartsOf": said})).map_err(|error| error.to_string());
-    match answered(room, asked).await {
+    match answered(machine, asked).await {
         Answer::Ok(answer) => {
             let answer = serde_json::to_value(answer).expect("an answer is JSON");
             assert_eq!(answer["StartsOf"]["machine"], "skiff", "it names the room");
@@ -232,37 +232,37 @@ async fn a_machines_starts_asked_over_a_link_that_drops_or_answers_amiss_are_unk
 #[tokio::test]
 async fn a_machines_starts_are_stopped_and_resumed_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_a_machine(dir.path());
+    let machine = skiff_a_machine(dir.path());
     let before = crate::lines::said().len();
     let of_skiff = |act: &str| json!({"machine": "skiff", "act": act, "from": MAKER});
     assert_eq!(
-        asked_of_starts(&room, of_skiff("list")).await,
+        asked_of_starts(&machine, of_skiff("list")).await,
         Ok(json!({"allowed": {"newest": []}})),
         "a list says how they stand"
     );
-    assert!(!room.starts.stopped(), "and changes nothing");
+    assert!(!machine.starts.stopped(), "and changes nothing");
     assert_eq!(
-        asked_of_starts(&room, of_skiff("stop")).await,
+        asked_of_starts(&machine, of_skiff("stop")).await,
         Ok(json!({"stopped": {"newest": []}}))
     );
     assert!(
-        room.starts.stopped(),
+        machine.starts.stopped(),
         "agents' starts on the room are stopped"
     );
     assert_eq!(
-        asked_of_starts(&room, of_skiff("stop")).await,
+        asked_of_starts(&machine, of_skiff("stop")).await,
         Ok(json!({"stopped": {"newest": []}})),
         "stopped again is stopped still"
     );
     assert_eq!(
-        asked_of_starts(&room, of_skiff("list")).await,
+        asked_of_starts(&machine, of_skiff("list")).await,
         Ok(json!({"stopped": {"newest": []}}))
     );
     assert_eq!(
-        asked_of_starts(&room, of_skiff("resume")).await,
+        asked_of_starts(&machine, of_skiff("resume")).await,
         Ok(json!({"allowed": {"newest": []}}))
     );
-    assert!(!room.starts.stopped(), "and they are allowed again");
+    assert!(!machine.starts.stopped(), "and they are allowed again");
     let by = format!(
         "by pid 31, of an account it doesn't name, in \
          /user.slice/user-1000.slice/session-4.scope, for {MAKER}"
@@ -290,12 +290,12 @@ async fn a_machines_starts_are_stopped_and_resumed_at_the_word_its_makers_link_h
 #[tokio::test]
 async fn a_machines_starts_are_changed_and_listed_for_no_asker_but_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_a_machine(dir.path());
+    let machine = skiff_a_machine(dir.path());
     // An asker at the room's own socket that hands on no machine's
     // word: told where to ask.
     for act in ["stop", "resume", "list"] {
         assert_eq!(
-            asked_of_starts(&room, json!({"machine": "skiff", "act": act})).await,
+            asked_of_starts(&machine, json!({"machine": "skiff", "act": act})).await,
             Ok(json!({"not-its-maker": {"why": format!(
                 "skiff stops, resumes and lists agents' starts asked of it by name only at \
                  the word of the machine that made it, which the end of its link with that \
@@ -307,7 +307,7 @@ async fn a_machines_starts_are_changed_and_listed_for_no_asker_but_its_makers_li
     for act in ["stop", "list"] {
         assert_eq!(
             asked_of_starts(
-                &room,
+                &machine,
                 json!({"machine": "skiff", "act": act, "from": BESIDE})
             )
             .await,
@@ -320,28 +320,28 @@ async fn a_machines_starts_are_changed_and_listed_for_no_asker_but_its_makers_li
             "a room beside stops no starts here and is told of none"
         );
     }
-    assert!(!room.starts.stopped(), "none of them stopped anything");
+    assert!(!machine.starts.stopped(), "none of them stopped anything");
     // A stop that stands is lifted for none of them either.
-    room.starts.stop().expect("the person's stop is laid");
+    machine.starts.stop().expect("the person's stop is laid");
     for said in [
         json!({"machine": "skiff", "act": "resume"}),
         json!({"machine": "skiff", "act": "resume", "from": BESIDE}),
     ] {
-        let ended = asked_of_starts(&room, said).await.expect("it answers");
+        let ended = asked_of_starts(&machine, said).await.expect("it answers");
         assert!(ended["not-its-maker"].is_object(), "{ended}");
     }
-    assert!(room.starts.stopped(), "the stop stands");
+    assert!(machine.starts.stopped(), "the stop stands");
 }
 
 #[tokio::test]
 async fn a_links_end_asks_of_its_own_machines_starts_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_a_machine(dir.path());
+    let machine = skiff_a_machine(dir.path());
     let asked = serde_json::from_value(json!({"StartsOf": {
         "machine": "wren", "act": "stop", "from": MAKER
     }}))
     .map_err(|error| error.to_string());
-    let Answer::Ok(answer) = answered(&room, asked).await else {
+    let Answer::Ok(answer) = answered(&machine, asked).await else {
         panic!("it answers how the ask ended");
     };
     assert_eq!(
@@ -352,5 +352,8 @@ async fn a_links_end_asks_of_its_own_machines_starts_alone() {
         }}}}),
         "what a link's end hands on is passed to no third machine"
     );
-    assert!(!room.starts.stopped(), "and skiff's own stand as they were");
+    assert!(
+        !machine.starts.stopped(),
+        "and skiff's own stand as they were"
+    );
 }

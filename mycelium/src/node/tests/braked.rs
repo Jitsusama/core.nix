@@ -11,12 +11,12 @@ use super::carried::{asks_to_carry, carried, handed, heard, node, said};
 use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::*;
 
-/// What `room` answers an ask that its mark be laid or lifted, said
+/// What `machine` answers an ask that its mark be laid or lifted, said
 /// as `said` says at its socket: what it answers as JSON, or why it
 /// refused.
-async fn asked_to_stay(room: &Shared<Memory>, said: Value) -> Result<Value, String> {
+async fn asked_to_stay(machine: &Shared<Memory>, said: Value) -> Result<Value, String> {
     let asked = serde_json::from_value(json!({"Stays": said})).map_err(|error| error.to_string());
-    match answered(room, asked).await {
+    match answered(machine, asked).await {
         Answer::Ok(answer) => Ok(serde_json::to_value(answer).expect("an answer is JSON")),
         Answer::Err(why) => Err(why),
         Answer::Refused(refused) => Err(refused.why),
@@ -26,10 +26,10 @@ async fn asked_to_stay(room: &Shared<Memory>, said: Value) -> Result<Value, Stri
 /// Skiff, a room [`MAKER`] made that no person works on, asked by the
 /// end of a link, keeping its marks in the folder that comes second.
 fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
-    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
+    let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     let links = dir.join("links");
-    room.builds.links.clone_from(&links);
-    (room, links)
+    machine.builds.links.clone_from(&links);
+    (machine, links)
 }
 
 /// What a room answers once its mark stands in `links`.
@@ -51,17 +51,17 @@ fn said_of_stays(before: usize) -> Vec<String> {
 #[tokio::test]
 async fn a_machines_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, links) = skiff_a_machine(dir.path());
+    let (machine, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
     let before = crate::lines::said().len();
     let lay = json!({"machine": "skiff", "from": MAKER});
     assert_eq!(
-        asked_to_stay(&room, lay.clone()).await,
+        asked_to_stay(&machine, lay.clone()).await,
         Ok(stands(&links)),
         "laid, in a folder made for it, and read back as a build passed on would read it"
     );
     let laid = fs::read_to_string(&mark).expect("the mark is a file");
-    let realm = &room.realm;
+    let realm = &machine.realm;
     assert_eq!(
         laid,
         format!(
@@ -80,7 +80,7 @@ async fn a_machines_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on
     );
     // One that stands is left as it stands, whoever laid it.
     fs::write(&mark, "laid by hand\n").expect("a hand lays its own");
-    assert_eq!(asked_to_stay(&room, lay).await, Ok(stands(&links)));
+    assert_eq!(asked_to_stay(&machine, lay).await, Ok(stands(&links)));
     assert_eq!(
         fs::read_to_string(&mark).ok().as_deref(),
         Some("laid by hand\n"),
@@ -88,10 +88,10 @@ async fn a_machines_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on
     );
     let lift = json!({"machine": "skiff", "lift": true, "from": MAKER});
     let lifted = Ok(json!({"Stays": {"machine": "skiff"}}));
-    assert_eq!(asked_to_stay(&room, lift.clone()).await, lifted);
+    assert_eq!(asked_to_stay(&machine, lift.clone()).await, lifted);
     assert!(fs::symlink_metadata(&mark).is_err(), "the mark is gone");
     assert_eq!(
-        asked_to_stay(&room, lift).await,
+        asked_to_stay(&machine, lift).await,
         lifted,
         "one that doesn't stand is lifted as readily"
     );
@@ -128,46 +128,46 @@ const NO_MAKERS: &str = "skiff lays and lifts its mark only at the word of the m
 #[tokio::test]
 async fn a_machines_mark_is_laid_and_lifted_for_no_asker_but_the_end_of_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, links) = skiff_a_machine(dir.path());
+    let (mut machine, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
     let lay = |from: &str| json!({"machine": "skiff", "from": from});
     // A client says no machine asked: a session here, or a hand.
-    let unsaid = asked_to_stay(&room, json!({"machine": "skiff"})).await;
+    let unsaid = asked_to_stay(&machine, json!({"machine": "skiff"})).await;
     assert_eq!(
         unsaid,
         Err(format!(
             "skiff lays and lifts its mark only at the word of the machine that made it, \
              which the end of its link with that machine hands on: ask at that machine, \
              `mycelium --realm {} stays skiff`",
-            room.realm
+            machine.realm
         )),
         "asked at its own socket, it says where to ask, by the command as it is typed there"
     );
     // A room beside it, which its record doesn't name.
     assert_eq!(
-        asked_to_stay(&room, lay(BESIDE)).await,
+        asked_to_stay(&machine, lay(BESIDE)).await,
         Err(NO_MAKERS.to_owned())
     );
     // Where sessions run as the node's account any of them opens this
     // socket and says its maker's name.
-    room.starts_apart = false;
+    machine.starts_apart = false;
     assert_eq!(
-        asked_to_stay(&room, lay(MAKER)).await,
+        asked_to_stay(&machine, lay(MAKER)).await,
         Err(NO_MAKERS.to_owned())
     );
-    room.starts_apart = true;
+    machine.starts_apart = true;
     // A fenced process is no link's end, whatever it says.
-    let (end, began) = (room.client, room.client_started);
-    (room.client, room.client_started) = (Some(50), Some(500));
+    let (end, began) = (machine.client, machine.client_started);
+    (machine.client, machine.client_started) = (Some(50), Some(500));
     assert_eq!(
-        asked_to_stay(&room, lay(MAKER)).await,
+        asked_to_stay(&machine, lay(MAKER)).await,
         Err(NO_MAKERS.to_owned())
     );
-    (room.client, room.client_started) = (end, began);
+    (machine.client, machine.client_started) = (end, began);
     // A link's end asks of its own machine alone.
     let other = json!({"machine": "wren", "from": MAKER});
     assert_eq!(
-        asked_to_stay(&room, other).await,
+        asked_to_stay(&machine, other).await,
         Err(
             "a link's end asks a mark laid or lifted of its own machine alone, and this \
              names another than skiff"
@@ -179,13 +179,16 @@ async fn a_machines_mark_is_laid_and_lifted_for_no_asker_but_the_end_of_its_make
         "none of them laid a mark, or made a folder for one"
     );
     // Nor does one of them lift a mark that stands.
-    assert_eq!(asked_to_stay(&room, lay(MAKER)).await, Ok(stands(&links)));
+    assert_eq!(
+        asked_to_stay(&machine, lay(MAKER)).await,
+        Ok(stands(&links))
+    );
     let lift = |from: &str| json!({"machine": "skiff", "lift": true, "from": from});
     assert_eq!(
-        asked_to_stay(&room, lift(BESIDE)).await,
+        asked_to_stay(&machine, lift(BESIDE)).await,
         Err(NO_MAKERS.to_owned())
     );
-    let unsaid = asked_to_stay(&room, json!({"machine": "skiff", "lift": true})).await;
+    let unsaid = asked_to_stay(&machine, json!({"machine": "skiff", "lift": true})).await;
     assert!(unsaid.is_err(), "a session here lifts none: {unsaid:?}");
     assert!(mark.is_file(), "the mark stands as it was laid");
 }
@@ -199,11 +202,11 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_lays_no_
         (Keeps::AsNoWorker, false),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut room, _) = a_machine(dir.path(), keeps, attended);
+        let (mut machine, _) = a_machine(dir.path(), keeps, attended);
         let links = dir.path().join("links");
-        room.builds.links.clone_from(&links);
+        machine.builds.links.clone_from(&links);
         assert_eq!(
-            asked_to_stay(&room, json!({"machine": "skiff", "from": MAKER})).await,
+            asked_to_stay(&machine, json!({"machine": "skiff", "from": MAKER})).await,
             Err(NO_MAKERS.to_owned()),
             "a machine this node doesn't read for itself as the one that made it, with a \
              person working here ({attended}) or none"
@@ -215,11 +218,11 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_lays_no_
 #[tokio::test]
 async fn a_mark_that_cant_be_lifted_or_laid_is_said_as_it_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, links) = skiff_a_machine(dir.path());
+    let (machine, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
     fs::create_dir_all(&mark).expect("a folder where the mark goes");
     let lift = json!({"machine": "skiff", "lift": true, "from": MAKER});
-    let unlifted = asked_to_stay(&room, lift).await.expect_err("a folder");
+    let unlifted = asked_to_stay(&machine, lift).await.expect_err("a folder");
     let as_no_file = format!(
         "{} stands, as no file: a hold that can't be read for what it is holds",
         mark.display()
@@ -232,14 +235,14 @@ async fn a_mark_that_cant_be_lifted_or_laid_is_said_as_it_stands() {
     // Laid over what holds already, it is said as it holds.
     let lay = json!({"machine": "skiff", "from": MAKER});
     assert_eq!(
-        asked_to_stay(&room, lay.clone()).await,
+        asked_to_stay(&machine, lay.clone()).await,
         Ok(json!({"Stays": {"machine": "skiff", "stands": as_no_file}})),
     );
     // Where its folder can't be made, nothing is laid, and it says so.
     fs::remove_dir(&mark).expect("the folder goes");
     fs::remove_dir(&links).expect("and the marks' folder");
     fs::write(&links, "no folder").expect("a file in the folder's place");
-    let unlaid = asked_to_stay(&room, lay).await.expect_err("no folder");
+    let unlaid = asked_to_stay(&machine, lay).await.expect_err("no folder");
     assert!(
         unlaid.starts_with("its mark couldn't be laid: "),
         "the asker is told it wasn't laid: {unlaid}"
@@ -316,12 +319,12 @@ async fn a_brake_asked_of_another_machine_is_handed_only_to_a_link_that_says_it_
 #[tokio::test]
 async fn a_lift_asked_at_the_machines_own_socket_is_told_the_command_that_lifts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _) = skiff_a_machine(dir.path());
-    let unsaid = asked_to_stay(&room, json!({"machine": "skiff", "lift": true})).await;
+    let (machine, _) = skiff_a_machine(dir.path());
+    let unsaid = asked_to_stay(&machine, json!({"machine": "skiff", "lift": true})).await;
     let why = unsaid.expect_err("a client here lifts none");
     let lifts = format!(
         "ask at that machine, `mycelium --realm {} stays skiff --lift`",
-        room.realm
+        machine.realm
     );
     assert!(
         why.ends_with(&lifts),
@@ -368,21 +371,21 @@ async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names
 async fn a_machine_whose_maker_an_end_said_first_lays_no_mark_until_that_is_unsaid() {
     for attended in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut room, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);
+        let (mut machine, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);
         let links = dir.path().join("links");
-        room.builds.links.clone_from(&links);
+        machine.builds.links.clone_from(&links);
         let said_first = dir.path().join("state").join("said-made-by");
         fs::write(&said_first, MAKER).expect("the mark that an end said it first");
         let lay = json!({"machine": "skiff", "from": MAKER});
         assert_eq!(
-            asked_to_stay(&room, lay.clone()).await,
+            asked_to_stay(&machine, lay.clone()).await,
             Err(NO_MAKERS.to_owned()),
             "a maker an end said first lays none, with a person here ({attended}) or none"
         );
         assert!(fs::symlink_metadata(&links).is_err(), "and no mark is laid");
         fs::remove_file(&said_first).expect("the mark goes");
         assert_eq!(
-            asked_to_stay(&room, lay).await,
+            asked_to_stay(&machine, lay).await,
             Ok(stands(&links)),
             "the mark alone refused it, with a person here ({attended}) or none"
         );

@@ -78,12 +78,12 @@ fn skiff(dir: &Path) -> Shared<Memory> {
 /// link another machine dialled.
 fn a_machine(dir: &Path) -> Shared<Memory> {
     let kernel = Processes::Folder(processes(dir)).unattended();
-    let mut room = holding_skiff(dir, Memory::default(), Some(sharing(dir)), kernel);
-    room.starts_apart = true;
-    room.client = Some(31);
-    room.client_started = Some(310);
-    room.client_user = Some(rustix::process::geteuid().as_raw());
-    room
+    let mut machine = holding_skiff(dir, Memory::default(), Some(sharing(dir)), kernel);
+    machine.starts_apart = true;
+    machine.client = Some(31);
+    machine.client_started = Some(310);
+    machine.client_user = Some(rustix::process::geteuid().as_raw());
+    machine
 }
 
 /// What `shared` answers the line `said`, as its socket reads one.
@@ -395,41 +395,41 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
 fn a_machines_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
     reading_on_one().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut room = a_machine(dir.path());
-        let named = line(&room, &format!(", for \"5e551011\" of \"tern\" {WORD}"));
-        let answer = asked(&room, None, TERNS).await;
+        let mut machine = a_machine(dir.path());
+        let named = line(&machine, &format!(", for \"5e551011\" of \"tern\" {WORD}"));
+        let answer = asked(&machine, None, TERNS).await;
         assert!(
             matches!(answer, Answer::Ok(Response::Hypha(_))),
             "the quest's record is answered: {answer:?}"
         );
         // A session's process, which its fence bars from gaining
         // privileges, says the same and is no link's end.
-        (room.client, room.client_started) = (Some(50), Some(500));
-        assert_eq!(asked(&room, None, TERNS).await, answer);
-        let sessions = line(&room, "");
-        let barred = left(&room, "it is barred from gaining privileges");
+        (machine.client, machine.client_started) = (Some(50), Some(500));
+        assert_eq!(asked(&machine, None, TERNS).await, answer);
+        let sessions = line(&machine, "");
+        let barred = left(&machine, "it is barred from gaining privileges");
         // An ask that names nobody is judged by nothing, whoever
         // asks, so the log says no cause of it: here another
         // account's process, which is no link's end.
-        let account = room.client_user;
-        (room.client, room.client_user) = (Some(30), account.map(|user| user + 1));
-        asked(&room, None, None).await;
-        let plain = line(&room, "");
-        room.client_user = account;
+        let account = machine.client_user;
+        (machine.client, machine.client_user) = (Some(30), account.map(|user| user + 1));
+        asked(&machine, None, None).await;
+        let plain = line(&machine, "");
+        machine.client_user = account;
         // The node's own process, the end of a link the room dialled,
         // is believed there as anywhere, though the kernel's folder
         // tells nothing of it: what it asks for is the quest's
         // document, so its line is new.
-        (room.client, room.client_started) = (own(), None);
-        asked(&room, Some(README), TERNS).await;
+        (machine.client, machine.client_started) = (own(), None);
+        asked(&machine, Some(README), TERNS).await;
         // Nor is the end SSH started believed where sessions run as
         // the node's own account, since any of them could then say
         // its word.
-        (room.client, room.client_started) = (Some(31), Some(310));
-        room.starts_apart = false;
-        asked(&room, Some(README), TERNS).await;
+        (machine.client, machine.client_started) = (Some(31), Some(310));
+        machine.starts_apart = false;
+        asked(&machine, Some(README), TERNS).await;
         let shared = left(
-            &room,
+            &machine,
             "sessions here run as this node's account, so any could say it",
         );
         let told = told().await;

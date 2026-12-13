@@ -385,8 +385,8 @@ async fn a_node_proving_no_end_keeps_a_said_starter_its_own_carry_there_kept_too
 #[tokio::test]
 async fn a_machine_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_over_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
-    room.carries = dir.path().join("carries.jsonl");
+    let (mut machine, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    machine.carries = dir.path().join("carries.jsonl");
     let kept = |session: &str| {
         let mut own = carry_line(
             QUEST,
@@ -399,22 +399,22 @@ async fn a_machine_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_end
         format!("{own}\n")
     };
     let carries = [kept("s-rook"), kept("s-crow"), kept("s-daw")];
-    fs::write(&room.carries, carries.concat()).expect("its carries are kept");
+    fs::write(&machine.carries, carries.concat()).expect("its carries are kept");
     let (osprey, kestrl) = (json!({"cell": "OSPREY"}), json!({"cell": "KESTRL"}));
     let mut booked = 0;
     let unproved = saying_starter(&arriving(&fenced, "s-rook", MAKER, None), &osprey);
-    let began = relayed_as(&room, dir.path(), (MAKER, true, true), unproved).await;
+    let began = relayed_as(&machine, dir.path(), (MAKER, true, true), unproved).await;
     assert!(began.is_ok(), "its arrival begins: {began:?}");
     assert_eq!(
         left_last(dir.path(), &mut booked),
         (true, json!(MAKER), json!("OSPREY")),
         "a word no claim stands behind is kept as the room's own carry says the same"
     );
-    ends_link_with(&mut room, dir.path(), MAKER);
+    ends_link_with(&mut machine, dir.path(), MAKER);
     let unsaid = arriving(&fenced, "s-crow", MAKER, None);
     let other = saying_starter(&arriving(&fenced, "s-daw", MAKER, None), &kestrl);
     for (start, left) in [(unsaid, Value::Null), (other, json!("KESTRL"))] {
-        let began = relayed_as(&room, dir.path(), (MAKER, true, true), start).await;
+        let began = relayed_as(&machine, dir.path(), (MAKER, true, true), start).await;
         assert!(began.is_ok(), "its arrival begins: {began:?}");
         assert_eq!(
             left_last(dir.path(), &mut booked),
@@ -555,18 +555,18 @@ async fn a_session_brought_back_names_no_starter_where_its_failed_carry_kept_non
 async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let mut room = skiff_room(dir.path(), &store);
+    let mut machine = skiff_room(dir.path(), &store);
     // Its book says KESTRL started the hold the seat runs in.
     let booked = json!({"at": 1, "by": {"Agent": "fence"}, "started_by": "KESTRL",
                         "machine": "skiff", "held": "5e551011"});
     let book = dir.path().join("starts.jsonl");
     fs::write(&book, format!("{booked}\n")).expect("its book is written");
-    room.starts = Arc::new(starts::Starts::at(book));
+    machine.starts = Arc::new(starts::Starts::at(book));
     store.start_here("01b2", presence("01b2", "7WRKR1"), true);
-    room.read_sessions();
+    machine.read_sessions();
     let target = Session {
         held: Some("5e551011".to_owned()),
-        ..listed(&room, "01b2")
+        ..listed(&machine, "01b2")
     };
     let said = json!({"act": ordered::ACT, "to": "tern", "why": WHY});
     let long_ago = json!("2020-01-01T00:00:00Z");
@@ -578,7 +578,7 @@ async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
     let mut lines = Vec::new();
     for extra in [json!({"itself": true}), handed] {
         let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
-        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+        let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
         lines.push(judged.await.expect("the carry is judged").2);
     }
     let (plain, kept) = (&lines[0], &lines[1]);
