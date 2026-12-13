@@ -13,9 +13,10 @@
 # outside made; and, in words of their own, a line for each time his
 # keys asked the door with no press, one that took it, two that refused
 # and one asked at the minute's tick, none for a key that asked
-# nothing, and the press's own line for a press a key came under. The test's own cases read what the row and its drawer
-# say; a press whose door refused changes nothing else, so only its line
-# tells afterwards why the mark still stood.
+# nothing, and the press's own line for a press a key came under. The
+# test's own cases read what the row and its drawer say; a press whose
+# door refused changes nothing else, so only its line tells afterwards
+# why the mark still stood.
 #
 # It then runs ./unsaid.qml, tests/marked-away-unsaid.qml, whose marks
 # are its own, and reads the lines that say why a mark's day couldn't be
