@@ -12,3 +12,8 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   last line that only quotes how a find's own line opens is
   answered whole. A find whose starts the node refused, or couldn't
   judge, is answered with its own line's opening left out.
+- `handed.rs`: what a carry says as it hands sessions on to its
+  node, held whole. The node is said by the name of the machine the
+  carry is handed as where it runs, in an ordered carry, a session's
+  own and the person's, which names the machine each is run again
+  on too, and on the line of a carry handed on in part.
