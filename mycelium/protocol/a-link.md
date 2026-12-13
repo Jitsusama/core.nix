@@ -2132,8 +2132,8 @@ The lines are:
     lender names the borrowing machine by the link's other end, never
     by what the lend says. A room takes it as well from a room beside
     it that a pinned key or a line of its SSH file proved, and lends
-    it of what it was handed alone (A Room Lends a Room Beside It).
-    It answers
+    it of what it was handed alone (A Worker Machine Lends One Beside
+    It). It answers
     `{"Lent": {"ask", "lent"}}` a line for each `Lent`, the last its
     `"Done"` or `"Refused"`, at most four ahead of `{"Taken": {"ask"}}`,
     which the asking end sends as its asker takes each, as for a run.
