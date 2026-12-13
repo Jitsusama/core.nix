@@ -4199,7 +4199,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         })?;
     let named = socket;
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
-    // A session on a room has no node socket, so what it reads of the
+    // A session on a worker machine has no node socket, so what it reads of the
     // realm, and what it reads and says of what cells sense, is asked
     // of the worker socket its node named to it, where that is its
     // realm's; a sprout below its own hold goes there too, whatever
@@ -4243,7 +4243,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         });
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
-        // A session on a room has no node socket, so the end it asks
+        // A session on a worker machine has no node socket, so the end it asks
         // of a hold goes to the worker socket its node named to it,
         // which ends only a lane its cell sprouted beside.
         if let (Tree::End(id, tree), Some(_)) = (&asked, roomed) {
@@ -4301,7 +4301,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Ssh { from: None, .. } => {
             unreachable!("clap asks --from unless --acts or --runs, each answered before the realm")
         }
-        // A session on a room may open none of its node's state, so
+        // A session on a worker machine may open none of its node's state, so
         // its share of a quest made there, to no machine by name,
         // is asked of the worker socket its node named to it.
         Action::Share(sharing) => match roomed.filter(|_| sharing.to.is_none()) {
@@ -4316,7 +4316,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             why,
             itself,
         } => {
-            // A session on a room has no node socket and may open
+            // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
             // itself goes to the worker socket its node named to it.
             if let (true, Some(why), Some(worker)) = (itself, why.as_deref(), roomed) {
@@ -4330,7 +4330,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             // A quest whose sessions run on another machine has no
             // step to run here: said with a reason and not of itself,
             // its carry is asked of this machine's node, which asks
-            // the room its seat runs on.
+            // the machine its session runs on.
             if let (Some(why), false) = (why.as_deref(), itself)
                 && runs_elsewhere(&socket, &quest, &membership.machine)
             {
@@ -5921,7 +5921,7 @@ fn run_link(
         parked,
         // A dialled link runs apart from the node, so asks it.
         health: None,
-        // A dialled link asks the node for its machine, room and all.
+        // A dialled link asks the node for its machine, a made one and all.
         sources: None,
         // Nor measures as a node: it asks its node instead.
         measure: None,
@@ -8837,7 +8837,7 @@ fn sprout(
     } = judged;
     // Said before it asks, since the node answers only once a session
     // of the start is present, or says why none is: minutes, where a
-    // room cuts a tree first.
+    // machine cuts a tree first.
     tell!("mycelium sprout: asking the node, which answers once a session of it is present");
     let mut answer = sprout_asked(socket, sprouting)?;
     // A node from before a word the sprout said refused the whole
@@ -10986,11 +10986,11 @@ fn joined_through(
             )
         });
     };
-    // Round council-20261206T224446246-000069 (F16, F22): a room a
+    // Round council-20261206T224446246-000069 (F16, F22): a machine a
     // program reaches takes the ask as a plain command, under no
     // pinned key, where `attach --on` alone dials the machine by its
     // bare name with a wait of its own and none of what its node
-    // says. So such a room is asked in a word of its own, which it
+    // says. So such a machine is asked in a word of its own, which it
     // serves as it serves a pinned key's ask.
     //
     // Round council-20261207T055706156-000066 (F3, F8, F15): a way
@@ -10998,7 +10998,7 @@ fn joined_through(
     // a wrap round a join that this build didn't take off, as its
     // node's may be until it is started again. Run with the ask
     // after it, it would join another hold from here and ask the
-    // room, under this machine's pinned key, a word no key may.
+    // machine, under this machine's pinned key, a word no key may.
     let program = way.first().map(Path::new).and_then(Path::file_name);
     if program.is_some_and(|program| program == "mycelium") {
         return Err(format!(
@@ -11068,7 +11068,7 @@ fn attach_through(
     if room.trim().is_empty() {
         return Err(asked_wrongly_by("attach --through takes a room's name"));
     }
-    // No hold here is looked for by that name: one here needs no room.
+    // No hold here is looked for by that name: one here needs no way through.
     let unfound = format!("nothing is opened through {room} as {asked}");
     let opened = cell_found(
         socket,
@@ -11087,7 +11087,7 @@ fn attach_through(
         .words
         .last()
         .is_some_and(|word| word == "--through-here");
-    // A room that reads `--through-here` as asked wrongly ends the
+    // A machine that reads `--through-here` as asked wrongly ends the
     // same asked again, so its code closes the window, and what
     // [`ended_plainly`] says of it is said.
     let closes = if plainly {
@@ -11100,7 +11100,7 @@ fn attach_through(
         target: held,
         words: opened.words,
         closes,
-        // The way through the room may stand where no link of the
+        // The way through the machine may stand where no link of the
         // node's own reaches the machine, so it is never swapped.
         takes: rejoin::Takes::WhereItMoved,
     };
@@ -12638,7 +12638,7 @@ mod tests {
 
     // A link is let in under a key that pins its realm, so run as a link is
     // on a machine with no realm settled, it is refused and the record
-    // stays as it was. Yet a room's link can come in before its node has
+    // stays as it was. Yet a worker machine's link can come in before its node has
     // started, and a link refused before its hello is dialled again as
     // unheard, up to ten minutes apart: so it waits a while for the node.
     #[test]
@@ -12721,7 +12721,7 @@ mod tests {
     // The end that answers a dial keeps a copy of each file it writes, so
     // as it opens its store it marks that one of its build has answered
     // on this machine, which turns the stricter close on there for every
-    // process of the node's account: without it no room would ever close
+    // process of the node's account: without it no machine would ever close
     // at its strictest. What an end from before wrote until then is taken
     // as it stood before the mark is laid.
     #[test]
@@ -12895,7 +12895,7 @@ mod tests {
         );
     }
 
-    // KP0L6A 4b166023, 7 December 2026: a seat on a room has no node
+    // A session on a worker machine has no node
     // socket, so `mycelium stood` there asks the worker socket its
     // node named to it, as a read of the machines does. Which socket
     // it asks is held by tests/stood.rs; this holds that it is among
@@ -12980,7 +12980,7 @@ mod tests {
         );
     }
 
-    // On a room every lane is one account, whose runtime folder is
+    // On a worker machine every lane is one account, whose runtime folder is
     // where a node's socket is looked for, and its node is another's:
     // a socket any lane put there would be asked by every lane in the
     // node's place. So a node's socket the asker's own account owns is
@@ -13333,7 +13333,7 @@ mod tests {
         super::refused_lately(state.path(), key, said, now)
     }
 
-    // The security seat's low row and our council's (000064) on the
+    // The security session's low row and our council's (000064) on the
     // pacing of a refused name's lines: a line dated ahead of now, by
     // a clock set back or a writer of the state folder, hushed that
     // name and key until the clock passed it by an hour.
@@ -13366,7 +13366,7 @@ mod tests {
         );
     }
 
-    // The security seat's row (10 December 2026): what a key asked
+    // The security session's row (10 December 2026): what a key asked
     // was kept whole and unpaced, and said again in why, so one ask
     // longer than the end of the file the pacing reads left it
     // nothing whole to read.
@@ -13442,7 +13442,7 @@ mod tests {
         );
     }
 
-    // The security seat's row of 10 December 2026 and the owner's
+    // The security session's row of 10 December 2026 and the owner's
     // order on it: the name, what was asked and why were kept as
     // given, and a key's ask is any bytes it likes, so whoever
     // printed a line kept ran its controls.
@@ -13710,8 +13710,8 @@ mod tests {
         (told.named, told.dials_in)
     }
 
-    // The security seat's row on a room (10 December 2026): the
-    // machine that keeps copies dials a room, so the room's node is
+    // The security session's row on a worker machine (10 December 2026): the
+    // machine that keeps copies dials a machine, so the machine's node is
     // told its name alone, and a node that dials that machine
     // itself takes no second word of it.
     #[test]
@@ -13766,7 +13766,7 @@ mod tests {
         );
     }
 
-    // The security seat's rows on the machine that keeps copies (9
+    // The security session's rows on the machine that keeps copies (9
     // December 2026): its dial pinned no name, so whoever held a key
     // in its file said whichever name it chose, and a record let go
     // by that name would be another machine's. The word says the
@@ -14625,7 +14625,7 @@ mod tests {
     // HBZALA's rulings (ccb5e827, a0bb7772): a worker socket says what
     // its machine's cells want, takes what a reader found and says a
     // lane its tray only where the node's own start line says so,
-    // which is where a room's image writes it and no lane can. The
+    // which is where a worker machine's image writes it and no lane can. The
     // one word is named for all it opens, and its older name, which
     // named the cover alone, opens nothing.
     #[test]
@@ -14720,7 +14720,7 @@ mod tests {
         );
         assert_eq!(told(&[]), Ok(None), "and untold, it is told of none");
         // Read from wherever the node was started, such a file is never
-        // there, and its room would take none with nothing said at start.
+        // there, and its machine would take none with nothing said at start.
         for part in ["queue.json", "./jobs/queue.json", " "] {
             let refused = told(&["--queue-record", part]).expect_err("a part of a name");
             assert!(
@@ -14730,7 +14730,7 @@ mod tests {
         }
     }
 
-    // A unit names the folder a room's sessions read stops from; a
+    // A unit names the folder a worker machine's sessions read stops from; a
     // folder named in part would be found from wherever the node was
     // started, and a stop kept there holds nobody.
     #[test]
@@ -15037,7 +15037,7 @@ mod tests {
 
     // A council on #2155: the flag's help gave a cell lent from a basin
     // as a machine no person works on, which read as if such a cell's
-    // node is started so. PROTOCOL.md says none is yet, a room's among
+    // node is started so. PROTOCOL.md says none is yet, a worker machine's among
     // them, so the help names no machine as one.
     #[test]
     fn a_node_s_help_names_no_machine_as_one_started_unattended() {
@@ -15448,7 +15448,7 @@ mod tests {
         (dir, socket, node)
     }
 
-    // The person's word, 11 December 2026: seats a cell started for a
+    // The person's word, 11 December 2026: sessions a cell started for a
     // review he typed for were held from posting it, each waiting on a
     // second word of his. A cell says what he typed with the sprout it
     // asks, for its node to keep on the lane's line.
@@ -16124,7 +16124,7 @@ mod tests {
             }
         }
 
-        // Round council-20261206T224446246-000069 (F16, F22): a room
+        // Round council-20261206T224446246-000069 (F16, F22): a machine
         // a program reaches takes the ask as a plain command, under no
         // pinned key, so `attach --on` alone would dial tern by its
         // bare name, with a wait of its own and none of what its node
@@ -16184,7 +16184,7 @@ mod tests {
         }
 
         // Round council-20261207T055706156-000066 (F5, F10, F14, F17):
-        // the word a room is asked in goes with a machine and a hold
+        // the word a machine is asked in goes with a machine and a hold
         // and nothing else, which nothing held: with the conflicts
         // gone, words after `--` were dropped unsaid.
         #[test]
@@ -16259,7 +16259,7 @@ mod tests {
         }
 
         // Round council-20261207T055706156-000066 (F2, F16): the word
-        // a room is asked in is no person's, and typed at a shell it
+        // a machine is asked in is no person's, and typed at a shell it
         // took that shell's terminal, so no help lists it.
         #[test]
         fn the_word_a_room_is_asked_in_is_listed_by_no_help() {
@@ -16306,7 +16306,7 @@ mod tests {
             );
             // Round council-20261206T214342956-000066 (F15): the two
             // ends meet, since what is asked last is what a key's ask
-            // is read as on the room.
+            // is read as on the machine.
             let asked = opened.expect("it opens").words;
             let asked = asked[asked.len() - 7..].join(" ");
             assert_eq!(
@@ -16328,7 +16328,7 @@ mod tests {
                 session("s-option", "-oProxyCommand=id", Some("7bf12940"), None),
             ]);
             // Round council-20261206T214342956-000066 (F16): a machine's
-            // name is a peer's own text, and the room's shell reads it.
+            // name is a peer's own text, and the machine's shell reads it.
             for (n, machine) in ["tern;id", "$(id)", "tern id", "`id`", "tern|id"]
                 .into_iter()
                 .enumerate()
@@ -16492,7 +16492,7 @@ mod tests {
                 .joins("tern", &hold::start::attach_here("work", "7bf12940"))
                 .join(" ");
             // The same round (F16, F17): SSH there asks no terminal,
-            // which tern's line for a room's key would refuse, ending
+            // which tern's line for a machine's key would refuse, ending
             // it, and reads no escape among what is typed.
             // Round council-20261206T224446246-000069 (F15): and it
             // asks its person nothing, whose terminal is the asker's.
@@ -16667,13 +16667,13 @@ mod tests {
         }
 
         // A node says no words for a session held as what is no
-        // hold's id, whatever link reaches its machine, so a room
+        // hold's id, whatever link reaches its machine, so a machine
         // asked for one blamed a link that stood. A key's ask is held
         // to a hold's shape before this, and so is what `attach
-        // --through` asks of a room: only the plain command typed by
+        // --through` asks of a machine: only the plain command typed by
         // hand, which holds its words to no shape, comes here with
         // such a word. One built before 8 December 2026 as this
-        // room's node says its link's words for any hold, the hold
+        // machine's node says its link's words for any hold, the hold
         // one word of them, and those were answered to be run: they
         // aren't either. A hold that is an id, eight digits of hex
         // or not, is answered by its link's words as before.
@@ -16795,7 +16795,7 @@ mod tests {
 
     // Our council on the change that judged a socket by its folder
     // (000103 of 9 December 2026): a join by a cell's name, through a
-    // room or not, and one of the cell that needs its person, run
+    // machine or not, and one of the cell that needs its person, run
     // first the words that what answers at the socket says, and
     // asked it whatever account it ran as. The system says the
     // account the far end of a connection runs as, so a join asks
@@ -17526,7 +17526,7 @@ mod tests {
             assert_eq!(whys, [kept_of(7001), kept_of(7002)], "one an account");
         }
 
-        // The security seat's row of 10 December 2026 and the
+        // The security session's row of 10 December 2026 and the
         // owner's order on it: the name a key's line gives and the
         // socket asked at were kept as given. Kept escaped, they are
         // compared escaped, or a name with a control in it would
@@ -17730,7 +17730,7 @@ mod tests {
         said
     }
 
-    // A hosted seat's window failed as it joined and closed, and only
+    // A hosted session's window failed as it joined and closed, and only
     // the window had said why (10 December 2026).
     #[test]
     fn an_attach_that_breaks_is_said_in_the_journal_once() {
@@ -18189,7 +18189,7 @@ mod tests {
         // A title is its session's own text, and this line goes on
         // to name a command for the person to run: what moves a
         // terminal's words about, or closes the line's own quoting,
-        // is left out of it (the machine's security seat, 11
+        // is left out of it (the machine's security session, 11
         // December 2026).
         #[test]
         fn a_join_of_a_hold_a_boot_ended_says_its_sessions_title_without_controls_or_backticks() {
