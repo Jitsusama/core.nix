@@ -1,7 +1,7 @@
 //! What is kept beside the line of a carry that failed, and the
 //! telling of one an earlier run of the node kept untold.
 
-use super::super::{FailedHere, NO_TASK, Shared, TOLD_STOPPED_EACH};
+use super::super::{FailedHere, Shared, TOLD_STOPPED_EACH};
 use super::OwnFailed;
 use crate::carry::{easing, kept, ordered, settle};
 use crate::record::Session;
@@ -234,20 +234,22 @@ impl<S: Store> Shared<S> {
             return;
         }
         // It waits on each session and on its holder: off the loop.
-        match tokio::runtime::Handle::try_current() {
-            Ok(runtime) => {
-                let (node, within) = (self.clone(), runtime.clone());
-                drop(runtime.spawn_blocking(move || within.block_on(node.back_stopped(back))));
-            }
-            Err(_) => {
-                for (one, _) in &back {
-                    let address = one.carry.said("address").to_owned();
-                    let here = FailedHere {
-                        not: vec![(address, NO_TASK.to_owned())],
-                        ..FailedHere::default()
-                    };
-                    self.tell_stopped_kept(one, &here);
-                }
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let (node, within) = (self.clone(), runtime.clone());
+            drop(runtime.spawn_blocking(move || within.block_on(node.back_stopped(back))));
+        } else {
+            // None is brought back where no task can be started to
+            // wait on the session. Whoever is told may stand on
+            // another machine, so the why names this one.
+            let machine = &self.machine;
+            let why = format!("{machine}'s node could start no task to bring it back on");
+            for (one, _) in &back {
+                let address = one.carry.said("address").to_owned();
+                let here = FailedHere {
+                    not: vec![(address, why.clone())],
+                    ..FailedHere::default()
+                };
+                self.tell_stopped_kept(one, &here);
             }
         }
     }

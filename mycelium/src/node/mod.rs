@@ -6120,15 +6120,6 @@ fn record_own(file: &Path) -> bool {
         && fs::metadata(folder).is_ok_and(|found| found.is_dir() && ours(&found))
 }
 
-/// Why it brings back none whose kept line names no quest or no
-/// session by a name of one ([`Shared::stopped_here`]).
-const UNNAMED_KEPT: &str = "the line this node keeps of its carry names no quest or no \
-                            session it can look for here";
-
-/// Why it brings back none where no task can be started to wait on
-/// the session ([`Shared::tell_failed_untold`]).
-const NO_TASK: &str = "this machine's node could start no task to bring it back on";
-
 /// Why a session whose carry failed before any start isn't started
 /// here once its done file is no longer one nothing has started from.
 const STARTED_FROM: &str = "its done file has been started from, or is gone, so it may run \
