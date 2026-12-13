@@ -648,6 +648,42 @@ fn a_follower_turned_to_a_repository_without_its_history_takes_what_the_ref_name
 }
 
 #[test]
+fn a_follower_turned_where_its_ref_names_nothing_yet_keeps_what_it_has() {
+    // The version it has is the repository's it left, which can't be
+    // laid as a folder of the one it turned to.
+    const JUDGED: &str = "refs/judged/main";
+    let fixture = Fixture::new();
+    git(&fixture.upstream, &["update-ref", JUDGED, "HEAD"]);
+    let whole = fixture.config.packages[0].clone().following(JUDGED);
+    let before = settings(&fixture, whole.expect("a ref to follow"));
+    let left = moved_to(&update(&before)).to_owned();
+    let larger = Larger::copying(&fixture);
+    let key = before.packages[0].key.to_string_lossy().into_owned();
+    let turned = larger
+        .package()
+        .kept_at(&key)
+        .and_then(|package| package.following(JUDGED))
+        .expect("a package");
+    let after = settings(&fixture, turned);
+
+    let kept = run::update_one(&after, &after.packages[0], SystemTime::now(), None);
+
+    assert_eq!(
+        kept.map(|outcome| outcome.done),
+        Ok(Done::Stays {
+            commit: left.clone(),
+            names: None
+        }),
+        "a follower turned where its ref names nothing didn't stay as it was"
+    );
+    assert_eq!(
+        place(&after).current_commit(),
+        Some(left),
+        "what it had installed moved"
+    );
+}
+
+#[test]
 fn the_settings_say_a_folder_and_a_place() {
     let config = Config::from_json(&json!({
         "root": "/packages",
