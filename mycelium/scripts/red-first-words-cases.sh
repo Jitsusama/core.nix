@@ -506,3 +506,18 @@ printf 'a\0b\n' > tests/held.bin
 commit 'test(tests): hold a NUL byte in no Rust'
 expect 0 main nul-escaped "1 red first, 0 pins that passed before." \
   "a NUL byte in a file that is no Rust is no matter"
+# Nor is one whose byte stood in a file before it, which the reader
+# reads whole, nor one whose byte only a merge among its commits lays.
+git checkout -q -b nul-stood nul
+printf '%s\n' '#[test]' 'fn beside() {}' >> tests/nul.rs
+commit 'test(tests): add a case beside a NUL byte that stood'
+expect 2 nul nul-stood "${nul_said}" \
+  "a test in a file whose NUL byte stood before it is not judged"
+git checkout -q -b nul-side main
+echo aside > tests/aside.txt
+commit 'docs(tests): lay a file aside'
+git checkout -q -b nul-merged main
+git merge -q --no-ff --no-commit nul-side
+nul_laid '\0'
+commit 'Merge nul-side with a NUL byte of its own'
+expect 2 main nul-merged "${nul_said}" "a NUL byte only a merge lays is not judged"
