@@ -15,8 +15,10 @@
   # says him here from then, the hour is gone an hour from his last and
   # never while he's here, a key at a locked screen moves neither the word
   # nor its times, ten minutes under a lock are still from its asking, the
-  # lock let go with keys in use says him here, and the file's line says
-  # each word with its times and reads back as written, as
+  # lock let go with keys in use says him here, a line unsaid ten minutes
+  # or more is a stillness from its last saying, a shell with no line kept
+  # starts with him here from then, and the file's line says each word
+  # with its times and reads back as written, as
   # modules/quickshell/tests/stillness.qml holds Stillness.js to it in Qt's
   # own engine.
   the-shell-says-how-long-his-keys-were-still =
@@ -37,9 +39,14 @@
   # A shell starts with his keys still from when the shell before it said,
   # where nobody is marked at the machine, so an hour of stillness lasts
   # through a switch's restart; with him here from then where someone is;
-  # as the last said where it said here; and with no stillness seen where
-  # there was no line or a torn one
-  # (modules/quickshell/tests/still-starts-as-it-ended-on-niri.sh). The
+  # as the last said where it said here; and with him here from its own
+  # start, no stillness seen, where there was no line or a torn one
+  # (modules/quickshell/tests/still-starts-as-it-ended-on-niri.sh). Two
+  # more starts have the line last said eleven minutes before the first
+  # thing heard, as a machine that slept leaves it, the minute's saying
+  # of the line for one and a lock asked for the other, and each says his
+  # keys still from that last saying, on the line before the journal's
+  # word. The
   # three starts that owe a look have its line in the file, read back by
   # the shell's own process as the write returned, before the shell says
   # how the look ended; the three that owe none say so as they start, and

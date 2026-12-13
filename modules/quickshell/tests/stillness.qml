@@ -105,6 +105,45 @@ QtObject {
             [Stillness.stilledTen(kept(unseen, { asked: lock }), noon + 10 * minute),
                 Stillness.stilledTen(kept(still, { owed: true }), noon + 45 * minute)],
             [quiet(kept(still, { asked: lock })), quiet(kept(still, { owed: true }))]);
+        // A machine asleep says nothing and hears no key, so a lid closed inside ten
+        // minutes of his last key left him read as here from before it, and a mark that
+        // he's away, said as he left, stood through the whole of the next day's keys.
+        // The line is said each minute: ten or more since its last saying is a sleep.
+        const unsaid = "the line went unsaid ten minutes or more, as a machine asleep leaves it,"
+            + " so his keys are still from when";
+        const asleep = noon + 100 * minute;
+        const shut = noon + 98 * minute;
+        Expect.same("ten minutes or more with the line unsaid are a stillness from its last "
+            + "saying, or from the lock's asking where one stands",
+            [Stillness.slept(kept(back), asleep, asleep + 10 * minute),
+                Stillness.slept(kept(back, { asked: shut, pressed: true }), asleep,
+                    asleep + 500 * minute),
+                Stillness.slept(kept(unseen), noon, noon + 45 * minute)],
+            [{ all: kept({ word: "still", since: asleep, stillFrom: 0 }),
+                said: `${unsaid} it was last said` },
+                { all: kept({ word: "still", since: shut, stillFrom: 0 },
+                    { asked: shut, pressed: true }),
+                    said: `${unsaid} the lock was asked for` },
+                { all: kept({ word: "still", since: noon, stillFrom: 0 }),
+                    said: `${unsaid} it was last said` }]);
+        Expect.same("a line said inside ten minutes, one never said, a clock gone back and "
+            + "a stillness already said are no sleep",
+            [Stillness.slept(kept(back), asleep, asleep + 10 * minute - 1),
+                Stillness.slept(kept(back), 0, asleep + 10 * minute),
+                Stillness.slept(kept(back), asleep, asleep - 10 * minute),
+                Stillness.slept(kept(still, { owed: true }), asleep, asleep + 500 * minute)],
+            [quiet(kept(back)), quiet(kept(back)), quiet(kept(back)),
+                quiet(kept(still, { owed: true }))]);
+        // The first shell of a session found no line and said him here since no time at
+        // all, which nothing that asks since when he's been back could read: a mark said
+        // before the machine was shut down stood until his next ten still minutes.
+        Expect.same("a shell starts from the word the one before kept, owing a look where "
+            + "that was still, and with none kept says him here from its start",
+            [Stillness.started(still, noon + 5 * minute),
+                Stillness.started(back, noon + 95 * minute), Stillness.started(null, noon)],
+            [quiet(kept(still, { owed: true })), quiet(kept(back)),
+                { all: kept({ word: "here", since: noon, stillFrom: 0 }),
+                    said: "no line was kept by a shell before, so Joel is here from this start" }]);
         Expect.same("who's marked at the machine ends a look owed, and only that",
             [Stillness.marked(kept(still, { owed: true }), false, noon + 120 * minute),
                 Stillness.marked(kept(still, { owed: true }), true, noon + 90 * minute),

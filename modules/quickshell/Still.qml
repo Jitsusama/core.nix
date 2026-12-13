@@ -16,8 +16,9 @@ pragma Singleton
 // the shell asks whether he's at the machine: {"word":"still","since":S,
 // "said":N,"locked":L} once ten minutes have passed with no key, S his
 // last; or {"word":"here","since":T,"still_from":S,"said":N,"locked":L},
-// T his first key after such a stillness and S when it began, both 0 in a
-// shell that has seen none. Each time is in milliseconds since 1970. L is
+// T his first key after such a stillness and S when it began; a shell
+// that found no line from one before, as the first of a session does,
+// says T its own start and S 0. Each time is in milliseconds since 1970. L is
 // whether the lock is asked for or up as the line is said, Lock.qml's
 // `held`, the same word the want bell reads (shell.qml binds both); a
 // line without it, as a shell before this wrote, reads as not locked. A
@@ -47,6 +48,15 @@ pragma Singleton
 // or a key, says him here from then. Where no watcher keeps that mark, a
 // key between the two shells isn't seen, and his keys read still until
 // his next.
+//
+// A machine asleep runs no shell, so neither count of still minutes
+// passes and no line is said: a lid closed inside ten minutes of his last
+// key left him read as here from before it for as long as it stayed
+// closed and after, and a mark that he's away, said as he left, stood
+// through the next day's keys, which take it off only once he's been
+// back since after it. The line is said each minute, so each thing
+// heard is first weighed against when it was last said (`heard`): ten
+// minutes or more are a stillness from then.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -72,18 +82,26 @@ Singleton {
     // as it's let go say him here.
     property bool locked: false
     onLockedChanged: {
-        take(locked ? Stillness.locking(all, Date.now())
-            : Stillness.lettingGo(all, inUse, Date.now()));
+        heard((all, now) => locked ? Stillness.locking(all, now)
+            : Stillness.lettingGo(all, inUse, now));
         say();
     }
 
+    // The line is written whatever the start found, and a start that
+    // found none says so in the journal once it is.
     Component.onCompleted: {
-        const was = Stillness.read(kept.text());
-        all = Stillness.begun(was ?? Stillness.unseen(), was?.word === "still");
-        say();
+        const begins = Stillness.started(Stillness.read(kept.text()), Date.now());
+        write(begins.all);
+        if (begins.said !== "") {
+            console.info(`still: ${begins.said}`);
+        }
     }
 
+    // Says the line again as it stands, weighed first as anything heard
+    // is: the minute's saying may be the first thing after a sleep, and
+    // said unweighed its line closed the gap a sleep is read from.
     function say(): void {
+        heard(all => ({ all, said: "" }));
         write(all);
     }
 
@@ -117,13 +135,25 @@ Singleton {
         console.info(`still: ${heard.said}`);
     }
 
+    // Everything heard comes through here, so that none is weighed
+    // before a sleep is: `what` answers what the thing heard gives, from
+    // what is kept and the time, once a line that went unsaid ten minutes
+    // or more has been taken as the stillness it was (Stillness.js's
+    // slept). Weighed after, his first key on waking found him here from
+    // before the lid closed and changed nothing.
+    function heard(what: var): void {
+        const now = Date.now();
+        take(Stillness.slept(all, said, now));
+        take(what(all, now));
+    }
+
     // A second with no key, or a key after one. The first second without
     // one asks who's marked at the machine, where a stillness is owed a
     // look.
     function stilled(still: bool): void {
         inUse = !still;
         if (!still) {
-            take(Stillness.keyed(all, Date.now()));
+            heard((all, now) => Stillness.keyed(all, now));
         } else if (all.owed) {
             someone.reload();
         }
@@ -133,7 +163,7 @@ Singleton {
     // A key come since has said what the look would, or waits on the lock.
     function settle(there: bool): void {
         if (quiet.isIdle) {
-            take(Stillness.marked(all, there, Date.now()));
+            heard((all, now) => Stillness.marked(all, there, now));
         }
     }
 
@@ -149,7 +179,7 @@ Singleton {
         respectInhibitors: false
         onIsIdleChanged: {
             if (isIdle) {
-                root.take(Stillness.stilledTen(root.all, Date.now()));
+                root.heard((all, now) => Stillness.stilledTen(all, now));
                 root.say();
             }
         }
@@ -163,7 +193,7 @@ Singleton {
     Timer {
         interval: 600000
         running: root.locked
-        onTriggered: root.take(Stillness.lockedLong(root.all))
+        onTriggered: root.heard(all => Stillness.lockedLong(all))
     }
 
     // The line is said again each minute, so a reader can tell a shell
