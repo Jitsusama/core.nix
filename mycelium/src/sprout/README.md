@@ -4,6 +4,8 @@ What `../sprout.rs` keeps apart from itself for its length:
 
 - `asks.rs`: what a sprout asks the node to start, and what its seed
   leaves out.
+- `guards.rs`: the guard a sprout's command stands behind, the
+  shell words that end its session where it would begin in home.
 - `left_out.rs`: what a sprout's seed leaves out, and what is said
   of the sprout by its id: where its start went, what was left out
   once that start has answered, and how the proof of its session
