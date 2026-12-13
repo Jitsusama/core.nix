@@ -8,11 +8,14 @@
 //! taken again would be newly taken, at a new count: word to a cell
 //! that waits, of nothing that moved. So a record waits here, read
 //! by nobody, and stands again as it stood where the same cell's
-//! same sense is taken and no unit beneath it moved meanwhile. Any
-//! other is newly taken and told afresh how things stand, as a
-//! record that rested is ([`super::again`]): one whose unit another
-//! sense or a room held, and so moved while it waited, was told
-//! nothing of that move. One its cell had not read stands again
+//! same sense is taken and no unit beneath it moved meanwhile. One
+//! whose unit another sense or a worker machine held, and so moved
+//! while it waited, is newly taken, told how things stand with the
+//! fields that differ from what it was told before marked as moved
+//! ([`Record::marked_since`]): it was told nothing of the move, and
+//! a cell that reads only what moved would miss it. Any other is
+//! newly taken and told afresh, as a record that rested is
+//! ([`super::again`]). One its cell had not read stands again
 //! told as it was, at the node's next count
 //! ([`Record::standing_again`]): a cell that reads meanwhile goes
 //! on from the highest count it was shown, and would never read a
@@ -28,6 +31,15 @@ use crate::sense::{Sense, Unit};
 /// A sense's record by the session its cell is kept by and the id
 /// its want goes by.
 type Key = (String, String);
+
+/// What a sense set aside comes back as, taken again by its cell.
+pub(super) enum Back {
+    /// Its record as it stood, no unit beneath it having moved.
+    Stood(Record),
+    /// Its record as it was set aside, a unit beneath it having
+    /// moved since: the sense is newly taken and told against it.
+    Moved(Record),
+}
 
 /// The records set aside, each with the node's count as it was.
 #[derive(Default)]
@@ -58,22 +70,28 @@ impl Aside {
         }
     }
 
-    /// The record set aside by `key` as it stood, where it is of the
-    /// cell at `cell` and of `sense`, and no unit of `units` beneath
-    /// the sense moved since it was set aside; none where nothing was
-    /// set aside by that key or what was no longer stands so, its
-    /// sense then being newly taken. Either way it waits no longer.
+    /// The record set aside by `key`, where it is of the cell at
+    /// `cell` and of `sense`: as it stood where no unit of `units`
+    /// beneath the sense moved since it was set aside, and as moved
+    /// where one did. None where nothing was set aside by that key or
+    /// what was is of another cell or sense, its sense then being
+    /// newly taken afresh. Either way it waits no longer.
     pub(super) fn taken(
         &mut self,
         key: &Key,
         cell: &str,
         sense: &Sense,
         units: &BTreeMap<Unit, Kept>,
-    ) -> Option<Record> {
+    ) -> Option<Back> {
         let (record, since) = self.0.remove(key)?;
         let moved = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > since;
         let stands = record.cell == cell && record.stands == Stands::Taken(sense.clone());
-        (stands && !units.iter().any(moved)).then_some(record)
+        let back = if units.iter().any(moved) {
+            Back::Moved
+        } else {
+            Back::Stood
+        };
+        stands.then(|| back(record))
     }
 
     /// Takes in an ask of `session` for what moved of the cell at
