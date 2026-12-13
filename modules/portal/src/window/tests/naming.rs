@@ -190,7 +190,7 @@ fn b_opens_the_buffer_of_a_number_or_the_one_buffer_a_name_fits() {
 }
 
 /// What the line says while the session shown is waited for.
-const WAITING: &str = "waiting 45 s for it to begin again";
+const WAITING: &str = "waiting 60 s for it to begin again";
 
 /// Ends the join shown and hears the window wait for its session,
 /// which a window this narrow says the first part of.
@@ -205,7 +205,7 @@ fn its_join_ends(opened: &mut Opened) {
 /// been waited for as long as one is, with nothing come of it.
 pub(super) fn its_join_ends_for_good(opened: &mut Opened) -> Option<Ended> {
     its_join_ends(opened);
-    woken_at(opened, Instant::now() + Duration::from_secs(45))
+    woken_at(opened, Instant::now() + Duration::from_secs(60))
 }
 
 /// The next entry the journal was sent of a wait for a session.
@@ -242,10 +242,10 @@ fn a_session_shown_that_begins_again_is_joined_again_where_it_was() {
     assert!(
         waits.starts_with(
             "MESSAGE=over ROOMS1 (Rooms Link to Rooms) its join ended with 3: \
-             waiting 45 s for it to begin again\n"
+             waiting 60 s for it to begin again\n"
         ) && waits.ends_with(
             "\nPORTAL_CELL=ROOMS1\nPORTAL_NAME=Rooms Link to Rooms\n\
-             PORTAL_REJOINED=ended with 3: waiting 45 s for it to begin again\n"
+             PORTAL_REJOINED=ended with 3: waiting 60 s for it to begin again\n"
         ),
         "the wait was journalled as {waits:?}"
     );
@@ -302,6 +302,27 @@ fn a_session_shown_that_begins_again_is_joined_again_where_it_was() {
 }
 
 #[test]
+fn a_session_most_of_a_minute_in_beginning_again_is_joined_again_where_it_was() {
+    let mut opened = on_rooms_that_end_with(3);
+    its_join_ends(&mut opened);
+    // Slower than any session timed beginning again, and waited
+    // for still: the node is asked of its cell and of no other.
+    let slow = Instant::now() + Duration::from_secs(50);
+    assert_eq!(woken_at(&mut opened, slow), None, "its end ended it");
+    assert_eq!(
+        opened.asked(),
+        ["join ROOMS1"],
+        "it turned from a session that was beginning again"
+    );
+    opened.hears_joined("ROOMS1", "echo rooms begun late; sleep 30");
+    opened.until("rooms begun late");
+    let lasted = slow + Duration::from_secs(3);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once begun");
+    notes(&opened, &["Rooms Link to Rooms began again"]);
+    shows_the_cell(&opened, "ROOMS1");
+}
+
+#[test]
 fn a_join_made_again_that_ends_is_waited_on_and_the_while_then_turns_as_an_end_did() {
     let (heard, journal, folder) = crate::journal::tests::listening("unjoined");
     let mut opened = on_rooms_that_end_with(0);
@@ -337,15 +358,15 @@ fn a_join_made_again_that_ends_is_waited_on_and_the_while_then_turns_as_an_end_d
     assert_eq!(opened.window.went, None, "it ended as the one before");
     opened.window.joined.write(b"\n".to_vec());
     until_its_join_ends(&mut opened);
-    // A second short of the while it waits still.
-    assert_eq!(woken_at(&mut opened, ended + Duration::from_secs(40)), None);
+    // Short of the while it waits still.
+    assert_eq!(woken_at(&mut opened, ended + Duration::from_secs(50)), None);
     assert_eq!(
         opened.asked(),
         ["join ROOMS1"],
         "it turned before the while"
     );
     // The while has passed and no join lasted: the other buffer.
-    let passed = Instant::now() + Duration::from_secs(45);
+    let passed = Instant::now() + Duration::from_secs(60);
     assert_eq!(
         woken_at(&mut opened, passed),
         None,
@@ -438,7 +459,7 @@ fn a_cell_he_left_or_said_to_close_is_waited_for_no_more() {
     let mut opened = on_rooms_that_end_with(0);
     its_join_ends(&mut opened);
     runs(&mut opened, "bd 1");
-    let ended = woken_at(&mut opened, Instant::now() + Duration::from_secs(45));
+    let ended = woken_at(&mut opened, Instant::now() + Duration::from_secs(60));
     assert!(
         matches!(ended, Some(Ended::Went { code: Some(0), .. })),
         "the window didn't end as its join did: {ended:?}"
