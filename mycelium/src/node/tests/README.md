@@ -862,6 +862,12 @@ areas sharing one would hide one from a reader:
   waiting, and facts that name its room past the most kept lend it
   nothing, and one whose room the last facts heard don't name comes
   to be listed no more.
+- `sprout_named.rs`: a sprout that names its start at the node's own
+  socket. One asked again under its name answered the session that
+  began, and no second begun; one asked again while the first lands
+  waiting on it; a name of no bytes refused, nothing begun; and one
+  no session of which showed told its name begins nothing more, then
+  asked again answered the start that was ended, no holder started.
 - `sprout_present_as.rs`: the address a sprout's answer says. The one
   its own session was present as when the node proved it, off the
   watch that proves it, whatever session of another program was

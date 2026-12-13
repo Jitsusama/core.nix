@@ -27972,6 +27972,8 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And a sprout asked again under its asker's name for it.
+    mod sprout_named;
     // And a secret's value handed to a node.
     mod secret;
     // And the holds a node keeps word of past a boot.
