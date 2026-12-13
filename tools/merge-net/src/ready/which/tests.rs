@@ -59,7 +59,7 @@ fn a_head_whose_files_main_left_alone_runs_nothing_again_and_hears_the_main_read
 }
 
 #[test]
-fn pages_alone_moved_leave_the_three_programs_that_read_them_and_rumdl_to_run() {
+fn pages_alone_moved_leave_the_four_programs_that_read_them_and_rumdl_to_run() {
     let pages = [
         shared(
             "mycelium/PROTOCOL.md",
@@ -82,7 +82,10 @@ fn pages_alone_moved_leave_the_three_programs_that_read_them_and_rumdl_to_run() 
         said.contains("and with it 3 of the 5 files 19d3faf73563 moves under mycelium/;")
             && said.contains("as the tree 498949af634f")
             && said.contains("mycelium/protocol/the-socket.md bbbbbbbbbbbb")
-            && said.contains("`cargo test --test written --test sources --test pinned` and rumdl")
+            && said.contains(
+                "`cargo test --test written --test mission_written --test sources --test pinned` \
+                 and rumdl"
+            )
             && said.contains("where an earlier merge's tree was run, that tree's id, its main")
             && said.contains(
                 "and with them, where the head touches the crate's code and no earlier merge's \
@@ -110,7 +113,7 @@ fn only_the_two_pages_and_what_the_protocols_folder_holds_are_pages() {
     let read = asked.map(|(file, _)| (file, page(file)));
     assert_eq!(
         read, asked,
-        "a file was read as a page that the three programs don't read, or one they read wasn't"
+        "a file was read as a page that the four programs don't read, or one they read wasn't"
     );
 }
 

@@ -723,7 +723,12 @@ only that it is longer than 240 bytes. A node keeps what it said of
 no other session's, saying so once, and again only after it has had
 room and filled again; a session among them is still said a way it
 has not failed in before, and one that went unsaid is said once a
-presence has gone and left it room. Each node that
+presence has gone and left it room. What a node said of a session
+goes, and leaves that room, only at a judgement of the sessions that
+read every presence there was to read and held that session's no
+more: one that came up short says nothing of the presences it left
+out, so it lets nothing go, and while judgements come up short a
+node that keeps 1,024 goes on saying no other session's. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
 no node's judging of them (A Link), and a stub of a session, which

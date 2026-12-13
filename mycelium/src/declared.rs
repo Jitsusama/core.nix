@@ -1609,8 +1609,8 @@ pub fn kit_said_at_start(kit: &Kit) -> String {
 
 /// `text` with each control character and line or paragraph separator
 /// escaped, so a name within it can't start a line of its own, and each
-/// format character too, so it can't turn the direction the rest of the
-/// line reads in; the rest, such as its apostrophes, as is.
+/// format character and point of the tags' block too, so none turns its
+/// line or hides in it; the rest, such as its apostrophes, as is.
 #[must_use]
 pub fn controls_escaped(text: &str) -> String {
     text.chars()
@@ -1625,7 +1625,7 @@ pub fn controls_escaped(text: &str) -> String {
 }
 
 /// Whether [`controls_escaped`] escapes `c`: a control, a line or
-/// paragraph separator, or a format character.
+/// paragraph separator, a format character or a point of the tags' block.
 pub(crate) fn escaped(c: char) -> bool {
     c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || formatting(c)
 }
