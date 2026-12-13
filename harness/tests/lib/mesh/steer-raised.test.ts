@@ -77,6 +77,7 @@ describe("the raising an answer names", () => {
 			{ from: "machine" },
 			{ from: "machine", by: "mycelium" },
 			{ from: "A1B2C3" },
+			{ from: "A1B2C3", by: "to-do" },
 			{
 				from: "machine",
 				by: "to-do",
