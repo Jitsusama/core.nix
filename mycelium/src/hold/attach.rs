@@ -138,7 +138,9 @@ pub async fn join(
 }
 
 /// Says what `input` gives and each size from `sizes` to the holder, for
-/// as long as the connection lasts.
+/// as long as the connection lasts. A new size known as keys wait is
+/// said first, so a program that reads its size at a key typed after
+/// the terminal changed reads the new one.
 async fn type_into(
     to: &mut (impl AsyncWrite + Unpin),
     mut input: impl AsyncRead + Unpin,
@@ -149,13 +151,16 @@ async fn type_into(
     let mut resized = true;
     loop {
         tokio::select! {
-            read = input.read(&mut buffer), if typed => match read {
-                Ok(0) | Err(_) => typed = false,
-                Ok(read) => to.write_all(&Said::Typed(buffer[..read].to_vec()).encode()).await?,
-            },
+            // In this order, not one left to chance: sizes are few, so
+            // keys never wait long behind them.
+            biased;
             size = sizes.recv(), if resized => match size {
                 Some(size) => to.write_all(&Said::Size(size).encode()).await?,
                 None => resized = false,
+            },
+            read = input.read(&mut buffer), if typed => match read {
+                Ok(0) | Err(_) => typed = false,
+                Ok(read) => to.write_all(&Said::Typed(buffer[..read].to_vec()).encode()).await?,
             },
             // Nothing more will be said, and the holder would take a
             // closed connection as leaving, so the connection stays.
