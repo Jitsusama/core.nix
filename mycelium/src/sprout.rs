@@ -5541,6 +5541,9 @@ pub(crate) mod tests {
         assert_ne!(id(&ask()), id(&ask()), "each ask is a sprout of its own");
     }
 
+    // The guard a sprout's command stands behind, in a file of its own.
+    mod guard;
+
     // A sprout that names the quest its session works, and one that
     // names none, in a file of their own for this one's length.
     mod quest;
