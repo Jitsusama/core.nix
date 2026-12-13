@@ -33,7 +33,7 @@ pub enum HeldFor {
     /// As it is booked, or for anyone where it isn't.
     #[default]
     AsBooked,
-    /// Agents to share, as a room made for them
+    /// Agents to share, as a machine made for them
     /// ([`crate::made::Book::agent_machines`]): already up and paid for by
     /// being so, so work naming none of its workers may go to it though
     /// it costs money, an agent's whoever it is booked for, the person's
@@ -100,15 +100,15 @@ impl From<Heard> for bool {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
 pub enum ArrivalFence {
-    /// Strict, whatever the arrival declares, as a room whose agent
-    /// fence opens something of the person's starts it, or a node too
-    /// old to say.
+    /// Strict, whatever the arrival declares, as a worker machine whose
+    /// agent fence opens something of the person's starts it, or a node
+    /// too old to say.
     #[default]
     Strict,
-    /// The fence the arrival declares, strict where it declares none on
-    /// a machine no person works at: a machine a person works at, or a
-    /// room whose agent fence opens nothing of the person's. It says
-    /// what the node could do, not what it will: a relay may still be
+    /// The fence the arrival declares, strict where it declares none on a
+    /// machine no person works at: a machine a person works at, or a
+    /// worker machine whose agent fence opens nothing of the person's. It
+    /// says what the node could do, not what it will: a relay may still be
     /// raised, as one no key proved, or of a session seen strict there.
     AsDeclared,
 }
@@ -220,13 +220,12 @@ pub enum Here {
 
 /// Whether the person is at a machine or away from it, as its desktop
 /// marks it in a file the machine's node is told of (`mycelium node
-/// --here-mark`): the one word the file holds and when the file was
-/// last written. A room has no other way to learn it, reading none
-/// of its maker's files, so the node that reads the file says it
-/// with its machine, and a node keeps it only of the machine that
-/// made its own, with when it heard it ([`Machine::here_mark`]). It
-/// is the machine's own word, as all it says of itself is, and opens
-/// nothing.
+/// --here-mark`): the one word the file holds and when the file was last
+/// written. A made machine has no other way to learn it, reading none of
+/// its maker's files, so the node that reads the file says it with its
+/// machine, and a node keeps it only of the machine that made its own,
+/// with when it heard it ([`Machine::here_mark`]). It is the machine's
+/// own word, as all it says of itself is, and opens nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HereMark {
     /// The word the file held.
@@ -426,10 +425,10 @@ pub struct Machine {
     /// measures its machine; said again between, as its `links`
     /// move, it is the last reading. It is the machine's own word of
     /// its own links, kept with its record while a link with it
-    /// stands and no longer: the machine that made both may let its
-    /// own link with a room named so rest, and reads nothing else of
-    /// that room by it. None from any other end, from one too old to
-    /// say, and from measuring.
+    /// stands and no longer: the machine that made both may let its own
+    /// link with a machine named so rest, and reads nothing else of that
+    /// machine by it. None from any other end, from one too old to say,
+    /// and from measuring.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stands: Vec<String>,
     /// How its last update to its configuration's main ended, as its
@@ -524,9 +523,9 @@ pub struct Machine {
     pub fences_held: bool,
     /// The fence its node starts a carried session's arrival in, relayed
     /// over a link its key proved: the one the arrival declares on a
-    /// machine a person works at, and on a room whose agent fence opens
-    /// nothing of the person's. A room that would raise it to strict
-    /// doesn't say so, nor does a node too old to say, so a node
+    /// machine a person works at, and on a worker machine whose agent
+    /// fence opens nothing of the person's. One that would raise it to
+    /// strict doesn't say so, nor does a node too old to say, so a node
     /// carrying a session there judges its strict fence too. Measuring
     /// leaves it strict; the node says how it would start one.
     #[serde(
@@ -575,7 +574,7 @@ pub struct Machine {
     /// node and its links set it from the sessions they hold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holds: Option<u32>,
-    /// The runs it takes for the rooms beside it ([`RunsBeside`]), as
+    /// The runs it takes for the machines beside it ([`RunsBeside`]), as
     /// its node counts them: unknown from a node too old to say, and
     /// from one that has taken none since it started; measuring
     /// leaves it unknown, and the node sets it.
@@ -591,7 +590,7 @@ pub struct Machine {
     /// on the first word of an end that said it made it, and from a
     /// node too old to say. It is the machine's own word, as all it
     /// says of itself is, and tells one thing alone: a worker that
-    /// says the maker a node reads as its own is a room beside that
+    /// says the maker a node reads as its own is a machine beside that
     /// node, which may begin an agent's lane there in the agent fence
     /// its record declares. It is no reason to believe anything else
     /// of the machine, and nothing of a person's goes by it. A record
@@ -608,10 +607,10 @@ pub struct Machine {
     /// How much each of its own cells that holds a subject talked
     /// lately, by the address a session is reached at, in capitals:
     /// the count its node orders a subject's fits by
-    /// (`crate::node::hub`), so a node that is carried only a part
-    /// of that talk, as a room is, orders the cell as its own machine
-    /// does. None from measuring, which counts no talk, from a node
-    /// too old to say, and where no cell of its holds a subject. Only
+    /// (`crate::node::hub`), so a node that is carried only a part of that
+    /// talk, as a worker machine is, orders the cell as its own machine
+    /// does. None from measuring, which counts no talk, from a node too
+    /// old to say, and where no cell of its holds a subject. Only
     /// a node says it, and a link tells it on of a cell only where it
     /// sent the other end that cell's subjects. It is the machine's
     /// own word, as all it says of itself is: it orders which cell a
@@ -642,14 +641,14 @@ pub struct Machine {
     pub here_mark: Option<HereMark>,
 }
 
-/// The runs a machine takes for the rooms beside it: what a room's
-/// door turned away and its room beside ran. A machine's own word of
-/// itself, the names in it the rooms that asked as its links' ends
-/// said them.
+/// The runs a machine takes for the machines beside it: what a worker
+/// machine's door turned away and the machine beside it ran. A machine's
+/// own word of itself, the names in it the machines that asked as its
+/// links' ends said them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunsBeside {
-    /// How many go on it now for each room that asked, a room with
-    /// none left out.
+    /// How many go on it now for each machine that asked, one with none
+    /// left out.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub going: BTreeMap<String, u32>,
     /// How many it has taken since its node started, each counted as
@@ -714,10 +713,10 @@ pub struct Sources {
     /// Its queue's record, if it keeps one anywhere.
     pub queue: Option<PathBuf>,
     /// A queue's record its node is told of, which another account than
-    /// the node's keeps, as a room's worker does.
+    /// the node's keeps, as the worker on a worker machine does.
     pub told_queue: Option<PathBuf>,
-    /// Where a queue's record another account keeps is looked for by a
-    /// node told of none, as a room's door keeps one in the data home
+    /// Where a queue's record another account keeps is looked for by a node
+    /// told of none, as a worker machine's door keeps one in the data home
     /// its node and its worker share; none where nothing is looked for.
     pub found_queue: Option<PathBuf>,
     /// Its disk guard's status, if it keeps one anywhere.
@@ -1253,7 +1252,7 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 
 /// This machine's room as of `now`: its queue's where a harness keeps one
 /// here, and its kernel's own, [`room::felt`], where no queue's record is
-/// written at all, so a machine no harness runs on, as a room made in the
+/// written at all, so a machine no harness runs on, as one made in the
 /// cloud, still says the memory it has free and the pressure it is under
 /// for work to be placed by. A record gone stale or of another shape says
 /// no room, as before, since a harness that stopped keeping its queue
@@ -1285,9 +1284,9 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// while the memory free, the pressure and the limits it is past stay
 /// its kernel's, so no session's file makes a room look empty or full to
 /// what places work or eases a machine. A machine within another, and
-/// one whose kernel can't say its room, say no room once told, their
-/// own login's record unread as any told node's is: a node is told of
-/// a record only where its kernel says the rest, as a room's does.
+/// one whose kernel can't say its room, say no room once told, their own
+/// login's record unread as any told node's is: a node is told of a record
+/// only where its kernel says the rest, as a worker machine's does.
 /// Whose work is queued is still read from its own login's record.
 fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp) -> Option<Room> {
     let told = sources.kept_by_another();
@@ -2353,12 +2352,12 @@ mod tests {
         }
     }
 
-    // Our hunt for a test that chose between two rooms by chance (10
-    // December 2026): each room was measured from nowhere, which read
-    // the free disk of the root of whatever ran the test, and a byte
-    // written between the two measures left one a hair roomier. A
-    // machine measured from nowhere says no disk and no room of its
-    // builder's, so two measured a moment apart differ by neither.
+    // A machine measured from nowhere that read the free disk of
+    // whatever ran the test would differ from one measured a moment
+    // later by a byte written between, and a test choosing between the
+    // two would choose by chance. So one measured from nowhere says no
+    // disk and no room of its builder's, and two measured a moment
+    // apart differ by neither.
     #[test]
     fn a_machine_measured_from_nowhere_says_no_disk_or_room_of_its_builder() {
         let machine = measure("kestrel", &Sources::nowhere());
@@ -2875,10 +2874,10 @@ mod tests {
         assert_eq!(counted, ["TERN01"], "only a count of none or more is kept");
     }
 
-    // A room counts a cell elsewhere by the part of its talk the room's
-    // own store holds, so a need asked on a room found another hub than
-    // home's (8 December 2026). A machine says how much its own cells
-    // talked, and a record keeps it as it keeps the rest.
+    // A worker machine counts a cell elsewhere by the part of its talk
+    // its own store holds, so a need asked on one would find another hub
+    // than home's. So a machine says how much its own cells talked, and
+    // a record keeps it as it keeps the rest.
     #[test]
     fn a_machine_keeps_how_much_its_cells_talked_and_drops_what_is_no_cells_count() {
         let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
@@ -4379,7 +4378,7 @@ mod tests {
         );
     }
 
-    /// A record as a room's door writes it: no machine, what a run could
+    /// A record as a worker's door writes it: no machine, what a run could
     /// ask now as `builds`, and four runs in hand asking 52 cores.
     fn door_record(heartbeat: i64, builds: u32) -> String {
         serde_json::json!({

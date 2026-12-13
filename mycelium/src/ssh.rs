@@ -262,7 +262,7 @@ const MACHINE_MOST: usize = 63;
 /// `_` or `@`: this word is read by another machine's shell and stands
 /// where SSH may read a destination, in which `@` parts a login from
 /// its host, so it is held to what one label of a hostname holds, and
-/// a session on a machine named otherwise is opened through no room.
+/// a session on a machine named otherwise is opened through no worker.
 #[must_use]
 pub fn shaped_as_a_machine(name: &str) -> bool {
     name.len() <= MACHINE_MOST
