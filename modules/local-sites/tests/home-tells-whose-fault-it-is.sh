@@ -1,28 +1,43 @@
 # shellcheck shell=bash
 # Checks whose fault the home's builder says it is when a file won't go into
-# the sites' folder. What stands at a name there is the sessions', so each
-# case plants something at a name the builder reads, writes or takes away,
-# and holds that it costs the build a line at most: a folder where the
-# home's page goes while an old script stands, which stays; two files in the
-# way, counted; a pipe where a page takes its strip, or is read for its
-# scripts; a pipe, or a link to a device that never ends, where a list of the
-# home's goes, each written over; and, at the name the build makes its copy
-# by, a link elsewhere, which nothing is written through, a file no build
-# can open, taken away, and a folder, said. A build that passed a file over
-# says last how many, that each stays until what is in its way is moved, and the
-# command that builds it again. A sites' folder the account may not write is
-# said in one line, nothing written. The disk is the machine's: with no room
-# on it, on a read-only mount, past a quota or on an I/O error the build
-# ends as any fault of the machine's does, by a traceback and 1, saying no
-# line of a home built and leaving no copy, and the step at a switch ends
-# the switch there; a fault that is none of those is passed over. The disk
-# is stood in for (home-on-a-failing-disk.py, the third word here), and what
-# the system says of each fault is asked of it. A record
-# that can't be read where no home is built yet leaves a home with none of
-# its rows, the fault said. Two builds at once, twenty times over, both end
-# 0 with every list whole and no copy left, and a builder with no sources
-# ends as the machine's fault. Every case runs, so one failure names each
-# case that fails.
+# the sites' folder, or can't be read there. What stands at a name there is
+# the sessions', so each case plants something at a name the builder reads,
+# writes or takes away, and holds that it costs the build a line at most: a
+# folder where the home's page goes while an old script stands, which stays;
+# two files in the way, counted; a pipe where a page takes its strip, or is
+# read for its scripts; a pipe, or a link to a device that never ends, where
+# a list of the home's goes, each written over; and, at the name the build
+# makes its copy by, a link elsewhere, which nothing is written through, a
+# file no build can open, taken away, and a folder, said. The sessions'
+# faults are the ones the builder names, each said in its own words: a page
+# in a folder the account may not write, a page whose copy's name is too
+# long, a link on a page's path that leads back to itself, a record the
+# account may not read, and a file the account may not write over; a page
+# under what is no folder is no page, and nothing is said. A build that
+# passed a file over says last how many, that each stays until what is in
+# its way is moved, or, where a fault is nothing standing at a name, until
+# what stops each is mended, and the command that builds it again. A sites'
+# folder the account may not write is said in one line, nothing written,
+# where a file of the home's would change; a home already as it would be
+# written ends 0 there with nothing touched. Every other fault is the
+# machine's, met making, writing, moving, taking away or reading: the build
+# ends as any fault of the machine's does, by a traceback and 1, and says
+# last one line of its own naming the file and what the system says, with no
+# line of a home built and no copy left, and the step at a switch ends the
+# switch there. The disk is stood in for (home-on-a-failing-disk.py, the
+# third word here, whose opening says each word it takes), and what the
+# system says of each fault is asked of it; a disk with no room is met
+# twice, as the kernel's own refusal of a write to /dev/full where a system
+# has that device, and as the stand-in's write failing after a good open
+# everywhere. A read-only mount is the stand-in's too, since no build can
+# mount one: a home to write there ends as the machine's, and a home already
+# current ends 0 with nothing touched or taken away. A record that can't be
+# read where no home is built yet leaves a home with none of its rows, the
+# fault said; a record that is a link is read where it leads. A build held
+# between making a copy and moving it, while a second builds the home whole,
+# ends 0 as the second does, its copy left to it, and a builder with no
+# sources ends as the machine's fault. Every case runs, so one failure names
+# each case that fails.
 # usage: home-tells-whose-fault-it-is.sh <python> <sources> <failing-disk>
 set -euo pipefail
 
@@ -39,7 +54,19 @@ printf ':root { --action: amber; --background: forest; }\n' > "$theme"
 record=$("$python" -c 'import os; print(os.EX_DATAERR)')
 start="\`systemctl --user start local-sites-home\`"
 stays="and each stays so until what is in its way is moved; then $start builds it again."
+mended="and each stays so until what stops each is mended; then $start builds it again."
 folder="in the sites' folder"
+mends="the machine's to mend (its disk or its limits), and nothing in the folder is at fault."
+# How long a build has before it is stopped, in seconds.
+within=60
+# Whether this system lets a program's memory be bounded, asked once. Where
+# it does, every build is bounded, and a refusal then is the build's own
+# failure. Where it doesn't, as a Mac, that is said here, and the one build
+# that could read without end is stopped in seconds rather than a minute.
+bounded=yes
+(ulimit -v 1000000) 2> /dev/null || bounded=no
+[ "$bounded" = yes ] ||
+  echo "note: no memory bound here, so the endless device's case is stopped in five seconds" >&2
 
 fail() {
   echo "home-tells-whose-fault-it-is: $*" >&2
@@ -61,18 +88,18 @@ laid() {
 # Builds the home in $work/$1, under the words after it where given, a
 # program the builder runs in. How it ended is kept in $ended, what it said
 # on standard output in $said and on standard error in $told. A build that
-# waits on a pipe is stopped after a minute, and one that reads a device
-# with no end runs out of the memory it is let, where the system lets a
-# program's memory be bounded: one that doesn't, as a Mac, refuses the
-# bound aloud, which is kept off the build's standard error, and such a
-# build is stopped by the minute alone.
+# waits on a pipe is stopped after $within seconds, and one that reads a
+# device with no end runs out of the memory it is let, where the system
+# bounds a program's memory; a bound refused there ends the build by 97.
 build() {
   local name=$1
   shift
   ended=0
   (
-    ulimit -v 1000000 2> /dev/null || true
-    exec timeout 60 "$python" "$@" "$sources/home.py" "$sources" "$work/$name" "$theme"
+    if [ "$bounded" = yes ]; then
+      ulimit -v 1000000 || exit 97
+    fi
+    exec timeout "$within" "$python" "$@" "$sources/home.py" "$sources" "$work/$name" "$theme"
   ) > "$work/$name.out" 2> "$work/$name.said" || ended=$?
   said=$(< "$work/$name.out")
   told=$(< "$work/$name.said")
@@ -104,7 +131,7 @@ numbered() {
 # Holds that the build of $1 ended by $2, saying $3 on standard error and no more.
 ends() {
   if [ "$ended" = 124 ]; then
-    fail "$1: the build never ended, and was stopped after a minute"
+    fail "$1: the build never ended, and was stopped after $within seconds"
   elif [ "$ended" != "$2" ]; then
     fail "$1: the build ended $ended, not $2: ${told##*$'\n'}"
   elif [ "$told" != "$3" ]; then
@@ -182,7 +209,9 @@ ends "a list that is a pipe" 0 ""
 whole "a list that is a pipe" index.html llms.txt index.md rows.json
 laid "rows linked to a device with no end"
 ln -s /dev/zero "$work/rows linked to a device with no end/rows.json"
+[ "$bounded" = yes ] || within=5
 build "rows linked to a device with no end"
+within=60
 ends "rows linked to a device with no end" 0 ""
 whole "rows linked to a device with no end" index.html llms.txt index.md rows.json
 
@@ -224,21 +253,129 @@ written=$(find "$work/a folder the account may not write" -type f -printf '%P\n'
 [ "$written" = $'sites.json\nwren/index.html' ] ||
   fail "a folder the account may not write: the folder now holds $written"
 
-# Holds that the build of $1, on a disk failing as $2, ended as a fault of
-# the machine's: by 1, its last line the system's own "OSError: [Errno" and
-# what this system says of the fault named $3, since systems word one
-# differently, no line of a home built on standard output, and no copy left.
+# Holds that nothing under $work/$1 was touched since its files were listed
+# as $2, by each file's time.
+untouched() {
+  local after
+  after=$(listed "$1")
+  [ "$2" = "$after" ] || fail "$1: the home was touched, though nothing in it was to change"
+}
+
+# Lists each file under $work/$1 with its time.
+listed() {
+  (cd "$work/$1" && find . -type f -printf '%p %T@\n' | sort)
+}
+
+# A home already as it would be written needs nothing of the folder, so one
+# whose folder the account may no longer write ends 0, nothing touched.
+current="a current home in a folder the account may not write"
+laid "$current"
+build "$current"
+before=$(listed "$current")
+chmod a-w "$work/$current"
+build "$current"
+ends "$current" 0 ""
+[ "$said" = "home: 2 sites, 0 kept; strips on 1 pages" ] ||
+  fail "$current: the home's own line said: $said"
+untouched "$current" "$before"
+# An old script standing there is something to take away, so that home is
+# not current, and the folder is said.
+chmod u+w "$work/$current"
+echo 'the old script' > "$work/$current/home.js"
+chmod a-w "$work/$current"
+build "$current"
+ends "$current" "$record" \
+  "home: the sites' folder isn't this account's to write, so nothing was written"
+[ -f "$work/$current/home.js" ] || fail "$current: the old script was taken away"
+
+# A site's folder is the sessions' as the sites' folder is, so a page in one
+# the account may not write keeps the strip it had, and is said in the
+# home's words.
+closed="a page in a folder the account may not write"
+laid "$closed"
+chmod a-w "$work/$closed/wren"
+build "$closed"
+want="home: the strip of \"wren/index.html\" wasn't written: it can't be read or written"
+ends "$closed" 0 "$want (the folder it is in isn't this account's to write)"
+chmod u+w "$work/$closed/wren"
+# A copy's name is longer than its file's, so a page can be named that no
+# copy can be: the name is the sessions', and nothing stands in its way.
+printf -v long '%250s' ''
+long=${long// /a}
+row="$gull, \"strip\": true, \"pages\": {\"$long\": \"test\"}}"
+laid "a page whose copy's name is too long" "$row"
+mkdir "$work/a page whose copy's name is too long/gull"
+printf '<!doctype html>\n<body>\n' > "$work/a page whose copy's name is too long/gull/$long"
+build "a page whose copy's name is too long"
+want="home: the strip of \"gull/${long:0:54}... wasn't written: it can't be read or written"
+ends "a page whose copy's name is too long" 0 "$want (its name is too long)"
+# A link that leads back to itself, on the way to a page, is a link the
+# sessions made.
+laid "a link on a page's path that leads back to itself" "$gull, \"strip\": true}"
+ln -s gull "$work/a link on a page's path that leads back to itself/gull"
+build "a link on a page's path that leads back to itself"
+want="home: the strip of \"gull/index.html\" wasn't written: it can't be read or written"
+ends "a link on a page's path that leads back to itself" 0 \
+  "$want (a link on its path leads back to itself)"
+# A page under what is no folder is no page at all, as one that isn't there.
+laid "a page under what is no folder" "$gull, \"strip\": true}"
+echo 'no folder' > "$work/a page under what is no folder/gull"
+build "a page under what is no folder"
+ends "a page under what is no folder" 0 ""
+whole "a page under what is no folder" index.html llms.txt index.md rows.json
+# A record the sessions keep from being read is theirs, and keeps the last build.
+unread="a record the account may not read"
+laid "$unread"
+build "$unread"
+chmod a-r "$work/$unread/sites.json"
+build "$unread"
+want="home: $work/$unread/sites.json can't be opened"
+ends "$unread" "$record" \
+  "$want (what stands there isn't this account's to read), so the last build stays"
+# Being refused is the sessions' only where something stands at the name
+# that the account may not write over, as lstat finds it: here each list of
+# a home already built, which a new row changes, refused at its move.
+refused="files the account may not write over"
+laid "$refused"
+build "$refused"
+printf '{"sites": [\n%s,\n%s,\n%s\n]}\n' "$tern" "$gull}" "$wren" > "$work/$refused/sites.json"
+build "$refused" "$disk" move=EACCES
+want=
+for file in index.html llms.txt index.md rows.json; do
+  want+="home: $file $folder can't be written"
+  want+=" (what stands there isn't this account's to write over): passed over"$'\n'
+done
+ends "$refused" "$record" "${want}home: 4 passed over, $stays"
+left=$(find "$work/$refused" -name '.*.new' -printf '%P ')
+[ -z "$left" ] || fail "$refused: a copy was left in the sites' folder: $left"
+
+# Holds that the build of $1, which the case has laid, on a disk failing as
+# the stand-in's word $2 says, ended as a fault of the machine's: by 1, its
+# last line the home's own, naming the file $3 and what this system says of
+# the fault, since systems word one differently, the line before it
+# Python's own, an error and its "[Errno", no line of a home built on
+# standard output, and no copy left.
 machines() {
-  local left worded
+  local left worded fault=${2#*=} last before
+  fault=${fault%%:*}
+  case $2 in
+    full) fault=ENOSPC ;;
+    readonly) fault=EROFS ;;
+    *) ;;
+  esac
   worded='import errno, os, sys; print(os.strerror(getattr(errno, sys.argv[1])))'
-  worded=$("$python" -c "$worded" "$3")
-  laid "$1"
+  worded=$("$python" -c "$worded" "$fault")
   build "$1" "$disk" "$2"
   left=$(find "$work/$1" -name '.*.new' -printf '%P ')
+  last=${told##*$'\n'}
+  before=${told%$'\n'*}
+  before=${before##*$'\n'}
   if [ "$ended" != 1 ]; then
-    fail "$1: the build ended $ended, not 1 as a fault of the machine's does: ${told##*$'\n'}"
-  elif [[ ${told##*$'\n'} != "OSError: [Errno "*"] $worded"* ]]; then
-    fail "$1: standard error ended: ${told##*$'\n'}"
+    fail "$1: the build ended $ended, not 1 as a fault of the machine's does: $last"
+  elif [ "$last" != "home: \"$3\" $folder: $worded; $mends" ]; then
+    fail "$1: standard error ended: $last"
+  elif [[ $before != *"Error: [Errno "*"] $worded"* ]]; then
+    fail "$1: before its own line the build said: $before"
   elif [ -n "$said" ]; then
     fail "$1: standard output said: $said"
   elif [ -n "$left" ]; then
@@ -247,23 +384,97 @@ machines() {
 }
 
 # The disk is the machine's, and a switch is where its fault should be seen.
-machines "a disk with no room" full ENOSPC
-machines "a read-only mount" EROFS EROFS
-machines "a quota spent" EDQUOT EDQUOT
-machines "an error of the disk's" EIO EIO
-# Any other fault of making a copy stays the folder's: said and passed over.
-laid "a fault that is none of the disk's"
-build "a fault that is none of the disk's" "$disk" EMLINK
-[ "$ended" = "$record" ] ||
-  fail "a fault that is none of the disk's: the build ended $ended, not $record"
-[[ $told == *"home: 7 passed over, $stays" ]] ||
-  fail "a fault that is none of the disk's: standard error ended: ${told##*$'\n'}"
-# The step a switch runs the builder by ends the switch there.
+# With no room on it, a write fails after a good open: by the kernel's own
+# refusal where the system has a device that refuses every write, and by
+# the stand-in's everywhere, so each system proves the one it can.
+if [ -e /dev/full ]; then
+  laid "a disk with no room, by the kernel"
+  machines "a disk with no room, by the kernel" full home.css
+else
+  echo "note: no /dev/full here, so a disk with no room is met by the stand-in's write alone" >&2
+fi
+laid "a disk with no room"
+machines "a disk with no room" write=ENOSPC home.css
+# Every fault but the ones the builder names as the sessions' is the
+# machine's: a read-only mount, a spent quota and an error of the disk's,
+# and the machine's limits and devices as much as its disk.
+for fault in EROFS EDQUOT EIO ENOMEM EMFILE ENFILE ESTALE ENODEV EMLINK; do
+  laid "a making that fails by $fault"
+  machines "a making that fails by $fault" "make=$fault" home.css
+done
+# Being refused where nothing stands at the name, in a folder the account
+# may write, is no fault of what sessions left there.
+laid "a making refused where nothing stands"
+machines "a making refused where nothing stands" make=EPERM home.css
+# A fault met reading goes by the same rule: the record, a page read for its
+# strip, a page read for its scripts, and a list compared with what is to
+# be written, which is read only once a home is built.
+laid "a record whose read fails"
+machines "a record whose read fails" read=EIO:sites.json sites.json
+laid "a page whose read fails"
+machines "a page whose read fails" read=EIO:wren/index.html wren/index.html
+laid "a page read for its scripts whose read fails" "$gull}"
+mkdir "$work/a page read for its scripts whose read fails/gull"
+printf '<!doctype html>\n<body>\n' \
+  > "$work/a page read for its scripts whose read fails/gull/index.html"
+machines "a page read for its scripts whose read fails" read=EIO:gull/index.html gull/index.html
+laid "a list whose read fails"
+build "a list whose read fails"
+machines "a list whose read fails" read=EIO:llms.txt llms.txt
+# The eighth file made is the copy of Wren's page, after the home's seven:
+# a page's strip ends the build as a file of the home's own does.
+laid "a page's copy that can't be made"
+machines "a page's copy that can't be made" make=ESTALE:8 wren/index.html
+[ -f "$work/a page's copy that can't be made/rows.json" ] ||
+  fail "a page's copy that can't be made: the home's own files weren't written first"
+# So does taking an old script away, and moving a copy over its file, which
+# leaves no copy.
+laid "an old script that can't be taken away"
+echo 'the old script' > "$work/an old script that can't be taken away/home.js"
+machines "an old script that can't be taken away" take=ESTALE:home.js home.js
+laid "a copy that can't be moved"
+machines "a copy that can't be moved" move=ENFILE:4 index.html
+
+# A read-only mount refuses everything, a file that isn't there among them,
+# before it looks. A home to write there ends as the machine's, never as a
+# folder the account may not write, which the mount's flag tells apart.
+laid "a read-only mount"
+machines "a read-only mount" readonly home.css
+# A home already current has nothing to write or take away there, so it
+# asks nothing of the mount and ends 0.
+laid "a current home on a read-only mount"
+build "a current home on a read-only mount"
+before=$(listed "a current home on a read-only mount")
+build "a current home on a read-only mount" "$disk" readonly
+ends "a current home on a read-only mount" 0 ""
+untouched "a current home on a read-only mount" "$before"
+
+# A name too long is the sessions', and nothing standing at a name: the last
+# line says that what stops each is to be mended, since nothing is there to
+# move, and says so too where only one of the faults is such a one.
+laid "names too long"
+build "names too long" "$disk" make=ENAMETOOLONG
+[ "$ended" = "$record" ] || fail "names too long: the build ended $ended, not $record"
+[[ $told == "home: home.css $folder can't be written (its name is too long): passed over"* ]] ||
+  fail "names too long: standard error began: ${told%%$'\n'*}"
+[[ $told == *"home: 7 passed over, $mended" ]] ||
+  fail "names too long: standard error ended: ${told##*$'\n'}"
+laid "a name too long beside a folder in the way"
+mkdir "$work/a name too long beside a folder in the way/llms.txt"
+build "a name too long beside a folder in the way" "$disk" make=ENAMETOOLONG:2
+want="home: strip.css $folder can't be written (its name is too long): passed over"$'\n'
+want+="home: llms.txt $folder can't be written (a folder stands there): passed over"$'\n'
+ends "a name too long beside a folder in the way" "$record" "${want}home: 2 passed over, $mended"
+
+# The step a switch runs the builder by ends the switch there, the home's
+# line still the last said.
 laid "a switch on a disk with no room"
-build "a switch on a disk with no room" "$sources/at-a-switch.py" "$disk" full
+build "a switch on a disk with no room" "$sources/at-a-switch.py" "$disk" write=ENOSPC
 [ "$ended" = 1 ] || fail "a switch on a disk with no room: the step ended $ended, not 1"
 [[ $told != *"the switch goes on"* ]] ||
   fail "a switch on a disk with no room: the step said: ${told##*$'\n'}"
+[[ ${told##*$'\n'} == "home: \"home.css\" $folder: "*"; $mends" ]] ||
+  fail "a switch on a disk with no room: the step ended saying: ${told##*$'\n'}"
 
 # A record caught half written keeps the last build, but where no home is
 # built yet there is none to keep: one is built with none of its rows, the
@@ -282,21 +493,40 @@ elif ! grep -qs '0 growing' "$work/a record that is no JSON, with no home yet/in
   fail "a record that is no JSON, with no home yet: no home was built"
 fi
 
-# The path unit can start a build beside a switch's. Each round changes a
-# row, so both builds write every list, and neither takes the other's copy.
+# A record that is a link is read where it leads, as a page is.
+mkdir -p "$work/a record that is a link/wren"
+printf '<!doctype html>\n<body>\n<main></main>\n' > "$work/a record that is a link/wren/index.html"
+printf '{"sites": [\n%s,\n%s\n]}\n' "$tern" "$wren" > "$work/led-to.json"
+ln -s ../led-to.json "$work/a record that is a link/sites.json"
+build "a record that is a link"
+ends "a record that is a link" 0 ""
+whole "a record that is a link" index.html llms.txt index.md rows.json
+
+# The path unit can start a build beside a switch's. The first build here
+# is held between making its first copy and moving it while a second builds
+# the home whole, which twenty rounds of two builds started together almost
+# never showed. Each makes its copies under a name of its own, so the
+# second leaves the first's where it is, and the first, let go, ends 0 too.
 laid "two builds at once"
-for round in {1..20}; do
-  row="{\"path\": \"tern/\", \"name\": \"Tern $round\", \"kind\": \"mock\"}"
-  printf '{"sites": [%s, %s]}\n' "$row" "$wren" > "$work/two builds at once/sites.json"
-  for _ in first second; do
-    "$python" "$sources/home.py" "$sources" "$work/two builds at once" "$theme" > /dev/null 2>&1 &
-  done
-  wait -n || fail "two builds at once: a build of round $round ended $?"
-  wait -n || fail "two builds at once: a build of round $round ended $?"
-  whole "two builds at once" index.html llms.txt index.md rows.json
-  grep -q "Tern $round\"" "$work/two builds at once/rows.json" ||
-    fail "two builds at once: rows.json lacks the row of round $round"
+"$python" "$disk" "held=$work/go" "$sources/home.py" "$sources" "$work/two builds at once" \
+  "$theme" > /dev/null 2> "$work/held.said" &
+held=$!
+for _ in {1..300}; do
+  [ ! -e "$work/go.at" ] || break
+  sleep 0.1
 done
+[ -e "$work/go.at" ] || fail "two builds at once: the first build never reached its first move"
+build "two builds at once"
+ends "two builds at once" 0 ""
+left=$(find "$work/two builds at once" -name '.*.new' -printf '%P ')
+[ "$left" = ".home.css.$held.new " ] ||
+  fail "two builds at once: the second build left the first's copy as: $left"
+touch "$work/go"
+ended=0
+wait "$held" || ended=$?
+told=$(< "$work/held.said")
+[ "$ended" = 0 ] || fail "two builds at once: the build held ended $ended: ${told##*$'\n'}"
+whole "two builds at once" index.html llms.txt index.md rows.json
 
 # A builder with no sources to build from is the machine's fault, never the
 # sessions': it ends neither 0 nor by the code a switch goes on past.
