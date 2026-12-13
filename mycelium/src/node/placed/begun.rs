@@ -473,9 +473,9 @@ impl<S: Store> Shared<S> {
             );
         }
         let attach = start::attach_here(&self.realm, &held);
-        Ok(Response::Started(Started {
+        Ok(Response::Started(Box::new(Started {
             folder: own.map_or(folder, |own| home.join(own)),
             ..Started::held_on(machine, held, attach)
-        }))
+        })))
     }
 }

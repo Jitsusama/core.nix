@@ -28,7 +28,7 @@ async fn asked_of_heron(dir: &Path, held: &str, attach: &[&str]) -> Started {
         )
     };
     let heron = reaching_basin("heron", false, true);
-    let answers = vec![Ok(Response::Started(began))];
+    let answers = vec![Ok(Response::Started(Box::new(began)))];
     linked_to_one_answering((&skiff, &store), dir, heron, answers).await;
     let asked = Start {
         work: work(vec![Need::Reach("basin".to_owned())]),
@@ -36,7 +36,7 @@ async fn asked_of_heron(dir: &Path, held: &str, attach: &[&str]) -> Started {
         ..start_of_skiff()
     };
     match skiff.asks.ask("heron", asked).await {
-        Ok(Ok(Response::Started(started))) => started,
+        Ok(Ok(Response::Started(started))) => *started,
         other => panic!("heron's start is answered as started: {other:?}"),
     }
 }

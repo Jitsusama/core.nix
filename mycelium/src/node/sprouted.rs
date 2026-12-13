@@ -107,7 +107,7 @@ impl<S: Store> Shared<S> {
                 // The proof takes the start, and its line is said of
                 // that start whichever way the proof ends.
                 let began = started.clone();
-                let proved = self.proved(started, patience).await;
+                let proved = self.proved(*started, patience).await;
                 self.logs(|log| left_out.tell_proved(&began, &proved, log));
                 proved
             }

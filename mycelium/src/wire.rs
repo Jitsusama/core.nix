@@ -2706,8 +2706,8 @@ pub enum Response {
     Hypha(Box<Hypha>),
     /// Where the work asked about goes.
     Placement(Placement),
-    /// The program asked for, started.
-    Started(Started),
+    /// The program asked for, started, boxed so what it says may grow.
+    Started(Box<Started>),
     /// The session asked for, forked, and present.
     Forked(Box<Forked>),
     /// The command asked for is running on `machine`; [`Ran`] lines follow.

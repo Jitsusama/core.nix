@@ -63,11 +63,11 @@ pub(super) fn node_that(
                         if !answers {
                             return;
                         }
-                        Ok(Response::Started(Started::held_on(
+                        Ok(Response::Started(Box::new(Started::held_on(
                             "kestrel".to_owned(),
                             "asked".to_owned(),
                             Vec::new(),
-                        )))
+                        ))))
                     }
                     Ok(crate::wire::Request::Carry { .. }) if carries => Ok(Response::Carrying),
                     Ok(crate::wire::Request::Carry { .. }) => {
