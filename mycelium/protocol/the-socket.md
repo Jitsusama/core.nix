@@ -2285,9 +2285,9 @@ there, so nothing of what a session within would lack.
 Its `lacks_unsaid` is why it says none of that, where its node is
 told of a record, or finds one, that says nothing: one line of 160
 characters at most, as `its queue's record isn't there: no queue
-keeps it yet, or this node was told the wrong file` from a room's
-boot until its keeper first writes the record, `its queue's record
-wasn't kept within two minutes` where its keeper stopped, and the
+keeps it yet, or this node was told the wrong file` from a worker
+machine's boot until its keeper first writes the record, `its queue's
+record wasn't kept within two minutes` where its keeper stopped, and the
 record's fault where it can't be read as one, the file's path and
 what it holds left out, what would part a line left out too and the
 rest cut at the bound. It holds no age and no time, so one fault says
@@ -2309,19 +2309,19 @@ one. Known wrong: past its opening a word is held to its length and
 its letters alone, so one that opens so and says what no node would
 is heard still. A machine whose room says it carries `room-unsaid`,
 below.
-Where no queue's record is written at all, as on a room made in the
-cloud, which runs no
+Where no queue's record is written at all, as on a worker machine made
+in the cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
 from `MemAvailable` in `/proc/meminfo`, `pressure` from
 `/proc/pressure`, `takes` of none, and `over` judged by the node's own
 lines, `memory` from memory pressure 10 and `cpu` from processor
 pressure 70. These are the readings of the kernel the node runs on, so a
 node in a container says its host's. A node is told of a queue's
-record another account keeps, as a room's worker keeps one, by
-`mycelium node --queue-record FILE`, the file named whole from the
-root or the node refuses to start. A build from before the flag
-refuses it, so a unit names the file as `MYCELIUM_QUEUE_RECORD` in
-the node's environment instead, which such a build reads past; a
+record another account keeps, as the account a worker machine's sessions
+run as keeps one, by `mycelium node --queue-record FILE`, the file named
+whole from the root or the node refuses to start. A build from before
+the flag refuses it, so a unit names the file as `MYCELIUM_QUEUE_RECORD`
+in the node's environment instead, which such a build reads past; a
 node given it there starts itself again with it as the flag and
 without the variable, as with a key below, so nothing the node starts
 is told of the record. Either left empty tells the node of none, and
@@ -2347,13 +2347,12 @@ folder's is taken as there, and one whose name sits below a plain file
 as not. So on a machine whose kernel can't say its room, as a Mac,
 anything of that name leaves it no room, as a record told would.
 Whoever may write the node's data home so says what its room has in
-hand, and with that where runs needing cores are sent: on a room its
-worker, and on a person's own machine the account whose login's record
-says its room already.
-Where it is told of one or finds one, the room
-is still its kernel's and only `takes`, `in_hand`, `lent`,
-`store_main_age` and `lacks` are the record's, `takes` of none and
-the rest left
+hand, and with that where runs needing cores are sent: on a worker
+machine the account its sessions run as, and on a person's own machine
+the account whose login's record says its room already. Where it is told
+of one or finds one, the room is still its kernel's and only `takes`,
+`in_hand`, `lent`, `store_main_age` and `lacks` are the record's,
+`takes` of none and the rest left
 out where nobody keeps it, when `lacks_unsaid` says why: the record
 is a session's
 word, so its memory, pressure and limits are never read, and of what
@@ -2391,7 +2390,7 @@ A link another machine dialled measures by itself while the node
 doesn't answer it within five seconds, as while it restarts, and is
 told of no record, whatever its node is told of: for that minute it
 says the room by one found in
-its own data home, else by its own login's, of none on a room.
+its own data home, else by its own login's, of none on a worker machine.
 Untold and finding none, the room is `null` where its own login's
 record is of another
 shape or unwritten for two minutes, since a harness that stopped is a
@@ -2578,10 +2577,10 @@ nowhere else to begin heeds no mark. A hold keeps the words its
 holder was started with, so one made by an earlier build is as that
 build made it. An agent's is one an
 agent asked of this node, one this node placed in a fence, or a relay
-it took as an agent's; a relay taken as the person's, a room's
+it took as an agent's; a relay taken as the person's, a worker machine's
 maker's among them, begins where it would have whatever fence it
-declares, since nothing a start says tells a room an agent's from the
-person's own. A start whose tree
+declares, since nothing a start says tells a worker machine an agent's
+from the person's own. A start whose tree
 is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it
@@ -2672,18 +2671,18 @@ machine in the cloud as one of the person's own, though it declares
 guarded network, and its `leaves_at`, or its make's end, is more than 30 days
 out (Carrying a Quest).
 Where true, `starts_carried` says a carried session starts on a
-machine a provider's link lent, a room included: its launcher makes
-a carry's arrival a session, so whoever sets what the machine
+machine a provider's link lent, a worker machine included: its launcher
+makes a carry's arrival a session, so whoever sets what the machine
 declares says it only together with a launcher that does. A carry to
 a lent machine that doesn't say so is refused (Carrying a Quest); a
 build before the word reads none and says none, and one of the
 person's own machines needs none. Said in any shape but `true`, it
 is read as not said, with all else the machine declares.
-Where true, `arrives_fenced` says the launcher a room declares for
-its fence makes a carry's arrival a session where a room beside asks
-it, as an agent's start in that fence, so whoever sets what the
-machine declares says it only together with a launcher that does. A
-room's node carries no seat to a room beside that doesn't say so
+Where true, `arrives_fenced` says the launcher a worker machine declares
+for its fence makes a carry's arrival a session where a worker machine
+beside asks it, as an agent's start in that fence, so whoever sets what
+the machine declares says it only together with a launcher that does. A
+worker machine's node carries no seat to one beside that doesn't say so
 (Carrying a Quest); a build before the word reads none and says
 none. Said in any shape but `true`, it is read as not said, with all
 else the machine declares.
@@ -2703,17 +2702,17 @@ passes and the command that weighs must each be a build that reads
 it, and one built before the word drops it unsaid: the weighing's
 `kept` names each machine weighed whose word arrived. That weighing is
 its one reader: a node still lets a machine it made go at its `until`,
-or a room once it has stood empty, kept or not.
+or a worker machine once it has stood empty, kept or not.
 Where given, `fence` says the fences an agent session runs in there, by
 kind (`none`, `fence` or `strict`), each with the doors it opens:
 `{"strict": {"builders": [...], "forges": [...], "secrets": [...]}}`,
 each door by the name the machine's configuration gives it, and with
 `runs`, the words that start a command as that fence runs its
 sessions, such as its launcher and the fence's rules. With
-`runs_beside`, it says the words a command a room beside asked goes
-through in that fence, held to all `runs` is, so its launcher is told
-of every such run and refuses what no room beside starts, a session
-of the realm's agent among them. Such a run is always strictly
+`runs_beside`, it says the words a command a worker machine beside asked
+goes through in that fence, held to all `runs` is, so its launcher is
+told of every such run and refuses what no worker machine beside starts,
+a session of the realm's agent among them. Such a run is always strictly
 fenced, so only the strict fence's `runs_beside` is read. A machine
 saying none puts such a run through `runs`; one whose `runs_beside`
 is unfit, an empty list among them, refuses the run, naming those
@@ -2895,17 +2894,17 @@ hello's `releases` is weighed (A Link): any other end is told none. It
 is read each time the end measures its machine: each minute, each
 minute of a share's act, and as its health moves. Said again as its
 `links` move, the word is the last reading, so a `Machine` names what
-stood as of its `measured_at`, and a room whose links drop and return
-by turns reads its marks no more often for it. It is the machine's own
-word of its own links. The end hearing it bounds it as `links` is, and
-for both keeps no name longer than 255 bytes, the rest dropped and
-said so once in the log for as long as the link stands. It keeps the
-names with the machine's record while its link with that machine
-stands and no longer: they go as the link drops, and a link let in
-again reads none until its end says its machine anew. The machine that
-made both may let its own link with a room named so rest; nothing else
-is read of that room by it: no session, no readiness and no machine's
-facts.
+stood as of its `measured_at`, and a worker machine whose links drop and
+return by turns reads its marks no more often for it. It is the
+machine's own word of its own links. The end hearing it bounds it as
+`links` is, and for both keeps no name longer than 255 bytes, the rest
+dropped and said so once in the log for as long as the link stands. It
+keeps the names with the machine's record while its link with that
+machine stands and no longer: they go as the link drops, and a link let
+in again reads none until its end says its machine anew. The machine
+that made both may let its own link with a worker machine named so rest;
+nothing else is read of that machine by it: no session, no readiness and
+no machine's facts.
 
 `"Machines"` gives each other machine as its own end of a link last
 said it, about once a minute.
