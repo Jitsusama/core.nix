@@ -2305,11 +2305,11 @@ from before the second, or one whose record of its maker was kept on an
 end's first word, refuses so. So the bound is a worker machine's: a seat
 on one runs, strictly fenced on one beside it, under a quest both were
 given that its presence names, or, where one machine made both, for no
-quest of that worker machine's, in a scratch it keeps for the asking
-worker machine alone. It answers as the node's own socket answers a run:
-`{"Ok": {"Running": {"machine"}}}`, then each `Ran` a line, the last
-ending it, or `{"Err": "why"}`, one line. An asker that hangs up, or
-says anything more, stops the run. The node's log says who asked, in
+quest of that worker machine's, in a scratch that one keeps for the
+asking worker machine alone. It answers as the node's own socket answers
+a run: `{"Ok": {"Running": {"machine"}}}`, then each `Ran` a line, the
+last ending it, or `{"Err": "why"}`, one line. An asker that hangs up,
+or says anything more, stops the run. The node's log says who asked, in
 which hold, of which worker machine and for which quest, in a line of
 its own beside the line the record of runs keeps, which holds the
 command as any run's does. A run on a connection holding a presence is
