@@ -32,7 +32,9 @@ fail() {
 
 # The crate's own: joined, cut again, and its links followed.
 bash "${pages}" join "${crate}" > "${work}/one.md"
-bash "${pages}" cut "${work}/one.md" "${work}/again"
+if ! said=$(bash "${pages}" cut "${work}/one.md" "${work}/again" 2>&1); then
+  fail "the crate's pages, joined to one page, aren't cut again: ${said}"
+fi
 if said=$(diff -r -x README.md "${crate}/protocol" "${work}/again/protocol" 2>&1) &&
   cmp -s "${crate}/PROTOCOL.md" "${work}/again/PROTOCOL.md"; then
   echo "PASS the crate's pages join to one page that cuts again to them, byte for byte"
@@ -210,13 +212,21 @@ fi
 # A page whose heading has no blank line before it.
 awk '/^## Last.s Part$/ { blank = 0 } blank { print ""; blank = 0 } /^$/ { blank = 1; next } 1' \
   "${made}/one.md" > "${made}/tight.md"
+want="protocol-pages.sh: line 27 opens a page with no blank line before it, "
+want+="which a page of its own would lose"
 if said=$(bash "${pages}" cut "${made}/tight.md" "${made}/tight" 2>&1); then
   fail "a page opened with no blank line before it was cut"
-elif [[ ${said} == *"line 27 opens a page with no blank line before it"* ]]; then
-  echo "PASS a page opened with no blank line before it is refused, naming its line"
+elif [[ ${said} == "${want}" ]]; then
+  echo "PASS a page opened with no blank line before it is refused, naming its line alone"
 else
   fail "a page opened with no blank line before it is refused as: ${said}"
 fi
+
+# What a refusal of a page named twice says around the two lines it
+# names: each case below wants the whole of what its cut said, so a
+# refusal that said more, or left its advice out, fails it.
+ahead="protocol-pages.sh: "
+after=": one file cannot hold both, so name one otherwise"
 
 # Two headings that name one page, a part between them: refused before
 # a file is laid, so the page mended is cut into the same folder, and
@@ -232,7 +242,7 @@ want='line 48, "### Next Part?", opens protocol/coming-next/next-part.md, '
 want+='which line 40, "### Next Part", opened'
 if said=$(bash "${pages}" cut "${made}/twice.md" "${made}/twice" 2>&1); then
   fail "two headings that name one page were cut, the later over the earlier"
-elif [[ ${said} == *"${want}"* ]]; then
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
   echo "PASS two headings that name one page are refused, naming both lines and headings"
 else
   fail "two headings that name one page are refused as: ${said}"
@@ -261,10 +271,21 @@ want='line 44, "## First part!", opens protocol/first-part.md, '
 want+='which line 5, "## First Part", opened'
 if said=$(bash "${pages}" cut "${made}/again.md" "${made}/again" 2>&1); then
   fail "two parts that name one page were cut, the later over the earlier"
-elif [[ ${said} == *"${want}"* ]]; then
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
   echo "PASS two parts that name one page are refused, naming both lines and headings"
 else
   fail "two parts that name one page are refused as: ${said}"
+fi
+# The folder that cut was asked into wasn't there before it: the cut
+# made it, and takes back no more than the protocol/ it made in it.
+held="no folder"
+if [[ -d ${made}/again ]]; then
+  held=$(cd "${made}/again" && find . -mindepth 1 | sort | tr '\n' ' ')
+fi
+if [[ ${held} == "" ]]; then
+  echo "PASS a cut refused into a folder it made leaves that folder, holding nothing"
+else
+  fail "a cut refused into a folder it made left of it: ${held}"
 fi
 
 # Three parts that name one page, a part after them: the last of them
@@ -279,8 +300,8 @@ want='line 40, "## First part?", opens protocol/first-part.md, '
 want+='which line 5, "## First Part", opened'
 if said=$(bash "${pages}" cut "${made}/thrice.md" "${made}/thrice" 2>&1); then
   fail "three parts that name one page were cut, the later over the earlier"
-elif [[ ${said} == *"${want}"* ]]; then
-  echo "PASS three parts that name one page are refused, naming the last and the first"
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
+  echo "PASS three parts that name one page are refused, naming the last and the first alone"
 else
   fail "three parts that name one page are refused as: ${said}"
 fi
@@ -332,20 +353,21 @@ fi
 # page's words drive the terminal of whoever cuts it. The earlier
 # heading holds every such byte a line can: each below a space but
 # the line's own end and the byte no text holds, and the one after
-# the last letter.
+# the last letter. The later one holds a letter past ASCII and a
+# mark the page's name drops, which a refusal says as they stand.
 bytes=$(printf '\001\002\003\004\005\006\007\010\011\013\014\015\016\017\020')
 bytes+=$(printf '\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037\177')
 {
   cat "${made}/one.md"
   printf '\n### Odd%s Part\n\nWith every byte that drives a terminal.\n' "${bytes}"
-  printf '\n### Odd Part\007\n\nNamed as the one above is.\n'
+  printf "\n### Odd Part\007é'\n\nNamed as the one above is.\n"
 } > "${made}/bytes.md"
-want='line 48, "### Odd Part?", opens protocol/coming-next/odd-part.md, '
+want="line 48, \"### Odd Part?é'\", opens protocol/coming-next/odd-part.md, "
 want+="which line 44, \"### Odd${bytes//?/?} Part\", opened"
 if said=$(bash "${pages}" cut "${made}/bytes.md" "${made}/bytes" 2>&1); then
   fail "two headings that name one page, one with control bytes, were cut"
-elif [[ ${said} == *"${want}"* && ${said} != *[[:cntrl:]]* ]]; then
-  echo "PASS a refusal says a heading's control bytes as «?»"
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
+  echo "PASS a refusal says a heading's control bytes as «?» and its other bytes as they are"
 else
   fail "a refusal says a heading's control bytes as: $(printf '%q' "${said}")"
 fi
