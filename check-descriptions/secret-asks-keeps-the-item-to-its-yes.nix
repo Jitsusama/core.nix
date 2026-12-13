@@ -11,6 +11,7 @@
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
   journal that takes no more, and is one line of 2048 bytes at most whatever an ask's file
-  says, a value unread said at warning in its
+  says, each field of an ask it names cut on its own so a long one leaves the rest said,
+  a value unread said at warning in its
   releaser's fixed words for a fault of the machine's, and at notice with no why for none
 ''

@@ -318,17 +318,25 @@ enum Unserved {
     Unread(String),
 }
 
+/// Who an ask is by, for what, to run what, and where, as a line to
+/// the journal says them. Each is its asker's to write and of any
+/// length, so each is held to a length of its own: cut as one line
+/// alone, a session padded past a line's most left out all that
+/// follows it (a council, 2026-12-13).
+fn named(ask: &Ask) -> String {
+    format!(
+        "{} for {} to run {} {}",
+        told::part(&ask.session),
+        told::part(&ask.item),
+        told::part(&format!("{:?}", ask.argv)),
+        told::part(&ask.place())
+    )
+}
+
 /// What the journal is told of an ask as it's taken in, in words: who
 /// asked, for what, to run what, and where.
 fn asked(ask: &Ask) -> String {
-    format!(
-        "{} asked by {} for {} to run {:?} {}",
-        ask.id,
-        ask.session,
-        ask.item,
-        ask.argv,
-        ask.place()
-    )
+    format!("{} asked by {}", ask.id, named(ask))
 }
 
 /// What takes a line of the engine's own, with its level.
@@ -754,14 +762,7 @@ impl Engine {
         let ask = &one.ask;
         self.tell(
             6,
-            &format!(
-                "{} released by grant to {} for {} to run {:?} {}",
-                ask.id,
-                ask.session,
-                ask.item,
-                ask.argv,
-                ask.place()
-            ),
+            &format!("{} released by grant to {}", ask.id, named(ask)),
         );
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
@@ -949,7 +950,7 @@ impl Engine {
             drop(held);
             // The reading says only that the ask changed, as a yes
             // for a line drawn before its tree moved does.
-            self.tell(5, &format!("{id} was written again as a yes read it"));
+            self.tell(5, &format!("{id}'s file changed as a yes read it"));
             return self.moved(&ask, said);
         }
         // An ask past its ten minutes is ended here, though tidy may not

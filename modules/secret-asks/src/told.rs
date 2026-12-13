@@ -22,8 +22,37 @@ use std::path::Path;
 /// as a line of its own, level mark and all.
 pub const MOST: usize = 2048;
 
-/// What ends a line that was cut.
+/// The most bytes kept of one field of an ask where a line names
+/// several. The line's own cut falls wherever its bytes run out, so
+/// an asker that padded the field said first had the rest, the item
+/// and the command among them, left out of the journal (a council,
+/// 2026-12-13). Four fields of this length and the engine's own
+/// words stand inside a line's most.
+pub const MOST_PART: usize = 384;
+
+/// What ends a line, or a field of one, that was cut.
 const CUT: &str = " (cut)";
+
+/// `said` held to `most` bytes: what is past them is left out, at a
+/// character's end, and said to be.
+fn cut(mut said: String, most: usize) -> String {
+    if said.len() > most {
+        let mut kept = most - CUT.len();
+        while !said.is_char_boundary(kept) {
+            kept -= 1;
+        }
+        said.truncate(kept);
+        said.push_str(CUT);
+    }
+    said
+}
+
+/// One field of an ask as a line that names several says it: of
+/// `MOST_PART` bytes at most, and saying so where it was cut.
+#[must_use]
+pub fn part(said: &str) -> String {
+    cut(said.to_owned(), MOST_PART)
+}
 
 /// What `said` is held to: one line, of `MOST` bytes at most. Each
 /// character that isn't one line's is made a space, so nothing is
@@ -31,19 +60,11 @@ const CUT: &str = " (cut)";
 /// left out and said to be.
 #[must_use]
 pub fn held(said: &str) -> String {
-    let mut held: String = said
+    let held: String = said
         .chars()
         .map(|one| if ends_or_turns(one) { ' ' } else { one })
         .collect();
-    if held.len() > MOST {
-        let mut kept = MOST - CUT.len();
-        while !held.is_char_boundary(kept) {
-            kept -= 1;
-        }
-        held.truncate(kept);
-        held.push_str(CUT);
-    }
-    held
+    cut(held, MOST)
 }
 
 /// The line saying `said` at `level` as standard error carries it,

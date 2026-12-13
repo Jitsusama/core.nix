@@ -216,11 +216,18 @@ fn put_up(folder: &Path, item: &str) -> String {
 
 /// Puts up an ask for `item` to run in `tree`, and answers its id.
 fn put_up_in(folder: &Path, tree: &Path, item: &str) -> String {
+    put_up_by(folder, tree, item, "you")
+}
+
+/// Puts up an ask by `session` for `item` to run in `tree`, and answers
+/// its id.
+fn put_up_by(folder: &Path, tree: &Path, item: &str, session: &str) -> String {
     let ran = Command::new(env!("CARGO_BIN_EXE_secret-asks"))
         .args(["ask", "--item", item, "--why", "To try the line.", "--asks"])
         .arg(folder.join("asks"))
         .arg("--tree")
         .arg(tree)
+        .args(["--session", session])
         .output()
         .expect("the ask is put up");
     assert!(ran.status.success(), "the ask wasn't put up: {ran:?}");
@@ -362,9 +369,19 @@ fn a_yes_lets_the_same_ask_from_any_tree_of_its_repository_run_for_a_week() {
         &setting.folder.join("tree"),
         &["worktree", "add", "-q", &worktree.to_string_lossy()],
     );
-    let again = put_up_in(&setting.folder, &worktree, ITEM);
+    // A release by grant draws no row, so its line to the journal is
+    // the one place its item and command are said in words: a session
+    // of any length leaves them said (a council, 2026-12-13).
+    let padded = "S".repeat(3000);
+    let again = put_up_by(&setting.folder, &worktree, ITEM, &padded);
     let answer = setting.answer(&again);
     assert_eq!(answer["state"], "ran", "the grant didn't run it: {answer}");
+    let said = setting.told_with(&format!("MESSAGE={again} released by grant to "));
+    assert!(
+        said.contains(&format!("{} (cut) for {ITEM} to run [", "S".repeat(378))),
+        "a release by grant to a long session doesn't name its item after the session, cut: \
+         {said:?}"
+    );
     assert_eq!(
         answer["granted"], true,
         "the answer doesn't say so: {answer}"

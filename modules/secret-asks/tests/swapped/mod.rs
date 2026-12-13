@@ -164,10 +164,10 @@ fn touched_nothing(stood: &Stood, answer: &Value, laid: &str) {
 }
 
 /// How often the journal was told, at notice, that the drawn ask's
-/// file was written again as a yes read it.
-fn told_written_again(stood: &Stood) -> usize {
+/// file changed as a yes read it.
+fn told_it_changed_as_read(stood: &Stood) -> usize {
     let said = format!(
-        "<5>secret-asks: {} was written again as a yes read it",
+        "<5>secret-asks: {}'s file changed as a yes read it",
         stood.id
     );
     stood
@@ -195,9 +195,9 @@ fn a_yes_releases_no_ask_whose_file_was_written_over_once_it_was_read() {
     // before its tree moved does, so the journal is told in words what
     // this yes met (a council, 2026-12-13).
     assert_eq!(
-        told_written_again(&stood),
+        told_it_changed_as_read(&stood),
         1,
-        "the journal isn't told once that an ask's file was written again as its yes read it"
+        "the journal isn't told once that an ask's file changed as its yes read it"
     );
 
     // The ask written there is what the next yes reads: held from
@@ -209,11 +209,36 @@ fn a_yes_releases_no_ask_whose_file_was_written_over_once_it_was_read() {
         "read from the row before its ask was written over",
     );
     assert_eq!(
-        told_written_again(&stood),
+        told_it_changed_as_read(&stood),
         1,
-        "a yes that takes in the ask now held is said to have met a file written as it read"
+        "a yes that takes in the ask now held is said to have met a file changed as it read"
     );
     stood.runs_once_on(&stood.yes());
+}
+
+#[test]
+fn a_yes_whose_asks_file_is_taken_away_once_it_was_read_is_said_to_have_met_a_change() {
+    // The notice said the file was written again for each way the
+    // yes's second reading differed, one taken away among them, which
+    // nothing wrote (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("away-read");
+    let yes = stood.yes();
+    let file = stood.file();
+    stood.once_read(move || {
+        std::fs::remove_file(&file).expect("the ask is taken away");
+    });
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["code"], "changed",
+        "a yes whose ask's file was taken away once it was read: {answer}"
+    );
+    assert_eq!(
+        told_it_changed_as_read(&stood),
+        1,
+        "the journal isn't told once that an ask's file changed as its yes read it, where it \
+         was taken away"
+    );
+    stood.read_nothing();
 }
 
 #[test]
