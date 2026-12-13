@@ -273,14 +273,26 @@ let
   # The home's folder whole, since its builder reads the page and styles
   # there, and imports what is beside it.
   homeSource = "${import ./home-source.nix}";
-  build = lib.escapeShellArgs [
-    (lib.getExe pkgs.python3)
+  python = lib.getExe pkgs.python3;
+  # The builder and what it is handed: the home's folder, the documents, the
+  # theme and the rows declared.
+  builder = [
     "${homeSource}/home.py"
     homeSource
     "${config.xdg.dataHome}/jitsusama/sites"
     "${webKit}/theme.css"
     "${declared}"
   ];
+  build = lib.escapeShellArgs ([ python ] ++ builder);
+  # What runs the builder as the machine switches, and decides by how it
+  # ends whether the switch goes on.
+  atASwitch = lib.escapeShellArgs (
+    [
+      python
+      "${homeSource}/at-a-switch.py"
+    ]
+    ++ builder
+  );
 in
 {
   # Every live site wears the theme's web kit, and the disk's page is
@@ -662,12 +674,16 @@ in
   # A switch builds the home too, since a changed builder or page changes
   # no file the path unit watches. A run that changes nothing writes nothing.
   # One that keeps the last build for a record it can't open, or can read no
-  # row of, says so and fails. The service below fails with it; the switch
-  # says it and goes on, since home-manager ends at the first step that
-  # fails, and the steps after this one, its units' reload among them,
-  # shouldn't wait on a record sessions write.
+  # row of, says so and fails by a code of its own, the builder's RECORD.
+  # The service below fails with it. The switch goes on past that code
+  # alone, saying in a line of its own that the last home still serves and
+  # builds again when the record next changes, since home-manager ends at
+  # the first step that fails, and the steps after this one, its units'
+  # reload among them, shouldn't wait on what sessions write. Any other
+  # failure of the builder's is the machine's own, and ends the switch here
+  # (home/at-a-switch.py).
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${build} || echo "local-sites: the home wasn't built, as said above; the switch goes on" >&2
+    run ${atASwitch}
   '';
 
   config.systemd.user.services = {

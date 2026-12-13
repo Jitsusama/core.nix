@@ -38,7 +38,10 @@ own line, on standard output, counts the rows left out and names none. A record
 that isn't JSON, or holds no list of sites, stops the build, which leaves the
 last one serving. So does a record that can't be opened, or one with rows of
 which none can be read, and the build then fails, saying why in one line on
-standard error: a home that lists nothing is worse than a stale one.
+standard error: a home that lists nothing is worse than a stale one. It fails
+by a code of its own, RECORD, since what is wrong is what sessions write and
+nothing of the machine's, which is how a switch tells the two apart
+(at-a-switch.py, beside this).
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -52,11 +55,12 @@ if need be.
 
 import html
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from faults import DEEPEST, KINDS, PLAIN, deep, ours, quoted, unlisted, unwritable
 
@@ -89,6 +93,11 @@ SCRIPT_SRC = re.compile(r"<script\b[^>]*?\bsrc\s*=\s*([\"']?)([^\"'\s>]+)\1", re
 KIT = "/local-sites/kit/"
 LIGHT = "@media (prefers-color-scheme: light)"
 USAGE = "usage: home.py <sources> <root> <theme> [<declared>]"
+# What the build ends by where what sessions write, the record or the sites'
+# folder, is why the home isn't whole: the one failure a switch goes on past,
+# since nothing of the machine's is wrong. It is the code sysexits keeps for
+# a person's data, never a system's file.
+RECORD = os.EX_DATAERR
 
 
 @dataclass(frozen=True)
@@ -412,6 +421,12 @@ def own_page(row: dict[str, Any], root: Path) -> str | None:
     return None
 
 
+def stays(why: str) -> NoReturn:
+    """End the build over what sessions wrote, saying why in one line, the last build serving."""
+    print(f"home: {why}, so the last build stays", file=sys.stderr)
+    sys.exit(RECORD)
+
+
 def recorded(record: Path) -> list[Any]:
     """Read the record's rows, refusing a record that isn't JSON or holds no list of them.
 
@@ -422,7 +437,7 @@ def recorded(record: Path) -> list[Any]:
         text = record.read_text(encoding="utf-8") if record.exists() else '{"sites": []}'
     except OSError as error:
         reason = error.strerror or error
-        sys.exit(f"home: {record} can't be opened ({reason}), so the last build stays")
+        stays(f"{record} can't be opened ({reason})")
     found = json.loads(text)
     rows = found.get("sites") if isinstance(found, dict) else None
     if isinstance(rows, list):
@@ -525,7 +540,7 @@ def set_aside(placed: list[Site | Left], read: list[Site | Left]) -> list[Left]:
     for each in unread:
         print(f"home: {each.why}: left out", file=sys.stderr)
     if unread and not any(isinstance(each, Site) for each in read):
-        sys.exit("home: no row of sites.json can be read, so the last build stays")
+        stays("no row of sites.json can be read")
     return unread
 
 
