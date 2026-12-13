@@ -518,6 +518,10 @@ describe("this session's peer", () => {
 			};
 			const one = [steward, names("WCJQSG")];
 			const selfNamed = presence({ ...steward, stewardedBy: "WCJQSG" });
+			const asItself = presence({
+				...selfNamed,
+				addresses: ["S2", "WCJQSG"],
+			});
 
 			expect([
 				falls(one),
@@ -531,17 +535,11 @@ describe("this session's peer", () => {
 				// One that holds an address and names it itself names nobody,
 				// signing with it or as itself with it listed next.
 				falls([selfNamed]),
-				falls([
-					presence({
-						session: "s-2",
-						addresses: ["S2", "WCJQSG"],
-						stewardedBy: "WCJQSG",
-					}),
-				]),
+				falls([asItself]),
 				// Nor do two presences that say one session.
 				falls([steward, presence({ ...names("WCJQSG"), session: "s-2" })]),
 				// It is held all the same, for another session's name.
-				falls([selfNamed, names("WCJQSG")]),
+				falls([asItself, names("WCJQSG")]),
 				// Its own name makes no clash beside the steward others name.
 				falls([...one, presence({ ...second, stewardedBy: "SWARM1" })]),
 				// One that lists the address and holds another names it honestly.
