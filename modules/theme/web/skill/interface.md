@@ -200,8 +200,8 @@ the look he accepted:
 
 On 11 December 2026 the Code page was redrawn four times in an evening, as
 pictures at a desk's window and a phone's, and of the fourth he said "i
-really like that new look." That it is the target for all eight local
-pages is a reading, of that and of his verdict on every one of them the
+really like that new look." That it is the target for every local
+page is a reading, of that and of his verdict on every one of them the
 same night. What the picture held, so a page can be built to it without
 the picture:
 
@@ -296,6 +296,12 @@ In both, gold means one thing. A page whose data runs out draws less and
 says nothing false: a link with no measured rate shows no figure, a device
 with no known way out no trace, and a reading that is missing a hollow bar
 in its place. He hasn't seen those three.
+
+It follows that a page's tint is never the colour that says worth a look:
+the cursor wears the tint, and a gold cursor would say "look here" of
+every row it rests on. A page with no tint of its own falls to gold, so it
+is given one before it is drawn in the look. That is a reading of the
+rule, not a verdict of his.
 
 ## Replays
 

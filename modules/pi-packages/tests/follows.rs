@@ -6,6 +6,10 @@
 mod common;
 #[path = "follows/crossed.rs"]
 mod crossed;
+#[path = "follows/kept.rs"]
+mod kept;
+#[path = "follows/weighed.rs"]
+mod weighed;
 
 use std::fs;
 use std::time::SystemTime;

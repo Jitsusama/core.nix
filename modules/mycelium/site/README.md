@@ -37,7 +37,7 @@ that day, in the look he took for Code (the web-design skill's
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
 | `paint.ts`     | the lines painted on the canvas                             |
 | `stage.ts`     | the map written into the page: marks, names, what is open   |
-| `opened.ts`    | what a cell opens to: its purpose, rows, facts and ways out |
+| `opened.ts`    | what a cell opens to: what it asks, its ways out, the rest  |
 | `rows.ts`      | an opened cell and the outline's rows as markup, bars too   |
 | `walk.ts`      | how the arrows walk the marks in sight                      |
 | `address.ts`   | where the address lands, and what it says as a cell opens   |
@@ -237,26 +237,54 @@ word beside it would wrap a desk's foot to two lines.
 
 Opening a cell goes in to it and the cells it talks with, 1.9 times at a
 desk and 1.5 on a phone; the rest recedes, the ground clears under its
-outline, and the outline hangs from it by a thread: its name, what it
-says and when; what it is for; a row for each plan it keeps; a row for who
-made it, for its strongest tie, for how many more it talks with and for
-its repository and tree; a line of facts; and its ways out, each a word
-with its key.
+outline, and the outline hangs from it by a thread.
+
+An opened cell is set in the order the eye should meet it, on the map and
+under its row in the outline alike. He read one on his fleet on 13
+December 2026 and found the cell's title wrapped in a third of its row,
+what it asked of him the smallest words there, and its ties, its folder
+and its turns as large as the title: "text spacing issues that make less
+important text take over". So:
+
+- **Its name leads, whole**, across its outline, or across its row to a
+  title's measure of 40 em, and is never cut there, since this is where a
+  name cut in a row is read. In the outline it is a step larger than a
+  row's and heavier. Its age stands at that line's end, as on every row.
+- **What it asks of him is the line under its name**, where it needs him
+  or is stuck: at the reading size, upright, in the ink of who must act,
+  whole in as many lines as it takes, and after it, small and soft, since
+  when by the clock. Since when is said there and nowhere else. A cell
+  that asks nothing has no such line and no room for one.
+- **Its ways out come next**, each a word with its key, since they are
+  what he does next; so Tab reaches them first.
+- **What it is for and each plan it keeps** follow, a step smaller.
+- **What is said aside comes last, small and quiet**: a line each, at the
+  small step in the soft ink, the serif. Who made it, by name, and how
+  long ago. Who it talks with: the two it talks with most by name, then
+  how many more, then what all its talk came to this hour; who made it
+  is named on the line above and only counted here. Where it works: its
+  repository, then its tree, a tree sprouted for new work said to its
+  stamp; these are identifiers, so this one line is in the mono. Each
+  name is pressed to go there, and takes its press a target tall. The
+  folder it works in is in no line: resting on the place says it. Then
+  how it stands, where it asks nothing: what its turn does, since when
+  it has waited, what a receptor heard. Last one line of facts, its
+  context and its turns.
 
 The outline is as wide as its window gives it and never as wide as its
 words: 40 rem where there is room beside the cell, the room there is where
 that is less, never under 33 rem at a desk, and the page sets it so
-(`view.ts`'s `wideOf`). Its name wraps inside it to two lines and is cut
-there. What it says is whole under its name, however long, since this is
-where a thing cut in a row is read. Each row is one line: its mark, what
-it names, cut at its end where it doesn't fit, and what it says of that,
-ending on the outline's far edge. A plan's bars and count are never cut;
-its title is. A folder is cut at its start, so its last parts show: its
-line is set from the right, and the layout does the cutting, no script
-counting characters. The line of facts breaks between two facts and
-inside none. The outline ends over the foot's line as that line stands,
-measured each time, so a foot wrapped to two lines or three is never
-under it; one taller than that room scrolls inside itself.
+(`view.ts`'s `wideOf`). A plan's row and a line said aside are each one
+line. A plan's bars and count are never cut; its title is cut at its end
+where it doesn't fit. A name said aside too long for its line is cut at
+its end by the layout, each alike, so what follows the names is always
+said; no script counts characters. On a phone a line said aside wraps as
+words do. The line of facts breaks between two facts and inside none, and
+no line of it starts or ends on the dot between two: the dot is a space
+that draws it, and a space at a line's break is gone. The outline ends
+over the foot's line as that line stands, measured each time, so a foot
+wrapped to two lines or three is never under it; one taller than that
+room scrolls inside itself.
 
 What a cell is for, and its plans, are its forage's (the node's `forage`
 kind, read in `forage.ts`), which the node serves only for the cells of
@@ -264,8 +292,8 @@ the machine at hand that work on a quest, so a cell of another machine, or
 one on no quest, says neither and leaves no room for them. They came here
 on 12 December 2026 from a page of their own at `/forage/`, which went.
 
-- Its purpose is the first sentence of its quest's Summary, under its
-  name. A quest may write a paragraph there, so the page cuts it at two
+- Its purpose is the first sentence of its quest's Summary, after its
+  ways out. A quest may write a paragraph there, so the page cuts it at two
   lines, as `mycelium forage` cuts it in a terminal; its whole text stays
   in the page, up to the node's own 280 characters.
 - Each document it keeps is a row, plans first, then research, briefs and
@@ -285,8 +313,8 @@ on 12 December 2026 from a page of their own at `/forage/`, which went.
   plan has no page to lead to.
 
 On a phone the outline hangs under its cell, and one taller than the room
-there scrolls inside itself, down to its ways out, rather than rise over
-the cell it hangs from.
+there scrolls inside itself, down to its facts, rather than rise over the
+cell it hangs from; its ways out are in sight before anything is scrolled.
 
 With a cell open the arrows land only on those of its own a person can
 see: one the map pushed off the window as it went in, or that lies under
@@ -342,15 +370,21 @@ says, and how long ago, the ages ending on one edge. Of what the marks
 and the ages leave, a name has five parts in eleven and what the row says
 the rest: about 30 rem of 72 at 1728 and 1280 px, and 25 of 61 at 1024. A
 name or a phrase longer than its column is cut at its end by the layout,
-so the page holds every word, and is whole one step in: an opened row
-sets both in as many lines as they take, its first where it stood. What
+so the page holds every word, and is whole one step in. A row that asks
+something of him, or tells of trouble, says it to be read and not aside:
+at the reading size, upright, in the ink of who must act, on two lines
+where one can't hold it and only then cut, so such a row is taller by
+that line; a quiet row's note stays small and italic. A row's room is
+inside it, so two rows' words stand as far apart whatever each holds. An
+opened cell's row is its name, whole across the row, and its age; what
+it asks is the line under it (above). What
 a row holds once open stands a column in, in the same columns. A fold is
 set as the theme's label, a group's name, with room above the first; the
 row that counts the rest of a long list is one more row of that list. A
 machine's row says its name whole, how many cells it holds and why it
 wants tending, or that it is well; its figures are its facts, shown once
 it is open. Under 1024 px a row is its name, then what it says under it,
-each still one line.
+each still one line, but for what it asks, on two at the most.
 
 ## What the Page Says to a Test
 
@@ -375,11 +409,16 @@ each still one line.
   no wider than nothing where a line breaks there; the foot's word for
   the view is `#near-way`; the
   opened cell's outline is
-  `#opened`, what it is for its `.for`, and a document's row the `.kid`
-  holding a `.steps`, whose `.bars` draw a `.ticked` path of one closed
-  shape a ticked bar and a second path of the rest, and whose `.count` is
-  the words; a folder is the `bdi` in a row's `.says`, and each fact a
-  `span` of the `.fact`; the outline view is `#outline`, a tree, shown
+  `#opened`, what it asks its `.ask`, of the class `asks` or `alert`,
+  holding since when as its `.since`, what it is for its `.for`, and a
+  document's row the `.kid` holding a `.steps`, whose `.bars` draw a
+  `.ticked` path of one closed shape a ticked bar and a second path of
+  the rest, and whose `.count` is the words; a line said aside is an
+  `.aside` of the class `made`, `talk` or `place`, each thing it names an
+  `a`, a place's `title` its folder; how a cell that asks nothing stands
+  is the `.fact.stands`, and each fact a `.part` of the `.fact` after it;
+  an opened cell's row in the outline is of the class `whole`; the
+  outline view is `#outline`, a tree, shown
   while the root says `data-view="outline"`; the foot's line is `#asof`,
   the page's one live region.
 - Opened with `?reach`, the page writes whether it reaches every cell on

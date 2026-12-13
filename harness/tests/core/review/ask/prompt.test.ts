@@ -115,6 +115,30 @@ describe("where every round's reviewers are told to look", () => {
 	}
 });
 
+describe("what a round is told of how big the change is", () => {
+	it.each([
+		["council", councilPrompt({ proposal: proposal(), diff })],
+		["judge", judgePrompt({ proposal: proposal(), diff, findings: "x" })],
+	])(
+		"tells a %s round its lines by kind, and what a cure is weighed against",
+		(_round, prompt) => {
+			expect(prompt).toContain(
+				"## How big the change is\n\n1 program, 0 test, 0 comment and 0 document lines added, 0 removed, in 1 file of 1 zone (lib).",
+			);
+			expect(prompt).toContain(
+				"Weigh a finding's cure against the size of the behaviour it guards",
+			);
+			expect(
+				prompt.indexOf("## How big the change is"),
+				"said above the author's own words, which a reviewer takes no order from",
+			).toBeLessThan(prompt.indexOf("## The change"));
+			expect(prompt).toContain(
+				"a row in a standing table or a case in a standing test over a new test or a new file",
+			);
+		},
+	);
+});
+
 describe("what a discovery reviewer is told", () => {
 	it("carries the title and body the author wrote", () => {
 		const prompt = councilPrompt({ proposal: proposal(), diff });

@@ -8,16 +8,22 @@
 # with the way that works; `--there` only looks, and says nothing; one
 # asked wrongly is refused; and a mark that can't be written is said and
 # the door asked all the same, as it is where no runtime folder is told
-# of. And the shell's own Options, as an account writes them, name
-# say-back and the door in the harness's install for the press, and the
-# same asked only to look.
+# of. The launcher knows a door gone by the words say-back's line of one
+# opens with, so the pattern it reads them by (ABSENT, in
+# ../pieces/AwayMark.js) is read from that file and held to the line a
+# run here wrote, and against say-back's other line under its name. And
+# the shell's own Options, as an account writes them, name say-back and
+# the door in the harness's install for the press, and the same asked
+# only to look.
 #
-# Usage: say-back-marks-first.sh SAY-BACK OPTIONS, SAY-BACK being
-# say-back.sh and OPTIONS the account's Options.qml.
+# Usage: say-back-marks-first.sh SAY-BACK OPTIONS AWAY-MARK, SAY-BACK
+# being say-back.sh, OPTIONS the account's Options.qml and AWAY-MARK
+# pieces/AwayMark.js.
 set -euo pipefail
 
 say_back=$1
 options=$2
+away_mark=$3
 work=$(mktemp -d)
 mkdir -p "$work/bin" "$work/run" "$work/sealed"
 door=$work/pi-here.ts
@@ -117,6 +123,7 @@ holds "a door that isn't there is never run, marks nothing, says the way that wo
 by the exit for what it needs not being there, not as a program that failed" \
   "exit 69
 $absent" "$work/none"
+cp "$work/err" "$work/gone"
 holds "--there says a door that is there and runs nothing" "exit 0" --there "$door"
 holds "--there says a door that isn't by its exit alone, since it is asked each minute" \
   "exit 1" --there "$work/none"
@@ -141,12 +148,50 @@ mark: none
 say-back: couldn't mark someone at the keys ($work/sealed/someone-at-the-machine), so the \
 door may say nobody is there
 pi-here: marked here" "$door"
+# grep exits 1 where it finds none, which is said further on.
+grep '^say-back:' "$work/err" > "$work/unmarked" || true
 
 XDG_RUNTIME_DIR='' holds "a press told of no runtime folder asks the door, which says so itself" \
   "exit 0
 $asked
 mark: none
 pi-here: marked here" "$door"
+
+# Nothing run tied say-back's line of a door that isn't there to the
+# pattern the launcher knows it by: each side held a copy of its own, so
+# either reworded alone passed every case, and the row then kept
+# offering a press on a door that was gone (a council, 2026-12-13). The
+# pattern is read from the piece's own source, as the one line it is
+# written on, and put to what the run above left on stderr; and to
+# say-back's line that it couldn't mark, which the run over a sealed
+# folder left and which must not be taken for it. It is read as Perl's patterns are,
+# which read every part of this one as Quickshell's engine does; one
+# that came to hold a part they read apart would need another reader.
+sed -n -E 's|^const ABSENT = /(.*)/;$|\1|p' "$away_mark" > "$work/pattern"
+found=$(wc -l < "$work/pattern")
+if [ "$found" -ne 1 ]; then
+  echo "FAIL pieces/AwayMark.js holds $found lines that read 'const ABSENT = /.../;', meant" \
+    "one: the pattern the launcher knows a door gone by couldn't be read" >&2
+  failed=1
+else
+  pattern=$(cat "$work/pattern")
+  if ! grep -q -P -- "$pattern" "$work/gone"; then
+    echo "FAIL the launcher's pattern for a door gone, $pattern, doesn't match the line" \
+      "say-back wrote of one:" >&2
+    cat "$work/gone" >&2
+    failed=1
+  fi
+  if ! [ -s "$work/unmarked" ]; then
+    echo "FAIL the run whose mark couldn't be written left no line under say-back's name" \
+      "to hold the launcher's pattern against" >&2
+    failed=1
+  elif grep -q -P -- "$pattern" "$work/unmarked"; then
+    echo "FAIL the launcher's pattern for a door gone, $pattern, matches say-back's line" \
+      "that it couldn't mark, so a door that then ended 69 would be forgotten:" >&2
+    cat "$work/unmarked" >&2
+    failed=1
+  fi
+fi
 
 bash "$say_back" --help > "$work/help"
 if ! grep -q '^say-back  ' "$work/help"; then

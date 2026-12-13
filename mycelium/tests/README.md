@@ -452,7 +452,11 @@ reader.
   saying a key it doesn't know, read all the same; and, asked
   `--in none` for work with no repository, the same last line, the
   folder of its own it began in said the line before, and where a
-  room began it in its sessions' home, that said as what it is
+  worker machine began it in its sessions' home, that said as what
+  it is; and, of a session a launcher began, the tree cut for it by
+  its name and its zone, or the folder that launcher was asked
+  for, with no word of a folder not asked, and both as the node
+  said them with `-o json`
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -639,8 +643,10 @@ reader.
 - `mission_written.rs`: what the socket's page says of a mission's
   bounds, the most bytes of a line and the greatest count of
   changes, read against what a node keeps of a presence each side
-  of each, calling only what the crate makes public. It is apart
-  from `written.rs`, which is full, so it runs
-  with the tests left for main
+  of each, and of the characters a line may not hold, each the page
+  names refused by a node, calling only what the crate makes
+  public. It is apart from `written.rs`, which is full, and runs
+  where that file does: in the check a merge waits for
+  (`mycelium-passes-clippy`), which names it beside it
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

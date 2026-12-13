@@ -67,8 +67,9 @@ if ! [ -f "$door" ]; then
     # with where a door never ran, read as a fault of ours
     # (pieces/AwayMark.js). The launcher knows this end by the words
     # the line opens with, "say-back: this machine's pi has no door",
-    # since the line below about the mark bears the same name: change
-    # them there and in tests/say-back-marks-first.sh together.
+    # since the line below about the mark bears the same name:
+    # tests/say-back-marks-first.sh puts this line to the launcher's
+    # pattern, so a change to either alone fails there.
     echo "say-back: this machine's pi has no door for a press yet ($door isn't there):" \
       "tell a session on this machine you're back" >&2
     exit 69

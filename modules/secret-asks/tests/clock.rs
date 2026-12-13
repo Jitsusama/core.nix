@@ -710,3 +710,40 @@ fn a_yes_to_an_ask_whose_file_was_taken_away_answers_nothing() {
         "an answer was written for an ask its asker took away"
     );
 }
+
+#[test]
+fn the_journal_says_a_failed_release_with_no_word_of_a_managers() {
+    // The line for a yes that came to nothing was written at warning
+    // with the session's why whole, which for a value its manager
+    // didn't give is the manager's own words (a council, 2026-12-13).
+    let unread = Unread {
+        session: "the manager said: a word of its own".to_owned(),
+        person: "the manager said: a word of its own".to_owned(),
+    };
+    let unmade = Unread {
+        session: "its place /a\n<0>b\twas led elsewhere".to_owned(),
+        person: UNRUN.to_owned(),
+    };
+    let kept = "its value wasn't read; why is in the ask's answer and on its row, and kept from \
+                the journal";
+    assert_eq!(
+        [
+            engine::journalled("a1", false, true, &unread),
+            engine::journalled("a1", true, true, &unread),
+            engine::journalled("a1", false, false, &unmade),
+            engine::journalled("a1", true, false, &unmade),
+        ],
+        [
+            format!("<5>secret-asks: a1 failed after its yes: {kept}"),
+            format!("<5>secret-asks: a1 failed after a grant released it: {kept}"),
+            "<4>secret-asks: a1 failed after its yes: its place /a <0>b was led elsewhere"
+                .to_owned(),
+            "<4>secret-asks: a1 failed after a grant released it: its place /a <0>b was led \
+             elsewhere"
+                .to_owned(),
+        ],
+        "the journal's line for a release that failed: a value not read says no why and is \
+         no warning, a command not made says why on one line at warning, and a grant's \
+         release is said as one"
+    );
+}

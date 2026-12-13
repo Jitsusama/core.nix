@@ -1207,9 +1207,8 @@ mod tests {
 
     /// How many lines of `table` the portal takes as Neovim does:
     /// the run with a key and the run with its letters as one where
-    /// the line's answer is `same`, and as two where it differs or
-    /// `apart` says the portal keeps the key to itself.
-    fn taken_as_neovim_takes_them(table: &str, apart: impl Fn(&str) -> bool) -> usize {
+    /// the line's answer is `same`, and as two where it differs.
+    fn taken_as_neovim_takes_them(table: &str) -> usize {
         let did = |run: &str| {
             let mut modes = normal();
             let keys: Vec<Event> = run.split(' ').map(one).collect();
@@ -1221,7 +1220,7 @@ mod tests {
             let [with, letters, answer] = said[..] else {
                 panic!("a line says two runs and an answer: {line}");
             };
-            let same = answer == "same" && !apart(with);
+            let same = answer == "same";
             assert_eq!(did(with) == did(letters), same, "{line}");
             as_one += usize::from(same);
         }
@@ -1230,11 +1229,11 @@ mod tests {
 
     #[test]
     fn an_arrow_is_its_letter_exactly_where_neovim_takes_it_as_the_letter() {
-        // Held with Ctrl, Neovim takes Up and Down as the bare
-        // arrows. The portal takes no arrow held with a key, as
-        // the key language holds every layer of his to.
-        let as_one = taken_as_neovim_takes_them(ARROWS, |arrows| arrows.starts_with("Ctrl+"));
-        assert_eq!(as_one, 32, "the runs Neovim takes as one");
+        let as_one = taken_as_neovim_takes_them(ARROWS);
+        assert_eq!(as_one, 34, "the runs Neovim takes as one");
+        // Held with Shift or Ctrl, by words, or by lines as bare.
+        let held = taken_as_neovim_takes_them(include_str!("modes/held.neovim.txt"));
+        assert_eq!(held, 36, "the runs with an arrow held");
     }
 
     /// Neovim's own word on the keys beside the arrows, as `ARROWS`
@@ -1249,7 +1248,7 @@ mod tests {
 
     #[test]
     fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
-        let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
+        let as_one = taken_as_neovim_takes_them(BESIDE);
         assert_eq!(as_one, 31, "the runs Neovim takes as one");
     }
 

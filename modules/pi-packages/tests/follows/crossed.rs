@@ -1,8 +1,10 @@
 //! What is installed that its branch no longer holds, as after the
 //! branch was made again without it: the commit its ref names is
 //! taken, and one named by hand, though nothing says either is the
-//! newer; a ref behind what is installed or off the branch's own line
-//! is held as it ever was.
+//! newer, and the same whether the mirror still keeps what the branch
+//! dropped or git has pruned it; a ref off the branch's own line is
+//! held as it ever was, and so is a step aside by hand on a branch
+//! that holds what is installed.
 
 use std::fs;
 use std::path::PathBuf;
@@ -10,17 +12,17 @@ use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
 use pi_packages::config::Config;
-use pi_packages::follows::{self, Names};
+use pi_packages::follows;
 use pi_packages::run::{self, Done, Pace};
 use pi_packages::{environment, version};
 
 use super::common::{Fixture, git};
-use super::{JUDGED, following, head, point, update};
+use super::{JUDGED, following, head, merged_in, point, update};
 
 /// A follower installed at a second commit its branch then dropped,
 /// the branch standing again at its first: the settings, the first
 /// commit and the one dropped.
-fn dropped(fixture: &Fixture) -> (Config, String, String) {
+pub(super) fn dropped(fixture: &Fixture) -> (Config, String, String) {
     let config = following(fixture);
     let first = head(fixture);
     fixture.change("second");
@@ -142,33 +144,70 @@ fn what_is_installed_that_the_mirror_dropped_gives_way_too() {
     );
     assert!(!held.success(), "the mirror still holds what was dropped");
     assert_eq!(
-        taken.map(|outcome| outcome.done),
-        Ok(Done::Moved {
-            from: Some(dropped),
-            to: remade
-        }),
-        "what the mirror dropped didn't give way to what its ref names"
+        taken.map(|outcome| (outcome.done, outcome.crossed)),
+        Ok((
+            Done::Moved {
+                from: Some(dropped),
+                to: remade
+            },
+            true
+        )),
+        "what the mirror dropped didn't give way to what its ref names, and say so"
     );
 }
 
 #[test]
-fn a_ref_behind_what_a_remade_branch_dropped_still_moves_nothing() {
-    // The ref's commit is one what is installed holds, so the step
-    // back can be told whatever the branch holds, and is refused.
+fn a_ref_behind_what_a_remade_branch_dropped_is_taken_pruned_or_not() {
+    // A branch wound back from what is installed never comes to hold
+    // it again, so a ref on it is taken though what is installed holds
+    // the commit: and at once, not on the day git prunes what the
+    // branch dropped, which nothing the repository did decides.
+    for pruned in [false, true] {
+        let fixture = Fixture::new();
+        let (config, first, dropped) = dropped(&fixture);
+        git(&fixture.upstream, &["update-ref", "-d", JUDGED]);
+        update(&config).expect("an update");
+        if pruned {
+            git(&fixture.place().mirror(), &["gc", "--quiet", "--prune=now"]);
+        }
+        point(&fixture, JUDGED, &first);
+
+        let taken = update(&config);
+
+        assert_eq!(
+            taken.map(|outcome| (outcome.done, outcome.crossed)),
+            Ok((
+                Done::Moved {
+                    from: Some(dropped),
+                    to: first
+                },
+                true
+            )),
+            "a ref behind what a remade branch dropped wasn't taken, and said to cross \
+             (the mirror pruned: {pruned})"
+        );
+    }
+}
+
+#[test]
+fn a_package_that_follows_no_ref_says_it_crossed_onto_a_remade_branch() {
     let fixture = Fixture::new();
-    let (config, first, dropped) = dropped(&fixture);
+    fixture.update();
+    let first = head(&fixture);
+    let left = fixture.advance("second");
+    git(&fixture.upstream, &["reset", "--quiet", "--hard", &first]);
     fixture.change("another second");
-    point(&fixture, JUDGED, &first);
 
-    let kept = update(&config);
+    let taken = fixture.update();
 
-    assert_eq!(
-        kept.map(|outcome| outcome.done),
-        Ok(Done::Stays {
-            commit: dropped,
-            names: Some(Names::Behind(first)),
-        }),
-        "a ref behind what a remade branch dropped wasn't said to stay behind it"
+    assert!(!left.crossed, "a move along the branch was said to cross");
+    assert!(
+        matches!(taken.done, Done::Moved { from: Some(_), .. }),
+        "the remade branch's head wasn't taken: {taken:?}"
+    );
+    assert!(
+        taken.crossed,
+        "a package that follows no ref didn't say it crossed onto a remade branch"
     );
 }
 
@@ -227,7 +266,7 @@ fn a_commit_named_by_hand_is_taken_where_the_branch_dropped_what_is_installed() 
 }
 
 #[test]
-fn a_commit_named_by_hand_behind_what_the_branch_dropped_is_still_a_step_back() {
+fn a_commit_named_by_hand_behind_what_the_branch_dropped_is_taken_too() {
     let fixture = Fixture::new();
     let (config, first, dropped) = dropped(&fixture);
     let key = config.packages[0].key.clone();
@@ -235,15 +274,49 @@ fn a_commit_named_by_hand_behind_what_the_branch_dropped_is_still_a_step_back() 
     let (_, named) = run::update_at(&config, SystemTime::now(), Pace::Now, &key, &first)
         .expect("the package has that key");
 
+    assert_eq!(
+        named.map(|outcome| (outcome.done, outcome.crossed)),
+        Ok((
+            Done::Moved {
+                from: Some(dropped),
+                to: first
+            },
+            true
+        )),
+        "a commit named by hand on a branch wound back from what is installed wasn't \
+         taken, and said to cross"
+    );
+}
+
+#[test]
+fn a_commit_named_by_hand_apart_from_what_the_branch_holds_is_refused_as_apart() {
+    // The branch holds what is installed, so a commit a merge brought
+    // in that doesn't hold it is a step aside, not a crossing: and not
+    // one behind what is installed either, which the refusal said.
+    let fixture = Fixture::new();
+    let config = fixture.config.clone();
+    fixture.update();
+    let (aside, merge) = merged_in(&fixture);
+    let meanwhile = git(&fixture.upstream, &["rev-parse", &format!("{merge}^1")]);
+    let key = config.packages[0].key.clone();
+    let at = |commit: &str| {
+        run::update_at(&config, SystemTime::now(), Pace::Now, &key, commit)
+            .expect("the package has that key")
+            .1
+    };
+    at(&meanwhile).expect("an update along the branch");
+
+    let named = at(&aside);
+
     assert!(
         named
             .as_ref()
-            .is_err_and(|why| why.contains("a step back is its own act")),
-        "a commit behind what the branch dropped wasn't refused as a step back: {named:?}"
+            .is_err_and(|why| { why.contains("neither holds") && !why.contains("is behind") }),
+        "a commit apart from what is installed wasn't refused as apart: {named:?}"
     );
     assert_eq!(
         fixture.place().current_commit(),
-        Some(dropped),
-        "what is installed stepped back"
+        Some(meanwhile),
+        "what is installed stepped aside"
     );
 }

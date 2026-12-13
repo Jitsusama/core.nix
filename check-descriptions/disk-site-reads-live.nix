@@ -8,7 +8,8 @@
   opened, the Nix store opened inside it and the drive opened, at a desk's width, a phone's
   and 320 px, each mark on the first line of its words, each figure ending at the outline's
   far edge, the page no wider than its window and no word of the hull cut; the hold opening
-  on the whole disk to one scale with a crate named where its name fits, a class on its
+  on the whole disk to one scale with a crate named where its name fits and saying since
+  when the disk has been past the guard's budget, a class on its
   meter and its folders as bars with no name, the store on its roots with what no root
   keeps first, and past its line on its line before them, the drive on its days as bars, a
   class of three hundred folders on thirty bars no thinner at any width; the fold opening
@@ -40,8 +41,8 @@
   is away with the account kept and live once it's back, stale once the server goes with it
   kept through its next try, the server back while the daemon is gone said broken over the
   account kept with why and no socket's path, a daemon the server never reached said
-  unheard with no disk drawn, as no disk-account daemon running on this machine where its
-  socket isn't there and as not answering, with why and no path, where its socket refuses,
+  unheard with no disk drawn, as its daemon's socket not being there where it
+  isn't and as not answering, with why and no path, where its socket refuses,
   each at a phone's width and a desk's and held to the skill's probes unfed, then live and
   as it opens once a daemon answers there with no disk yet and drawn once it tells one, a
   record it can't read said so at the foot while the rest stays drawn with the disk shown

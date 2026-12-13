@@ -33,7 +33,7 @@ pub use ran::Ran;
 mod sprout;
 pub use sprout::Sprout;
 mod started;
-pub use started::Started;
+pub use started::{CutTree, Started};
 mod taking;
 pub use taking::Taking;
 mod unattended;

@@ -229,9 +229,11 @@ Programs run beside the repository rather than built into the command:
   with one of the five blanks outside ASCII that Rust reads as blanks
   is read from its margin by no rule here. A head that holds either
   outside the comments and strings of a file it changes is not judged,
-  the run ending 2 and naming the file, but for a file's first line
-  that opens `#!`, which is read through its comments. What a macro is
-  told beyond a value is not read:
+  the run ending 2 and naming the file. A file's first line that opens
+  `#!` is held to the same wherever Rust may read an attribute there:
+  its `[` a blank or a comment away is an attribute apart, and so is a
+  line with nothing after the `#!` but those, whose `[` may stand
+  further down. What a macro is told beyond a value is not read:
   whether two other marks stood joined, and how a carried string was
   written, which `stringify!` keeps. A test whose words end inside a
   string or a `/* */` comment as read here, as one that a line read as
@@ -594,7 +596,9 @@ on a shared room that day the check took 209 seconds with them and 206
 without. Since 9 December 2026 it runs tests/sources/ with them, the
 tests that read the source alone, at no second more, and
 tests/written.rs, those that read PROTOCOL.md against what the crate
-makes public. Since 10 December 2026 a twelfth,
+makes public, and tests/mission_written.rs,
+which reads the socket's page against what a node keeps of a mission.
+Since 10 December 2026 a twelfth,
 `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac on
 Linux (nix/checks.nix says what lay in main for 66 merges without it);
 cold and beside other runs it took 178 to 189 seconds as a step of the

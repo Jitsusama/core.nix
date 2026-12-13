@@ -1844,7 +1844,11 @@ The lines are:
     each, the first too. So a run the far node refused was sent none
     of its input, one piece at most is on its way, and the end asked
     waits on its node for none. A `Feed` said with no `FeedTaken`
-    before it stops the run, its asker told why. No clock bounds the
+    before it stops the run, its asker told why. A `FeedTaken` said
+    again is paid as a `fed` written again is (The Socket, `Carry`):
+    nothing more while the asking end waits on its asker for the
+    piece the first is owed, and the next piece once that one went.
+    No clock bounds the
     wait for a `FeedTaken`: the run's end or the link's ends it, and
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a room
@@ -3265,17 +3269,24 @@ The lines are:
     asks over one link at once and refuses the next at once, as
     `HERE answers 2 asks for a session's entries over one link at
     once, the most: ask again once one has ended`, holding none to
-    wait. It tells its asks apart by `ask` alone and refuses none
-    for its number: one said again while that number is answered
-    is weighed as a new ask, and what the first had yet to send
-    may come under the same number, so an asking end says no
-    number again until its answer ended.
+    wait. Those whose `asked` says `follow` take turns of their
+    own, eight over one link and apart from the two, and the next
+    of them is refused at once as `HERE answers 8 asks to follow a
+    session's entries over one link at once, the most: ask without
+    following, and follow again once one has ended`. An end from
+    before those turns counts a follow among its two. It tells its
+    asks apart by `ask` alone and refuses none for its number: one
+    said again while that number is answered is weighed as a new
+    ask, and what the first had yet to send may come under the
+    same number, so an asking end says no number again until its
+    answer ended.
     `{"Unentries": {"ask"}}` says the asker let go, and the
     end hangs up on its node, which ends the reader; a link that
     drops ends every reader it carried for. The end keeps no clock
     over an answer: its node ends a reader at its own bounds, and
     an ask whose asker takes nothing and lets go of nothing keeps
-    its place of the two while the link stands. An end sends this
+    its place, of the two or of the eight, while the link stands.
+    An end sends this
     frame where its machine's node asks it a session's entries
     that the other machine runs, under
     a number it gives no other ask while the link stands, and only

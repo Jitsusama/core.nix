@@ -48,6 +48,38 @@ describe("push", () => {
 			details: { ok: true, branch: "topic", published: false },
 		});
 	});
+
+	it("says what a later push adds, by what its lines are", async () => {
+		const path = await treeWithOrigin();
+		await work({ action: "push" });
+		mkdirSync(join(path, "tests"));
+		writeFileSync(join(path, "a.ts"), "// why\nconst a = 1;\n");
+		writeFileSync(join(path, "tests", "a.test.ts"), "it();\n");
+		await git(path, "add", "a.ts", "tests/a.test.ts");
+		await git(path, "commit", "-q", "-m", "more");
+		// A trunk merged in, whose lines are not this branch's own.
+		await git(path, "checkout", "-q", "-b", "trunk", "HEAD~1");
+		writeFileSync(join(path, "trunk.ts"), "const t = 1;\n");
+		await git(path, "add", "trunk.ts");
+		await git(path, "commit", "-q", "-m", "trunk");
+		await git(path, "checkout", "-q", "topic");
+		await git(path, "merge", "-q", "--no-ff", "--no-edit", "trunk");
+		// The same file in a second commit, which is one file still.
+		writeFileSync(join(path, "a.ts"), "// why\nconst a = 1;\nconst b = 2;\n");
+		await git(path, "commit", "-q", "-am", "again");
+		// Where a plain push would go is not where the tool pushes.
+		await git(path, "config", "remote.pushDefault", "elsewhere");
+
+		expect((await work({ action: "push" })).text).toBe(
+			`${GLYPH.tree} topic published to origin.\n   this push: 2 program, 1 test, 1 comment and 0 document lines added, 0 removed, in 2 files of 2 zones ((top), tests); 1.0 lines of test, comment and document to each of program`,
+		);
+
+		await git(path, "commit", "-q", "--amend", "-m", "again, said better");
+		expect(
+			(await work({ action: "push", replace: true })).text,
+			"a push that replaces adds nothing to what was there",
+		).not.toContain("this push");
+	});
 });
 
 describe("push, in a checkout with a push check", () => {

@@ -66,6 +66,7 @@ use crate::{unanswered, words};
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
+mod abreast;
 mod acted;
 mod arrival;
 mod asked_carry;
@@ -123,6 +124,8 @@ pub use formed::Formed;
 pub(crate) mod document;
 mod given;
 mod glyph;
+mod holds_kept_in;
+pub use holds_kept_in::holds_kept_in;
 mod hub;
 mod hung_up;
 mod hyphae;
@@ -137,6 +140,7 @@ mod braked;
 mod business;
 mod link_end;
 mod maker_reads;
+mod missions;
 mod network;
 mod no_repository;
 mod nowhere;
@@ -734,19 +738,6 @@ impl Drop for Socket {
             }
         }
     }
-}
-
-/// Makes `folder` the one a node keeps the lines of its holds in
-/// ([`comes_back`]): the folder itself and none above it, for this
-/// account alone. What it gives: a node told where to keep them
-/// says as it starts whether it can.
-///
-/// # Errors
-///
-/// When the folder can't be made, or one there is no folder, is
-/// another account's or is open to others, saying which.
-pub fn holds_kept_in(folder: &Path) -> Result<(), String> {
-    (comes_back::Kept::named(folder).made()).map_err(|error| error.to_string())
 }
 
 /// Binds the socket at `path` in a folder only this account can enter,
@@ -8771,6 +8762,9 @@ struct Judgements {
     /// What the last judgement to set the sessions made of each
     /// presence, which the next keeps where it stands.
     last: Mutex<KeptSessions>,
+    /// What this node's log was told of missions that are not kept,
+    /// of the sessions whose presences it holds ([`missions::Told`]).
+    missions: missions::Told,
     /// The lines this node said of late of sessions held as what is
     /// no hold's id ([`Shared::say_held_as_no_id`]).
     no_ids: Mutex<stood::NoIds>,
@@ -11020,13 +11014,13 @@ impl<S: Store> Shared<S> {
 
     /// Reads the messages the store holds that the node doesn't yet, the
     /// newest [`crate::state::KEPT_MESSAGES`] at most, since the node
-    /// keeps no more and would let go of the oldest as it read them. A
-    /// message is written once by its id and never changes, so one
-    /// already held isn't read again: a rescan after a watch overflowed
-    /// lists the messages rather than reading them all, whose every open
-    /// a Linux watch hears, which would overflow it again. The node holds
-    /// far more messages than the mesh keeps, its week, so none it let go
-    /// is read again.
+    /// keeps no more and would let go of the oldest as it read them, by
+    /// several readers where they are many ([`abreast::read`]). A message
+    /// is written once by its id and never changes, so one held isn't read
+    /// again: a rescan after a watch overflowed lists the messages rather
+    /// than reading them all, whose every open a Linux watch hears, which
+    /// would overflow it again. The node holds far more messages than the
+    /// mesh keeps, its week, so none it let go is read again.
     fn read_messages(&self) {
         let began = std::time::Instant::now();
         // This node's clock before it lists: a line the list holds
@@ -11059,10 +11053,8 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
-        let (filed, read): (Vec<serde_json::Value>, Vec<serde_json::Value>) = unread
-            .iter()
-            .filter_map(|id| self.store.message(id))
-            .partition(link::is_filed);
+        let read = abreast::read(&self.store, &unread).into_iter();
+        let (filed, read): (Vec<_>, Vec<serde_json::Value>) = read.partition(link::is_filed);
         let taken = |said: &serde_json::Value| {
             mesh::message(said).filter(|message| self.takes_read(message))
         };
@@ -11303,6 +11295,8 @@ impl<S: Store> Shared<S> {
         let judged: Vec<_> = (reading.presences.iter().zip(first))
             .map(|(presence, first)| self.judged_named(presence, &held, first, &book, &returns))
             .collect();
+        // The log is told why a mission one of them says is not kept.
+        self.judgements.missions.looks(&reading, &judged);
         let lines = {
             let made = judged.iter().filter_map(|(one, _)| one.session.as_ref());
             let made: HashSet<&str> = made.map(easing::id).collect();
@@ -27876,6 +27870,7 @@ mod tests {
     // And the node's lock, free while a fold reads the day's messages.
     mod fold_unlocked;
     mod from_demand;
+    mod read_abreast;
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
@@ -27923,6 +27918,8 @@ mod tests {
     mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what its log is told of a mission that is not kept.
+    mod missions_told;
     // And what a shut launcher's watch hears of a session that works.
     mod told_shut;
     // And every session a node saw end for good, kept past its life.
@@ -28095,12 +28092,15 @@ mod tests {
     mod unread_why;
     // And a session's entries, said as data by a machine's reader.
     mod entries_said;
+    use entries_said::entries_with;
     // And those a link's end asks for the machine that made this one.
     mod entries_afar;
     // And those its node asks of the machine that runs the session.
     mod entries_asked;
     // And those an ask follows, said as each is written.
     mod entries_followed;
+    // And what ends one that stands: a carry, its reader's end, its asker.
+    mod entries_ended;
     // And a page of them, what its reader is handed and says of it.
     mod entries_paged;
     // And what the node takes under its own name.
@@ -28935,18 +28935,6 @@ mod tests {
             recalls: recalls_with(socket),
             entries: entries_with(socket),
         }
-    }
-
-    /// The command a node on `socket` runs as its machine's reader
-    /// of entries: the script a test of those leaves beside the
-    /// socket before its node starts, as `entries-with`, and none
-    /// where it left none.
-    fn entries_with(socket: &Path) -> Vec<String> {
-        let script = fs::read_to_string(socket.with_file_name("entries-with"));
-        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
-        script
-            .map(|script| run(script).to_vec())
-            .unwrap_or_default()
     }
 
     /// The command a node on `socket` runs as its machine's reader
@@ -57355,16 +57343,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("mycelium").join("work.sock");
         let store = Memory::default();
-        let draft = Draft {
-            from: "joel".to_owned(),
-            groups: vec![Group::new("peer.4uhc5q").expect("a valid group")],
-            intent: None,
-            text: "held".to_owned(),
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        let (id, body) = mesh::written(&draft, 1);
+        let (id, body) = read_abreast::written_held();
         store.send_here(&id, body);
         // Let go by the test once kestrel is dialled, or by itself after
         // a while: a node reading on its one thread would otherwise hold

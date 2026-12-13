@@ -252,8 +252,9 @@ QtObject {
                 unsaidBy("", "pi-here: x")],
             ["refused | real", "refused | ", true, true, false, false]);
         Expect.same("an older door's 1 and 3 are its word only where stderr's last line bears its "
-            + "name; any other exit is a fault, whose line is all stderr bore, names kept, "
-            + "or all stdout did, and cut with its whole length said",
+            + "name and a space or a tab after it; any other exit is a fault, whose line is "
+            + "all stderr bore, names kept, then all stdout did, said as stdout's, and cut "
+            + "with its whole length said",
             [pressed(1, "", "say-back: couldn't mark\npi-here: an older door refused"),
                 pressed(3, "out", "pi-here: an older door's cloud"),
                 pressed(1, "pi-here: on stdout", "SyntaxError: stood\tin\n\nNode.js v22\n"),
@@ -263,16 +264,16 @@ QtObject {
                 pressed(2, "out", "pi-here: back takes nothing"),
                 pressed(64, "", "say-back needs the door's path\n  try  say-back --help"),
                 pressed(127, "only stdout\nsaid this", ""), pressed("constructor", "", "x"),
-                pressed("constructor", "", "pi-here: x"),
+                pressed("constructor", "", "pi-here: x"), pressed(1, "", "pi-here:older"),
                 pressed(9, "", "y".repeat(2400)).slice(2004)], [
                 "refused | an older door refused", "never | an older door's cloud",
-                "fault | SyntaxError: stood in | Node.js v22",
+                "fault | SyntaxError: stood in | Node.js v22; stdout: pi-here: on stdout",
                 "fault | pi-here: first | say-back: last", "fault | Error: pi-here: threw",
                 "refused | an older door's tab",
-                "fault | pi-here: back takes nothing",
+                "fault | pi-here: back takes nothing; stdout: out",
                 "fault | say-back needs the door's path | try  say-back --help",
                 "fault | only stdout | said this", "fault | x", "fault | pi-here: x",
-                "yyyy (cut, of 2400 characters)"]);
+                "fault | pi-here:older", "yyyy (cut, of 2400 characters)"]);
         // The cut was held over one line alone, so one that bounded each
         // line and never the whole passed; a fault that left nothing was
         // written with nothing after the colon; and a program a signal
@@ -300,24 +301,36 @@ QtObject {
         // bell alone had stdout's words dropped and the journal told
         // nothing was said; and a fault whose words lay past the two
         // thousand read was told the same of all it left (a council,
-        // 2026-12-13).
+        // 2026-12-13). Then one stream was said and the other dropped:
+        // a fault that spoke on both lost stdout's words, and a stream
+        // passed over for saying nothing was dropped though the cut
+        // left most of it unread (a later council, that day).
         const unsaid = "no character a line says in what it left";
         const unread = "no character a line says in the first two thousand it left";
         Expect.same("a fault that left only what no line says is told so, on either stream "
             + "and after a signal; a line of it among others is passed by; the cut counts "
             + "what the program wrote; stdout's words are said where stderr's lines say "
-            + "nothing; and past the cut only what was read is said to say nothing",
+            + "nothing; past the cut only what was read is said to say nothing; and a "
+            + "stream that said nothing as far as it was read is said so beside the other",
             [pressed(1, "", "\u0007"), pressed(9, "\u200b\n\u0000", ""),
                 pressed(-1, "", "\u009b", true), pressed(9, "", "\u0007\nreal\n\u0007"),
                 pressed(9, "", "\u0007".repeat(5000)),
                 pressed(9, "", `\u0007${"y".repeat(1999)}\u0007`).slice(2003),
                 pressed(9, "node: bad option: --x", "\u0007"),
                 pressed(9, "real", "\u0007".repeat(5000)),
-                pressed(9, "", `${"\u0007".repeat(2001)}\nError: real`)],
+                pressed(9, "", `${"\u0007".repeat(2001)}\nError: real`),
+                pressed(9, "\u0007".repeat(5000), "Error: real"),
+                pressed(9, "\u0007".repeat(5000), "\u0007".repeat(2001)),
+                pressed(9, "\u0007".repeat(5000), "\u0007")],
             [`fault | ${unsaid}`, `fault | ${unsaid}`, `fault | a signal ended it; ${unsaid}`,
                 "fault | real", `fault | ${unread} (cut, of 5000 characters)`,
                 "yyyy (cut, of 2001 characters)", "fault | node: bad option: --x",
-                "fault | real", `fault | ${unread} (cut, of 2015 characters)`]);
+                `fault | ${unread} (cut, of 5000 characters); stdout: real`,
+                `fault | ${unread} (cut, of 2015 characters)`,
+                `fault | Error: real; stdout: ${unread} (cut, of 5000 characters)`,
+                `fault | ${unread} (cut, of 2001 characters); stdout: ${unread} (cut, of 5000 `
+                + "characters)",
+                `fault | ${unread} (cut, of 5000 characters)`]);
         // What bounds the walk is that it stops at the cut, which no
         // case saw without a clock: lines stood in count what is asked
         // of each, and sixty of eighty are asked for twenty-five.
@@ -369,19 +382,35 @@ QtObject {
             + "the-machine), so the door may say nobody is there";
         Expect.same("a press found no door to ask only where it ended 69 and the last line "
             + "stderr bore opens as say-back's line of a door that isn't there does, a tab "
-            + "after its name or a space: the same exit under the door's name, under none, "
+            + "after its name or a space or two: the same exit under the door's name, under none, "
             + "under say-back's other line, with say-back's line not the last or its name "
-            + "not first, or by a signal, is a fault, and no other exit under that line "
+            + "not first, or by a signal, is a fault, as it is under a line that opens as "
+            + "that one does and goes on otherwise, and no other exit under that line "
             + "says so",
             [doorless(69, `${absent} for a press yet`), doorless(69, "pi-here: no node"),
                 doorless(69, ""), doorless(69, `${absent}\nNode.js v22`),
                 doorless(69, absent, true), doorless(20, absent), doorless("69", absent),
                 doorless(69, `pi-here: it said ${absent}`), doorless(69, unmarked),
                 doorless(69, "say-back: no door here"),
-                doorless(69, "say-back:\tthis machine's pi has no door")],
+                doorless(69, "say-back:\tthis machine's pi has no door"),
+                doorless(69, "say-back: this machine's pi has no doorbell"),
+                doorless(69, "say-back: this machine's pi has a door"),
+                doorless(69, "say-back:this machine's pi has no door"),
+                doorless(69, "say-back:  this machine's pi has no door")],
             ["refused | true", "fault | false", "fault | false", "fault | false",
                 "fault | false", "refused | false", "fault | false", "fault | false",
+                "fault | false", "fault | false", "refused | true", "fault | false",
                 "fault | false", "fault | false", "refused | true"]);
+        // What the journal says of a 69 under say-back's other line was
+        // held by no case, and it left out what the door said on stdout
+        // (a later council, that day).
+        const journalled = (out, err) =>
+            AwayMark.written(69, AwayMark.pressed(69, out, err)).text;
+        Expect.same("a 69 under say-back's other line is written as a fault with that line "
+            + "whole, its name kept, and what the door said on stdout after it",
+            [journalled("", unmarked), journalled("the door's reason", unmarked)],
+            [`${ended} 69 by a fault: ${unmarked}`,
+                `${ended} 69 by a fault: ${unmarked}; stdout: the door's reason`]);
         const words = {
             holds: "holds", soundless: "soundless", asking: "asking", told: "told",
             refused: "refused"

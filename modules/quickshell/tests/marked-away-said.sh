@@ -3,8 +3,9 @@
 # reads what it left in its log of each press on the Marked Away row,
 # which is all the journal tells of one: a line for each press the door
 # answered, with what it exited with and its own line, in the order the
-# cases press, a fault said as one with every line it left on stderr,
-# or that it left none, and that a signal ended it where one did,
+# cases press, a fault said as one with every line it left on stderr
+# and then on stdout, or that it left none, and that a signal ended it
+# where one did,
 # one for the press whose program couldn't be started, one
 # for the press whose door ended after its mark had come off, one for
 # the press whose door ended after its mark was said again, and none
@@ -70,8 +71,14 @@ waited() {
 # What is said of a test's end (its exit, then its file), its log in
 # ./heard: nothing where it ended well, and otherwise the log, and after
 # it, where the bound ended it, that it did and the last wait the log
-# names, and where neither a case nor the bound ended it, its exit: a
-# case that didn't hold says its own line in the log.
+# names; the same where it was killed, which is how a test that outlived
+# the bound's ask to end is ended, and how anything else's kill ends
+# one: said as ended "not at its bound" with no wait named, the very
+# end the kill was added for was told wrongly (a council, 2026-12-13).
+# Where neither a case nor the bound ended it, its exit. A case that
+# didn't hold says its own line in the log, so an exit of 1 is said as
+# one with its file, and as one that said nothing where the log is
+# empty: taken on trust, a 1 over an empty log said nothing at all.
 ended() {
   local last
   if [ "$1" -eq 0 ]; then
@@ -83,7 +90,18 @@ ended() {
     last=$(cat waited)
     echo "FAIL $2 was stopped at its bound of $bound seconds; the last it said it waited" \
       "on: ${last:-nothing, it said no wait}" >&2
-  elif [ "$1" -ne 1 ]; then
+  elif [ "$1" -eq 137 ]; then
+    waited
+    last=$(cat waited)
+    echo "FAIL $2 was killed, ten seconds past its bound of $bound seconds where it didn't end" \
+      "as the bound asked, or by something else; the last it said it waited on:" \
+      "${last:-nothing, it said no wait}" >&2
+  elif [ "$1" -eq 1 ] && [ -s heard ]; then
+    echo "FAIL $2 ended 1, as a case that didn't hold does: its line is in the log above" >&2
+  elif [ "$1" -eq 1 ]; then
+    echo "FAIL $2 ended 1 and said nothing: a case that didn't hold says its own line, and" \
+      "none is here" >&2
+  else
     echo "FAIL $2 ended $1, by no case of its own and not at its bound: a signal ended it" \
       "or it couldn't run" >&2
   fi
@@ -117,20 +135,45 @@ differed() {
 # what is said of it was run by no case. The file stood in says a line
 # on each stream: a log kept from one alone would lose what a test says
 # on the other, and nothing held that it keeps both.
+# `differed` is run once too, since it alone shows what differed and no
+# run that passes reaches it. Whatever ends the script inside the block
+# would end it with all it said kept in ./ends.said and nothing shown,
+# so it is shown as the script ends there (a later council, that day).
 printf '%s\n' 'marked-away: waiting on the piece for a door' 'launcher: a line between' \
   'marked-away-unsaid: waiting on the piece for step 3: a stood-in step' 'a last line' > heard
+exec 3>&2
+trap 'cat ends.said >&3' EXIT
 {
   echo '== the bound'
   ended 124 stood.qml
+  echo '== killed'
+  ended 137 killed.qml
   echo '== a case'
   ended 1 failed.qml
   echo '== neither'
   ended 139 died.qml
   echo '== passed'
   ended 0 passed.qml
+  echo '== differed'
+  printf '%s\n' '< a line said' '> a line meant' > differs
+  set +e
+  (
+    differed a finding stood in
+  )
+  code=$?
+  set -e
+  echo "== differed ended $code"
+  # The killed one comes first over this log: the last wait read before
+  # it named one, so an end that read no wait of its own would say that
+  # one here. After the bound's it passed with the wait left unread.
   echo 'no wait is named here' > heard
+  echo '== killed, no wait named'
+  ended 137 mute.qml
   echo '== the bound, no wait named'
   ended 124 still.qml
+  : > heard
+  echo '== a case, no log'
+  ended 1 silent.qml
   printf '%s\n' 'echo "a line it said"' 'echo "a line its other stream bore" >&2' \
     'exit 3' > stood.sh
   echo '== through ran'
@@ -143,6 +186,7 @@ printf '%s\n' 'marked-away: waiting on the piece for a door' 'launcher: a line b
   set -e
   echo "== ran ended $code"
 } > ends.said 2>&1
+trap - EXIT
 log="marked-away: waiting on the piece for a door
 launcher: a line between
 marked-away-unsaid: waiting on the piece for step 3: a stood-in step
@@ -152,17 +196,37 @@ if ! diff ends.said - > differs << LINES; then
 $log
 FAIL stood.qml was stopped at its bound of 60 seconds; the last it said it waited on: \
 marked-away-unsaid: waiting on the piece for step 3: a stood-in step
+== killed
+$log
+FAIL killed.qml was killed, ten seconds past its bound of 60 seconds where it didn't end \
+as the bound asked, or by something else; the last it said it waited on: \
+marked-away-unsaid: waiting on the piece for step 3: a stood-in step
 == a case
 $log
+FAIL failed.qml ended 1, as a case that didn't hold does: its line is in the log above
 == neither
 $log
 FAIL died.qml ended 139, by no case of its own and not at its bound: a signal ended it \
 or it couldn't run
 == passed
+== differed
+$log
+< a line said
+> a line meant
+FAIL a finding stood in
+== differed ended 1
+== killed, no wait named
+no wait is named here
+FAIL mute.qml was killed, ten seconds past its bound of 60 seconds where it didn't end \
+as the bound asked, or by something else; the last it said it waited on: \
+nothing, it said no wait
 == the bound, no wait named
 no wait is named here
 FAIL still.qml was stopped at its bound of 60 seconds; the last it said it waited on: \
 nothing, it said no wait
+== a case, no log
+FAIL silent.qml ended 1 and said nothing: a case that didn't hold says its own line, and \
+none is here
 == through ran
 a line it said
 a line its other stream bore
@@ -172,9 +236,10 @@ or it couldn't run
 LINES
   : > heard
   differed "said of tests' ends the lines above marked <, meant those marked >: the log" \
-    "whole and then its line for a test the bound ended, the last wait its log names or" \
-    "that it names none; the log alone for a case that didn't hold; the log and its exit" \
-    "for one neither ended; nothing for one that passed; and the same through a run"
+    "whole and then its line for a test the bound ended or that was killed, the last wait" \
+    "its log names or that it names none; for a case that didn't hold, that it ended so," \
+    "or that it said nothing; the log and its exit for one neither ended; nothing for" \
+    "one that passed; what differed after the log; and the same through a run"
 fi
 
 ran shell.qml
@@ -199,11 +264,12 @@ if ! diff said - > differs << LINES; then
 $end 20: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
 launcher: said back at the desk: marked here at 2026-12-12T22:00:00.000Z
-$end 2 by a fault: pi-here: back takes nothing after it
+$end 2 by a fault: pi-here: back takes nothing after it; stdout: on the other stream
 $end -1 by a fault: couldn't be started
 $end 20: the mark was made again
 $end 1: nothing was marked: an older door
-$end 1 by a fault: file:///stood/pi-here.ts:3 | SyntaxError: stood in | Node.js v22
+$end 1 by a fault: file:///stood/pi-here.ts:3 | SyntaxError: stood in | Node.js v22; \
+stdout: pi-here: on the other stream
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout

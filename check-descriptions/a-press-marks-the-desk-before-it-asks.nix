@@ -6,7 +6,9 @@
   there, only looks when asked whether one is there,
   refuses a wrong asking, and asks the door all the same where the mark can't be written or no
   runtime folder is told of, with a node stood in; its help's exit rows are the exits those
-  runs ended with, no more and no fewer; and the shell's Options, as an account
+  runs ended with, no more and no fewer; the pattern the launcher knows a door gone by, read
+  from the piece's own source, matches the line say-back wrote of a door that isn't there
+  and not its line that the mark couldn't be written; and the shell's Options, as an account
   writes them, name say-back and the door in the harness's install for the press and for the
   look
 ''

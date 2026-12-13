@@ -64,10 +64,11 @@ named. Where the code holds a number or a name, it is named beside it.
 | A node beginning again the sessions a boot ended (§14) | VTE40Q | nothing: starts of its own, on this machine | one that began, or was refused for its line or because the machine has no folder it names, is asked once a boot; one refused for anything else (no machine takes it now, the hour's limits on agents' starts hold it, a start of it is still going, the node couldn't start what holds it) is asked again while the boot lasts, at the first look that finds what this machine declares or its room lacks changed, else after 1 min doubling to 16 min, with no count that ends it (the line begun or let go, or the boot's end, stops it), paced from the node's memory where the line can't be written; a session that ran in a fence is asked nothing and its line marked in nothing while the person's stop of agents' starts stands or can't be read; while the machine could run no session (a feed its room lacks), or its room's record doesn't say whether it could (absent, unreadable, or kept by nobody within two minutes), none is asked and no line is marked | none: nothing is dialled, and every ask is at a minute's look | three starts a look, a look a minute, one look at a time, none while under a fifth of the machine's memory is free or its room says a session would lack a thing or doesn't say | nothing far; a read of the kept lines a look, one start judged and held by this machine's own node for each, which the book of starts keeps a line of where it refuses it, and where a line waits one reading of this machine's declaration and its room's record |
 | A node asking what its machine declares of a file that doesn't answer (`Keeper` in `src/declared/keeper.rs`, from 12 December 2026) | VTE40Q | nothing: a walk of the way to this machine's declared file, a read of it and of the file beside it, the walk again, and a look at where each fence's launcher leads, on a thread of its own | no retry and no clock: a reading is asked when one of the node's readers wants it and waited 5 s (`ANSWERS_WITHIN`); one not answered by then is given up on and read as what the file last gave, or as a file that declares nothing where it gave nothing yet. Until that reading answers no second one is begun and no ask by the keeper waits; the first ask after it answers keeps what answered and reads the file anew, waited the same, so a file that answers past 5 s each time holds one ask 5 s at each reading begun of it. A fence's launcher and an act's words go by the keeper too, judging its reading's walks for the accounts they trust and taking a launcher's program where that reading found it to lead: of what the file last gave while it is silent, and refused where it gave nothing yet. A take's judging doesn't go by the keeper: it reads on the thread that asks and waits for as long as the file is silent. A test build waits 120 s by the same const, so that a slow room fails no case, and no case holds the 5 s | none | one thread for the one file a node keeps, for as long as that file stays silent, however many ask; the one ask that meets each silence holds the keeper's lock for those 5 s, so an ask on another thread, the node's serving thread behind a blocking one among them, then waits up to 5 s behind it, once a silence and once more at each reading begun after an answer; a line in the node's log as it gives up, one at the first ask an hour or more after the last while the silence lasts, and one as the file answers. A machine that can start no thread reads on the thread that asks, waited by nothing, and says so | nothing far: no machine but this one is asked |
 | A served kind's folder that isn't there, awaited (`made_or_after` in `src/served/mod.rs`; one watch kept from 11 December 2026) | VTE40Q | nothing: a watch of the nearest folder there above it, on this machine | ONE watch of the folder above is kept until the folder is there: a look 20 ms after each change it hears (`SETTLED_AFTER`), and a look each 60 s with none heard (`AGAIN_AFTER`), since a folder mounted over the one watched or left behind by a rename says nothing to its watch. A look makes no watch anew unless the nearest folder there is another or no longer the same folder; before, each change above and each 60 s with none made a watch anew, for as long as the node ran. Where the folder is there and can't be watched, no folder above it can be, the watch ended by itself, or the wait made its watch anew eight times with no 60 s of quiet between (`ANEW_MOST`), as where a program swaps the folder above for another over and over, 60 s and a new try | none | one watch a served kind whose folder isn't there | nothing far: a few stats a minute and, on a Mac, one stream of file events for the whole wait, where it was a new one each minute. Where the folder above is written all day it looks up to fifty times a second for as long as the folder isn't there, each look a few stats, where before each was a watch made anew |
-| A parked cell woken by what it senses (`src/node/sensing/rousing.rs`, from 11 December 2026) | J181AW | nothing far: one question in the node's own store, then the park's own wake file | no retry: a wake whose file can't be written is said once in the log and not tried again, the question standing for the cell's next start; a later move wakes it again. A cell is woken at most once in 120 s (`WOKEN_APART`), whether or not it ran and parked again between, and that wake names every unit that moved since the last. Only a cell the gathering holds as parked, its park standing and its holder or host running, is woken, and only by a move the node's own reader, the person's own login or, on a room, the machine that made it said, never one a room's lane said until one of those says the change holds what the lane said. The question goes to one address the park's own marker says it answers to, the cell's own among them or else the first, and none is asked where that one is not letters and digits alone | 0 to 30 s a wake (`DRAWN_WITHIN`), drawn afresh from a fresh hash seed | one wake a parked cell each 120 s: a move thirty parked cells sense (a main's) wakes them over 30 s, about one a second; the draw doesn't widen with the count, so three hundred are about ten a second, each a pi begun again, and nothing here holds how many begin at once beyond it | nothing far; here, one question kept and one file written a wake, and the pi a host starts again for the cell |
+| A parked cell woken by what it senses (`src/node/sensing/rousing.rs`, from 11 December 2026) | J181AW | nothing far: one question in the node's own store, then the park's own wake file | no retry: a wake whose file can't be written is said once in the log and not tried again, the question standing for the cell's next start; a later move wakes it again. A cell is woken at most once in 120 s (`WOKEN_APART`), whether or not it ran and parked again between, and that wake names every unit that moved since the last. Only a cell the gathering holds as parked, its park standing and its holder or host running, is woken, and only by a move the node's own reader, the person's own login or, on a room, the machine that made it said, never one a room's lane said until one of those says the change holds what the lane said. The question goes to one address the park's own marker says it answers to, or for a park the node kept the presence of the one that presence goes by, the cell's own among them or else the first, and none is asked where that one is not letters and digits alone | 0 to 30 s a wake (`DRAWN_WITHIN`), drawn afresh from a fresh hash seed | one wake a parked cell each 120 s: a move thirty parked cells sense (a main's) wakes them over 30 s, about one a second; the draw doesn't widen with the count, so three hundred are about ten a second, each a pi begun again, and nothing here holds how many begin at once beyond it | nothing far; here, one question kept and one file written a wake, and the pi a host starts again for the cell |
 | A sprout asked of a node from before a sprout said what was typed (`before_typed` and `sprout_asked` in `src/main.rs`, from 11 December 2026) | VTE40Q | nothing: the worker socket of its own machine's node, or that node's own socket, on a connection of its own | one ask more, at once and with no wait, only where that node refused the ask as one it can't read, naming the key `typed`, and the ask said that key: such a node began nothing by it, so the second ask, the same without the key, is the first it takes. Never on any other refusal, on no answer or on one that isn't JSON, and never a third: the second ask's answer is the command's | none: one command asks once more, of its own machine | one ask more a command | nothing far; one line that node read and refused before it counted any start |
 | A session's end, said in a hold that starts that session again, held by the node and not written (`src/node/worker/restarts.rs`, from 12 December 2026) | VTE40Q | nothing: no dial and no ask; a read of this machine's folder of holds as the end is said, and at the looks the node already makes as what is held changes and each minute | no retry and no clock of its own: the end is held on its connection and written as it was said at the look that finds its hold ended, parked, asked to end or its holder gone, or its command naming that session no more, or 5 min gone since the end was FIRST said (`UNSAID_AFTER`, the wait after which whoever leads a session that hung up is told so), and as its connection closes with its presence standing for no hold, or another session presents in the hold; an end said again keeps the first's time, so a program that keeps saying it is waited on no longer; a look that can't read the folder of holds settles none, so the 5 min do not bound it for as long as that lasts; the end of a session that left for a carry is not held at all: one whose done file, in this machine's handover of the quest its presence names, says it left within 15 min (`LEFT_WITHIN`, a carry's own `PATIENCE`), read as the end is said, so a carry's close waits on nothing here | none | one end held a connection, in the node's memory alone, so a node started again holds none; of a carry it keeps nothing, the done file being the session's own | nothing: no machine but this one is asked; for as long as the end is held on a connection that still holds the session this machine's link says the session as living: until the first look after the 5 min, and looks come as what is held changes and each minute, so 6 min at the most where the folder of holds can be read |
 | A node keeping the joins told it of the conversations a pi host on its machine holds (`Uncounted` in `src/node/uncounted.rs`, from 13 December 2026) | VTE40Q | nothing: no dial and no ask; one file of its own, `joins-<realm>.json` beside `carries.jsonl` | no retry and no clock: the file is written whole once as such a join is taken, before its answer, once as one leaves, and once as what the node can't count of a conversation is let go, which it looks for only as it reads a hosted session's sprout while it holds any such. It is written once more as the node refuses a join, other than an agent's, that names a conversation hosted on its machine and not yet kept as untold, and once as one so kept before any presence said a host holds it is first held: at most 256 such conversations are kept, each by a key and an id of 512 bytes at the most, and a join refused past either is one write that marks every conversation hosted there, after which a refused join writes nothing more until the machine starts again. A write that fails takes the file away and is tried again only at the next of those. A join owed to the process that told the node before is waited for by nothing: its process tells it after its own wait (the two rows of a join telling its node), or never, and then its conversation is said no count of until it ends | none | one write a join taken, one a join left, of a file naming at most the 256 joins of its machine's own a node keeps and, from 13 December 2026, the 256 views from other machines it counts beside them (a join that says `afar`: 64 from one machine at the most, one past either bound refused at once in words, and asked again by nothing), 256 more it owes, and each conversation it reads as untold, which hosts held as a node found no file or more than 256 were owed, or which a join it refused named: 256 of those at the most, each by a key and an id of 512 bytes at the most | nothing far: no machine but this one is asked; the write is made under the node's lock, so an ask of the node waits behind it for as long as the folder it keeps its own files in takes to answer |
+| A node reading the messages its store holds that it lacks, by sixteen readers at once (`src/node/abreast.rs`, from 13 December 2026) | VTE40Q | nothing: no dial and no ask; small files of this machine's own store, one a message | no retry and no wait: a message that can't be read is left out, as it was, and that read doesn't ask for it again. Only a read that lacks 512 messages or more (`ALONE_UNDER`) is made by 16 readers at once (`READERS`), the read's own thread among them, each taking the next message none has taken; fewer are read one after another, as every read was. Such a read is made as the node starts, of the 50,000 newest at the most (`KEPT_MESSAGES`), and at a rescan, which has no clock of its own: one comes as the store's watch overflows or fails, rescans told together are one, one read runs at a time and any asked while it runs are one more after it, and a rescan opens only what the node doesn't hold, so it makes readers only where 512 or more of those newest are not held. The 15 threads beside the read's own end before it answers, so a node that stops waits on no more than it did; where the machine gives no thread for one more, the read goes on with those it has, said once in the log | none | 16 reads at once of one read, and one read at a time a node | nothing far: this machine's disk is asked 16 small reads at once where it was asked one |
 | An ask at a node's socket while the node reads the messages its store held as it started (`src/node/before_read.rs`, from 11 December 2026) | Q6MSGA | nothing: the node's own socket and a worker's | no retry and no clock of the node's: an ask that reads the kept messages, or names a word the node doesn't know, waits for that read's end, however it ends, and is answered once, in its turn on its connection; the asker's own bound stands, and one that gives up is let go at once, its ask not done, as the socket says its end is closed whole (on Linux; elsewhere as the read ends). Six words are answered at once: `Present` on the node's socket, `Presence` on a worker's, a link end's `Keeps` and `Guarded`, asked before its hello, and its `StartedBy` and `Returns`, each of those two asked for 5 s at most | none | none: each ask that waits is one task holding its connection and no lock, as it held a place in the socket's backlog before, and an asker that tries again through a long read leaves nothing held behind a try it gave up | nothing: no machine but this one is asked |
 | A lender minting a token it feeds (`due` in `src/lend/lender/feeds.rs`; a feed's `every_s` bounding a token that says an `exp` too from 12 December 2026) | 3FF1KI | the feed's own command, a program of the lender's machine named whole; what that program dials is its own | no clock of its own: a mint is looked at as a hand is made (`EVERY`, 600 s, a worker). One is made when none is held, the token held runs out within 2 h (half its life where that is less), or its feed's `every_s` (600 s at least, `EVERY_AT_LEAST`) has passed since its mint; one that failed is tried no sooner than 300 s on (`TRIED_AGAIN_AFTER`), the token held fed while it stands | none | one mint at a time a node (`minting`), each 30 s at most | whatever its program asks of the token's maker: one mint a feed each `every_s` where it says one, and about one in 22 hours for a token of a day whose feed says none |
 | A session's presence going over a link (`Said::after` in `src/link/paced.rs`; what the person waits on, or said of himself, let off the pace from 12 December 2026) | 20JEF4 | nothing: frames over a link that stands | no retry: a presence goes again at once where its leases, holder, starter or return moved, or what a far end routes it, wakes it or authorises it by (`ROUTED`, `ACTED_ON`), or what the person waits on of it, or said in it of himself: its `wants`, `wanting`, `looks` or `person` (`WAITED_ON`); else, where what a far end reads moved, no sooner than 10 s after it last went (`PACE`); else on the 60 s refresh (`REFRESH`), 10 min to a worker (`WORKER_REFRESH`) | none | one presence a session a link in flight; a field goes off the pace only where one session says it of its own, never every session of a machine at once: `code`, which an install moves for all of them, stays paced. A session's `footer`, the status line it says in parts for a viewer to draw, has no pace of its own: a far end told whole reads it, so it goes on `PACE` as the `step` of a session at work does, and a worker is told none of it, as none of `strip` (`LAUNCHER` in `src/link/presence/told/interest.rs`), so a change of it alone sends a worker nothing, but of a session a viewer on that worker shows (the row below). A worker's link to an end that has yet to say its machine tells it whole, and there it is unread as `strip` is (`WORKER_UNREAD`, from 12 December 2026), so a change of it alone waits `WORKER_REFRESH`; nothing in the node bounds how often a session writes one, and the harness's main 004c9bbd says its parts no oftener than once in 5 s (`SAY_EVERY_MS` in `extensions/status-line-widget/parts.ts`). Nothing in the node bounds how often one session moves the four: in the harness at b721332d (`lib/mesh/peer.ts`), `wants` and `wanting` move as a want of that session is raised or settles, one a kind, and `wanting` also as a sense of it is said or lowered, never at a step; by XL4N3E's read (1c9ed4f2), `looks` moves as the session lays a look or one leaves, and `person` at the person's own word | one frame, read into the far end's rows of the session |
@@ -1066,11 +1067,14 @@ what one ask may hold, and for how long.
    entries of a session HERE for that long. While the link is
    awaited and the ask is being put, neither its asker's hang-up
    nor that clock is watched.
-3. TWO OVER ONE LINK. The other machine's end answers 2 at once
-   over one link (`AT_ONCE` in `src/link/entries.rs`) and its node 4
-   made over links in all (`AFAR_AT_ONCE`); one past either is
-   refused there, which the asker hears as the answer's end, after
-   it was told which machine is asked.
+3. TWO OVER ONE LINK, AND EIGHT THAT FOLLOW. The other machine's
+   end answers 2 at once over one link (`AT_ONCE` in
+   `src/link/entries.rs`) and, apart from them, 8 that follow
+   (`FOLLOWS_AT_ONCE`, which is its node's 8); its node answers 4
+   made over links in all (`AFAR_AT_ONCE`) and 8 that follow
+   (`FOLLOWS_AFAR_AT_ONCE`); one past any of them is refused
+   there, which the asker hears as the answer's end, after it was
+   told which machine is asked.
 4. NO MORE THAN EIGHT AHEAD. The other end says no more than eight
    pieces ahead of those this end handed its asker (`RUN_WINDOW`;
    over a link that machine dialled, `RUN_AHEAD` between this node
@@ -1099,7 +1103,8 @@ what one ask may hold, and for how long.
    again, here or over a link, and no node keeps a follow across
    its own restart. WHAT AN ASK AGAIN COSTS: one reader run on the
    session's machine, handed `after`, and one turn; over a link,
-   one of the 2 its far end answers at once besides (item 3). A
+   one of the 8 follows its far end answers at once besides (item
+   3). A
    session followed for an hour has a reader run for it twelve
    times at the least, but one followed on its own machine, which
    has the one (item 8). WHAT BOUNDS THE HERD: follows take turns of
@@ -1114,11 +1119,12 @@ what one ask may hold, and for how long.
    asks to follow again at once after each refusal is refused as
    often as it asks, each a line written and no reader run; and 8
    pages that follow refuse a ninth its follow for as long as they
-   stay open, though never a read of a session here. Of a session
-   on another machine a read IS refused while two asks stand over
-   that machine's link, follows among them (item 3): two pages
-   that follow sessions of one machine have every further ask for
-   that machine's entries fail for as long as they stay open.
+   stay open, though never a read for want of a turn a follow
+   holds, of a session here or on another machine: over a link a
+   follow takes none of the 2 turns a read has (item 3). An end
+   from before that count answers 2 of both kinds together, so of
+   a machine on such a build two pages that follow have every
+   further ask for its entries fail for as long as they stay open.
 7. THE COMMAND THAT FOLLOWS ASKS AGAIN AT A `Cut` AND NOWHERE
    ELSE. `mycelium entries --follow` is such an asker. WHAT ASKS
    AGAIN, AND ON WHAT: the command, at once, on a connection of
@@ -1146,7 +1152,12 @@ what one ask may hold, and for how long.
    each such ask cost a wait of the node's own, whatever the node
    said, and where the session wrote nothing it is one ask each
    300 s (`LONGEST`) over a link and none on the session's own
-   machine (item 8). Until the change after 11 December 2026 it
+   machine (item 8), but the one a session carried to another
+   machine costs: a node cuts the follow of such a session only
+   after a `Quiet` said in the same answer (item 8), so the
+   command asks again there whatever that answer held, and its
+   ask is put over the link. Until the change after 11 December
+   2026 it
    took the node's `Quiet` for the wait, and one saying `Quiet`
    and `Cut` at once was asked again at once, without end. WHAT IS
    NEVER ASKED AGAIN: a `Cut` that is neither, which says nothing
@@ -1195,11 +1206,11 @@ what one ask may hold, and for how long.
    a follow stands is judged once, as its ask begins, by the
    record showing the session on no other machine, and a session
    carried since writes its log where it went, so this machine's
-   reader has no more to say of it. Each time the node would say
+   reader has no more to say of it. Each time the node has said
    `Quiet` (each 15 s it sent nothing) it asks its record again
    (`Carried` in `src/node/entries/carried.rs`), and where the
-   record shows the session on another machine it says no
-   `Quiet`: it ends the reader and ends the follow with a `Cut`
+   record shows the session on another machine it ends the
+   reader and ends the follow with a `Cut`
    after the last entry it said whole, or the entry the ask
    named, as
    `that session runs on MACHINE now: ask again after this entry`,
@@ -1207,32 +1218,52 @@ what one ask may hold, and for how long.
    `that session runs on MACHINE now: ask again`.
    Its asker asks again as the `Cut` says, and that ask is put to
    MACHINE over the link that reaches it, under the bounds any
-   ask made so has (items 1 to 6). A READER THAT ENDED BADLY
-   FAILS ITS ASK WITHIN 1 SECOND: its `Failed` ends with the last
-   line the reader wrote on its error stream, and what the reader
-   started may hold that stream open for good, so the node waits
-   for the stream's end 1 s past the reader's own at the most
-   (`WHY_WITHIN` in `src/node/entries/last_word.rs`) and then
-   says the `Failed` with what the stream held, of any ask for
-   entries, here or over a link. The reader has ended, so what it
-   wrote is in the stream already, and the node reads all the
-   stream holds before it leaves it: the second loses none of the
-   reader's own words, however loaded the machine. WHAT STANDS IN
+   ask made so has (items 1 to 6). The `Quiet` is said first and
+   the `Cut` after it, in the one answer, so the command that
+   follows asks again at that `Cut` by its own rule (item 7),
+   whatever the answer held: until the change after 13 December
+   2026 the `Cut` was said in the `Quiet`'s place, and a follow
+   that had passed no entry, its session carried before the
+   answer's first beat, ended that command 75. A READER THAT
+   ENDED BADLY FAILS ITS ASK WITHIN 1 SECOND: its `Failed` ends
+   with the last line that holds anything of what the reader
+   wrote on its error stream, that line's last 256 bytes, after
+   `...` where the line was longer, and the node's log says how
+   the reader ended and none of those words, which may name a
+   session or quote an entry and are its asker's alone. What the
+   reader started may hold that stream open for good, or write on
+   it for good, so the node waits for the stream's end 1 s past
+   the reader's own at the most (`WHY_WITHIN` in
+   `src/node/entries/last_word.rs`), looking at the time before
+   it looks at the stream, and then says the `Failed` with what
+   the stream held, of any ask for entries, here or over a link.
+   The reader has ended, so what it wrote is in the stream
+   already, and at that time the node still takes what the stream
+   holds, 65536 bytes at the most (`LEFT_MOST`) and waiting for
+   none: the second loses none of the reader's own words, however
+   loaded the machine, and a stream written on without end holds
+   a turn no longer than the second. WHAT STANDS IN
    THE CLOCK'S PLACE: the follows' own turns. 8 follows asked of a
    node by its own machine's login are answered at once
    (`FOLLOWS_HERE_AT_ONCE`), those of sessions on another machine
    among them, which run no reader here: so 8 readers stand on one
    machine at the most, each for as long as its asker stays and
    takes its lines. Beside them run the readers of the 8 follows
-   made over links (`FOLLOWS_AFAR_AT_ONCE`), each cut at 300 s, 2
-   over one link at the most (item 3): 16 readers follow on one
-   machine at the most. A ninth of either is refused at once and
-   never held: here as
+   made over links (`FOLLOWS_AFAR_AT_ONCE`), each cut at 300 s,
+   which one link may carry all of (item 3): 16 readers follow on
+   one machine at the most. A ninth of either is refused at once
+   and never held: here as
    `8 asks to follow a session's entries are being answered here
    already, the most at once: ask without following, and follow
    again once one has ended`,
    and over a link the same with `made over links` after
-   `entries` and before `are`. ITS COST: 8 pages left open on
+   `entries` and before `are`. A ninth over a link that already
+   carries 8 is refused by that link's end before the node is
+   asked, in the end's own words (`protocol/a-link.md`, frame
+   33). An asker whose own node keeps to its 8 is so refused only
+   where it asks a follow as it lets another go and the ask
+   crosses the link ahead of the word that lets go, which nothing
+   orders. ITS COST: 8 pages left open on
    sessions of their own machine hold its 8 turns for as long as
    they stay open, with no moment each 300 s in which another
    could take one, and a ninth follow there is refused for that
@@ -1240,17 +1271,25 @@ what one ask may hold, and for how long.
    its own write waiting, and a write waits only once the
    connection holds no more: of a session at rest the node writes
    8 bytes each 15 s (`Quiet`), so an asker that stays and reads
-   nothing keeps its turn until its connection is full, which on
-   Linux as it comes is 278 such lines, about 70 minutes (measured
-   12 December 2026), and 30 s more, where the clock freed that
-   turn at 330 s. A reader that has ended while something it
+   nothing keeps its turn until its connection holds no more. The
+   node asks its end of a connection a follow stands on, and of
+   no other, to hold 256 bytes unsent at the most (`SO_SNDBUF`,
+   `HOLDS_MOST` in `src/node/entries/untaken.rs`). Linux gives
+   such an ask its least, 4608 bytes, which takes 6 such lines:
+   the 7th waits, 105 s after the asker read last, and the asker
+   is hung up on 30 s after that, 135 s in all (measured 13
+   December 2026), where the connection as it comes took 278
+   lines, about 70 minutes (measured 12 December 2026), and the
+   clock freed that turn at 330 s. Each line of a follow that
+   stands is so written 4608 bytes at a time at the most, as its
+   asker takes them. A Mac gives the 256 bytes asked, and a
+   connection there takes 28 lines of an asker that reads nothing,
+   the answer's first among them (measured 13 December 2026). A
+   reader that has ended while something it
    started holds its output open is waited on as one that stands,
    for as long as its asker stays, where the clock ended that wait
    at 300 s. A reader that hangs under a follow that stands is run
    anew by nothing, where the clock ran one anew each 300 s. The
-   record is asked where a session runs only as the node would
-   say `Quiet`: a follow whose reader says something each 15 s is
-   not cut for a session carried while it does. The command that
-   follows asks again at that `Cut` by its own rule alone (item
-   7): where the answer passed no entry and said no `Quiet`, its
-   session carried before the answer's first beat, it ends 75.
+   record is asked where a session runs only as the node says
+   `Quiet`: a follow whose reader says something each 15 s is
+   not cut for a session carried while it does.

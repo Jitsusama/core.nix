@@ -486,18 +486,18 @@ go the run of a link that writes one more while it does, too; its
 asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
-input, and to one that doesn't the node answers a run that is fed
-itself, which its asker reads as `the link <machine> dialled to
-<here> is run on <here> by a build from before one fed a run over a
-link another machine dialled, so nothing was started and none of its
-input was sent: the line of <here>'s authorized keys that lets
-<machine> in names the program that runs that link; where that
-program now runs a build that feeds such a run, <machine> dialling
-<here> again mends it, which is for whoever keeps <machine> to bring
-about; where it doesn't, it running one that does comes first, which
-is for whoever keeps <here>; no call of mycelium's does either:` and
-who to tell. The link's process is the build that program ran as the
-link was dialled, which may be older than the node's. To one that
+input; its process is the build that started it as the link was
+dialled, which may be older than the node's. To one that doesn't,
+the node answers a run that is fed itself, which its asker reads as
+`the link <machine> dialled to <here> is run on <here> by a build
+from before one fed a run over a link another machine dialled, so
+nothing was started and none of its input was sent: what mends it is
+what starts <machine>'s link on <here> running a build that feeds
+such a run, which is for whoever keeps <here> to bring about; a link
+that sees its build replaced ends by itself and <machine> dials
+again unasked, and where this is still answered then, <machine>
+dialling <here> again is for whoever keeps <machine>; asking the run
+again changes nothing until then:` and who to tell. To one that
 does, the node hands a fed run as any other,
 its `"fed"` as it came, and its input after it: the link writes
 `{"fed": ask}` each time it takes one more piece, first once its
@@ -511,8 +511,13 @@ refuses the run, that piece reached the link's process and none
 crossed the link. A `feed` written with no `fed` before it has the
 link let the run go, its asker told that a piece came out of turn,
 and one for a run that ended or was let go is dropped. A `fed`
-written of a run the link hasn't answered is paid no piece, and one
-written twice with no piece between is paid one. No clock
+written of a run the link hasn't answered is paid no piece. One
+written again while the node still waits on its asker for the piece
+the first is owed is paid nothing more. One the node reads after
+that piece went is paid the next, whether or not the link had taken
+the piece: the word names no piece, so the node can't tell a word
+said twice from the next turn. One read as that piece goes is paid
+either. No clock
 bounds the wait for a `fed`: the run's end, its asker's hang-up or
 the connection's ends it, and the node then lets go where the input
 came, whether or not its asker says a piece more. A node from before
@@ -675,9 +680,18 @@ asking it (below).
 
 A session says its `mission` where its presence says one: why it
 exists and what ends it. A mission is an object of exactly five keys,
-no more and no fewer. `purpose` is one line of at most 240 bytes of
+no more and no fewer, a key written twice read by its last value,
+since a presence is read as JSON before its mission is judged.
+`purpose` is one line of at most 240 bytes of
 UTF-8, not empty, with no control character and no line or paragraph
-separator in it. `end` is an object of exactly one key, in one of two
+separator in it, and no character that hides or turns its line: one
+that turns a line's direction (U+061C, U+200E, U+200F, U+202A to
+U+202E, U+2066 to U+2069), a tag character (U+E0000 to U+E007F), one
+nothing draws (U+00AD, U+180E, U+200B to U+200D, U+2060 to U+2064,
+U+FEFF), or any other of Unicode's format characters, its category
+Cf, where an Arabic number sign is, each of which the node's log
+escapes, so an emoji joined by U+200D is refused with them. `end` is
+an object of exactly one key, in one of two
 forms: `{"when": TEXT}`, TEXT a line held as `purpose` is, or
 `{"standing": "keeper"}`, `{"standing": "owner"}` or
 `{"standing": "lead"}`, and no fourth. `by` is `starter` or `cell`.
@@ -690,24 +704,43 @@ no string. A presence with no `mission` key at all says none, which
 is no fault, and the log says nothing of it. One whose `mission` is
 anything else, a `null` among them, carries no mission: its session
 is listed with none, and every other word of that presence stands as
-if the key were not there. The node's log says why once, for a
-session and a way it failed, for as long as the node runs: the same
-session failing the same way again says nothing more, failing
-another way says that way once, and a node started again says each
-once more. The line names the session by its id and the way in the
+if the key were not there.
+
+A refused mission's why is in the log of the node that lists its
+session, once for a session and a way it failed, and the writer
+learns of it by reading its own record, which has none. The same
+session failing the same way again says nothing more, and failing
+another way says that way once, for as long as the node holds that
+session's presence: once it holds it no more, the session ended and
+its presence let go or a link having dropped it, a session that
+comes back failing is said anew, as each is by a node started again.
+The line names the session by its id and the way in the
 node's own words, which name the key, as `mission.end holds two
 keys`, and never what the mission held: of a line too long it says
-only that it is longer than 240 bytes. A node keeps the 1,024
-sessions it has said so of and no more: past them it says no other
-session's, saying once that it says none, and a session among them
-is still said a way it has not failed in before. Each node that
+only that it is longer than 240 bytes. A node keeps what it said of
+1,024 sessions at once and no more: while it keeps that many it says
+no other session's, saying so once, and again only after it has had
+room and filled again; a session among them is still said a way it
+has not failed in before, and one that went unsaid is said once a
+presence has gone and left it room. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
 no node's judging of them (A Link), and a stub of a session, which
-says only who it is, says no mission. A record's `presence` is its
-session's own writing, where the key stands as it was written
-whether or not it was kept, so a reader takes a session's `mission`
-and never its `presence`'s.
+says only who it is, says no mission.
+
+A reader takes a record's `mission` and never `presence.mission`,
+which is the unjudged word: a record's `presence` is its session's
+own writing, where the key stands as it was written whether or not
+it was kept. `by`, `at`, `end.standing` and `changes` are the
+session's own claim, and decide nothing a reader does for anyone but
+that session. A mission moves no `told`, the digest a shut launcher
+wakes on, since no launcher draws a mission: a session's record says
+the same `told` with a mission, with another and with none, and its
+cell's record says no `told` at all (The Daemon Interface), so a
+reader that comes to draw a mission reads the record when it draws.
+A wider mission, a sixth key or a longer line, is a change every
+reader and writer takes together, since an older node refuses the
+whole mission.
 
 A session a boot ended says `returning` while its own machine's
 node keeps a line of the hold the boot ended it in (A Held Session),
@@ -5511,7 +5544,12 @@ or waits its turn is not told. A lane held on another machine is
 judged by less, as a link says only that a session ended: it is told,
 as `ended, and how is kept on <machine>, not said to this node`, with
 when its presence was last written, once the node has known it gone
-for ten minutes, where its presence didn't say `parked`, carries no
+for ten minutes, where its presence didn't say `parked` (a link takes
+`parked` from the last presence it tells of a park of its machine's
+own that names no `wake`, saying `ended` there at the time the hold it
+parked in ended, once the end its node kept of that hold says the
+hold's program ran as its `owner.pid`, began by its `at` and ended no
+earlier, so nothing is left to start it), carries no
 `unreachableSince` (a session given up after its link dropped, which
 nothing said ended), its id is present on no machine, no later
 presence of its id went from another machine (a lane carried on is

@@ -49,7 +49,9 @@ while its machine's boot holds it and takes the presence back once it
 doesn't, so no marker of it is asked for here, and whether its holder
 is still there to wake it only that machine says, as a wake is asked
 of it, and one whose machine has gone out of reach is `parked` by the
-last it said; `closed` here,
+last it said, though a link tells a park naming no `wake` as ended
+once the hold it parked in has ended and its session has written
+nothing since, so such a park is `parked` nowhere; `closed` here,
 ended this boot unparked; and no `standing` for one passed over.
 Its `told` is a digest of what a shut launcher reads of the record, so
 a change whose records carry no new `told` tells a shut one nothing it
@@ -61,7 +63,8 @@ reads. Of its `presence` the digest holds these fields and no other:
 a harness comes to say in its presence moves no `told` until it is
 named here, and a reader that comes to act on one shut asks for it to
 be. Of the record's own fields it holds all but `at`, `step`, `since`,
-`events`, `doing` and `landings`, with a `state` of `busy` or `idle`
+`events`, `doing`, `landings` and `mission`, with a `state` of `busy`
+or `idle`
 read as one; its `key`, `kind`, `heard` and `told` are laid on it after
 and lie outside it. The `machine` kind holds every machine of the
 realm, this one as its last minute's measure found it, each saying
@@ -1434,11 +1437,16 @@ another's: it asks again after the last entry it read whole.
 The node asks no reader again and
 keeps nothing of an ask or of what was said; its log says
 `a reader of entries failed: WHY` where one did, with no session
-named and no line said by the node: of a reader that ended badly
-WHY ends, in the log and in the `Failed`, with the last line that
-holds anything among the last 256 bytes the reader wrote on its
-error stream, where it wrote any. What the reader started may hold
-that stream open, so the node waits for its end no longer than 1
+named, no line said and no word of the reader's: of a reader that
+ended badly the log's WHY says how it ended, by its status or the
+signal that ended it, and the `Failed` says the same and then,
+after `: `, the last line that holds anything of what the reader
+wrote on its error stream, where it wrote any: that line's last
+256 bytes, after `...` where the line was longer. So a reader's
+own words, which may name a session or quote an entry, reach its
+asker and no log. What the reader started may hold
+that stream open, or write on it without end, so the node waits
+for its end no longer than 1
 second past the reader's own, and says the `Failed` then with what
 the stream held.
 A node that stops as it answers closes the
@@ -1486,9 +1494,9 @@ as it connects; and `MACHINE didn't answer within 30s` or
 end took no ask in that time or went first. Such an ask holds one
 of the node's 4 turns from before it is sent until its answer is
 let go, and is refused in the same words while none is free. That
-machine's end of the link answers 2 over one link at once, and a
-third is refused there, which its asker hears as a `Failed` after
-`Entering`. That
+machine's end of the link answers 2 that don't follow over one
+link at once, and a third is refused there, which its asker hears
+as a `Failed` after `Entering`. That
 machine's node ends its reader at its own bounds, as above; this
 node hangs up on its asker 330 seconds after the ask was taken to
 send where the answer hasn't ended by then; and an asker that
@@ -1529,13 +1537,19 @@ alone, as
 `a follow of session SESSION, asked after entry AFTER, was hung up
 on: its asker took no line within 30 seconds`,
 with `no entry` for `entry AFTER` where the ask named none.
-Each time the node would say `"Quiet"` to a follow that stands it
+A node knows a line untaken only as its own write of it waits, so
+it asks its end of a connection a follow stands on to hold 256
+bytes unsent at the most: Linux gives it 4608, which takes 6
+lines of `"Quiet"`, so an asker that reads nothing of a session
+at rest is hung up on 135 seconds after it read last.
+Each time the node has said `"Quiet"` to a follow that stands it
 asks its record where the session runs, and where that is another
-machine now it says no `"Quiet"`: it ends the reader and the
+machine now it ends the reader and the
 follow with a `Cut`, its `after` as written above, whose `why` is
 `that session runs on MACHINE now: ask again after this entry`,
 or `that session runs on MACHINE now: ask again` where it has no
-`after`. The asker that asks again as that `Cut` says is asked of
+`after`. That `Cut` so comes only after a `"Quiet"` in the same
+answer. The asker that asks again as that `Cut` says is asked of
 MACHINE, as any ask for a session the record shows on another
 machine is. A
 follow made over a link never stands, whichever node asks it.
@@ -1548,8 +1562,10 @@ holding none to wait. An asker so refused asks without the word,
 which is answered as any ask is, and doesn't ask to follow again at
 once. A follow of a session the record shows on another machine
 takes one of these 8 from before it is sent until its answer is
-let go, and is one of the 2 that machine's end answers over one
-link, follows and the rest together. A node or a reader from
+let go, and is one of the 8 follows that machine's end answers
+over one link, apart from the 2 it answers of the rest; an end
+from before that count answers it as one of its 2, follows and
+the rest together. A node or a reader from
 before the word reads none of it and answers as it answers any
 ask, so under a follow `"Ended"` says the entries were NOT
 followed: it is the only sign such a node gives, and its asker

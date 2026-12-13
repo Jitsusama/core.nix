@@ -92,6 +92,38 @@ const touching = (...paths: string[]): ExecAnswers => ({
 /** The person's own corner of a repository an organisation holds. */
 const CORNER = [{ repo: "harbour/world", paths: ["home/their-corner/"] }];
 
+describe("marking a change ready", () => {
+	it("says how big it is, by what its lines are", async () => {
+		const { offer } = unread(
+			"Joel/widgets",
+			touching("lib/a.ts", "tests/a.test.ts"),
+		);
+
+		expect(await offer({ action: "ready" })).toContain(
+			"\n   size: 1 program, 1 test, 0 comment and 0 document lines added, 2 removed, in 2 files of 2 zones (lib, tests); 1.0 lines of test, comment and document to each of program",
+		);
+	});
+
+	it("says its size went unread where its diff can't be read", async () => {
+		const { offer } = unread("Joel/widgets", {
+			"pr diff 31": { code: 1, stderr: "the diff is too big\nTry less." },
+		});
+
+		expect(
+			await offer({ action: "ready" }),
+			"in one line, whatever the refusal went on to say",
+		).toMatch(
+			/is now ready for review\.\n {3}size not read: [^\n]*the diff is too big$/,
+		);
+	});
+
+	it("says nothing of size as it goes back to a draft", async () => {
+		const { offer } = unread("Joel/widgets", touching("lib/a.ts"));
+
+		expect(await offer({ action: "unready" })).toMatch(/is now a draft\.$/);
+	});
+});
+
 describe("marking a change ready that no council of ours has read", () => {
 	it("goes ahead in a repository the host says is the signed-in person's", async () => {
 		const { offer } = unread("Joel/widgets");

@@ -111,6 +111,20 @@ let
     tint = "person";
     looks = plainLooks;
   };
+
+  # The home's builder run over a test's cases, by the Python a machine
+  # builds its home with, on the folder it builds it from.
+  homeBuilds =
+    { name, cases }:
+    pkgs.runCommandLocal name { } ''
+      ${lib.getExe pkgs.bash} ${cases} ${
+        lib.escapeShellArgs [
+          (lib.getExe pkgs.python3)
+          ./home
+        ]
+      }
+      touch $out
+    '';
 in
 # The ask row's checks change with the kit's ask.ts and the launcher's look
 # code alone, so they sit beside it.
@@ -434,17 +448,24 @@ import ./ask-checks.nix args
   # where one is missing, takes both from the theme it's handed rather than a
   # kit/ among the documents, leaves out and says a tint or ground that isn't
   # a colour, leaves out and says a recorded row whose path leads off the
-  # sites and fails on a declared one, and changes nothing on a second run
-  # (tests/home-builds-from-its-rows.sh).
-  home-builds-from-its-rows = pkgs.runCommandLocal "home-builds-from-its-rows" { } ''
-    ${lib.getExe pkgs.bash} ${./tests/home-builds-from-its-rows.sh} ${
-      lib.escapeShellArgs [
-        (lib.getExe pkgs.python3)
-        ./home
-      ]
-    }
-    touch $out
-  '';
+  # sites and fails on a declared one, lists a proposal with what's to try,
+  # and changes nothing on a second run (tests/home-builds-from-its-rows.sh).
+  home-builds-from-its-rows = homeBuilds {
+    name = "home-builds-from-its-rows";
+    cases = ./tests/home-builds-from-its-rows.sh;
+  };
+
+  # A row of sites.json the builder can't read is left out alone and said on
+  # standard error, by its path or its place and why, while every other row
+  # is built; a page that can't take its strip is said and passed over; bad
+  # rows alone still write the page; a bad row a declared row stands in for
+  # goes unsaid, and a bad declared row fails the build; and only a record
+  # that holds no list of sites, or nests past what Python parses, keeps the
+  # last build (tests/home-builds-past-a-bad-row.sh).
+  home-builds-past-a-bad-row = homeBuilds {
+    name = "home-builds-past-a-bad-row";
+    cases = ./tests/home-builds-past-a-bad-row.sh;
+  };
 
   # What a switch refuses in the declared rows' homes (rows-homes.nix), read
   # in evaluation alone, so the rules cost no machine of their own.

@@ -38,7 +38,11 @@ in `rows.json`'s `taken`, which the skill's reader names. Each reads
 keeps only the rows nothing declares; a session's edit to a live row there no
 longer reaches the home. A home rolled back
 to before `rows.json` leaves the last one in place, so remove it then, or
-its readers keep its rows. The system page
+its readers keep its rows. A row of `sites.json` the home can't read, one
+with no path, name or kind or of a kind it has no word for, is left out
+alone and named in its log with why, and every other row is built; only a
+record that isn't JSON, or holds no list of sites, keeps the last build.
+The system page
 ([`modules/system/site`][system]) is the first, and the mycelium map
 ([`modules/mycelium/site`][map]) is fed live by the node. Code
 ([`modules/repos/site`][code]) draws every repository live from the repos
@@ -54,8 +58,8 @@ gigabyte on a disk, fed by the disk-account daemon. It is declared on
 every machine that imports the local sites, in [`disk.nix`][disk-nix],
 as the network page is: one that imports them without the daemon's
 module, which the workstation role brings to every account, or one whose
-socket is gone, has the page all the same, and the page says no such
-daemon runs there.
+socket is gone, has the page all the same, and the page says the
+daemon's socket isn't there.
 
 The build also writes the strip every one of Joel's sites opens with,
 straight after the page's skip link: the way home and that the page is an

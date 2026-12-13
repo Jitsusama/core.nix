@@ -27,9 +27,16 @@ fn page() -> String {
 /// Whether a node keeps, as it was said, a mission whose two lines
 /// are `line` bytes each and whose count of changes is `changes`.
 fn kept(line: usize, changes: u64) -> bool {
+    keeps(&"a".repeat(line), &"b".repeat(line), changes)
+}
+
+/// Whether a node keeps, as it was said, a mission whose purpose is
+/// `purpose`, which ends when `when` says and whose count of changes
+/// is `changes`.
+fn keeps(purpose: &str, when: &str, changes: u64) -> bool {
     let mission = serde_json::json!({
-        "purpose": "a".repeat(line),
-        "end": {"when": "b".repeat(line)},
+        "purpose": purpose,
+        "end": {"when": when},
         "by": "cell",
         "at": "2026-12-12T15:56:00.000Z",
         "changes": changes,
@@ -72,4 +79,85 @@ fn what_is_written_of_a_missions_bounds_is_what_the_node_keeps() {
             "{PAGE} says once: {written}"
         );
     }
+}
+
+/// The characters `said` names, as the page names one, `U+` and its
+/// number in hex, and a run of them, two such joined by `to`: each as
+/// the first and the last of its run.
+fn named(said: &str) -> Vec<(u32, u32)> {
+    let point = |word: &str| {
+        let word = word.trim_matches(|held: char| !held.is_ascii_alphanumeric() && held != '+');
+        let hex = word.strip_prefix("U+")?;
+        u32::from_str_radix(hex, 16).ok()
+    };
+    let words: Vec<&str> = said.split(' ').collect();
+    let mut runs = Vec::new();
+    let mut at = 0;
+    while at < words.len() {
+        if let Some(first) = point(words[at]) {
+            let joined = words.get(at + 1) == Some(&"to");
+            let last = (words.get(at + 2).copied().filter(|_| joined)).and_then(point);
+            runs.push((first, last.unwrap_or(first)));
+            at += if last.is_some() { 2 } else { 0 };
+        }
+        at += 1;
+    }
+    runs
+}
+
+// The page names the characters a mission's line may not hold by
+// their numbers, laid by hand beside the judging, for whoever writes
+// a harness: one the page names that a node kept would be a line its
+// reader draws turned or with words unseen, and the page's word that
+// an emoji joined by a joiner is refused is the one a writer most
+// needs true.
+#[test]
+fn what_is_written_of_the_characters_a_missions_line_refuses_is_what_the_node_refuses() {
+    let page = page();
+    let opens = "no character that hides or turns its line";
+    let closes = "is refused with them";
+    let (_, said) = page
+        .split_once(opens)
+        .unwrap_or_else(|| panic!("{PAGE} says: {opens}"));
+    let (said, _) = said
+        .split_once(closes)
+        .unwrap_or_else(|| panic!("{PAGE} says, after that: {closes}"));
+    let runs = named(said);
+    assert_eq!(
+        runs,
+        [
+            (0x061c, 0x061c),
+            (0x200e, 0x200e),
+            (0x200f, 0x200f),
+            (0x202a, 0x202e),
+            (0x2066, 0x2069),
+            (0xe0000, 0xe007f),
+            (0x00ad, 0x00ad),
+            (0x180e, 0x180e),
+            (0x200b, 0x200d),
+            (0x2060, 0x2064),
+            (0xfeff, 0xfeff),
+            (0x200d, 0x200d),
+        ],
+        "{PAGE} names each character and each run of them, the joiner again for an emoji"
+    );
+    for point in runs.iter().flat_map(|(first, last)| *first..=*last) {
+        let held = char::from_u32(point).expect("a character");
+        assert!(
+            !keeps(&format!("Carry{held}the oars"), "the oars are stowed", 0),
+            "U+{point:04X}, which {PAGE} names, is refused in a purpose"
+        );
+        assert!(
+            !keeps("Carry the oars", &format!("the oars{held}are stowed"), 0),
+            "and in the `when` of an end"
+        );
+    }
+    assert!(
+        !keeps("Fly the kite, \u{1f469}\u{200d}\u{1f680}", "dusk", 0),
+        "an emoji joined of two by U+200D is refused"
+    );
+    assert!(
+        keeps("Mend the sail \u{2764}\u{fe0f} and \u{1f6f6}", "dusk", 0),
+        "while an emoji drawn by itself, or by its selector, is kept"
+    );
 }

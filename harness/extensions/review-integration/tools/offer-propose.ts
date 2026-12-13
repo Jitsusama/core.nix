@@ -19,6 +19,7 @@ import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
 import { isOwnRepository, withOwnListUnread } from "../own.ts";
 import { GLYPH, proposalLine } from "../render.ts";
 import { councilFirst } from "../reviewed-first.ts";
+import { sizeLine } from "./change-size.ts";
 import { checkoutFacts } from "./offer-checkout.ts";
 import { confirmWrite, missingMethod, proposePanel } from "./offer-gates.ts";
 import type { OfferParams } from "./offer-request.ts";
@@ -141,7 +142,16 @@ export async function propose(
 
 	sayDid(bus, { kind: "pr", where: bound.repo.key, title: made.title });
 	sayProposed(bus, [made.url]);
-	return say(`${GLYPH.lands} ${proposalLine(made)}${asking}`, {
+	const size = await sizeLine(async () => {
+		const changes = bound.provider.changes;
+		if (changes === undefined) {
+			throw new Error(
+				`the ${bound.provider.id} provider gives no diff of a change`,
+			);
+		}
+		return changes.diff(made.ref);
+	});
+	return say(`${GLYPH.lands} ${proposalLine(made)}${asking}\n   ${size}`, {
 		ok: true,
 		change: made.ref.label,
 		url: made.url,
