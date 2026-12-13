@@ -12,7 +12,7 @@ use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, PassedOver};
 use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
-use super::super::carry::gave_in;
+use super::super::carry::{gave_in, keep};
 use super::super::{FORKS, Machine, asked_with, json, machine, scratch};
 use super::each_realm::in_two_realms;
 use super::every::ALL;
@@ -238,15 +238,24 @@ fn a_resume_each_machine_holds_in_its_realm_is_left_alone_untold_under_a_held_lo
 
 #[test]
 fn a_name_owed_in_one_of_its_realms_alone_is_told_as_left_alone_under_a_held_lock() {
-    for (gift, folder) in [
-        (Gift::Resume, "node-counted-owed-resume"),
-        (Gift::Stop, "node-counted-owed-stop"),
+    for (gift, folder, pressed) in [
+        (Gift::Resume, "node-counted-owed-resume", true),
+        (Gift::Stop, "node-counted-owed-stop", true),
+        (Gift::Stop, "node-counted-owed-elsewhere", false),
     ] {
         let state = scratch(folder);
         let mut here = machine();
-        here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
-        pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
-        here.says.remove("sessions");
+        if pressed {
+            here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
+            pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+            here.says.remove("sessions");
+        } else {
+            // Pressed on another machine, so no press's road here
+            // asks it, and the note alone says whom it is owed.
+            keep(&state, ALL, &pause::record(ALL, "mac", 1));
+            fs::create_dir_all(state.join("paused")).expect("a pause folder");
+            File::create(state.join("paused/.lock")).expect("the folder's lock");
+        }
         let said = state.join(format!("stops/{ALL}.json"));
         let mut record = json(&said);
         if gift == Gift::Resume {
@@ -294,7 +303,7 @@ fn a_name_owed_in_one_of_its_realms_alone_is_told_as_left_alone_under_a_held_loc
             "a name noted as holding the record in one realm is owed it all the \
              same in its other, which the note reads apart, so three looks on \
              end under a held lock, a minute through, tell of it left alone \
-             ({gift:?})"
+             ({folder})"
         );
         drop(lock);
         let _ = fs::remove_dir_all(&state);

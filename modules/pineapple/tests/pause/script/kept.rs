@@ -348,7 +348,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     let record = heard("slack:C1:1.000000");
     let mut copy = record.clone();
     copy["carried_from"] = serde_json::json!("listener");
-    let given = carry::script("slack-C1-1.000000", &record, "listener");
+    let given = carry::script("slack-C1-1.000000", &record, "listener", None);
     let (ran, behind) = let_go(&home, RECORD, || bare(&home, &given));
     assert_eq!(
         (ran.0, ran.1.as_str()),
@@ -419,7 +419,7 @@ fn a_copy_taken_away_is_synced_gone_behind_its_script() {
     }
     let stops = home.join(".local/state/pineapple/stops");
     let record = heard("slack:C1:1.000000");
-    let given = carry::script("slack-C1-1.000000", &record, "listener");
+    let given = carry::script("slack-C1-1.000000", &record, "listener", None);
     let (kept, _) = let_go(&home, RECORD, || bare(&home, &given));
     assert_eq!(kept.0, Some(0), "the copy is kept there: {}", kept.1);
     // A stop of that machine's own reader, which no end takes away.
@@ -571,7 +571,7 @@ fn a_record_is_kept_there_unsaid_where_its_sync_fails_or_there_is_none() {
         );
         let (ended, told) = bare(
             &home,
-            &carry::script("slack-C1-1.000000", &record, "listener"),
+            &carry::script("slack-C1-1.000000", &record, "listener", None),
         );
         assert_eq!(
             (ended, told.as_str()),
@@ -631,92 +631,127 @@ fn kept_in(home: &Path) -> Vec<String> {
 
 #[test]
 fn two_runs_of_a_copys_script_at_once_each_put_it_whole_and_leave_nothing_beside_it() {
-    let home = scratch("script copy twice at once");
-    bare_with(
-        &home,
-        &WAITS.replacen("MV", &on_path("mv").to_string_lossy(), 1),
-    );
-    let mut moved = pipe(&home, "moved");
-    let record = heard("slack:C1:1.000000");
-    let given = carry::script("slack-C1-1.000000", &record, "listener");
-    let begin = || {
-        let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
-        let bin = home.join("bare");
-        std::process::Command::new(bin.join("sh"))
-            .arg("-c")
-            .arg(&given)
-            .env("HOME", &home)
-            .env_remove("XDG_STATE_HOME")
-            .env("PATH", &bin)
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .expect("sh runs")
-    };
-    let runs = [begin(), begin()];
-    // Each run's rename, asked and waiting, with its copy written.
-    let renaming = || {
-        let files = fs::read_dir(&home).expect("the home").flatten();
-        let asked = |file: &fs::DirEntry| file.file_name().to_string_lossy().starts_with("moving.");
-        files.filter(asked).count()
-    };
-    let since = Timed::start();
-    while since.within(WAITED) && renaming() < 2 {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let together = renaming();
-    for _ in 0..2 {
-        writeln!(moved).expect("a rename is let go");
-    }
-    let ended: Vec<(Option<i32>, String)> = runs
-        .into_iter()
-        .map(|run| {
-            let ran = run.wait_with_output().expect("the run ends");
-            (
-                ran.status.code(),
-                String::from_utf8_lossy(&ran.stderr).into_owned(),
-            )
-        })
-        .collect();
+    let rows = [
+        ("script copy twice at once", [None, None], ["", ""]),
+        (
+            "script copy in two realms at once",
+            [Some("work"), Some("personal")],
+            [".personal", ".work"],
+        ),
+    ];
+    for (folder, realms, own) in rows {
+        let home = scratch(folder);
+        bare_with(
+            &home,
+            &WAITS.replacen("MV", &on_path("mv").to_string_lossy(), 1),
+        );
+        let mut moved = pipe(&home, "moved");
+        let record = heard("slack:C1:1.000000");
+        let begin = |realm: Option<&str>| {
+            let given = carry::script("slack-C1-1.000000", &record, "listener", realm);
+            let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
+            let bin = home.join("bare");
+            std::process::Command::new(bin.join("sh"))
+                .arg("-c")
+                .arg(&given)
+                .env("HOME", &home)
+                .env_remove("XDG_STATE_HOME")
+                .env("PATH", &bin)
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .expect("sh runs")
+        };
+        let runs = realms.map(begin);
+        // Each run's rename, asked and waiting, with its copy written.
+        let renaming = || {
+            let files = fs::read_dir(&home).expect("the home").flatten();
+            let asked =
+                |file: &fs::DirEntry| file.file_name().to_string_lossy().starts_with("moving.");
+            files.filter(asked).count()
+        };
+        let since = Timed::start();
+        while since.within(WAITED) && renaming() < 2 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let together = renaming();
+        // What each wrote its copy under, less its shell's number.
+        let written: Vec<String> = kept_in(&home)
+            .iter()
+            .map(|file| {
+                file.trim_end_matches(|c: char| c.is_ascii_digit())
+                    .to_owned()
+            })
+            .collect();
+        for _ in 0..2 {
+            writeln!(moved).expect("a rename is let go");
+        }
+        let ended: Vec<(Option<i32>, String)> = runs
+            .into_iter()
+            .map(|run| {
+                let ran = run.wait_with_output().expect("the run ends");
+                (
+                    ran.status.code(),
+                    String::from_utf8_lossy(&ran.stderr).into_owned(),
+                )
+            })
+            .collect();
 
-    let mut copy = record.clone();
-    copy["carried_from"] = serde_json::json!("listener");
-    let stops = home.join(".local/state/pineapple/stops");
-    assert_eq!(
-        (
-            together,
-            ended,
-            kept_in(&home),
-            fs::read_to_string(stops.join("slack-C1-1.000000.json")).ok()
-        ),
-        (
-            2,
-            vec![(Some(0), BEGUN.to_owned()), (Some(0), BEGUN.to_owned())],
-            vec!["slack-C1-1.000000.json".to_owned()],
-            Some(format!("{copy}\n"))
-        ),
-        "two runs of one copy's script, as a machine two realms list is given \
-         at once, each write the copy under a name of their own and rename it \
-         into place: neither fails for the other's rename, the copy is whole, \
-         and nothing is left beside it"
-    );
-    let _ = fs::remove_dir_all(&home);
+        let mut copy = record.clone();
+        copy["carried_from"] = serde_json::json!("listener");
+        let stops = home.join(".local/state/pineapple/stops");
+        assert_eq!(
+            (
+                (together, written),
+                ended,
+                kept_in(&home),
+                fs::read_to_string(stops.join("slack-C1-1.000000.json")).ok()
+            ),
+            (
+                (
+                    2,
+                    own.map(|realm| format!("slack-C1-1.000000.new{realm}."))
+                        .to_vec()
+                ),
+                vec![(Some(0), BEGUN.to_owned()), (Some(0), BEGUN.to_owned())],
+                vec!["slack-C1-1.000000.json".to_owned()],
+                Some(format!("{copy}\n"))
+            ),
+            "two runs of one copy's script, as a machine two realms list is given \
+             at once, each write the copy under a name of their own, which holds \
+             the realm each is asked in ahead of its shell's number, and rename \
+             it into place: neither fails for the other's rename, the copy is \
+             whole, and nothing is left beside it ({folder})"
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
 }
 
+/// A rename that moves nothing and ends the shell that asked it, as
+/// a run is stopped there.
+const ENDS: &str = "#!/bin/sh\nkill -TERM \"$PPID\"\n";
+
 #[test]
-fn a_copy_whose_rename_fails_leaves_nothing_it_wrote_beside_the_stops() {
-    let home = scratch("script copy unmoved");
-    bare_with(&home, UNMOVED);
-    let record = heard("slack:C1:1.000000");
-    let given = carry::script("slack-C1-1.000000", &record, "listener");
+fn a_copy_whose_rename_fails_or_whose_run_is_stopped_leaves_nothing_it_wrote_beside_the_stops() {
+    let rows = [
+        ("script copy unmoved", UNMOVED, "mv: no room\n"),
+        ("script copy stopped", ENDS, ""),
+    ];
+    for (folder, rename, why) in rows {
+        let home = scratch(folder);
+        bare_with(&home, rename);
+        let record = heard("slack:C1:1.000000");
+        let given = carry::script("slack-C1-1.000000", &record, "listener", None);
 
-    let (ended, said) = bare(&home, &given);
+        let (ended, said) = bare(&home, &given);
 
-    assert_eq!(
-        (ended, said, kept_in(&home)),
-        (Some(1), format!("{BEGUN}mv: no room\n"), Vec::new()),
-        "a run that wrote its copy and couldn't rename it fails, saying why, \
-         and takes what it wrote away as it ends, so a failure each minute \
-         leaves no file for each"
-    );
-    let _ = fs::remove_dir_all(&home);
+        assert_eq!(
+            (ended, said, kept_in(&home)),
+            (Some(1), format!("{BEGUN}{why}"), Vec::new()),
+            "a run that wrote its copy and couldn't rename it, or was stopped as \
+             it did by a signal its shell can catch, fails, saying why where it \
+             can, and takes what it wrote away as it ends, so a failure each \
+             minute leaves no file for each ({folder})"
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
 }

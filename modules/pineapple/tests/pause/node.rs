@@ -165,7 +165,7 @@ fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_ma
     );
     let run = format!(
         "mycelium run --need machine=bare -- sh -c {}",
-        script(NAME, &record, "here")
+        script(NAME, &record, "here", None)
     );
     assert!(
         here.asked.contains(&run),
@@ -233,7 +233,7 @@ fn a_resume_goes_to_a_room_as_a_keep_of_the_stop_resumed_and_never_as_a_drop() {
     );
     let run = format!(
         "mycelium run --need machine=mac -- sh -c {}",
-        script(NAME, &resumed, "here")
+        script(NAME, &resumed, "here", None)
     );
     assert!(
         here.asked.contains(&run),
