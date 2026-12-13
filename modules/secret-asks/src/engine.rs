@@ -770,7 +770,8 @@ impl Engine {
     /// A try that fails says why where the words have changed, and
     /// ends what is owed where something now stands in the answer's
     /// way, as [`Engine::answer`] weighs it at the first: put there
-    /// once the answer was owed, it kept it owed for good.
+    /// once the answer was owed, it kept it owed for good. That end
+    /// is said whatever its words, being the last of the answer.
     fn answer_owed(&self, ids: &[String], now: i64) -> Vec<String> {
         let mut owed = self.owed();
         let were: Vec<String> = owed.keys().cloned().collect();
@@ -791,10 +792,11 @@ impl Engine {
                 }
                 Err(why) => why.to_string(),
             };
-            if why != one.why {
+            let in_the_way = folder_in_the_way(&path);
+            if in_the_way || why != one.why {
                 self.tell(3, &format!("can't answer {id}: {why}"));
             }
-            if folder_in_the_way(&path) {
+            if in_the_way {
                 self.forget(id);
                 return false;
             }
