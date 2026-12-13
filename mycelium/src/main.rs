@@ -7067,9 +7067,8 @@ fn both_ends(words: &str, most: usize) -> String {
 /// says them, so one may run past its most by its escapes and each
 /// length is of the words as they came: a key asks any bytes it
 /// likes, a name may be one a way passed on, and whoever reads the
-/// file may print a line of it (the security session's row of 10
-/// December 2026, and the owner's order on it). What reads a line
-/// compares each as kept ([`told_lately`]).
+/// file may print a line of it. What reads a line compares each as
+/// kept ([`told_lately`]).
 fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
     let escaped = mycelium::declared::controls_escaped;
     let first = |words: &str, most| words.chars().take(most).collect::<String>();
@@ -10986,16 +10985,14 @@ fn joined_through(
             )
         });
     };
-    // Round council-20261206T224446246-000069 (F16, F22): a machine a
-    // program reaches takes the ask as a plain command, under no
-    // pinned key, where `attach --on` alone dials the machine by its
-    // bare name with a wait of its own and none of what its node
-    // says. So such a machine is asked in a word of its own, which it
-    // serves as it serves a pinned key's ask.
+    // A machine a program reaches takes the ask as a plain command,
+    // under no pinned key, where `attach --on` alone dials the machine
+    // by its bare name with a wait of its own and none of what its
+    // node says. So such a machine is asked in a word of its own,
+    // which it serves as it serves a pinned key's ask.
     //
-    // Round council-20261207T055706156-000066 (F3, F8, F15): a way
-    // that opens as this program's own is no provider's program but
-    // a wrap round a join that this build didn't take off, as its
+    // A way that opens as this program's own is no provider's program
+    // but a wrap round a join that this build didn't take off, as its
     // node's may be until it is started again. Run with the ask
     // after it, it would join another hold from here and ask the
     // machine, under this machine's pinned key, a word no key may.
@@ -13333,10 +13330,9 @@ mod tests {
         super::refused_lately(state.path(), key, said, now)
     }
 
-    // The security session's low row and our council's (000064) on the
-    // pacing of a refused name's lines: a line dated ahead of now, by
-    // a clock set back or a writer of the state folder, hushed that
-    // name and key until the clock passed it by an hour.
+    // A refused name's line dated ahead of now, by a clock set back
+    // or a writer of the state folder, hushed that name and key until
+    // the clock passed it by an hour: such a line hushes none.
     #[test]
     fn a_refusal_dated_ahead_of_now_hushes_no_line_of_its_name() {
         let now = jiff::Timestamp::now();
@@ -13366,10 +13362,9 @@ mod tests {
         );
     }
 
-    // The security session's row (10 December 2026): what a key asked
-    // was kept whole and unpaced, and said again in why, so one ask
-    // longer than the end of the file the pacing reads left it
-    // nothing whole to read.
+    // What a key asked was kept whole and unpaced, and said again in
+    // why, so one ask longer than the end of the file the pacing
+    // reads left it nothing whole to read.
     #[test]
     fn what_a_key_asked_and_why_are_kept_cut_short_beside_how_long_it_was() {
         let state = refusals_of(&[]);
@@ -13442,10 +13437,9 @@ mod tests {
         );
     }
 
-    // The security session's row of 10 December 2026 and the owner's
-    // order on it: the name, what was asked and why were kept as
-    // given, and a key's ask is any bytes it likes, so whoever
-    // printed a line kept ran its controls.
+    // The name, what was asked and why were kept as given, and a
+    // key's ask is any bytes it likes, so whoever printed a line kept
+    // ran its controls.
     #[test]
     fn what_is_kept_of_a_refusal_has_each_control_in_it_escaped() {
         let state = refusals_of(&[]);
@@ -13710,10 +13704,9 @@ mod tests {
         (told.named, told.dials_in)
     }
 
-    // The security session's row on a worker machine (10 December 2026): the
-    // machine that keeps copies dials a machine, so the machine's node is
-    // told its name alone, and a node that dials that machine
-    // itself takes no second word of it.
+    // The machine that keeps copies dials a worker machine, so that
+    // machine's node is told its name alone, and a node that dials
+    // the machine that keeps copies itself takes no second word of it.
     #[test]
     fn a_node_is_told_the_name_of_a_machine_that_keeps_copies_and_dials_it() {
         let node = |words: &[&str]| {
@@ -13766,11 +13759,11 @@ mod tests {
         );
     }
 
-    // The security session's rows on the machine that keeps copies (9
-    // December 2026): its dial pinned no name, so whoever held a key
-    // in its file said whichever name it chose, and a record let go
-    // by that name would be another machine's. The word says the
-    // name, the node's own to say, ahead of the dial and the file.
+    // The dial of the machine that keeps copies pinned no name, so
+    // whoever held a key in its file said whichever name it chose,
+    // and a record let go by that name would be another machine's.
+    // The word says the name, the node's own to say, ahead of the
+    // dial and the file.
     #[test]
     fn a_word_of_copies_names_the_machine_ahead_of_its_dial_and_its_file_of_keys() {
         use mycelium::link::dial::Way;
@@ -15448,10 +15441,10 @@ mod tests {
         (dir, socket, node)
     }
 
-    // The person's word, 11 December 2026: sessions a cell started for a
-    // review he typed for were held from posting it, each waiting on a
-    // second word of his. A cell says what he typed with the sprout it
-    // asks, for its node to keep on the lane's line.
+    // Sessions a cell started for a review its person typed for were
+    // held from posting it, each waiting on a second word of the
+    // person's. A cell says what was typed with the sprout it asks,
+    // for its node to keep on the lane's line.
     #[test]
     fn a_sprout_below_its_hold_says_what_its_asker_says_was_typed() {
         let typed = typed_said();
@@ -16036,9 +16029,10 @@ mod tests {
 
     /// A session opened through the machine beside the one that holds it.
     /// Each path is wired through end to end before it deepens, so a
-    /// session a link can't reach has a way through that is whole: a
-    /// person whose machine's link to a machine is refused opens that
-    /// machine's session through a machine beside it, named by hand.
+    /// session a link can't reach has a way through that is whole:
+    /// where the link from a person's machine to a worker machine is
+    /// refused, that machine's session is opened through one beside
+    /// it, named by hand.
     mod through {
         use clap::Parser as _;
         use mycelium::link::dial::{Dial as _, Program, Ssh};
@@ -16124,11 +16118,10 @@ mod tests {
             }
         }
 
-        // Round council-20261206T224446246-000069 (F16, F22): a machine
-        // a program reaches takes the ask as a plain command, under no
-        // pinned key, so `attach --on` alone would dial tern by its
-        // bare name, with a wait of its own and none of what its node
-        // says: it is asked in a word of its own.
+        // A machine a program reaches takes the ask as a plain command,
+        // under no pinned key, so `attach --on` alone would dial tern by
+        // its bare name, with a wait of its own and none of what its
+        // node says: it is asked in a word of its own.
         #[test]
         fn a_room_a_program_reaches_is_asked_in_the_word_a_plain_command_serves() {
             let program = Program::parse("moorage-link:sandbox-1").expect("a program and a place");
@@ -17526,11 +17519,9 @@ mod tests {
             assert_eq!(whys, [kept_of(7001), kept_of(7002)], "one an account");
         }
 
-        // The security session's row of 10 December 2026 and the
-        // owner's order on it: the name a key's line gives and the
-        // socket asked at were kept as given. Kept escaped, they are
-        // compared escaped, or a name with a control in it would
-        // keep a line a dial.
+        // The name a key's line gives and the socket asked at were kept
+        // as given. Kept escaped, they are compared escaped, or a name
+        // with a control in it would keep a line a dial.
         #[test]
         fn a_name_and_a_socket_with_controls_are_kept_escaped_and_once_in_the_hour() {
             let dir = tempfile::tempdir().expect("a temporary folder");
@@ -18186,11 +18177,10 @@ mod tests {
             }
         }
 
-        // A title is its session's own text, and this line goes on
-        // to name a command for the person to run: what moves a
-        // terminal's words about, or closes the line's own quoting,
-        // is left out of it (the machine's security session, 11
-        // December 2026).
+        // A title is its session's own text, and this line goes on to
+        // name a command for the person to run: what moves a terminal's
+        // words about, or closes the line's own quoting, is left out of
+        // it.
         #[test]
         fn a_join_of_a_hold_a_boot_ended_says_its_sessions_title_without_controls_or_backticks() {
             let waits = json!({"state": "waits", "was": WAS});
