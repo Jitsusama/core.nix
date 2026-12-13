@@ -2,9 +2,11 @@
   a yes releases the one item to the checker alone, which says its length and never the value;
   an ask for another item reads nothing and draws no row; a yes for a line that changed since it
   was drawn is refused and drawn again; an ask's file written again while a yes reads it is
-  left as it stands, whatever the yes read; a pipe or a link at an ask's path is refused unread,
-  a pipe nobody writes holding up neither a look nor a yes, and a folder there is passed over;
-  a yes while locked reads nothing; a yes past the
+  left as it stands, whatever the yes read; a pipe, a link or a socket at an ask's path is
+  refused unread, a pipe nobody writes holding up neither a look nor a yes, and a folder there
+  is passed over; a pipe, a link, a file or a socket left at an ask's mark or where its answer
+  is written holds nothing up, has nothing written where it leads and is no mark; a file past
+  the most an ask may hold is no ask; a yes while locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal is one line whatever an ask's file says, a value unread said at warning in its
   releaser's fixed words for a fault of the machine's, and at notice with no why for none

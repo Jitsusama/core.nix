@@ -9,6 +9,7 @@
 mod journal;
 mod piped;
 mod swapped;
+mod unread;
 
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
@@ -744,6 +745,15 @@ fn a_yes_naming_no_ask_held_has_nothing_read_or_asked_for_it() {
         .lock()
         .expect("what happens meanwhile is held by a thread that failed") =
         Some(Box::new(move || was.store(true, Ordering::SeqCst)));
+    // The releaser is asked only of a file that reads as an ask, so
+    // what follows any reading says whether one was made.
+    let opened = Arc::new(AtomicBool::new(false));
+    let had = Arc::clone(&opened);
+    *stood
+        .once_read
+        .lock()
+        .expect("what happens once the ask is read is held by a thread that failed") =
+        Some(Box::new(move || had.store(true, Ordering::SeqCst)));
     let mut yes = stood.yes();
     yes["key"] = json!(format!("ask:{unheld}"));
     let answer = stood.engine.release(&yes);
@@ -756,5 +766,9 @@ fn a_yes_naming_no_ask_held_has_nothing_read_or_asked_for_it() {
     assert!(
         !asked.load(Ordering::SeqCst),
         "the releaser was asked of an ask the engine never held"
+    );
+    assert!(
+        !opened.load(Ordering::SeqCst),
+        "a file was read for a yes naming an ask the engine never held"
     );
 }
