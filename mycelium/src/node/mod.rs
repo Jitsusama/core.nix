@@ -164,6 +164,7 @@ mod sensed;
 mod sensing;
 mod signals;
 mod spares;
+mod sprouted;
 pub use spares::Trees;
 pub(crate) mod standing;
 mod start_unread;
@@ -20774,12 +20775,6 @@ impl<S: Store> Shared<S> {
         self.store.ended(pid);
     }
 
-    /// Starts a session of new work held in no window, as `mycelium
-    /// sprout` asks, in the folder its asker would find: judged on the
-    /// disk as the asker sees it, so an agent never has a session begun
-    /// where it couldn't reach itself. Where the asker's view can't be
-    /// read, the person's ask is judged on the node's disk and an agent's
-    /// is refused. It starts as a [`Start`] does, under the same limits.
     /// The places work can begin in, as the asker sees them ([`placed`]).
     async fn places(&self) -> Reply {
         let (by, _) = self.judged().await?;
@@ -20789,100 +20784,6 @@ impl<S: Store> Shared<S> {
         tokio::task::spawn_blocking(move || placed(by, client.zip(started), &processes, &home))
             .await
             .map_err(|error| format!("the places couldn't be read: {error}"))?
-    }
-
-    async fn sprout(&self, asked: Sprout) -> Answer {
-        self.sprouted_within(asked, SPROUT_PRESENT_WITHIN).await
-    }
-
-    /// Sprouts as [`Self::sprout`] does, waiting `patience` for a session
-    /// of its start to be present.
-    async fn sprouted_within(&self, mut asked: Sprout, patience: Duration) -> Answer {
-        if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
-            return Answer::Refused(refused);
-        }
-        let by = match self.judged().await {
-            Ok((by, _)) => by,
-            Err(why) => return Answer::Err(why),
-        };
-        let Some(home) = std::env::home_dir() else {
-            return Answer::Err("the node has no home folder".to_owned());
-        };
-        let here = self.machine.clone();
-        let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
-        let (client, started, processes) =
-            (self.client, self.client_started, self.processes.clone());
-        let (held, typed) = (self.held.clone(), asked.typed.take());
-        let among = self.asked_among();
-        // What's declared is read, and its folders resolved, beside the
-        // judging, off the node's serving thread, so a folder that hangs
-        // holds up only this sprout; and how its asker's hold stood,
-        // which is read of that hold's record and kept only where the
-        // sessions standing here claim it for one alone.
-        let judged = tokio::task::spawn_blocking(move || {
-            // Read as it starts, so a switch's new word counts from then.
-            let declared = crate::declared::kept(&declared_at);
-            let connected = client.zip(started);
-            let declared = (declared.as_ref(), &guarded);
-            let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
-            let asking = client.map(|client| (client, started));
-            (
-                judged,
-                asking_hold::of_client(&held, asking, (&processes, &among), typed),
-            )
-        })
-        .await;
-        let (
-            (
-                sprout::Sprouted {
-                    start, left_out, ..
-                },
-                moved,
-            ),
-            (stood, dropped),
-        ) = match judged {
-            Ok((Ok(sprouted), stood)) => (sprouted, stood),
-            Ok((Err(refused), _)) => return refused,
-            Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
-        };
-        // Said once the sprout is judged one that starts, so a sprout
-        // refused says nothing of what it would have kept.
-        if let Some(dropped) = dropped {
-            said!("{dropped}");
-        }
-        // A log that can't be written takes nothing from the asker, whose
-        // session started or didn't as the reply says.
-        // A write that panicked leaves at most part of a line behind,
-        // which takes nothing from the lines after it.
-        // The move is logged before the start, so a refusal naming the
-        // rule's folder, logged as it goes, follows what explains it.
-        if let Some(moved) = moved {
-            let mut log = self
-                .log
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
-        }
-        // What its seed left out is logged as it starts, so one left
-        // running far, though not proved, still says it. One carrying a
-        // zone waits for a room to cut its tree too.
-        let patience = cut::waits_for(&start, patience);
-        // Asked as this client, saying how its hold stood.
-        let mut asking = self.clone();
-        asking.sprout_stood = stood.map(Arc::new);
-        let reply = asking.start(fenced_for_the_cloud(by, start)).await;
-        {
-            let mut log = self
-                .log
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let _ = left_out.tell(&reply, &mut *log);
-        }
-        match reply {
-            Ok(Response::Started(started)) => self.proved(started, patience).await,
-            other => other,
-        }
-        .into()
     }
 
     /// Forks the session `asked` names, here, as `mycelium fork` asks: a
@@ -28192,6 +28093,8 @@ mod tests {
     mod never_answered;
     // And a sprout asked for no repository, begun in a folder it makes.
     mod no_repository;
+    // And what the log says of a sprout, each line by its id.
+    mod sprout_said;
     // And a secret's value handed to a node.
     mod secret;
     // And the holds a node keeps word of past a boot.
@@ -67217,61 +67120,6 @@ exec sleep 30 >/dev/null 2>&1
             panic!("the name is still held for tern");
         };
         assert!(reopens, "and still held as such a reopening");
-    }
-
-    // What a sprout's seed left out goes to the node's log once its
-    // session started, a line naming the session as the start answered;
-    // a sprout whose start was refused logs nothing, since no quest is
-    // made of it.
-    #[tokio::test]
-    async fn the_node_logs_what_a_sprouts_seed_left_out_once_its_session_started() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut skiff = forking_skiff(dir.path(), &[], By::Person);
-        let kept = Arc::new(Mutex::new(Vec::<u8>::new()));
-        let log: Arc<Mutex<Vec<u8>>> = Arc::clone(&kept);
-        skiff.log = log;
-        let sprout = |on: &str| Sprout {
-            from: Some("QEST-1".to_owned()),
-            on: Some(on.to_owned()),
-            ..sprout_on_skiff(dir.path())
-        };
-        let logged = || {
-            let kept = kept.lock().expect("the log");
-            String::from_utf8(kept.clone()).expect("words")
-        };
-
-        let sprouting = skiff.sprouted_within(sprout("skiff"), PATIENCE);
-        tokio::pin!(sprouting);
-        let given = holder_given(dir.path(), &mut sprouting).await;
-        let mut let_go = LetGo::default();
-        let (holder, program) =
-            holds_for_real(&dir.path().join("held"), given_after(&given, "--id"));
-        let_go.0.extend([holder, program]);
-        present_running(&skiff, ("s-tea", "TEA001"), program);
-        let started = tokio::time::timeout(PATIENCE, sprouting)
-            .await
-            .expect("it answers once present");
-        let Answer::Ok(Response::Started(started)) = started else {
-            panic!("the person's sprout starts here: {started:?}");
-        };
-        let said = logged();
-        assert_eq!(said.lines().count(), 1, "one line: {said}");
-        assert!(
-            said.starts_with("sprout sprout-")
-                && said.contains(&format!(
-                    " on skiff, held as {}: its seed leaves out the cell it came from",
-                    started.held
-                )),
-            "naming the sprout, where it started and its session: {said}"
-        );
-
-        kept.lock().expect("the log").clear();
-        let refused = skiff.sprout(sprout("tern")).await;
-        assert!(
-            matches!(refused, Answer::Err(_)),
-            "no link reaches tern: {refused:?}"
-        );
-        assert_eq!(logged(), "", "nothing for a start refused");
     }
 
     /// Skiff holding `sessions`, each an id, its address and where it

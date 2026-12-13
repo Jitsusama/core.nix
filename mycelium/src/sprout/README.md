@@ -4,6 +4,10 @@ What `../sprout.rs` keeps apart from itself for its length:
 
 - `asks.rs`: what a sprout asks the node to start, and what its seed
   leaves out.
+- `left_out.rs`: what a sprout's seed leaves out, and what is said
+  of the sprout by its id: where its start went, what was left out
+  once that start has answered, and how the proof of its session
+  ended.
 - `quest.rs`: the quest a sprout names for its session to work. The
   id it is held to and how a word that is none is refused, what its
   session is told in place of the words that have it make a quest,

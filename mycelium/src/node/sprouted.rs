@@ -1,0 +1,127 @@
+//! A sprout as the node takes it: judged where its asker stands,
+//! started as any start is, and answered once a session of it is
+//! present, its log saying by the sprout's id where it went and how
+//! the proof of its session ended.
+
+use std::io;
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, fenced_for_the_cloud, sprouted};
+use crate::sprout;
+use crate::store::Store;
+use crate::wire::{Answer, Response, Sprout};
+
+impl<S: Store> Shared<S> {
+    /// Starts a session of new work held in no window, as `mycelium
+    /// sprout` asks, in the folder its asker would find: judged on the
+    /// disk as the asker sees it, so an agent never has a session begun
+    /// where it couldn't reach itself. Where the asker's view can't be
+    /// read, the person's ask is judged on the node's disk and an agent's
+    /// is refused. It starts as a [`Start`] does, under the same limits.
+    ///
+    /// [`Start`]: crate::wire::Start
+    pub(in crate::node) async fn sprout(&self, asked: Sprout) -> Answer {
+        self.sprouted_within(asked, SPROUT_PRESENT_WITHIN).await
+    }
+
+    /// Sprouts as [`Self::sprout`] does, waiting `patience` for a session
+    /// of its start to be present.
+    pub(in crate::node) async fn sprouted_within(
+        &self,
+        mut asked: Sprout,
+        patience: Duration,
+    ) -> Answer {
+        if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
+            return Answer::Refused(refused);
+        }
+        let by = match self.judged().await {
+            Ok((by, _)) => by,
+            Err(why) => return Answer::Err(why),
+        };
+        let Some(home) = std::env::home_dir() else {
+            return Answer::Err("the node has no home folder".to_owned());
+        };
+        let here = self.machine.clone();
+        let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
+        let (client, started, processes) =
+            (self.client, self.client_started, self.processes.clone());
+        let (held, typed) = (self.held.clone(), asked.typed.take());
+        let among = self.asked_among();
+        // What's declared is read, and its folders resolved, beside the
+        // judging, off the node's serving thread, so a folder that hangs
+        // holds up only this sprout; and how its asker's hold stood,
+        // which is read of that hold's record and kept only where the
+        // sessions standing here claim it for one alone.
+        let judged = tokio::task::spawn_blocking(move || {
+            // Read as it starts, so a switch's new word counts from then.
+            let declared = crate::declared::kept(&declared_at);
+            let connected = client.zip(started);
+            let declared = (declared.as_ref(), &guarded);
+            let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
+            let asking = client.map(|client| (client, started));
+            (
+                judged,
+                asking_hold::of_client(&held, asking, (&processes, &among), typed),
+            )
+        })
+        .await;
+        let (
+            (
+                sprout::Sprouted {
+                    start, left_out, ..
+                },
+                moved,
+            ),
+            (stood, dropped),
+        ) = match judged {
+            Ok((Ok(sprouted), stood)) => (sprouted, stood),
+            Ok((Err(refused), _)) => return refused,
+            Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
+        };
+        // Said once the sprout is judged one that starts, so a sprout
+        // refused says nothing of what it would have kept.
+        if let Some(dropped) = dropped {
+            said!("{dropped}");
+        }
+        // The move is logged before the start, so a refusal naming the
+        // rule's folder, logged as it goes, follows what explains it.
+        if let Some(moved) = moved {
+            self.logs(|log| io::Write::write_all(log, format!("{moved}\n").as_bytes()));
+        }
+        // Where it went and what its seed left out are logged as it
+        // starts, so one left running far, though not proved, still
+        // says them. One carrying a zone waits for a machine to cut its
+        // tree too.
+        let patience = cut::waits_for(&start, patience);
+        // Asked as this client, saying how its hold stood.
+        let mut asking = self.clone();
+        asking.sprout_stood = stood.map(Arc::new);
+        let reply = asking.start(fenced_for_the_cloud(by, start)).await;
+        self.logs(|log| left_out.tell_began(&reply, log));
+        match reply {
+            Ok(Response::Started(started)) => {
+                // The proof takes the start, and its line is said of
+                // that start whichever way the proof ends.
+                let began = started.clone();
+                let proved = self.proved(started, patience).await;
+                self.logs(|log| left_out.tell_proved(&began, &proved, log));
+                proved
+            }
+            other => other,
+        }
+        .into()
+    }
+
+    /// Has `write` write to the node's log. A log that can't be written
+    /// takes nothing from the asker, whose session started or didn't as
+    /// its reply says, and a write that panicked leaves at most part of
+    /// a line behind, which takes nothing from the lines after it.
+    fn logs(&self, write: impl FnOnce(&mut (dyn io::Write + Send)) -> io::Result<()>) {
+        let mut log = self
+            .log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _ = write(&mut *log);
+    }
+}

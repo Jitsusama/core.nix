@@ -756,6 +756,12 @@ areas sharing one would hide one from a reader:
   socket. One that is no quest's id refused before anything is
   judged or held, by the code a launcher knows, ending on the call
   that lists the quests held in the node's own realm.
+- `sprout_said.rs`: what the node's log says of a sprout, each line
+  by the sprout's id. Where its start went, then what its seed left
+  out, then that a session of it is present, each line beginning
+  with the first; a start refused, said as begun nowhere with the
+  refusal's words; and a sprout no session of which was present in
+  time, said with the words its asker was answered.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
