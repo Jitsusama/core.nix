@@ -66,6 +66,13 @@ const cut = (text: string, room: number): string => {
 const STOPS = "...";
 
 /**
+ * How many characters of its name a cell says on the map: at rest; whole,
+ * where the keys are on it; and shorter, where it must be said and the
+ * longer finds no place.
+ */
+const SAID = { rest: 28, whole: 64, shorter: 20 } as const;
+
+/**
  * What tells a text's characters apart as a reader sees them: a letter
  * with its accent is one, and so are pictures joined as one, though each
  * is several of the units a string counts.
@@ -336,4 +343,4 @@ const nameOf = (cell: Nameable): Name => {
 };
 
 export type { Name, NamedFrom };
-export { branchOf, brief, cut, nameOf, repoName, telling, wholeRepositoryOf };
+export { branchOf, brief, cut, nameOf, repoName, SAID, telling, wholeRepositoryOf };
