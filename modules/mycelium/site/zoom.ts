@@ -79,10 +79,19 @@ function held({ view, frame, span }: Ground): View {
   };
 }
 
-/** The view of `on` gone `by` times closer about the point `at` on screen, which stays put. */
+/**
+ * The view of `on` gone `by` times closer about the point `at` on screen,
+ * which stays put. One as close as it goes already, or the whole web asked
+ * to go further out, is the view it was, to its last place: worked out
+ * again about a point it came back a rounding's worth elsewhere, which set
+ * the map gliding nowhere.
+ */
 function about(on: Ground, at: Place, by: number): View {
   const { view } = on;
   const z = Math.min(CLOSEST, Math.max(1, view.z * by));
+  if (z === view.z) {
+    return held(on);
+  }
   const scale = z / view.z;
   return held({
     ...on,

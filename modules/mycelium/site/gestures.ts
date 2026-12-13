@@ -2,15 +2,17 @@
 // wheel goes closer about the pointer, and so does a trackpad's pinch, which
 // a browser tells as a wheel with Control held; two fingers pinch about
 // their middle; a drag moves the web; and a double press on open ground goes
-// a step closer there. The keys' steps come through here too, so one place
-// holds the view he has of the web with nothing open. It tells the page
-// that view moved, and whether to glide there, and nothing else: a press
-// stays the page's own, and a drag ends in none.
+// a step closer there. The keys' steps come through here too, and the view
+// following the keys to a mark out of sight (follow.ts), so one place holds
+// the view he has of the web with nothing open. It tells the page that view
+// moved, and whether to glide there, and nothing else: a press stays the
+// page's own, and a drag ends in none.
 
+import { holding } from "./follow.ts";
 import type { Frame, Place } from "./layout.ts";
 import { type View, WHOLE } from "./view.ts";
 import type { Ground } from "./zoom.ts";
-import { about, held, middleOf, moved, nearness, STEP, spanOf, turned } from "./zoom.ts";
+import { about, CLOSEST, held, middleOf, moved, nearness, STEP, spanOf, turned } from "./zoom.ts";
 
 /** How far a pointer may wander, in px, and its press still be a press and no drag. */
 const SLOP = 4;
@@ -67,12 +69,33 @@ class Gestures {
     return this.view !== WHOLE;
   }
 
-  /** Goes `by` times closer about the point `at` on screen, or the ground's middle, gliding. */
-  step(by: number, at?: Place): void {
+  /** Whether that view is as close as the map goes, where a step closer moves nothing. */
+  get closest(): boolean {
+    return this.#on()?.view.z === CLOSEST;
+  }
+
+  /**
+   * Goes `by` times closer about the point `at` on screen, or the ground's middle, gliding:
+   * whether the view moved, which it doesn't at the closest, nor while a cell is open.
+   */
+  step(by: number, at?: Place): boolean {
     const on = this.#on();
-    if (on !== undefined) {
-      this.#set(about(on, at ?? middleOf(on.frame), by), true);
+    return on !== undefined && this.#set(about(on, at ?? middleOf(on.frame), by), true);
+  }
+
+  /**
+   * Has the view follow the keys to the mark `id`: where that mark is out of sight it
+   * glides, as near as it is, just far enough to hold it in sight (follow.ts), and
+   * answers that it moved. Nothing moves under a pointer held down, whose drag the view is,
+   * nor before a wheel's turn is drawn.
+   */
+  hold(id: string | null): boolean {
+    const on = this.#on();
+    const at = id === null ? undefined : this.#laid()?.places?.get(id);
+    if (on === undefined || at === undefined || this.#down.size > 0 || this.#frame !== undefined) {
+      return false;
     }
+    return this.#set(holding(on, at), true);
   }
 
   /** Shows the whole web again, gliding out to it. */
@@ -90,12 +113,15 @@ class Gestures {
     return { ...on, view: held(on) };
   }
 
-  /** Takes `to` as the view, and tells the page where it moved: at once, or in the next frame. */
-  #set(to: View, glided: boolean): void {
+  /**
+   * Takes `to` as the view, and tells the page where it moved, at once or in the next
+   * frame: whether it moved at all.
+   */
+  #set(to: View, glided: boolean): boolean {
     const was = this.view;
     this.#view = to;
     if (to.z === was.z && to.dx === was.dx && to.dy === was.dy) {
-      return;
+      return false;
     }
     // The map says how many times in it is seen, for its sheet and for whoever checks it.
     const near = nearness(to);
@@ -113,6 +139,7 @@ class Gestures {
         this.#told(false);
       });
     }
+    return true;
   }
 
   /** Where `event` fell on the map, in its own px. */

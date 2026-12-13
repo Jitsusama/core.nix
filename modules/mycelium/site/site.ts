@@ -15,6 +15,7 @@ import { addressed, landing, told } from "./address.ts";
 import { type Watches, watch } from "./feeds.ts";
 import { footOf } from "./foot.ts";
 import { Finder } from "./finder.ts";
+import { atClosest, stayed, walkedOn } from "./follow.ts";
 import { writeFoot, writeNear } from "./footing.ts";
 import { Gestures } from "./gestures.ts";
 import { Glide } from "./glide.ts";
@@ -27,7 +28,7 @@ import { busiest } from "./said.ts";
 import { Stage } from "./stage.ts";
 import { lineOf } from "./tree.ts";
 import { type View, viewOf } from "./view.ts";
-import { type Step, walked, wayOf, wayWords } from "./walk.ts";
+import { type Reached, type Step, walked, wayOf } from "./walk.ts";
 import { needing, restOf, type Web, webOf } from "./web.ts";
 import { Work } from "./work.ts";
 import { STEP } from "./zoom.ts";
@@ -88,6 +89,10 @@ function say(words: string): void {
 /** The marks a find has found, or none while nothing is being found. */
 const foundOf = (): Set<string> | null => (web === undefined ? null : finder.found(web));
 
+/** The mark the keys are on as last drawn, where a person can see it there. */
+const inSight = (): Reached | undefined =>
+  stage.walked.find((each) => each.id === cursor && each.unseen !== true);
+
 /** Draws the map as it stands, `settled` once the view has come to rest. */
 function drawWeb(settled: boolean): void {
   const { places, frame } = placing;
@@ -107,7 +112,7 @@ function drawWeb(settled: boolean): void {
 }
 
 /** Draws the page as it stands: its foot, and the map or the outline in its place. */
-function draw(): void {
+function draw(arrived = false): void {
   sayFoot();
   const { places, frame } = placing;
   if (now === undefined || web === undefined || places === undefined || frame === undefined) {
@@ -125,7 +130,10 @@ function draw(): void {
     outlining.draw({ now, web, query: finder.query });
     return;
   }
-  if (!glide.moving) {
+  // The view follows the keys (follow.ts) where they have just `arrived` out of sight, and
+  // where a reading or a resized window took their mark out of it: never where his hands did.
+  const followed = (arrived || inSight() !== undefined) && hands.hold(cursor);
+  if (!(followed || glide.moving)) {
     show(false);
   }
   land();
@@ -169,6 +177,8 @@ function openCell(id: string | null): void {
   open = id;
   last = undefined;
   follows();
+  // Stepping out comes back to the view he had, moved to hold the cell where it is out of it.
+  hands.hold(cursor);
   show(true);
 }
 
@@ -217,28 +227,24 @@ function showOutline(shown: boolean): void {
 }
 
 /**
- * Walks the cursor one step `key`'s way among the marks the keys reach, those in sight,
- * or says none lies there.
+ * Walks the cursor one step `key`'s way among the marks the keys reach, or says none lies
+ * there: with a cell open those of its own in sight, and else every mark, the view following.
  */
 function walk(key: string): void {
   const heading = wayOf(key);
   if (heading === undefined || cursor === null || web === undefined) {
     return;
   }
-  const to = walked(key, cursor, stage.walked, last);
-  const name = web.marks.get(cursor)?.cell?.short ?? "a cell that has ended";
+  const to = (open === null ? walkedOn : walked)(key, cursor, stage.walked, last);
   if (to === null) {
-    const again = note.startsWith("Nothing");
-    say(
-      `${again ? "Still nothing" : "Nothing"} ${wayWords(heading)} ${name}; the keys stay on it.`,
-    );
+    say(stayed(heading, web.marks.get(cursor)?.cell?.short ?? "a cell that has ended", note));
     return;
   }
   last = { key, from: cursor, to };
   cursor = to;
   put = true;
   note = "";
-  draw();
+  draw(true);
 }
 
 /** Opens the cell the cursor is on, or shuts it when it is the one open. */
@@ -253,10 +259,10 @@ function stepOut(): void {
   openCell(null);
 }
 
-/** Goes a step closer about the mark the keys are on, where it is in sight, or `by` back out. */
+/** Goes a step closer about the keys' mark, where in sight, or `by` back out, or says why not. */
 function nearer(by = STEP): void {
-  const on = stage.walked.find((each) => each.id === cursor && each.unseen !== true);
-  hands.step(by, on);
+  // A step lets go of what the foot last said; one the closest view refuses is said instead.
+  say(hands.step(by, inSight()) || !hands.closest ? "" : atClosest(note));
   map.focus({ preventScroll: true });
 }
 
@@ -309,7 +315,7 @@ const finder = new Finder(
         cursor = first;
         put = true;
       }
-      draw();
+      draw(first !== undefined);
     },
     back: () => (outlined() ? tree : map).focus({ preventScroll: true }),
   },
@@ -473,7 +479,7 @@ windowChanges({
     stage.forgetWidths();
     place();
   },
-  look: draw,
+  look: () => draw(),
   keys,
 });
 globalThis.addEventListener("hashchange", land);
