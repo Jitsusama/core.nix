@@ -144,6 +144,44 @@ fn error_said(before: usize) -> Vec<String> {
     said_past(before, "letting go of wren's word of lane-1")
 }
 
+/// Holds skiff to wren's word of lane-1 standing, to having
+/// refused `far`'s stub of it once, which is the stub put and not
+/// one dropped before the store was asked, and to having said
+/// nothing of a word let go: `when` says what came before.
+fn assert_left(skiff: &Memory, before: usize, far: &str, when: &str) {
+    assert_eq!(
+        lane_held(skiff),
+        held_as("wren", None),
+        "whose word skiff holds of lane-1 {when}"
+    );
+    let refused = said_past(before, &format!("refused lane-1 from {far}"));
+    assert_eq!(
+        refused.len(),
+        1,
+        "how often skiff's log says it refused {far}'s word of lane-1 {when}: {refused:?}"
+    );
+    assert_eq!(
+        let_go_said(before),
+        [] as [String; 0],
+        "what skiff's log says of letting a word of lane-1 go {when}"
+    );
+}
+
+/// Lets wren's word of lane-1 go, as wren's own link would as it
+/// said the session ended, and holds skiff to keeping `lands`
+/// after: the word skiff refused waited to be put again, and was.
+async fn assert_waited(skiff: &Memory, lands: &Held) {
+    skiff
+        .remove_presence("lane-1", "wren")
+        .expect("wren's word of lane-1 is let go");
+    until_held(
+        skiff,
+        lands,
+        "once wren's word went, which the word skiff refused waited for",
+    )
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_makers_stub_takes_the_place_of_a_word_held_out_of_reach() {
     let skiff = skiff_holding_wrens();
@@ -383,4 +421,292 @@ async fn a_word_gone_by_a_removal_that_ended_in_an_error_leaves_the_stub_to_land
         "how often skiff's log says it refused tern's word of lane-1, whose put found \
          wren's word in its way before the removal: {refused:?}"
     );
+}
+
+/// Has tern, which made skiff, tell lane-1 as living on gull, and
+/// holds skiff, two rounds of the link's keeps after, to wren's word
+/// standing and tern's refused once ([`assert_left`]), and then to
+/// that word having waited ([`assert_waited`]): `so` says what was
+/// so of wren.
+async fn left_through_two_rounds(skiff: &Memory, so: &str) {
+    let before = crate::lines::said().len();
+    let (_dir, (_end, mut lines, _writing)) = told_on(skiff, HOME, "gull").await;
+    through_keeps(&mut lines, 2).await;
+    assert_left(
+        skiff,
+        before,
+        "tern",
+        &format!("two rounds after the machine that made skiff told it on gull, {so}"),
+    );
+    assert_waited(skiff, &held_as("tern", Some("gull"))).await;
+}
+
+// A machine in reach says of its own sessions what is so, and its
+// link says an end as it comes: a stub naming another machine
+// waits for that, however it was told.
+#[tokio::test(start_paused = true)]
+async fn a_makers_stub_leaves_a_word_held_in_reach() {
+    let skiff = skiff_holding_wrens();
+    let before = crate::lines::said().len();
+    let _link = told_on(&skiff, HOME, "gull").await;
+    assert_left(
+        &skiff,
+        before,
+        "tern",
+        "once the machine that made skiff told it on gull while wren was in reach",
+    );
+    assert_waited(&skiff, &held_as("tern", Some("gull"))).await;
+}
+
+// A link that drops marks its machine's sessions out of reach at
+// once and is made again within seconds: a mark a minute short of one
+// that lets a word go lets none go, at the stub's telling or
+// through two rounds of the link's keeps after it. The keeps move
+// the link's clock and the mark is read by the machine's, so it is
+// as old at each.
+#[tokio::test(start_paused = true)]
+async fn a_makers_stub_leaves_a_word_seen_out_of_reach_for_nine_minutes() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, 9 * MINUTE, 9 * MINUTE);
+    left_through_two_rounds(&skiff, "wren nine minutes out of reach").await;
+}
+
+// A node that starts marks each machine no link carries out of
+// reach since its last link, which may be hours back, and as seen
+// so only since the start: the ten minutes are of time seen, so a
+// machine that was linked as the node stopped has them to link
+// again.
+#[tokio::test(start_paused = true)]
+async fn a_makers_stub_leaves_a_word_dropped_an_hour_ago_and_seen_gone_for_a_minute() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, MINUTE);
+    left_through_two_rounds(
+        &skiff,
+        "wren's link an hour gone and skiff's node a minute up",
+    )
+    .await;
+}
+
+// A machine linked again holds its claim from the moment it is let
+// in, and says each of its sessions again after: until it has, a
+// session's mark stands as old as it was. Its word is left to its
+// link.
+#[tokio::test(start_paused = true)]
+async fn a_makers_stub_leaves_a_word_long_out_of_reach_whose_machine_is_linked_again() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    let _wrens = skiff
+        .claim("wren")
+        .expect("wren's claim can be asked for")
+        .expect("no link holds wren's claim yet");
+    left_through_two_rounds(
+        &skiff,
+        "wren an hour out of reach by its mark and its claim held as a link of its own \
+         holds it",
+    )
+    .await;
+}
+
+// A link let in may drop before it has said each of its machine's
+// sessions again, and the mark of one it didn't reach stands as old
+// as it was: a machine let in a minute ago was in reach then, so its
+// word is left until ten minutes have passed from that.
+#[tokio::test(start_paused = true)]
+async fn a_makers_stub_leaves_a_word_long_out_of_reach_whose_machine_was_let_in_a_minute_ago() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    skiff
+        .mark_admitted("wren", now() - MINUTE)
+        .expect("that a link with wren was let in is kept");
+    left_through_two_rounds(
+        &skiff,
+        "wren an hour out of reach by its mark and a link with it let in a minute ago",
+    )
+    .await;
+}
+
+// A word held came over a link, and a link leaves a mark of when
+// it was let in: where none reads, as one a fault hides, skiff can't
+// tell that wren wasn't let in a minute ago, so its word is left.
+#[tokio::test(start_paused = true)]
+async fn a_makers_stub_leaves_a_word_long_out_of_reach_whose_machine_bears_no_mark_of_a_link() {
+    let skiff = skiff_holding_wrens();
+    let at = now();
+    store::out_of_reach(&skiff, "wren", at - HOUR, Some(at - HOUR), at);
+    left_through_two_rounds(
+        &skiff,
+        "wren an hour out of reach by its mark and no mark of a link with it kept",
+    )
+    .await;
+}
+
+// Only the machine that made this one places sessions on it and
+// tells it where the others' live: an end that made nothing says a
+// stub as any machine may, and takes no session by it, though the
+// record names it.
+#[tokio::test(start_paused = true)]
+async fn a_stub_of_an_end_that_made_nothing_leaves_a_word_held_out_of_reach() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    let made_nothing = Far {
+        made: false,
+        ..HOME
+    };
+    let before = crate::lines::said().len();
+    let _link = told_on(&skiff, made_nothing, "gull").await;
+    assert_left(
+        &skiff,
+        before,
+        "tern",
+        "once tern, which says it made no machine, told it on gull",
+    );
+    assert_waited(&skiff, &held_as("tern", Some("gull"))).await;
+}
+
+// An end's word that it made this machine is heard only over a
+// link a key pinned to its name let in, and only of the machine the
+// record of the maker names: tern by no such key, and osprey saying
+// so where the record names tern, take no session by a stub.
+#[tokio::test(start_paused = true)]
+async fn a_stub_of_an_end_not_borne_out_as_the_maker_leaves_a_word_held_out_of_reach() {
+    let osprey = Far {
+        machine: "osprey",
+        ..HOME
+    };
+    for far in [BY_NO_KEY, osprey] {
+        let skiff = skiff_holding_wrens();
+        wren_gone(&skiff, HOUR, HOUR);
+        let before = crate::lines::said().len();
+        let _link = told_on(&skiff, far, "gull").await;
+        let how = if far.proved {
+            ""
+        } else {
+            " over a link no pinned key let in"
+        };
+        assert_left(
+            &skiff,
+            before,
+            far.machine,
+            &format!(
+                "once {}, saying it made skiff{how}, told it on gull, where skiff's record \
+                 of its maker names tern",
+                far.machine
+            ),
+        );
+        assert_waited(&skiff, &held_as(far.machine, Some("gull"))).await;
+    }
+}
+
+// On a machine whose record names no maker, the first end a pinned
+// key proved that says it made the machine is kept as the maker,
+// and the record marked as kept so: a machine beside this one may
+// say that word before its maker does, so such an end takes no
+// session by a stub.
+#[tokio::test(start_paused = true)]
+async fn a_stub_of_a_maker_kept_on_its_own_first_word_leaves_a_word_held_out_of_reach() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("kept");
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    let before = crate::lines::said().len();
+    let _link = told_over(&skiff, &kept, HOME, "gull").await;
+    let state = places_in(&kept).state;
+    assert_eq!(
+        std::fs::read_to_string(state.join("made-by"))
+            .ok()
+            .as_deref(),
+        Some("tern"),
+        "the machine skiff's record names as its maker, once tern said it made skiff \
+         where the record named none"
+    );
+    assert!(
+        state.join("said-made-by").exists(),
+        "skiff's record of its maker, kept on tern's first word, bears no mark of it"
+    );
+    assert_left(
+        &skiff,
+        before,
+        "tern",
+        "once tern, kept as skiff's maker on its own first word, told it on gull",
+    );
+    assert_waited(&skiff, &held_as("tern", Some("gull"))).await;
+}
+
+// A hand that mends the record writes the maker's name to it with
+// the node stopped, and a link SSH started outlives that stop: an
+// end the record names no more takes no session by a stub, though
+// it read as the maker when its link opened.
+#[tokio::test(start_paused = true)]
+async fn a_stub_of_an_end_the_record_names_no_more_leaves_a_word_held_out_of_reach() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("kept");
+    made_by_tern(&kept);
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    let before = crate::lines::said().len();
+    let (_end, _lines, mut writing) = skiff_linking(&skiff, (&kept, true), HOME).await;
+    std::fs::write(places_in(&kept).state.join("made-by"), "osprey")
+        .expect("the record of skiff's maker is written over");
+    says(&mut writing, &[stub_on("gull")]).await;
+    heard_saying(&skiff, &mut writing, "mark-1").await;
+    assert_left(
+        &skiff,
+        before,
+        "tern",
+        "once tern told it on gull over a link that opened before skiff's record of its \
+         maker came to name osprey",
+    );
+    assert_waited(&skiff, &held_as("tern", Some("gull"))).await;
+}
+
+// Only a stub takes a held word's place: the maker's own word of
+// a session, said as one living on the maker, is refused as any
+// machine's is.
+#[tokio::test(start_paused = true)]
+async fn a_makers_own_word_leaves_a_word_held_out_of_reach() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("kept");
+    made_by_tern(&kept);
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    let before = crate::lines::said().len();
+    let (_end, _lines, mut writing) = skiff_linking(&skiff, (&kept, true), HOME).await;
+    let own = json!({"session": "lane-1", "addresses": [], "groups": []});
+    says(&mut writing, &[lane_said(own)]).await;
+    heard_saying(&skiff, &mut writing, "mark-1").await;
+    assert_left(
+        &skiff,
+        before,
+        "tern",
+        "once the machine that made skiff said lane-1 as a session of its own",
+    );
+    assert_waited(&skiff, &held_as("tern", None)).await;
+}
+
+// A stub naming the machine held says what is held: it waits
+// behind that machine's own word, out of reach or not, and no
+// refusal of it is said.
+#[tokio::test(start_paused = true)]
+async fn a_makers_stub_naming_the_machine_held_out_of_reach_waits_behind_it() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    let before = crate::lines::said().len();
+    let _link = told_on(&skiff, HOME, "wren").await;
+    assert_eq!(
+        lane_held(&skiff),
+        held_as("wren", None),
+        "whose word skiff holds of lane-1 once the machine that made skiff told it on \
+         wren, as skiff holds it"
+    );
+    assert_eq!(
+        let_go_said(before),
+        [] as [String; 0],
+        "what skiff's log says of letting a word of lane-1 go"
+    );
+    assert_eq!(
+        said_past(before, "refused lane-1 from tern"),
+        [] as [String; 0],
+        "what skiff's log says it refused of tern's stub, which only waits"
+    );
+    assert_waited(&skiff, &held_as("tern", Some("wren"))).await;
 }
