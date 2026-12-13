@@ -9,3 +9,5 @@ in its own `tests`, under `tests/`, and:
   link to hear at a later look.
 - `seat_shared.rs`: how a quest stands once a seat of its room asked
   the room's node to share it, and what that seat is told of it.
+- `spent.rs`: whether a quest shared only as one above others is
+  spent, none left under it that may name it above.

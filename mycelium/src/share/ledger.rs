@@ -36,6 +36,7 @@ use super::tree::{Met, Quest, Shared};
 use super::version::Version;
 
 mod apart;
+mod lies;
 mod stamp;
 
 use stamp::Stamp;
@@ -1746,12 +1747,6 @@ impl Ledgers {
             )),
             _ => Ok(()),
         }
-    }
-
-    /// The file marking `quest` as one a person stopped sharing here,
-    /// beside where its ledger was.
-    fn unshared_mark(&self, quest: &str) -> PathBuf {
-        self.folder.join(format!("{quest}.unshared"))
     }
 
     /// Stops sharing `quest` as this machine decides to, ended or spent,
