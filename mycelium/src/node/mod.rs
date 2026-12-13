@@ -17869,7 +17869,7 @@ impl<S: Store> Shared<S> {
                 hold::end::Asker::Session(address) => {
                     let booked = self.starts.starters();
                     let its = booked.of(machine, held) == Some(address.as_str());
-                    let alone = booked.but_shared(claims(sessions));
+                    let alone = booked.clone().but_shared(claims(sessions));
                     if its && alone.of(machine, held).is_some() {
                         said!("asking {machine} to end {held}, for {address}, whose start it is");
                         let as_starter = hold::end::Asker::Starter(address);
@@ -17896,16 +17896,7 @@ impl<S: Store> Shared<S> {
                              started: only the person ends it from here"
                         ));
                     }
-                    let refused = format!(
-                        "{held} {} {machine}, and {address} didn't start it through this \
-                         node, whose book names who did, nor is its end proved where both \
-                         run: only the person or its starter ends it from here",
-                        if by_book {
-                            "was started, by this node's book, on"
-                        } else {
-                            "is held on"
-                        }
-                    );
+                    let refused = booked.names_another((machine, held), &address, by_book);
                     let Some(asking) = asking else {
                         return Err(refused);
                     };

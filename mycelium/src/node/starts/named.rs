@@ -1,6 +1,7 @@
 //! Who started each session a node's book of starts names, and what
 //! the newest start of each named of it, as the book is read for
-//! them.
+//! them; and what a cell the book doesn't name a hold's starter is
+//! told of who ends it.
 
 use std::collections::BTreeMap;
 
@@ -28,6 +29,36 @@ impl Starters {
     pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
         unshared(&mut self.0, claims);
         self
+    }
+
+    /// What the cell `address` is told where it asks this node to end
+    /// the session held as `held` on `machine` and the book doesn't
+    /// name it that hold's starter: who ends the hold from here. The
+    /// book names another, never said to a cell that isn't it, or
+    /// names none, and then no starter is left for the cell to ask.
+    /// `by_book` says no session shows the hold there, so where it is
+    /// said to be is where the book says it was started.
+    #[must_use]
+    pub fn names_another(
+        &self,
+        (machine, held): (&str, &str),
+        address: &str,
+        by_book: bool,
+    ) -> String {
+        let stands = if by_book {
+            "was started, by this node's book, on"
+        } else {
+            "is held on"
+        };
+        let (names, ends) = match self.of(machine, held) {
+            Some(_) => ("who did", "the person or its starter"),
+            None => ("no starter of it", "the person"),
+        };
+        format!(
+            "{held} {stands} {machine}, and {address} didn't start it through this node, whose \
+             book names {names}, nor is its end proved where both run: only {ends} ends it \
+             from here"
+        )
     }
 }
 

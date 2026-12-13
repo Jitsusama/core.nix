@@ -10,6 +10,7 @@ What `../starts.rs` keeps apart from itself, each a module of it:
 - `lives/`: the tests of `lives.rs`.
 - `named.rs`: who started each session the book names and what the
   newest start of each named of it, as the book is read for them,
-  less each hold more than one living session claims.
+  less each hold more than one living session claims; and what a
+  cell the book doesn't name a hold's starter is told of who ends it.
 - `new_pi.rs`: whether a start's command opens a new session of pi
   named bare, as a harness's held spawn or a sprout starts one.
