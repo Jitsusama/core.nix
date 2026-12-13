@@ -15,7 +15,9 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	type DiffModel,
+	outweighs,
 	parseUnifiedDiff,
+	type Size,
 	sizeOf,
 	sizeSaid,
 } from "../../../lib/core/review/diff.ts";
@@ -99,14 +101,73 @@ export async function hostedSize(
 export async function sizeLine(
 	read: () => Promise<DiffModel | string>,
 ): Promise<string> {
+	const size = await sizeFrom(read);
+	return typeof size === "string" ? size : `size: ${sizeSaid(size)}`;
+}
+
+/** A change's size from its diff, or the line saying it went unread. */
+async function sizeFrom(
+	read: () => Promise<DiffModel | string>,
+): Promise<Size | string> {
 	try {
 		const diff = await read();
-		return `size: ${sizeSaid(sizeOf(typeof diff === "string" ? parseUnifiedDiff(diff) : diff))}`;
+		return sizeOf(typeof diff === "string" ? parseUnifiedDiff(diff) : diff);
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		// Its first line: the rest is a remedy for one who asked for the diff.
 		return `size not read: ${why.split("\n")[0]}`;
 	}
+}
+
+/** Where a writer's why is kept: the change's own remarks. */
+export interface WhyKept {
+	/** The commit the change's head stands at, when its host says. */
+	readonly head: () => Promise<string | undefined>;
+	/** What the change's remarks say, each whole. */
+	readonly remarks: () => Promise<readonly string[]>;
+	/** The writer's why, when this call gave one. */
+	readonly why?: string;
+}
+
+/** What marking a change ready reads of its size. */
+export interface ReadySize {
+	/** The line its size is said in. */
+	readonly line: string;
+	/** What its writer is asked before it is marked, when asked. */
+	readonly asks?: string;
+	/** The remark that keeps the writer's why on the change. */
+	readonly keeps?: string;
+}
+
+/**
+ * A change's size as it is marked ready, and what that asks. Where its
+ * tests, comments and documents outweigh its program (`outweighs`),
+ * its writer says why in one line, and the why is kept on the change
+ * as a remark that opens with the head's commit: so it is asked once
+ * for a head, and anybody reading the change reads it. A change whose
+ * host keeps no remarks (`kept` left out) is asked nothing, since a
+ * why said nowhere helps nobody, as is one whose diff went unread.
+ */
+export async function readySize(
+	read: () => Promise<DiffModel | string>,
+	kept?: WhyKept,
+): Promise<ReadySize> {
+	const size = await sizeFrom(read);
+	if (typeof size === "string") return { line: size };
+	const said = sizeSaid(size);
+	const line = `size: ${said}`;
+	if (kept === undefined || !outweighs(size)) return { line };
+	const head = await kept.head().catch(() => undefined);
+	const opens = `Size at ${head?.slice(0, 7) ?? "its head"}: `;
+	const why = kept.why?.trim().split("\n")[0];
+	if (why) return { line, keeps: `${opens}${said}. Why: ${why}` };
+	// Remarks that can't be read hold no why, so it is asked.
+	const remarks = await kept.remarks().catch(() => []);
+	if (remarks.some((remark) => remark.startsWith(opens))) return { line };
+	return {
+		line,
+		asks: `${said}. Say in one line, as comment, why its tests, comments and documents must outweigh its program so, which is kept on the change; or cut them down first: a row in a standing table over a new test.`,
+	};
 }
 
 /** Added and deleted lines together, when both are said. */

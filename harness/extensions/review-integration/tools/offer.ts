@@ -52,7 +52,7 @@ import { actingFor } from "../posting.ts";
 import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
 import { toldOfLine } from "../typed.ts";
-import { hostedSize, sizeLine } from "./change-size.ts";
+import { hostedSize, type ReadySize, readySize } from "./change-size.ts";
 import {
 	proposalSize,
 	proposingElsewhere,
@@ -449,10 +449,24 @@ export async function runOffer(
 					);
 					if (waits) return refuse(await withOwnListUnread(waits));
 				}
+				// Read as it is put before people, which is when its size is
+				// theirs to read, and before it is marked: a change whose other
+				// lines outweigh its program says why first.
+				const remarks = bound.provider.conversation;
+				const sized = wanted
+					? undefined
+					: await sizedForReady(bound, change, params);
+				if (sized?.asks !== undefined) {
+					return refuse(`${change.label} isn't marked ready: ${sized.asks}`);
+				}
+				const keeps = sized?.keeps;
 				const decision = await confirmWrite(
 					ctx,
 					`Move ${change.label} to ${wanted ? "Draft" : "Ready"}`,
-					cautioned(`${GLYPH.target} ${change.label}`, caution),
+					cautioned(
+						`${GLYPH.target} ${change.label}${keeps === undefined ? "" : `\n   said on it: ${keeps}`}`,
+						caution,
+					),
 				);
 				if (!decision.approved) return declined(decision, "Left as it was.");
 				if (authoring.setDraft === undefined) {
@@ -464,12 +478,17 @@ export async function runOffer(
 					);
 				}
 				await authoring.setDraft(change, wanted);
-				// Said as it is put before people, which is when its size is theirs to read.
-				const size = wanted
-					? ""
-					: `\n   ${await sizeLine(() => here.diffModel())}`;
+				// A why that can't be kept unmarks nothing: it is said here.
+				const unkept =
+					keeps === undefined || remarks === undefined
+						? ""
+						: await remarks.comment(change, keeps).then(
+								() => "",
+								(error: unknown) =>
+									`\n   its why wasn't kept on the change: ${error instanceof Error ? error.message : String(error)}`,
+							);
 				return say(
-					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.${size}`,
+					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.${sized === undefined ? "" : `\n   ${sized.line}`}${unkept}`,
 				);
 			}
 			case "close": {
@@ -614,6 +633,29 @@ function peopleComplaint(
 	return complaint === undefined
 		? undefined
 		: `${complaint} Name them the way ${bound.provider.id} does.`;
+}
+
+/**
+ * The size of a change being marked ready, and what that asks of its
+ * writer: the why is read from `comment` and kept among the change's
+ * remarks, where its host keeps any.
+ */
+function sizedForReady(
+	bound: BoundTarget,
+	change: NonNullable<ReturnType<typeof hostedChange>>,
+	params: OfferParams,
+): Promise<ReadySize> {
+	const remarks = bound.provider.conversation;
+	return readySize(
+		() => bound.diffModel(),
+		remarks && {
+			head: async () =>
+				(await bound.provider.changes?.fetch(change))?.headCommit,
+			remarks: async () =>
+				(await remarks.messages(change)).map((said) => said.body),
+			...(params.comment === undefined ? {} : { why: params.comment }),
+		},
+	);
 }
 
 /**
