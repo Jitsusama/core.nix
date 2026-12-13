@@ -106,8 +106,8 @@ pi-here: a cloud machine" "$door"
 
 touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
 holds "a door that isn't there is never run, marks nothing, says the way that works and ends \
-as a door that marked nothing does, not as a program that failed" \
-  "exit 20
+by the exit for what it needs not being there, not as a program that failed" \
+  "exit 69
 $absent" "$work/none"
 holds "--there says a door that is there and runs nothing" "exit 0" --there "$door"
 holds "--there says a door that isn't by its exit alone, since it is asked each minute" \

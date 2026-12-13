@@ -400,11 +400,11 @@ QtObject {
                 pressed(20, "out", "say-back: couldn't mark\npi-here: nothing was marked\n\n"),
                 pressed(21, "", "pi-here: this is a cloud machine"),
                 pressed(20, "say-back: only here", ""), pressed(0, "", "pi-here: marked"),
-                pressed(20, "", "pi-here: a\tb\u0007c"),
+                pressed(20, "", "pi-here: a\tb\u0007c"), pressed(69, "", "say-back: no door"),
                 pressed(20, "", `pi-here: ${"x".repeat(600)}`).length], [
                 "back | marked here at 2026", "refused | nothing was marked",
                 "never | this is a cloud machine", "refused | only here", "back | marked",
-                "refused | a b c", 490]);
+                "refused | a b c", "refused | no door", 490]);
         expect("an older door's 1 and 3 are its word only where stderr's last line bears its "
             + "name; any other exit is a fault, whose line is all stderr bore, names kept, "
             + "or all stdout did, and cut with its whole length said",
