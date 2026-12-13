@@ -8236,6 +8236,7 @@ mod tests {
     mod successor;
     mod successor_stands;
     mod taken_over;
+    mod watched;
     mod ways_counted;
     mod weighed;
 
