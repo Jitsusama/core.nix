@@ -36,12 +36,13 @@ terminal-kit = { git = "https://github.com/Jitsusama/core.nix", rev = "3b0729db8
 # it starts, which needs code the crate's own rules forbid here.
 pty-process = { version = "0.5", features = ["async"] }
 # Whether a session's process still lives, the moment it ends, the
-# machine's name, a joined terminal's raw mode and size, and, for the
-# networks test, the processor time a thread took, without a C binding of
-# our own.
+# machine's name, a joined terminal's raw mode and size, how much a
+# connection's end holds unsent, and, for the networks test, the
+# processor time a thread took, without a C binding of our own.
 rustix = { version = "1", features = [
   "event",
   "fs",
+  "net",
   "process",
   "stdio",
   "system",

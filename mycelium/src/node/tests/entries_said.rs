@@ -32,6 +32,18 @@ fn reader_doing(dir: &Path, script: &str) {
     fs::write(beside.join("entries-with"), script).expect("the reader is left");
 }
 
+/// The command a node on `socket` runs as its machine's reader
+/// of entries: the script a test of those leaves beside the
+/// socket before its node starts, as `entries-with`, and none
+/// where it left none.
+pub(super) fn entries_with(socket: &Path) -> Vec<String> {
+    let script = fs::read_to_string(socket.with_file_name("entries-with"));
+    let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
+    script
+        .map(|script| run(script).to_vec())
+        .unwrap_or_default()
+}
+
 /// Leaves skiff's node in `dir` a reader that keeps the line it is
 /// handed as `asked` beside the socket, says `lines` as they are
 /// and then does `then`, a shell's words.

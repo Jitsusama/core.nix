@@ -1435,11 +1435,16 @@ another's: it asks again after the last entry it read whole.
 The node asks no reader again and
 keeps nothing of an ask or of what was said; its log says
 `a reader of entries failed: WHY` where one did, with no session
-named and no line said by the node: of a reader that ended badly
-WHY ends, in the log and in the `Failed`, with the last line that
-holds anything among the last 256 bytes the reader wrote on its
-error stream, where it wrote any. What the reader started may hold
-that stream open, so the node waits for its end no longer than 1
+named, no line said and no word of the reader's: of a reader that
+ended badly the log's WHY says how it ended, by its status or the
+signal that ended it, and the `Failed` says the same and then,
+after `: `, the last line that holds anything of what the reader
+wrote on its error stream, where it wrote any: that line's last
+256 bytes, after `...` where the line was longer. So a reader's
+own words, which may name a session or quote an entry, reach its
+asker and no log. What the reader started may hold
+that stream open, or write on it without end, so the node waits
+for its end no longer than 1
 second past the reader's own, and says the `Failed` then with what
 the stream held.
 A node that stops as it answers closes the
@@ -1530,13 +1535,19 @@ alone, as
 `a follow of session SESSION, asked after entry AFTER, was hung up
 on: its asker took no line within 30 seconds`,
 with `no entry` for `entry AFTER` where the ask named none.
-Each time the node would say `"Quiet"` to a follow that stands it
+A node knows a line untaken only as its own write of it waits, so
+it asks its end of a connection a follow stands on to hold 256
+bytes unsent at the most: Linux gives it 4608, which takes 6
+lines of `"Quiet"`, so an asker that reads nothing of a session
+at rest is hung up on 135 seconds after it read last.
+Each time the node has said `"Quiet"` to a follow that stands it
 asks its record where the session runs, and where that is another
-machine now it says no `"Quiet"`: it ends the reader and the
+machine now it ends the reader and the
 follow with a `Cut`, its `after` as written above, whose `why` is
 `that session runs on MACHINE now: ask again after this entry`,
 or `that session runs on MACHINE now: ask again` where it has no
-`after`. The asker that asks again as that `Cut` says is asked of
+`after`. That `Cut` so comes only after a `"Quiet"` in the same
+answer. The asker that asks again as that `Cut` says is asked of
 MACHINE, as any ask for a session the record shows on another
 machine is. A
 follow made over a link never stands, whichever node asks it.
