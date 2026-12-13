@@ -3217,7 +3217,7 @@ characters a row keeps of it for eight names of 24 letters. A lone
 lack's `why` names its key, as `(key lacks-delta)`, and urges
 nothing, since a start told to tolerate a thing it needs would fail
 in its first minute; the name is said twice there, so it is whole
-to 23 letters. The
+to 20 letters. The
 person's work is held to it as an agent's is, so where every machine's
 disk is critically full a start goes to a machine made for it, or is
 refused with each disk named, rather than starting where it couldn't
@@ -4144,7 +4144,7 @@ standard error. Once it ends well the node dials the machine again
 and the start waits for its link as one waits for a machine just
 made, so a room that kept its lanes is used before another is made
 beside it. Linked, a machine made or started again is given 15
-minutes more to be handed what its room says a session there would
+minutes more to be handed what its own record says a session there would
 lack, where that alone keeps the start off it: a room's tokens come
 to it from elsewhere, by a timer of ten minutes where this was seen,
 so minutes after it is up, and a start judged on its first word

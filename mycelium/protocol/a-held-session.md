@@ -1650,7 +1650,7 @@ orders its keeper's first write ahead of the node's first look. So where
 the node is told of a record and it isn't there, can't be read as
 one, or wasn't kept within two minutes of now, the node begins none
 and marks no line, as for a lack, and WHY says which of the three
-it is: `its room's record doesn't say what a session there would
+it is: `its own record doesn't say what a session there would
 lack, since FAULT`. A worker machine whose keeper never writes begins no
 return until it does, and that one line in the node's log is where
 a hand reads why. A node told of no record asks nothing of one.

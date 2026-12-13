@@ -198,7 +198,7 @@ The harness mesh's messages and presence, carried between machines:
   share one, and no sentence offers it as a place for new work,
   though a flag in `-o json` still names it where it has room
   beside a machine that is over. Where all that refuses is what
-  its room says a session there would lack, the sentences say it
+  its own record says a session there would lack, the sentences say it
   takes runs, and of sessions only those that tolerate the key,
   apart from a machine that declares the same key and takes none:
   a run starts no session, so none is kept off; the pack still
@@ -233,7 +233,7 @@ The harness mesh's messages and presence, carried between machines:
   machine refuses as its `refuses` and by which key as its
   `refuses_by`, both left out where it doesn't, that runs go there
   still as its `takes_runs`, said only where all that refuses is
-  what its room says a session there would lack, what a machine's
+  what its own record says a session there would lack, what a machine's
   way in said where that says it is stopped as its `stopped`, left
   out where it isn't, what a machine over would move as its
   `would_move`, the `session` by its address and the machine `to`,
