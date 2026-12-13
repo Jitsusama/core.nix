@@ -33,15 +33,22 @@ const MOST: u64 = 16 * 1024 * 1024;
 /// tells it so; one that isn't there is [`io::ErrorKind::NotFound`].
 pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
     let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
-    let mut opened = fs::File::from(rustix::fs::open(file, flags, Mode::empty())?);
+    let opened = fs::File::from(rustix::fs::open(file, flags, Mode::empty())?);
     if !opened.metadata()?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "it isn't a plain file",
         ));
     }
+    taken(opened)
+}
+
+/// What `from` holds, where that is no more than [`MOST`] bytes: no
+/// more of it is taken than a byte past that, which tells it holds
+/// more, however much it would give.
+fn taken(from: impl io::Read) -> io::Result<Vec<u8>> {
     let mut text = Vec::new();
-    opened.by_ref().take(MOST + 1).read_to_end(&mut text)?;
+    from.take(MOST + 1).read_to_end(&mut text)?;
     // A length that fits no count of bytes is past the bound too.
     if !u64::try_from(text.len()).is_ok_and(|read| read <= MOST) {
         return Err(io::Error::new(
