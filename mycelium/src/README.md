@@ -16,7 +16,8 @@ reader finds the file before reading any.
 - `client.rs`, `client/`: one ask of a node's socket, or a watch.
 - `daemon/`: the daemon interface the launcher and pi speak.
 - `served/`: files the node serves as kinds of that interface.
-- `lines.rs`: the lines a node says in its log, through `said!`.
+- `lines.rs`, `lines/`: the lines a node says in its log, through
+  `said!`, and the bound on those it says of asks it refuses.
 - `place.rs`, `place/`: where a node keeps things on its machine.
 - `stop.rs`, `open_files.rs`, `install.rs`: a process's own stop, its
   limit on open files, and whether it still runs the installed build.

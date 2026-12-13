@@ -5,6 +5,7 @@
 use std::io::{self, Write};
 
 use crate::flow::Code;
+use crate::lines::RefusalLine;
 use crate::wire::{Reply, Response, Started};
 
 /// What a sprout's seed leaves out, kept to be said once its start has
@@ -261,24 +262,37 @@ impl RefusedAt {
     /// ([`Self::NO_CELL`], [`Self::NO_QUEST`]). No later line says a
     /// sprout refused so early, so without it whoever keeps the
     /// machine reads nothing of sprouts that are refused. It says no
-    /// key and no word the asker typed, and is said once an ask:
-    /// only the asker's own pace bounds how often.
+    /// key and no word the asker typed, and is said once an ask, to
+    /// sixty in the hour from the first at each socket, counted apart
+    /// ([`RefusalLine`]), where it is said ([`Self::say`]) or written
+    /// ([`Self::tell`]).
     #[must_use]
     pub fn said(self, why: &str) -> String {
-        let at = match self {
-            Self::Worker => "a worker socket",
-            Self::Node => "the node's socket",
-        };
-        format!("a sprout is refused at {at}: {why}")
+        format!("{}: {why}", self.counted_as().opening())
     }
 
-    /// Writes to `log` the line [`Self::said`] says of `why`.
+    /// Writes to `log` the line [`Self::said`] says of `why`, within
+    /// the bound on such lines.
     ///
     /// # Errors
     ///
     /// Where `log` can't be written.
     pub fn tell(self, why: &str, log: &mut (impl Write + ?Sized)) -> io::Result<()> {
-        line(&self.said(why), log)
+        self.counted_as().tell(&self.said(why), log)
+    }
+
+    /// Says in the node's log the line [`Self::said`] says of `why`,
+    /// within the bound on such lines.
+    pub fn say(self, why: &str) {
+        self.counted_as().say(&self.said(why));
+    }
+
+    /// The kind its lines are counted as, which says the socket.
+    const fn counted_as(self) -> RefusalLine {
+        match self {
+            Self::Worker => RefusalLine::AtWorker,
+            Self::Node => RefusalLine::AtNode,
+        }
     }
 }
 
