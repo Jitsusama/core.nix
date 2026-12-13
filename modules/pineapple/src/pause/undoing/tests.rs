@@ -7,9 +7,11 @@ use serde_json::{Value, json};
 use super::{NO_MYCELIUM, NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
 use super::{
     Plan, RETRY_MOST_MS, RETRY_MS, Reached, Took, UNTIL_NOTED, UNTIL_REACHED, Unmarked, beyond,
-    no_record, rested, undo, wait, waits,
+    no_record, strike, undo, wait, waits,
 };
 use crate::pause::{Runs, System};
+
+mod minded;
 
 /// A mycelium that reaches no machine, and how often it was asked.
 struct Nowhere(usize);
@@ -626,7 +628,7 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
     };
     let unwaited = json!({"id": "stop-all-1", "undone": null, "retry_at": RETRY_MS + 7});
     let mut alone = unwaited.clone();
-    rested(&state, &mut alone, 6);
+    strike(&state, &mut alone, 6);
     let bare = json!({"id": "stop-all-1", "undone": null,
         "retry_at": null, "retry_wait": null});
     assert_eq!(
@@ -640,7 +642,7 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
     let near = json!({"id": "stop-all-1", "undone": null, "retry_at": RETRY_MS + 6});
     for mut nothing in [none, near] {
         let before = nothing.clone();
-        rested(&state, &mut nothing, 6);
+        strike(&state, &mut nothing, 6);
         assert_eq!(
             (nothing, state.join("paused").exists()),
             (before, false),
@@ -655,7 +657,7 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
     let struck = json!({"id": "stop-all-1", "undone": null,
         "retry_at": null, "retry_wait": null});
     let mut unwritten = far.clone();
-    rested(&state, &mut unwritten, 6);
+    strike(&state, &mut unwritten, 6);
     assert_eq!(
         unwritten, struck,
         "a strike that can't be written is made of the record in hand all the same, \
@@ -663,7 +665,7 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
     );
     std::fs::remove_file(state.join("paused")).expect("the folder's place is freed");
     let mut again = far;
-    rested(&state, &mut again, 6);
+    strike(&state, &mut again, 6);
     assert_eq!(
         (&again, read(&state).as_ref()),
         (&struck, Some(&struck)),
@@ -672,7 +674,7 @@ fn a_stop_standing_again_has_a_far_try_struck_once_and_a_near_one_left() {
     );
     let mut within = json!({"id": "stop-all-1", "undone": null,
         "retry_at": RETRY_MS + 6, "retry_wait": 4 * RETRY_MS});
-    rested(&state, &mut within, 6);
+    strike(&state, &mut within, 6);
     let left = json!({"id": "stop-all-1", "undone": null,
         "retry_at": RETRY_MS + 6, "retry_wait": null});
     assert_eq!(

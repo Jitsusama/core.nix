@@ -458,18 +458,25 @@ fn a_strike_that_cant_be_written_is_minded_for_the_resume_to_come() {
     let _ = minded(&mut tending, &state, 6, &mut here);
     fs::rename(&kept, &aside).expect("the stop's record set aside");
     let fresh = minded(&mut Tending::default(), &state, 7, &mut here);
+    // The timers won't start at the try, whose record goes unwritten too.
+    here.refusing = Some("start -- cadence");
     let (lines, undone) = minded(&mut tending, &state, 7, &mut here);
+    here.refusing = None;
+    let (_, again) = minded(&mut tending, &state, 7 + 60_000, &mut here);
     drop(shut);
     assert!(
         fresh == (Vec::new(), [0; 3])
             && undone[..2] == [1, 1]
             && lines.len() == 1
-            && lines[0].starts_with(UNASKED),
+            && lines[0].starts_with(UNASKED)
+            && again[..2] == [1, 0],
         "a stop found standing has the resume and the try its pause notes struck, \
          and the daemon minds the strike it couldn't write: its record gone at \
          the next look, the undo is tried then, the hour not waited out, and \
-         says no resume was read; a daemon started since minds nothing and waits \
-         for the try the record names: {fresh:?} {undone:?} {lines:?}"
+         says no resume was read; the timers that try left are tried a minute \
+         on, as its line says, the hour struck waited out by no try after; a \
+         daemon started since minds nothing and waits for the try the record \
+         names: {fresh:?} {undone:?} {lines:?} {again:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -493,7 +500,8 @@ fn a_resume_read_while_another_stop_held_its_undo_back_is_a_resumes_once_its_rec
         held[..2] == [0, 0]
             && noted == true
             && undone.len() == 2
-            && undone.contains(&"resuming every session on here".to_owned()),
+            && undone.contains(&"resuming every session on here".to_owned())
+            && !undone.iter().any(|line| line.starts_with(UNASKED)),
         "a stop resumed while another stands is undone by no look yet, so the look \
          notes the resume it read; its record lost before the other is resumed, \
          its undo is that resume's, said as one, and no line says no resume was \

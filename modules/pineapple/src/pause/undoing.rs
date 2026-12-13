@@ -74,7 +74,7 @@ pub(super) struct Tried {
 /// writes nothing, the next that finds the stop standing strikes
 /// again. Nothing is written where there is nothing to strike.
 /// Answers whether a strike was made that couldn't be written.
-pub(super) fn rested(state: &Path, paused: &mut Value, at: u64) -> bool {
+pub(super) fn strike(state: &Path, paused: &mut Value, at: u64) -> bool {
     let off = noted_far_off(paused, at);
     let read = !paused[RESUME_READ].is_null();
     if !off && !read && paused["retry_wait"].is_null() {
@@ -203,7 +203,7 @@ pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of
 /// before the daemon was started again, and noted too at a look
 /// that reads the resume while another stop holds its undo back
 /// ([`Unmarked::resume_noted`]). Struck once the stop is found standing again,
-/// by a look ([`rested`]) or a try: the resume then read is none.
+/// by a look ([`strike`]) or a try: the resume then read is none.
 const RESUME_READ: &str = "resume_read";
 
 /// Whether what is under the stop `id`'s name here reads as that
@@ -248,7 +248,10 @@ const UNWRITTEN_BESIDE: &str = "write down what was undone, beside a try its rec
 /// undo that wasn't its own, and its looks wait out the try the
 /// record names, however far off: a wait is an hour at most, but
 /// nothing bounds a try another hand or a clock since stepped back
-/// left noted, so the words name no bound.
+/// left noted, so the words name no bound. They are a look early
+/// where the daemon minds a strike of that try it couldn't write,
+/// the stop having stood again before this resume: its next look
+/// tries then, and takes each step again.
 pub(super) const UNTIL_NOTED: &str = ", and no look tries again until the try its record notes";
 
 /// That a record of what was undone couldn't be written, and `why`.

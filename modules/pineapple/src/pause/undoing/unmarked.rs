@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::{RESUME_READ, Tried, id_of, mark_unwritten, reads_resumed, rested, steps, writing};
+use super::{RESUME_READ, Tried, id_of, mark_unwritten, reads_resumed, steps, strike, writing};
 use crate::pause::{Plan, RETRY_MS, Runs, write_paused};
 
 /// What each resumed stop's record would say had its last undo been
@@ -47,6 +47,21 @@ struct Try {
     at: u64,
     /// Whether no resume asked it.
     recordless: bool,
+    /// The try noted by what stood in the record's place as the
+    /// first undo left unwritten here began: the record's own, or
+    /// none where a strike minded there had struck it.
+    noted: Option<u64>,
+}
+
+impl Left {
+    /// The try a look waits for under this: the one a note says, or
+    /// the one noted as the undo that left this began.
+    fn retry_at(&self) -> Option<u64> {
+        match self.undo {
+            Some(one) => one.noted,
+            None => self.unwritten["retry_at"].as_u64(),
+        }
+    }
 }
 
 impl Unmarked {
@@ -58,16 +73,18 @@ impl Unmarked {
     }
 
     /// Whether a look at `at` tries the undo of `paused`: not before
-    /// the try its record notes. A note minded in the record's place
-    /// is read for it, so a try struck there and unwritten isn't
-    /// waited out. An undo minded isn't: it waits the try the record
-    /// names, and its own minute ([`Unmarked::undo`]).
+    /// the try noted by what stands in its record's place. A note
+    /// minded there is read for it, so a try struck there and
+    /// unwritten isn't waited out, by the first undo after or by
+    /// one that undo leaves unwritten in turn. An undo minded over
+    /// the record alone waits the try that record names, and each
+    /// its own minute ([`Unmarked::undo`]).
     pub(in crate::pause) fn due(&self, paused: &Value, at: u64) -> bool {
         let noted = match self.left(paused) {
-            Some(left) if left.undo.is_none() => &left.unwritten,
-            _ => paused,
+            Some(left) => left.retry_at(),
+            None => paused["retry_at"].as_u64(),
         };
-        noted["retry_at"].as_u64().is_none_or(|retry| retry <= at)
+        noted.is_none_or(|retry| retry <= at)
     }
 
     /// Undoes as [`super::undo`] does, from what is minded in the
@@ -88,6 +105,7 @@ impl Unmarked {
         let id = id_of(paused);
         let read = paused.clone();
         let mut unasked = false;
+        let mut noted = paused["retry_at"].as_u64();
         if let Some(left) = self.left(&read) {
             // The writing is a step left here, so it and all else that
             // undo left are tried a minute on, whatever wait its record
@@ -97,7 +115,10 @@ impl Unmarked {
                 return None;
             }
             paused.clone_from(&left.unwritten);
-            unasked = left.undo.is_some_and(|one| one.recordless);
+            // A resume a held look noted there since is read of it.
+            let unread = left.unwritten[RESUME_READ].is_null();
+            unasked = unread && left.undo.is_some_and(|one| one.recordless);
+            noted = left.retry_at();
         }
         let mut tried = if paused["undone"].is_null() {
             steps(plan, state, paused, host, at, runs)
@@ -113,6 +134,7 @@ impl Unmarked {
             let undo = Try {
                 at,
                 recordless: tried.recordless,
+                noted,
             };
             let left = Left {
                 read,
@@ -124,7 +146,7 @@ impl Unmarked {
         Some(tried)
     }
 
-    /// Strikes as [`rested`] does of the stop `paused` names, found
+    /// Strikes as [`strike`] does of the stop `paused` names, found
     /// standing, and forgets what was minded of it: what it holds
     /// again is owed an undo whole, whatever was undone at a look
     /// that took it for resumed, as one that found its own record
@@ -137,7 +159,7 @@ impl Unmarked {
     pub(in crate::pause) fn rested(&mut self, state: &Path, paused: &mut Value, at: u64) {
         let (id, read) = (id_of(paused), paused.clone());
         self.0.remove(&id);
-        if rested(state, paused, at) {
+        if strike(state, paused, at) {
             let left = Left {
                 read,
                 unwritten: paused.clone(),
@@ -153,8 +175,10 @@ impl Unmarked {
     /// while that one stands, and the stop's record may go before
     /// one does. Where something is minded in the record's place the
     /// note is put there, for the try to come to write, and the
-    /// record is left as it reads, so what is minded stands. Else
-    /// it is written, and minded where it can't be, as a strike is.
+    /// record is left as it reads, so what is minded stands: a try
+    /// that only writes reads it there as one with steps left does
+    /// ([`Unmarked::undo`]). Else it is written, and minded where it
+    /// can't be, as a strike is.
     /// Nothing is read of a pause that notes one already, and
     /// nothing noted where the stop doesn't read as resumed.
     pub(in crate::pause) fn resume_noted(&mut self, state: &Path, paused: &Value) {

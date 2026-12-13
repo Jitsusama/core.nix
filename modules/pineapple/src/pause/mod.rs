@@ -57,7 +57,7 @@ pub use told::{recorded, refused_again, said};
 pub use words::{LINE_MOST, SAID_MOST, named, one_line, typed};
 
 use reach::Reached;
-use words::couldnt;
+use words::{couldnt, quoted};
 
 use crate::resume;
 
@@ -781,9 +781,4 @@ fn file_of(id: &str) -> String {
             }
         })
         .collect()
-}
-
-/// `text` as one word for sh, in single quotes.
-fn quoted(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "'\\''"))
 }
