@@ -272,6 +272,14 @@ fn folder_in_the_way(path: &Path) -> bool {
     is_folder(path) || is_folder(&writing_of(path))
 }
 
+/// What the journal is told of an answer something stands in the
+/// way of, which is the end of it. Said as an end: in the words of
+/// a try that failed, the last try read as one more (a council,
+/// 2026-12-13).
+fn in_the_way_said(id: &str, why: &str) -> String {
+    format!("can't answer {id}: {why}; a folder stands in its way, so the answer is let go")
+}
+
 /// Whether the session in front, the account's display, is locked, as
 /// logind says through `loginctl`; one logind can't say is taken as
 /// locked, so no yes is taken where nobody can tell.
@@ -752,10 +760,11 @@ impl Engine {
         match write_whole(&path, said) {
             Ok(()) => self.forget(id),
             Err(why) => {
-                self.tell(3, &format!("can't answer {id}: {why}"));
                 if folder_in_the_way(&path) {
+                    self.tell(3, &in_the_way_said(id, &why.to_string()));
                     self.forget(id);
                 } else {
+                    self.tell(3, &format!("can't answer {id}: {why}"));
                     let owed = Owed {
                         said: said.clone(),
                         why: why.to_string(),
@@ -772,7 +781,13 @@ impl Engine {
     /// gone, since its asker took it away and waits on nothing; the
     /// mark of an ask that ran goes with it, which left standing
     /// had the next daemon to start say a restart ended an ask that
-    /// had run to its end. Answers the id of each that was owed,
+    /// had run to its end. Only the mark goes: the listing is a
+    /// moment old by then, and what stands at the ask's path since
+    /// is an ask put up again under the id, which taken away with
+    /// the mark was never read. The journal is told the answer is
+    /// let go, its last word on the ask being that it couldn't be
+    /// answered (a council, 2026-12-13). Answers the id of each
+    /// that was owed,
     /// written since or not: none is a new ask to the look that
     /// called.
     ///
@@ -793,7 +808,11 @@ impl Engine {
         let were: Vec<String> = owed.keys().cloned().collect();
         owed.retain(|id, one| {
             if !ids.contains(id) {
-                self.forget(id);
+                let _ = std::fs::remove_file(self.mark_path(id));
+                self.tell(
+                    6,
+                    &format!("{id}'s ask is gone, so the answer owed it is let go"),
+                );
                 return false;
             }
             if (0..LOOKS_AGAIN_MS).contains(&(now - one.tried_ms)) {
@@ -808,13 +827,13 @@ impl Engine {
                 }
                 Err(why) => why.to_string(),
             };
-            let in_the_way = folder_in_the_way(&path);
-            if in_the_way || why != one.why {
-                self.tell(3, &format!("can't answer {id}: {why}"));
-            }
-            if in_the_way {
+            if folder_in_the_way(&path) {
+                self.tell(3, &in_the_way_said(id, &why));
                 self.forget(id);
                 return false;
+            }
+            if why != one.why {
+                self.tell(3, &format!("can't answer {id}: {why}"));
             }
             one.why = why;
             one.tried_ms = now;
@@ -1075,7 +1094,12 @@ impl Engine {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .is_some();
-        let again = (unlisted || !self.owed().is_empty()).then_some(now + LOOKS_AGAIN_MS);
+        // The time is read again: an ask ended above whose answer the
+        // folder didn't take is stamped by a later reading than this
+        // tidy's first, and five seconds from the first is inside
+        // that answer's pause, which had its first retry wait ten (a
+        // council, 2026-12-13).
+        let again = (unlisted || !self.owed().is_empty()).then(|| self.now() + LOOKS_AGAIN_MS);
         held.values()
             .filter_map(|one| match one.state {
                 State::Waiting => Some(one.ask.ends_ms()),
