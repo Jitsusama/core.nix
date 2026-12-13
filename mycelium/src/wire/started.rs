@@ -39,13 +39,13 @@ pub struct Started {
     /// it begins in that tree and not in `folder`. Left out where none
     /// was cut, as a node from before it leaves it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tree: Option<Tree>,
+    pub tree: Option<CutTree>,
 }
 
 /// The tree a launcher's cut made for a start, as the hold's lines
 /// keep one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Tree {
+pub struct CutTree {
     /// The name it was cut by.
     pub name: String,
     /// The zone checked out in it, a path within its checkout.
