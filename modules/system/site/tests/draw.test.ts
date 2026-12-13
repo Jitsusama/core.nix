@@ -1,6 +1,6 @@
 // The outline's markup: a row for each machine at hand, the cloud's three rows and the parts
 // across them, each row's children drawn only once it's opened, what each opens to, the ways
-// out on the row open deepest, a room the reader holds kept in its part and said so, what
+// out on the row open deepest, a machine the reader holds kept in its part and said so, what
 // stands where no machine can be drawn, where a landing's
 // note stands, and nothing said of what wasn't read but that it wasn't. What is worth a look
 // is worth.test.ts's, the fold at hand fold.test.ts's and a record's words text.test.ts's.
@@ -172,17 +172,17 @@ it("opens out of reach to those that still hold cells, and when the rest were he
   );
 });
 
-it("keeps a room the reader holds in its part, and says so of the part it would have left", () => {
+it("keeps a machine the reader holds in its part, and says so of the part it would have left", () => {
   const key = `machine:${CLOUD}000002`;
-  const told = (room: Told) =>
-    systemTold([machineTold("kestrel"), cloudTold("000001"), cloudTold("000002", room)]);
+  const told = (how: Told) =>
+    systemTold([machineTold("kestrel"), cloudTold("000001"), cloudTold("000002", how)]);
   const stays = staysOf(listedOf(told({})), [IDLE, key]);
   const busy = outline(told({ cells: [1, 0] }), [IDLE, key], NOW, { stays });
   assert.deepEqual(rows(busy), ["machine:kestrel", IDLE, `machine:${CLOUD}000001`, key, ACROSS]);
   assert.match(
     read(busy),
     pattern(String.raw`Idle in the cloud 1 ready, holding nothing 1 of the 40 cells they hold`),
-    "a room at work was counted among the idle, said to hold nothing",
+    "a machine at work was counted among the idle, said to hold nothing",
   );
   assert.doesNotMatch(busy, pattern(String.raw`data-id="work"`), "and drawn a second time");
   const lost = told({ reached: false, health: "bad", side: ["out of reach"], cells: [0, 2] });
@@ -192,12 +192,12 @@ it("keeps a room the reader holds in its part, and says so of the part it would 
     pattern(
       String.raw`Idle in the cloud 1 ready, holding nothing · one out of reach still holds cells`,
     ),
-    "the tab counts the cells left on a room kept in its part, and the part's row didn't say them",
+    "the tab counts cells left on a machine kept in its part, and the part's row didn't say them",
   );
   assert.match(
     read(out),
     pattern(String.raw`000002 not heard here yet 2 cells`),
-    "a room out of reach kept in its part wasn't said out of reach on its own row",
+    "a machine out of reach kept in its part wasn't said out of reach on its own row",
   );
   assert.doesNotMatch(out, pattern(String.raw`data-id="away"`));
   const alone = outline(
@@ -218,13 +218,13 @@ it("keeps a room the reader holds in its part, and says so of the part it would 
   assert.match(
     read(back),
     pattern(String.raw`Out of reach one kept here while you have it`),
-    "a room back in reach kept among those out of reach was counted out of reach",
+    "a machine back in reach kept among those out of reach was counted out of reach",
   );
   assert.doesNotMatch(read(back), pattern(String.raw`never heard here|Last heard`));
   assert.deepEqual(rows(back).slice(0, 4), ["machine:kestrel", IDLE, AWAY, key]);
 });
 
-it("says how many rooms a part keeps where it lists only those the reader holds", () => {
+it("says how many machines a part keeps where it lists only those the reader holds", () => {
   const keys = ["000001", "000002"].map((digits) => `machine:${CLOUD}${digits}`);
   const told = (cells: readonly [number, number]) =>
     systemTold([
@@ -232,7 +232,7 @@ it("says how many rooms a part keeps where it lists only those the reader holds"
       cloudTold("000001", { cells }),
       cloudTold("000002", { cells }),
     ]);
-  // One room open and the cursor on the other, both idle, and then each takes a cell.
+  // One machine open and the cursor on the other, both idle, and then each takes a cell.
   const stays = staysOf(listedOf(told([0, 0])), [IDLE, ...keys]);
   const kept = outline(told([1, 0]), [IDLE, keys[0] ?? ""], NOW, { stays });
   assert.deepEqual(rows(kept).slice(0, 4), ["machine:kestrel", IDLE, ...keys]);
@@ -242,7 +242,7 @@ it("says how many rooms a part keeps where it lists only those the reader holds"
       String.raw`Idle in the cloud 2 kept here while you have them 2 of the 40 cells they hold ` +
         String.raw`at most 2 cells`,
     ),
-    "a part holding only the two rooms the reader keeps in it didn't say it keeps them",
+    "a part holding only the two machines the reader keeps in it didn't say it keeps them",
   );
 });
 

@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use super::words::{CUT, LINE_MOST, and, cut, listed, named, one_line, says};
-use super::{Took, undoing};
+use super::{Took, file_of, undoing};
 
 /// What a stop whose id says nothing, once made plain, is called, so
 /// no brackets stand empty beside a machine.
@@ -103,6 +103,33 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     said_held(act, took, sessions, false)
+}
+
+/// `line`, which [`said`] gives of an undo that `took` so, opened
+/// with why a look took it though no resume of its stop `id` was
+/// read: what is under the stop's name here is no record of it, so
+/// it stands no longer, and what it paused is undone as a resume's
+/// is. Without those words a journal reads the same whether Joel
+/// resumed the stop or its record was lost. The line is left as it
+/// is where a machine's step says the record is gone
+/// ([`undoing::NO_RECORD`]), which no undo of a stop that reached
+/// this machine alone has.
+pub(super) fn recordless(id: &str, took: &[Took], line: String) -> String {
+    if took.iter().any(|one| one.failed == [undoing::NO_RECORD]) {
+        return line;
+    }
+    let stop = if says(id) {
+        format!("the stop {}", one_line(id, " "))
+    } else {
+        NO_ID.to_owned()
+    };
+    let kept = one_line(&file_of(id), "-");
+    format!(
+        "no resume of {stop} was read: what is kept as stops/{kept}.json in pineapple's \
+         state folder is gone or is no record of that stop, and a stop with no record \
+         stands no longer, so what it paused is undone as after a resume; a stop still \
+         wanted has to be said again: {line}"
+    )
 }
 
 /// As [`said`], where `held` says a look undoes nothing for what no

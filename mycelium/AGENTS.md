@@ -48,9 +48,11 @@ says what crosses between machines and how clients speak to a node.
   holds to main's: a head that moves such a name from one file to
   another, as a split of a long file does with a word it may not yet
   change, lowers the one line and raises or adds the other, and a
-  head that adds one is refused, except into a file whose line stands
-  above what the file holds: such a line is the names' cell's to lower
-  to its file. A word that stays is a line of
+  head that adds one passes only where the lines' sum doesn't rise:
+  into a file whose line stands above what the file holds, or beside
+  a lowering of such a line elsewhere by as much. Each such line is
+  the names' cell's to lower to its file, so that none is left to
+  spend. A word that stays is a line of
   `tests/old-words-kept.txt`, a file, the word and why, and a new line
   there waits on the lead's yes by sha: so does the line of a head
   that must write the old word anew to hold that it is still read,

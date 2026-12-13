@@ -150,9 +150,11 @@ it("names a machine that wants tending and a builder that didn't answer, each wi
     { key: "b:tern", name: "tern", why: "a builder, not answering" },
   ]);
   const foot = footOf(told({ now: troubled }));
+  // A phone's foot cut a lent machine's 37 characters at its side, mid-word, with nothing
+  // to say so: the name is told apart from why, so the page can cut it with an ellipsis.
   assert.deepEqual(troubleWords(foot.troubles), [
-    { key: "m:osprey", words: "osprey: cpu short" },
-    { key: "b:tern", words: "tern: a builder, not answering" },
+    { key: "m:osprey", words: "osprey: cpu short", name: "osprey" },
+    { key: "b:tern", words: "tern: a builder, not answering", name: "tern" },
   ]);
   const words = footWords(foot);
   assert.ok(words.endsWith(`${READ} · osprey: cpu short · tern: a builder, not answering`), words);

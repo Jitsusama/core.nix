@@ -371,7 +371,14 @@ each gate asks for main anew and no one main is what the head passed
 against, while a main that moved only outside the folder is the same
 main to every gate, and the pass names the newest; and
 off a cloud room a named folder is refused before a room is asked,
-since a room's run writes no pass. The gates take the folder's name out of the environment of what they run,
+since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
+names its own `out` folder there for a head in a folder, so the pass
+comes back with what the run leaves and is read wherever that folder
+is carried, and its result says the pass left or that none was; a
+net names none. A kept run that ends other than 0 takes out of that
+folder whatever lies under a pass's names, and one that names the
+folder ends 1, as the gate does, where main moved the package while
+its gates ran. The gates take the folder's name out of the environment of what they run,
 which keeps their own tests from writing a pass by accident and holds
 against nothing that sets out to: the folder is the account's to
 write, so a pass there is as strong as the room's own bar.
@@ -402,11 +409,12 @@ not from a landing no gate ran. Where the gates read the package
 from a folder of the repository, the tree recorded and the tree a
 main is known by are that folder's, so a main that moved nothing
 under it is named by the tree the main before it left there; the
-kept run is told the folder (`HGATE_PACKAGE`) and ends 96 where
-main's gate reads another, and the script reads it from the gates'
-own word. A net of a landing that moved nothing under the folder
-installs and judges nothing: it ends 0 only where the ref then
-names a main that holds the same tree in the folder.
+kept run is told the folder (`HGATE_PACKAGE`, `harness` where it
+is told none) and ends 96 where main's gate reads another, and the
+script reads it from the gates' own word. A net of a landing
+that moved nothing under the folder installs and judges nothing:
+it ends 0 only where the ref then names a main that holds the
+same tree in the folder.
 
 New library modules should ship with tests that assert
 **observable behaviour through the public API**, never

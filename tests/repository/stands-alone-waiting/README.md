@@ -15,6 +15,9 @@ one not here, and on one holding fewer until its count here is lowered.
 Each entry is a file of its own, named for the path it waits on, each "/" as
 "+", as `tests/rules/waiting.nix` reads them, so two changes lowering or
 taking off different entries never meet in one file. Lower a count when a
-file says fewer, delete the entry at none, and never raise one.
+file says fewer, delete the entry at none, and never raise one: `merge-net
+ready` refuses a head where the entries that change here as it lands hold more
+lines together than main holds in them
+(`tools/merge-net/src/ready/lists/rows.rs`).
 Many entries because each is a file of its own, so a change touches only the
 entries it changes.

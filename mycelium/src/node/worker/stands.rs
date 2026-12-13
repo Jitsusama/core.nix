@@ -84,22 +84,32 @@ pub(super) fn kept_for(wake: &str) -> PathBuf {
 /// parked through its node marks its park in its own account, where
 /// the node's doesn't read, so a room's node stood each closed, as
 /// one that quit; what the node kept is its own word of the same
-/// park. The holds are read only where a mark stands among them, so
-/// a machine with no such seat pays one listing of the folder.
+/// park ([`kept_parks`]).
 pub(in crate::node) fn parked_here(parked: &Path, held: &Path) -> HashSet<String> {
     let mut ids = crate::node::standing::parked(parked);
+    ids.extend(kept_parks(held).into_iter().map(|(id, _)| id));
+    ids
+}
+
+/// Each session whose presence this node keeps for a hold in `held`
+/// that is parked now, by the mark it made beside that hold, with
+/// that hold's wake file ([`parked_here`]). The holds are read only
+/// where a mark stands among them, so a machine with no such session
+/// pays one listing of the folder.
+pub(in crate::node) fn kept_parks(held: &Path) -> Vec<(String, PathBuf)> {
     let marked = fs::read_dir(held).is_ok_and(|entries| {
         (entries.filter_map(Result::ok))
             .any(|entry| entry.path().extension().is_some_and(|ext| ext == "kept"))
     });
-    if marked {
-        let kept = (wakes(held).1.into_iter())
-            .filter_map(|wake| crate::hold::read_small(&kept_for(&wake)))
-            .map(|said| said.trim().to_owned())
-            .filter(|id| !id.is_empty());
-        ids.extend(kept);
+    if !marked {
+        return Vec::new();
     }
-    ids
+    (wakes(held).1.into_iter())
+        .filter_map(|wake| {
+            let id = crate::hold::read_small(&kept_for(&wake))?.trim().to_owned();
+            (!id.is_empty()).then(|| (id, PathBuf::from(wake)))
+        })
+        .collect()
 }
 
 /// Whether the presence `body` is one to keep for the parked hold

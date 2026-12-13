@@ -130,21 +130,36 @@ impl Held {
 }
 
 /// When the store first refused each word an end holds among its
-/// unkept, for as long as it holds it there.
+/// unkept, for as long as it holds it there, and the words among
+/// them that stand in the way of one whose letting go ended in an
+/// error the log has said.
 #[derive(Default)]
-pub(super) struct Refused(BTreeMap<String, tokio::time::Instant>);
+pub(super) struct Refused {
+    /// When each word was first refused.
+    since: BTreeMap<String, tokio::time::Instant>,
+    /// The sessions whose word in the way couldn't be let go, said.
+    unlet: BTreeSet<String>,
+}
 
 impl Refused {
     /// Counts the word of `session` refused from now, unless it was
     /// already.
     pub(super) fn refused(&mut self, session: &str) {
         let now = tokio::time::Instant::now();
-        self.0.entry(session.to_owned()).or_insert(now);
+        self.since.entry(session.to_owned()).or_insert(now);
+    }
+
+    /// Whether this is the first time, for as long as the word of
+    /// `session` waits, that letting go of the word in its way ended
+    /// in an error: the one time it is to be said.
+    pub(super) fn first_unlet(&mut self, session: &str) -> bool {
+        self.unlet.insert(session.to_owned())
     }
 
     /// Lets go of `session`'s count, as its word is kept or let go.
     pub(super) fn kept(&mut self, session: &str) {
-        self.0.remove(session);
+        self.since.remove(session);
+        self.unlet.remove(session);
     }
 
     /// The sessions held twice, least first: those whose word was
@@ -155,10 +170,11 @@ impl Refused {
         unkept: &BTreeMap<String, (Value, T)>,
         within: Duration,
     ) -> Vec<String> {
-        self.0.retain(|session, _| unkept.contains_key(session));
+        self.since.retain(|session, _| unkept.contains_key(session));
+        self.unlet.retain(|session| unkept.contains_key(session));
         let now = tokio::time::Instant::now();
         let past = |since: &tokio::time::Instant| now.duration_since(*since) >= within;
-        (self.0.iter())
+        (self.since.iter())
             .filter(|(session, since)| past(since) && unkept.get(*session).is_some_and(lives))
             .map(|(session, _)| session.clone())
             .collect()

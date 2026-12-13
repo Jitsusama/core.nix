@@ -9,7 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
 
+mod lines;
 mod sessions;
+pub use lines::{Spent, told, unheard_line, unpaid_line};
 pub use sessions::session_kept_none_line;
 pub use sessions::{SessionKept, left_for_sessions, session_kept, session_kept_line};
 
@@ -214,7 +216,36 @@ pub struct Report {
     pub band: Band,
     /// Free space gained, measured.
     pub freed: u64,
+    /// The listed size of what its last batch took, where the pass ended
+    /// before that batch was measured: stopped between two takes, or
+    /// failing as it settled or measured. On 11 December a pass took a
+    /// 682 MB install and was stopped as it settled, and said it freed
+    /// nothing, which was all its line gave. Only takes that finished
+    /// count: one a stop or a failure cut part way is kept, with no
+    /// size anything lists, so none here says nothing of such a take.
+    pub unmeasured: u64,
+    /// The batches it settled to measure.
+    pub batches: usize,
+    /// The seconds it waited for those to settle. A pass that can wait
+    /// waits out the filesystem's own commit for each, so one take can
+    /// cost half a minute here that no row otherwise says.
+    pub settled: f64,
     pub actions: Vec<Acted>,
+}
+
+impl Report {
+    /// A pass that has done nothing yet, begun on a disk last in `band`.
+    fn begun(band: Band) -> Report {
+        Report {
+            end: End::Exhausted,
+            band,
+            freed: 0,
+            unmeasured: 0,
+            batches: 0,
+            settled: 0.0,
+            actions: Vec::new(),
+        }
+    }
 }
 
 /// One candidate a pass judged, and what became of it. Its class's
@@ -236,57 +267,6 @@ impl Acted {
     pub fn key(&self) -> Key {
         (self.path.clone(), self.kind)
     }
-}
-
-/// The line a pass leaves in the guard's log once it has tried to take
-/// something, said at `when`; a pass that only judged and kept says nothing.
-pub fn told(report: &Report, seconds: f64, when: &str) -> Option<String> {
-    let tried = report
-        .actions
-        .iter()
-        .filter(|acted| !matches!(acted.outcome, Outcome::Kept(_)))
-        .count();
-    let took = report
-        .actions
-        .iter()
-        .filter(|acted| acted.outcome == Outcome::Reclaimed)
-        .count();
-    let band = while_band(report.band);
-    (tried > 0).then(|| {
-        format!(
-            "disk-guard: at {when} a pass {band} took {took} of the {tried} it tried, \
-             freeing {} in {seconds:.1} s",
-            crate::units::shown(report.freed)
-        )
-    })
-}
-
-/// The line a pass on a nearly full disk leaves, said at `when`, when its
-/// deletes took only garbage the listing sized at `listed`, the last in
-/// `took` seconds, so the next delete waits at least `rest` seconds, and
-/// then for no other process to be writing Nix's database. It says only
-/// what is known, that Nix's garbage frees too little to delete back to
-/// back: the pass may have taken much else, caches beside it, so what
-/// fills the disk is no part of it.
-pub fn unpaid_line(listed: u64, took: f64, rest: f64, when: &str) -> String {
-    format!(
-        "disk-guard: at {when} a pass's deletes while nearly full took only {} of garbage \
-         as listed, the last in {took:.1} s, under the {} that pays for one, so the next \
-         waits at least {rest:.0} s: Nix's garbage frees too little to delete back to back",
-        crate::units::shown(listed),
-        crate::units::shown(crate::band::DELETE_PAYS)
-    )
-}
-
-/// The line a pass leaves when the system daemon couldn't be asked about
-/// the processes this account can't read, for `why`, said at `when`: what
-/// they might use was kept, and until 14 November nothing said so.
-pub fn unheard_line(why: Option<&str>, when: &str) -> String {
-    let why = why.map_or_else(String::new, |why| format!(" ({why})"));
-    format!(
-        "disk-guard: at {when} the system daemon couldn't be asked about the processes \
-         this account can't read{why}, so what they might use was kept"
-    )
 }
 
 /// How a pass on a disk at least filling went wrong where nobody would
@@ -436,12 +416,7 @@ pub fn pass(
     goal: Goal,
     learned: &mut Learned,
 ) -> Report {
-    let mut report = Report {
-        end: End::Exhausted,
-        band: previous,
-        freed: 0,
-        actions: Vec::new(),
-    };
+    let mut report = Report::begun(previous);
     let mut taken = vec![false; candidates.len()];
     let mut band = previous;
     let began = disk.now();
@@ -486,7 +461,9 @@ pub fn pass(
             taken[left[tried]] = true;
         }
         report.actions.extend(taking.actions);
+        let listed: u64 = taking.freeing.iter().map(|taken| taken.size).sum();
         if taking.stopped {
+            report.unmeasured = listed;
             report.end = End::Stopped;
             return report;
         }
@@ -504,12 +481,12 @@ pub fn pass(
             }
             continue;
         }
-        if let Err(error) = disk.settle() {
-            return failed(report, &error);
-        }
-        let after = match disk.space() {
+        let after = match settled(disk, &mut report) {
             Ok(space) => space,
-            Err(error) => return failed(report, &error),
+            Err(error) => {
+                report.unmeasured = listed;
+                return failed(report, &error);
+            }
         };
         let freed = after.free.saturating_sub(before.free);
         report.freed += freed;
@@ -533,6 +510,16 @@ pub fn pass(
         }
         credit(learned, &batch, freed);
     }
+}
+
+/// The disk's space once it has settled what a batch took, the batch
+/// and its wait counted in `report`, or why it wouldn't settle or say.
+fn settled(disk: &mut impl Disk, report: &mut Report) -> io::Result<Space> {
+    let began = disk.now();
+    let settled = disk.settle();
+    report.batches += 1;
+    report.settled += disk.now() - began;
+    settled.and_then(|()| disk.space())
 }
 
 /// What one batch took of what a pass offered.

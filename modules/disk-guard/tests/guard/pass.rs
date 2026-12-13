@@ -20,7 +20,7 @@ const PRODUCER: Class = Class::Producer {
 
 /// A 100 GiB disk whose frees show only once settled, as Btrfs's do, and
 /// which another writer may fill as the pass goes.
-struct FakeDisk {
+pub(crate) struct FakeDisk {
     free: u64,
     pending: u64,
     /// Bytes another writer takes at each settle, one entry per settle.
@@ -28,11 +28,16 @@ struct FakeDisk {
     settles: usize,
     clock: f64,
     /// Seconds each reclaim takes, so batches end on their clock.
-    each: f64,
+    pub(crate) each: f64,
+    /// Seconds each settle takes, as a commit waited for does.
+    pub(crate) settling: f64,
+    /// Which settle fails, counted from one, and every one after it,
+    /// with why, where any does, as one a stop cut short.
+    pub(crate) unsettled: Option<(usize, &'static str)>,
 }
 
 impl FakeDisk {
-    fn new(free: u64) -> FakeDisk {
+    pub(crate) fn new(free: u64) -> FakeDisk {
         FakeDisk {
             free,
             pending: 0,
@@ -40,6 +45,8 @@ impl FakeDisk {
             settles: 0,
             clock: 0.0,
             each: 0.0,
+            settling: 0.0,
+            unsettled: None,
         }
     }
 }
@@ -56,6 +63,10 @@ impl Disk for FakeDisk {
     fn settle(&mut self) -> io::Result<()> {
         let fill = self.fills.get(self.settles).copied().unwrap_or(0);
         self.settles += 1;
+        self.clock += self.settling;
+        if let Some((_, why)) = self.unsettled.filter(|(from, _)| self.settles >= *from) {
+            return Err(io::Error::other(why));
+        }
         self.free = (self.free + std::mem::take(&mut self.pending)).saturating_sub(fill);
         Ok(())
     }
@@ -67,17 +78,17 @@ impl Disk for FakeDisk {
 
 /// Reclaims by the script it's given: what each path frees, or why it's
 /// kept. Its frees land on the disk only once the disk settles.
-struct FakeReclaimer<'a> {
-    disk: &'a std::cell::RefCell<FakeDisk>,
-    frees: BTreeMap<PathBuf, u64>,
-    kept: Vec<PathBuf>,
-    taken: Vec<PathBuf>,
+pub(crate) struct FakeReclaimer<'a> {
+    pub(crate) disk: &'a std::cell::RefCell<FakeDisk>,
+    pub(crate) frees: BTreeMap<PathBuf, u64>,
+    pub(crate) kept: Vec<PathBuf>,
+    pub(crate) taken: Vec<PathBuf>,
     /// How many it takes before a stop waits, if one comes.
-    stops_after: Option<usize>,
+    pub(crate) stops_after: Option<usize>,
     /// Whether what it keeps waits for another process, as garbage does.
-    waits: bool,
+    pub(crate) waits: bool,
     /// How many it has kept.
-    held: usize,
+    pub(crate) held: usize,
 }
 
 impl Reclaimer for FakeReclaimer<'_> {
@@ -110,7 +121,7 @@ impl Reclaimer for FakeReclaimer<'_> {
 }
 
 /// Lets the pass hold the disk while the reclaimer adds to it.
-struct Shared<'a>(&'a std::cell::RefCell<FakeDisk>);
+pub(crate) struct Shared<'a>(pub(crate) &'a std::cell::RefCell<FakeDisk>);
 
 impl Disk for Shared<'_> {
     fn space(&mut self) -> io::Result<Space> {
@@ -124,7 +135,7 @@ impl Disk for Shared<'_> {
     }
 }
 
-fn thresholds() -> Thresholds {
+pub(crate) fn thresholds() -> Thresholds {
     Thresholds {
         filling: 15 * GIB,
         nearly_full: 8 * GIB,
@@ -396,7 +407,7 @@ fn upkeep_looks_at_all_that_is_due_past_what_waits() {
 }
 
 /// `count` temp files of `size` each, long idle, so due at any band.
-fn temps(count: usize, size: u64) -> Vec<Candidate> {
+pub(crate) fn temps(count: usize, size: u64) -> Vec<Candidate> {
     (0..count)
         .map(|n| Candidate {
             path: PathBuf::from(format!("/tmp/tmp.{n:04}")),

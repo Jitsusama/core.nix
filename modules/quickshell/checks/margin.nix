@@ -126,8 +126,9 @@
   # as now, why a day can't be said, which reading a mark is held against,
   # the piece's own words where the vocabulary gives none and the
   # vocabulary's where it gives one, its drawer's sentences among them, what
-  # a press that says he is back became, by the door's exit, what the
-  # journal says of it, and what the row's note says through one.
+  # a press that says he is back became, by the door's exit and the one
+  # line its kind and its words are both read from, what the journal says
+  # of it, and what the row's note says through one.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;

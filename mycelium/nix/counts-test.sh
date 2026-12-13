@@ -409,6 +409,21 @@ mkdir "${dir}/tests"
 now_put "${old_words}" "src/a.rs 5"
 was_put "${old_words}" "src/a.rs 5" "src/b.rs -2"
 raised "" "a count of main's under 0 lowers nothing, so a head that adds no word is told nothing"
+# A line of main's is held at what it is summed as, so the line that
+# rose is named beside the sum: at 0 where it has no count, and once,
+# as its last, where main's list names its path twice.
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 1"
+was_put "${old_words}" "src/a.rs"
+raised "$(printf '%s\n' "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0")" \
+  "a line of main's with no count is held at 0, so the head's line over it is named as risen"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 3"
+was_put "${old_words}" "src/a.rs 2" "src/a.rs 2"
+raised "$(printf '%s\n' "${old_words}: 3 in all, main has 2" "${old_words}: src/a.rs 3, main has 2")" \
+  "a path main's list names twice is summed once, so a head may not hold its words twice over"
 trees
 mkdir "${dir}/tests"
 now_put "${long}" a.sh

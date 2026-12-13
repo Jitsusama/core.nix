@@ -11,10 +11,10 @@
   none for one with nothing in it, a heap's squares and the ground just under it filled as
   far as the cells its machines in reach hold of those they declare they could, none where
   their cells weren't read, a machine's readings on one scale, the one nearest full said at
-  rest and drawn brightest, each saying itself in words made safe for markup, a room's
+  rest and drawn brightest, each saying itself in words made safe for markup, a machine's
   fullest reading said in its part only where it is filling, a processor's cores free, a
-  radio's signal as a meter, a laptop and a cloud room opening to the same lines, a cloud
-  room given no network line where the network wasn't read, and the reading a look names,
+  radio's signal as a meter, a laptop and a cloud machine opening to the same lines, a cloud
+  machine given no network line where the network wasn't read, and the reading a look names,
   a cloud machine's last six digits and the part their
   names share said once, those out of reach named only where they hold cells or carry a look
   and the rest counted by the day they were heard, days of 23 and 25 hours among them, the

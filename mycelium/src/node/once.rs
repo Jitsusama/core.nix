@@ -373,11 +373,12 @@ mod tests {
 
     fn started(held: &str) -> Started {
         Started {
-            machine: "skiff".to_owned(),
-            held: held.to_owned(),
             folder: "/home/jsama".into(),
-            attach: vec!["mycelium".to_owned(), "attach".to_owned(), held.to_owned()],
-            address: None,
+            ..Started::held_on(
+                "skiff".to_owned(),
+                held.to_owned(),
+                vec!["mycelium".to_owned(), "attach".to_owned(), held.to_owned()],
+            )
         }
     }
 

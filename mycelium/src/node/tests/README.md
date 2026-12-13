@@ -545,7 +545,9 @@ areas sharing one would hide one from a reader:
   that would begin in a folder the node's own account can't enter, or
   in what is no folder, is refused before it runs. A run a machine
   beside hands on, refused the scratch its launcher's account can't
-  enter, is told what mends it and no folder to ask with.
+  enter, is told what mends it and no folder to ask with. A refusal
+  that holds a line break, a quote and a backslash is one line of
+  the node's log, its break escaped.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
@@ -1308,8 +1310,9 @@ areas sharing one would hide one from a reader:
   sessions says it with their rows there.
 - `before_the_read.rs`: what a node answers while it still reads
   the messages its store held as it started. A seat's presence, a
-  process counted present and a link end's asks of who started its
-  sessions and how their returns stand are answered; every other
+  process counted present and a link end's asks of what its node
+  keeps and guards, who started its sessions and how their returns
+  stand are answered; every other
   word waits and is answered once the read ends, a worker's later
   word that reads no message among them, a line of two keys
   whatever its first is, and an asker that only ended its saying.

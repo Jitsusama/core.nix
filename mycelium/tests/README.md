@@ -28,8 +28,11 @@ reader.
   as what says and uses its cores and memory, that of a sprout's
   `--tolerate` saying what a key is, where a machine says it and what
   an older node does, that of the commands that read calling a
-  machine a machine or a worker machine, and a run's own failure
-  still 1 with its line, marked where stderr is the journal's
+  machine a machine or a worker machine, that of what is asked of a
+  machine this one made calling it a machine, as does that of a
+  sprout, a start, an attach, the receptors and a node's flags, and a
+  run's own failure still 1 with its line, marked where stderr is the
+  journal's
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
   with the items as they stood, a change standing from when it was

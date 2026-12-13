@@ -23,27 +23,46 @@
   however the browser counts it, and the ground cleared under the head once closer; the lines
   as painted, the cursor's own last and in the
   tint, everything else receding once a cell is open; which names are said and where, each
-  that needs him or is stuck and the eight busiest, a phone's three, more of those in sight
-  the closer the view and all from three times in; a long name cut at a word's end with three
+  that needs him or is stuck and the eight busiest, a phone's three, and closer a share of
+  the marks in sight that grows with the view, one in four a step in and all from three times
+  in, none with a note; a long name cut at a word's end with three
   full stops, and whole on the cell the keys are on; a quiet name said only where it lies on
-  no line plain to see and over no mark, the same lines wherever the keys are and fewer the
-  closer the view, one that needs him stood off its mark on a hair where none by it is clear
-  and said by its mark where nothing is, but on a phone, none down where the map thins out,
-  the cursor's own clear of the web beside the names that stand or over them; on a fleet's
-  realm of 131 cells with names of 40 to 75 characters, at his desk's two windows, no name but
-  the cursor's over a heavy line, a mark or another name, each that needs him said and none
-  past the ground, more of the busiest said the closer the view, the cursor's own over no
-  mark that talks, and cut to fit a phone; a line knocked out round a name, the stretch of a
-  run inside a box, and a ground read coarsely; where each arrow lands,
+  no line plain to see and over no mark, the same lines wherever the keys are, every one of
+  them to twice in and fewer past it, fewer from the first for the cursor's own,
+  one that needs him tried by its mark as each of its cuts before any stands
+  a short way off it on a hair, and left to its ring, never laid over the web, where no such
+  place is clear, none down where the map thins out, a phone naming a cell by its mark and
+  standing none off it, the cursor's own clear of the web beside the names that stand or over
+  them, and by its mark where nothing is clear; a hair no longer than 120 px, through no name
+  already placed and under none placed after, across no other hair, over no mark but its own,
+  through neither the head's corner nor an opened cell's outline, a place off the mark kept
+  only while no spot by the mark is clear and never by a quiet name, a name with one that is
+  clear again come home, the cursor's own clear of a standing hair or the name it would cross
+  giving way, and a few hundred places tried at the most with their orders let go; on a
+  fleet's realm of 131 cells with names of 40 to 75 characters, at his desk's two windows and
+  at 1024 by 700, no name but the cursor's over a heavy line, a mark, its ring or another name,
+  every hair held so with the keys on each cell that needs him in turn, at the whole web and closer
+  clear of the head, each that needs him said in words or by its ring, seven of the nine in
+  words, none over the web, past the ground or down where it thins, each name's box as wide as
+  the cut of its words drawn, each at rest without a note and in two words at the least, one
+  at 1024 by 700 shorter sooner than unsaid, a step closer one mark in four asked for, those
+  that need him first, in open ground to twice in and every cell in view at the closest,
+  the cursor's own over a mark that
+  talks with no one and over the web only by its mark, short and without its facts, with a
+  cell open no hair through its outline's room, a phone's names on no hair and its own cut to
+  fit, and a fleet whose every cell needs him named inside what a key may take; a line knocked
+  out round a name, the stretch of a run inside a box, and a ground read coarsely, once while
+  its window and its lines stay the same; where each arrow lands,
   never on a mark off the window or under an opened cell's outline, and
   that the opposite comes back; an opened cell's rows, facts and ways out, a receptor's and a
   husk's too, as markup with every word made safe, what it is for under its name and a row for
   each document it keeps, six and a count past seven, its steps a strip of at most twenty bars
   and its count saying steps, never that it is done, both marked as its quest's own words, a
-  folder set apart so the sheet cuts it at its start and each fact a part of its own; a
+  folder set apart so the sheet cuts it at its start and each fact a part of its own, the dot
+  between two a space that a line's break takes away; a
   narrow window's outline never hung over its own cell; the foot's words, reaching until the web is
   drawn, or that a node too old to tell its ties gives no map, and its line for a machine or
-  builder in trouble and the realm out of balance; the
+  builder in trouble, its name told apart from why, and the realm out of balance; the
   outline's rows, folded by how the cells stand, a fold's row for the rest kept where it is once
   opened and marked apart from a fold that heads one, a machine drawn only in trouble or named
   by a link, its row saying how many cells it holds and why it wants tending or that it is

@@ -10,6 +10,7 @@ use super::Sensing;
 use crate::declared::Kind;
 use crate::record::{Session, State};
 use crate::store::Store;
+use crate::wake::Parked;
 
 impl Sensing {
     /// The fence each cell held as sensing anything was judged at, by
@@ -30,7 +31,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// the machine started, names a wake file whose holder runs, or
     /// whose host's key a host that runs goes by
     /// ([`super::super::feeding::wakeable`]): the same rule by which
-    /// the node wakes one. A marker is the park's own word, written
+    /// the node wakes one. Where sessions run as an account of their
+    /// own, the marker is in that account, where the node doesn't
+    /// read, so a park stands too while the node's own mark says it
+    /// kept the session's presence for a hold that is parked now and
+    /// whose holder runs ([`super::super::worker::stands::kept_parks`]),
+    /// the session asked at the address that presence goes by. A
+    /// marker is the park's own word, written
     /// before its process ends and cleared by the pi that wakes it, so
     /// a cell is held from then on, whatever its presence still says:
     /// one ended is taken as idle, and one its host is waking, whose
@@ -59,12 +66,29 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             self.sensing.rousings.hold(Vec::new(), 0);
             return (sessions, held);
         }
-        let (parks, _) = super::super::feeding::wakeable(
+        let (mut parks, _) = super::super::feeding::wakeable(
             (&self.parked, self.boot.began),
             &self.held,
             (&self.hosts, &self.processes),
             |park| parked.contains(&park.session),
         );
+        let kept = super::super::worker::stands::kept_parks(&self.held);
+        let kept: Vec<Parked> = (kept.into_iter())
+            .filter(|(id, _)| parked.contains(id) && !parks.iter().any(|park| &park.session == id))
+            .filter_map(|(session, wake)| {
+                let address = sessions
+                    .iter()
+                    .find(|one| one.id == session)?
+                    .address
+                    .clone();
+                Some(Parked {
+                    session,
+                    addresses: vec![address],
+                    wake,
+                })
+            })
+            .collect();
+        parks.extend(kept);
         for session in &mut sessions {
             let stands =
                 parked.contains(&session.id) && parks.iter().any(|park| park.session == session.id);

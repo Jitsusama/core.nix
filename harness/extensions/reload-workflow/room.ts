@@ -16,7 +16,8 @@
  * (sprout-tree.ts's `treeMoved`); and only once
  * nothing would be lost: no
  * run under way, no prompt open, no background job out, no reload
- * waiting, no work being carried. Only the seat itself follows: a pi
+ * waiting, no work being carried, and its person not at its window
+ * in the last ten minutes. Only the seat itself follows: a pi
  * started from a seat's command is not its hold's program, and one run
  * from a tree runs no harness its node laid. An idle
  * seat waits its place in the spread the install's follower keeps, so a
@@ -84,7 +85,9 @@ import {
 import { heldByRun, whatHolds } from "../../lib/internal/session/free.ts";
 import { moveWaiting } from "../../lib/internal/session/move-waiting.ts";
 import {
+	PARK_UNDONE,
 	PARKED_EXIT,
+	PARKING,
 	RESTART_ASK,
 	type RestartAsk,
 	restartCommand,
@@ -127,6 +130,12 @@ const LOOK_EVERY_MS = 30_000;
  * seat asks afresh as it goes, whatever a look kept.
  */
 const BEGINS_KEPT_MS = 5 * 60_000;
+
+/**
+ * How long a seat stays after its person was last at its window
+ * (Joel, 13 December 2026, of a session that went as he typed in it).
+ */
+export const AT_ITS_WINDOW_MS = 10 * 60_000;
 
 /** Who asks pi to quit as the seat starts again. */
 const QUIT_BY = "reload-workflow, starting again on the harness its node laid";
@@ -208,6 +217,8 @@ export interface RoomOptions {
 	readonly underWay?: () => boolean;
 	/** Whether a prompt is open for the person. */
 	readonly prompting?: () => boolean;
+	/** When its person was last at its window: a key, a click, focus. */
+	readonly presentAt?: () => number | undefined;
 	/**
 	 * Say something to the session itself, which reads it with its next
 	 * turn and is started no turn by it; `details` go with it into the
@@ -242,6 +253,7 @@ export function followLaid(
 		quit = quitAsParked,
 		underWay = () => false,
 		prompting = () => false,
+		presentAt = () => undefined,
 		tell = () => {},
 	}: RoomOptions = {},
 ): RoomFollower | undefined {
@@ -320,10 +332,22 @@ export function followLaid(
 		}
 	};
 
+	// Whether its person may be at its window, which a start blanks
+	// for half a minute: read at the seat's `own` moment alone, since an
+	// ordered carry is their order and a run's end is not yet. Known
+	// wrong: one they only watch goes after the bound all the same.
+	const watched = (own: boolean): string | undefined => {
+		const since = own ? now() - (presentAt() ?? Number.NaN) : Number.NaN;
+		return since >= 0 && since < AT_ITS_WINDOW_MS
+			? "its person was at its window in the last ten minutes"
+			: undefined;
+	};
+
 	// What starting again now would lose, if anything: a run, a message
 	// not yet read, a job out, a prompt open, words typed, a reload
-	// waiting, work carried or moving. A settle is said before pi counts
-	// itself idle, so a run begun since is read from the run's own events.
+	// waiting, work carried or moving. A settle is said
+	// before pi counts itself idle, so a run begun since is read from the
+	// run's own events.
 	// `afterRun` reads it as the run under way would leave it: the run
 	// reads the messages that wait and answers the prompt it opened.
 	const held = (settled: boolean, afterRun = false): string | undefined =>
@@ -343,6 +367,7 @@ export function followLaid(
 		laid: string,
 		settled: boolean,
 		before?: () => void,
+		own = true,
 	): Promise<string | undefined> => {
 		asking = true;
 		try {
@@ -383,7 +408,7 @@ export function followLaid(
 				const back = await takeBack(socket);
 				if (!back.ok) return refused(back.why);
 				clear = true;
-				const holds = held(settled);
+				const holds = held(settled) ?? watched(own);
 				if (holds !== undefined) return holds;
 			}
 			// The conversation is named by its id and the start keeps only its
@@ -409,7 +434,7 @@ export function followLaid(
 				clear = false;
 				// What began while the node was asked goes on: the naming is
 				// taken back, and the next look or the run's end asks again.
-				const holds = held(settled);
+				const holds = held(settled) ?? watched(own);
 				if (holds !== undefined) {
 					clear = (await takeBack(socket)).ok;
 					return holds;
@@ -500,11 +525,14 @@ export function followLaid(
 				at: new Date().toISOString(),
 			});
 			// Said for the mesh, which then keeps the seat's talks for the
-			// start to carry on with, as for a restart in place; its presence
-			// still says it ended, until the start says it again. Nothing
+			// start to carry on with, as for a restart in place. Nothing
 			// else answers it.
 			const restart: RestartAsk = { session, sessionFile, restarting: true };
 			pi.events.emit(RESTART_ASK, restart);
+			// And as a park, which for these seconds it is, so its presence
+			// says parked, not ended, to whatever lists it meanwhile. Its
+			// node wakes its hold itself, so no wake file is said.
+			pi.events.emit(PARKING, { session, addresses: [] });
 			leaving = true;
 			quit(ctx, () => {
 				// The quit didn't hold: it is up after all, follows again later,
@@ -512,6 +540,7 @@ export function followLaid(
 				done = false;
 				leaving = false;
 				restart.restarting = false;
+				pi.events.emit(PARK_UNDONE, { session });
 				retryAt = now() + heldMs;
 				void takeBack(socket).then((back) => {
 					clear = back.ok;
@@ -542,6 +571,7 @@ export function followLaid(
 	const judge = (
 		settled: boolean,
 		asked = false,
+		own = !asked,
 	): { laid?: string; why?: string } => {
 		const laid = laidElsewhere(running().root, link);
 		if (laid === undefined) {
@@ -624,7 +654,7 @@ export function followLaid(
 				}
 				return { laid, why };
 			}
-			const holds = held(settled, asked);
+			const holds = held(settled, asked) ?? watched(own);
 			// A run under way is left unsaid: its own end asks again, and
 			// every look of a working seat would otherwise write of it.
 			if (holds !== undefined) {
@@ -672,10 +702,10 @@ export function followLaid(
 			return { leaving: false, why: "its node is being asked already" };
 		}
 		if (done) return { leaving: false, why: "it is on its way out" };
-		const { laid, why } = judge(false);
+		const { laid, why } = judge(false, false, false);
 		if (laid === undefined) return { leaving: false };
 		if (why !== undefined) return { leaving: false, why };
-		const stayed = await startAgain(laid, false, before);
+		const stayed = await startAgain(laid, false, before, false);
 		return stayed === undefined
 			? { leaving: true }
 			: { leaving: false, why: stayed };

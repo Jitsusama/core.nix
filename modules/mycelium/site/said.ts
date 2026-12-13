@@ -1,14 +1,22 @@
 // Which names the map says, and where each stands. A name stands only
 // beside the cell the keys are on, each cell that needs him or is stuck, and
-// the busiest others, more of those in view the closer the view; every other
-// cell is a mark until he goes in. Each name is tried at 24 spots round its
+// the busiest others: eight at the whole web and, closer, a share of the
+// marks in view that grows with the view, one in four at the first step and
+// every one from three times in; every other cell is a mark until he goes
+// in. Each name is tried at 24 spots round its
 // mark (spots.ts) and takes the nearest where nothing lies: no mark, no heavy
 // line and no other name. A quiet name that finds no such spot is not said, so the
-// web's dense middle keeps its lines; one that needs him is always said, and
-// stands off its mark at the web's edge, on a hair of a leader, sooner than
-// lie across the web; and the name the keys are on is said wherever it fits
-// the ground. No name lies over another.
+// web's dense middle keeps its lines. One that needs him, or the name the
+// keys are on, is then tried a short way off its mark, on a hair of a leader
+// (hairs.ts) that crosses nothing said: no other name, no other hair and no
+// mark but its own. Near comes before long, so every cut of a name is tried
+// by its mark before any is tried on a hair. A name that needs him and finds
+// no such place either is not said in words: its ring says it, the foot
+// counts it and `n` walks to it, as on a phone, which stands no name off its
+// mark. Only the name the keys are on is said wherever it fits the ground,
+// over the least of the web. No name lies over another.
 
+import { type Hair, type Led, runsClear, tangled } from "./hairs.ts";
 import type { Box, Frame } from "./layout.ts";
 import { groundOf, keepOf } from "./layout.ts";
 import { coarse, type Point, type Run, stretchIn } from "./lines.ts";
@@ -21,13 +29,23 @@ const BUSIEST = 8;
 const PHONE_NAMES = 3;
 /** How many of an opened cell's neighbours a desk's window names. */
 const NEIGHBOURS = 12;
-/** The view from which every cell in view is named, where its name stands clear. */
+/**
+ * The view from which every cell in view is named, where its name stands
+ * clear: three times in. From the whole web to there a desk names a share
+ * of the marks in view that grows evenly with the view, so one step closer
+ * by key, one and a half times in, names one mark in four: the web's middle
+ * stays the web's, the marks are what is seen first, and the words come as
+ * he goes closer for them.
+ */
 const ALL_FROM = 3;
-/** How many times the names tried grow for each time closer the view is. */
+/** How many times the names a phone tries grow for each time closer the view is. */
 const GROWS = 4;
 /** How near a line or a mark may come to a name's box, in px. */
 const LINE_ROOM = 2;
 const MARK_ROOM = 2;
+/** How near a name may come to a name, or to the hair of one, across and down, in px. */
+const NAME_ROOM = 6;
+const NAME_ROOM_DOWN = 3;
 /**
  * How far above the ground's foot the map starts to thin out under the foot's line
  * (site.css), in px: a name stands above it, where its letters are whole.
@@ -45,7 +63,7 @@ interface Named {
   /** Which of its spots it took, so it can keep it. */
   readonly spot: number;
   /** The hair from its mark's ring to it, where it stands off its mark. */
-  readonly lead?: readonly [Point, Point];
+  readonly lead?: Hair;
   /** Which cut of its words it stands as, where a shorter one than its first was taken. */
   readonly cut?: number;
 }
@@ -60,6 +78,8 @@ interface Obstacle {
 interface Among {
   readonly frame: Frame;
   readonly marks: readonly Obstacle[];
+  /** Marks so faint a name may lie over them, as the cursor's own may; a hair still passes none. */
+  readonly faint?: readonly Obstacle[];
   /** The heavy lines and the makings, which a name keeps off. */
   readonly lines: readonly Run[];
   /** The cursor's lit ties, which its own name keeps off too where it stands by its mark. */
@@ -73,7 +93,7 @@ interface Among {
   readonly room: Box | null;
 }
 
-/** How near the view is, and the marks it holds in sight: closer, more of those are named. */
+/** How near the view is, and the marks it holds in sight: closer, a larger share of those is named. */
 interface Near {
   readonly z: number;
   readonly within: ReadonlySet<string>;
@@ -98,26 +118,32 @@ function busiest(web: Web, among: Iterable<string>): string[] {
 }
 
 /**
- * How many of the busiest others are tried in a view `z` times in: eight at
- * the whole web, four times as many for each time closer, and every one in
- * view from three times in. A phone tries none at the whole web, and as
- * many more as it names in all.
+ * How many of the busiest others are tried in a view `z` times in that
+ * holds `marks` in sight, `urgent` of them needing him or stuck: eight at
+ * the whole web; closer, what is left of the view's share of its marks
+ * once those that need him are named, and never fewer than the eight; and
+ * every one in view from three times in. A phone tries none at the whole
+ * web and, closer, its two grown four times for each time in, less the two.
  */
-function tried(z: number, phone: boolean): number {
+function tried(z: number, phone: boolean, marks = 0, urgent = 0): number {
   if (z >= ALL_FROM) {
     return Number.POSITIVE_INFINITY;
   }
-  const grown = GROWS ** (z - 1);
-  const fewest = PHONE_NAMES - 1;
-  return phone ? Math.round(fewest * grown) - fewest : Math.round(BUSIEST * grown);
+  if (phone) {
+    const fewest = PHONE_NAMES - 1;
+    return Math.round(fewest * GROWS ** (z - 1)) - fewest;
+  }
+  const share = (z - 1) / (ALL_FROM - 1);
+  return Math.max(BUSIEST, Math.round(marks * share) - urgent);
 }
 
 /**
  * The cells the map names beside the cursor's own, which is named wherever
  * the keys are: each that needs him and each stuck, and on a desk the eight
  * busiest others. A phone names two, so three with the cursor's. In a view
- * `near` the whole web they are those in sight alone, the busiest there
- * first, and more of them the closer it is (tried).
+ * `near` the whole web they are those in sight alone, those that need him
+ * first and then the busiest there, a larger share of the marks in sight
+ * the closer it is (tried).
  */
 function chosen(web: Web, phone: boolean, cursor: string | null = null, near?: Near): Chosen {
   const seen = (id: string): boolean => near === undefined || near.within.has(id);
@@ -126,7 +152,7 @@ function chosen(web: Web, phone: boolean, cursor: string | null = null, near?: N
       .filter((mark) => mark.cell?.standing === which && !mark.cell.receptor && seen(mark.id))
       .map((mark) => mark.id);
   const all = [...standing("asks"), ...standing("stuck")];
-  const quiet = tried(near?.z ?? 1, phone);
+  const quiet = tried(near?.z ?? 1, phone, near?.within.size, all.length);
   // A phone has room for so few that the cursor's own is never one of them.
   const urgent = phone ? all.filter((id) => id !== cursor).slice(0, quiet + PHONE_NAMES - 1) : all;
   const rest = [...web.marks.keys()].filter((id) => seen(id) && !all.includes(id));
@@ -139,35 +165,19 @@ function neighbours(web: Web, near: ReadonlySet<string>, opened: string, phone: 
   return busiest(web, others).slice(0, phone ? PHONE_NAMES : NEIGHBOURS);
 }
 
-/** A ground's heavy lines read coarsely, and the window they were read in. */
-interface Coarse {
-  readonly frame: Frame;
-  readonly taken: (x0: number, y0: number, x1: number, y1: number) => boolean;
-}
-
-/** The grounds read coarsely, each by its lines, while those are held. */
-const COARSE = new WeakMap<readonly Run[], Coarse>();
-
-/**
- * Whether a box lies over a cell of `among`'s ground that a heavy line
- * touches (lines.ts's coarse): read once for each ground's lines, for the
- * many places a name is tried off its mark, most of which lie over the web.
- */
-function takenIn({ lines, frame }: Among): Coarse["taken"] {
-  const held = COARSE.get(lines);
-  if (held?.frame === frame) {
-    return held.taken;
-  }
-  const taken = coarse(frame, lines, LINE_ROOM);
-  COARSE.set(lines, { frame, taken });
-  return taken;
-}
-
 /** Whether two boxes lie over each other, or nearer than a name keeps from a name. */
 function crowds(one: Box, other: Box): boolean {
   const across = Math.min(one.x1, other.x1) - Math.max(one.x0, other.x0);
   const down = Math.min(one.y1, other.y1) - Math.max(one.y0, other.y0);
-  return across > -6 && down > -3;
+  return across > -NAME_ROOM && down > -NAME_ROOM_DOWN;
+}
+
+/**
+ * Whether two names meet: their boxes crowd, the hair of either runs
+ * through the other's box, or their hairs cross (hairs.ts's tangled).
+ */
+function meets(one: Led, other: Led): boolean {
+  return crowds(one.box, other.box) || tangled(one, other, NAME_ROOM, NAME_ROOM_DOWN);
 }
 
 /** Whether `run` passes through `box`, or within a line's room of it. */
@@ -186,29 +196,37 @@ function under({ at: [x, y], r }: Obstacle, box: Box): boolean {
 interface Judged {
   readonly among: Among;
   readonly ground: Box;
-  readonly keep: readonly Box[];
+  /**
+   * The ground a name or a hair may not enter: the corners the head keeps, and an opened
+   * cell's outline. No name's box lies on one and no hair runs through one.
+   */
+  readonly shut: readonly Box[];
+  /** Every mark a hair passes clear of, the faint ones too. */
+  readonly passed: readonly Obstacle[];
 }
 
 /** `among` as a name is judged against it. */
 function judgedOf(among: Among): Judged {
-  const keep = among.head ?? [keepOf(among.frame)];
-  return { among, ground: groundOf(among.frame), keep };
+  const head = among.head ?? [keepOf(among.frame)];
+  const shut = among.room === null ? head : [...head, among.room];
+  const passed = among.faint === undefined ? among.marks : [...among.marks, ...among.faint];
+  return { among, ground: groundOf(among.frame), shut, passed };
 }
 
 /**
- * Whether `box` is off the ground: outside it, under the head's words or an
- * opened outline, or, for a name's box, down where the map `thins` out.
+ * Whether `box` is off the ground: outside it, on ground that is shut, or,
+ * for a name's box, down where the map `thins` out.
  */
-function off(box: Box, { among, ground, keep }: Judged, thins = THINS): boolean {
+function off(box: Box, { ground, shut }: Judged, thins = THINS): boolean {
   const outside =
     box.x0 < ground.x0 - 4 ||
     box.x1 > ground.x1 + 4 ||
     box.y0 < ground.y0 - 6 ||
     box.y1 > ground.y1 - thins;
-  const { room } = among;
-  const hung =
-    room !== null && box.x1 > room.x0 && box.x0 < room.x1 && box.y1 > room.y0 && box.y0 < room.y1;
-  return outside || hung || keep.some((kept) => box.x0 < kept.x1 && box.y0 < kept.y1);
+  return (
+    outside ||
+    shut.some(({ x0, y0, x1, y1 }) => box.x1 > x0 && box.x0 < x1 && box.y1 > y0 && box.y0 < y1)
+  );
 }
 
 /** Whether `box` is on the ground and over none of the web: no mark, and no heavy line. */
@@ -249,61 +267,104 @@ function namedAt(naming: Naming, spot: number, { x, y, box, lead }: Spot): Named
     : { id: naming.id, x, y, box, spot, lead };
 }
 
+/** What a place is asked before a name takes it: of its box, which is cheap, then of it whole. */
+interface Asks {
+  readonly wanted: (box: Box) => boolean;
+  readonly takes: (found: Named) => boolean;
+}
+
+/** What a name asks of a place among the names `placed`: that it meets none of them. */
+function apartFrom(placed: readonly Named[]): Asks {
+  return {
+    wanted: (box) => !placed.some((other) => crowds(box, other.box)),
+    takes: (found) => !placed.some((other) => tangled(found, other, NAME_ROOM, NAME_ROOM_DOWN)),
+  };
+}
+
 /**
- * The first of `naming`'s spots, the nearest first, whose box is `wanted`,
- * is on the ground and over none of the web, and that `takes` it: the 24
- * by its mark, where the cursor's own keeps off its lit ties too, which
- * leave the mark every way; then, for a name that must be said, each place
- * off its mark, out to the web's edge, where only the web's own lines are
- * kept off. What is cheap to ask of a box is asked first.
+ * The first of the 24 spots by `naming`'s mark, the one it `kept` before
+ * the rest and then the nearest first, whose box is on the ground and over
+ * none of the web, and that `asks` lets it take; the cursor's own keeps
+ * off its lit ties too, which leave the mark every way. What is cheap to
+ * ask of a box is asked first.
  */
-function sought(
-  naming: Naming,
-  among: Among,
-  wanted: (box: Box) => boolean,
-  takes: (found: Named) => boolean = () => true,
-): Named | undefined {
-  const { phone } = among.frame;
-  const judged = judgedOf(among);
-  const lit = among.lit ?? [];
-  for (const [spot, found] of spotsOf(naming, phone).entries()) {
-    const { box } = found;
-    const free = wanted(box) && open(box, judged) && !lit.some((run) => through(run, box));
-    if (free && takes(namedAt(naming, spot, found))) {
-      return namedAt(naming, spot, found);
-    }
+function byMark(naming: Naming, judged: Judged, asks: Asks, kept?: number): Named | undefined {
+  const lit = judged.among.lit ?? [];
+  const spots = spotsOf(naming, judged.among.frame.phone);
+  const taken = (spot: number): Named | undefined => {
+    const found = spots[spot];
+    const free =
+      found !== undefined &&
+      asks.wanted(found.box) &&
+      open(found.box, judged) &&
+      !lit.some((run) => through(run, found.box));
+    const named = free ? namedAt(naming, spot, found) : undefined;
+    return named !== undefined && asks.takes(named) ? named : undefined;
+  };
+  let named = kept !== undefined && kept < SPOTS ? taken(kept) : undefined;
+  for (let spot = 0; spot < spots.length && named === undefined; spot += 1) {
+    named = taken(spot);
   }
-  // A mark that isn't on the ground itself, as one under the head's words in a closer view,
-  // is not seen, and no hair leads to a name from out of sight.
+  return named;
+}
+
+/**
+ * The nearest place off `naming`'s mark, on a hair no longer than a hair
+ * runs (hairs.ts), the one it `kept` before the rest: its box on the
+ * ground and over none of the web, its hair over no mark but its own and
+ * through no ground that is shut, and `asks` letting it
+ * take it. Only for a name that needs him or the keys' own, and never on
+ * a phone, which has no room to stand a name off; nor for a mark that
+ * isn't on the ground itself, as one under the head's words in a closer
+ * view: no hair leads to a name from out of sight.
+ */
+function onHair(naming: Naming, judged: Judged, asks: Asks, kept?: number): Named | undefined {
+  const { among } = judged;
+  const { phone } = among.frame;
   const [gx, gy] = naming.at;
-  if (!(naming.ringed || naming.here) || off({ x0: gx, y0: gy, x1: gx, y1: gy }, judged, 0)) {
+  const may = !phone && (naming.ringed || naming.here);
+  if (!may || off({ x0: gx, y0: gy, x1: gx, y1: gy }, judged, 0)) {
     return undefined;
   }
-  const { wide, tall } = shapeOf(naming, phone);
-  const taken = takenIn(among);
-  for (const { at, dx, dy } of offOrder(shapeOf(naming, phone))) {
+  const others = judged.passed.filter(({ at: [x, y] }) => x !== gx || y !== gy);
+  const stood = (at: number): Named | undefined => {
+    const found = offSpot(naming, phone, at);
+    const free =
+      found?.lead !== undefined &&
+      asks.wanted(found.box) &&
+      open(found.box, judged) &&
+      runsClear(found.lead, others, judged.shut);
+    const named = free ? namedAt(naming, at + SPOTS, found) : undefined;
+    return named !== undefined && asks.takes(named) ? named : undefined;
+  };
+  let named = kept !== undefined && kept >= SPOTS ? stood(kept - SPOTS) : undefined;
+  if (named !== undefined) {
+    return named;
+  }
+  // Most places lie over the web: the ground read coarsely passes those by at once.
+  const shape = shapeOf(naming, phone);
+  const webbed = coarse(among.frame, among.lines, LINE_ROOM);
+  for (const { at, dx, dy } of offOrder(shape)) {
     const [x0, y0] = [gx + dx, gy + dy];
-    const box = taken(x0, y0, x0 + wide, y0 + tall) ? undefined : offSpot(naming, phone, at)?.box;
-    if (box !== undefined && wanted(box) && open(box, judged)) {
-      const found = offSpot(naming, phone, at);
-      if (found !== undefined && takes(namedAt(naming, at + SPOTS, found))) {
-        return namedAt(naming, at + SPOTS, found);
-      }
+    named = webbed(x0, y0, x0 + shape.wide, y0 + shape.tall) ? undefined : stood(at);
+    if (named !== undefined) {
+      return named;
     }
   }
   return undefined;
 }
 
 /**
- * Where `naming` stands by its mark where no spot is clear: on the ground,
- * over the fewest of the names `placed` and then the least of the web.
+ * Where the cursor's own `naming` stands by its mark where no place is
+ * clear: on the ground, over the fewest of the names `placed`, which give
+ * way to it, and then the least of the web. No other name is laid so.
  */
 function least(naming: Naming, among: Among, placed: readonly Named[]): Named | undefined {
   const judged = judgedOf(among);
   let best: { readonly named: Named; readonly names: number; readonly web: number } | undefined;
   for (const [spot, found] of spotsOf(naming, among.frame.phone).entries()) {
     if (!off(found.box, judged)) {
-      const names = placed.filter((other) => crowds(found.box, other.box)).length;
+      const names = placed.filter((other) => meets(found, other)).length;
       const fewer = best === undefined || names < best.names;
       // Only a box over no more names than the best so far is worth counting the web under.
       const most = fewer ? Number.POSITIVE_INFINITY : (best?.web ?? 0);
@@ -313,48 +374,42 @@ function least(naming: Naming, among: Among, placed: readonly Named[]): Named | 
       }
     }
   }
-  return best !== undefined && (naming.here || best.names === 0) ? best.named : undefined;
+  return best?.named;
 }
 
 /**
- * Where `naming` stands clear among what is `placed`: the spot it `kept`
- * last time while nothing lies there, so a name doesn't hop as the web
- * changes; else the nearest where nothing lies, no mark, no heavy line and
- * no other name. One that needs him, and the cursor's own, is tried
- * further off its mark too, out to the web's edge, and stands at the
- * nearest clear spot there on a hair of a leader. Nowhere, where nothing
- * is clear.
+ * Where a name, given as its `cuts`, the longest first, stands clear among
+ * what is `placed`: no mark, no heavy line and no other name under it, and
+ * its hair across nothing said. Near comes before long: every cut is tried
+ * by its mark, then every cut on a hair, so a shorter name by its mark
+ * wins over a longer one far off. The spot it `kept` is taken again while
+ * it is still where that rule puts it, so a name doesn't hop as the web
+ * changes, a quiet name keeps no hair, and one whose mark's own ground has
+ * cleared comes home. Nowhere, where nothing is clear.
  */
 function clearly(
-  naming: Naming,
-  among: Among,
+  cuts: readonly Naming[],
+  judged: Judged,
   placed: readonly Named[],
   kept?: number,
 ): Named | undefined {
-  const { phone } = among.frame;
-  const apart = (box: Box): boolean => !placed.some((other) => crowds(box, other.box));
-  const held =
-    kept === undefined || kept < SPOTS
-      ? spotsOf(naming, phone)[kept ?? SPOTS]
-      : offSpot(naming, phone, kept - SPOTS);
-  if (
-    kept !== undefined &&
-    held !== undefined &&
-    apart(held.box) &&
-    open(held.box, judgedOf(among))
-  ) {
-    return namedAt(naming, kept, held);
+  const asks = apartFrom(placed);
+  for (const where of [byMark, onHair]) {
+    for (const [cut, naming] of cuts.entries()) {
+      const named = where(naming, judged, asks, kept);
+      if (named !== undefined) {
+        return cut === 0 ? named : { ...named, cut };
+      }
+    }
   }
-  return sought(naming, among, apart);
+  return undefined;
 }
 
 /**
- * Where `naming` stands among what is `placed`: clear of everything where
- * it can (`clearly`). With no clear spot a quiet name is not said; one
- * that needs him is said by its mark all the same, over the least of the
- * web, though never over a name and never on a phone, which has no edge to
- * stand it off at, so the ring says it there; and the cursor's own is said
- * wherever it fits the ground at all.
+ * Where `naming` stands among what is `placed`: clear of everything, by
+ * its mark or on a hair (`clearly`), or not at all. One that needs him is
+ * then said by its ring alone, never laid over the web; only the cursor's
+ * own is said wherever it fits the ground, over the least of it.
  */
 function place(
   naming: Naming,
@@ -362,34 +417,25 @@ function place(
   placed: readonly Named[],
   kept?: number,
 ): Named | undefined {
-  const must = naming.here || (naming.ringed && !among.frame.phone);
-  const clear = clearly(naming, among, placed, kept);
-  return clear ?? (must ? least(naming, among, placed) : undefined);
+  const clear = clearly([naming], judgedOf(among), placed, kept);
+  return clear ?? (naming.here ? least(naming, among, placed) : undefined);
 }
 
 /**
  * Each name of `names` placed among `among`, in their order, each keeping
  * clear of those before it. A name is given as its cuts, the longest
- * first, and stands as the longest that is clear; with none clear it is
- * placed as its longest all the same, as `place` does, or left out.
+ * first, and stands as `clearly` finds it; one with no clear place for
+ * any cut is left out.
  */
 function placedCuts(
   names: readonly (readonly Naming[])[],
   among: Among,
   kept: ReadonlyMap<string, number> = new Map(),
 ): Named[] {
+  const judged = judgedOf(among);
   const placed: Named[] = [];
   for (const cuts of names) {
-    const spot = kept.get(cuts[0]?.id ?? "");
-    let named: Named | undefined;
-    for (const [cut, naming] of cuts.entries()) {
-      const clear = named === undefined ? clearly(naming, among, placed, spot) : undefined;
-      if (clear !== undefined) {
-        named = cut === 0 ? clear : { ...clear, cut };
-      }
-    }
-    const [longest] = cuts;
-    const stood = named ?? (longest === undefined ? undefined : place(longest, among, placed));
+    const stood = clearly(cuts, judged, placed, kept.get(cuts[0]?.id ?? ""));
     if (stood !== undefined) {
       placed.push(stood);
     }
@@ -397,85 +443,46 @@ function placedCuts(
   return placed;
 }
 
-/** Each of `namings` placed among `among`, as names of one cut each. */
-function placedAll(
-  namings: readonly Naming[],
-  among: Among,
-  kept: ReadonlyMap<string, number> = new Map(),
-): Named[] {
-  return placedCuts(
-    namings.map((naming) => [naming]),
-    among,
-    kept,
-  );
-}
-
-/** The names of `standing` that give way to the cursor's own at `named`: its own, and each crowded. */
+/**
+ * The names of `standing` that give way to the cursor's own at `named`:
+ * its own, each it would crowd, and each whose hair it would cross or
+ * whose box its own hair would run through.
+ */
 function givingWay(named: Named | undefined, standing: readonly Named[], own: string): Set<string> {
-  const crowded = standing.filter(
-    (each) => each.id === own || (named !== undefined && crowds(named.box, each.box)),
+  const met = standing.filter(
+    (each) => each.id === own || (named !== undefined && meets(named, each)),
   );
-  return new Set(crowded.map((each) => each.id));
+  return new Set(met.map((each) => each.id));
 }
 
 /**
- * Where the cursor's name, as `naming` cuts it, stands clear of the web:
- * `beside` the names that stand, where it can, and else `over` them. Found
- * in one pass over its spots, since the page asks it of each cut in turn.
+ * Where the cursor's name, as `naming` cuts it, stands clear of the web,
+ * by its mark or on a hair: `beside` the names that stand, meeting none,
+ * where it can, and else `over` them. Found in one pass over its places,
+ * since the page asks it of each cut in turn.
  */
 function cursorClear(
   naming: Naming,
   among: Among,
   standing: readonly Named[],
 ): { beside: Named | undefined; over: Named | undefined } {
-  const others = standing.filter((each) => each.id !== naming.id);
-  const apart = (box: Box): boolean => !others.some((other) => crowds(box, other.box));
-  // The first spot clear of the web is kept as it is passed; after it, only a spot beside
+  const apart = apartFrom(standing.filter((each) => each.id !== naming.id));
+  // The first place clear of the web is kept as it is passed; after it, only a place beside
   // the names is worth judging whole.
   const first: Named[] = [];
-  const beside = sought(
-    naming,
-    among,
-    (box) => first.length === 0 || apart(box),
-    (found) => {
+  const asks: Asks = {
+    wanted: (box) => first.length === 0 || apart.wanted(box),
+    takes: (found) => {
       if (first.length === 0) {
         first.push(found);
       }
-      return apart(found.box);
+      return apart.wanted(found.box) && apart.takes(found);
     },
-  );
+  };
+  const judged = judgedOf(among);
+  const beside = byMark(naming, judged, asks) ?? onHair(naming, judged, asks);
   return { beside, over: first[0] };
 }
 
-/**
- * The cursor's name placed over the names already standing, and which of
- * those give way to it: its own where it had one, and each it would crowd.
- * The standing names never move for the cursor, so only its own name comes
- * and goes as the keys walk. It stands clear of the web and beside the
- * standing names where it can; else clear of the web, over names; and else
- * by its mark, wherever it fits the ground.
- */
-function cursorOver(
-  naming: Naming,
-  among: Among,
-  standing: readonly Named[],
-): { named: Named | undefined; hidden: Set<string> } {
-  const { beside, over } = cursorClear(naming, among, standing);
-  const named = beside ?? over ?? least(naming, among, []);
-  return { named, hidden: givingWay(named, standing, naming.id) };
-}
-
 export type { Among, Chosen, Named, Near, Obstacle };
-export {
-  busiest,
-  chosen,
-  cursorClear,
-  cursorOver,
-  givingWay,
-  least,
-  neighbours,
-  place,
-  placedAll,
-  placedCuts,
-  tried,
-};
+export { busiest, chosen, cursorClear, givingWay, least, neighbours, place, placedCuts, tried };

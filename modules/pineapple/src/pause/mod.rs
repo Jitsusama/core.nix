@@ -58,7 +58,7 @@ pub use told::{recorded, refused_again, said};
 pub use words::{LINE_MOST, SAID_MOST, named, one_line, typed};
 
 use reach::Reached;
-use words::couldnt;
+use words::{couldnt, quoted};
 
 use crate::resume;
 
@@ -215,6 +215,9 @@ pub struct Tended {
     pub left_unread: bool,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
+    /// Each stop among `took` that no resume ended, by its id: what
+    /// is under its name here was read and is no record of it.
+    pub recordless: Vec<String>,
 }
 
 /// A stop on everything said by Joel at `host`, at `at` in milliseconds.
@@ -354,7 +357,7 @@ fn tend_minding(
             // and its own hourly, or at every look where so few run that
             // a part would be that show, systemd refuses each part, or
             // the record can't be written.
-            undoing::rested(state, paused, at);
+            minded.undone.rested(state, paused, at);
             let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
@@ -377,18 +380,20 @@ fn tend_minding(
             {
                 starts.gather(&mut tended, asked);
             }
-            // Held again here, it is owed its undo whole once resumed.
-            minded.undone.forget(&id);
             tended.stood.push(id);
         } else if let Some(missed) = unread_of(paused) {
             tended.unheld.push(standing::unread(&id, missed));
             tended.unread.push(id);
-        } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
+        } else if held || !minded.undone.due(paused, at) {
+            // No try reads its resume at this look, so the look notes one.
+            minded.undone.resume_noted(state, paused);
+        } else if let Some(tried) = minded.undone.undo(plan, state, paused, host, at, runs) {
             // A record its undo couldn't write fails that undo's last
             // step and no more of the look: the stops after are undone too.
-            if let Some(took) = minded.undone.undo(plan, state, paused, host, at, runs) {
-                tended.took.push((id, took));
-            }
+            tended
+                .recordless
+                .extend(tried.recordless.then(|| id.clone()));
+            tended.took.push((id, tried.took));
         }
     }
     let Tended { froze, missed, .. } = &mut tended;
@@ -788,9 +793,4 @@ fn file_of(id: &str) -> String {
             }
         })
         .collect()
-}
-
-/// `text` as one word for sh, in single quotes.
-fn quoted(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "'\\''"))
 }

@@ -6,10 +6,11 @@
 # and a line goes at 0. What only falls is the lines' sum, which
 # nix/counts.sh --name-raised holds to main's: a head that moves such a
 # word from one file to another lowers the one line and raises or adds
-# the other, and a head that adds one is refused, except into a file
-# whose line stands above what the file holds: such a line is the
-# names' cell's to lower to its file. The words that stay are in
-# tests/old-words-kept.txt.
+# the other, and a head that adds one passes only where the lines' sum
+# doesn't rise: into a file whose line stands above what the file
+# holds, or beside a lowering of such a line elsewhere by as much. Each
+# such line is the names' cell's to lower to its file, so that none is
+# left to spend. The words that stay are in tests/old-words-kept.txt.
 benches/many.rs 1
 src/balance/shown/tests.rs 1
 src/carry/ease.rs 185
@@ -54,7 +55,7 @@ src/link/hands/tests/looks.rs 2
 src/link/membership.rs 2
 src/link/messages/sent/have.rs 6
 src/link/messages/sent/held_back.rs 2
-src/link/mod.rs 1300
+src/link/mod.rs 1299
 src/link/presence/heard/elsewhere.rs 2
 src/link/presence/heard/kept.rs 1
 src/link/presence/heard/refusals.rs 3
@@ -78,7 +79,7 @@ src/link/weigh.rs 1
 src/machines.rs 118
 src/machines/tests/unanswered.rs 5
 src/made.rs 74
-src/main.rs 119
+src/main.rs 118
 src/main/sharing.rs 3
 src/main/tests/share_flags.rs 6
 src/networks/kept.rs 1
@@ -171,7 +172,7 @@ src/node/tests/dials_alive.rs 10
 src/node/tests/drawn_waits.rs 10
 src/node/tests/eased_where.rs 14
 src/node/tests/end_how.rs 10
-src/node/tests/entries_afar.rs 12
+src/node/tests/entries_afar.rs 8
 src/node/tests/entries_asked.rs 11
 src/node/tests/every_end.rs 2
 src/node/tests/every_end_known.rs 50
@@ -358,10 +359,10 @@ src/store/tests/laid/stray.rs 2
 src/store/tidy.rs 2
 src/swarm/mod.rs 30
 src/swarm/tests.rs 9
-src/take/passed.rs 70
+src/take/passed.rs 67
 src/take/stood.rs 2
 src/take/tests/on_trial.rs 1
-src/take/tests/passing.rs 52
+src/take/tests/passing.rs 49
 src/take/tests/passing/bound.rs 32
 src/take/tests/passing/onward.rs 1
 src/take/tests/passing/turns.rs 35
@@ -369,8 +370,8 @@ src/take/tests/staying.rs 7
 src/take/tests/swapping.rs 2
 src/take/tests/telling.rs 5
 src/take/vouched.rs 2
-src/take/word.rs 24
-src/wire.rs 34
+src/take/word.rs 14
+src/wire.rs 27
 tests/claims.rs 10
 tests/claims_node/mod.rs 1
 tests/dialled.rs 49

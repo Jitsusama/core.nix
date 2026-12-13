@@ -5279,11 +5279,8 @@ pub(crate) mod tests {
     /// `held`.
     fn started_as(machine: &str, held: &str) -> Response {
         Response::Started(crate::wire::Started {
-            machine: machine.to_owned(),
-            held: held.to_owned(),
             folder: PathBuf::from("src"),
-            attach: Vec::new(),
-            address: None,
+            ..crate::wire::Started::held_on(machine.to_owned(), held.to_owned(), Vec::new())
         })
     }
 

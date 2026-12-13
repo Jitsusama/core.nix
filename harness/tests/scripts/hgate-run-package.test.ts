@@ -22,6 +22,8 @@ import "../../scripts/hgate-run.sh";
 import "../../scripts/judged-main.sh";
 import "../../scripts/lent-check.sh";
 import "./hgate-run-check.sh";
+import { wordIn } from "./support/gate-folder.ts";
+import { HARNESS } from "./support/gate-there.ts";
 import {
 	CHECK,
 	endedAs,
@@ -73,6 +75,31 @@ const holding = (more: Record<string, string> = {}, folder = PACKAGE) =>
 		...more,
 	});
 
+/**
+ * The folder the gates of this repository read the package from, which
+ * the run's own word for it, told none, has to be: the run is held to
+ * the gates' word, and reads its own from no file of theirs.
+ */
+const OWN = wordIn();
+
+/**
+ * A run told neither an origin nor a folder, under git's own settings
+ * that send the address the gates name the harness by to `on`'s origin
+ * and let git speak to files alone: such a run shows which repository
+ * it reads, and one that reads another is refused by git at once
+ * rather than sent to the network.
+ */
+const untold = (on: Kept): NodeJS.ProcessEnv => ({
+	GIT_CONFIG_COUNT: "1",
+	GIT_CONFIG_KEY_0: `url.file://${on.bare}.insteadOf`,
+	GIT_CONFIG_VALUE_0: HARNESS,
+	GIT_CONFIG_NOSYSTEM: "1",
+	GIT_ALLOW_PROTOCOL: "file",
+	GIT_TERMINAL_PROMPT: "0",
+	HGATE_ORIGIN: undefined,
+	HGATE_PACKAGE: undefined,
+});
+
 /** A gate that says what was laid beside it and above it, and passes. */
 const LISTS =
 	'#!/bin/sh\nls "$(dirname "$0")" > "$FAKE_LAID"\nls "$(dirname "$0")/.." >> "$FAKE_LAID"\nexit 0\n';
@@ -120,6 +147,45 @@ describe("hgate-run.sh told the package is a folder", SLOW, () => {
 			expect(lines.at(-1)).toMatch(endedAs(0));
 		},
 	);
+
+	it("clones the core repository and judges its harness folder, told neither", async () => {
+		const on = await holding({}, OWN);
+		const sha = await pushed(on, { [`${OWN}/change.txt`]: "a change\n" });
+		const tree = await git(on.checkout, "rev-parse", `HEAD:${OWN}`);
+
+		const { code, result } = await ran(on, sha, untold(on));
+
+		expect(code).toBe(0);
+		expect(result).toContain(`judged: record ${tree} rc=0\n`);
+		expect(told(on)[0]).toBe(`move in work from ${HARNESS}`);
+	});
+
+	it("ends 96 saying it was told no folder where the head holds none by the run's own name for it", async () => {
+		const on = await kept();
+		const sha = await pushed(on);
+
+		const { code, result } = await ran(on, sha, { HGATE_PACKAGE: undefined });
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: the head holds no folder ${OWN}, where the package is for a run told no HGATE_PACKAGE (an empty one names the top). A branch cut before the package came there is rebased on main. `,
+		);
+	});
+
+	it("ends 96 saying it was told no folder where main's gate reads another than the run's own", async () => {
+		const on = await holding(
+			{ [`${OWN}/scripts/gate-objects.sh`]: reading(PACKAGE) },
+			OWN,
+		);
+		const sha = await pushed(on, { [`${OWN}/change.txt`]: "a change\n" });
+
+		const { code, result } = await ran(on, sha, { HGATE_PACKAGE: undefined });
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: main's gate reads the package from '${PACKAGE}' (GATE_FOLDER in its gate-objects.sh), and the run was told no HGATE_PACKAGE, which means '${OWN}' (an empty one names the top)\n`,
+		);
+	});
 
 	it("judges with main's gate where the head brings another in the folder", async () => {
 		const on = await holding();
@@ -270,7 +336,7 @@ describe("hgate-run.sh told the package is a folder", SLOW, () => {
 		);
 	});
 
-	it("judges as ever where no folder is told and main's gate reads the package from the top", async () => {
+	it("judges as ever where the run is told the top and main's gate reads the package from there", async () => {
 		const on = await kept({
 			"scripts/lent-check.sh": CHECK,
 			"scripts/gate-objects.sh": reading(""),
@@ -284,7 +350,7 @@ describe("hgate-run.sh told the package is a folder", SLOW, () => {
 		expect(lines.at(-1)).toMatch(endedAs(0));
 	});
 
-	it("ends 96 before any install where no folder is told and main holds its gate in one alone", async () => {
+	it("ends 96 before any install where the run is told the top and main holds its gate in a folder alone", async () => {
 		const on = await holding();
 		const sha = await pushed(on);
 
@@ -295,7 +361,7 @@ describe("hgate-run.sh told the package is a folder", SLOW, () => {
 		expect(installed(on), "nothing was installed").toBe("");
 	});
 
-	it("ends 96 where main's gate reads the package from a folder and the run was told none", async () => {
+	it("ends 96 where main's gate reads the package from a folder and the run was told the top", async () => {
 		const on = await kept({
 			"scripts/lent-check.sh": CHECK,
 			"scripts/gate-objects.sh": reading(PACKAGE),

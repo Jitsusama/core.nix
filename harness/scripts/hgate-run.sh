@@ -51,18 +51,19 @@
 # not counted.
 #
 # HGATE_PACKAGE names the folder of the repository that holds the
-# package, as a plain path down from its top, where the package isn't
-# the repository's top: `harness` once the harness is a folder of
-# another repository. The install then runs in that folder of the
-# clone, main's gate is laid from the folder's own scripts, as
-# ./gate/scripts all the same, and the tree said and recorded as judged
-# is the folder's, which is what judged-main.sh knows a main by there.
-# The check starts at the clone's top as ever: main's gate reads the
-# folder by its own word. It is the run's to be told, since this file
+# package, as a plain path down from its top: `harness` where the run
+# is told none, as the core repository holds it, and the repository's
+# top where it is told an empty word. In a folder the install runs in
+# that folder of the clone, main's gate is laid from the folder's own
+# scripts, as ./gate/scripts all the same, and the tree said and
+# recorded as judged is the folder's, which is what judged-main.sh
+# knows a main by there. The check starts at the clone's top as ever:
+# main's gate reads the folder by its own word. The folder is the
+# run's own word, not read from the gates', since this file
 # is laid alone and reads no word of the gates' beside it (GATE_FOLDER
 # in gate-objects.sh), so the gate laid is held to it: where main's
-# gate-objects.sh says another folder than the run was told, or main's
-# gate holds no such file where the run was told one, the run ends 96.
+# gate-objects.sh says another folder than the run's, or main's gate
+# holds no such file where the run has a folder, the run ends 96.
 # The folder is one only where the commit's own entry says so: a
 # submodule, a link or a file there is none, whatever its id names.
 #
@@ -75,7 +76,7 @@
 # main that last moved the folder, whose net is the one to ask, or to
 # wait for where it is running still.
 #
-# Known wrongs with a folder told. The install runs in a folder of the
+# Known wrongs in a folder. The install runs in a folder of the
 # head's whole checkout, where pnpm reads upward for a workspace file
 # or an .npmrc: what a head keeps above the folder is in no tree
 # recorded here, and main's gate refuses only what its gate-objects.sh
@@ -85,7 +86,7 @@
 # Settings beside those, each a machine's or a test's to say:
 # HGATE_FOLDER, where ./out is written and the clone made (this file's
 # own folder otherwise, as a run folder's run.sh); HGATE_ORIGIN, the
-# repository (the harness's otherwise); HGATE_RUNTIME, the store path
+# repository (the core repository otherwise); HGATE_RUNTIME, the store path
 # of the runtime pi's hosts are proven on, brought where the machine's
 # own link names none and the machine doesn't hold it.
 #
@@ -94,15 +95,32 @@
 # owed, so the run doesn't stand for the whole gate; 95 where the
 # dependencies didn't install; 96 where the commit or main's gate
 # couldn't be had; 97 where main's gate was written to while it ran;
-# 99 where it couldn't start, with no earlier run's result left.
+# 99 where it couldn't start, with no earlier run's result left. A
+# run that names a folder for a pass, as one of a head in a folder
+# does, also ends 1 where every check passed and origin's main moved
+# the package while the gates ran, since no one main is then what
+# the head passed against (gate_passed in gate-objects.sh): the head
+# is made again on that main and run again.
 set -u
 unset GIT_DIR GIT_WORK_TREE
 HEAD_SHA=${HEAD_SHA:-}
 BRANCH=${BRANCH:-}
 NET=${NET:-}
-ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/agentic-harness.pi.git}
+ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/core.nix.git}
 RUNTIME=${HGATE_RUNTIME:-}
-PACKAGE=${HGATE_PACKAGE:-}
+PACKAGE=${HGATE_PACKAGE-harness}
+# How the run came by its folder, for a line that names it, so whoever
+# reads a 96 looks for the word where it is: told, or the run's own
+# where it was told none.
+if [[ -n ${HGATE_PACKAGE+said} ]]; then
+  WHERE="where the run was told the package is"
+  TOLD="the run was told"
+  TOLD_BY="(HGATE_PACKAGE)"
+else
+  WHERE="where the package is for a run told no HGATE_PACKAGE (an empty one names the top)"
+  TOLD="the run was told no HGATE_PACKAGE, which means"
+  TOLD_BY="(an empty one names the top)"
+fi
 here=${HGATE_FOLDER:-$(dirname "$(readlink -f "$0")")}
 # Run by its path in a checkout with no folder named, it would clone
 # into the repository's scripts and remove folders there.
@@ -182,7 +200,7 @@ git checkout -q -B gate-run "$HEAD_SHA" >> ../out/clone.log 2>&1 || {
 say "checked-out $(git rev-parse HEAD) dirty $(git status --short | wc -l)"
 
 # The package's tree in the commit `$1`: the commit's own, or the tree
-# of the folder the run was told, and nothing where the commit holds no
+# of the run's folder, and nothing where the commit holds no
 # such folder. The entry's own kind is read, never the kind of the
 # object its id names, as the gates read it (folder_of in
 # gate-objects.sh): a submodule's entry gives whatever id its writer
@@ -202,9 +220,9 @@ package_tree() {
 }
 judging=$(package_tree HEAD) || {
   if [[ -n $NET ]]; then
-    say "stopped: main $HEAD_SHA holds no folder $PACKAGE, where the run was told the package is, so there is no package of it to net. Where git couldn't read it, out/clone.log says why"
+    say "stopped: main $HEAD_SHA holds no folder $PACKAGE, $WHERE, so there is no package of it to net. Where git couldn't read it, out/clone.log says why"
   else
-    say "stopped: the head holds no folder $PACKAGE, where the run was told the package is. A branch cut before the package came there is rebased on main. Where git couldn't read it, out/clone.log says why"
+    say "stopped: the head holds no folder $PACKAGE, $WHERE. A branch cut before the package came there is rebased on main. Where git couldn't read it, out/clone.log says why"
   fi
   ended 96
 }
@@ -253,11 +271,11 @@ reads=
 if word=$(git cat-file blob "$laying:scripts/gate-objects.sh" 2>> ../out/clone.log); then
   reads=$(sed -n 's/^GATE_FOLDER=//p' <<< "$word" | head -n 1)
 elif [[ -n $PACKAGE ]]; then
-  say "stopped: main's ${from} holds no gate-objects.sh among its gate's scripts, so its gate reads no folder, and the run was told the package is in $PACKAGE (HGATE_PACKAGE)"
+  say "stopped: main's ${from} holds no gate-objects.sh among its gate's scripts, so its gate reads no folder, and $TOLD the package is in $PACKAGE $TOLD_BY"
   ended 96
 fi
 [[ $reads == "$PACKAGE" ]] || {
-  say "stopped: main's gate reads the package from '$(tr -d '\000-\037\177' <<< "$reads" | cut -c1-80)' (GATE_FOLDER in its gate-objects.sh), and the run was told '$PACKAGE' (HGATE_PACKAGE)"
+  say "stopped: main's gate reads the package from '$(tr -d '\000-\037\177' <<< "$reads" | cut -c1-80)' (GATE_FOLDER in its gate-objects.sh), and $TOLD '$PACKAGE' $TOLD_BY"
   ended 96
 }
 
@@ -397,11 +415,25 @@ fi
 # this one. It is told it is judging, so a gate that finds itself on no
 # cloud machine refuses, where it would ask one that reads another
 # origin (gate-there.sh).
+#
+# The pass. Where the package is a folder of another repository, that
+# repository's own gate lets a head merge only on a pass main's gate
+# wrote, in a folder whoever ran the gate named to it by its whole
+# path (HARNESS_GATE_OUT in gate-objects.sh). The run names ./out, so
+# the gate's gate-HEAD8.log and the rc.txt beside it come back with
+# everything else the run leaves, as the gate left them, and are read
+# wherever that folder is carried. What the gate takes out of the
+# folder as it begins bears those two names alone, which nothing else
+# the run leaves there does. A net judges a main that has landed and
+# asks for none, and a package at its repository's top has no such
+# gate above it.
+pass=
+[[ -n $NET || -z $PACKAGE ]] || pass=$here/out
 unsaid=()
 G=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here/$HEAD_SHA
 rm -f "$G".lent-check.log "$G".test-host*.log
 began=$(clock)
-GATE_THERE_JUDGING=1 bash "$gate/lent-check.sh" > ../out/gate.log 2>&1
+HARNESS_GATE_OUT=$pass GATE_THERE_JUDGING=1 bash "$gate/lent-check.sh" > ../out/gate.log 2>&1
 check=$?
 say "part check rc=$check began $began ended $(clock)"
 after=$(gate_sum)
@@ -458,6 +490,32 @@ done
 if [[ $after != "$laid" ]]; then
   say "gate CHANGED while the check ran, from sum $laid to $after, so what judged wasn't main's alone"
   worst=97
+fi
+# The pass, said once the run's own end is known, since whoever reads
+# the folder reads the gate's log alone and nothing of this result:
+# a log left by a check that then failed, by a gate that judged less
+# than the whole or by one written to while it ran would let a head
+# merge on a run that says it shouldn't. So a run that ends other
+# than 0 takes out of out/ whatever lies there under a pass's names,
+# and says how many; one that ends 0 says the pass by its first
+# line where the gate closed it, or that the gate left none.
+if [[ -n $pass ]]; then
+  left=$pass/gate-${HEAD_SHA:0:8}.log
+  # Each read alone, so none fails unseen inside another: a log that
+  # isn't there, or can't be read, closes on nothing.
+  closed=$(tail -n 1 "$left" 2> /dev/null) || closed=
+  first=$(head -n 1 "$left" 2> /dev/null) || first=
+  first=$(plain <<< "$first")
+  if [[ $worst != 0 ]]; then
+    took=$(find "$pass" -maxdepth 1 \( -name 'gate-*.log' -o -name 'rc.txt' -o -name 'rc.txt.*' \) -print -delete 2> /dev/null) || true
+    gone=0
+    [[ -z $took ]] || gone=$(wc -l <<< "$took")
+    say "pass: none, since the run ends $worst; $gone file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
+  elif [[ $closed == "rc=0" ]]; then
+    say "pass gate-${HEAD_SHA:0:8}.log: ${first:0:160}"
+  else
+    say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
+  fi
 fi
 if [[ $worst == 0 ]]; then
   if [[ -f $gate/judged-main.sh ]]; then

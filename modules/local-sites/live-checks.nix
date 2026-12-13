@@ -161,7 +161,7 @@ onLinux {
   # as words; a
   # day's keys drawn inside what a key may take and a thousand cells laid
   # out in slices within their bound, each cost said past pytest's capture;
-  # a glide that ends at the cell's seat, and none where less motion is
+  # a glide that ends where the cell is set, and none where less motion is
   # asked for; the web-design skill's page checks and the map's walk
   # (map.js) passing at two widths in both looks, at rest, with a cell open
   # and as an outline; the page opened as mycelium-map-check opens it

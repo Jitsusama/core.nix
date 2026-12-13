@@ -2411,13 +2411,11 @@ mod tests {
             let (mut asked, _reaching) = asks.reach("kestrel", there);
             let (reply, ()) = tokio::join!(asks.ask("kestrel", start.clone()), async {
                 let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
-                let _ = answer.send(Ok(Response::Started(Started {
-                    machine: machine.to_owned(),
-                    held: "h-1".to_owned(),
-                    folder: PathBuf::new(),
-                    attach: Vec::new(),
-                    address: None,
-                })));
+                let _ = answer.send(Ok(Response::Started(Started::held_on(
+                    machine.to_owned(),
+                    "h-1".to_owned(),
+                    Vec::new(),
+                ))));
             });
             answered.push(
                 reply
@@ -2467,13 +2465,11 @@ mod tests {
                 let (mut asked, _reaching) = asks.reach("kestrel", there);
                 let (reply, ()) = tokio::join!(asks.ask("kestrel", start.clone()), async {
                     let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
-                    let _ = answer.send(Ok(Response::Started(Started {
-                        machine: "kestrel".to_owned(),
-                        held: "5e55".to_owned(),
-                        folder: PathBuf::new(),
-                        attach: said.iter().copied().map(str::to_owned).collect(),
-                        address: None,
-                    })));
+                    let _ = answer.send(Ok(Response::Started(Started::held_on(
+                        "kestrel".to_owned(),
+                        "5e55".to_owned(),
+                        said.iter().copied().map(str::to_owned).collect(),
+                    ))));
                 });
                 let Ok(Ok(Response::Started(started))) = reply else {
                     panic!("kestrel's start is answered: {reply:?}");
@@ -2514,13 +2510,11 @@ mod tests {
         let (reply, ()) = tokio::join!(asks.ask("kestrel", start), async {
             let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
             let another = ["mycelium", "--realm", "elsewhere", "attach", "ffff"];
-            let _ = answer.send(Ok(Response::Started(Started {
-                machine: "kestrel".to_owned(),
-                held: "5e55".to_owned(),
-                folder: PathBuf::new(),
-                attach: another.iter().copied().map(str::to_owned).collect(),
-                address: None,
-            })));
+            let _ = answer.send(Ok(Response::Started(Started::held_on(
+                "kestrel".to_owned(),
+                "5e55".to_owned(),
+                another.iter().copied().map(str::to_owned).collect(),
+            ))));
         });
         let Ok(Ok(Response::Started(started))) = reply else {
             panic!("kestrel's start is answered: {reply:?}");
@@ -2563,13 +2557,11 @@ mod tests {
         let (mut asked, _reaching) = asks.reach("kestrel", asks.way("kestrel"));
         let (reply, ()) = tokio::join!(asks.ask("kestrel", a_start(None)), async {
             let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
-            let _ = answer.send(Ok(Response::Started(Started {
-                machine: "kestrel".to_owned(),
-                held: held.to_owned(),
-                folder: PathBuf::new(),
-                attach: said.iter().copied().map(str::to_owned).collect(),
-                address: None,
-            })));
+            let _ = answer.send(Ok(Response::Started(Started::held_on(
+                "kestrel".to_owned(),
+                held.to_owned(),
+                said.iter().copied().map(str::to_owned).collect(),
+            ))));
         });
         let Ok(Ok(Response::Started(started))) = reply else {
             panic!("kestrel's start is answered: {reply:?}");
@@ -2831,13 +2823,11 @@ mod tests {
         drop(first);
         let again = asked_by(&mut after, &mut starting).await;
         assert!(matches!(again.asked, Asked::Start(_)), "a start again");
-        let _ = again.answer.send(Ok(Response::Started(Started {
-            machine: "kestrel".to_owned(),
-            held: "h-1".to_owned(),
-            folder: PathBuf::new(),
-            attach: Vec::new(),
-            address: None,
-        })));
+        let _ = again.answer.send(Ok(Response::Started(Started::held_on(
+            "kestrel".to_owned(),
+            "h-1".to_owned(),
+            Vec::new(),
+        ))));
         let came = starting.await;
         assert!(
             matches!(&came, Ok(Response::Started(started))

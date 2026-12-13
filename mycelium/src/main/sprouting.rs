@@ -17,14 +17,14 @@ pub(super) struct Sprouting {
     /// `~/src` fetching from a remote or a bare repository's trunk (this
     /// one where the machine chosen hasn't it), else this one. Name this
     /// one for work on what a checkout holds uncommitted. From a
-    /// worker's session, a room beside its own, with `--in` its zone.
+    /// worker's session, a machine beside its own, with `--in` its zone.
     #[arg(long)]
     pub(super) on: Option<String>,
     /// What the machine it starts on must be, as for `place`, such as
     /// `cloud`; given again for each. Where no `--on` names one, it
     /// starts on whichever meets them, made for the person if none does.
     /// From a worker's session they choose no machine: it starts below
-    /// its own hold, or on the room `--on` names, only where that
+    /// its own hold, or on the machine `--on` names, only where that
     /// machine is what they say, and none is made for it.
     #[arg(long = "need", value_parser = need)]
     pub(super) needs: Vec<Need>,

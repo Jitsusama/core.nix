@@ -293,6 +293,25 @@ def test_a_shell_that_doesnt_report_refuses_to_hold_rows_run_once_its_gone(shell
     logged_until(shell, mark, re.compile(r"(launcher: holdGone refused)"))
 
 
+def test_a_shell_that_doesnt_report_refuses_to_hold_a_fills_find(shell: Shell) -> None:
+    """Asked to hold the slice that finds what a fill left, a shell with reports off refuses.
+
+    The ask is a case's, to meet that slice with a key, a share or a walk at no builder's pace
+    (opening-on-niri-test.py). Taken by a shell that doesn't report, as Joel's, every kept
+    opening would stand as its chord drew it, unsearched and its sources asleep, until a key
+    was pressed in it, and so until the shell restarted, with no sign. Its journal says it
+    refused.
+    """
+    mark = shell.mark()
+    try:
+        answered = shell.as_account(shell.ipc("holdFind", "true")).strip()
+        assert answered == "refused", f"a shell with reports off took the ask: {answered}"
+    finally:
+        # Let go whatever came of it: taken wrongly, the hold stood for every case after.
+        shell.as_account(shell.ipc("holdFind", "false"))
+    logged_until(shell, mark, re.compile(r"(launcher: holdFind refused)"))
+
+
 def test_a_shell_that_doesnt_report_refuses_to_move_a_places_making(shell: Shell) -> None:
     """Asked for another bound on a place still being made, a shell with reports off refuses.
 

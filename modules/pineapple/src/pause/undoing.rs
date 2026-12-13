@@ -1,7 +1,6 @@
-//! Undoing what a resumed stop paused, and minding what an undo left
-//! where its record couldn't be written.
+//! Undoing what a resumed stop paused. What a daemon minds of a pause
+//! whose record couldn't be written is in src/pause/undoing/unmarked.rs.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -12,6 +11,10 @@ use super::reach::{self, Reached};
 use super::words::{couldnt, named};
 use super::{Plan, RETRY_MS, Runs, Took, beyond, file_of, names, units, write_paused};
 use crate::resume;
+
+mod unmarked;
+
+pub(super) use unmarked::Unmarked;
 
 /// Undoes what the stop `paused` records paused here and on each
 /// machine it reached, once its record is resumed, and marks what it
@@ -31,7 +34,7 @@ pub(super) fn undo(
     runs: &mut dyn Runs,
 ) -> Vec<Took> {
     let beside = noted_far_off(paused, at);
-    let mut took = steps(plan, state, paused, host, at, runs);
+    let mut took = steps(plan, state, paused, host, at, runs).took;
     if let Err(why) = write_paused(state, &id_of(paused), paused) {
         let what = if beside { UNWRITTEN_BESIDE } else { UNWRITTEN };
         took[0].failed.push(couldnt(what, &why.to_string()));
@@ -39,90 +42,25 @@ pub(super) fn undo(
     took
 }
 
-/// What each resumed stop's record would say had its last undo been
-/// written, by the stop's id, with the record that undo read and when
-/// it was, as the daemon minds it from one look to the next. Where a
-/// record can't be written this stands for it until it can: what was
-/// undone isn't undone again, what was left is tried again each
-/// minute, and so is the writing. It stands only while the record
-/// still reads as that undo read it: one written since, as by a resume
-/// typed or by the daemon once it can, is taken as it is, and what
-/// was held of it stays, unread, while the daemon runs. Nor does it
-/// stand once a look finds the stop standing, which holds again what
-/// it names and writes nothing where it can't. Kept in memory only: a
-/// restart undoes what the record still says once more.
-#[derive(Default)]
-pub(super) struct Unmarked(BTreeMap<String, Left>);
-
-/// What one undo left unwritten.
-struct Left {
-    /// The record as that undo read it.
-    read: Value,
-    /// The record as that undo would have written it.
-    unwritten: Value,
-    /// When that undo was, in milliseconds.
-    tried: u64,
+/// What one try of an undo took, and whether a resume asked it.
+pub(super) struct Tried {
+    /// How each machine took it, this one first.
+    pub(super) took: Vec<Took>,
+    /// Whether no resume asked it: what is under its stop's name here
+    /// was read and is no record of that stop, gone, torn, JSON that
+    /// is no object or another stop's, so the stop stands no longer
+    /// though none was read as resumed. A try that only writes down
+    /// what the one before it undid is that undo, and says so until
+    /// the stop's record reads there, resumed. None says so of an
+    /// undo a try before it read its stop as resumed for, whoever
+    /// took that try, a resume typed or a daemon stopped since:
+    /// the pause's record notes it ([`RESUME_READ`]).
+    pub(super) recordless: bool,
 }
 
-impl Unmarked {
-    /// Undoes as [`undo`] does, from what the last undo here left of
-    /// `paused` where that couldn't be written: nothing more than the
-    /// writing where it undid everything. Answers none while that
-    /// undo's minute waits; one minded ahead of a clock since stepped
-    /// back doesn't wait here, though a look still waits for a retry
-    /// the record itself names.
-    pub(super) fn undo(
-        &mut self,
-        plan: &Plan,
-        state: &Path,
-        paused: &mut Value,
-        host: &str,
-        at: u64,
-        runs: &mut dyn Runs,
-    ) -> Option<Vec<Took>> {
-        let id = id_of(paused);
-        let read = paused.clone();
-        if let Some(left) = self.0.get(&id).filter(|left| left.read == read) {
-            // The writing is a step left here, so it and all else that
-            // undo left are tried a minute on, whatever wait its record
-            // would have said for machines out of reach.
-            if left.tried <= at && at < left.tried.saturating_add(RETRY_MS) {
-                return None;
-            }
-            paused.clone_from(&left.unwritten);
-        }
-        let mut took = if paused["undone"].is_null() {
-            steps(plan, state, paused, host, at, runs)
-        } else {
-            vec![here(host, &id, Vec::new())]
-        };
-        if let Err(why) = write_paused(state, &id, paused) {
-            took[0].failed.push(mark_unwritten(&why.to_string()));
-            // As after any step left here, the wait for machines out
-            // of reach starts at the minute over once it is written.
-            let mut unwritten = paused.clone();
-            unwritten["retry_wait"] = Value::Null;
-            let left = Left {
-                read,
-                unwritten,
-                tried: at,
-            };
-            self.0.insert(id, left);
-        }
-        Some(took)
-    }
-
-    /// Forgets what was minded of the stop `id`, found standing: what
-    /// it holds again is owed an undo whole, whatever was undone at a
-    /// look that took it for resumed, as one that found its own record
-    /// torn does.
-    pub(super) fn forget(&mut self, id: &str) {
-        self.0.remove(id);
-    }
-}
-
-/// Strikes out of `paused` the wait an undo noted, and the try it
-/// noted where that is more than a minute past `at`, its stop found
+/// Strikes out of `paused` the wait an undo noted, the try it noted
+/// where that is more than a minute past `at`, and that a try read
+/// its stop as resumed ([`RESUME_READ`]), its stop found
 /// standing again, as a resume a power loss took back leaves it: the
 /// undo of the resume to come waits from the minute, and is tried at
 /// the first look where the try noted may be an hour off. A try
@@ -135,18 +73,23 @@ impl Unmarked {
 /// freezes, doesn't put the try back beside it; where the look
 /// writes nothing, the next that finds the stop standing strikes
 /// again. Nothing is written where there is nothing to strike.
-pub(super) fn rested(state: &Path, paused: &mut Value, at: u64) {
+/// Answers whether a strike was made that couldn't be written.
+pub(super) fn strike(state: &Path, paused: &mut Value, at: u64) -> bool {
     let off = noted_far_off(paused, at);
-    if !off && paused["retry_wait"].is_null() {
-        return;
+    let read = !paused[RESUME_READ].is_null();
+    if !off && !read && paused["retry_wait"].is_null() {
+        return false;
     }
     if off {
         paused["retry_at"] = Value::Null;
     }
+    if let Some(fields) = paused.as_object_mut().filter(|_| read) {
+        fields.remove(RESUME_READ);
+    }
     paused["retry_wait"] = Value::Null;
     // Untold where it fails: the strike is kept here for what the
     // look writes after, and is made again at the next look.
-    let _ = write_paused(state, &id_of(paused), paused);
+    write_paused(state, &id_of(paused), paused).is_err()
 }
 
 /// Whether the try `paused` notes is more than a minute past `at`:
@@ -252,6 +195,25 @@ pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of
      refused there as mycelium starts resume does for their realm, ends the hold there, \
      not this telling";
 
+/// What a pause's record notes once a try of its undo read its stop
+/// as resumed and left a step: the undo is one a resume asked at
+/// each try after, whatever becomes of the stop's record between two
+/// of them, so none of those says no resume was read. In the record,
+/// so a try of the daemon's knows it of a resume typed, and of a try
+/// before the daemon was started again, and noted too at a look
+/// that reads the resume and tries nothing, another stop holding
+/// its undo back or its try waiting ([`Unmarked::resume_noted`]).
+/// Struck once the stop is found standing again, by a look
+/// ([`strike`]) or a try: the resume then read is none.
+const RESUME_READ: &str = "resume_read";
+
+/// Whether what is under the stop `id`'s name here reads as that
+/// stop's record, resumed, as an undo's try reads it ([`steps`]).
+fn reads_resumed(state: &Path, id: &str) -> bool {
+    let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(id))));
+    own(&read, id).is_some_and(|said| resume::ended(&said))
+}
+
 /// The stop `id`'s own record out of what was `read` under its name,
 /// as a listing would take it: by the id it gives, or else its file's
 /// name, which is this stop's, and so given that id here, since a
@@ -280,7 +242,10 @@ const UNWRITTEN_BESIDE: &str = "write down what was undone, beside a try its rec
 /// undo that wasn't its own, and its looks wait out the try the
 /// record names, however far off: a wait is an hour at most, but
 /// nothing bounds a try another hand or a clock since stepped back
-/// left noted, so the words name no bound.
+/// left noted, so the words name no bound. They are a look early
+/// where the daemon minds a strike of that try it couldn't write,
+/// the stop having stood again before this resume: its next look
+/// tries then, and takes each step again.
 pub(super) const UNTIL_NOTED: &str = ", and no look tries again until the try its record notes";
 
 /// That a record of what was undone couldn't be written, and `why`.
@@ -523,7 +488,11 @@ pub(super) fn unread_of<'a>(
 /// Nor is one given what is no record of this stop, as another
 /// stop's under its name: with the record gone, torn or another's a
 /// machine can be asked nothing from here, and is said to need its
-/// resume there.
+/// resume there. What was undone here is then undone though no
+/// resume asked it, which the try answers beside what it took
+/// ([`Tried::recordless`]), since no step of this machine's says so.
+/// A try that reads the stop as resumed and leaves a step notes
+/// that it did ([`RESUME_READ`]).
 fn steps(
     plan: &Plan,
     state: &Path,
@@ -531,7 +500,7 @@ fn steps(
     host: &str,
     at: u64,
     runs: &mut dyn Runs,
-) -> Vec<Took> {
+) -> Tried {
     let id = id_of(paused);
     let (froze, timers, starts) = (
         names(paused, "froze"),
@@ -579,6 +548,10 @@ fn steps(
         Err(why) if !resume::reads_as_none(why) => UNREAD_HERE,
         _ => NO_RECORD,
     };
+    let recordless = said.is_none() && unasked == NO_RECORD;
+    // Unless a try before this read the stop as resumed: the undo
+    // is that resume's still, whatever is under its name now.
+    let asked = !paused[RESUME_READ].is_null();
     let mut took = vec![here(host, &id, failed)];
     let mut machines_left = Vec::new();
     // Whether all this try leaves is machines no link reached.
@@ -637,6 +610,15 @@ fn steps(
         paused["timers"] = json!(timers_left);
         paused["starts"] = json!(starts_left);
         paused["machines"] = json!(machines_left);
+        if stands {
+            // Read standing, it is resumed by none: a resume a try
+            // before read of it is none, as at a look's strike.
+            if let Some(fields) = paused.as_object_mut() {
+                fields.remove(RESUME_READ);
+            }
+        } else if said.is_some() {
+            paused[RESUME_READ] = json!(true);
+        }
         // A minute from now, each machine asked having answered or
         // been given up on, and not from the resume's own moment, which
         // may come before its stop was sent: one typed while its stop
@@ -648,7 +630,25 @@ fn steps(
         paused["retry_wait"] = if far { json!(wait) } else { Value::Null };
         paused["retry_at"] = json!(now.saturating_add(wait));
     }
-    took
+    Tried {
+        took,
+        recordless: recordless && !asked,
+    }
+}
+
+/// How the undo of the stop `id` that only writes down what the one
+/// before it undid is taken: that undo, said as it was, `unasked`
+/// where no resume asked it, until its stop's record reads here,
+/// resumed, which makes it a resume's. Whatever else is under the
+/// stop's name, nothing, a record that stands or what can't be
+/// read, is no resume read: the undo is whole, so no step waits on
+/// what can't be read as one of a try with steps left does, and a
+/// stop that stands is held again by the look that finds it so.
+fn writing(state: &Path, host: &str, id: &str, unasked: bool) -> Tried {
+    Tried {
+        took: vec![here(host, id, Vec::new())],
+        recordless: unasked && !reads_resumed(state, id),
+    }
 }
 
 #[cfg(test)]

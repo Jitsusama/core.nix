@@ -6,7 +6,9 @@
 //! talk the portal names (node.rs, `saw`), and the node's record of
 //! what he said under that name says whether the session took it or
 //! why it didn't: the line says a refusal in the session's words, and
-//! says nothing more of an answer that was taken.
+//! says a session is told only once its record says it took the
+//! answer. Until then the line says it is being told, which is all
+//! the node's own word is good for.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::Write;
@@ -49,31 +51,55 @@ impl Followed {
         self.0.push_back(Sent { talk, by, did });
     }
 
-    /// What the line says of each answer a session refused, as the
-    /// node's `records` of what he said read now, in the order he
-    /// gave them. Those, and the ones taken, are followed no more;
+    /// What the sessions made of his answers, as the node's
+    /// `records` of what he said read now, in the order he gave
+    /// them. Those taken and those refused are followed no more;
     /// one no record says the end of yet is.
-    pub(super) fn refused<'a>(
+    pub(super) fn became<'a>(
         &mut self,
         records: impl Iterator<Item = (&'a str, &'a Value)>,
-    ) -> Vec<String> {
+    ) -> Made {
         let named: HashMap<&str, &Value> = records
             .filter_map(|(_, record)| Some((record["id"].as_str()?, record)))
             .collect();
-        let mut said = Vec::new();
+        let mut made = Made::default();
         self.0.retain(|sent| {
             let Some(record) = named.get(sent.talk.as_str()) else {
                 return true;
             };
+            let Sent { by, did, .. } = sent;
             match Became::of(record) {
                 Became::Sent | Became::TakenUp => return true,
-                Became::Answered => {}
-                Became::Failed => said.push(refusal(sent, &record["failed"]["why"])),
+                Became::Answered => {
+                    let told = format!("{by} is told you {did}");
+                    made.took.push((telling(by, did), told));
+                }
+                Became::Failed => {
+                    let why = &record["failed"]["why"];
+                    made.refused.push(refusal(sent, why));
+                }
             }
             false
         });
-        said
+        made
     }
+}
+
+/// What sessions made of answers followed, since last read.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Made {
+    /// For each answer taken, the line that said its session was
+    /// being told, and the line that says it is told.
+    took: Vec<(String, String)>,
+    /// The line for each answer refused.
+    refused: Vec<String>,
+}
+
+/// The line while the session called `by` is being told he `did`
+/// something: the node has his answer, or has handed it on, and
+/// nothing yet says its session took it.
+pub(super) fn telling(by: &str, did: &str) -> String {
+    format!("telling {by} you {did}")
 }
 
 /// The line for an answer its session refused: a session's words are
@@ -89,20 +115,29 @@ fn refusal(sent: &Sent, why: &Value) -> String {
 
 impl<Out: Write> Window<Out> {
     /// Takes the node's answer to the watch of what he said: a list
-    /// of it is laid again, and an answer of his that a session has
-    /// refused since is said.
+    /// of it is laid again, and what a session has made since of an
+    /// answer of his is said.
     pub(in crate::window) fn hears_said(&mut self, answer: &Value) {
         self.said.took(answer);
         self.found_again();
-        self.says_refused();
+        self.says_what_became();
     }
 
     /// Says each answer of his that a session refused, over whatever
-    /// the line said: the look he answered still stands.
-    pub(super) fn says_refused(&mut self) {
-        let refused = self.beheld.followed.refused(self.said.records());
+    /// the line said: the look he answered still stands. One taken
+    /// is said only where the line still says its session is being
+    /// told, so nothing he has come to read since gives way to it.
+    pub(super) fn says_what_became(&mut self) {
+        let Made { took, refused } = self.beheld.followed.became(self.said.records());
         if !refused.is_empty() {
             self.modes.note = Some(refused);
+            return;
+        }
+        for line in self.modes.note.iter_mut().flatten() {
+            let taken = took.iter().find(|(telling, _)| telling == line);
+            if let Some((_, told)) = taken {
+                line.clone_from(told);
+            }
         }
     }
 }
@@ -116,7 +151,9 @@ mod tests {
     /// What is said of the node's records of what he said, each
     /// under a key of its own as the node gives one.
     fn refused(followed: &mut Followed, all: &[Value]) -> Vec<String> {
-        followed.refused(all.iter().map(|record| ("said:one", record)))
+        let made = followed.became(all.iter().map(|record| ("said:one", record)));
+        assert!(made.took.is_empty(), "one was taken: {made:?}");
+        made.refused
     }
 
     fn following(talks: &[&str]) -> Followed {
@@ -158,11 +195,14 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_taken_is_followed_no_more_and_nothing_is_said_of_it() {
+    fn an_answer_taken_is_said_as_told_in_its_telling_s_place_and_followed_no_more() {
         let mut followed = following(&["t-1"]);
         let answered = json!({"id": "t-1", "answered": "noon"});
-        let said = refused(&mut followed, &[answered]);
-        assert_eq!(said, Vec::<String>::new(), "an answer taken says nothing");
+        let made = followed.became([("said:one", &answered)].into_iter());
+        let telling = "telling The t-1 you saw it".to_owned();
+        let told = "The t-1 is told you saw it".to_owned();
+        assert_eq!(made.took, [(telling, told)], "how one taken is said");
+        assert_eq!(made.refused, [""; 0], "an answer taken was refused");
         // A record that came to say it failed after would be said
         // were it followed still.
         let failed = json!({"id": "t-1", "failed": {"at": "noon", "why": "late"}});
