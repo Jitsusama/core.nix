@@ -52,6 +52,8 @@ export interface Waiting {
 	window(): string | undefined;
 	/** This session, as an item it raises names it. */
 	owner?(): Owner | undefined;
+	/** The fence this session's commands run in, by name, or "" for none. */
+	fence?(): string;
 	/**
 	 * Run a change to a quest's file under that quest's lock, so two
 	 * sessions on one quest never each drop the other's item. Left out,

@@ -66,8 +66,17 @@ const CHECK_CLOCK_MS = 90_000;
 /** The most ticks between two looks at a check that keeps failing. */
 const MOST_TICKS = 10;
 
-/** Runs one check as a command of its session's: whether it succeeded. */
-export type RunsCheck = (check: string) => Promise<boolean>;
+/**
+ * Runs one check as a command of its session's: whether it succeeded.
+ * It ends the check, as not passed, once `ending` says its session did.
+ */
+export type RunsCheck = (
+	check: string,
+	ending?: AbortSignal,
+) => Promise<boolean>;
+
+/** A session as it judges: its owner's mark and its fence, by name. */
+type Judge = Owner & { readonly fence?: string };
 
 /** A check its own session judges, and the verdict it gives once it passes. */
 interface OwnCheck {
@@ -87,7 +96,7 @@ interface OwnCheck {
  */
 export function ownChecks(
 	held: readonly WaitingItem[],
-	judge: Owner,
+	judge: Judge,
 	daemon: boolean,
 ): OwnCheck[] {
 	return held.flatMap((one): OwnCheck[] => {
@@ -122,6 +131,8 @@ export interface OwnJudging {
 	 * after a look, then after two more, four, eight, and each ten.
 	 */
 	tick(runs: RunsCheck): Promise<boolean>;
+	/** End the look under way, as its session ends: no check runs on. */
+	end(): void;
 }
 
 /** A look under way, and the one asked for while it runs. */
@@ -221,6 +232,9 @@ export function judgingOwn(
 			since = 0;
 			gap = Math.min(gap * 2, MOST_TICKS);
 			return look(runs);
+		},
+		end() {
+			// Nothing yet: the cases that want it fail.
 		},
 	};
 }

@@ -8,6 +8,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -21,6 +22,7 @@ import {
 	sessionCheck,
 } from "../../../extensions/mesh-workflow/peer/own-checks.ts";
 import type { Waiting } from "../../../extensions/mesh-workflow/wait.ts";
+import { type Host, installHost } from "../../../lib/core/session/host.ts";
 import {
 	SSH_GUARD_MACHINES,
 	SSH_GUARD_OFF,
@@ -65,8 +67,15 @@ const item = (
 	ready: true,
 	doneWhen,
 	owner: OWNER,
+	wrote: { session: OWNER.session, fence: "" },
 	...over,
 });
+
+/** Whether the process a check left is gone. */
+const gone = (pidFile: string) => () =>
+	expect(() =>
+		process.kill(Number(readFileSync(pidFile, "utf8")), 0),
+	).toThrow();
 
 const waitingOn = (
 	quest: () => string | undefined = () => QUEST,
@@ -109,19 +118,59 @@ describe("the checks a session judges itself", () => {
 		expect(ownChecks(held, OWNER, true), "the daemon's").toEqual([]);
 		const fenced = held.map((one) =>
 			one.owner?.session === OWNER.session
-				? { ...one, owner: { ...OWNER, sandbox: "strict" as const } }
+				? {
+						...one,
+						owner: { ...OWNER, sandbox: "strict" as const },
+						wrote: { session: OWNER.session, fence: "strict" },
+					}
 				: one,
 		);
 		expect(
-			ownChecks(fenced, { ...OWNER, sandbox: "strict" }, true).map(
-				(one) => one.id,
-			),
+			ownChecks(
+				fenced,
+				{ ...OWNER, sandbox: "strict", fence: "strict" },
+				true,
+			).map((one) => one.id),
 			"its own, fenced",
 		).toEqual(["signed-in", "plugged", "plugged"]);
 		expect(
 			[true, false].flatMap((daemon) => ownChecks(fenced, OWNER, daemon)),
 			"none to a judge that is not fenced, a daemon there or not",
 		).toEqual([]);
+	});
+
+	// Council 000023: an item's owner moves to the session that takes
+	// its quest up, so a check a strict session wrote ran in a looser
+	// fence, and in the taker's folder.
+	it("are none of an item it took up, wrote in another fence or never signed, nor a ready check out of shape", () => {
+		const mine = item("signed-in", { check: "true" });
+		const { wrote: _, ...unsigned } = mine;
+		const checksOf = (one: WaitingItem, fence = "") =>
+			ownChecks([one], { ...OWNER, fence }, false).map(({ check }) => check);
+
+		expect(
+			checksOf({ ...mine, wrote: { session: "ended", fence: "" } }),
+			"one a session since ended wrote",
+		).toEqual([]);
+		expect(
+			checksOf(
+				{ ...mine, wrote: { session: OWNER.session, fence: "strict" } },
+				"fence",
+			),
+			"one it wrote in a stricter fence",
+		).toEqual([]);
+		expect(checksOf(unsigned), "one that names no writer").toEqual([]);
+		for (const readyWhen of [{ check: " " }, "soon"]) {
+			expect(
+				checksOf({
+					...mine,
+					ready: false,
+					// As a file may hold it, where mesh_wait would refuse it.
+					readyWhen: readyWhen as unknown as Knowing,
+				}),
+				JSON.stringify(readyWhen),
+			).toEqual(["true"]);
+		}
 	});
 });
 
@@ -235,6 +284,43 @@ describe("a look that judges a session's own checks", () => {
 		expect(idsNow(), "the one not run waits").toEqual(["unrun"]);
 	});
 
+	// Council 000023: the runner a session hands in reads its context
+	// before it answers, and a context switched out throws there.
+	it("keeps what passed when a check throws before it answers", async () => {
+		addWaiting(folder, item("unrun", { check: "done-1" }));
+		addWaiting(folder, item("signed-in", { check: "done-2" }));
+		await judgingOwn(waitingOn()).look((check) => {
+			if (check === "done-1") throw new Error("a context switched out");
+			return Promise.resolve(true);
+		});
+		expect(idsNow(), "the one not run waits").toEqual(["unrun"]);
+	});
+
+	// Council 000023: a check under way as its session ended ran on.
+	it("ends the check under way as its session ends, and runs no other", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		addWaiting(folder, item("plugged", { check: "done-2" }));
+		const own = judgingOwn(waitingOn());
+		const ran: string[] = [];
+		const looked = own.look((check, ending) => {
+			ran.push(check);
+			return new Promise<boolean>((done) => {
+				ending?.addEventListener("abort", () => done(true));
+			});
+		});
+		await vi.waitFor(() => expect(ran).toEqual(["done-1"]));
+
+		own.end();
+
+		// Half a second is the most a look told to end may take here.
+		const still = new Promise<string>((late) =>
+			setTimeout(() => late("still looking"), 500),
+		);
+		expect(await Promise.race([looked, still]), "nothing written").toBe(false);
+		expect(ran, "no other check starts").toEqual(["done-1"]);
+		expect(idsNow()).toEqual(["signed-in", "plugged"]);
+	});
+
 	it("runs no more checks once its quest is put down", async () => {
 		addWaiting(folder, item("signed-in", { check: "done-1" }));
 		addWaiting(folder, item("plugged", { check: "done-2" }));
@@ -262,15 +348,25 @@ describe("a look that judges a session's own checks", () => {
 				? new Promise<boolean>((done) => {
 						pass = done;
 					})
-				: Promise.resolve(false);
+				: Promise.resolve(true);
 		};
 		const first = judgingOwn(waitingOn()).look(runner);
 		await vi.waitFor(() => expect(runs, "the first runs").toBe(1));
-		await judgingOwn(waitingOn()).look(runner);
+		// A reload loads the module again: a copy of its own, as here.
+		vi.resetModules();
+		const reloaded = await import(
+			"../../../extensions/mesh-workflow/peer/own-checks.ts"
+		);
+		const second = reloaded.judgingOwn(waitingOn()).look(runner);
+		// Long enough for a look that ran beside the first to have begun.
+		await new Promise((waited) => setTimeout(waited, 50));
 		expect(runs, "a reloaded session's look runs nothing beside it").toBe(1);
 		pass(false);
-		await first;
-		await vi.waitFor(() => expect(runs, "and runs once it ended").toBe(2));
+		expect(await first, "the first settled nothing").toBe(false);
+		// Council 000023: it answered at once, so what it settled went untold.
+		expect(await second, "it answers what it settled once run").toBe(true);
+		expect(runs, "and ran once the first ended").toBe(2);
+		expect(idsNow()).toEqual([]);
 	});
 
 	it("spends no turn of its clock on a tick that falls inside a look", async () => {
@@ -339,8 +435,57 @@ describe("a check run as a command of its session's", () => {
 			clockMs: 300,
 		});
 		const began = Date.now();
-		expect(await brief("sleep 30; true"), "stopped at its clock").toBe(false);
+		const pid = join(root, "pid");
+		expect(
+			await brief(`sleep 30 & echo $! > ${pid}; wait; true`),
+			"stopped at its clock",
+		).toBe(false);
 		expect(Date.now() - began, "and not waited out").toBeLessThan(10_000);
+		await vi.waitFor(gone(pid), { timeout: 5000 });
+	});
+
+	// Council 000023: its only clock was pi's own, gone with a pi that quit.
+	it("is ended with all it started as its session ends", async () => {
+		const pid = join(root, "pid");
+		const ending = new AbortController();
+		const runs = sessionCheck(place(), () => ({ kind: "none" }), {
+			...unguarded,
+			clockMs: 20_000,
+		});
+		const began = Date.now();
+		const ran = runs(`sleep 30 & echo $! > ${pid}; wait; true`, ending.signal);
+		await vi.waitFor(() => expect(existsSync(pid)).toBe(true), {
+			timeout: 5000,
+		});
+
+		ending.abort();
+
+		expect(await ran, "not passed").toBe(false);
+		expect(Date.now() - began, "nor waited to its clock").toBeLessThan(10_000);
+		await vi.waitFor(gone(pid), { timeout: 5000 });
+	}, 30_000);
+
+	it("runs from its conversation's environment on a host, not the host's own", async () => {
+		const uninstall = installHost({
+			env: () => ({
+				get: () => undefined,
+				set: () => {},
+				delete: () => {},
+				snapshot: () => ({ ...process.env, OWN_CHECK_PROBE: "conversation" }),
+			}),
+		} as unknown as Host);
+		vi.stubEnv("OWN_CHECK_PROBE", "host");
+		try {
+			expect(
+				await sessionCheck(
+					place(),
+					() => ({ kind: "none" }),
+					unguarded,
+				)('test "$OWN_CHECK_PROBE" = conversation'),
+			).toBe(true);
+		} finally {
+			uninstall();
+		}
 	});
 
 	it("runs it as the session's own commands run: asking nothing on a screen, and inside the fence it draws", async () => {
@@ -373,9 +518,15 @@ describe("a check run as a command of its session's", () => {
 						() => ({ kind: "none", asked: "strict" }),
 						unguarded,
 					)(reaches),
+					// It ran, so the one before failed by what it was kept from.
+					await sessionCheck(
+						place(),
+						() => ({ kind: "none", asked: "strict" }),
+						unguarded,
+					)("true"),
 				],
 				"a strict session's check is held back from its environment",
-			).toEqual([true, false]);
+			).toEqual([true, false, true]);
 		} finally {
 			delete process.env.OWN_CHECK_PROBE;
 		}
@@ -411,6 +562,23 @@ describe("a check run as a command of its session's", () => {
 			false,
 		);
 		expect(existsSync(join(root, "ran")), "nor run").toBe(false);
+	});
+
+	// Council 000023: a package config with a slip in it stopped every
+	// check, unsaid, where the session's commands carried on.
+	it("keeps the guard it last read where a read fails, and none before any, as its commands do", async () => {
+		const read = { refuse: true, machines: ["kestrel"] };
+		let fails = true;
+		const guard = rememberedGuard(async () => {
+			if (fails) throw new Error("a config that can't be read");
+			return read;
+		});
+
+		expect(await guard(), "off before any was read").toEqual(SSH_GUARD_OFF);
+		fails = false;
+		expect(await guard()).toEqual(read);
+		fails = true;
+		expect(await guard(), "the last read stands").toEqual(read);
 	});
 
 	it("reads each guard after the one before, as its commands' guard is read", async () => {
@@ -475,6 +643,57 @@ describe("a session with something waiting on its person", () => {
 			timeout: 5000,
 		});
 	}, 15_000);
+
+	it("is told at once what its check settled as a run of it ended, with no tick of its clock", async () => {
+		fixture.paths = {
+			...fixture.paths,
+			waiting: join(fixture.root, "waiting"),
+		};
+		const { tools, fire, sent } = await startSession(noNode());
+		await tools.get("mesh_wait")?.execute("call-w", {
+			id: "signed-in",
+			title: "Sign in to the registry",
+			why: "Only the person has the account",
+			minutes: 2,
+			steps: ["Open the page", "Sign in"],
+			doneWhen: { check: "true" },
+		});
+
+		await fire("agent_end");
+
+		await vi.waitFor(
+			() =>
+				expect(
+					sent.map(({ message }) => String(message.content)),
+				).toContainEqual(
+					expect.stringContaining("No longer waiting on the person: signed-in"),
+				),
+			{ timeout: 5000 },
+		);
+	});
+
+	it("marks an item with the session that wrote it and its fence by name", async () => {
+		fixture.paths = {
+			...fixture.paths,
+			waiting: join(fixture.root, "waiting"),
+		};
+		vi.stubEnv("PI_SANDBOX", "strict");
+		const { tools } = await startSession(noNode());
+		await tools.get("mesh_wait")?.execute("call-w", {
+			id: "signed-in",
+			title: "Sign in to the registry",
+			why: "Only the person has the account",
+			minutes: 2,
+			steps: ["Open the page", "Sign in"],
+			doneWhen: { by: "person" },
+		});
+
+		expect(
+			waitingOf(fixture.paths.waiting ?? "", "QEST-20261021-7M6JKG").map(
+				(one) => [one.wrote?.fence, one.wrote?.session === one.owner?.session],
+			),
+		).toEqual([["strict", true]]);
+	});
 
 	it("judges it on its clock too, with no run of it, and is told what settled", async () => {
 		fixture.paths = {
