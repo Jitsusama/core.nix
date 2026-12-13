@@ -3,7 +3,7 @@
 //!
 //! While that stop stands, its answer names each machine the book
 //! holds standing, since one no link has reached is asked nothing
-//! and known nowhere else ([`Shared::rooms_listed`]). The book is a
+//! and known nowhere else ([`Shared::machines_listed`]). The book is a
 //! file. As the read first landed, on 10 December 2026, the
 //! person's answer waited on it however long it took, a room it
 //! left out was left out of the answer in silence, and the log
@@ -31,7 +31,7 @@
 //! machine released links no more and can be asked nothing. So a
 //! read that reads the book gives those too, and the node lets go
 //! what it keeps of each no link reaches
-//! ([`Shared::rooms_listed`]). For that the book is read where no
+//! ([`Shared::machines_listed`]). For that the book is read where no
 //! stop stands as well, while a room is owed a resume
 //! ([`Shared::made_gone`]), under the same time and one read out.
 
