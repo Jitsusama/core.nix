@@ -1,8 +1,8 @@
 // Whether this desktop marks Joel away from it (Sessions.qml's markedAway),
 // and since when. While the mark stands the want bell and the knock make
 // no sound, his safe word's knock apart where the machine sets a knock's
-// sound at all and sets the word's sender no level (`knocks` below),
-// and only a word that he's back takes it off: one said at
+// sound at all and sets the word's sender no level under a card
+// (`knocks` below), and only a word that he's back takes it off: one said at
 // night held every sound through the next day at the desk, with nothing
 // on the screen to say so. It's a mode, so it never holds unseen: its
 // mark stands in the margin, and Now's row says since when.
@@ -28,9 +28,11 @@ Piece {
     id: piece
 
     // The mark's words, none where the vocabulary has no such thing, as one
-    // a machine sets whole may not: the piece still says the mark stands.
+    // a machine sets whole may not: the piece still says the mark stands,
+    // and its drawer's sentences are its own where the vocabulary gives
+    // none (AwayMark.js's tells).
     readonly property var said: Words.of("on:away").said ?? ({})
-    readonly property var tells: Words.of("on:away").tells ?? ({})
+    readonly property var tells: AwayMark.tells(Words.of("on:away").tells)
     // What the press's own thing says of it, beside the other acts a walk
     // from outside is refused: what such a walk is told.
     readonly property var pressSaid: Words.of("verb:on:away:back").said ?? ({})
@@ -61,27 +63,25 @@ Piece {
     readonly property bool ticking: clock.enabled
     // Its side and its drawer's fact (AwayMark.js), made again as the
     // minute turns while it's lit, so "yesterday" is said from midnight,
-    // and as the mark changes. Each is read against the clock's minute or
-    // the time as it is made, whichever is later: a mark said before a
-    // late tick, or in the minute after the machine wakes, was otherwise
-    // further ahead of the clock's old reading than a mark may be, and
-    // said only "on" (a council, 2026-12-12). A mark that already stood
-    // through a sleep is still read against the old minute until the
-    // clock next ticks, so for up to a minute after a wake last night's
-    // may read as today's: whether Quickshell's clock reads anew on waking
-    // went unread.
+    // and as the mark changes. It is read against the clock's minute or
+    // the time as it is made, whichever is later (AwayMark.js's reading),
+    // and `readAt` is named here so the line is made again at the tick.
+    // A mark that already stood through a sleep is still read against
+    // the old minute until the clock next ticks, so for up to a minute
+    // after a wake last night's may read as today's: whether Quickshell's
+    // clock reads anew on waking went unread.
     readonly property var line: AwayMark.line(Sessions.markedSince,
-        Math.max(readAt, Date.now()), Object.assign(AwayMark.words(said), {
+        AwayMark.reading(readAt, Date.now()), Object.assign(AwayMark.words(said), {
             date: (date, format) => Qt.formatDate(date, format)
         }))
     // Why the mark's day can't be said, none where it can or no mark
-    // stands, and what of that the journal was last told. It is told once
-    // the event that changed it is over, and only what then stands: the
-    // mark and its time are made again one after the other, so inside the
-    // event a mark may stand for a moment with the last one's time, or
-    // none.
-    readonly property string undated: active
-        ? AwayMark.undated(Sessions.markedSince, Math.max(readAt, Date.now())) : ""
+    // stands, and what of that the journal was last told. It is the
+    // line's own reason, from the line's one reading, so a row that says
+    // only "on" has why. It is told once the event that changed it is
+    // over, and only what then stands: the mark and its time are made
+    // again one after the other, so inside the event a mark may stand for
+    // a moment with the last one's time, or none.
+    readonly property string undated: active ? line.undated : ""
     property string undatedTold: ""
     function undatedSettled() {
         if (undated === undatedTold)
