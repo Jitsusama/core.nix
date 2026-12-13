@@ -6,9 +6,11 @@
 # the run there, red, with each place rustfmt named in the log, the
 # way to mend it, and nothing built; a yes lets every step run as it
 # would; a head that moves no Rust in the crate is not asked, and the
-# log says so; and a head whose tree lacks the script is asked
-# nothing. The rest of the gate's cases are in writers-gate-test.sh,
-# which is long.
+# log says so; a head whose tree lacks the script is asked nothing;
+# a git that can't say which Rust a head moves is no word that it
+# moves none; and where the gate names a shell, the call its red
+# line says enters that shell. The rest of the gate's cases are in
+# writers-gate-test.sh, which is long.
 #
 #   writers-gate-format-test.sh RUN
 set -euo pipefail
@@ -186,4 +188,37 @@ if [[ -n ${beside} ]]; then
   run_times 0 "its script is not run"
   logged holds "${unasked}" "and the log says it wasn't asked"
 fi
+
+# A git that can't say which Rust the head moves: the layout is
+# asked, of a head that moves none too, and what git said is kept.
+real_git=$(command -v git)
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << EOF
+if [[ " \$* " == *" diff --name-only "*" -- *.rs "* ]]; then
+  echo "fatal: no stand-in says which Rust moved" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin/git"
+orders
+ran "${unmoved}"
+rm "${work}/bin/git"
+ends 0 "${asked}" "a head git can't name the moved Rust of has its layout asked, then is built"
+run_times 1 "its script is run"
+logged lacks "${unasked}" "the log doesn't say the head moves no Rust"
+logged holds "fatal: no stand-in says which Rust moved" "and it keeps what git said"
+
+# A gate whose word names its dev shell, as a repository's own does:
+# the call its red line says enters that shell.
+unnamed=${gate}
+gate=${work}/gate-shell-named
+sed "s|^shell=\$|shell='named'|" "${unnamed}" > "${gate}"
+orders
+echo 1 > "${STUB}/rc-format"
+ran "${scripted}"
+gate=${unnamed}
+ends 1 "format-rc=1 " "a gate that names its dev shell ends a head's layout red as another"
+logged holds "${red/nix develop -c/nix develop .#named -c}" \
+  "and the call its red line says enters the shell it names"
 finish
