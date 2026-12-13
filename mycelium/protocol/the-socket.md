@@ -7304,6 +7304,18 @@ of MACHINE resumed with HOME's, which stopped them`, and where a
 room isn't known stopped, `so agents there may start sessions
 still`, with how its ask ended.
 
+From 13 December 2026 a node reads that record from
+`starts.stopped.machines` where that file stands and from
+`starts.stopped.rooms` where it doesn't, writes
+`starts.stopped.rooms` alone, and takes the other away as it
+writes: so a node from before, started again on the same state
+folder, reads what this one kept. A later build keeps it as
+`starts.stopped.machines`. A `starts.stopped.machines` that can't
+be read is read as no record, whatever the other file holds, and
+the log names it and says why once; one that can't be taken away
+is said in the log at each write, and is what a node started again
+there reads.
+
 The person's answer (`"Starts"`) names each machine the stop has
 to do with, as `rooms`: a list of `{"machine", "stands",
 "ended"?}` in the order of the machines' names, left out where it
