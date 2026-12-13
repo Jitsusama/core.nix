@@ -1,6 +1,6 @@
 //! What a stop leaves, and says it leaves, where it fails once its own
-//! record is kept: the stop stands, and what holds for it rests on
-//! whether what it pauses here was written down even once.
+//! record is kept: the stop stands, and a look holds for it once what
+//! it pauses here is written down, by the press or by a look after.
 
 use std::fs;
 
@@ -8,7 +8,7 @@ use pineapple::pause;
 
 use super::ahead::Peeking;
 use super::standing::tended;
-use super::{FROZEN, asked_with, machine, plan, resumed, scratch};
+use super::{FROZEN, asked_with, json, machine, plan, resumed, scratch};
 
 #[test]
 fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() {
@@ -106,7 +106,7 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
 }
 
 #[test]
-fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freezes() {
+fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_the_look_that_can_holds_it() {
     let state = scratch("stood-unnoted");
     let way = state.join("paused/stop-all-1.new");
     fs::create_dir_all(&way).expect("a folder in the record's way");
@@ -116,11 +116,13 @@ fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freeze
     assert!(
         why.contains(
             "the stop itself is written and stands with nothing stopped or frozen and \
-             agents' starts not refused, so sessions park, and no look freezes agents' \
-             work or refuses their starts for it, and no other machine was asked to \
-             stop, though one whose own node keeps its stops is given this one while \
-             it stands: a stop said again does all of that once it can be written, \
-             and pineapple resume all ends each"
+             agents' starts not refused, so sessions park, and each look tries to write \
+             that down, and from the one that can freezes agents' work and asks to \
+             refuse the starts mycelium lists open, but no other machine was asked to \
+             stop: a later look asks each, one that takes the stop by a run only once \
+             that is written down, until pineapple resume all ends it; a stop said \
+             again before a look has written that down stands beside this one, and \
+             after is told only that this one stands"
         ),
         "the failure says what it leaves standing: {why}"
     );
@@ -145,15 +147,15 @@ fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freeze
          everything does, and nothing was asked: {:?}",
         here.asked
     );
-    fs::remove_dir(&way).expect("the record's way is cleared");
-    let look = tended(&plan(), &state, 60_001, &mut here);
+    let look = tended(&plan(), &state, 2, &mut here);
+    let whats: Vec<&str> = look.unheld.iter().map(|one| one.what.as_str()).collect();
     assert_eq!(
-        (look.skipped, &here.asked),
-        (false, &Vec::new()),
-        "no look freezes or refuses a thing for a stop that never wrote what it \
-         pauses, though it could write now and its minute is past: {look:?}"
+        (look.skipped, whats, &look.afresh, &here.asked),
+        (false, vec!["pause kept afresh"], &Vec::new(), &Vec::new()),
+        "a look that can't write it down either says so, and freezes or refuses \
+         nothing for the stop: {look:?}"
     );
-    pause::stop(&plan(), &state, "stop-all-2", "here", 60_002, &mut here).expect("it stops");
+    pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("it stops");
     assert_eq!(
         (
             asked_with(&here, " freeze ").len(),
@@ -162,20 +164,96 @@ fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freeze
             standing().len()
         ),
         (1, 1, true, 2),
-        "a stop said again freezes, refuses agents' starts and asks the other \
-         machine, and both stand: {:?}",
+        "a stop said again before a look has written that down freezes, refuses \
+         agents' starts and asks the other machine, and both stand: {:?}",
         here.asked
+    );
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    let look = tended(&plan(), &state, 4, &mut here);
+    let kept = look.afresh.iter().map(|told| &told[..56]);
+    assert_eq!(
+        (
+            kept.collect::<Vec<_>>(),
+            look.unheld.len(),
+            &look.stood,
+            asked_with(&here, " freeze ").len(),
+            asked_with(&here, "mycelium ")
+        ),
+        (
+            vec!["nothing was kept of what the stop stop-all-1 paused here"],
+            0,
+            &standing(),
+            2,
+            vec!["mycelium starts list".to_owned()]
+        ),
+        "the look that can write it down keeps it afresh and says so, then holds for \
+         each stop: agents' work is frozen again for both, and their starts are \
+         asked at once for the first, which finds them refused: {look:?}"
     );
     resumed(&state, 60_003);
     tended(&plan(), &state, 60_004, &mut here);
+    let thawed = format!("systemctl --user thaw -- {FROZEN}");
     assert_eq!(
         (standing(), asked_with(&here, " thaw ")),
+        (Vec::<String>::new(), vec![thawed.clone(), thawed]),
+        "a resume ends each, and each one's undo lets go the work its look froze"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_keeps_a_pause_afresh_stops_and_refuses_what_it_finds_for_the_resume_to_undo() {
+    let state = scratch("stood-held");
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let mut here = machine();
+    let stop = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    let look = tended(&plan(), &state, 2, &mut here);
+    let kept = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
         (
-            Vec::<String>::new(),
-            vec![format!("systemctl --user thaw -- {FROZEN}")]
+            stop.is_err(),
+            look.afresh.len(),
+            asked_with(&here, "--user stop "),
+            asked_with(&here, " freeze "),
+            asked_with(&here, "mycelium "),
+            &kept["timers"],
+            &kept["starts"]
         ),
-        "a resume ends each: the work the second froze is let go, and the first, with \
-         no record of what it paused, holds none of that back"
+        (
+            true,
+            1,
+            vec!["systemctl --user stop -- cadence.timer cadence-day.timer".to_owned()],
+            vec![format!("systemctl --user freeze -- {FROZEN}")],
+            vec![
+                "mycelium starts list".to_owned(),
+                "mycelium starts stop".to_owned()
+            ],
+            &serde_json::json!(["cadence.timer", "cadence-day.timer"]),
+            &serde_json::json!([""])
+        ),
+        "a press that failed before its first note stopped, froze and refused \
+         nothing; the look that keeps what it pauses afresh stops agents' timers \
+         it finds running, freezes their work and asks their starts refused, and \
+         notes each: {look:?} {kept:#}"
+    );
+    resumed(&state, 3);
+    tended(&plan(), &state, 4, &mut here);
+    assert_eq!(
+        (
+            asked_with(&here, "--user start "),
+            asked_with(&here, " thaw "),
+            asked_with(&here, "mycelium starts resume")
+        ),
+        (
+            vec!["systemctl --user start -- cadence.timer cadence-day.timer".to_owned()],
+            vec![format!("systemctl --user thaw -- {FROZEN}")],
+            vec!["mycelium starts resume".to_owned()]
+        ),
+        "and the stop's resume starts those timers, thaws that work and lets \
+         those starts go: {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }

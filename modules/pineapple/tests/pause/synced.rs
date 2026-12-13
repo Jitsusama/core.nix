@@ -180,8 +180,8 @@ fn a_record_whose_folder_cant_be_synced_at_a_look_is_told_once_and_is_the_record
         why.starts_with("couldn't sync the folder a stop's record is kept in: ")
             && why.ends_with(
                 "; the record is in place, but a power loss may leave an earlier one, or \
-                 none: with none no look would hold agents' timers, work or starts after \
-                 it, and either way the starts of any realm still refused then that what \
+                 none: with none a look keeps one afresh that names nothing this one \
+                 did, and either way the starts of any realm still refused then that what \
                  is left doesn't name would stay refused past a resume; it is synced \
                  again each time the record is written"
             ),

@@ -534,7 +534,8 @@ impl Carrier {
     /// record doesn't name as holding the stop in that realm; none
     /// where the road asks nothing ([`both::standing`]): no press's
     /// record is kept here, as of a stop pressed on another machine
-    /// or one whose press couldn't keep it, or the stop stands no
+    /// or one whose press couldn't keep it and no look has kept
+    /// afresh yet, or the stop stands no
     /// longer, or its pause is undone. A look that leaves the stop
     /// alone counts these among the machines it left without it
     /// (`passed.rs`).
