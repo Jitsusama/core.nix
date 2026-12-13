@@ -8867,9 +8867,10 @@ disk that stopped answering. An ask waits ten seconds for its look,
 a place for it and its answer both, and is refused then, as `` who
 asks couldn't be told: the look tern takes at its sessions'
 processes gave no answer within 10 s and is waited for no longer;
-asking again works once such a look answers, which no call of a
-session's brings about: a session that meets this tells its
-orchestrator, as a finding ``. No more than eight looks are out at
+asking again works once such a look answers, which is for whoever
+keeps tern to bring about, as no call of a session's does: a
+session that meets this tells its orchestrator, as a finding ``.
+No more than eight looks are out at
 once, and one given up on, by an ask that waited its ten seconds or
 by one let go sooner as its asker hung up, keeps its place and its
 thread until it answers. An ask to which no place comes within its
@@ -8877,15 +8878,17 @@ ten seconds, since no look answered or each place one gave back
 went to an ask ahead, is refused as `` who asks couldn't be told:
 tern had 8 looks at its sessions' processes out, its most at once,
 and no place among them came to this ask within 10 s; asking again
-works once such a look answers, which no call of a session's brings
-about: a session that meets this tells its orchestrator, as a
-finding ``; and once all eight are kept by
+works once such a look answers, which is for whoever keeps tern to
+bring about, as no call of a session's does: a session that meets
+this tells its orchestrator, as a finding ``; and once all eight
+are kept by
 looks given up on, an ask is refused at once, as `` who asks
 couldn't be told: none of the 8 looks tern takes at once at its
 sessions' processes has answered, each given up on, so it begins no
 more until one does; asking again works once such a look answers,
-which no call of a session's brings about: a session that meets
-this tells its orchestrator, as a finding ``. Each opens on what
+which is for whoever keeps tern to bring about, as no call of a
+session's does: a session that meets this tells its orchestrator,
+as a finding ``. Each opens on what
 was asked: `who asks`, or `the fence it runs in` of a session to be
 carried. The node asks no look again; whoever was refused does.
 The look the node keeps taking at the fences its sessions show goes
@@ -8893,7 +8896,11 @@ by the same eight and begins no second while its last was given up
 on and has not answered, so it keeps one place at the most and the
 fences it saw before stand. The log says the first look given up
 on, that all eight are, and, at the first look begun once none is
-out, that all have answered.
+out, that all have answered. It counts the asks to which no place
+came, saying the first and then each doubling of the count, as
+`` tern turned an ask away for want of a place among the 8 looks it
+takes at once at its sessions' processes, 4 since it began: the log
+says so again each time that count doubles ``.
 
 A node
 started with `--unattended`, as one may be

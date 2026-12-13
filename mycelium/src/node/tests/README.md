@@ -1168,8 +1168,12 @@ areas sharing one would hide one from a reader:
   processes that never answers. An ask that waits on one is refused
   once it was waited for, saying which machine's look gave no answer
   and for how long; with all eight places kept by looks given up on,
-  the next ask is refused at once and says so; the log says the
-  first given up on and that every place is kept, each once; an ask
+  the next ask is refused at once and says so; an ask behind asks
+  that took each place a look gave back is refused for want of one;
+  each refusal says it is for whoever keeps that machine to bring
+  about; the log says the
+  first given up on and that every place is kept, each once, and
+  counts the first ask turned away for want of a place; an ask
   is answered by a look of its own again once they answer, which
   the log says once; and the look at fences takes no second place
   while its last has not answered. Of the rig itself: letting go
