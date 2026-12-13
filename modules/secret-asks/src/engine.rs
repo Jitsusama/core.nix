@@ -36,6 +36,10 @@
 //! `failed`: answered `refused`, its session was told he saw nothing
 //! of an ask he had said yes to (a council, 2026-12-13).
 //!
+//! Each line it says to the journal goes through one door (told.rs),
+//! which holds it to one line, since a line names what an ask's file
+//! says and that is its asker's to write.
+//!
 //! An ask from another machine has no tree here, so no yes to it lasts
 //! and none standing covers it: each is put to Joel, and only by a
 //! releaser that runs it kept from this machine's home
@@ -68,6 +72,7 @@ use crate::reading::{self, Outcome};
 // still so each daemon reaches it where it always has.
 pub use crate::releaser::{Releaser, Secret, Unread};
 use crate::row::{self, Held, STAYS_MS, State};
+use crate::told;
 use crate::tree::{self, Checkout, Tree};
 use crate::words::Words;
 
@@ -89,34 +94,45 @@ const TAGS_ONLY: &str =
 const NO_HISTORY: &str = "Commits: can't from here, nor tags, since its .git is a link or names \
      a worktree that doesn't name it back. Ask again from a worktree (pi's work tool).";
 
-/// The journal's line for a release of the ask `id` names that came to
-/// nothing, for whoever keeps the machine: his row's words are fixed and the answer is the
-/// session's, so a fault of the machine's own was said nowhere he
-/// reads. A command that couldn't be made or run is that fault, said
-/// with why at warning, each character that isn't a line's made a
-/// space, since a why may name a path, and a line break in one would
-/// begin a journal line of its own with no mark. A value that couldn't be
-/// read (`unread`) is an everyday end, as a manager's prompt left
-/// alone is, said at notice with no why: written whole at warning it
-/// put a manager's own words in the journal and counted against the
-/// machine's day (a council, 2026-12-13). A release a grant made
-/// (`granted`) had no yes of its own and is said so.
-#[must_use]
-pub fn journalled(id: &str, granted: bool, unread: bool, why: &Unread) -> String {
+/// How a release came to nothing, as the journal is told of it. A
+/// value unread carries no why, so its line can't say one: a
+/// releaser's why for it may be its manager's own words, which the
+/// manager keeps out of every log, since an answer of its may carry a
+/// secret.
+enum Came<'a> {
+    /// Its value wasn't read, for the fault of the machine's own its
+    /// releaser names in fixed words, where it names one.
+    Unread(Option<&'static str>),
+    /// Its command couldn't be made or run, with the releaser's why.
+    Unrun(&'a str),
+}
+
+/// The level and words of the journal's line for a release of the ask
+/// `id` names that came to nothing, for whoever keeps the machine: his
+/// row's words are fixed and the answer is the session's, so a fault
+/// of the machine's own was said nowhere he reads. A command that
+/// couldn't be made or run is that fault, said with why at warning,
+/// and so is a value unread for a fault its releaser names, as a
+/// manager that stopped is. A value unread for none is an everyday
+/// end, as a manager's prompt left alone is, said at notice with no
+/// why: written whole at warning it put a manager's own words in the
+/// journal and counted against the machine's day (a council,
+/// 2026-12-13). A release a grant made (`granted`) had no yes of its
+/// own and is said so.
+fn journalled(id: &str, granted: bool, came: &Came) -> (u8, String) {
     let after = if granted {
         "after a grant released it"
     } else {
         "after its yes"
     };
-    if unread {
-        return format!("<5>secret-asks: {id} failed {after}: {UNREAD}");
+    match came {
+        Came::Unread(None) => (5, format!("{id} failed {after}: {UNREAD}")),
+        Came::Unread(Some(fault)) => (
+            4,
+            format!("{id} failed {after}: its value wasn't read: {fault}"),
+        ),
+        Came::Unrun(why) => (4, format!("{id} failed {after}: {why}")),
     }
-    let said: String = why
-        .session
-        .chars()
-        .map(|one| if one.is_control() { ' ' } else { one })
-        .collect();
-    format!("<4>secret-asks: {id} failed {after}: {said}")
 }
 
 /// What an agent is told of what a release can't write of its history,
@@ -139,12 +155,12 @@ const WITHHELD: &str =
 /// What his row says of a yes whose command couldn't be made or run,
 /// the why left to the session's answer as a withheld ask's is.
 const UNRUN: &str = "its command couldn't be run, so nothing was released; the session is told why";
-/// What the journal says of a release whose value couldn't be read,
-/// in place of why: a releaser's why for that may be its manager's
-/// own words, which the manager keeps out of every log, since an
-/// answer of its may carry a secret.
-const UNREAD: &str =
-    "its value wasn't read; why is in the ask's answer and on its row, and kept from the journal";
+/// What the journal says of a release whose value couldn't be read
+/// for no fault its releaser names, in place of why. It names nowhere
+/// to read the why: the ask's answer and its row are gone in minutes,
+/// and neither is the machine's keeper's to read.
+const UNREAD: &str = "its value wasn't read, by no fault of the machine's that its releaser \
+     names; why is kept from the journal";
 /// What an agent is told of a release a grant made, with no row.
 const GRANTED: &str = "Released by a standing grant from Joel's yes to this same ask, without \
      asking him again; he can revoke it in Asks.";
@@ -273,6 +289,10 @@ pub struct Engine {
     /// The time it goes by, in milliseconds since 1970: the system's
     /// own, unless a test hands it another ([`Engine::with_clock`]).
     clock: Box<dyn Fn() -> i64 + Send + Sync>,
+    /// Where its own lines for the journal go: its standard error,
+    /// which its unit's journal reads, unless a test listens
+    /// ([`Engine::with_teller`]).
+    told: Box<dyn Fn(&str) + Send + Sync>,
 }
 
 impl Engine {
@@ -293,7 +313,21 @@ impl Engine {
             forge,
             changed: Mutex::new(changed),
             clock: Box::new(now_ms),
+            told: Box::new(|line| eprintln!("{line}")),
         }
+    }
+
+    /// The engine saying its own lines for the journal to `told`
+    /// rather than on its standard error, so a test can read them.
+    #[must_use]
+    pub fn with_teller(mut self, told: impl Fn(&str) + Send + Sync + 'static) -> Engine {
+        self.told = Box::new(told);
+        self
+    }
+
+    /// Says a line of its own to the journal at `level`.
+    fn tell(&self, level: u8, said: &str) {
+        (self.told)(&told::line(level, said));
     }
 
     /// The engine going by `clock` rather than the system's, so a test
@@ -468,7 +502,7 @@ impl Engine {
     /// it was left.
     fn mark(&self, id: &str) -> bool {
         std::fs::write(self.mark_path(id), "")
-            .inspect_err(|why| eprintln!("<3>secret-asks: can't mark {id} as releasing: {why}"))
+            .inspect_err(|why| self.tell(3, &format!("can't mark {id} as releasing: {why}")))
             .is_ok()
     }
 
@@ -481,7 +515,7 @@ impl Engine {
     /// Writes an ask's answer and takes its file and mark away.
     fn answer(&self, id: &str, said: &Value) {
         if let Err(why) = write_whole(&self.answer_path(id), said) {
-            eprintln!("<3>secret-asks: can't answer {id}: {why}");
+            self.tell(3, &format!("can't answer {id}: {why}"));
         }
         self.forget(id);
     }
@@ -496,7 +530,7 @@ impl Engine {
 
     /// Answers an ask that ended without running, saying why.
     fn answered(&self, id: &str, state: &str, why: &str) {
-        eprintln!("<6>secret-asks: {id} {state}: {why}");
+        self.tell(6, &format!("{id} {state}: {why}"));
         self.answer(
             id,
             &json!({"version": ask::VERSION, "id": id, "state": state, "why": why}),
@@ -569,12 +603,15 @@ impl Engine {
             if one.tree.landed == Some(true) && self.mark(&id) {
                 self.release_by_grant(&mut one, now);
             } else {
-                eprintln!(
-                    "<6>secret-asks: {id} asked by {} for {} to run {:?} {}",
-                    one.ask.session,
-                    one.ask.item,
-                    one.ask.argv,
-                    one.ask.place()
+                self.tell(
+                    6,
+                    &format!(
+                        "{id} asked by {} for {} to run {:?} {}",
+                        one.ask.session,
+                        one.ask.item,
+                        one.ask.argv,
+                        one.ask.place()
+                    ),
                 );
             }
             held.insert(id, one);
@@ -586,13 +623,16 @@ impl Engine {
     /// the lock's say, since Joel's yes that made it was given unlocked.
     fn release_by_grant(self: &Arc<Self>, one: &mut Held, now: i64) {
         let ask = &one.ask;
-        eprintln!(
-            "<6>secret-asks: {} released by grant to {} for {} to run {:?} {}",
-            ask.id,
-            ask.session,
-            ask.item,
-            ask.argv,
-            ask.place()
+        self.tell(
+            6,
+            &format!(
+                "{} released by grant to {} for {} to run {:?} {}",
+                ask.id,
+                ask.session,
+                ask.item,
+                ask.argv,
+                ask.place()
+            ),
         );
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
@@ -846,11 +886,12 @@ impl Engine {
         // A command that couldn't be made or run is said to the session
         // as it failed, and to the person as what came of his yes.
         let value = self.releaser.read_value(ask);
-        let unread = value.is_err();
+        let unread = value.as_ref().err().map(|why| why.fault);
         let ran = value.and_then(|value| {
             self.ran(ask, &value).map_err(|session| Unread {
                 session,
                 person: UNRUN.to_owned(),
+                fault: None,
             })
         });
         let (state, mut said) = match ran {
@@ -858,7 +899,9 @@ impl Engine {
             // session can do about it, and the journal that it failed,
             // for whoever keeps the machine.
             Err(why) => {
-                eprintln!("{}", journalled(&ask.id, granted, unread, &why));
+                let came = unread.map_or(Came::Unrun(&why.session), Came::Unread);
+                let (level, said) = journalled(&ask.id, granted, &came);
+                self.tell(level, &said);
                 (
                     State::Failed { why: why.person },
                     json!({"state": "failed", "why": why.session}),
@@ -889,12 +932,7 @@ impl Engine {
         said["id"] = json!(ask.id);
         said["started"] = json!(started);
         said["ended"] = json!(self.now());
-        eprintln!(
-            "<6>secret-asks: {} {} {}",
-            ask.id,
-            state.name(),
-            said["exit"]
-        );
+        self.tell(6, &format!("{} {} {}", ask.id, state.name(), said["exit"]));
         self.answer(&ask.id, &said);
         if let Some(one) = self.held().get_mut(&ask.id) {
             one.state = state;
@@ -993,7 +1031,7 @@ impl Engine {
         if !revoked {
             return self.refusal("refused", "no such grant", "grantGone");
         }
-        eprintln!("<6>secret-asks: grant {} revoked", id.unwrap_or_default());
+        self.tell(6, &format!("grant {} revoked", id.unwrap_or_default()));
         self.changed();
         json!({"revoked": true})
     }

@@ -170,6 +170,21 @@ async fn a_park_naming_no_wake_is_told_ended_once_its_hold_has_ended() {
     );
 }
 
+// A hold's end moves no presence, so where nothing else on skiff
+// moves, its link must see the end come by itself, or the park stands
+// on tern as parked until some other session moves.
+#[tokio::test]
+async fn a_park_naming_no_wake_is_told_ended_with_nothing_else_moving() {
+    let mut told = told_parked(10 * MINUTE, false).await;
+    let settled = told_again(&told.skiff, &mut told.lines).await;
+    assert!(!ends(&settled, "lane-1"), "its hold stands, so it stands");
+
+    hold_ended(&told.held, 5 * MINUTE);
+    let ended = |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "lane-1");
+    // The wait panics, saying what tern heard, where the end never comes.
+    heard_until(&mut told.lines, ended).await;
+}
+
 /// Whether tern, told again once lane-1's hold has ended, hears that
 /// lane-1 ended.
 async fn ended_once_its_hold_has(mut told: Told) -> bool {

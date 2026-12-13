@@ -115,6 +115,10 @@ the same file, removes a held conversation's engine folder while its
 host is dead, as the sweep's pass over engine folders removes one
 nothing has held for a week: the new host resumes it idle on its log,
 makes its store anew, and the handle cited before still answers.
+E35 is the same loss in a host that lives: a conversation is let go,
+the pass itself takes its folder a fortnight on by its clock, and the
+host takes the conversation up again from its log on a store made
+anew, writing no fault of it.
 
 rollback.test.ts is E5, the rollback drill: one conversation is closed
 in the host and its log opened in a plain `pi --session`, which

@@ -218,7 +218,7 @@ impl<S: Store> Shared<S> {
         let guarded = self.guarded.word().clone();
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
-                return Err("this machine's node stopped".to_owned());
+                return Err(format!("{}'s node stopped", node.machine));
             }
             match runtime.block_on(answered(&node, Ok(request.clone()))) {
                 Answer::Ok(response) => Ok(response),

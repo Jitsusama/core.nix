@@ -4475,7 +4475,15 @@ fences habit as the booking does; a writer puts a new file beside it
 and renames it into place, so a placement never reads one half
 written. A file that isn't there names none, and so does one that
 can't be read or isn't a plain file, said in the node's journal once
-each time that changes; only its first 64 KiB is read. A start relayed
+each time that changes; only its first 64 KiB is read. That file is
+to be `agent-machines`, and the name moves readers first: a node
+reads the file by both names, a machine either names being one,
+each read and said of as above; it names a machine in `agent-rooms`,
+which every build before it and whatever else keeps the rooms reads;
+and it takes a machine out of each that is there, `agent-machines`
+under `agent-machines.lock`, making neither file for a name to be
+taken out of. It names a machine in `agent-machines` only once
+nothing runs that reads `agent-rooms` alone. A start relayed
 from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
@@ -5324,7 +5332,9 @@ attends, is attended from then.
 As a node keeps a carry of a session from its machine it keeps the
 word on the carry's line (`"unattended": true`), as its book says it
 of the hold that session runs in then, read as that line's `starter`
-is, and never as a caller's word: one handed in makes no session
+is, or, where the carry's proof of that hold failed and so keeps no
+starter, of the hold the session's presence names (A Held Session);
+it is never a caller's word: one handed in makes no session
 unattended and takes the word from none. It keeps the word so whoever
 asked the carry, the person among them: a move changes the machine a
 session runs on, never who answers it. The arrival that carry asks
@@ -5887,8 +5897,8 @@ in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the cell it comes from, by
 its address or its quest's id: one to forty letters, digits and
-dashes, opening with no dash, so it is never a flag in the command
-the session is told to tie its quest by; `on` the machine; `needs`,
+dashes, opening with no dash, so it is never a flag in a command
+that names it; `on` the machine; `needs`,
 a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
 a machine that costs money (`mycelium sprout --need cloud`), which
 it must meet; `model`, the model its session runs on
@@ -5997,8 +6007,8 @@ one and on its terms (The Worker Socket): the node shares no quest
 and judges nothing of whose it is. The session is told `Work them in
 quest ID: load it now, with quest load ID, and make none. If that
 load is refused, say so to FROM in the refusal's own words and do
-nothing more.` in place of the words that have it make a quest and
-tie it, and after it only how it speaks to the person; `FROM` is the
+nothing more.` in place of the words that have it make a quest,
+and after it only how it speaks to the person; `FROM` is the
 cell the sprout says it came from, and where it names none the
 session is told `say so in this session, in the refusal's own words,
 and do nothing more`. Of a link the work is `that link`. Both
@@ -6181,8 +6191,8 @@ any agent can start pi with one. Where `told` would run past 4000
 UTF-16 units, the seed is left out, as it is for words that long, and
 the first words, told it, stand.
 Where a seed is sent, a `from` that isn't an address is left
-out of it, so a harness making the quest from the seed leaves the
-quest untied to that cell. What was left out is said once the session
+out of it, so only the first words name that cell. What was left out
+is said once the session
 has started, naming the sprout by its id, the machine it started on
 and the session holding it, the `"Started"` answer's `held`, since a
 seed left out takes its id with it and the id then names nothing

@@ -7,7 +7,6 @@
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -75,22 +74,6 @@ impl Stood {
             .lock()
             .expect("what happens at the clock is held by a thread that failed") =
             Some(Box::new(self.swap()));
-    }
-
-    /// The ask's answer once one is written. The watches are told at
-    /// each change, the answer's among them; a minute bounds each
-    /// telling only so that an engine that writes no answer fails here
-    /// rather than never ends.
-    fn released(&self) -> Value {
-        loop {
-            let answered = self.answered();
-            if !answered.is_empty() {
-                return serde_json::from_str(&answered).expect("the ask's answer is JSON");
-            }
-            self.heard
-                .recv_timeout(Duration::from_secs(60))
-                .expect("the watches were told of no change with no answer written");
-        }
     }
 
     /// Says the yes `yes`, read from the row drawn again, is taken, and

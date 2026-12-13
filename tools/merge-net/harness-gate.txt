@@ -16,7 +16,13 @@
 #
 # A line is a check's name, of letters, digits, dashes, dots and
 # underscores. The harness's gate runs its own programs from its folder,
-# and builds none of this repository's checks. Named below are six of
+# and builds none of this repository's checks. Some of those build from
+# the folder since: the fence program's and the log reader's, from the
+# copy modules/pi/fence-run/harness.nix lays of five of its paths.
+# changed-checks names them to a head that moves the copy, whose gate
+# builds the ordinary ones before it merges; of the VM tests among them
+# ready asks no pass, and the net runs them after. This list is older
+# than they are and names none of them. Named below are six of
 # the checks that read the whole tree, the folder with it, and keep
 # entries for the folder's files that only shrink, so a head that moves
 # the folder alone can break one and still pass the harness's gate. The

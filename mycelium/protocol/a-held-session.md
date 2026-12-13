@@ -525,9 +525,17 @@ session can hold a look but its own, and a hold one of them
 shares, not below the carried session's process, is not known to
 be that session's own. The look is waited for five seconds and no
 longer: past them the carry goes on with its proof failed, so its
-line keeps no starter and no word that nobody attends the
-session, and the log says why where it says no starter is kept,
-naming the session. Where that presence names
+line keeps no starter, and the log says why where it says no
+starter is kept, naming the session. A proof that failed, the
+person's carry's or another's, loses the starter alone: the word
+that nobody attends the session (a start's `unattended`, The
+Socket) is then read of the hold its presence names, as with
+nothing proved, since that word only ever makes a start stricter.
+So a session nobody attends that holds its own look keeps the word
+by what its presence says of its hold, which is the session's own
+word: one whose presence names no hold, where its node keeps no
+record of which hold each session runs in, or names a hold not
+kept so, leaves without it. Where that presence names
 no hold of its own, as one that says a host holds it, a node that
 launches its machine's sessions reads it of the hold its own word
 sees that presence in, if its record seats the session there and

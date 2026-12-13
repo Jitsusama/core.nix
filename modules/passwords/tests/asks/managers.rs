@@ -69,10 +69,11 @@ fn a_release_whose_manager_stops_says_to_ask_again_once_and_then_tell() {
          session is told to ask again once",
         "his row says what a session is told, or another thing"
     );
-    // The journal says that the release failed and where its why is,
-    // at notice and with none of the why: written whole at warning, a
-    // manager's own words went where the manager lets none of them go,
-    // and a prompt left alone counted against the machine's day (a
+    // The journal says that the release failed, at warning and in the
+    // daemon's own fixed words for a manager that stopped, a fault of
+    // the machine's own: written whole, a why went where the manager
+    // lets none of its words go, and with no why at notice a manager
+    // that stopped was said nowhere the machine's keeper reads (a
     // council, 2026-12-13).
     let logged = running.logged();
     let failed: Vec<&str> = logged
@@ -82,8 +83,8 @@ fn a_release_whose_manager_stops_says_to_ask_again_once_and_then_tell() {
     assert_eq!(
         failed,
         [format!(
-            "<5>secret-asks: {id} failed after its yes: its value wasn't read; why is in the \
-             ask's answer and on its row, and kept from the journal"
+            "<4>secret-asks: {id} failed after its yes: its value wasn't read: its password \
+             manager stopped before it answered"
         )],
         "the journal's line for a release whose manager stopped: {logged}"
     );

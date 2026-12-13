@@ -54,11 +54,10 @@ pub(super) struct Sprouting {
     /// no tree.
     #[arg(long = "in")]
     pub(super) folder: Option<PathBuf>,
-    /// The cell it comes from, by its address or its quest's id, which
-    /// its quest is tied to on the map: one to forty letters, digits
-    /// and dashes, opening with no dash. A session that makes its
-    /// quest from a seed is tied by an address alone: a quest's id is
-    /// left out of the seed, and the log of the node asked says so.
+    /// The cell it comes from, by its address or its quest's id: one
+    /// to forty letters, digits and dashes, opening with no dash. A
+    /// seed names it by an address alone: a quest's id is left out
+    /// of the seed, and the log of the node asked says so.
     #[arg(long)]
     pub(super) from: Option<String>,
     /// From a worker's session: a name for this one start, given

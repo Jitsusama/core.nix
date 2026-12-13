@@ -170,6 +170,7 @@ The last two rows exist only until no machine repository imports them;
 | `jitsusama.disk.swapSize`          | the swap file's size, at least the memory's              |
 | `jitsusama.disk.metadataPacked`    | when a night packs metadata chunks, how far and how full |
 | `jitsusama.disk.chunksShort`       | where a night keeps its word of a disk it left short     |
+| `jitsusama.git.emailByRemote`      | the email to commit under where a remote matches a glob  |
 | `jitsusama.git.programIncludes`    | files programs include from git's global file themselves |
 | `jitsusama.identity.name`          | the name Joel's work is attributed to                    |
 | `jitsusama.identity.email`         | the email address it's attributed to, set per repository |

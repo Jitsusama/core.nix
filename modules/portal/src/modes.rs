@@ -49,6 +49,7 @@ mod lettered;
 mod moving;
 mod placed;
 mod placing;
+mod redrawn;
 mod registered;
 mod rows;
 mod scrolled;
@@ -57,6 +58,7 @@ mod suggests;
 mod wheel;
 mod yanking;
 
+use caret::word_back;
 pub use jumping::Jump;
 pub(crate) use keyed::named;
 use moving::moving;
@@ -446,6 +448,9 @@ pub enum Does {
     /// change again: over as many rows as that close took, or as the
     /// count before it says.
     Again(Option<u32>),
+    /// The window's next frame is drawn whole, over whatever else
+    /// wrote on his terminal, as his editor's Ctrl+L draws it.
+    Redraws,
     /// The window closes; the cell runs on.
     Leave,
     /// The window closes and the portal installed now is started in
@@ -1461,6 +1466,8 @@ impl Modes {
             // His editor's key for which file he is in: no bar need
             // name the cell for him to know it.
             (None, KeyCode::Char('g')) if controlled(key) => vec![Does::Names],
+            // His editor's key that draws its window again, whole.
+            (None, KeyCode::Char('l')) if controlled(key) => redrawn::again(self.selects.is_some()),
             // Every key of Vim's that begins typing on a line types
             // here, since a cell has one place to type (`types`).
             _ if self.types(first, key) => self.gives(key.code, now),
@@ -1812,17 +1819,6 @@ impl Modes {
         self.rows = false;
         vec![]
     }
-}
-
-/// How far into what's typed its last word begins, the spaces after
-/// it its own: what Ctrl+W erases back to, as in his shell.
-fn word_start(typed: &str) -> usize {
-    typed.trim_end().rfind(' ').map_or(0, |space| space + 1)
-}
-
-/// Takes the last word off what's typed.
-fn word_back(typed: &mut String) {
-    typed.truncate(word_start(typed));
 }
 
 /// What a letter that moves Normal's cursor does: its motion, as many

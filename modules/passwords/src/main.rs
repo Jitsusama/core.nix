@@ -974,6 +974,23 @@ impl Lost {
         }
     }
 
+    /// The fault of the machine's own this is, where it is one, as the
+    /// journal is told of a secret ask's value it left unread: fixed
+    /// words, so nothing a manager said and no manager's name is in
+    /// them. One no settings name, one that didn't answer in time and
+    /// one that answered with an error of its own are none: the ask
+    /// named it, the person may have left its prompt alone, and its
+    /// error is its own to say.
+    fn fault(&self) -> Option<&'static str> {
+        match self {
+            Lost::NoProgram => Some("its password manager names no program"),
+            Lost::Unstartable(_) => Some("its password manager can't be started"),
+            Lost::NotRunning => Some("its password manager wasn't running"),
+            Lost::Stopped => Some("its password manager stopped before it answered"),
+            Lost::Unnamed | Lost::Silent(_) | Lost::Said(_) => None,
+        }
+    }
+
     /// What a session reads in its ask's answer: the call that works
     /// from where it stands, and where none does, who to tell.
     fn to_session(&self, manager: &str) -> String {

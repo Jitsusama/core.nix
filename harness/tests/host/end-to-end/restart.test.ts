@@ -19,6 +19,19 @@
  * a query of the handle cited before the kill still answers, since
  * stored results lie in a store of their own.
  *
+ * E35: a conversation its host let go, whose engine folder a pass
+ * took, opens again in that host. The folder goes here as it goes on
+ * a machine: the pass itself takes it (lib/core/session/
+ * engine-pass.ts), a fortnight on by its clock, told what is held by
+ * the host's own list, since the sealed engine keeps its folders
+ * under no key a roster names. Taken up again from its log, the
+ * conversation's store is made anew, a query of the handle cited
+ * before answers, and the host writes nothing more of a fault. A
+ * conversation that never parked stages no whole write in its
+ * folder, since a park's kept providers and calls are what stage
+ * one, so the folder those leave is engine-pass.test.ts's to prove
+ * with the host's own writer, not this case's.
+ *
  * The steer is written into the inbox as the launcher writes one, so
  * this needs no mycelium node. Runs on the host's pi, as
  * support/host-pi.ts finds it, skipped saying why without one.
@@ -28,6 +41,10 @@ import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import {
+	sightEngineFolders,
+	takeEngineFolders,
+} from "../../../lib/core/session/engine-pass.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { type HostProcess, startPiHost } from "./support/host-process.ts";
 import {
@@ -43,6 +60,9 @@ import {
 import { launcherReopens, nextBootRestore } from "./support/reopen.ts";
 import { REOPEN, SCRIPTED, STORE } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
+
+/** A day, in milliseconds. */
+const DAY = 86_400_000;
 
 /** A handle as the store mints it, cited in spend's answer. */
 const HANDLE = /result-[0-9a-f]{16}/;
@@ -212,5 +232,75 @@ it(
 		});
 	},
 	// Two hosts' starts, a resume and two round trips.
+	ROUND_TRIP_MS * 4,
+);
+
+it(
+	"E35: a conversation let go, its engine folder taken by a pass, opens again on a store made anew",
+	async ({ skip }) => {
+		await onHostPi(skip, said, async (pi) => {
+			const host = await startPiHost(sealed, pi);
+			hosts.push(host);
+			await mkdir(join(sealed.home, "a"), { recursive: true });
+			const a = await host.open(join(sealed.home, "a"), {
+				model: SCRIPTED,
+				first: STORE,
+			});
+			const cited = () => HANDLE.exec(toolAnswer(a.file, "spend") ?? "")?.[0];
+			await untilAnswered(
+				"the conversation cites a handle and ends its turn",
+				async () => Boolean(cited()) && turnEnded(a.file),
+			).catch((error: unknown) => {
+				throw new Error(`${String(error)}\na: ${textOf(a.file)}`);
+			});
+			const handle = cited() ?? "";
+			await host.close(a.sessionId);
+
+			// Where the sealed engine keeps it (support/pi-engine.ts): one
+			// key's folder, in the folder every key's lies in.
+			const engine = join(sealed.home, ".local", "state");
+			const folder = join(engine, "host-engine", a.sessionId);
+			const store = join(folder, "durable.sqlite");
+			expect(existsSync(store), `its store stood at ${store}`).toBe(true);
+			// The pass's own sighting and taking, a fortnight on, held as
+			// the host's own list says: its first sighting dates the folder
+			// at its last write, which is then a week quiet and more.
+			const wroteBefore = host.errors().length;
+			const from = {
+				engine,
+				now: () => Date.now() + 15 * DAY,
+				held: async (id: string): Promise<"held" | "unheld"> =>
+					(await host.list()).some((one) => one.sessionId === id)
+						? "held"
+						: "unheld",
+			};
+			await sightEngineFolders(from);
+			const took = await takeEngineFolders(from);
+			expect(took, "the pass took the folder the host left").toMatchObject({
+				taken: 1,
+				odd: 0,
+			});
+			expect(existsSync(folder), "the folder is gone").toBe(false);
+
+			const again = await host.adopt(a.file);
+			expect(again.sessionId).toBe(a.sessionId);
+			await steerInbox(sealed, sessionAddress(a.sessionId), `query ${handle}`);
+			await untilAnswered(
+				"the handle answers on a store made anew, and the turn ends",
+				async () =>
+					toolAnswer(a.file, "result_query") !== undefined && turnEnded(a.file),
+				ROUND_TRIP_MS,
+			).catch((error: unknown) => {
+				throw new Error(`${String(error)}\na: ${textOf(a.file)}\n${said()}`);
+			});
+			expect(toolAnswer(a.file, "result_query")).toMatch(/^50 matches\./);
+			expect(existsSync(store), "its store, made anew").toBe(true);
+			expect(
+				host.errors().slice(wroteBefore),
+				"what the host wrote since the folder went",
+			).not.toMatch(/ENOENT|no such file|unable to open|SQLITE|disk I\/O/i);
+		});
+	},
+	// One host's start, an open, a taking up again and two round trips.
 	ROUND_TRIP_MS * 4,
 );

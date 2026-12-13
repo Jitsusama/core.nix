@@ -592,7 +592,8 @@ areas sharing one would hide one from a reader:
   failed, is booked naming the starter that carry's line kept, and
   as having left with no starter where that line kept none. So is
   an ordered carry's arrival whose line kept none, whose asker
-  then ends the hold no more through this node. And a carry's line
+  then ends the hold no more through this node, and is told that
+  the person alone does. And a carry's line
   keeps what its node judged over any word its caller hands it. An
   agent's start worded as the arrival of a session the node carried,
   and matching no carry it kept, names no starter, and is said in
