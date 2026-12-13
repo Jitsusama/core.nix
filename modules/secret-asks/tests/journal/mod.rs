@@ -1,0 +1,235 @@
+//! What the engine says to the journal in lines of its own. The
+//! journal reads its unit's standard error a line at a time and takes
+//! each line's level from the mark it begins with, and an asker writes
+//! its ask's file: whatever of that a line says could begin a line of
+//! its own, at any level, in the daemon's name. A releaser's words for
+//! a value it didn't read may be its manager's, which the manager keeps
+//! out of every log, so no line says them either.
+
+use std::sync::atomic::Ordering;
+
+use serde_json::{Value, json};
+
+use super::{Fault, MANAGERS, Stood};
+
+/// What an asker writes to begin a line of its own, at error.
+const FORGED: &str = "\n<3>secret-asks: forged";
+/// The same, as a line may say it: on the line it was written in.
+const HELD: &str = " <3>secret-asks: forged";
+/// A fault of the machine's own, as a releaser words one.
+const STOPPED: &str = "its manager stopped before it answered";
+
+/// Whether a character ends a line for some reader of the journal or
+/// turns its reading round: a control, a line or paragraph separator,
+/// or a mark of direction.
+fn ends_or_turns(one: char) -> bool {
+    one.is_control()
+        || matches!(
+            one,
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}' | '\u{2029}'
+        )
+        || ('\u{202a}'..='\u{202e}').contains(&one)
+        || ('\u{2066}'..='\u{2069}').contains(&one)
+}
+
+impl Stood {
+    /// Puts another ask up under `id`, the first as `changed` leaves
+    /// it, and has the engine look at it. Answers what its file said.
+    fn put_saying(&self, id: &str, changed: impl FnOnce(&mut Value)) -> Value {
+        let first = std::fs::read_to_string(self.file()).expect("the ask reads");
+        let mut ask: Value = serde_json::from_str(&first).expect("the ask is JSON");
+        ask["id"] = json!(id);
+        changed(&mut ask);
+        let file = self.folder.join("asks").join(format!("{id}.ask.json"));
+        std::fs::write(file, ask.to_string()).expect("another ask is written");
+        self.engine.look();
+        ask
+    }
+
+    /// Each line the engine said to the journal that names `id`, every
+    /// line it said held to be one line first: nothing in it begins
+    /// another, ends it early or turns its reading round.
+    fn told_of(&self, id: &str) -> Vec<String> {
+        let told = self
+            .told
+            .lock()
+            .expect("the lines told are held by a thread that failed")
+            .clone();
+        for line in &told {
+            assert!(
+                !line.chars().any(ends_or_turns),
+                "a line said to the journal holds what isn't one line's: {line:?}"
+            );
+            assert!(
+                !line.contains(MANAGERS),
+                "a line said to the journal holds a releaser's words for a value unread: {line}"
+            );
+        }
+        told.into_iter()
+            .filter(|line| line.contains(&format!("secret-asks: {id} ")))
+            .collect()
+    }
+
+    /// The lines the journal was told of what a release of the ask
+    /// drawn failed for.
+    fn told_it_failed(&self) -> Vec<String> {
+        self.told_of(&self.id)
+            .into_iter()
+            .filter(|line| line.contains(" failed after "))
+            .collect()
+    }
+
+    /// Says yes to the ask drawn with its releaser set to read no
+    /// value, for `fault`, and answers what the journal was told the
+    /// release failed for, once its answer is written.
+    fn told_of_a_value_unread(&self, fault: Fault) -> Vec<String> {
+        *self
+            .unread
+            .lock()
+            .expect("how a value goes unread is held by a thread that failed") = Some(fault);
+        let answer = self.engine.release(&self.yes());
+        assert_eq!(answer["releasing"], true, "the yes: {answer}");
+        let written = self.released();
+        assert_eq!(
+            (written["state"].as_str(), written["why"].as_str()),
+            (Some("failed"), Some(MANAGERS)),
+            "the asker isn't told its value wasn't read, in its releaser's words: {written}"
+        );
+        assert_eq!(
+            self.read.load(Ordering::SeqCst),
+            1,
+            "the value wasn't asked for once"
+        );
+        self.told_it_failed()
+    }
+}
+
+#[test]
+fn an_asks_session_and_item_begin_no_journal_line_of_their_own() {
+    // The line saying who asked for what was written with the ask's
+    // session and item as its file gave them, so a line break and a
+    // mark in either began a line of the daemon's own at any level (a
+    // council, 2026-12-13).
+    let stood = Stood::with_an_ask("forged-asked");
+    let id = "a".repeat(32);
+    let ask = stood.put_saying(&id, |ask| {
+        ask["session"] = json!(format!("s{FORGED}"));
+        ask["item"] = json!(format!("an item{FORGED}"));
+    });
+    let argv: Vec<&str> = ask["argv"]
+        .as_array()
+        .expect("the ask names a command")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let tree = ask["tree"].as_str().expect("the ask names a tree");
+    assert_eq!(
+        stood.told_of(&id),
+        [format!(
+            "<6>secret-asks: {id} asked by s{HELD} for an item{HELD} to run {argv:?} in {tree}"
+        )],
+        "the journal's line for an ask whose session and item each hold a line break and a mark"
+    );
+}
+
+#[test]
+fn a_file_that_is_no_ask_begins_no_journal_line_with_what_it_says() {
+    // Why a file is no ask may quote the file, as the name it would
+    // give its value is quoted, and the line saying it was refused
+    // said that why as it came.
+    let stood = Stood::with_an_ask("forged-refused");
+    let id = "b".repeat(32);
+    stood.put_saying(&id, |ask| ask["given"] = json!(format!("X{FORGED}")));
+    assert_eq!(
+        stood.told_of(&id),
+        [format!(
+            "<6>secret-asks: {id} refused: not an ask: X{HELD} can't carry a value"
+        )],
+        "the journal's line for a file refused as no ask, whose why quotes a line break and a mark"
+    );
+}
+
+#[test]
+fn a_line_holds_nothing_that_ends_it_early_or_turns_its_reading_round() {
+    // A line feed isn't all that ends a line for whoever reads the
+    // journal: a carriage return, a control of the second set and the
+    // line and paragraph separators do in a terminal or a reader, and
+    // a mark of direction has what follows read as though it came
+    // first. Each such mark is laid, the ends of each run of them
+    // among them, so none is let through by a list a mark short.
+    let marks: Vec<char> = "\r\u{85}\u{7f}\u{61c}\u{200e}\u{200f}\u{2028}\u{2029}"
+        .chars()
+        .chain('\u{202a}'..='\u{202e}')
+        .chain('\u{2066}'..='\u{2069}')
+        .collect();
+    let session: String = marks.iter().flat_map(|mark| ['x', *mark]).collect();
+    let stood = Stood::with_an_ask("forged-marks");
+    let id = "c".repeat(32);
+    stood.put_saying(&id, |ask| ask["session"] = json!(session.as_str()));
+    let told = stood.told_of(&id);
+    let spaced = "x ".repeat(marks.len());
+    assert!(
+        told.len() == 1 && told[0].contains(&format!(" asked by {spaced} for ")),
+        "the journal's line for an ask whose session holds marks that end or turn a line: {told:?}"
+    );
+}
+
+#[test]
+fn a_value_unread_for_no_fault_of_the_machines_is_a_notice_with_no_why() {
+    // A releaser's why for a value it didn't read may be its manager's
+    // own words, and an everyday end, as a prompt left alone is, is no
+    // warning. The line sent its reader to the ask's answer and its
+    // row for the why, which are gone in minutes and aren't his to
+    // read (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("unread-everyday");
+    assert_eq!(
+        stood.told_of_a_value_unread(None),
+        [format!(
+            "<5>secret-asks: {} failed after its yes: its value wasn't read, by no fault of \
+             the machine's that its releaser names; why is kept from the journal",
+            stood.id
+        )],
+        "the journal's line for a yes whose value went unread for no fault of the machine's"
+    );
+}
+
+#[test]
+fn a_value_unread_for_a_fault_of_the_machines_is_a_warning_in_fixed_words() {
+    // Every value unread was a notice with no why, a manager that
+    // stopped or couldn't be run among them, so a fault of the
+    // machine's own was said nowhere its keeper reads (a council,
+    // 2026-12-13). A releaser names such a fault in words fixed as it
+    // was built, which can hold no word of a manager's.
+    let stood = Stood::with_an_ask("unread-fault");
+    assert_eq!(
+        stood.told_of_a_value_unread(Some(STOPPED)),
+        [format!(
+            "<4>secret-asks: {} failed after its yes: its value wasn't read: {STOPPED}",
+            stood.id
+        )],
+        "the journal's line for a yes whose value went unread for a fault of the machine's"
+    );
+}
+
+#[test]
+fn a_command_not_made_is_said_with_why_on_one_line_at_warning() {
+    // A command that couldn't be made or run is a fault of the
+    // machine's own, and its why is the releaser's to word without the
+    // value. It may name a path an asker chose, so it's held to one
+    // line as every line is.
+    let stood = Stood::with_an_ask("unmade-told");
+    stood.unmade.store(true, Ordering::SeqCst);
+    let answer = stood.engine.release(&stood.yes());
+    assert_eq!(answer["releasing"], true, "the yes: {answer}");
+    let written = stood.released();
+    assert_eq!(written["state"], "failed", "the answer: {written}");
+    assert_eq!(
+        stood.told_it_failed(),
+        [format!(
+            "<4>secret-asks: {} failed after its yes: its place was led elsewhere <0>as its \
+             command was made; tell your orchestrator",
+            stood.id
+        )],
+        "the journal's line for a yes whose command couldn't be made"
+    );
+}
