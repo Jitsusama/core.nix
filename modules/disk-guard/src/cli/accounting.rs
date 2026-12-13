@@ -294,9 +294,9 @@ fn swapping(account: &Account) -> Vec<String> {
 
 /// What the guards kept that an account says beside a disk, the same
 /// whichever disk is asked about, so a reader of several disks reads
-/// it once: `ends` reads a README for each quest that owns a root of
-/// the store, and the disk-account daemon answers every disk it serves
-/// in one read.
+/// it once: `ends` reads the README of each quest the account's config
+/// names a folder of, and the disk-account daemon answers every disk
+/// it serves in one read.
 pub struct Beside {
     /// What the account's guard kept of swap's most each day, if it runs.
     peaks: Peaks,

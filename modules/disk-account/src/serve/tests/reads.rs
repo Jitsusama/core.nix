@@ -219,9 +219,9 @@ fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_rea
 }
 
 // What the guards kept is the same whichever disk is asked about, and
-// reading it reads a README for each quest that owns a root of the
-// store: read with each disk's account, a daemon of three disks read
-// those three times at every whole read.
+// reading it reads the README of each quest the account's config names
+// a folder of: read with each disk's account, a daemon of three disks
+// read those three times at every whole read.
 #[test]
 fn a_whole_read_reads_what_the_guards_kept_once_for_all_its_disks() {
     let served = Served::saying(&["more", "third"], &json!({"used_bytes": 1}));

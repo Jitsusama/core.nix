@@ -400,8 +400,8 @@ impl Holder {
         let mut silent = Vec::new();
         last.silent.resize(self.disks.len(), None);
         // Read at the first disk held to its mount and kept for the
-        // rest: a quest's README is read for each quest that owns a
-        // root of the store, and said the same of every disk.
+        // rest: it reads the README of each quest the account's config
+        // names a folder of, and says the same of every disk.
         let beside = OnceCell::new();
         for (index, disk) in self.disks.iter().enumerate() {
             let name = disk.display().to_string();
