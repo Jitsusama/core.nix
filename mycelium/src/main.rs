@@ -9618,7 +9618,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
         && let Some(room) = seats_room(&asked)
     {
         if asked.input {
-            tell!("mycelium: {}", mycelium::run::fed::not_from_a_room());
+            tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
         return run_below(worker, &room, &asked.command);
