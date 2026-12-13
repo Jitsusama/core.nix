@@ -44,11 +44,14 @@ fn fed_run_of(machine: &str, script: &str, bytes: u64) -> Run {
 /// run. It is waited on while what the command says comes back, on
 /// its output or its errors ([`while_it_comes`]), so a command that
 /// says nothing until it has read all it is fed has one [`PATIENCE`]
-/// for the whole.
+/// for the whole. Each read and write of its client is bounded at
+/// twice that, as an [`Asker`]'s read is, so its thread ends and a
+/// wait that failed is reported.
 async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, String> {
     let (reaching, reached) = watch::channel(Reached::default());
     let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&socket).expect("the client connects");
+        let within = PATIENCE.saturating_mul(2);
+        let mut client = Client::connect_within(&socket, within).expect("the client connects");
         client.ask(&Request::Run(run)).expect("the node answers")?;
         reaching.send_modify(|reached| reached.answered = true);
         client.feed(input).expect("its input is fed");
