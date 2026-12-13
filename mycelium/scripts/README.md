@@ -483,6 +483,8 @@ Programs run beside the repository rather than built into the command:
   compiled built nothing of this tree, so its tests are an earlier
   build's, of this tree or of another that built in the same target
   folder: a red, `STALE IS RED`, the half's tests run all the same.
+  The line is the crate's where it names the folder the run builds
+  in, as cargo does of each crate it compiles from a folder.
   Cargo is told to say its lines unhushed and plain, whatever the
   shell that asked, so the line is there to read. Known wrong: cargo
   says that line once a package and not once a test program, so a
