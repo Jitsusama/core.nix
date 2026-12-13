@@ -128,7 +128,8 @@
   # vocabulary's where it gives one, its drawer's sentences among them, what
   # a press that says he is back became, by the door's exit and the one
   # line its kind and its words are both read from, what the journal says
-  # of it, and what the row's note says through one.
+  # of it, and what the row's note says through one. When his keys back
+  # in use say him back is pieces/AwayKeys.js's, held by the same cases.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -136,7 +137,10 @@
     pkgs.runCommandLocal "marked-away-says-a-mark-and-a-press" { } ''
       cp ${../tests/away-mark.qml} away-mark.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "pieces/AwayMark.js" ]}
+      ${copied [
+        "pieces/AwayKeys.js"
+        "pieces/AwayMark.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}

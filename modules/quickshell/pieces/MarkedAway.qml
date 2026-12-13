@@ -37,6 +37,7 @@ import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "AwayKeys.js" as AwayKeys
 import "AwayMark.js" as AwayMark
 import "Drawers.js" as Drawers
 import "../launcher/Sprouting.js" as Sprouting
@@ -159,12 +160,12 @@ Piece {
     property var heard: ({})
     // Whether what is being asked is his keys' and no press, and the
     // coming back his keys last asked for (since when they were back in
-    // use, AwayMark.js's keysBack): each coming back asks once, so a door
+    // use, AwayKeys.js's back): each coming back asks once, so a door
     // that refuses is not asked again at every key.
     property bool byKeys: false
     property real keysAsked: 0
-    // The tally of his keys since they came back (AwayMark.js's
-    // keysHeard): in how many minutes one has been heard. It is kept
+    // The tally of his keys since they came back (AwayKeys.js's
+    // heard): in how many minutes one has been heard. It is kept
     // here alone, so a shell started again has heard none and counts
     // from its start. A key at a locked screen isn't counted, being no
     // one known to be him, and neither is the first after a stillness,
@@ -232,7 +233,7 @@ Piece {
     // second with none (Still.qml's `inUse`), at a screen that isn't
     // locked, once they have been back in use ten minutes after a
     // stillness that ended since the mark was said, a key heard in five
-    // of those minutes or more (AwayMark.js's keysBack). It is read, and
+    // of those minutes or more (AwayKeys.js's back). It is read, and
     // the key counted, as a key comes and at each minute's tick, since
     // keys in use with no second's rest tell of no key come. The door is
     // asked as a press asks it, where it is there and the machine keeps
@@ -242,11 +243,11 @@ Piece {
         if (Still.inUse !== true || Still.locked === true)
             return;
         const now = keyedAt();
-        keysTally = AwayMark.keysHeard(keysTally, Still.all?.state, now);
+        keysTally = AwayKeys.heard(keysTally, Still.all?.state, now);
         const words = door.says ?? [];
         if (!active || !there || never || asking || press?.kind === "back" || words.length === 0)
             return;
-        const since = AwayMark.keysBack(Still.all?.state, keysTally, Sessions.markedSince, now);
+        const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
         if (since === 0 || since === keysAsked)
             return;
         keysAsked = since;

@@ -1,8 +1,9 @@
 // What the Marked Away piece says of its mark and of a press on its row,
-// as pieces/AwayMark.js works each out, run in Qt's own JavaScript
-// engine, the one the shell runs it in. The
-// `marked-away-says-a-mark-and-a-press` check copies pieces/AwayMark.js,
-// with the When.js it reads, beside this file and runs `qml -platform
+// as pieces/AwayMark.js works each out, and of his keys back in use, as
+// pieces/AwayKeys.js does, run in Qt's own JavaScript engine, the one
+// the shell runs them in. The `marked-away-says-a-mark-and-a-press`
+// check copies the two, with the When.js the first reads, beside this
+// file and runs `qml -platform
 // offscreen away-mark.qml`: the row's side and its drawer's day for a
 // mark, why a day can't be said, which time a mark is read against, the
 // words and the drawer's sentences the piece says for a vocabulary that
@@ -14,6 +15,7 @@
 // otherwise 1, saying which didn't.
 import QtQuick
 import "Expect.js" as Expect
+import "pieces/AwayKeys.js" as AwayKeys
 import "pieces/AwayMark.js" as AwayMark
 
 QtObject {
@@ -472,7 +474,7 @@ QtObject {
         const here = { word: "here", since: came, stillFrom: said + 10 * minute };
         // A key heard in five of the minutes since they came back, unless a
         // case says another tally.
-        const back = (still, marked, now, heard) => AwayMark.keysBack(still,
+        const back = (still, marked, now, heard) => AwayKeys.back(still,
             heard === undefined ? { since: still?.since, minutes: 5, last: 0 } : heard, marked,
             now);
         Expect.same("keys back in use ten minutes after a stillness say him back over a "
@@ -511,7 +513,7 @@ QtObject {
                 back(here, said, came + 60 * minute, tally(40, came - minute)),
                 back(here, said, came + 60 * minute, null),
                 back(here, said, came + 60 * minute, {})], [0, came, 0, 0, 0]);
-        const heard = (before, still, now) => AwayMark.keysHeard(before, still, now);
+        const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const none = { since: 0, minutes: 0, last: 0 };
         Expect.same("a key is counted once for the minute it comes in, from the first since "
