@@ -46,6 +46,10 @@
 //! What the window told him is shown the same way, as a page the
 //! same program writes (`messages`): it is of no session, and
 //! nothing typed over it goes to the cell under it.
+//!
+//! No frame is drawn of a page while its screen still says it
+//! changes (`pouring`): a long one would come down the window
+//! from its first row before he could read where the talk is.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -60,6 +64,10 @@ use crate::cell::Joined;
 use crate::cells::{self, Standing};
 use crate::modes::{Does, Mode};
 use crate::record::Inks;
+
+mod pouring;
+
+use pouring::Pouring;
 
 /// The program that writes a session's record, as it's named beside
 /// the portal's own.
@@ -119,6 +127,9 @@ pub(super) struct Recorded {
     /// What the row under the bar has told him, which is a page
     /// the same program writes (`messages`).
     pub(super) told: Messages,
+    /// The page the record's screen is taking, which no frame is
+    /// drawn of until it has come.
+    pub(super) pours: Pouring,
 }
 
 /// A record that stands in its cell's place.
@@ -178,6 +189,7 @@ impl Recorded {
             owed: None,
             ends: ENDS,
             told: Messages::default(),
+            pours: Pouring::default(),
         }
     }
 
@@ -448,6 +460,7 @@ impl<Out: Write> Window<Out> {
             return ended;
         }
         match said {
+            Said::Wakeup => self.recorded.pours.came(Instant::now()),
             Said::ChildExit(status) => shown.ended = status.code(),
             Said::Exit => {
                 let ended = shown.ended;
@@ -471,6 +484,14 @@ impl<Out: Write> Window<Out> {
             _ => {}
         }
         Ok(None)
+    }
+
+    /// When a frame may next be drawn, while the record shown is
+    /// still taking a page at `now`: none where no record is shown
+    /// or its page has come.
+    pub(super) fn record_comes(&self, now: Instant) -> Option<Instant> {
+        let shown = self.recorded.shown.as_ref();
+        shown.and_then(|_| self.recorded.pours.until(now))
     }
 
     /// Puts the cell's own screen in the record's place, or back
