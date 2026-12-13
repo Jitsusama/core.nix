@@ -57,6 +57,7 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
                     read_at: None,
                     since: Some(now),
                     reason: Some(why),
+                    carrying: false,
                 },
                 devices: Vec::new(),
                 links: Vec::new(),
@@ -194,6 +195,7 @@ fn source(record: &Value, read_at: Option<u64>) -> Source {
         read_at,
         since,
         reason,
+        carrying: false,
     }
 }
 
@@ -326,6 +328,48 @@ fn on_band<'a>(node: &'a Value, band: &str) -> Option<&'a Value> {
     list(node, "radios")
         .into_iter()
         .find(|radio| text(radio, "band") == Some(named))
+}
+
+/// Whether the home's cables behind the gateway hold at their best speed:
+/// the gateway has a cable in on a port other than its WAN port, every
+/// such cable is linked as fast as its port goes, and every node wired
+/// back to the one before it is linked as fast on its upstream port. A
+/// switch sits on those cables, so while they hold it's carrying what it
+/// carried, whether or not its own pages answer; one cable dropped or
+/// slowed says it may not be.
+pub fn wired_holds(record: &Value) -> bool {
+    let nodes = list(record, "nodes");
+    let at_best = |port: &&Value| {
+        port.get("linked").and_then(Value::as_bool) == Some(true)
+            && number::<u32>(port, "mbps").is_some()
+            && number::<u32>(port, "mbps") >= number::<u32>(port, "best_mbps")
+    };
+    let Some(gateway) = nodes
+        .iter()
+        .find(|node| node.get("gateway").and_then(Value::as_bool) == Some(true))
+    else {
+        return false;
+    };
+    let inward: Vec<&Value> = list(gateway, "ports")
+        .into_iter()
+        .filter(|port| port.get("wan").and_then(Value::as_bool) != Some(true))
+        .filter(|port| port.get("linked").and_then(Value::as_bool) == Some(true))
+        .collect();
+    let wired_back = nodes
+        .iter()
+        .filter(|node| node.get("gateway").and_then(Value::as_bool) != Some(true))
+        .filter(|node| {
+            node.get("backhaul")
+                .is_some_and(|backhaul| text(backhaul, "kind") == Some("ethernet"))
+        });
+    !inward.is_empty()
+        && inward.iter().all(at_best)
+        && wired_back.into_iter().all(|node| {
+            list(node, "ports")
+                .iter()
+                .find(|port| port.get("upstream").and_then(Value::as_bool) == Some(true))
+                .is_some_and(at_best)
+        })
 }
 
 /// The gateway's cable out to the modem, from its WAN port.
@@ -782,5 +826,67 @@ mod tests {
     #[test]
     fn a_record_with_no_internet_block_says_no_internet() {
         assert_eq!(laptop_at_home().internet, None);
+    }
+
+    /// A gateway with its WAN cable and one cable in to a switch, and a
+    /// node wired back through that switch, each port's speed given as
+    /// linked mbps, or null for no link.
+    fn wired(gateway_in: Option<u64>, node_up: Option<u64>) -> Value {
+        let port = |name: &str, wan: bool, upstream: bool, mbps: Option<u64>| {
+            json!({
+                "name": name, "linked": mbps.is_some(), "mbps": mbps,
+                "best_mbps": 1000, "wan": wan, "upstream": upstream
+            })
+        };
+        json!({"nodes": [
+            {"id": "1", "location": "Hall", "gateway": true,
+             "ports": [port("1", true, true, Some(1000)), port("2", false, false, gateway_in)]},
+            {"id": "2", "location": "Den", "gateway": false,
+             "backhaul": {"kind": "ethernet", "upstream": "Hall"},
+             "ports": [port("1", true, true, node_up), port("2", false, false, None)]},
+            {"id": "3", "location": "Loft", "gateway": false,
+             "backhaul": {"kind": "wi-fi", "upstream": "Hall"},
+             "ports": [port("1", false, false, None)]}
+        ]})
+    }
+
+    #[test]
+    fn cables_at_their_best_hold() {
+        assert!(
+            wired_holds(&wired(Some(1000), Some(1000))),
+            "every cable is at 1000 of 1000"
+        );
+    }
+
+    #[test]
+    fn a_slowed_cable_in_doesnt_hold() {
+        assert!(
+            !wired_holds(&wired(Some(100), Some(1000))),
+            "the switch's cable runs at 100 of 1000"
+        );
+    }
+
+    #[test]
+    fn a_dropped_backhaul_doesnt_hold() {
+        assert!(
+            !wired_holds(&wired(Some(1000), None)),
+            "the wired node lost its cable"
+        );
+    }
+
+    #[test]
+    fn no_cable_in_doesnt_hold() {
+        assert!(
+            !wired_holds(&wired(None, Some(1000))),
+            "nothing is wired in behind the gateway"
+        );
+    }
+
+    #[test]
+    fn a_gateway_saying_no_ports_doesnt_hold() {
+        assert!(
+            !wired_holds(&laptop_record()),
+            "a gateway with no ports says nothing of its cables"
+        );
     }
 }

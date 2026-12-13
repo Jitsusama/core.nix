@@ -144,17 +144,25 @@ pub fn records(network: &Network) -> Vec<Value> {
     records
 }
 
-/// How each source stands, by its name: answering, or its state with why.
+/// How each source stands, by its name: answering, or its state with why,
+/// and whether what it carries goes on regardless.
 pub fn sources(network: &Network) -> Value {
     let sources: Map<String, Value> = network
         .sources
         .iter()
         .map(|source| {
             let state = json!(source.state);
-            let said = match (source.state, &source.reason) {
-                (SourceState::Answering, _) => state,
-                (_, Some(reason)) => json!({"state": state, "reason": reason}),
-                (_, None) => json!({"state": state}),
+            let said = if source.state == SourceState::Answering {
+                state
+            } else {
+                let mut said = json!({"state": state});
+                if let Some(reason) = &source.reason {
+                    said["reason"] = json!(reason);
+                }
+                if source.carrying {
+                    said["carrying"] = json!(true);
+                }
+                said
             };
             (source.name.clone(), said)
         })

@@ -166,6 +166,13 @@ pub struct Source {
     pub since: Option<u64>,
     /// Why it isn't answering.
     pub reason: Option<String>,
+    /// Whether the cables through it hold at their best speed though it
+    /// doesn't answer, so what it carries goes on as before: a switch
+    /// whose own pages have stopped still forwards every frame. Only the
+    /// switch says it, from eero's ports (`eero::wired_holds`), and a
+    /// record written before it had this reads as not said.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub carrying: bool,
 }
 
 /// How long, in seconds, an outage a minute saw is taken to have gone on
@@ -592,6 +599,7 @@ mod tests {
             read_at,
             since,
             reason: None,
+            carrying: false,
         }
     }
 

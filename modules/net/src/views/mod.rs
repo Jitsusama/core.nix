@@ -114,7 +114,16 @@ fn source_row(source: &Source, now: u64) -> Vec<String> {
         then.map(|then| time::span(now.saturating_sub(then)))
             .unwrap_or_default()
     };
-    let reason = || source.reason.clone().unwrap_or_default();
+    // A silent source whose cables hold says so after why it's silent,
+    // so the note reads as a quiet aside rather than an outage.
+    let reason = || {
+        let why = source.reason.clone().unwrap_or_default();
+        match (source.carrying, why.is_empty()) {
+            (false, _) => why,
+            (true, true) => "its cables hold at full speed".to_owned(),
+            (true, false) => format!("{why}; its cables hold at full speed"),
+        }
+    };
     let (state, age, note) = match source.state {
         SourceState::Answering => ("answering", age(source.read_at), source.what.clone()),
         SourceState::Unreachable => ("unreachable", age(source.since), reason()),

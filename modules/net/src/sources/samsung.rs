@@ -282,6 +282,7 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
         read_at: answering.then_some(now),
         since: failing.is_some().then_some(now),
         reason: failing,
+        carrying: false,
     };
     (Some(source), found)
 }

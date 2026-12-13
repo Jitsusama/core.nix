@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use crate::model::{self, Device, Kept, LinkState, Medium, Network, SCHEMA};
+use crate::model::{self, Device, Kept, LinkState, Medium, Network, SCHEMA, SourceState};
 use crate::room;
 use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
 
@@ -42,9 +42,13 @@ pub fn carried(said: Said, now: u64, kept: &mut Vec<Kept>) -> Network {
 }
 
 pub fn network(said: Said, now: u64) -> Network {
+    let wired_holds = said.eero.as_ref().is_ok_and(eero::wired_holds);
     let mut eero = eero::read(said.eero, now, said.eero_age);
     let (modem_source, modem) = modem::read(said.modem, now);
-    let (switch_source, switch) = switch::read(said.switch, now, said.switch_age);
+    let (mut switch_source, switch) = switch::read(said.switch, now, said.switch_age);
+    // A switch whose pages are silent still forwards while its cables
+    // hold, so it's said as carrying rather than as an outage.
+    switch_source.carrying = switch_source.state != SourceState::Answering && wired_holds;
     let (receiver_source, receivers) = sony::read(said.receivers, now);
     for found in receivers {
         hear_the_receiver(&mut eero.devices, found);
@@ -609,6 +613,49 @@ mod tests {
         assert_eq!(
             tv.name, "samsung",
             "a blank name from the TV stood for eero's"
+        );
+    }
+
+    #[test]
+    fn a_silent_switch_behind_cables_at_their_best_is_carrying() {
+        let said = Said {
+            switch: Err("it didn't answer".into()),
+            ..contract()
+        };
+        let network = network(said, NOW);
+        let switch = &network.sources[2];
+        assert_eq!(
+            switch.state,
+            SourceState::Unreachable,
+            "the switch answered"
+        );
+        assert!(
+            switch.carrying,
+            "the gateway's cable in holds at 1000 of 1000"
+        );
+    }
+
+    #[test]
+    fn a_silent_switch_behind_a_slowed_cable_isnt_carrying() {
+        let mut said = Said {
+            switch: Err("it didn't answer".into()),
+            ..contract()
+        };
+        if let Ok(eero) = &mut said.eero {
+            eero["nodes"][0]["ports"][1]["mbps"] = Value::from(100);
+        }
+        let network = network(said, NOW);
+        assert!(
+            !network.sources[2].carrying,
+            "the gateway's cable in runs at 100 of 1000"
+        );
+    }
+
+    #[test]
+    fn an_answering_switch_isnt_said_as_carrying() {
+        assert!(
+            !network(contract(), NOW).sources[2].carrying,
+            "carrying is only for a switch that doesn't answer"
         );
     }
 
