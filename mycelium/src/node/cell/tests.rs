@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::node::formed::Formed;
-use crate::record::Session;
+use crate::record::{Ends, Mission, Session};
 
 /// A session at REEF01, in a window titled for what it reads, whose
 /// presence says `footer`, a repository and its quest's title.
@@ -368,12 +368,46 @@ fn a_cell_says_its_sessions_mission_whole_and_is_made_again_when_it_moves() {
         network::reads_the_same(&with_mission(&mission(1)), &with_mission(&mission(1))),
         "and the same mission said again is the same"
     );
-    let mut sixth = mission(0);
-    sixth["owner"] = json!("REEF01");
-    let other = cell_of(with_mission(&sixth));
+    // A session's record holds a mission in its shape or none, so no
+    // record read here says another, and one read with a sixth key
+    // never reaches a cell. The cell's own road judges what it is
+    // handed all the same, as the networks do a record another build
+    // wrote: so a session held with a mission out of shape, as no
+    // judging leaves one, makes the cell of a session that says none.
+    let unsaid = {
+        let mut session = with_mission(&mission(0));
+        session.mission = None;
+        cell_of(session)
+    };
     assert_eq!(
-        other.get("mission"),
+        unsaid.get("mission"),
         None,
-        "a record that says one in any other shape makes a cell that says none: {other}"
+        "a session that holds none makes a cell that says none: {unsaid}"
     );
+    let spoilt = |what: &str, spoil: fn(&mut Mission)| {
+        let mut session = with_mission(&mission(0));
+        spoil(session.mission.as_deref_mut().expect("its mission"));
+        assert_eq!(
+            cell_of(session),
+            unsaid,
+            "a session held with {what} makes the cell of one that says no mission"
+        );
+    };
+    spoilt("a purpose of 241 bytes", |held| {
+        held.purpose = "a".repeat(241);
+    });
+    spoilt("an empty purpose", |held| held.purpose = String::new());
+    spoilt("a purpose of two lines", |held| {
+        held.purpose = "Read\nthe reef".to_owned();
+    });
+    spoilt("an end that names no time", |held| {
+        held.end = Ends::When(String::new());
+    });
+    spoilt("a time with no milliseconds", |held| {
+        held.at = "2026-12-12T15:56:00Z".to_owned();
+    });
+    spoilt("a day there is none of", |held| {
+        held.at = "2026-02-30T15:56:00.000Z".to_owned();
+    });
+    spoilt("a count past 2^53 - 1", |held| held.changes = 1 << 53);
 }
