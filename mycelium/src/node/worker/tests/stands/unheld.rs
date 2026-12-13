@@ -159,6 +159,26 @@ async fn a_marked_park_whose_holds_cant_be_listed_stands_parked() {
     assert_eq!(read_as_ended(), 0, "and it is said to have lost its holder");
 }
 
+// A folder of holds refused a listing says no more of its holders
+// than one that isn't there: a park in it stands as its marker
+// says, though the record nothing could read names a holder that
+// died.
+#[tokio::test]
+async fn a_marked_park_whose_holds_are_refused_a_listing_stands_parked() {
+    let (_dir, shared) = machine();
+    let hold = parked_in_a_hold(&shared);
+    records(&hold, "holder", json!(DIED));
+    let Some(stood) = stands_while(&shared, &hold, 0o300) else {
+        return;
+    };
+    assert_eq!(
+        stood,
+        json!("parked"),
+        "a park whose holds are refused a listing is said parked"
+    );
+    assert_eq!(read_as_ended(), 0, "and no line says it lost its holder");
+}
+
 // A folder of holds that lists and can't be searched gives its
 // names and none of its records: read as no holder running, every
 // park in it would be said closed, one whose holder runs among
