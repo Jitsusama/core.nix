@@ -13,7 +13,12 @@
 # ended by constants that must agree with the locked mycelium's, and a
 # lock's move and a constant's touch no file of each other's; where they
 # part, a stop on everything is read on a machine as given where it
-# wasn't, so its check is here before any merge showed it. Other checks
+# wasn't, so its check is here before any merge showed it. The disk
+# daemon's lock is held to what the guard's code links by a check that
+# reads two locks and the manifests between them: a change that takes a
+# crate out of the guard's manifest and one that asks a feature on that
+# crate's line each pass alone and fail together, so it is here at its
+# owner's ask of 13 December. Other checks
 # hold the tree's text to the locked mycelium's the same way and aren't
 # here: each waits for its owner's ask.
 #
@@ -46,3 +51,4 @@ every-call-to-mycelium-is-where-its-row-says
 pineapple-reads-an-ending-as-its-node-gives-it
 stands-alone-waits
 stands-alone-dated
+disk-account-resolves-the-guards-crates-as-the-guard-does
