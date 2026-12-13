@@ -356,43 +356,41 @@ const READ: &[&str] = &[
 /// empty `presence`, so no reader of a session's `presence` reads a
 /// word of its body. The store's own reading of that body is not
 /// this listing's, and what reads it there reads it still.
-/// A name it lists is in doubt, neither free nor answered. This
-/// listing shows its id and the first address it lists, where its
-/// body reads as a session's. Its id and each address it is judged
-/// by (`forage::judged_by`: 64 at most, the first it lists, its own
-/// and of the rest those said last) are held against a worker's
-/// taking, whether its body reads so or not: `Present::be` in
-/// `src/node/worker/mod.rs` refuses a worker's presence that says
-/// one, as that presence is said. And it vouches for no session
-/// answering to it: `others` in `src/node/worker/unsaid.rs` passes
-/// it over where the orchestrator a seat names is weighed as
-/// answered.
-/// One parked reads as ended, its process gone, wherever it is parked:
-/// another machine's link keeps it standing for its address, and a
-/// parked one here lives no more.
-/// Another machine's that lists no address goes by its id: a home node
-/// keeps a worker's session without each name another session holds,
-/// and one left with none is still a session there, to be seen. An id
-/// as the mesh writes one is no address a steer takes, so no secret is
-/// asked for such a session and from fenced ground only the person
-/// reopens it; every other reader takes it as a named session of its
-/// machine. One of this machine's own that lists none
-/// is still none: its harness gives each an address, and a carry of
-/// its quest would stop at one it can't steer.
-/// A session's address is the first name it lists that is one,
-/// letters and digits alone ([`crate::forage::is_address`]): a name
-/// that is none is a source's, or made to read as one, and no session
-/// goes by it. One that lists names and none an address goes by its
-/// id on either machine, so a name passed over ends no living
-/// session, and a carry of its quest stops at it as at any it can't
-/// steer. An id is the presence's own word too, and the store holds
-/// one to a file's name, which an `@` is part of: one that reads as
-/// a source's name ([`crate::networks::woven::fed_by`]), as no id
-/// the mesh writes does, is no name to go by, and a session left
-/// with that alone is none.
+/// A name it lists is in doubt, neither free nor answered. This listing
+/// shows its id and the first address it lists, where its body reads as
+/// a session's. Its id and each address it is judged by
+/// (`forage::judged_by`: 64 at most, the first it lists, its own and of
+/// the rest those said last) are held against a worker's taking,
+/// whether its body reads so or not: `Present::be` in
+/// `src/node/worker/mod.rs` refuses a worker's presence that says one,
+/// as that presence is said. And it vouches for no session answering to
+/// it: `others` in `src/node/worker/unsaid.rs` passes it over where the
+/// orchestrator a session names is weighed as answered. One parked, or
+/// saying it ended (any `ended` but null), reads as ended wherever it
+/// is: another machine's link keeps a park standing for its address,
+/// and a parked one here lives no more. Another machine's that lists no
+/// address goes by its id: a home node keeps a worker's session without
+/// each name another session holds, and one left with none is still a
+/// session there, to be seen. An id as the mesh writes one is no
+/// address a steer takes, so no secret is asked for such a session and
+/// from fenced ground only the person reopens it; every other reader
+/// takes it as a named session of its machine. One of this machine's
+/// own that lists none is still none: its harness gives each an
+/// address, and a carry of its quest would stop at one it can't steer.
+/// A session's address is the first name it lists that is one, letters
+/// and digits alone ([`crate::forage::is_address`]): a name that is
+/// none is a source's, or made to read as one, and no session goes by
+/// it. One that lists names and none an address goes by its id on
+/// either machine, so a name passed over ends no living session, and a
+/// carry of its quest stops at it as at any it can't steer. An id is
+/// the presence's own word too, and the store holds one to a file's
+/// name, which an `@` is part of: one that reads as a source's name
+/// ([`crate::networks::woven::fed_by`]), as no id the mesh writes does,
+/// is no name to go by, and a session left with that alone is none.
 pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     let said = Said::deserialize(&*presence.body).ok()?;
-    let state = match (presence.lives, said.busy, said.state.as_deref()) {
+    let lives = presence.lives && said.ended.is_none();
+    let state = match (lives, said.busy, said.state.as_deref()) {
         _ if presence.unreachable_since.is_some() => State::Unreachable,
         (false, _, _) | (_, _, Some("parked")) => State::Ended,
         (true, true, _) | (true, _, Some("busy")) => State::Busy,
@@ -431,7 +429,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     // lives within reach: of one ended, or on a machine out of reach, it
     // is not known, and the way that dropped is what closes a window.
     let there = far
-        .filter(|_| presence.lives && presence.unreachable_since.is_none())
+        .filter(|_| lives && presence.unreachable_since.is_none())
         .and_then(|_| joined_as(&presence.body));
     Some(Session {
         id: said.session,
@@ -768,6 +766,7 @@ struct Said {
     #[serde(default)]
     busy: bool,
     state: Option<String>,
+    ended: Option<Value>,
     since: Option<String>,
     step: Option<String>,
     title: Option<String>,
