@@ -125,8 +125,6 @@ export interface WhyKept {
 	readonly head: () => Promise<string | undefined>;
 	/** What the change's remarks say, each whole. */
 	readonly remarks: () => Promise<readonly string[]>;
-	/** The writer's why, when this call gave one. */
-	readonly why?: string;
 }
 
 /** What marking a change ready reads of its size. */
@@ -135,20 +133,20 @@ export interface ReadySize {
 	readonly line: string;
 	/** What its writer is asked before it is marked, when asked. */
 	readonly asks?: string;
-	/** The remark that keeps the writer's why on the change. */
-	readonly keeps?: string;
 }
 
 /**
  * A change's size as it is marked ready, and what that asks. Where its
  * tests, comments and documents outweigh its program (`outweighs`),
- * its writer says why in one line, and the why is kept on the change
- * as a remark that opens with the head's commit: so it is asked once
- * for a head, and anybody reading the change reads it. A change whose
- * host keeps no remarks (`kept` left out) is asked nothing, since a
- * why said nowhere helps nobody, as is one whose diff went unread.
- * A head or remarks its host can't read fail the call as its host
- * said it, rather than ask for a why that may stand already.
+ * its writer says why first, as a remark on the change that opens
+ * with the head's commit: so it is asked once for a head, anybody
+ * reading the change reads it, and it goes out as any remark does,
+ * under a remark's own holds. Marking ready says nothing itself.
+ *
+ * A change whose host keeps no remarks (`kept` left out) or names no
+ * head is asked nothing, since a why tied to nothing helps nobody,
+ * as is one whose diff went unread. A head or remarks its host can't
+ * read fail the call as its host said it.
  */
 export async function readySize(
 	read: () => Promise<DiffModel | string>,
@@ -160,14 +158,13 @@ export async function readySize(
 	const line = `size: ${said}`;
 	if (kept === undefined || !outweighs(size)) return { line };
 	const head = await kept.head();
-	const opens = `Size at ${head?.slice(0, 7) ?? "its head"}: `;
-	const why = kept.why?.trim();
-	if (why) return { line, keeps: `${opens}${said}. Why: ${why}` };
+	if (head === undefined) return { line };
+	const opens = `Size at ${head.slice(0, 7)}: `;
 	const remarks = await kept.remarks();
 	if (remarks.some((remark) => remark.startsWith(opens))) return { line };
 	return {
 		line,
-		asks: `${said}. Say in one line, as comment, why its tests, comments and documents must outweigh its program so, which is kept on the change; or cut them down first: a row in a standing table over a new test.`,
+		asks: `${said}. Say why its tests, comments and documents must outweigh its program so, in one line, as a remark on the change that opens "${opens}" (review_say comment), then mark it ready again; or cut them down first: a row in a standing table over a new test.`,
 	};
 }
 

@@ -265,10 +265,11 @@ first, since nobody is asked to look at one. The same moves through
 **A change that outweighs its program says why.** `ready` says the
 change's size by what its lines are. Where its tests, comments and
 documents are five times its program and a hundred lines or more, or
-past eight hundred lines, it is refused until `comment` gives one line
-of why, which is kept on the change as a remark; a why kept for the
-head stands. Cut the lines down before giving a why: a row in a
-standing table over a new test.
+past eight hundred lines, it is refused until a remark on the change
+says why in one line, opening as the refusal names: `Size at` and
+the head's short commit. Say it with `review_say comment`, then mark
+it ready again; a head that moves is asked again. Cut the lines down
+before saying why: a row in a standing table over a new test.
 
 **Give the description as its four sections**: `problem`,
 `solution`, `validation` and `tldr`, written in that order. The tool
