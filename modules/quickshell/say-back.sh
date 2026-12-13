@@ -37,6 +37,7 @@ EXIT
   20  not marked, as stderr says
   21  a cloud machine, which keeps no mark
   64  asked wrongly
+  69  DOOR isn't there, as stderr says
   An older door ends 1 for 20 and 3 for 21.
 EOF
   exit 0
@@ -58,12 +59,13 @@ door=$1
 
 if ! [ -f "$door" ]; then
   if [ "$looks" = false ]; then
-    # The door's own exit for a press that marked nothing and said why:
-    # 1 is what node ends with where a door never ran, which the launcher
-    # reads as a fault of ours (pieces/AwayMark.js).
+    # What it needs isn't there (docs/commands.md's 69), which the
+    # launcher says as a press that marked nothing and said why: 1 is
+    # what node ends with where a door never ran, read as a fault of ours
+    # (pieces/AwayMark.js).
     echo "say-back: this machine's pi has no door for a press yet ($door isn't there):" \
       "tell a session on this machine you're back" >&2
-    exit 20
+    exit 69
   fi
   exit 1
 fi

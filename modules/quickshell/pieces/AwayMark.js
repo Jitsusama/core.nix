@@ -45,10 +45,11 @@ const OWN = {
 // What a press became, by what the door exited with (the harness's
 // scripts/pi-here.ts): 0 marked him back, 20 marked nothing and said
 // why, and 21 is a machine that keeps no mark, which is offered no press
-// again. say-back ends 20 too where it finds no door to ask. Anything
-// else is a fault of ours: 2 is the door asked wrongly, 64 say-back asked
-// wrongly, and the rest a program that couldn't run.
-const KINDS = { 0: "back", 20: "refused", 21: "never" };
+// again. say-back's own 69 is a press that found no door to ask, said
+// with its line as a refusal is. Anything else is a fault of ours: 2 is
+// the door asked wrongly, 64 say-back asked wrongly, and the rest a
+// program that couldn't run.
+const KINDS = { 0: "back", 20: "refused", 21: "never", 69: "refused" };
 
 // What an older door exited with for those two, before they had numbers
 // of their own: 1 and 3. Node itself ends 1 where the door never ran (a
