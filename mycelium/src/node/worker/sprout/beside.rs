@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, cut, shown_by, write};
+use super::super::super::{Shared, cut, no_repository, shown_by, write};
 use super::super::{Reply, Said, own, reads};
 use super::Sprouting;
 use crate::declared::Kind;
@@ -35,6 +35,9 @@ pub(super) enum Begins {
     /// On this machine, with no repository: below no tree, in a folder
     /// of its own the node makes ([`crate::node::no_repository`]).
     Own,
+    /// On the worker machine named, beside this one, with no
+    /// repository: in a folder of its own that machine makes.
+    OwnBeside(String),
 }
 
 /// What a machine lacks to be a room beside this one that a sprout
@@ -494,8 +497,10 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 /// nothing so named ([`super::asks_none`]); or, where it names
 /// a room beside this one ([`Known::lacks`]), in a tree that room cuts for
 /// the zone it names, since the hold's tree isn't there and a folder
-/// named there could be another session's. Its own machine named
-/// with no zone is where it begins with none named, so it is taken as
+/// named there could be another session's. A zone that is the word
+/// for no repository names none: the lane begins there in a folder
+/// of its own that machine makes. Its own machine named with no
+/// zone is where it begins with none named, so it is taken as
 /// that: the person saw a session name its own room on 11 December
 /// 2026 and be refused, where the ask naming none began there.
 /// Refused in a line where it names a machine that is no such room,
@@ -544,6 +549,10 @@ pub(super) fn begins<S: Store>(
             "a sprout on {room} names no folder, since {hold}'s tree isn't there: it names \
              a zone, which {room} cuts a tree of its own for"
         ));
+    }
+    let none = no_repository::is_the_word(asked.zone.as_deref());
+    if let Some(on) = asked.on.clone().filter(|_| none) {
+        return Ok(Begins::OwnBeside(on));
     }
     match asked.zone.as_deref().filter(|zone| cut::is_a_zone(zone)) {
         Some(zone) => Ok(Begins::Beside {

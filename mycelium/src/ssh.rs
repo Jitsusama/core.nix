@@ -9,8 +9,11 @@
 //! A link run so knows the machine at its far end is NAME, proven by its
 //! key, and refuses an end saying it is another.
 
+use std::ffi::OsStr;
+
 use serde::de::{self, Visitor};
 
+use crate::hosted_attach::{FEATURES, viewer};
 use crate::link::Frame;
 use crate::share::exchange::Say;
 
@@ -123,6 +126,11 @@ impl Asked {
 /// another machine joined through this one; any other words are
 /// refused, whatever program the first names.
 ///
+/// An attach of a held session, in either spelling or with `--on`,
+/// may end in `--viewers NAMES`, the features the asker's viewer
+/// draws itself: a list held to the shape an attach holds its own
+/// viewer's to, and refused whole where it breaks it.
+///
 /// # Errors
 ///
 /// Anything else, including no command at all, which is a login.
@@ -153,15 +161,31 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         [program, "link", "--realm", asked] if is_mycelium(program) => {
             realm_is(asked).map(|()| Asked::Link)
         }
-        [program, "--realm", asked, "attach", id]
-        | [program, "--realm", asked, "holds", id, "attach"]
-            if is_mycelium(program) =>
-        {
-            realm_is(asked).and_then(|()| held(id))
-        }
-        [program, "--realm", asked, "attach", "--on", machine, id] if is_mycelium(program) => {
-            realm_is(asked).and_then(|()| held_on(machine, id))
-        }
+        // Ahead of an attach here, whose id would else read `--on`.
+        [
+            program,
+            "--realm",
+            asked,
+            "attach",
+            "--on",
+            machine,
+            id,
+            viewers @ ..,
+        ] if is_mycelium(program) && ends_as_an_attach_may(viewers) => realm_is(asked)
+            .and_then(|()| held_on(machine, id))
+            .and_then(|ask| viewers_named(viewers).map(|()| ask)),
+        [program, "--realm", asked, "attach", id, viewers @ ..]
+        | [
+            program,
+            "--realm",
+            asked,
+            "holds",
+            id,
+            "attach",
+            viewers @ ..,
+        ] if is_mycelium(program) && ends_as_an_attach_may(viewers) => realm_is(asked)
+            .and_then(|()| held(id))
+            .and_then(|ask| viewers_named(viewers).map(|()| ask)),
         [
             program,
             "--realm",
@@ -218,8 +242,10 @@ pub fn by(original: Option<&str>) -> Option<By> {
 /// Joining the session held as `id`, if it names one in the realm's own
 /// hold folder: with no `/` it can't climb out to another realm's, and
 /// with no leading `.` it can't name the folder's parent or a hidden file.
+/// A holder gives no id that begins with a dash, so a word that does is
+/// a flag's, and is refused here before anything is looked for by it.
 fn held(id: &str) -> Result<Asked, String> {
-    if id.contains('/') || id.starts_with('.') {
+    if id.contains('/') || id.starts_with(['.', '-']) {
         Err(format!("{id:?} names no session held in this realm"))
     } else {
         Ok(Asked::Attach(id.to_owned()))
@@ -271,6 +297,39 @@ fn held_on(machine: &str, id: &str) -> Result<Asked, String> {
             id: id.to_owned(),
         })
     }
+}
+
+/// Whether `ending`, the words after an attach of a held session's
+/// own, is all such an attach may end in: nothing, or `--viewers` and
+/// one word more.
+fn ends_as_an_attach_may(ending: &[&str]) -> bool {
+    matches!(ending, [] | ["--viewers", _])
+}
+
+/// Nothing, unless `ending` says a list of its viewer's features that
+/// no viewer may say ([`viewer::named`]). A viewer that wraps an
+/// attach names them in a variable, which a key's ask carries none
+/// of, so the asker says them as words; they are the word of whatever
+/// holds that machine's key, held here to the shape an attach holds
+/// its own viewer's to and refused whole in the words it says
+/// ([`viewer::REFUSED`]), the list standing where those name the
+/// variable. A list that passes is read no further: an attach a key
+/// asks says no features to the holder it joins.
+fn viewers_named(ending: &[&str]) -> Result<(), String> {
+    let [_, names] = ending else {
+        return Ok(());
+    };
+    if viewer::named(Some(OsStr::new(names))).is_ok() {
+        return Ok(());
+    }
+    let [first, second, last] = FEATURES;
+    Err(format!(
+        "{names:?} is no list of a viewer's features: it takes {} names at most with a \
+         comma between, none said twice, each 1 to {} ASCII lowercase letters, digits and \
+         dashes, and none of {first}, {second} and {last}, which attach says for itself",
+        viewer::NAMES_MOST,
+        viewer::NAME_LONGEST,
+    ))
 }
 
 /// `ask`, if `asks` names it, so an ask added to [`Asked`] but not to

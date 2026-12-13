@@ -1,6 +1,7 @@
 //! Where the sessions' harness keeps its own things on this machine:
-//! its mesh's folders, the sessions' steer inboxes, its work trees
-//! with their records, pi's hosts' records and the sessions it parks.
+//! its mesh's folders, the sessions' steer inboxes, its notes of
+//! their jobs, its work trees with their records, pi's hosts' records
+//! and the sessions it parks.
 
 use std::fs;
 use std::io;
@@ -32,6 +33,17 @@ pub fn steer() -> PathBuf {
         .join("pi")
         .join("agentic-harness.pi")
         .join("steer")
+}
+
+/// Where the harness notes the jobs each session of this machine has
+/// out, a file a session: under `told`, the folder the node was told
+/// its sessions' harness keeps its state in ([`HARNESS_STATE`]), or,
+/// told none, beside `steers`, the sessions' steer inboxes, where
+/// the harness keeps both.
+pub fn jobs(told: Option<&Path>, steers: &Path) -> PathBuf {
+    let noted = |harness: &Path| harness.join("job-workflow");
+    told.map_or_else(|| steers.with_file_name("job-workflow"), noted)
+        .join("running")
 }
 
 /// Where the harness's work broker on this machine cuts its work trees,

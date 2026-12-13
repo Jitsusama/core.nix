@@ -41,7 +41,12 @@
 //! the road asks the list's program on the merge with the main read,
 //! whatever ran before, since it judges files the head may never
 //! move. A run that stands past such a main is told with that run
-//! still to make, so the two lines of one ask agree.
+//! still to make, so the two lines of one ask agree. So is a run
+//! made before main last moved the list or the file, of a line of
+//! the list and the file it counts that the head and main moved
+//! between them (`counted.rs`). And where git was asked for the
+//! merge and made it only with a conflict, no run is told as
+//! standing: the road beside it says the head is remade.
 //!
 //! This judges nothing and reads no run: that the run named was
 //! green is its writer's to say.
@@ -54,7 +59,7 @@ use super::{JUDGED, Meeting, REMADE, files, listed, shown};
 use crate::ready::plainly;
 use crate::state::short;
 
-mod lines;
+pub(super) mod lines;
 mod words;
 
 /// The word of an ask's environment that names the main a merge's
@@ -345,29 +350,76 @@ fn unnamed(taken: &Taken, mains: &[lines::Change]) -> Result<String, Vec<String>
 }
 
 /// How the line ends over the merge's `tree`: whether a run made
-/// before `stands` by the second and third terms, and whether the
-/// old-words list's program is `owed` on that tree all the same.
-fn ends(stands: bool, owed: bool, tree: &str) -> String {
+/// before `stands` by the second and third terms, and why the
+/// old-words list's program is `owed` on that tree all the same,
+/// where it is.
+fn ends(stands: bool, owed: Option<&str>, tree: &str) -> String {
     let tree = short(tree);
     if !stands {
         return format!(
             "so no run made before stands: what the road names is run again, on the tree {tree}"
         );
     }
-    let lands = if owed {
-        format!(
-            "once its writer has run `cargo test --test sources` on the tree {tree} of the \
-             merge with this main as well, {LISTED}"
-        )
-    } else {
-        "on it".to_owned()
-    };
+    let lands = owed.map_or_else(
+        || "on it".to_owned(),
+        |why| {
+            format!(
+                "once its writer has run `cargo test --test sources` on the tree {tree} of \
+                 the merge with this main as well, {why}"
+            )
+        },
+    );
     format!(
         "so a green run of the library whole made on that merge's tree stands where (4) ends \
          0, and the head may land {lands}: the library's tests are laid whole on the landed \
          merge at once, their counts said with the landing, and a red there is its writer's \
          revert inside ten minutes"
     )
+}
+
+/// Why the old-words list's program is still to run on the merge
+/// with the main read, whatever run stands, `touched` being what
+/// main moved from `since` on: nothing where it isn't. Where the
+/// road asks it whatever ran before, a run made with an earlier main
+/// leaves it to run; so does one made before main last moved a
+/// counted file or the list its line is in.
+fn owed(met: &Meeting, since: &str, touched: &BTreeSet<String>) -> Option<String> {
+    if met.shared.iter().any(|shared| shared.list) {
+        return (since != met.main).then(|| LISTED.to_owned());
+    }
+    let halved = (met.counted.as_ref()).filter(|counted| counted.moved_in(touched));
+    halved.map(|_| {
+        format!(
+            "a line of the old-words list and the file it counts having moved, one by the \
+             head and one by main since {}, which that program alone holds to each other",
+            short(since)
+        )
+    })
+}
+
+/// What a head none of whose files main moved since a run it names
+/// is told after `opens`: that the run stands, with the program
+/// `owed` on the merge's tree all the same, or that none does where
+/// git was asked for the merge and made it only with a conflict.
+fn unmoved(opens: &str, met: &Meeting, owed: Option<&str>) -> String {
+    // Git is asked for the merge where main moved a file of the
+    // head's since their base, or the two moved a counted file and
+    // its line between them: no tree then is a conflict.
+    let asked = !met.shared.is_empty() || met.counted.is_some();
+    if asked && met.tree.is_none() {
+        return format!(
+            "{opens}; git merges the two only with a conflict, so no run made before \
+             stands, and {REMADE}"
+        );
+    }
+    let still = (met.tree.as_deref().zip(owed)).map_or_else(String::new, |(tree, why)| {
+        format!(
+            "; `cargo test --test sources` is still its writer's to run, on the tree {} of \
+             the merge with this main, {why}",
+            short(tree)
+        )
+    });
+    format!("{opens}, so a run made on that merge's tree stands{still}")
 }
 
 /// What `commit`, which moves `moves` under the folder, is told of a
@@ -401,26 +453,14 @@ fn read(
         },
         files(moves.len())
     );
-    // Where the road asks the list's program whatever ran before, a
-    // run made with an earlier main leaves it still to run: the tree
-    // to run it on, where that is so.
-    let owed = met.shared.iter().any(|shared| shared.list) && since.at != met.main;
+    let owed = owed(&met, &since.at, &touched);
+    let owed = owed.as_deref();
     if both.is_empty() {
-        let still = (met.tree.as_deref().filter(|_| owed)).map_or_else(String::new, |tree| {
-            format!(
-                "; `cargo test --test sources` is still its writer's to run, on the tree {} \
-                 of the merge with this main, {LISTED}",
-                short(tree)
-            )
-        });
-        return Ok(
-            named.map(|_| format!("{opens}, so a run made on that merge's tree stands{still}"))
-        );
+        return Ok(named.map(|_| unmoved(&opens, &met, owed)));
     }
-    // The road asks git for the merge only where main moved a file of
-    // the head's since their base. One main moved before the run and
-    // put back since is none of those, so its merge is asked here: no
-    // tree there is no conflict.
+    // Where git wasn't asked for the merge above, a file main moved
+    // before the run and put back since being none it was asked for,
+    // the merge is asked here: no tree there is no conflict.
     let made = match met.tree.clone() {
         None if met.shared.is_empty() => super::merge_of(&met.repo, &met.main, commit)?,
         made => made,
@@ -511,6 +551,8 @@ pub fn here(
     })
 }
 
+#[cfg(test)]
+mod counted_tests;
 #[cfg(test)]
 mod list_tests;
 #[cfg(test)]

@@ -230,9 +230,9 @@ async fn input_that_stops_short_of_its_end_has_no_end_said_for_it_across_the_lin
     };
     let ask = *ask;
     // The pieces' channel holds one and nothing is in it yet, so this
-    // first is kept at once, whatever the link does.
+    // first is kept at once, unless the link let the pieces' end go.
     let gave = feeder.try_send(Some(b"one".to_vec()));
-    gave.expect("the first piece its asker gives is kept at once");
+    gave.expect("the link keeps the pieces' end, so the first piece is kept at once");
     says(&mut far_writing, &[Frame::FeedTaken { ask }]).await;
     let crossed = heard_until(&mut lines, |frame| matches!(frame, Frame::Feed { .. })).await;
     let one = Frame::Feed {
@@ -276,14 +276,15 @@ async fn a_word_that_a_piece_is_taken_said_twice_before_its_asker_gives_one_send
         );
     }
     // The pieces' channel holds one and nothing is in it yet, so the
-    // first is kept at once. The second is kept only once what feeds
-    // the run has taken the first out, so it is given in a bound: a
-    // first left untaken fails here, and hangs nothing.
+    // first is kept at once, unless the link let the pieces' end go.
+    // The second is kept only once what feeds the run has taken the
+    // first out, so it is given in a bound: a first left untaken
+    // fails here, and hangs nothing.
     let gave = feeder.try_send(Some(b"one".to_vec()));
-    gave.expect("the first piece its asker gives is kept at once");
+    gave.expect("the link keeps the pieces' end, so the first piece is kept at once");
     let gave = tokio::time::timeout(PATIENCE, feeder.send(Some(b"two".to_vec()))).await;
-    let gave = gave.expect("the second piece its asker gives is taken in time");
-    gave.expect("the link takes the second piece its asker gives");
+    let gave = gave.expect("the first piece is taken out in time, so the second is kept");
+    gave.expect("the link keeps the pieces' end while the second piece waits");
     let crossed = heard_to_a_steer(&asks, &mut lines).await;
     let one = Frame::Feed {
         ask,
