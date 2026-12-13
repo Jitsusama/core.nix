@@ -79,7 +79,7 @@ impl Stood {
     /// has read it, with no look of the folder between: as an asker's
     /// own program writes one, by a rename into place, which the
     /// folder's watch never sees as a file gone.
-    fn written_over_once_read(&self) {
+    pub(super) fn written_over_once_read(&self) {
         let file = self.file();
         let second = self.second();
         self.once_read(move || {
@@ -410,7 +410,9 @@ fn a_yes_past_an_asks_ten_minutes_ends_no_ask_written_over_and_shut_once_it_was_
     stood.read_nothing();
     // The tidy is what ends it: an engine that marked the ask ended
     // at the yes and answered nobody passed, its row waiting no
-    // more (a council, 2026-12-13).
+    // more (a council, 2026-12-13). It comes after a look, as the
+    // daemon answers the wake.
+    stood.engine.look();
     stood.engine.tidy();
     stood.waits_no_more();
     let answered: Value = serde_json::from_str(&stood.answered()).unwrap_or_default();

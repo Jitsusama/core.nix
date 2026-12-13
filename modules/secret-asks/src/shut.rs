@@ -16,13 +16,14 @@ pub struct Shut {
 impl Shut {
     /// Why opening or reading the file at `path` failed with `why`.
     ///
-    /// A lease is on the file itself. A right refused is the file's
-    /// own mode only where the path can still be looked at, which
-    /// needs every folder on the way to it searched: refused there,
-    /// it is a folder's, and no doing of this ask's. Told by the
-    /// error's number alone, the asks' folder shut to the daemon
-    /// refused every yes at a level the machine's day doesn't read
-    /// (a council, 2026-12-13).
+    /// A lease is on the file itself. A right refused is taken as
+    /// the file's own mode where the path can still be looked at,
+    /// or where the file is gone by then and its folder can be
+    /// (`own`), which needs every folder on the way searched. Where
+    /// neither can, it is a folder's, and no doing of this ask's.
+    /// Told by the error's number alone, the asks' folder shut to
+    /// the daemon refused every yes at a level the machine's day
+    /// doesn't read (a council, 2026-12-13).
     #[must_use]
     pub fn of(why: &std::io::Error, path: &Path) -> Shut {
         let askers = match why.raw_os_error() {
@@ -97,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn a_right_refused_is_its_askers_only_where_the_path_can_be_looked_at() {
+    fn a_right_refused_where_neither_the_path_nor_its_folder_can_be_looked_at_is_the_machines() {
         assert_eq!(
             (
                 level(libc::EACCES, "/"),
