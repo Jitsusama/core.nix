@@ -27876,6 +27876,7 @@ mod tests {
     // And the node's lock, free while a fold reads the day's messages.
     mod fold_unlocked;
     mod from_demand;
+    mod read_abreast;
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
