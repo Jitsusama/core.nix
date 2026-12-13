@@ -5869,8 +5869,8 @@ in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the cell it comes from, by
 its address or its quest's id: one to forty letters, digits and
-dashes, opening with no dash, so it is never a flag in the command
-the session is told to tie its quest by; `on` the machine; `needs`,
+dashes, opening with no dash, so it is never a flag in a command
+that names it; `on` the machine; `needs`,
 a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
 a machine that costs money (`mycelium sprout --need cloud`), which
 it must meet; `model`, the model its session runs on
@@ -5979,8 +5979,8 @@ one and on its terms (The Worker Socket): the node shares no quest
 and judges nothing of whose it is. The session is told `Work them in
 quest ID: load it now, with quest load ID, and make none. If that
 load is refused, say so to FROM in the refusal's own words and do
-nothing more.` in place of the words that have it make a quest and
-tie it, and after it only how it speaks to the person; `FROM` is the
+nothing more.` in place of the words that have it make a quest,
+and after it only how it speaks to the person; `FROM` is the
 cell the sprout says it came from, and where it names none the
 session is told `say so in this session, in the refusal's own words,
 and do nothing more`. Of a link the work is `that link`. Both
