@@ -46,6 +46,12 @@
 //!   nothing is asked once more. Still so, the head gets no yes, as a
 //!   no that learnt nothing of it (`stands.rs`): no rise is waved
 //!   through on a fault of the moment, and none is laid to a head.
+//! - Nothing judged of the head beside a line of main's own is read
+//!   the same way, the head asked once more and then given no yes. A
+//!   head can end the script with nothing judged, as by a reader that
+//!   builds past the bound, so while main is red by its own counts a
+//!   rise would else go by unread. Its cost is a head that a machine's
+//!   fault ended, which waits for main's mend or another machine.
 //!
 //! The script fetches main itself, so a main that moved since `ready`
 //! read it is one the head's landing doesn't hold, and the script
@@ -283,9 +289,10 @@ pub fn judged(
     }
     let mut of_main = ask(main);
     // One fetch that failed makes the two differ in these ways, so the
-    // one that judged nothing is asked once more.
+    // one that judged nothing is asked once more; a head that judged
+    // nothing beside main's own line is asked again as well.
     match (&of_head, &of_main) {
-        (Said::Nothing(_), Said::Yes(_)) => of_head = ask(&lands),
+        (Said::Nothing(_), Said::Yes(_) | Said::Not { .. }) => of_head = ask(&lands),
         (Said::Not { .. }, Said::Nothing(_)) => of_main = ask(main),
         _ => {}
     }
@@ -337,6 +344,14 @@ pub fn judged(
             false,
             "twice, where it says yes of main itself: nothing is judged of the head, so \
              ask once more, and where it ends so again, the head's change is what ends it",
+        ),
+        (Said::Nothing(_), mains @ Said::Not { .. }) => no(
+            false,
+            &format!(
+                "twice, where it {}: nothing is judged of the head, and main's own line is \
+                 no yes of it, so ask once more, from another machine or once main is mended",
+                ended(mains, "main itself")
+            ),
         ),
         (Said::Nothing(_), of_main) => nothing(&format!(
             "and {}, so that is no word of the head's change: the counts are unjudged \
