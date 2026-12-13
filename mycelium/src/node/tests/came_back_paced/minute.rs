@@ -1,21 +1,22 @@
 //! The minute the count says a wait ends at, at times written here.
 //!
 //! The count reads no clock: it is handed the time it is asked at.
-//! The cases beside these date their carries by the clock, so none
-//! of them lays one on a whole minute in every run. These lay
-//! theirs on a whole minute and a little to either side of one,
-//! and hold the minute said for each as it is written here, with
-//! no rounding of their own.
+//! The cases beside these, those of `set_back.rs` apart, date
+//! their carries by the clock, so none of them lays one on a
+//! whole minute in every run. These lay theirs on a whole minute
+//! and a little to either side of one, and hold the minute said
+//! for each as it is written here, with no rounding of their own.
 
 use jiff::{SignedDuration, Timestamp};
 
 use crate::node::carried::paced::Returns;
 
-/// A whole minute to lay carries about.
+/// A whole minute to lay carries about: midnight in UTC, so a
+/// wait that ends at `on(60)` is told as `01:00Z`.
 const MINUTE: Timestamp = Timestamp::UNIX_EPOCH;
 
 /// When `minutes` after [`MINUTE`] is.
-fn on(minutes: i64) -> Timestamp {
+pub(super) fn on(minutes: i64) -> Timestamp {
     MINUTE + SignedDuration::from_mins(minutes)
 }
 

@@ -3,9 +3,10 @@
 The tests of `../came_back_paced.rs` kept apart from it, each a
 module of it: four hold the count on the roads past a session's
 own carry, twelve hold when a return is noted and when its note is
-taken back, and three ask the count by itself: the order it keeps
+taken back, and four ask the count by itself: the order it keeps
 them in, what it keeps as a note is taken back and of a carry
-dated ahead of the clock, and the minute it says a wait ends at.
+dated ahead of the clock, the minute it says a wait ends at, and
+what it answers once the clock is set back.
 
 - `ahead.rs`: a return is noted ahead of the word its node leaves.
   Once a failure is kept, what the node does of it (`back_failed`)
@@ -120,6 +121,23 @@ dated ahead of the clock, and the minute it says a wait ends at.
   return is counted already. Its two returns before are laid as the
   node keeps them, with no carry made, and the count is read from
   the node's memory, by no carry asked.
+- `set_back.rs`: what the count answers once the clock is set
+  back, at times the cases write and not the clock's. Asked a
+  week after the earliest of a session's three carries began, it
+  holds nothing; asked after that half an hour after the earliest
+  began, with another session's carry noted between, it holds an
+  agent's carry again, until an hour past that earliest. With
+  four kept, the earliest over an hour before the rest, that one
+  is kept through a week; one of the other three taken back and
+  the clock set back to within the hour of it have it counted. A
+  clock set back ten weeks leaves a wait a little over that long:
+  an agent is held to its end from then, at the minute it is told
+  as that first comes round, and at that minute a day before the
+  end.
+  Last, and of no clock set back, where the hour past the
+  earliest counted, or the whole minute at or after it, is past
+  the last time a timestamp holds, the count answers as with
+  nothing counted, and it holds where both are inside that time.
 - `stopped.rs`: a return a node noted and then stopped before it
   left its word of. The record is laid as a node stopped after it
   kept the failure left it, with no word in the handover, and the
