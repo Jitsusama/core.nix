@@ -14,7 +14,8 @@
 benches/many.rs 1
 src/balance/shown/tests.rs 1
 src/carry/ease.rs 185
-src/carry/easing.rs 33
+src/carry/easing.rs 25
+src/carry/easing/refused.rs 5
 src/carry/ground.rs 2
 src/carry/ground/tests.rs 45
 src/carry/ground/tests/doors.rs 6
