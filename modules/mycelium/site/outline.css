@@ -5,9 +5,11 @@
    marks and the ages leave, a name has five parts in eleven and what the
    row says the rest: about 30 rem of 72 at a desk, and 25 where a window
    of 1024 px leaves the list 61. What doesn't fit its column is cut by
-   the layout at the end of its line, and is whole one step in: an opened
-   row sets its name and what it says in as many lines as they take. The
-   rows a cell opens to are rows.css's. Loaded after it. */
+   the layout at the end of its line, and is whole one step in. A row that
+   asks something of him says it to be read, on two lines where it takes
+   them, so it is the taller for it; and an opened cell leads with its
+   name, whole across the row, and says what it asks under it. What a cell
+   opens to is rows.css's. Loaded after it. */
 
 .ol {
   position: relative;
@@ -153,6 +155,20 @@
 /* Where the reader is: the row's name in the page's colour and the sprig in the margin. */
 .here > :is(.line, .kid) .name {
   color: var(--tint);
+}
+
+/* A row that asks something of him, or tells of trouble, says it to be
+   read and not aside: at the reading size, upright, in the ink of who must
+   act, on two lines where one can't hold it, and only then cut. A quiet
+   row's note stays small and italic. */
+.ol .says:is(.asks, .alert) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--step-body);
+  font-style: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* One step in, what the layout cut is whole: an opened row sets its name
