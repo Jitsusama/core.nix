@@ -244,7 +244,10 @@ pub struct Tell {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Lowered {
     pub by: String,
-    pub went: Result<(), String>,
+    /// The talk the answer went with, where the node handed it on:
+    /// the node's record of that talk says what its session made
+    /// of it.
+    pub went: Result<String, String>,
     /// What the choice he picked read as, where he picked one.
     pub picked: Option<String>,
 }

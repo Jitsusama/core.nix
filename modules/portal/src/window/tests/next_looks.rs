@@ -59,7 +59,7 @@ fn next_tells_the_look_it_comes_to_that_he_saw_it_and_g_x_opens_what_it_points_a
         "one coming, told twice"
     );
     // How telling it went is said, and the pair still.
-    let (by, went) = ("The Mirror Builds".to_owned(), Ok(()));
+    let (by, went) = ("The Mirror Builds".to_owned(), Ok(String::new()));
     let lowered = answer::Lowered {
         by,
         went,
@@ -524,6 +524,7 @@ fn a_look_opened_by_the_words_it_carried_says_so_with_why_no_copy_was_made() {
         Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
     };
     let lowered = |went| seen_by("The Mirror Builds", went);
+    let taken = || Ok(String::new());
     let told = "The Mirror Builds is told you saw it";
     // Its session is being told he saw it, and how that went is
     // said next: the line waits for it, and says the two as one.
@@ -532,19 +533,19 @@ fn a_look_opened_by_the_words_it_carried_says_so_with_why_no_copy_was_made() {
     assert_eq!(opened.lowered.try_iter().count(), 1, "told he saw it");
     notes(&opened, &["opening plan.md"]);
     // Another cell's telling isn't its own, and leaves it waiting.
-    let other = seen_by("The Gate Holds", Ok(()));
+    let other = seen_by("The Gate Holds", taken());
     opened.window.hear(other).expect("it hears");
     notes(&opened, &["The Gate Holds is told you saw it"]);
-    opened.window.hear(lowered(Ok(()))).expect("it hears");
+    opened.window.hear(lowered(taken())).expect("it hears");
     notes(&opened, &[told, carried, why]);
     // It is said once, and of no look opened by its copy.
-    opened.window.hear(lowered(Ok(()))).expect("it hears");
+    opened.window.hear(lowered(taken())).expect("it hears");
     notes(&opened, &[told]);
     at += Duration::from_secs(2);
     presses_and_it_opens(&mut opened, at, Some(why));
     at += Duration::from_secs(2);
     presses_and_it_opens(&mut opened, at, None);
-    opened.window.hear(lowered(Ok(()))).expect("it hears");
+    opened.window.hear(lowered(taken())).expect("it hears");
     notes(&opened, &[told]);
     // A session that couldn't be told leaves it said all the same.
     at += Duration::from_secs(2);
@@ -559,6 +560,49 @@ fn a_look_opened_by_the_words_it_carried_says_so_with_why_no_copy_was_made() {
     opened.window.lowers = gone;
     presses_and_it_opens(&mut opened, at + Duration::from_secs(2), Some(why));
     notes(&opened, &[carried, why]);
+}
+
+// The node says only that it handed his answer on. Its session may
+// still refuse it, and the look then stays with nothing to say why
+// unless the line does.
+#[test]
+fn an_answer_its_session_refused_is_said_with_why_whichever_word_comes_first() {
+    let (mut opened, _steered) = over_a_plan_of("session:s2");
+    let seen = |talk: &str| {
+        let (by, picked) = ("The Mirror Builds".to_owned(), None);
+        let went = Ok(talk.to_owned());
+        Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
+    };
+    let fails = |talk: &str, why: &str| {
+        let failed = json!({"at": "2026-12-08T11:00:01Z", "why": why});
+        let changed = json!({"key": format!("said:{talk}"), "kind": "said", "id": talk,
+            "address": "MIRROR", "act": "answer", "at": "2026-12-08T11:00:00Z",
+            "failed": failed});
+        Told::Node(Heard::Said(json!({"changed": [changed]})))
+    };
+    // The node hands it on, and then its session refuses it.
+    opened.window.hear(seen("t-1")).expect("it hears");
+    notes(&opened, &["The Mirror Builds is told you saw it"]);
+    let waits = fails("t-1", "it still waits");
+    opened.window.hear(waits).expect("it hears");
+    notes(
+        &opened,
+        &["The Mirror Builds didn't take that you saw it: it still waits"],
+    );
+    // A session's refusal that reaches the window ahead of the
+    // node's own word is said as that word comes, in its place.
+    let again = fails("t-2", "it was shown again");
+    opened.window.hear(again).expect("it hears");
+    opened.window.hear(seen("t-2")).expect("it hears");
+    notes(
+        &opened,
+        &["The Mirror Builds didn't take that you saw it: it was shown again"],
+    );
+    // A talk that is no answer of this window's says nothing here.
+    opened.window.modes.note = None;
+    let other = fails("t-3", "it still waits");
+    opened.window.hear(other).expect("it hears");
+    notes(&opened, &[]);
 }
 
 #[test]
