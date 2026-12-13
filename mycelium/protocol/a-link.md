@@ -1894,8 +1894,8 @@ The lines are:
     its process runs, the machine by the first 64 bytes of its name,
     of sixteen machines for each at most; the seventeenth is said by
     one line that runs asked of more machines were refused so, and
-    those after it by none. One asked of a machine over a link that machine
-    dialled is fed as any other: the asking machine's node hands
+    those after it by none. One asked of a machine over a link that
+    machine dialled is fed as any other: the asking machine's node hands
     its input to that link's process beside it a piece at a time
     (The Socket, `Carry`), which says each as above. Where a run's
     `Failed` opens with the other machine's name and says its node
@@ -4494,10 +4494,10 @@ Three seams shape a link:
   one that went while none lived on the worker, as lines do where
   a link opens ahead of the sessions after a start, and one whose
   sayer lived, where its link was told of the line before the
-  presence. One said under a name that, of the worker's living
-  sessions as it last read them, only ones it leaves this end
-  untold of answer to, past the most it tells another worker, is
-  not. Lines said again go at most 200 between two keeps, and the
+  presence. One is not said again where, of the worker's living sessions
+  as it last read them, only ones it leaves this end untold of answer to
+  its sender's name: those past the most it tells another worker. Lines
+  said again go at most 200 between two keeps, and the
   worker's log says how many went so. Each goes as it did the first
   time, and the worker judges it no more. This end judges it
   afresh, so one let go here at its two minutes is taken then. One
