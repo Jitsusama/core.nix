@@ -84,6 +84,26 @@ pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
 }
 
 /// Each machine noted under `state` as holding, or as one that may
+/// hold, a copy that stands of a stop whose record is kept here no
+/// longer, by name: the daemon ends the stop there, at a look where
+/// the machine doesn't wait to be tried again, and until it has,
+/// agents there may stay stopped by a stop nothing here lists. None
+/// noted as lacking the stop. As with
+/// [`resume_owed`], a daemon started since takes no note's word that
+/// a machine lacks a stop, and a note that reads as none names no
+/// machine: that one is said there, by its path.
+#[must_use]
+pub fn end_owed(state: &Path) -> Vec<String> {
+    let mut owed: Vec<String> = gone(state)
+        .iter()
+        .flat_map(|name| holding(state, name))
+        .collect();
+    owed.sort();
+    owed.dedup();
+    owed
+}
+
+/// Each machine noted under `state` as holding, or as one that may
 /// hold, a copy that stands of the stop kept under `name`.
 fn holding(state: &Path, name: &str) -> Vec<String> {
     let lacks = note::lacking();

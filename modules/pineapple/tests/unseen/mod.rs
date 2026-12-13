@@ -2,6 +2,8 @@
 //! resume's line says it, run as the command: after the stops it
 //! lists, and by a resume that found no stop its scope names; and of
 //! what a stop paused here that couldn't be read, by such a resume.
+//! And what the list says, after both, of a stop that may stand on
+//! another machine with none standing here for it.
 //!
 //! Run from an agent's shell the resume's case checks only that it is
 //! refused, and says so.
@@ -31,6 +33,21 @@ fn may_stand(unread: &Path) -> String {
     format!(
         "a stop that couldn't be read here may stand ({}: Is a directory (os error 21))",
         unread.display()
+    )
+}
+
+/// Notes under `state` that `machine` may hold a stop kept here no
+/// longer, and answers what the list says of it, each run of blanks
+/// in its name closed to one.
+fn end_owed(state: &Path, machine: &str) -> String {
+    let carried = state.join("pineapple/carried");
+    fs::create_dir_all(&carried).expect("a folder for the notes");
+    let note = json!({"machines": [{"machine": machine, "realm": null, "holds": null}]});
+    fs::write(carried.join("gone.json"), note.to_string()).expect("a note of a stop given");
+    let named = machine.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!(
+        "{named} is still owed the end of a stop kept here no longer, which the daemon \
+         gives, trying until it takes it"
     )
 }
 
@@ -68,6 +85,49 @@ fn a_stop_that_couldnt_be_read_is_said_after_the_stops_listed() {
         "a record that couldn't be read is said once, by its path and why, straight \
          after the stops that were, and where none was read no stop is said to \
          stand of those read only"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_listing_says_after_what_went_unread_what_may_stand_on_another_machine() {
+    let state = scratch("unseen-elsewhere");
+    let owed = end_owed(&state, "far    off");
+    let alone = listing(&state);
+    let may = may_stand(&unread(&state));
+    let beside = listing(&state);
+    assert_eq!(
+        (alone, beside),
+        (
+            format!("{LISTED}{owed}\n"),
+            format!("{LISTED}{may}\n{owed}\n")
+        ),
+        "a machine noted as one that may hold a stop kept here no longer is named \
+         after the stops listed, none of which is that stop, on a line of its own \
+         laid out as the list's other words from outside are, and after what went \
+         unread where something did"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_answer_for_a_program_notes_what_may_stand_on_another_machine_too() {
+    let state = scratch("unseen-json-elsewhere");
+    let owed = end_owed(&state, "far");
+    let may = may_stand(&unread(&state));
+    let said = pineapple(&state, &["stops", "--json"], false);
+    let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
+    let notes = String::from_utf8_lossy(&said.stderr);
+    assert_eq!(
+        (answer, notes.trim(), said.status.code()),
+        (
+            Some(json!({"schema": "pineapple.stops/1", "stops": [record(&state)]})),
+            format!("{may}\n{owed}").as_str(),
+            Some(0)
+        ),
+        "a program is answered the stops read and nothing else, and what may stand \
+         on another machine is a note on its error output, after the note of what \
+         went unread: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

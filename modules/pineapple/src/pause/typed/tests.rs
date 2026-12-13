@@ -11,6 +11,7 @@ use crate::resume;
 
 mod carried;
 mod closed;
+mod elsewhere;
 mod far;
 mod marks;
 mod unpaused;

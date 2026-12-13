@@ -95,34 +95,69 @@ pub struct Beside {
 /// so, and of a note torn under a stop resumed nothing here mends
 /// that.
 fn carried(beside: &Beside) -> String {
-    let unread = |what: &str| {
-        format!(
-            "; a stop given to other machines, or what is noted of one, couldn't be \
-             read here ({}), so agents on one may stay stopped",
-            closed(what)
-        )
-    };
-    let unread = beside.carried_unread.as_deref().map(unread);
-    format!("{}{}", owed(beside), unread.unwrap_or_default())
+    let owed = still_owed(&beside.carried, RESUME_OWED);
+    let unread = beside.carried_unread.as_deref().map(given_unread);
+    let mut said = String::new();
+    for one in [owed, unread].into_iter().flatten() {
+        said.push_str("; ");
+        said.push_str(&one);
+    }
+    said
 }
 
-/// What [`carried`] says of each machine named as still owed a
-/// resume.
-fn owed(beside: &Beside) -> String {
-    let machines: Vec<&str> = beside.carried.iter().map(String::as_str).collect();
+/// What a machine is still owed of a stop resumed here.
+const RESUME_OWED: &str = "the resume of a stop resumed here";
+
+/// What a machine is still owed of a stop whose record is kept here
+/// no longer, which the daemon ends there ([`carry::end_owed`]).
+const END_OWED: &str = "the end of a stop kept here no longer";
+
+/// What is said of the `machines` still owed `what` of a stop, its
+/// resume or its end; nothing of none.
+fn still_owed(machines: &[String], what: &str) -> Option<String> {
+    let machines: Vec<&str> = machines.iter().map(String::as_str).collect();
     match machines.len() {
-        0 => String::new(),
-        1 => format!(
-            "; {} is still owed the resume of a stop resumed here, which the daemon \
-             gives, trying until it takes it",
+        0 => None,
+        1 => Some(format!(
+            "{} is still owed {what}, which the daemon gives, trying until it takes it",
             one_line(machines[0], " ")
-        ),
-        _ => format!(
-            "; {} are still owed the resume of a stop resumed here, which the daemon \
-             gives, trying until each takes it",
+        )),
+        _ => Some(format!(
+            "{} are still owed {what}, which the daemon gives, trying until each takes it",
             and(&machines)
-        ),
+        )),
     }
+}
+
+/// What is said of `what`, by its path, that went unread of the
+/// stops given to other machines.
+fn given_unread(what: &str) -> String {
+    format!(
+        "a stop given to other machines, or what is noted of one, couldn't be \
+         read here ({}), so agents on one may stay stopped",
+        closed(what)
+    )
+}
+
+/// What `pineapple stops` says, after the stops it lists, of stops
+/// that may stand on other machines with none standing here for
+/// them, a line each, as the stops under `state` and what is noted
+/// of them read: the machines still owed the resume of a stop
+/// resumed here, as a resume typed names them; the machines still
+/// owed the end of a stop kept here no longer, as one lost or taken
+/// away; and what went unread of the stops given to other machines,
+/// as a resume typed says it. Each is what the daemon's notes say,
+/// so of a machine it says may hold, not holds
+/// ([`carry::resume_owed`]). Nothing where nothing is noted so.
+#[must_use]
+pub fn elsewhere(state: &Path) -> Vec<String> {
+    let (resumes, unread) = carry::resume_owed(state);
+    let said = [
+        still_owed(&resumes, RESUME_OWED),
+        still_owed(&carry::end_owed(state), END_OWED),
+        unread.as_deref().map(given_unread),
+    ];
+    said.into_iter().flatten().collect()
 }
 
 /// What [`line`] says of what a stop paused that couldn't be read.

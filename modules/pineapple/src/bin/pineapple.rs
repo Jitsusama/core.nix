@@ -3,6 +3,9 @@
 //!
 //! `pineapple`, or `pineapple stops`, says each stop standing: its id,
 //! whether it is still in shadow, what it reaches, who said it and where.
+//! After them it says what may stand on another machine with no stop
+//! standing here for it: a machine still owed a stop's resume or its
+//! end, and what of the stops given to other machines went unread.
 //! `pineapple resume <scope>` resumes the stops a scope names: `all`, a
 //! stop's id, or one of its reaches as `stops` shows it, such as
 //! `pr:owner/name#12` or `quest:ID`. Each record is marked resumed, never
@@ -437,23 +440,33 @@ fn stops(context: &terminal_kit::Context) -> Result<(), Failure> {
     // One read answers both the stops standing and what went unread
     // beside them, so no record is left out of one and read by the other.
     let (standing, unread) = resume::read(&folder());
+    // A record that couldn't be read is among none of those standing,
+    // and may stand: it is said after them, and after it what may
+    // stand on other machines with no stop standing here for it,
+    // which the list would otherwise pass over in silence.
+    let may_stand = may_stand(&unread);
+    let stands = match (standing.is_empty(), &may_stand) {
+        (true, None) => "no stop stands\n".to_owned(),
+        (true, Some(_)) => "no stop that could be read stands\n".to_owned(),
+        (false, _) => listed(&standing),
+    };
+    let beside: Vec<String> = may_stand
+        .into_iter()
+        .chain(pause::typed::elsewhere(&state()))
+        .collect();
     let written = match context.format() {
         Format::Text => {
-            // A record that couldn't be read is among none of those
-            // standing, and may stand: it is said after them, laid out
-            // as the list's own words from outside are.
-            let may_stand = pause::typed::first_unread(&folder(), &unread)
-                .map(|unread| format!("{}\n", spaced(&pause::typed::unseen(&unread))));
-            let stands = match (standing.is_empty(), &may_stand) {
-                (true, None) => "no stop stands\n".to_owned(),
-                (true, Some(_)) => "no stop that could be read stands\n".to_owned(),
-                (false, _) => listed(&standing),
-            };
-            context.say(&format!("{stands}{}", may_stand.unwrap_or_default()))
+            // Each laid out as the list's own words from outside are.
+            let mut said = stands;
+            for line in &beside {
+                said.push_str(&spaced(line));
+                said.push('\n');
+            }
+            context.say(&said)
         }
         _ => answer_beside(
             context,
-            &unread,
+            &beside,
             &json!({
                 "schema": "pineapple.stops/1",
                 "stops": standing.iter().map(|stop| &stop.record).collect::<Vec<_>>(),
@@ -463,19 +476,26 @@ fn stops(context: &terminal_kit::Context) -> Result<(), Failure> {
     written.map_err(|error| couldnt_write(&error))
 }
 
-/// Answers a program `answer`, and notes beside it what a read of
-/// the stops left `unread`, among which a stop may stand, where it
-/// left anything. The answer has no word for it, which would be a
-/// wire word, so it is a note on the error output, ahead of the
-/// answer: whoever reads what the program said there hears of it. A
-/// note that can't be written fails nothing, the answer least of all.
+/// What is said of what a read of the stops left `unread`, among
+/// which a stop may stand; nothing where it left nothing.
+fn may_stand(unread: &resume::Unread) -> Option<String> {
+    pause::typed::first_unread(&folder(), unread).map(|unread| pause::typed::unseen(&unread))
+}
+
+/// Answers a program `answer`, and notes `beside` it, in order, what
+/// the answer has no word for: what a read of the stops left unread,
+/// among which a stop may stand, and, after the list, what may stand
+/// on other machines. A word for either would be a wire word, so each
+/// is a note on the error output, ahead of the answer: whoever reads
+/// what the program said there hears of it. A note that can't be
+/// written fails nothing, the answer least of all.
 fn answer_beside(
     context: &terminal_kit::Context,
-    unread: &resume::Unread,
+    beside: &[String],
     answer: &Value,
 ) -> io::Result<()> {
-    if let Some(unread) = pause::typed::first_unread(&folder(), unread) {
-        let _ = context.tell("caution", "warning", &pause::typed::unseen(&unread));
+    for note in beside {
+        let _ = context.tell("caution", "warning", note);
     }
     context.answer(answer)
 }
@@ -593,7 +613,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         // unread: a stop there is among none of those resumed.
         _ => answer_beside(
             context,
-            &unread,
+            may_stand(&unread).as_slice(),
             &json!({
                 "schema": "pineapple.resumed/1",
                 "resumed": resumed,
