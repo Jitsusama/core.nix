@@ -678,14 +678,18 @@ in
   # So does one that builds a first home without the record, there being
   # no last build to keep, or that lists a declared row past a link in the
   # documents leading to a file of the home's own, or that passes over a
-  # file of its own the documents won't take. The service below fails
-  # with it. The switch goes on past that code alone, saying in a line of
-  # its own that the last home still serves, or that one was built past
-  # what the builder said, and that it builds again when the record next
-  # changes, since home-manager ends at the first step that fails, and the
-  # steps after this one, its units' reload among them, shouldn't wait on
-  # what sessions write. Any other failure of the builder's is the
-  # machine's own, and ends the switch here (home/at-a-switch.py).
+  # file of its own the documents won't take, or finds the documents barred
+  # to this account. The service below fails with it. The switch goes on
+  # past that code alone, saying in a line of its own that the last home
+  # still serves, or that one was built past what the builder said, and
+  # that `systemctl --user start local-sites-home` builds it again once
+  # what the builder said is mended, since home-manager ends at the first
+  # step that fails, and the steps after this one, its units' reload among
+  # them, shouldn't wait on what sessions write. The path unit builds only
+  # when the record changes, which clearing the documents never does, so
+  # the command is the remedy said. Any other failure of the builder's is
+  # the machine's own, a disk with no room or a read-only one among them
+  # (home/laying.py), and ends the switch here (home/at-a-switch.py).
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run ${atASwitch}
   '';

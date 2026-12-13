@@ -30,12 +30,16 @@
 # to a file of the home's own, which is listed, named with the link and
 # given no strip, the build ending by that code. A record that holds no list
 # of sites, or nests past what Python parses, keeps the last build, says why
-# and ends 0. What stands in the way of a file of the home's own in the
-# sites' folder (a folder of its name, a link to a declared site's page) is
-# said in one line and passed over, the rest of the home written and the
-# build ending by that code; a file there that is no UTF-8 is written over,
-# and a copy another build is writing is no file of this one's. Every case
-# runs, so one failure names each case that fails.
+# and ends 0, over a home already built. What stands in the way of a file of
+# the home's own in the sites' folder (a folder of its name, a link to a
+# declared site's page) is said in one line, in the home's own words, and
+# passed over, the rest of the home written and the build ending by that
+# code, its last line saying that what was passed over stays so and what
+# builds it again; a file there that is no UTF-8 is written over, and a copy
+# another build is writing is no file of this one's. A declared row's fault
+# ends the build by neither 0 nor that code. Every case runs, so one failure
+# names each case that fails (home-tells-whose-fault-it-is.sh holds the rest
+# of what the folder and the disk can do).
 # usage: home-builds-past-a-bad-row.sh <python> <sources>
 set -euo pipefail
 
@@ -297,7 +301,7 @@ unstripped() {
 mkdir -p "$work/a folder named without its slash/gull"
 unstripped "a folder named without its slash" \
   '{"path": "gull", "name": "Gull", "kind": "mock", "strip": true}' \
-  '"gull"' "it can't be read or written (Is a directory)"
+  '"gull"' "it can't be read or written (a folder stands there)"
 mkdir -p "$work/a page that isn't UTF-8/gull"
 printf '<!doctype html>\n<body>\n\xff\n' > "$work/a page that isn't UTF-8/gull/index.html"
 unstripped "a page that isn't UTF-8" "$gull, \"strip\": true}" \
@@ -313,7 +317,7 @@ unstripped "a page with nowhere for a strip" "$gull, \"strip\": true}" \
 mkdir -p "$work/a page named by nothing/gull"
 printf '<!doctype html>\n<body>\n' > "$work/a page named by nothing/gull/index.html"
 unstripped "a page named by nothing" "$gull, \"strip\": true, \"pages\": {\"\": \"test\"}}" \
-  '"gull/"' "it can't be read or written (Is a directory)"
+  '"gull/"' "it can't be read or written (a folder stands there)"
 grep -qs 'sites strip' "$work/a page named by nothing/gull/index.html" ||
   fail "a page named by nothing: the site's own page got no strip"
 
@@ -365,20 +369,20 @@ unread_beside='{"sites": [{"path": "./grove/", "kind": "tour"}, "Gull"]}'
 echo "$unread_beside" > "$work/$beside/sites.json"
 rows="home: row 2 of sites.json $no_object"$'\n'
 stays "$beside" "$rows" "no row of sites.json can be read" "$work/declared.json"
-# A record that can't be opened is said in one line, with its path and the
-# system's own reason, never a traceback.
+# A record that can't be opened is said in one line, with its path and what
+# stands there in the home's own words, never a traceback.
 built "a record that can't be opened" "$gull}"
 rm "$work/a record that can't be opened/sites.json"
 mkdir "$work/a record that can't be opened/sites.json"
 stays "a record that can't be opened" "" \
-  "$work/a record that can't be opened/sites.json can't be opened (Is a directory)"
+  "$work/a record that can't be opened/sites.json can't be opened (a folder stands there)"
 # A record that is no plain file is refused before it is read, so a pipe
 # nobody writes to keeps no build waiting.
 built "a record that is a pipe" "$gull}"
 rm "$work/a record that is a pipe/sites.json"
 mkfifo "$work/a record that is a pipe/sites.json"
 stays "a record that is a pipe" "" \
-  "$work/a record that is a pipe/sites.json can't be opened (it is no plain file)"
+  "$work/a record that is a pipe/sites.json can't be opened (no plain file stands there)"
 
 # Holds that the build of $1, with no home built yet in $work/$1, builds one
 # all the same of what it can read, the rows Nix declares where $4 gives
@@ -425,21 +429,21 @@ first "$beside, with no home yet" "$rows" "no row of sites.json can be read" \
   "$work/declared.json" "1 sites, 0 kept; strips on 0 pages; left out 1 row" "- [The grove] "
 unopened="a record that can't be opened, with no home yet"
 mkdir -p "$work/$unopened/sites.json"
-first "$unopened" "" "$work/$unopened/sites.json can't be opened (Is a directory)" \
+first "$unopened" "" "$work/$unopened/sites.json can't be opened (a folder stands there)" \
   "$work/declared.json" "1 sites, 0 kept; strips on 0 pages" "- [The grove] "
 
 # A record with no rows at all is no slip: it builds the home with nothing
 # on it, and every list.
 mkdir -p "$work/no rows"
 echo '{"sites": []}' > "$work/no rows/sites.json"
-none=0
+ended=0
 "$python" "$sources/home.py" "$sources" "$work/no rows" "$theme" > "$work/no rows.out" \
-  2> "$work/no rows.said" || none=$?
+  2> "$work/no rows.said" || ended=$?
 page="$work/no rows/index.html"
 said=$(< "$work/no rows.out")
 told=$(< "$work/no rows.said")
-if [ "$none" != 0 ]; then
-  fail "no rows: the build ended $none: ${told##*$'\n'}"
+if [ "$ended" != 0 ]; then
+  fail "no rows: the build ended $ended: ${told##*$'\n'}"
 elif [ ! -f "$page" ]; then
   fail "no rows: no page was written: $said"
 elif ! grep -q '0 growing' "$page" || grep -q 'class="bed"' "$page"; then
@@ -484,7 +488,8 @@ stood_in "a lone bad row a declared row stands in for" \
 
 # Holds that the rows $2, declared as Nix's, fail the build of $1 before it
 # writes anything, its last line on standard error ending "the declared rows
-# can't be listed: $3".
+# can't be listed: $3", and by no code a switch goes on past, since the
+# fault is the machine's.
 undeclared() {
   local ended=0 written
   mkdir -p "$work/$1"
@@ -493,8 +498,8 @@ undeclared() {
     > /dev/null 2> "$work/$1.said" || ended=$?
   told=$(tail -n 1 "$work/$1.said")
   written=$(ls -A "$work/$1")
-  if [ "$ended" = 0 ]; then
-    fail "$1: the build went on"
+  if [ "$ended" = 0 ] || [ "$ended" = "$record" ]; then
+    fail "$1: the build ended $ended, as no fault of the machine's does"
   elif [[ $told != *"the declared rows can't be listed: $3" ]]; then
     fail "$1: it failed saying: $told"
   elif [ -n "$written" ]; then
@@ -546,22 +551,28 @@ elif grep -q 'sites strip' "$work/$linked/index.html"; then
   fail "$linked: the home's own index.html took a strip"
 fi
 
-# Holds that the record $2 is no row's fault: the build of $1 ends 0, writes
-# nothing, and says why in the words a record that can't be read always had,
-# with $3 as the reason where the reason is the builder's own to word.
+# Holds that the record $2 is no row's fault: the build of $1, over a home
+# already built there, ends 0, writes over nothing, and says why in the
+# words a record that can't be read always had, with $3 as the reason where
+# the reason is the builder's own to word.
 unread() {
-  local ended=0 said why
+  local ended=0 said why before after
   mkdir -p "$work/$1"
+  echo '{"sites": []}' > "$work/$1/sites.json"
+  "$python" "$sources/home.py" "$sources" "$work/$1" "$theme" > /dev/null ||
+    fail "$1: the home wasn't built first"
   printf '%s\n' "$2" > "$work/$1/sites.json"
+  before=$(cd "$work/$1" && find . -type f -printf '%p %T@\n' | sort)
   said=$("$python" "$sources/home.py" "$sources" "$work/$1" "$theme" 2> "$work/$1.said") ||
     ended=$?
+  after=$(cd "$work/$1" && find . -type f -printf '%p %T@\n' | sort)
   why=${said#*\(}
   why=${why%\)*}
   if [ "$ended" != 0 ]; then
     told=$(tail -n 1 "$work/$1.said")
     fail "$1: the build ended $ended: ${told:0:120}"
-  elif [ -e "$work/$1/index.html" ]; then
-    fail "$1: a page was written: $said"
+  elif [ "$before" != "$after" ]; then
+    fail "$1: the last build was written over"
   elif [[ $said != "home: sites.json can't be read ("*"), so the last build stays" ]]; then
     fail "$1: it said: ${said:0:200}"
   elif [ -n "${3:-}" ] && [ "$why" != "$3" ]; then
@@ -608,14 +619,19 @@ in_folder() {
 # The sites' folder is the sessions' to write, so what stands there in the
 # way of a file of the home's own is no fault of the machine's: it is said,
 # naming the file, and passed over, every other file is written, and the
-# build ends by the record's code, which a switch goes on past.
+# build ends by the record's code, which a switch goes on past. What stands
+# there is said in the home's own words, which every system says alike, and
+# the last line says that it stays so, and what builds the home again.
+stays="home: 1 passed over, and each stays so until the folder is cleared; then"
+stays+=" \`systemctl --user start local-sites-home\` builds it again."
+folder="in the sites' folder"
 mkdir -p "$work/a list that is a folder/wren" "$work/a list that is a folder/llms.txt"
 in_folder "a list that is a folder" "$record" \
-  "home: llms.txt in the sites' folder can't be written (Is a directory): passed over" \
+  "home: llms.txt $folder can't be written (a folder stands there): passed over"$'\n'"$stays" \
   index.html index.md rows.json
 mkdir -p "$work/an old script that is a folder/wren" "$work/an old script that is a folder/home.js"
 in_folder "an old script that is a folder" "$record" \
-  "home: home.js in the sites' folder can't be taken away (Is a directory): passed over" \
+  "home: home.js $folder can't be taken away (a folder stands there): passed over"$'\n'"$stays" \
   index.html llms.txt index.md rows.json
 
 # A file of the home's own that is no UTF-8 is only what the home writes

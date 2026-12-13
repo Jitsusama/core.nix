@@ -8,10 +8,14 @@
 # when it builds again: where a home was built before, that it wasn't built
 # and the last one still serves; where none was, that one was built past
 # what the builder said. So it does over the sites' folder, here a folder
-# standing where a list of the home's goes. On a sound record the switch
-# goes on with no such line, the builder's own reaching standard output.
-# Over any other failure, here a builder that ends 1 in the real one's
-# place, the switch ends at the home's step, and says no such line. The
+# standing where a list of the home's goes, which the builder says stays
+# until the folder is cleared. When it builds again is said as the one
+# command that always does, once what the builder said is mended. On a
+# sound record the switch goes on with no such line, the builder's own
+# reaching standard output. Over any other failure the switch ends at the
+# home's step, and says no such line: a builder that ends 1 in the real
+# one's place, which leaves a mark that it ran, and the real builder on
+# rows the machine declares wrongly and with no sources to build from. The
 # builder is the word of the step that ends home.py. Every case runs, so
 # one failure names each case that fails.
 set -o errexit -o nounset -o pipefail
@@ -27,7 +31,8 @@ if [[ ! ${step} =~ [^[:space:]\']*home\.py ]]; then
   exit 1
 fi
 builder=${BASH_REMATCH[0]}
-again="it builds again when sites.json next changes, and the switch goes on"
+start="\`systemctl --user start local-sites-home\` builds it again"
+again="once what the builder said is mended, ${start}, and the switch goes on"
 failed=0
 
 fail() {
@@ -50,8 +55,9 @@ switched() {
   "${BASH}" "${1}/switch.sh" > "${1}/out" 2> "${1}/said" || true
 }
 
-# Holds that the switch in $1 went on: the builder said $2, the step said
-# "local-sites: $3" and when the home builds again, and the step after ran.
+# Holds that the switch in $1 went on over $4, which the case planted: the
+# builder said $2, the step said "local-sites: $3" and when the home builds
+# again, and the step after ran.
 went_on() {
   local said
   said=$(< "${1}/said")
@@ -60,7 +66,7 @@ went_on() {
   elif ! grep -qxF "local-sites: ${3}; ${again}" "${1}/said"; then
     fail "${1}: the step didn't say \"local-sites: ${3}; ${again}\"; it said: ${said}"
   elif [[ ! -e ${1}/went-on ]]; then
-    fail "${1}: the step ended the switch over a record it can't open, after saying: ${said}"
+    fail "${1}: the step ended the switch over ${4}, after saying: ${said}"
   fi
 }
 
@@ -68,8 +74,8 @@ went_on() {
 mkdir -p kept/sites/sites.json
 echo 'the last home' > kept/sites/index.html
 switched kept
-went_on kept "can't be opened (Is a directory), so the last build stays" \
-  "the home wasn't built, so the last one still serves"
+went_on kept "can't be opened (a folder stands there), so the last build stays" \
+  "the home wasn't built, so the last one still serves" "a record that is a folder"
 last=$(< kept/sites/index.html)
 [[ ${last} == 'the last home' ]] || fail "kept: the last home was written over"
 
@@ -78,8 +84,8 @@ last=$(< kept/sites/index.html)
 mkdir -p first/sites/sites.json
 switched first
 none="and no home is built yet, so this one is built with none of the record's rows"
-went_on first "can't be opened (Is a directory), ${none}" \
-  "the home was built past what is said above"
+went_on first "can't be opened (a folder stands there), ${none}" \
+  "the home was built past what is said above" "a record that is a folder, with no home yet"
 [[ -s first/sites/index.html ]] || fail "first: no home was built"
 
 # The sites' folder is the sessions' to write as the record is, so a folder
@@ -88,8 +94,10 @@ went_on first "can't be opened (Is a directory), ${none}" \
 mkdir -p held/sites/llms.txt
 echo '{"sites": []}' > held/sites/sites.json
 switched held
-went_on held "home: llms.txt in the sites' folder can't be written (Is a directory): passed over" \
-  "the home was built past what is said above"
+passed="home: llms.txt in the sites' folder can't be written (a folder stands there): passed over"
+passed+=$'\n'"home: 1 passed over, and each stays so until the folder is cleared; then ${start}."
+went_on held "${passed}" "the home was built past what is said above" \
+  "a folder where the home's llms.txt goes"
 [[ -s held/sites/index.html ]] || fail "held: no home was built"
 
 # A sound record, which is every ordinary switch: the home is built, the
@@ -106,15 +114,40 @@ elif ! grep -q '^home: [0-9]* sites, ' sound/out; then
   fail "sound: the builder's own line didn't reach the switch's output: $(< sound/out)"
 fi
 
+# Holds that the switch in $1 ended at the home's step over $2, which is the
+# machine's own fault, the step saying $3 and never that the switch goes on.
+ended_there() {
+  local said
+  said=$(< "${1}/said")
+  if [[ -e ${1}/went-on ]]; then
+    fail "${1}: the switch went on past ${2}, the step saying: ${said}"
+  elif [[ ${said} == *"the switch goes on"* ]]; then
+    fail "${1}: the step said the switch goes on, and ended it: ${said}"
+  elif [[ ${said} != *"${3}"* ]]; then
+    fail "${1}: the step didn't say \"${3}\" over ${2}; it said: ${said}"
+  fi
+}
+
 # Any other failure is the machine's own, and a switch is where it is seen.
+# The builder standing in leaves a mark, so one that never ran is no pass.
 mkdir -p ends-1/sites
-printf 'import sys\n\nsys.exit(1)\n' > ends-1/home.py
+printf 'import sys\nfrom pathlib import Path\n\nPath(__file__).with_name("ran").touch()\n' \
+  > ends-1/home.py
+echo 'sys.exit(1)' >> ends-1/home.py
 switched ends-1 "${step//"${builder}"/"${PWD}/ends-1/home.py"}"
-said=$(< ends-1/said)
-if [[ -e ends-1/went-on ]]; then
-  fail "ends-1: the switch went on past a builder that ended 1, the step saying: ${said}"
-elif [[ ${said} == *"the switch goes on"* ]]; then
-  fail "ends-1: the step said the switch goes on, and ended it: ${said}"
-fi
+ended_there ends-1 "a builder that ended 1" ""
+[[ -e ends-1/ran ]] || fail "ends-1: the builder standing in never ran: $(< ends-1/said)"
+
+# The real builder's own such ends: rows the machine declares that it can't
+# list, and no sources to build from.
+mkdir -p misdeclared/sites
+echo '{"sites": [{"path": "grove/", "name": "The grove", "kind": "tour"}]}' > misdeclared/rows.json
+[[ ${step} =~ [^[:space:]\']*local-sites-rows\.json ]] ||
+  fail "misdeclared: the step names no rows the machine declares"
+switched misdeclared "${step//"${BASH_REMATCH[0]:-none}"/"${PWD}/misdeclared/rows.json"}"
+ended_there misdeclared "rows declared wrongly" "the declared rows can't be listed"
+mkdir -p sourceless/sites sourceless/home
+switched sourceless "${step//" ${builder%/home.py} "/" ${PWD}/sourceless/home "}"
+ended_there sourceless "a builder with no sources" "sourceless/home/"
 
 exit "${failed}"

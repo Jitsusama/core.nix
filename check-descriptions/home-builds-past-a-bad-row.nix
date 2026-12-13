@@ -14,18 +14,25 @@
   with each control past the first thirty-two, each line or paragraph separator and each format
   character as its escape, and cuts it after sixty characters as the record writes them,
   whole at the sixtieth and cut at the next, never inside an escape, its own or the record's;
-  says a page that can't take its strip, being a folder, not UTF-8 or with nowhere for one, and
+  says a page that can't take its strip, being a folder, said as a folder stands there, not
+  UTF-8 or with nowhere for one, and
   lists its row all the same; keeps the last build where one stands, writing over nothing,
   saying so in one line on standard error after each row's and ending by the code sysexits
   keeps for a person's data, for a record whose rows are all bad, with rows declared beside it
   or none, and for one that can't be opened, a folder or a pipe, which it never waits on,
-  saying its path and why with no traceback; where no home is built yet, builds one of what it
+  saying its path and what stands there, in its own words, with no traceback; where no home is
+  built yet, builds one of what it
   can read, the rows Nix declares, saying that instead and ending by the same code; builds the
   home with nothing on it from a record with no rows; gives a bad row's place to the declared
   row that stands in for it, alone in the record or not, and says nothing of it; fails on a
   declared row it can't list, saying which, by its path or by its place, and why, before
-  writing anything; lists a declared row that only a link in the sites' folder leads to a file
-  of the home's own, naming the link, writing no strip through it and ending by that code; and
-  keeps the last build, saying why and ending 0, only for a record that holds no list of sites
-  or nests past what Python parses
+  writing anything, and by neither 0 nor that code; lists a declared row that only a link in
+  the sites' folder leads to a file of the home's own, at its path or at a file of the home's,
+  naming the link, writing no strip through it and ending by that code; keeps the last build,
+  saying why, writing over nothing and ending 0, for a record that holds no list of sites or
+  nests past what Python parses; says a folder standing where a list of its own goes, or where
+  a script it takes away stood, as a folder stands there, passes it over, writes every other
+  file and ends by that code, saying last that it stays so until the folder is cleared and the
+  command that builds it again; and writes over a file of its own that is no UTF-8, and past a
+  copy another build left under the one name every build once wrote by
 ''

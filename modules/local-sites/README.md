@@ -52,25 +52,39 @@ that are neither an object nor null or a page that is one of the home's
 own files, is left out alone and named in its log with why, and every
 other row is built; the line the home says as it builds counts the rows
 left out. A record that isn't JSON, or holds no list of sites, keeps the
-last build, and the build passes. Four faults of what sessions write
+last build, and the build passes; where no home is built yet it builds one
+with none of the record's rows, saying why, and passes too, so no machine
+is left without a home. Five faults of what sessions write
 fail it instead, each said in one line, by a code the builder keeps for
 them, so the home's service fails: a record that can't be opened, which
 keeps the last build where a home was built before and, where none was,
 leaves the home built all the same, of the rows declared; a record with
 rows of which none can be read, which does the same; and a link in the
 documents that leads a declared row to one of the home's own files, which
-is named, the row listed with no strip written through it; and whatever
+is named, the row listed with no strip written through it; whatever
 in the documents stands in the way of a file of the home's own, a folder
 of its name among them, which is named and passed over, every other file
-written. A file of the home's own that isn't UTF-8 is written over, and
-each build writes its copies under a name of its own, so one the path
-unit starts beside a switch's takes nothing of the other's. A record that
-is no plain file, a pipe among them, is refused as one that can't be
-opened, before it is read. A switch goes on past that code alone, saying
+written, the builder saying in its own words what stands there and, last,
+how many it passed over, that each stays so until the folder is cleared,
+and that `systemctl --user start local-sites-home` then builds it again;
+and documents this account may not write at all, which are said in one
+line, nothing written. A file of the home's own that isn't UTF-8, or that
+is a pipe or a link, is written over, and each build makes its copies
+new, through no link, under a name of its own, so one the path unit
+starts beside a switch's takes nothing of the other's, and takes away a
+copy it can't finish. Nothing in the documents is read unless it is a
+plain file, so a record or a page that is a pipe, a device or a folder is
+said and never waited on. A switch goes on past that code alone, saying
 in a line of its own that the home wasn't built and the last one still
-serves, or that it was built past what the builder said, and that it
-builds again when `sites.json` next changes. Any other failure of the
-builder is the machine's own, and ends the switch at the home's step. A
+serves, or that it was built past what the builder said, and that
+`systemctl --user start local-sites-home` builds it again once what the
+builder said is mended: the path unit builds only when `sites.json`
+changes, which clearing the documents never does. Any other failure of
+the builder is the machine's own, and ends the switch at the home's step:
+a disk with no room, a read-only mount, a spent quota and an I/O error
+among them, which are never passed over
+([`home/laying.py`][laying] tells the two apart, and
+`home-tells-whose-fault-it-is` holds each). A
 generation older than
 the sixth kind, the proposal, fails its activation while a proposal's row
 is recorded, since its builder has no word for the kind: roll forward to a
@@ -152,6 +166,7 @@ builds, each document still loading a script file of its own.
 | [`tests/`][tests]                   | the server run beside a stand-in daemon, and scripts'   |
 | [`kit/`][kit]                       | what every live site shares: feeds, records, the switch |
 | [`home/`][home]                     | the home's builder, its step at a switch and its styles |
+| [`home/laying.py`][laying]          | how the builder lays a file, and whose fault one is     |
 
 A live page's own test reads it in headless Chromium as Joel's browser
 would, through the real server beside a stand-in for its daemon. What
@@ -179,6 +194,7 @@ head that replaces it where the page is named redrawn.
 [kept]: ./kept-comments.sh
 [kit-build]: ./kit.sh
 [kit]: ./kit
+[laying]: ./home/laying.py
 [main]: ./src/main.rs
 [module]: ./home.nix
 [network]: ../net/site
