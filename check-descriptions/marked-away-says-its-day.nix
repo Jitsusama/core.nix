@@ -51,7 +51,8 @@
   been back in use ten minutes after a stillness that ended since the mark was said, a
   key heard in five of those minutes or more, the row saying it is asked and then that he
   is said back, and asks nothing while they are still, in use from before the mark, where
-  a key came in only four minutes of twenty, inside those ten minutes, at a locked screen,
+  a key came in only four minutes of twenty or in nine of ten at a locked screen, inside
+  those ten minutes, at a locked screen,
   with no key come or over a mark with no time; a door that refuses his keys is asked once for
   each coming back, leaves the row as it was and the press offered, and the minute's tick
   reads keys in use with no key newly come, each such ask written in the journal in words

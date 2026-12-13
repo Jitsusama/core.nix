@@ -491,11 +491,11 @@ ShellRoot {
     }
     // His keys in use from `since`: a key in each of `count` minutes, the
     // first of them `from` minutes after `since`, and whether any asked
-    // the door.
-    function typed(word, since, from, count) {
+    // the door. `locked` says they came at a locked screen.
+    function typed(word, since, from, count, locked) {
         let asked = false;
         for (let at = from; at < from + count; at += 1) {
-            keysAt(word, since, since + at * root.minute);
+            keysAt(word, since, since + at * root.minute, locked);
             asked = key() || asked;
         }
         return asked;
@@ -515,6 +515,12 @@ ShellRoot {
         asked.push(typed("here", root.saidAway - root.minute, 900, 6));
         const nudged = root.saidAway + 180 * root.minute;
         asked.push([1, 8, 12, 19].some(at => typed("here", nudged, at, 1)));
+        // Keys at a locked screen are nobody known to be him, so the nine
+        // minutes of them count for nothing once it is unlocked.
+        const shut = root.saidAway + 300 * root.minute;
+        typed("here", shut, 1, 9, true);
+        keysAt("here", shut, shut + 10 * root.minute);
+        asked.push(key());
         asked.push(typed("here", root.came, 1, 9));
         keysAt("here", root.came, root.came + 10 * root.minute, true);
         asked.push(key());
@@ -529,10 +535,10 @@ ShellRoot {
         piece.there = true;
         Expect.same("his keys ask nothing of the door while they are still, while in use "
             + "from before he said he's away, where a key came in only four minutes of "
-            + "twenty, inside their first ten minutes back, at a locked screen, with no "
-            + "key come, over a mark that bears no time, or where no door was found",
-            [asked, piece.press, told()],
-            [[false, false, false, false, false, false, false, false], null,
+            + "twenty or in nine of ten at a locked screen, inside their first ten minutes "
+            + "back, at a locked screen, with no key come, over a mark that bears no time, "
+            + "or where no door was found", [asked, piece.press, told()],
+            [[false, false, false, false, false, false, false, false, false], null,
                 [[act], holds, pressing]]);
         const asking = [key(), offers(), piece.context];
         root.after("his keys to say him back", () => piece.press !== null && !piece.asking, () => {
