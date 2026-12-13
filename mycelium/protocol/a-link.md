@@ -2161,62 +2161,63 @@ The lines are:
     `Started`, its reply `{"Taken": taken}`. `from` is the machine whose
     node was asked it by its own client, or which passes on a build it
     proved, which the asking end says as its own. `to`, a list of
-    machines' names, is the take's own word of the rooms its build goes
-    onward to once proved (The Socket), and is never sent with `onward`
-    beside it, so an end from before rooms were named, which passes
-    over `to`, reads a take of the one machine. `onward` with `to_all`,
-    each sent only as `true`, says every room; `onward` alone is what
-    an end from before rooms were named sends. The end that hears any
-    of them hands it to its node as it was said, and one older than a
-    word passes over it. The other
+    machines' names, is the take's own word of the worker machines its
+    build goes onward to once proved (The Socket), and is never sent
+    with `onward` beside it, so an end from before they were named,
+    which passes over `to`, reads a take of the one machine. `onward`
+    with `to_all`, each sent only as `true`, says every one; `onward`
+    alone is what an end from before they were named sends. The end that
+    hears any of them hands it to its node as it was said, and one older
+    than a word passes over it. The other
     end takes it
     only if something proved which machine asked and `from` is that
     machine; then it hands it to its own node's socket. A pinned link
-    key proves it. Between two rooms, each declaring itself a worker and
-    neither the other's maker nor its worker by its way in, this node's
-    own dial of a line of its SSH file proves it too, for the machine
-    that line's far end first said it is: of two rooms only one dials,
-    and the room that dialled is passed a build over the line it
+    key proves it. Between two machines, each declaring itself a worker
+    and neither the other's maker nor its worker by its way in, this
+    node's own dial of a line of its SSH file proves it too, for the
+    machine that line's far end first said it is: of the two only one
+    dials, and the one that dialled is passed a build over the line it
     dialled, which proves a place and no name, where the key its link
-    came in by proved to the room it dialled which room it is: an end
+    came in by proved to the one it dialled which machine it is: an end
     passes a build on only to an end something proved. A line proves
     less than a
-    key, and the end it proves gains this much: it has the room fetch a
-    path its nix's caches serve before nix is asked who signed it, one
-    take at a time, which a take from the machine that made the room
-    waits behind; and a build the room's own key signed, no older than
-    its floor, goes on trial there, which holds off every other take
-    until the trial ends. Nothing that key didn't sign runs. A sibling
-    proved either
+    key, and the end it proves gains this much: it has the machine that
+    takes fetch a path its nix's caches serve before nix is asked who
+    signed it, one take at a time, which a take from that one's maker
+    waits behind; and a build the taking machine's own key signed, no
+    older than its floor, goes on trial there, which holds off every
+    other
+    take until the trial ends. Nothing that key didn't sign runs. A
+    sibling proved either
     way is taken a build of `mycelium` alone, which the node holds to
     its own key and floor whoever asked, and only where the take says
     `passed`, which a node says, as `true`, of a build its own health
     proved as it passes it on and of no other take, or where the take
-    names this room among the rooms it goes onward to (`to`), as one a
-    process asked at the other room's socket does (below). Any other
+    names this machine among those it goes onward to (`to`), as one a
+    process asked at the other's socket does (below). Any other
     is refused,
     `HERE takes a build of mycelium from OTHER, a room beside it, only
     where OTHER's node says it proved the build and passes it on, or
     where the take names HERE among the rooms it goes onward to, and
     this take does neither: one asked at OTHER's socket of every room,
     or of rooms HERE isn't among, is none, and a node older than both
-    words says neither`. One handed on that only names the room is
+    words says neither`. One handed on that only names the machine is
     said so in the end's log, `take: OTHER asked it at its own socket
     and named HERE: no room is said to have proved the build, and HERE
-    takes it as one passed on, which its mark holds`, and the room's
-    node is told of either that a room beside it asks, so the mark that
-    keeps the room on the build it runs holds both. A take that names
-    the room is told so from any other end too, the machine that made
-    the room alone left out, since a take is heard ahead of the facts
-    said before it and the room may hold its asker as no room yet:
+    takes it as one passed on, which its mark holds`, and that machine's
+    node is told of either that a sibling machine asks, so the mark that
+    keeps it on the build it runs holds both. A take that names the
+    machine is told so from any other end too, the machine that made it
+    alone left out, since a take is heard ahead of the facts said before
+    it and the machine may hold its asker as no sibling yet:
     `take: OTHER asked it and named HERE, and HERE doesn't hold OTHER
     as a room beside it: its node is told the take is one passed on,
     which a stay mark laid on HERE holds, as of every end but the
     machine HERE reads as having made it`. So is a take that says
-    `passed`, as one passed to every room does and names none: `take:
-    OTHER asked it and said its node passes it on, and HERE doesn't
-    hold OTHER as a room beside it: its node is told the take is one
-    passed on, which a stay mark laid on HERE holds, as of every end
+    `passed`, as one passed to every worker machine does and names none:
+    `take: OTHER asked it and said its node passes it on, and HERE
+    doesn't hold OTHER as a room beside it: its node is told the take is
+    one passed on, which a stay mark laid on HERE holds, as of every end
     but the machine HERE reads as having made it`. The machine that
     made this one is the end it reads as such at each take, by the
     record its node reads before it lays or lifts its mark at that
@@ -2230,9 +2231,9 @@ The lines are:
     said the word and isn't read so has its take weighed as where it
     never said it, from the first judgement of the take on and for
     the take alone: where this machine declares itself a worker, one
-    that declares itself a worker is a room beside this one, refused
-    a take that says neither word and a harness and held where its
-    take says either, and one yet to say what it declares is refused
+    that declares itself a worker is a sibling machine of this one,
+    refused a take that says neither word and a harness and held where
+    its take says either, and one yet to say what it declares is refused
     until it does, as a worker's take is while this machine's own
     node has yet to say what it declares; any other is held where
     its take says either. Which frame is judged next still goes by
@@ -2279,7 +2280,7 @@ The lines are:
     record that named another as this link opened is read anew once
     the link opens again, and the link ends for that at its next keep
     after the mend, a minute at most where no act of its share runs
-    longer`. So the machine that did make a room reads
+    longer`. So the machine that did make this one reads
     there what to mend and in which order: an end reads the mark at
     each take, so the name is written first, and a name another end
     said first never stands unmarked. The answer names the two
@@ -2301,32 +2302,32 @@ The lines are:
     for itself, from a record laid as the machine was made on a
     machine that declares itself a worker, says the name as
     `made_by` of its machine to every end that takes facts, an
-    end weighed against the record too, so that a room the same
-    maker made can tell a room beside. Where it reads none so,
+    end weighed against the record too, so that a machine the same
+    maker made can tell a sibling. Where it reads none so,
     the record kept on an end's first word, the machine declaring
     no worker, or its machine only measured while its node is slow
     to answer, no `made_by` is said, and a hand reads the name in
-    `made-by` on the room. Those lines are the dialled end's own,
-    so a room of a build before they named none still says which
+    `made-by` on that machine. Those lines are the dialled end's own,
+    so a machine of a build before they named none still says which
     machine to an end that dials it. A
     sibling's `harness` is
-    refused, as no room passes one on, and a sibling nothing proved is
-    refused every take and told which proof it lacked. Each take an end
-    refuses a sibling is said with why in the log of the node that
-    dialled their link: the refusing room's own where it dialled, and
-    the asking room's where that room did, since the end a machine
-    dialled says its lines to that machine's dial, which says them on in
-    its own log. `passed` proves
+    refused, as no worker machine passes one on, and a sibling nothing
+    proved is refused every take and told which proof it lacked. Each
+    take an end refuses a sibling is said with why in the log of the
+    node that dialled their link: the refusing machine's own where it
+    dialled, and the asking machine's where that one did, since the end
+    a machine dialled says its lines to that machine's dial, which says
+    them on in its own log. `passed` proves
     nobody: a sibling, which a key or a line's dial proved, is handed
-    on for only with it or the room's name, of the machine that made
+    on for only with it or this machine's name, of the machine that made
     this one it changes nothing, and of any other end a key proved it
     only has the node told the take is passed on, as above; an
     end older than the word passes over it, and takes a keyed sibling's
-    take whether or not it is said. That a sibling is a room is its own
-    word, so this narrows what a room's node asks and nothing a holder
-    of its key may: an end a key proved that declares itself no worker
-    is handed on for either kind, as any lasting machine a key proves
-    is, and a
+    take whether or not it is said. That a sibling is a worker machine
+    is its own word, so this narrows what a worker machine's node asks
+    and nothing a holder of its key may: an end a key proved that
+    declares itself no worker is handed on for either kind, as any
+    lasting machine a key proves is, and a
     lasting machine takes nothing over a line it dialled. Any other
     worker is refused as before. No end hands a take on, and `from` is
     there so that one written to later, keeping the first asker's name,
@@ -2334,15 +2335,15 @@ The lines are:
     proves the asker is never its word. It is sent only to an end saying
     `takes`, by either end of a link: the dialled end, whose link runs
     outside its node, sends one its node hands it on the `Carry` connection,
-    where it said `takes` as it connected (The Socket), so of two rooms each
-    passes a build to the other. No time limits the answer, since a fetch
-    takes minutes. A machine that takes mycelium restarts its node, which
-    may end the link before the answer crosses; where the other end asked
-    its node and the node went before answering, it answers for it that the
-    machine restarts. An end kept in the node that restarts goes with it,
-    and the asker of a take whose link dropped before its answer hears that
-    no answer came and not a refusal (The Socket), as the asker of a
-    carry does (frame 16).
+    where it said `takes` as it connected (The Socket), so of two worker
+    machines each passes a build to the other. No time limits the
+    answer, since a fetch takes minutes. A machine that takes mycelium
+    restarts its node, which may end the link before the answer crosses;
+    where the other end asked its node and the node went before
+    answering, it answers for it that the machine restarts. An end kept
+    in the node that restarts goes with it, and the asker of a take
+    whose link dropped before its answer hears that no answer came and
+    not a refusal (The Socket), as the asker of a carry does (frame 16).
 22. `{"Hypha": {"ask", "quest", "document", "by"}}`: answer the quest
     `quest` the other end's node holds: its record, and its document
     `document` where one is named, as a `"Hypha"` request says it
@@ -2382,8 +2383,8 @@ The lines are:
     whatever else is asked, of an end that didn't make it and has
     yet to say what its machine declares.
     Where both machines declare themselves workers and neither made
-    the other, as two rooms that link each other, the other end
-    answers this one as a machine beside it: only for a quest it
+    the other, as two worker machines that link each other, the other
+    end answers this one as a machine beside it: only for a quest it
     shares still in its own right which the machine that made it
     said this end was given, or reaches without being given it
     ([A Shared Quest](a-shared-quest.md#a-shared-quest), `given` and `reaches`), by
@@ -2397,14 +2398,15 @@ The lines are:
     under this end's name, so the name must be more than its
     hello's: its link came in by a key pinned to it, or the
     answering machine dialled it by a line of its SSH file, which
-    on a room its maker told it. Between two rooms the larger name
-    dials, so the key alone left that room answering the other
-    none. Such a dial proves a place and no name: the record is
+    on a made machine its maker told it. Between two such machines the
+    name that sorts first dials, so the key alone left that one
+    answering the other none. Such a dial proves a place and no name:
+    the record is
     read under the name that line's far end first said, which the
-    line is held to after. So a room takes each machine its SSH
-    file names at its own word for its name: a room beside it that
-    says another's name there is answered the quests their maker
-    said that other was given and this room holds. A link neither
+    line is held to after. So such a machine takes each machine its
+    SSH file names at its own word for its name: a sibling that says
+    another's name there is answered the quests their maker said
+    that other was given and this machine holds. A link neither
     proved is refused, and says so.
     The asking end holds itself to the same proof. Where its
     machine declares itself a worker, it sends this frame only over
@@ -2432,10 +2434,10 @@ The lines are:
     reworded without it. So a worker whose maker's link came in by
     no key reads no quest from that maker, and a lasting machine
     asks as it did. What an end answers is read as its machine's
-    copy under the name it says, and a room asks rooms no record
-    names. An end started by a build older than this holds none of
-    it until it ends, which a newer build's install brings about
-    within a minute or so where the end can say what it runs. And
+    copy under the name it says, and a worker machine asks worker
+    machines no record names. An end started by a build older than this
+    holds none of it until it ends, which a newer build's install brings
+    about within a minute or so where the end can say what it runs. And
     an end holds whether its machine is a worker as its node last
     said it, each keep at the latest: one whose machine's
     declaration couldn't be read, or wasn't yet written, as it was
@@ -2451,9 +2453,9 @@ The lines are:
     no answer of the networks it guards, refuses a machine beside
     it for as long as it is held, in words of its own that say
     whose answer is waited on and who to ask, and end `ask again`
-    too. So a room
-    reads a quest it was given, and one under a quest it was
-    given, from a room beside it that holds it while the machine
+    too. So a worker
+    machine reads a quest it was given, and one under a quest it
+    was given, from a sibling machine that holds it while the machine
     that made them both can't be reached. Any other end is
     refused.
     A worker, or a machine made, is answered only for a quest it
@@ -2556,15 +2558,15 @@ The lines are:
     `way` the one line of a machine's way and `at` when that machine
     said it, the sender's own first. An end sends it only to one
     saying `ways`, and only where one of the two machines made the
-    other, or both declare themselves workers, as two rooms that link
-    each other do; one heard over any other link is let go, which the
-    log says once a link. An end made the other's machine where its
-    own way in releases it, and the other's made this one where it is
-    the machine `made-by` keeps (A Shared Quest), the first that said
-    so and no other; a machine whose node shares nothing keeps no such
-    record, and takes none for its maker. Any end can say that word,
-    and a machine nobody made keeps the first that does, so a maker's
-    ways cross only where the machine it made declares itself a
+    other, or both declare themselves workers, as two worker machines
+    that link each other do; one heard over any other link is let go,
+    which the log says once a link. An end made the other's machine
+    where its own way in releases it, and the other's made this one
+    where it is the machine `made-by` keeps (A Shared Quest), the first
+    that said so and no other; a machine whose node shares nothing keeps
+    no such record, and takes none for its maker. Any end can say that
+    word, and a machine nobody made keeps the first that does, so a
+    maker's ways cross only where the machine it made declares itself a
     worker, as every machine made does: a frame heard while that
     machine's node has yet to say what it declares waits for its
     word, which the log says as the first waits, and is let go where
@@ -2667,7 +2669,7 @@ The lines are:
     case its letters are said, is kept from no
     end but that machine's: a maker that says no way of its own
     leaves its name free, and whatever lets keys in by these ways
-    would let in as the maker the key a room said under it. It is
+    would let in as the maker the key a machine said under it. It is
     let go with no line of its own, past each refusal said of any
     name that is judged before a place is found for a way: for a
     way or a record that can't be read, an end that hasn't said

@@ -1460,6 +1460,40 @@ mod tests {
     }
 
     #[test]
+    fn a_want_heard_in_reach_until_its_node_stopped_rides_from_the_new_runs_sight() {
+        // Its node restarted with its link standing, the mark 80 s old and
+        // 75 s of it put away as seen gone: it rides from the new run's
+        // sight where the daemon heard it in reach until the node stopped.
+        let marked: i64 = 1_796_000_000_000;
+        let mut record = working();
+        record["presence"]["wants"] = json!({"kind": "approval", "said": "May I push?"});
+        record["presence"]["unreachableSince"] = json!(marked - 80_000);
+        record["presence"]["unreachableSeen"] = json!(marked - 5_000);
+        record["presence"]["unreachableSeenFor"] = json!(75_000);
+        for (field, said) in [("here", json!(false)), ("state", json!("unreachable"))] {
+            record[field] = said;
+        }
+        let joined = std::collections::HashSet::from(["P".to_owned()]);
+        let rode = |reached: &[(String, i64)]| {
+            let reached = reached.iter().cloned().collect();
+            let judged = Given {
+                joel_can: JoelCan::default()
+                    .at(marked)
+                    .joining(&joined)
+                    .reaching(&reached),
+                ..given()
+            };
+            let row = made(&record, Place::default(), &judged);
+            format!("{}:{}", row.state, row.waits_on_joel)
+        };
+        assert_eq!(
+            (rode(&[("P".to_owned(), marked - 6_000)]), rode(&[])),
+            ("needs:true".to_owned(), "working:false".to_owned()),
+            "heard in reach until its node stopped it rides, and unheard it doesn't"
+        );
+    }
+
+    #[test]
     fn close_says_its_tree_or_folder_and_its_quests_to_dos_stay_and_elsewhere_has_none() {
         let mut record = working();
         let leaves = |record: &Value| made(record, Place::default(), &given()).leaves;

@@ -339,7 +339,7 @@
 
   # For You's to-dos hold only what Joel can do, now or later, in the order he
   # does them, and a session's want is his only while it's true, as
-  # modules/quickshell/tests/waiting-on-you.qml holds Waiting.js to the agents'
+  # modules/quickshell/tests/waiting-on-you.qml holds Waiting.js and Rides.js to the agents'
   # own files, as the mycelium node serves them. What he put off, and what
   # the bell rings for, modules/quickshell/tests/wants-left.qml holds
   # WantsLeft.js to.
@@ -351,6 +351,7 @@
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
       cp ${../tests/wants-left.qml} wants-left.qml
       ${copied [
+        "Rides.js"
         "Waiting.js"
         "WantsLeft.js"
       ]}

@@ -341,7 +341,11 @@ impl Inputs {
         let mut lift = Lift::None;
         for one in said {
             let (places, whose) = (one.moves_places(), one.whose());
-            let heard = self.hear(one, paths);
+            // A session's answer is stamped by the clock the rides are weighed by.
+            let heard = match one {
+                Heard::Sessions(answer) => self.hear_sessions(&answer, paths, ms),
+                other => self.hear(other, paths),
+            };
             lift = lift.max(whose.lifts(heard));
             // Only windows that moved are waited on to be still, or every
             // session said again would make the rows once they were.
@@ -361,6 +365,21 @@ impl Inputs {
         (moved, lift)
     }
 
+    /// Takes the node's answer of its sessions, heard at `ms`, the wall's
+    /// milliseconds, saying whether a row may have moved by it. The sessions
+    /// are taken first, so the words that join each and until when each was
+    /// in reach (ride.rs's `reached_still`) are kept of what it says now:
+    /// one it marks out of reach is stamped no later than it was last
+    /// heard in reach.
+    pub fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
+        let moved = self.sessions.took_moving(answer);
+        let heard = || self.sessions.records().map(|(_, one)| Session(one));
+        self.joined = crate::joels::joined_still(&self.joined, heard());
+        self.reached = crate::ride::reached_still(&self.reached, heard(), ms);
+        let placed = self.shut_placed(paths);
+        self.saw_landings(answer, paths) || moved || placed
+    }
+
     /// Takes what a source said into the part of the inputs it changes,
     /// saying whether anything the rows read may have moved: a watch's
     /// answer only once a record reads otherwise, and a session said again
@@ -369,11 +388,8 @@ impl Inputs {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
             Heard::Sessions(answer) => {
-                let moved = self.sessions.took_moving(&answer);
-                let heard = self.sessions.records().map(|(_, one)| Session(one));
-                self.joined = crate::joels::joined_still(&self.joined, heard);
-                let placed = self.shut_placed(paths);
-                return self.saw_landings(&answer, paths) || moved || placed;
+                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
+                return self.hear_sessions(&answer, paths, now);
             }
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
             Heard::Landings(answer) => return watched(&mut self.landings, &answer),
@@ -718,14 +734,26 @@ mod tests {
         assert_eq!(inputs.orchestrators, None, "a file not there holds nothing");
         assert!(inputs.sharing, "the shell's sharing held");
         let far = |state: &str, attach: Value| {
-            Heard::Sessions(json!({"records": [{"key": "session:far", "here": false,
-                "state": state, "attach": attach, "presence": {"addresses": ["FAR"]}}]}))
+            json!({"records": [{"key": "session:far", "here": false, "standing": "running",
+                "state": state, "attach": attach, "presence": {"addresses": ["FAR"]}}]})
         };
-        inputs.hear(far("running", json!(["mycelium", "attach", "s"])), &paths);
-        inputs.hear(far("unreachable", Value::Null), &paths);
+        let noon = 1_794_312_000_000;
+        let joins = json!(["mycelium", "attach", "s"]);
+        // Heard as the loop hears it, so the clock it weighs by is the stamp's.
+        let heard = vec![Heard::Sessions(far("running", joins))];
+        let at = (Instant::now(), noon);
+        let _ = inputs.heard_all(heard, &mut Still::default(), &paths, at);
+        inputs.hear_sessions(&far("unreachable", Value::Null), &paths, noon + 9_000);
+        inputs.hear_sessions(&far("unreachable", Value::Null), &paths, noon + 18_000);
         assert!(
             inputs.joined.contains("FAR"),
             "one joined in reach is held joined once its machine is out of it"
+        );
+        assert_eq!(
+            inputs.reached.get("FAR"),
+            Some(&noon),
+            "and until when it was heard in reach is kept, by the clock given as it was, \
+             not as its mark was heard or heard again"
         );
         let _ = fs::remove_dir_all(&folder);
     }

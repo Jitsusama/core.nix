@@ -40,12 +40,21 @@ in
 
       The build judges a row's shape alone. The harness also refuses, on
       the machine, a row that ends in "/" where the disk holds a file, or
-      ends in none where it holds a folder, and a file that isn't JSON,
-      whether or not it names a row: a slip made
-      there by hand stops fenced work until the file is mended. Since a
-      setting taken out of here stays in the file, going back a generation
-      doesn't take a refused row out: declare the row mended, or an empty
-      list, or mend the file itself outside the fence.
+      ends in none where it holds a folder, and a file that isn't JSON or
+      holds nothing, whether or not it names a row: a slip made
+      there by hand stops fenced work until the file is mended. It refuses
+      too a config reached through a link that leads nowhere, or, where a
+      config is there, out of the home's `.config` or on through a second
+      link, rows or none: the config is made a plain file in plain folders
+      under the home's own `.config`, or taken away from where the link
+      leads.
+
+      A declared list is the file's list from the next switch, whole: a row
+      added to the file by hand leaves at the first switch that declares any
+      list, so a machine that declares rows declares every one of them. Only
+      a generation that declares no list leaves the file's as it was, so
+      going back to one doesn't take a refused row out: declare the row
+      mended, or an empty list, or mend the file itself outside the fence.
 
       They hide a place from the harness's fenced commands and file tools
       alone. A command a secret ask releases reads the harness's published
@@ -63,7 +72,7 @@ in
     assertions = [
       {
         assertion = hidden.shaped settings;
-        message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine. Declare sections.workplace.hidden in that shape, or leave it out.";
+        message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine. ${hidden.mend settings}";
       }
       {
         assertion = !namesHidden || config.xdg.configHome == ownConfigHome;

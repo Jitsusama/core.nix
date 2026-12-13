@@ -17,6 +17,7 @@ mod costing;
 mod evaluating;
 mod holding;
 mod keeping;
+mod leaving;
 mod lending;
 mod nix_store;
 mod obtaining;

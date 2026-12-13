@@ -21,6 +21,7 @@ mod piped;
 mod pipes;
 mod swapped;
 mod unread;
+mod woken;
 
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixDatagram;

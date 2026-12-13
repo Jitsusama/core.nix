@@ -8,15 +8,19 @@
   is written holds nothing up, has nothing written where it leads and is no mark; a file past
   the most an ask may hold is no ask; a yes to an ask whose file can't be opened ends nothing
   and answers nothing, says fixed words to him and tells the journal why in the system's
-  words, at notice for a mode or a lease on the ask's own file and at warning for any other
-  fault, a shut folder's among them, and a later yes runs it or, where the file was written
+  words, at notice for a lease on the ask's own file or a right refused where its path, or
+  the folder of a file gone since, can be looked at, and at warning for any other fault, a
+  shut folder's among them, and a later yes runs it or, where the file was written
   over, is told it changed; a yes one of whose two readings alone couldn't be made ends
   nothing either, past the ask's wait or not, in either order, and has the journal told
   which reading that was, in words unlike those for a file shut at both, and of each where
   both failed unlike, never that a file opened or was written; such an ask still ends at
   its wait, by a yes past it whose readings are alike or by the tidy, which a yes past it
-  that ends nothing wakes the daemon to, and a locked screen is said before anything of
-  its file is, shut or written over; a yes while locked reads nothing; a yes past the
+  that ends nothing wakes the daemon to, at a locked screen too, and a locked screen is
+  said before anything of its file is, shut or written over; a look that can't list the
+  asks' folder lets go of no ask held and takes none in, tells the journal once as that
+  begins and once as it ends, and leaves each ask held to end at its wait; a yes while
+  locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
   journal that takes no more, and is one line of 2048 bytes at most whatever an ask's file

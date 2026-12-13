@@ -257,6 +257,10 @@ pub struct Inputs {
     /// The sessions elsewhere that could be joined from here as their
     /// machines were last in reach, by address (`joels::joined_still`).
     pub joined: HashSet<String>,
+    /// When each session elsewhere was last heard in reach, by address,
+    /// which says how much of the time its node put away as out of reach
+    /// it was in reach for (ride.rs's `reached_still`).
+    pub reached: HashMap<String, i64>,
     /// The starts Joel gave Start New Work, kept until the shell says it
     /// told him how each ended, shared with the asks that change them
     /// (starts.rs).
@@ -791,7 +795,7 @@ impl Inputs {
     pub fn rides_end(&self, now: i64) -> Option<Duration> {
         self.sessions
             .records()
-            .filter_map(|(_, one)| Session(one).rides_for(now))
+            .filter_map(|(_, one)| Session(one).rides_for(now, self.reached_of(Session(one))))
             .min()
     }
 
@@ -800,7 +804,15 @@ impl Inputs {
         self.sessions
             .records()
             .map(|(_, one)| Session(one))
-            .any(|one| one.rides(self.made_at) && !one.rides(ms))
+            .any(|one| {
+                let reached = self.reached_of(one);
+                one.rides(self.made_at, reached) && !one.rides(ms, reached)
+            })
+    }
+
+    /// When `session` was last heard in reach, or none where it never was.
+    fn reached_of(&self, session: Session<'_>) -> Option<i64> {
+        self.reached.get(session.address()).copied()
     }
 
     /// How long from `now` until a landing made into Landed's records
@@ -930,7 +942,8 @@ impl Inputs {
     pub fn made_as(&self, now_ms: u128) -> served::Made {
         let joel_can = JoelCan::from_to_dos(self.to_dos.records().map(|(_, record)| record))
             .at(i64::try_from(now_ms).unwrap_or(i64::MAX))
-            .joining(&self.joined);
+            .joining(&self.joined)
+            .reaching(&self.reached);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
         let spent = |id: &str| self.spent(id);
         let family = |quest: &str| self.family(quest);
@@ -1480,6 +1493,33 @@ mod tests {
             assert_eq!(inputs.rides_end(NOON), None, "{why}, it rides nothing");
             assert!(!inputs.came_due(NOON + 59_999), "{why}, nothing comes due");
         }
+        // Its node restarted with its link standing: marked 80 s ago, from
+        // that link's last keep, seen gone by the new run 5 s ago, and all
+        // 75 s between put away as seen gone.
+        inputs
+            .sessions
+            .took(&json!({"changed": [{"key": "session:out", "presence": {
+                "addresses": ["OUT"], "session": "s-out", "unreachableSince": NOON - 80_000,
+                "unreachableSeen": NOON - 5_000, "unreachableSeenFor": 75_000}}]}));
+        assert_eq!(
+            (inputs.rides_end(NOON), inputs.came_due(NOON + 59_999)),
+            (None, false),
+            "a daemon that never heard it in reach lets it ride nothing"
+        );
+        inputs.reached.insert("OUT".to_owned(), NOON - 6_000);
+        assert_eq!(
+            inputs.rides_end(NOON),
+            Some(Duration::from_secs(55)),
+            "heard in reach a second before the node stopped, it rides from the new sight"
+        );
+        assert_eq!(
+            (
+                inputs.came_due(NOON + 54_999),
+                inputs.came_due(NOON + 55_000)
+            ),
+            (false, true),
+            "and comes due as that minute ends"
+        );
     }
 
     #[test]
@@ -1514,6 +1554,25 @@ mod tests {
             noted(&inputs, 61_000),
             "skiff, out of reach",
             "and has left 61 s after"
+        );
+        // Its node restarted with its link standing: the mark is 80 s old
+        // and all but the last 5 s put away as seen gone.
+        inputs
+            .sessions
+            .took(&json!({"changed": [{"key": "session:far", "presence": {
+                "addresses": ["FAR"], "session": "s-far", "unreachableSince": NOON - 80_000,
+                "unreachableSeen": NOON - 5_000, "unreachableSeenFor": 75_000,
+                "wants": {"kind": "approval", "said": "May I push?"}}}]}));
+        assert_eq!(
+            noted(&inputs, 1_000),
+            "skiff, out of reach",
+            "never heard in reach by this daemon, it rides nothing"
+        );
+        inputs.reached.insert("FAR".to_owned(), NOON - 6_000);
+        assert_eq!(
+            noted(&inputs, 1_000),
+            "skiff, out of reach \u{b7} May I push?",
+            "heard in reach until its node stopped, it keeps its ask from the new sight"
         );
     }
 

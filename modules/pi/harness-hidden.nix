@@ -104,14 +104,18 @@ let
     && lib.all isRow hidden
     && builtins.length (lib.unique (map (row: unstroked row.home) hidden)) == builtins.length hidden;
 
+  # Whether a section names its list under another key than `hidden`:
+  # that key spelt another way, or the passwords module's option's name.
+  slipped =
+    section:
+    lib.any (key: meant "hidden" key || key == "alsoHidden" || meant "alsoHidden" key) (
+      lib.attrNames section
+    );
+
   # What a section says of `hidden`: told in shape, untold, or unread.
   keyIn =
     section:
-    if
-      lib.any (key: meant "hidden" key || key == "alsoHidden" || meant "alsoHidden" key) (
-        lib.attrNames section
-      )
-    then
+    if slipped section then
       "unread"
     else if !(section ? hidden) then
       "untold"
@@ -119,14 +123,14 @@ let
       "told"
     else
       "unread";
-in
-{
-  # Whether `settings`, all a machine declares for the harness, are ones
-  # the harness reads its hidden places from, as its loader and its
-  # reader settle them: the section in `sections` first, and one written
-  # beside `sections` refused where it names the key or can't be seen
-  # not to, whether the one in place names it or not.
-  shaped =
+
+  # What mends `settings` where the harness wouldn't read its hidden
+  # places from them, by the first way they fail, or null where it
+  # would: judged as its loader and its reader settle them, the section
+  # in `sections` first, and one written beside `sections` refused where
+  # it names the key or can't be seen not to, whether the one in place
+  # names it or not.
+  unshaped =
     settings:
     let
       sections = settings.sections or { };
@@ -134,23 +138,49 @@ in
         "version"
         "sections"
       ];
-      inPlace =
-        if !(sections ? workplace) then
-          "untold"
-        else if !builtins.isAttrs sections.workplace then
-          "unread"
-        else
-          keyIn sections.workplace;
       strayUntold =
         !(beside ? workplace) || (builtins.isAttrs beside.workplace && keyIn beside.workplace == "untold");
     in
-    builtins.isAttrs settings
-    && (!(settings ? version) || builtins.isInt settings.version || builtins.isFloat settings.version)
-    && builtins.isAttrs sections
-    && !(lib.any (meant "workplace") (lib.attrNames sections ++ lib.attrNames beside))
-    && !(lib.any meantSections (lib.attrNames beside))
-    && inPlace != "unread"
-    && strayUntold;
+    if !builtins.isAttrs settings then
+      "Declare the settings as a set."
+    else if
+      settings ? version && !(builtins.isInt settings.version || builtins.isFloat settings.version)
+    then
+      "Declare version as a number, or leave it out."
+    else if !builtins.isAttrs sections then
+      "Declare sections as a set, each section a name in it."
+    else if lib.any (meant "workplace") (lib.attrNames sections ++ lib.attrNames beside) then
+      "Name the section workplace, spelt so, in sections."
+    else if lib.any meantSections (lib.attrNames beside) then
+      "Name the key that holds the sections sections, spelt so."
+    else if sections ? workplace && !builtins.isAttrs sections.workplace then
+      "Declare sections.workplace as a set of its keys."
+    else if sections ? workplace && slipped sections.workplace then
+      "Name the list hidden, spelt so, in sections.workplace."
+    else if sections ? workplace && keyIn sections.workplace == "unread" then
+      "Declare sections.workplace.hidden in that shape, or leave it out."
+    else if !strayUntold then
+      "Move workplace into sections, where the harness reads it, or take it away."
+    else
+      null;
+in
+{
+  # Whether `settings`, all a machine declares for the harness, are ones
+  # the harness reads its hidden places from, as its loader and its
+  # reader settle them: the section in `sections` first, and one written
+  # beside `sections` refused where it names the key or can't be seen
+  # not to, whether the one in place names it or not.
+  shaped = settings: unshaped settings == null;
+
+  # What mends settings `shaped` refuses, in words for whoever a build
+  # refuses: the first way they fail it, since the shape's rule alone
+  # sends a slipped name's reader to rows that are in shape.
+  mend =
+    settings:
+    let
+      how = unshaped settings;
+    in
+    if how == null then "" else how;
 
   # The shape in words, for whoever a build refuses.
   rule = "a list of at most ${toString mostRows} rows, no two naming one place, each holding home, a path from the home folder with no part empty, \".\" or \"..\", not opening with \"/\", \"~\" or \"$\", a folder's ending in \"/\", and, where it has one, route, one line of at most ${toString mostRoute} characters, counted here as bytes";
