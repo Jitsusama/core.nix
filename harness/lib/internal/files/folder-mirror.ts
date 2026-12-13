@@ -47,6 +47,7 @@
 import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { runningMirrors } from "./mirrors-running.ts";
 import { readStamped, readStampedOff, type Stamped } from "./stamped-read.ts";
 
 /**
@@ -89,8 +90,7 @@ const IDLE_MS = 60_000;
 
 /**
  * How many idle spells old a listing may be and still answer a first
- * ask after one: two, so a minute's look that lands a little late still
- * counts.
+ * ask after one: two, so a minute's look landing a little late counts.
  */
 const STALE_SPELLS = 2;
 
@@ -181,8 +181,8 @@ export interface FolderMirror<T> {
  * One mirror a folder for files of one kind, made on first ask and kept
  * for the life of the module: a mirror nobody asks stops its poll and
  * its watch, so what it keeps is one listing of small files. Each copy
- * of a module a host loads keeps its own, so a copy a reload left
- * behind, which nobody asks, stops reading within its idle spell.
+ * of a module a host loads keeps its own: a copy a reload left behind
+ * stops reading at its session's end (mirrors-running.ts), or idle.
  */
 export function folderMirrors<T>(
 	kind: MirroredFiles<T>,
@@ -310,8 +310,7 @@ function mirrorOf<T>(
 	let clock: ReturnType<typeof setInterval> | undefined;
 	let watcher: FSWatcher | undefined;
 	// The folder the watch follows, by identity, and a look at it under
-	// way: a watch keeps following a folder renamed away, hearing nothing
-	// new.
+	// way: a watch keeps following a folder renamed away and hears no more.
 	let watched: string | undefined;
 	let looking = false;
 	// A watch being made.
@@ -553,8 +552,7 @@ function mirrorOf<T>(
 		});
 		watcher = made;
 		// A watch that fails is made again on the next tick, and lists the
-		// folder; one that overflows says nothing, so the backstop lists what
-		// it dropped.
+		// folder; one that overflows says nothing: the backstop lists the rest.
 		watcher.on("error", unwatch);
 		watched = folder;
 		void listAfterWatching().catch(nothing);
@@ -700,12 +698,17 @@ function mirrorOf<T>(
 			if (now >= refreshAt) askFeed();
 		} else if (now >= feedAgainAt) askFeed();
 	};
-	const tick = (): void => {
+	const rest = (): void => {
+		runningMirrors().delete(rest);
+		clearInterval(clock);
+		clock = undefined;
+		unwatch();
+		unfeed();
+	};
+	// Named for a host's proof of one copy running, which counts its timers.
+	const mirrorOnTheClock = (): void => {
 		if (Date.now() - asked > idleMs) {
-			clearInterval(clock);
-			clock = undefined;
-			unwatch();
-			unfeed();
+			rest();
 			return;
 		}
 		follow();
@@ -735,8 +738,9 @@ function mirrorOf<T>(
 			const stale = Date.now() - landed > STALE_SPELLS * idleMs;
 			if (order === undefined || (stale && flight === undefined)) fill();
 			else void refresh().catch(nothing);
-			clock = setInterval(tick, pollMs);
+			clock = setInterval(mirrorOnTheClock, pollMs);
 			clock.unref();
+			runningMirrors().add(rest);
 			follow();
 			rewatch();
 		}

@@ -19,6 +19,9 @@ without being led out of it.
   of its conversations; fed instead by what already follows the folder
   once for every process, where its kind names one, as presence names
   the mycelium node.
+- **`mirrors-running.ts`**: the folder mirrors running in the process,
+  whichever copy of the mirror's module made each, put down together
+  at a session's end.
 - **`kept-aside.ts`**: a file's content copied, mode 0600, into its
   session's own state folder before a write replaces it unread, for
   `unread-write-interceptor`; a session keeps its newest 32, and a
