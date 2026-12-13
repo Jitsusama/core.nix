@@ -182,16 +182,17 @@ pub(super) async fn sprout<S: Store>(
 
 /// Says in the log what came of the sprout the session at `address`
 /// asked from `hold`: the hold it began as and its machine, or that
-/// it began nowhere and why; and with either, each taint of `keys` it
-/// said its work tolerates, as it said it, and no word of that for
-/// one that said none. A machine tainted to keep work off it takes a
+/// it began nowhere and why; and with either, the taints of `keys` it
+/// said its work tolerates, as a line says them
+/// ([`crate::sprout::keys_said`]), and no word of that for one that
+/// said none. A machine tainted to keep work off it takes a
 /// sprout that names the taint, so whoever keeps the machine reads in
 /// the log which session named which.
 fn said_of(address: &str, hold: &str, keys: &[String], came: Result<&Started, &str>) {
     let tolerating = if keys.is_empty() {
         String::new()
     } else {
-        format!(", tolerating {}", keys.join(", "))
+        format!(", tolerating {}", crate::sprout::keys_said(keys))
     };
     match came {
         Ok(started) => said!(
