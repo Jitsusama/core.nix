@@ -92,6 +92,26 @@ impl Stood {
                 .expect("the watches were told of no change with no answer written");
         }
     }
+
+    /// Says the yes `yes`, read from the row drawn again, is taken, and
+    /// that the ask it shows ran once on it.
+    fn runs_once_on(&self, yes: &Value) {
+        let answer = self.engine.release(yes);
+        assert_eq!(
+            answer["releasing"], true,
+            "a yes read from the row drawn again: {answer}"
+        );
+        let written = self.released();
+        assert_eq!(
+            (
+                written["state"].as_str(),
+                written["exit"].as_i64(),
+                self.read.load(Ordering::SeqCst)
+            ),
+            (Some("ran"), Some(0), 1),
+            "the ask drawn again didn't run once on its yes: {written}"
+        );
+    }
 }
 
 /// Says a yes `laid` so was told the ask changed and nothing came of
@@ -262,19 +282,34 @@ fn a_yes_from_the_row_drawn_again_releases_the_ask_it_shows() {
         yes["digest"], stale["digest"],
         "the row drawn again carries the digest of the ask taken away"
     );
-    let answer = stood.engine.release(&yes);
+    stood.runs_once_on(&yes);
+}
+
+#[test]
+fn a_yes_for_a_line_drawn_before_releases_no_ask_written_back_over_the_one_held() {
+    // The digest alone doesn't say the ask held is the one read. With
+    // another put under the id and drawn, and the first then written
+    // back over it where it stands, a yes still on its way for the
+    // first's line carries the digest of the ask as it reads. Taken,
+    // it ran the ask held, which says another reason than the line he
+    // read. What was read is held from there and drawn again, as for
+    // any ask written over where it stands.
+    let stood = Stood::with_an_ask("written-back");
+    let first = std::fs::read_to_string(stood.file()).expect("the ask reads");
+    let stale = stood.yes();
+    (stood.swap())();
+    std::fs::write(stood.file(), first).expect("the first ask is written back");
+    let answer = stood.engine.release(&stale);
     assert_eq!(
-        answer["releasing"], true,
-        "a yes read from the row drawn again: {answer}"
+        answer["error"]["code"], "changed",
+        "a yes for the first's line, the first written back over the ask held: {answer}"
     );
-    let written = stood.released();
+    stood.read_nothing();
+
+    let yes = stood.yes();
     assert_eq!(
-        (
-            written["state"].as_str(),
-            written["exit"].as_i64(),
-            stood.read.load(Ordering::SeqCst)
-        ),
-        (Some("ran"), Some(0), 1),
-        "the ask drawn again didn't run once on its yes: {written}"
+        yes["digest"], stale["digest"],
+        "the row drawn again isn't of the ask written back over the one held"
     );
+    stood.runs_once_on(&yes);
 }
