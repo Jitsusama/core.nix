@@ -14,11 +14,11 @@
 // here from before it, through the night and the next day's keys. The
 // line is said each minute, so ten or more since its last saying are
 // taken as a sleep, and his keys as still from then (`slept`). A clock
-// set on leaves the same gap with him at his keys, so keys in use as it
-// is found say him here again in the same breath: said still from the
-// old clock's time alone, a step of an hour held the want bell at once,
-// with him typing, until a key that followed a second's rest (a
-// council, 2026-12-13).
+// set on leaves the same gap with him at his keys, and reads the same
+// until a key that follows a second's rest: whether his keys are in
+// use is known only from before the gap, where a lid closed on his
+// last touch leaves them read as in use with nobody there, so it says
+// nothing of who is there after it.
 //
 // A key at a locked screen is a password being typed, by him or not, so
 // it moves neither the word nor its times: a stillness lasts through it,
@@ -208,42 +208,31 @@ function lockedLong(all) {
 // machine asleep: his keys are still from that last saying, or from the
 // lock's asking where one stands, as ten minutes under it are. A line
 // never said, a clock that went back and a stillness already said give
-// nothing. A clock set ten minutes on reads as a sleep too. So with
-// keys in use as the gap is found (`inUse`) and no lock standing, he is
-// here again from `now`, the stillness kept beside it: the key that woke
-// the machine, or hands that never left under a clock that moved. Under
-// a lock keys in use are anyone's, and the lock let go says him here.
-// With none in use, as the minute's saying finds a clock set on while
-// he reads, his keys are said still until his next.
-function slept(all, last, now, inUse) {
+// nothing. A clock set ten minutes on reads as a sleep too, and his next
+// key says him here.
+function slept(all, last, now) {
     if (last <= 0 || now - last < TEN_MINUTES || all.state.word === "still") {
         return { all, said: "" };
     }
     const locked = all.asked > 0;
     const since = locked ? all.asked : last;
     const from = locked ? "the lock was asked for" : "it was last said";
-    const still = given(all, { state: { word: "still", since, stillFrom: 0 } });
-    const said = "the line went unsaid ten minutes or more, as a machine asleep leaves it, so"
-        + ` his keys are still from when ${from}`;
-    if (locked || inUse !== true) {
-        return { all: still, said };
-    }
-    return arrived(still, now,
-        `${said}; they are in use as it is found, so Joel is at the machine again`);
+    return { all: given(all, { state: { word: "still", since, stillFrom: 0 } }),
+        said: "the line went unsaid ten minutes or more, as a machine asleep leaves it, so his"
+            + ` keys are still from when ${from}` };
 }
 
 // Everything the shell hears, in the order it is taken: what the time
-// since the line's last saying makes of what is kept (`slept`, given
-// `gap`: that saying as `last`, the time as `now` and whether keys are
-// in use as `inUse`), then what the thing heard gives of that (`what`,
-// one of the functions above, given what is kept and the time). It stands
-// here, where a case reaches it: weighed in the shell, the order was
-// held for the minute's saying and the lock alone, and a key weighed
-// before the sleep found him here from before the lid closed and
-// changed nothing (a council, 2026-12-13).
-function heard(all, gap, what) {
-    const woke = slept(all, gap.last, gap.now, gap.inUse);
-    return [woke, what(woke.all, gap.now)];
+// since the line's last saying, `last`, makes of what is kept (`slept`),
+// then what the thing heard gives of that (`what`, one of the functions
+// above, given what is kept and the time). It stands here, where a case
+// reaches it: weighed in the shell, the order was held for the minute's
+// saying and the lock alone, and a key weighed before the sleep found
+// him here from before the lid closed and changed nothing (a council,
+// 2026-12-13).
+function heard(all, last, now, what) {
+    const woke = slept(all, last, now);
+    return [woke, what(woke.all, now)];
 }
 
 // Ten minutes have passed with no key or pointer, as heard at `now`.
