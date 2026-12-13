@@ -2785,8 +2785,8 @@ mod tests {
     // leaves a cell out is kept from that cell by nothing: where
     // only its own sense held the unit the line is kept by none, and
     // is told as the receptor next says it; where another cell's
-    // sense held it, the sense is newly taken and told how the unit
-    // stands now. And a sense refused at the half minute is newly
+    // sense held it, the sense is newly taken, told with the field
+    // that moved. And a sense refused at the half minute is newly
     // taken when a look tells after.
     #[test]
     fn a_move_said_while_a_look_leaves_its_cell_out_is_told_as_it_is_next_said() {
@@ -2835,8 +2835,8 @@ mod tests {
         let told = &record["told"][0];
         assert_eq!(
             (&told["fields"]["draft"], &told["changed"]),
-            (&json!("yes"), &json!([])),
-            "it is told how the unit stands now, with nothing marked as moved"
+            (&json!("yes"), &json!(["draft"])),
+            "it is told how the unit stands now, with the field that moved marked"
         );
         assert!(
             record["seq"].as_u64() > stood,
