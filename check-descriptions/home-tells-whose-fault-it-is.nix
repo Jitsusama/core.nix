@@ -9,7 +9,8 @@
   link to a device with no end, reading neither, that build stopped in five seconds where no
   bound on memory holds; makes its copy new and through no link, so a link planted at the
   copy's name leads nothing elsewhere, a file there that can't be opened is taken away and the
-  copy made again, and a folder there is said by the copy's name and passed over; says in one
+  copy made again, and a folder there is said by the copy's name, quoted, and passed over;
+  says in one
   line, writing nothing, a folder the account may not write where a file of its own would
   change, an old script to take away among them, and ends 0 there, touching nothing, where the
   home is already as it would be written; says in its own words, as the sessions', a page in a
@@ -29,8 +30,11 @@
   is to be mended where a fault passed over is a name too long, alone or beside a folder in the
   way; ends the step at a switch on a disk with no room, the home's line last; builds a home
   with none of the record's rows, saying why and ending 0, from a record that isn't JSON where
-  no home is built yet; reads a record that is a link where it leads; ends 0, as the second
+  no home is built yet; reads a record that is a link where it leads; says a record past 4 MB
+  and a page past 32 MB as too large, reading neither, the one keeping the last build and the
+  other its strip; ends 0, as the second
   does, when held between making a copy and moving it while a second build writes the home
-  whole, which leaves the first's copy alone; and ends by neither 0 nor that code with no
-  sources to build from
+  whole, which leaves the first's copy alone; leaves no copy when a signal stops it there; takes
+  away a copy under the number of a build no longer running, and leaves one under a running
+  process's; and ends by neither 0 nor that code with no sources to build from
 ''

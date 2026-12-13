@@ -33,11 +33,15 @@
 # mount one: a home to write there ends as the machine's, and a home already
 # current ends 0 with nothing touched or taken away. A record that can't be
 # read where no home is built yet leaves a home with none of its rows, the
-# fault said; a record that is a link is read where it leads. A build held
+# fault said; a record that is a link is read where it leads; and a record
+# or a page that says it is vast is said as too large, unread. A build held
 # between making a copy and moving it, while a second builds the home whole,
-# ends 0 as the second does, its copy left to it, and a builder with no
-# sources ends as the machine's fault. Every case runs, so one failure names
-# each case that fails.
+# ends 0 as the second does, its copy left to it; one stopped there by a
+# signal leaves no copy; a copy under the number of a build no longer
+# running is taken away by a build that writes its file, and one under a
+# running process's number is left; and a builder with no sources ends as
+# the machine's fault. Every case runs, so one failure names each case that
+# fails.
 # usage: home-tells-whose-fault-it-is.sh <python> <sources> <failing-disk>
 set -euo pipefail
 
@@ -231,11 +235,12 @@ laid "a copy a killed build left"
 numbered "a copy a killed build left" unopened
 ends "a copy a killed build left" 0 ""
 whole "a copy a killed build left" index.html llms.txt index.md rows.json
-# What can't be taken away there is said, by the copy's name, and passed over.
+# What can't be taken away there is said, by the copy's name, quoted as the
+# home quotes any name a session chose, and passed over.
 laid "a folder at a copy's name"
 numbered "a folder at a copy's name" folder
 want="home: rows.json $folder can't be written (a folder stands at its copy's name,"
-want+=" .rows.json.$number.new): passed over"$'\n'
+want+=" \".rows.json.$number.new\"): passed over"$'\n'
 ends "a folder at a copy's name" "$record" "${want}home: 1 passed over, $stays"
 rmdir "$work/a folder at a copy's name/.rows.json.$number.new" ||
   fail "a folder at a copy's name: the folder planted there is gone"
@@ -493,6 +498,22 @@ elif ! grep -qs '0 growing' "$work/a record that is no JSON, with no home yet/in
   fail "a record that is no JSON, with no home yet: no home was built"
 fi
 
+# A file is read only up to a most, so one that says it is vast, as a sparse
+# file may, costs a line and no memory: a record keeps the last build, and a
+# page the strip it had.
+laid "a record too large to read"
+build "a record too large to read"
+truncate -s 2G "$work/a record too large to read/sites.json"
+build "a record too large to read"
+want="home: $work/a record too large to read/sites.json can't be opened"
+ends "a record too large to read" "$record" \
+  "$want (it is larger than 4 MB), so the last build stays"
+laid "a page too large to read"
+truncate -s 2G "$work/a page too large to read/wren/index.html"
+build "a page too large to read"
+want="home: the strip of \"wren/index.html\" wasn't written: it can't be read or written"
+ends "a page too large to read" 0 "$want (it is larger than 32 MB)"
+
 # A record that is a link is read where it leads, as a page is.
 mkdir -p "$work/a record that is a link/wren"
 printf '<!doctype html>\n<body>\n<main></main>\n' > "$work/a record that is a link/wren/index.html"
@@ -501,6 +522,15 @@ ln -s ../led-to.json "$work/a record that is a link/sites.json"
 build "a record that is a link"
 ends "a record that is a link" 0 ""
 whole "a record that is a link" index.html llms.txt index.md rows.json
+
+# Waits, half a minute at most, for the build held at $1 to reach its first
+# move, which it marks by making $1.at.
+reached() {
+  for _ in {1..300}; do
+    [ ! -e "$1.at" ] || break
+    sleep 0.1
+  done
+}
 
 # The path unit can start a build beside a switch's. The first build here
 # is held between making its first copy and moving it while a second builds
@@ -511,10 +541,7 @@ laid "two builds at once"
 "$python" "$disk" "held=$work/go" "$sources/home.py" "$sources" "$work/two builds at once" \
   "$theme" > /dev/null 2> "$work/held.said" &
 held=$!
-for _ in {1..300}; do
-  [ ! -e "$work/go.at" ] || break
-  sleep 0.1
-done
+reached "$work/go"
 [ -e "$work/go.at" ] || fail "two builds at once: the first build never reached its first move"
 build "two builds at once"
 ends "two builds at once" 0 ""
@@ -527,6 +554,38 @@ wait "$held" || ended=$?
 told=$(< "$work/held.said")
 [ "$ended" = 0 ] || fail "two builds at once: the build held ended $ended: ${told##*$'\n'}"
 whole "two builds at once" index.html llms.txt index.md rows.json
+
+# A build stopped by a signal takes away the copy it was making, as one that
+# fails does: here it is stopped while held between making its first copy
+# and moving it, and ends as a program a signal ends.
+laid "a build stopped by a signal"
+"$python" "$disk" "held=$work/stop" "$sources/home.py" "$sources" \
+  "$work/a build stopped by a signal" "$theme" > /dev/null 2>&1 &
+held=$!
+reached "$work/stop"
+[ -e "$work/stop.at" ] ||
+  fail "a build stopped by a signal: the build never reached its first move"
+kill -TERM "$held"
+ended=0
+wait "$held" || ended=$?
+[ "$ended" = 143 ] || fail "a build stopped by a signal: the build ended $ended, not 143"
+left=$(find "$work/a build stopped by a signal" -name '.*.new' -printf '%P ')
+[ -z "$left" ] || fail "a build stopped by a signal: a copy was left in the sites' folder: $left"
+
+# A build killed outright leaves its copy, under its own number. A build
+# that writes the file takes such a copy away, and never one whose number
+# is a running process's, as a build still going is: here this script's.
+(exit 0) &
+gone=$!
+wait "$gone"
+laid "copies of builds no longer running"
+echo 'half a copy' > "$work/copies of builds no longer running/.rows.json.$gone.new"
+echo 'half a copy' > "$work/copies of builds no longer running/.rows.json.$$.new"
+build "copies of builds no longer running"
+ends "copies of builds no longer running" 0 ""
+left=$(find "$work/copies of builds no longer running" -name '.*.new' -printf '%P ')
+[ "$left" = ".rows.json.$$.new " ] ||
+  fail "copies of builds no longer running: the copies left in the sites' folder are: $left"
 
 # A builder with no sources to build from is the machine's fault, never the
 # sessions': it ends neither 0 nor by the code a switch goes on past.
