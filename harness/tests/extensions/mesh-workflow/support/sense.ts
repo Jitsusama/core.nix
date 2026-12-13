@@ -99,8 +99,13 @@ export function cell(
 	answers: Answers = {},
 	state: SenseState = {},
 	judgedWithin = 0,
+	steward?: string,
 ) {
 	const peer = localPeer(surroundingsAt(root));
+	// The steward its presences would name, for a test that needs one.
+	const stewarded = steward
+		? Object.create(peer, { stewardedBy: { value: steward } })
+		: peer;
 	const { tray, asked, signals } = trayOf(answers);
 	const jobs = jobsOf();
 	const labels: string[] = [];
@@ -128,7 +133,7 @@ export function cell(
 	};
 	const call = async (params: SenseParams, signal?: AbortSignal) => {
 		const answered = await sense(
-			{ peer } as unknown as Local,
+			{ peer: stewarded } as unknown as Local,
 			params,
 			sensing,
 			signal,

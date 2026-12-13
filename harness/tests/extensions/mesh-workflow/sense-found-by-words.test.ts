@@ -158,12 +158,17 @@ describe("the review skill, read by a session handed a change", () => {
 // refused a Slack thread and told him it wasn't watched: "We can't have
 // things fucking blocking cloud sessions from connecting to receptors."
 describe("a want the node refuses", () => {
-	/** What every refusal ends on, whatever the unit and the node's reason. */
-	const ENDS_ON =
-		"Where the unit is spelt as its source spells it, this machine's node is not one that senses it, and another machine's may be: ask the person's steward to hold this watch, with mesh_send as a question to person that carries the want's line as you said it, and it passes each move on to you. Never tell the person it can't be watched.";
+	const STEWARD = "5GV2AH";
+	/** What a refusal ends on where the session has a steward to ask. */
+	const ASKS = `Where the unit is spelt as its source spells it, another machine's node may sense what this one's refused. Ask the person's steward, ${STEWARD}, once, to hold this watch and pass each move on to you: mesh_send as a question to ${STEWARD} that carries the want's line as you said it. Until it says it holds the watch, read what the unit names yourself when its news is needed, and tell the person it isn't watched only where ${STEWARD} says no machine can sense it.`;
+	/** And where it has none, as the steward's own session has none. */
+	const ALONE =
+		"Nobody stands as the person's steward above this session to hold the watch in its place, so read what the unit names yourself when its news is needed, and tell whoever asked, in one line, that it isn't being watched.";
 	const THREAD = "slack/acme/channels/C0123ABCD/1796497200.000200";
 	const refusedFor = (why: string) =>
 		holding(record({ seq: 3, state: "refused", told: [], why }));
+	const stewarded = (answers: Parameters<typeof cell>[0], within = 0) =>
+		cell(answers, {}, within, STEWARD);
 
 	// The line says no cause: a node that does sense Slack refuses a
 	// workspace it doesn't know, and the reason is the node's to give.
@@ -172,23 +177,32 @@ describe("a want the node refuses", () => {
 		[THREAD, "no such workspace"],
 		[UNIT, "no such host"],
 	])(
-		"ends the want on the way to have %s watched, refused for %s",
+		"ends the want on asking its steward, for %s refused for %s",
 		async (unit, why) => {
-			const { call } = cell({ read: refusedFor(why) }, {}, 45);
+			const { call } = stewarded({ read: refusedFor(why) }, 45);
 
 			const said = await call({ action: "want", said: unit });
 
 			expect(said).toMatch(/^⊘ Not taken: /u);
 			expect(said).toContain(why);
-			expect(said.endsWith(ENDS_ON), said).toBe(true);
-			expect(said, "nothing to tell the person").not.toMatch(
-				/tell whoever asked|isn't being watched/u,
+			expect(said.endsWith(ASKS), said).toBe(true);
+			// A question to `person` is kept as waiting on the person.
+			expect(said, "asked of the steward by its address").not.toMatch(
+				/question to person|Never tell/u,
 			);
 		},
 	);
 
+	it("ends it, with no steward to ask, on reading it itself", async () => {
+		const { call } = cell({ read: refusedFor("no Slack here") }, {}, 45);
+
+		const said = await call({ action: "want", said: THREAD });
+
+		expect(said.endsWith(ALONE), said).toBe(true);
+	});
+
 	it("ends a read on it where the refusal came after the want", async () => {
-		const { call } = cell({
+		const { call } = stewarded({
 			reads: [QUIET],
 			read: refusedFor("no Slack here"),
 		});
@@ -197,11 +211,11 @@ describe("a want the node refuses", () => {
 		const said = await call({ action: "read" });
 
 		expect(said).toContain("refused: no Slack here");
-		expect(said.endsWith(ENDS_ON), said).toBe(true);
+		expect(said.endsWith(ASKS), said).toBe(true);
 	});
 
 	it("ends a wait's word on it, and a wait on wants that can't change", async () => {
-		const first = cell({
+		const first = stewarded({
 			reads: [QUIET],
 			read: refusedFor("no Slack here"),
 		});
@@ -212,15 +226,24 @@ describe("a want the node refuses", () => {
 		await until("the next wait's end", () => first.finished.length > 1);
 
 		const [word, over] = first.finished.map((one) => one.summary);
-		expect(word?.endsWith(ENDS_ON), word).toBe(true);
+		expect(word?.endsWith(ASKS), word).toBe(true);
 		expect(over).toMatch(/^Nothing this cell wants word of can change/u);
-		expect(over?.endsWith(ENDS_ON), over).toBe(true);
+		expect(over?.endsWith(ASKS), over).toBe(true);
 	});
 
-	it("says no such line of a want the node took or ended", async () => {
-		const { call } = cell({ read: holding(record({ state: "ended" })) });
-		await call({ action: "want", said: UNIT });
+	it.each(["taken", "ended"] as const)(
+		"says no such line of a want the node has %s",
+		async (state) => {
+			const { call } = stewarded({
+				reads: [QUIET],
+				read: holding(record({ state })),
+			});
+			await call({ action: "want", said: UNIT });
 
-		expect(await call({ action: "read" })).not.toContain("steward");
-	});
+			const said = await call({ action: "read" });
+
+			expect(said).toContain(UNIT);
+			expect(said).not.toMatch(/steward|yourself/u);
+		},
+	);
 });
