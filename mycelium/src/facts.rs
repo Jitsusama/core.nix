@@ -2352,8 +2352,8 @@ mod tests {
         }
     }
 
-    // Our hunt for a test that chose between two rooms by chance (10
-    // December 2026): each room was measured from nowhere, which read
+    // Our hunt for a test that chose between two machines by chance (10
+    // December 2026): each one was measured from nowhere, which read
     // the free disk of the root of whatever ran the test, and a byte
     // written between the two measures left one a hair roomier. A
     // machine measured from nowhere says no disk and no room of its
@@ -2874,8 +2874,8 @@ mod tests {
         assert_eq!(counted, ["TERN01"], "only a count of none or more is kept");
     }
 
-    // A room counts a cell elsewhere by the part of its talk the room's
-    // own store holds, so a need asked on a room found another hub than
+    // A worker machine counts a cell elsewhere by the part of its talk its
+    // own store holds, so a need asked on one found another hub than
     // home's (8 December 2026). A machine says how much its own cells
     // talked, and a record keeps it as it keeps the rest.
     #[test]
@@ -4378,7 +4378,7 @@ mod tests {
         );
     }
 
-    /// A record as a room's door writes it: no machine, what a run could
+    /// A record as a worker's door writes it: no machine, what a run could
     /// ask now as `builds`, and four runs in hand asking 52 cores.
     fn door_record(heartbeat: i64, builds: u32) -> String {
         serde_json::json!({
