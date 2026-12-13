@@ -302,6 +302,38 @@ describe("the person's look list, from show_person", () => {
 		);
 	});
 
+	// On 13 December a session on a worker machine showed two looks
+	// with choices, was told of each that it was on the person's list,
+	// and their list held the second alone.
+	it("says on a worker machine which look a later one stands over", async () => {
+		onQuest();
+		fixture.paths = { ...fixture.paths, looks: join(fixture.root, "looks") };
+		const { tools } = await startSession();
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, "/run/mycelium/worker.sock");
+		const show = async (over: object) =>
+			(await tools.get("show_person")?.execute("call-s", { ...pr, ...over }))
+				?.content[0]?.text ?? "";
+		const over = "so this one stands over the look raised before it";
+		try {
+			const first = await show({ title: "The note to send" });
+			const second = await show({
+				target: "https://example.com/the-ruling",
+				title: "What was ruled",
+			});
+
+			expect(first, "a look that covers none says nothing of it").not.toContain(
+				over,
+			);
+			expect(second).toContain("On the person's look list: What was ruled.");
+			expect(second).toContain(
+				`${over}, shown again once it is answered or taken back: The note to send.`,
+			);
+		} finally {
+			sessionWants().end("approval");
+			vi.unstubAllEnvs();
+		}
+	});
+
 	// Council 000047, A: a look to read waits beneath what the session
 	// asks of him, and its session was told it was on his list.
 	it("says on a room that a look to read waits, where the session already asks him something", async () => {
