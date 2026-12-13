@@ -2970,7 +2970,7 @@ async fn a_carry_judged_the_persons_left_untold_across_a_stop_brings_its_session
 /// of who asked that doesn't read as the node writes it.
 const UNREAD: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
                       skiff: skiff's node was stopped before it brought it back, and \
-                      what its record keeps of who asked its carry doesn't read as this node \
+                      what its record keeps of who asked its carry doesn't read as that node \
                       writes it.";
 
 // What the node keeps of who asked is read whole or not at all: a
