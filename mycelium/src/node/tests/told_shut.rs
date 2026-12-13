@@ -195,3 +195,33 @@ async fn a_cells_record_says_no_digest_with_a_mission_with_another_or_with_none(
         "its cell says each mission whole, and none where there is none, with no digest"
     );
 }
+
+// A session's digest is what a shut launcher wakes on, and no
+// launcher draws a mission, whose `at` and `changes` move with every
+// edit its session makes: a digest that held it woke every shut
+// launcher at each. Its record says the mission as it stands, and
+// the same digest with it, with another and with none.
+#[tokio::test]
+async fn a_sessions_digest_is_the_same_with_a_mission_with_another_and_with_none() {
+    let (first, other) = missions();
+    let said = told_with_each(
+        "session",
+        "s-kelp",
+        &[None, Some(&first), Some(&other), None],
+    );
+    let digest = said[0].0.clone();
+    assert!(
+        digest.as_ref().is_some_and(Value::is_string),
+        "a session's record says its digest: {said:?}"
+    );
+    assert_eq!(
+        said,
+        [
+            (digest.clone(), None),
+            (digest.clone(), Some(first)),
+            (digest.clone(), Some(other)),
+            (digest, None)
+        ],
+        "its record says each mission as it stands, and one digest through them all"
+    );
+}

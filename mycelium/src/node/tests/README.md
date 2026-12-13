@@ -305,13 +305,23 @@ areas sharing one would hide one from a reader:
   found of it and what the book names that hold. Nothing is kept of
   a presence that is gone, and a judgement after another hand set
   the sessions gives the state every one.
+- `missions_told.rs`: what a node's log is told of a mission that
+  is not kept. Why, once of a session and a way it failed, in the
+  judging's words and with nothing the mission held, for as long as
+  the node holds the session's presence: one whose presence went is
+  told of anew when it comes back failing the same way, and one a
+  short reading left out is not. Of 1,024 sessions at once: the
+  log says once that it is full and again only after it had room
+  and filled, and the 1,025th is told of once the first has left.
 - `told_shut.rs`: what a shut launcher's watch hears through a
   running node of a session whose presence moves. Nothing while it
   moves only what a harness says as the session works; one line,
   holding the session as it stands, once it moves a field the
   launcher reads shut. And the record of a session the node first
   sees in a fence says another digest, since the node lays that on
-  the record itself.
+  the record itself, while its mission moves none: a session's
+  record says one digest with a mission, with another and with
+  none, and its cell's says no digest at all.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold

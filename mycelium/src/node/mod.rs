@@ -27912,6 +27912,8 @@ mod tests {
     mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what its log is told of a mission that is not kept.
+    mod missions_told;
     // And what a shut launcher's watch hears of a session that works.
     mod told_shut;
     // And every session a node saw end for good, kept past its life.

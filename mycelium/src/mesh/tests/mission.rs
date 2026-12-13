@@ -1,19 +1,19 @@
 //! A presence's `mission`, judged where it is read into its session's
 //! record: one in its shape is kept whole, each side of every bound,
-//! one in any other shape costs its session the mission alone, and the
-//! log is told why once of a session and a way.
+//! and one in any other shape costs its session the mission alone,
+//! the judging saying which way it failed in words that name its key.
 //!
 //! Each case reads through `session`, the road every record takes,
-//! and reads the record as a client does, as it is said. The log's
-//! telling is one process's and keeps 1,024 sessions for good, so each
-//! case names sessions of its own, some 120 of them all told, and the
-//! case of its bound runs in a process of its own: a case that told of
-//! a thousand here would leave the rest told nothing.
+//! and reads the record as a client does, as it is said. The judging
+//! says nothing in any log: a node tells its own of a mission that is
+//! not kept, in the judging's words, and the cases of that are the
+//! node's (`node/tests/missions_told.rs`).
 
 use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use crate::mesh::mission::read as judged;
 use crate::mesh::session;
 use crate::store::Presence;
 
@@ -73,32 +73,9 @@ fn record(presence: &Presence) -> Value {
     serde_json::to_value(read).expect("a record is said")
 }
 
-/// How many lines the log was told on this thread so far.
-fn told() -> usize {
-    crate::lines::said().len()
-}
-
-/// Each line the log was told on this thread since it held `before`
-/// lines that speaks of a mission.
-fn told_since(before: usize) -> Vec<String> {
-    let mut said = crate::lines::said().split_off(before);
-    said.retain(|line| line.contains("mission"));
-    said
-}
-
-/// The line the log is told of `id`, whose mission failed as `fault`
-/// says.
-fn line_of(id: &str, fault: &str) -> String {
-    format!(
-        "the presence of {id} says a mission that is not kept, so its session is listed with \
-         none: {fault}"
-    )
-}
-
 /// Holds that the session `id` saying `mission` is listed with it,
-/// whole as it said it, and that the log is told nothing of it.
+/// whole as it said it, and that the judging finds no fault in it.
 fn is_kept(id: &str, mission: &Value) {
-    let before = told();
     let read = record(&presence(id, Some(mission)));
     assert_eq!(
         read.get("mission"),
@@ -106,18 +83,17 @@ fn is_kept(id: &str, mission: &Value) {
         "{mission} is kept whole in its session's record"
     );
     assert_eq!(
-        told_since(before),
-        [""; 0],
-        "and the log is told nothing of {mission}"
+        judged(mission).err(),
+        None,
+        "and the judging says no fault of {mission}"
     );
 }
 
 /// Holds that the session `id` saying `mission` is listed with none,
 /// every other word of its record standing as if it said no such key,
-/// and that the log is told why in one line that names it and says
-/// `fault`.
+/// and that the judging says it fails as `fault` says, the words its
+/// node's log is told.
 fn is_refused(id: &str, mission: &Value, fault: &str) {
-    let before = told();
     let mut read = record(&presence(id, Some(mission)));
     assert_eq!(read.get("mission"), None, "{mission} is not kept: {fault}");
     // The record's `presence` is its session's own writing, so the key
@@ -136,9 +112,9 @@ fn is_refused(id: &str, mission: &Value, fault: &str) {
         "the rest of the presence saying {mission} stands as if it said no mission"
     );
     assert_eq!(
-        told_since(before),
-        [line_of(id, fault)],
-        "the log is told once why {mission} is not kept"
+        judged(mission).err(),
+        Some(fault),
+        "the judging says the way {mission} fails"
     );
 }
 
@@ -146,17 +122,11 @@ fn is_refused(id: &str, mission: &Value, fault: &str) {
 // session's record, so every reader is given the one shape or none.
 #[test]
 fn a_mission_is_an_object_of_its_five_keys_and_no_other() {
-    let before = told();
     let unsaid = record(&presence("shape-unsaid", None));
     assert_eq!(
         (unsaid.get("mission"), &unsaid["address"]),
         (None, &json!("WREN01")),
-        "a presence that says no mission is listed with none"
-    );
-    assert_eq!(
-        told_since(before),
-        [""; 0],
-        "which is no fault, so the log is told nothing"
+        "a presence that says no mission is listed with none, which is no fault"
     );
     is_kept("shape-whole", &whole());
     let read = record(&presence("shape-whole", Some(&whole())));
@@ -229,9 +199,8 @@ fn a_line_is_held(key: &str, of: &dyn Fn(Value) -> Value) {
         "a".to_owned(),
         " ".to_owned(),
         "Hold the tide, \u{1f6f6} 潮, for the oars".to_owned(),
-        // A joiner and a mark that turns a run are no control
-        // characters, and a name written with either is a line.
-        "wren\u{200d}tern \u{202e}heron".to_owned(),
+        // An emoji drawn by its selector alone is a line.
+        "Mend the sail \u{2764}\u{fe0f} by dusk".to_owned(),
     ]
     .iter()
     .enumerate()
@@ -264,31 +233,38 @@ fn a_line_is_held(key: &str, of: &dyn Fn(Value) -> Value) {
             json!("Carry the oars\u{2029}and the sail"),
             "holds a line separator",
         ),
+        // A joiner and a mark that turns a run are no control
+        // characters, but nothing draws the one and the other has
+        // the rest of its line read backwards.
+        (
+            json!("wren\u{200d}tern"),
+            "holds a character that hides or turns its line",
+        ),
+        (
+            json!("tern \u{202e}heron"),
+            "holds a character that hides or turns its line",
+        ),
+        // So an emoji joined of two by a joiner is refused with them.
+        (
+            json!("Fly the kite, \u{1f469}\u{200d}\u{1f680}"),
+            "holds a character that hides or turns its line",
+        ),
+        // Of two faults a line holds, the one said is a control's,
+        // then a separator's.
+        (
+            json!("Carry\u{202e} the oars\nand the sail"),
+            "holds a control character",
+        ),
+        (
+            json!("Carry\u{200b} the oars\u{2028}and the sail"),
+            "holds a line separator",
+        ),
     ]
     .iter()
     .enumerate()
     {
         let id = format!("{key}-refused-{at}");
         is_refused(&id, &of(said.clone()), &format!("mission.{key} {fault}"));
-    }
-    // What a line holds is its session's to write, so the log is told
-    // of it and never given it: its length only as past the bound.
-    let before = told();
-    let long = format!("OSPREY-{}", "z".repeat(400));
-    let turned = "GULL-\u{1b}]0;heron\u{7}";
-    for (at, written) in [long.as_str(), turned].iter().enumerate() {
-        let _ = record(&presence(
-            &format!("{key}-unsaid-{at}"),
-            Some(&of(json!(written))),
-        ));
-    }
-    let said = told_since(before);
-    assert_eq!(said.len(), 2, "each is told of: {said:?}");
-    for word in ["OSPREY", "zzz", "400", "407", "GULL", "heron", "\\u{1b}"] {
-        assert!(
-            !said.iter().any(|line| line.contains(word)),
-            "no line holds {word}, which the line it is told of held: {said:?}"
-        );
     }
 }
 
@@ -357,6 +333,117 @@ fn an_end_is_one_key_a_line_under_when_or_one_of_three_words_under_standing() {
             &with("end", said.clone()),
             fault,
         );
+    }
+}
+
+// A line a person reads says what it shows: a mark that turns a run
+// has the rest of it read backwards, and a tag or a character
+// nothing draws carries words nobody sees. The node's log escapes
+// each such character it is handed; a mission's line, which a
+// reader draws as it is, holds none.
+#[test]
+fn a_line_holds_no_character_that_hides_or_turns_it() {
+    let turns = ['\u{61c}', '\u{200e}', '\u{200f}']
+        .into_iter()
+        .chain('\u{202a}'..='\u{202e}')
+        .chain('\u{2066}'..='\u{2069}');
+    let tags = '\u{e0000}'..='\u{e007f}';
+    let undrawn = ['\u{ad}', '\u{180e}', '\u{feff}']
+        .into_iter()
+        .chain('\u{200b}'..='\u{200d}')
+        .chain('\u{2060}'..='\u{2064}');
+    // The rest of what the log escapes: Unicode's other format
+    // characters, by the ends of each of their runs.
+    let formats = [
+        '\u{600}',
+        '\u{605}',
+        '\u{6dd}',
+        '\u{70f}',
+        '\u{890}',
+        '\u{891}',
+        '\u{8e2}',
+        '\u{206a}',
+        '\u{206f}',
+        '\u{fff9}',
+        '\u{fffb}',
+        '\u{110bd}',
+        '\u{110cd}',
+        '\u{13430}',
+        '\u{1343f}',
+        '\u{1bca0}',
+        '\u{1bca3}',
+        '\u{1d173}',
+        '\u{1d17a}',
+    ];
+    let refused: Vec<char> = turns.chain(tags).chain(undrawn).chain(formats).collect();
+    assert_eq!(
+        refused.len(),
+        170,
+        "12 marks that turn a line, 128 tags, 11 characters nothing draws and 19 others"
+    );
+    // Characters drawn as themselves that stand beside those refused,
+    // and a selector, which picks how the one before it is drawn.
+    let kept = [
+        '\u{ac}', '\u{ae}', '\u{61b}', '\u{61d}', '\u{606}', '\u{6de}', '\u{200a}', '\u{2010}',
+        '\u{202f}', '\u{2070}', '\u{fe0f}', '\u{fefc}', '\u{ff01}',
+    ];
+    let keys: [(&str, &dyn Fn(Value) -> Value); 2] = [
+        ("purpose", &|said| with("purpose", said)),
+        ("end.when", &|said| with("end", json!({"when": said}))),
+    ];
+    for (key, of) in keys {
+        let fault = format!("mission.{key} holds a character that hides or turns its line");
+        for held in &refused {
+            for said in [
+                format!("Carry{held}the oars"),
+                format!("{held}Carry the oars"),
+                format!("Carry the oars{held}"),
+            ] {
+                let id = format!("{key}-hides-{:x}", u32::from(*held));
+                is_refused(&id, &of(json!(said)), &fault);
+            }
+            assert!(
+                crate::declared::escaped(*held),
+                "U+{:04X} is one the node's log escapes",
+                u32::from(*held)
+            );
+        }
+        for held in kept {
+            let id = format!("{key}-shows-{:x}", u32::from(held));
+            is_kept(&id, &of(json!(format!("Carry{held}the oars"))));
+        }
+    }
+    // One meaning: a line is refused for a character it holds just
+    // where the log would escape that character, whatever it is.
+    // Each the log escapes is judged in a line of its own, and the
+    // rest, a million of them, as lines of as many as a line holds.
+    let mut mission = whole();
+    let (mut shown, mut first) = (String::new(), '\0');
+    for held in '\0'..=char::MAX {
+        if crate::declared::escaped(held) {
+            mission["purpose"] = json!(format!("a{held}b"));
+            assert!(
+                judged(&mission).is_err(),
+                "U+{:04X}, which the log escapes, is refused in a line",
+                u32::from(held)
+            );
+            continue;
+        }
+        if shown.is_empty() {
+            first = held;
+        }
+        shown.push(held);
+        if shown.len() > 236 || held == char::MAX {
+            mission["purpose"] = json!(shown);
+            assert_eq!(
+                judged(&mission).err(),
+                None,
+                "a line of U+{:04X} to U+{:04X}, none of which the log escapes, is kept",
+                u32::from(first),
+                u32::from(held)
+            );
+            shown.clear();
+        }
     }
 }
 
@@ -487,151 +574,6 @@ fn changes_is_a_whole_number_from_0_to_2_to_the_53_less_1() {
     for (at, (written, fault)) in refused.iter().enumerate() {
         is_refused(&format!("changes-refused-{at}"), &counting(written), fault);
     }
-}
-
-// A session says thousands of presences, and the log is told why
-// one's mission is not kept once of a session and a way, for as long
-// as its node runs.
-#[test]
-fn the_log_is_told_once_of_a_session_and_a_way_its_mission_failed() {
-    let two_keys = with(
-        "end",
-        json!({"when": "the oars are stowed", "standing": "lead"}),
-    );
-    let no_by = with("by", json!("person"));
-    let (ends, by) = (
-        "mission.end holds two keys",
-        "mission.by is neither starter nor cell",
-    );
-    let before = told();
-    let look = |id: &str, mission: &Value| record(&presence(id, Some(mission)));
-    for _ in 0..3 {
-        assert_eq!(
-            look("once-wren", &two_keys).get("mission"),
-            None,
-            "it is listed with none at each look"
-        );
-    }
-    assert_eq!(
-        told_since(before),
-        [line_of("once-wren", ends)],
-        "failing the same way again says nothing more"
-    );
-    let _ = look("once-wren", &no_by);
-    let _ = look("once-wren", &two_keys);
-    let _ = look("once-wren", &no_by);
-    assert_eq!(
-        told_since(before),
-        [line_of("once-wren", ends), line_of("once-wren", by)],
-        "failing another way says that way once, and the first no more"
-    );
-    // One that fails in two ways is told by the first of them, in the
-    // order of its keys, and by the second once the first is mended.
-    let mut both = with("by", json!("person"));
-    both["end"] = json!({});
-    let _ = look("once-wren", &both);
-    assert_eq!(
-        told_since(before).last(),
-        Some(&line_of("once-wren", "mission.end holds no key")),
-        "one failing two ways is told by its first key's"
-    );
-    let so_far = told();
-    assert_eq!(
-        look("once-wren", &whole()).get("mission"),
-        Some(&whole()),
-        "mended, it is listed with its mission"
-    );
-    let _ = look("once-wren", &two_keys);
-    let _ = look("once-wren", &no_by);
-    assert_eq!(
-        told_since(so_far),
-        [""; 0],
-        "and failing again as it did before says nothing, for as long as its node runs"
-    );
-    let _ = look("once-tern", &two_keys);
-    let _ = look("once-tern", &two_keys);
-    assert_eq!(
-        told_since(so_far),
-        [line_of("once-tern", ends)],
-        "another session failing the same way is told of once, in its own line"
-    );
-}
-
-/// What tells the case of the log's bound that it is the process run
-/// to say more presences than a log is told of.
-const FLOODS: &str = "MYCELIUM_TEST_MISSIONS_FLOOD";
-
-// What is kept to say a fault once is bounded, at 1,024 sessions,
-// and past it no other session's is said, which the log says once.
-// The telling is one process's and fills for good, so
-// the case runs itself again as a process of its own and reads what
-// that one told its log, as rejoin's case of a terminal's hang-up
-// runs itself to read a terminal of its own.
-#[test]
-fn past_1024_sessions_told_of_the_log_is_told_of_no_other_and_says_so_once() {
-    const NAME: &str = "past_1024_sessions_told_of_the_log_is_told_of_no_other_and_says_so_once";
-    let two_keys = with("end", json!({"when": "dusk", "standing": "lead"}));
-    let no_by = with("by", json!("person"));
-    if std::env::var_os(FLOODS).is_some() {
-        for n in 0..1026 {
-            let _ = record(&presence(&format!("flood-{n:04}"), Some(&two_keys)));
-        }
-        // One kept, failing another way; one past those kept, failing
-        // another way and again; and one kept, failing as it did.
-        let _ = record(&presence("flood-0007", Some(&no_by)));
-        let _ = record(&presence("flood-1025", Some(&no_by)));
-        let _ = record(&presence("flood-1025", Some(&two_keys)));
-        let _ = record(&presence("flood-1023", Some(&two_keys)));
-        return;
-    }
-    let (_, tests) = module_path!().split_once("::").expect("in a crate");
-    let flooded = std::process::Command::new(std::env::current_exe().expect("this test"))
-        .arg(format!("{tests}::{NAME}"))
-        .args(["--exact", "--nocapture"])
-        .env(FLOODS, "1")
-        .stdout(std::process::Stdio::null())
-        .output()
-        .expect("the test runs itself again");
-    let said = String::from_utf8_lossy(&flooded.stderr);
-    assert!(
-        flooded.status.success(),
-        "the process that floods ends well: {said}"
-    );
-    let said: Vec<&str> = said
-        .lines()
-        .filter(|line| line.contains("mission"))
-        .collect();
-    let ends = "mission.end holds two keys";
-    let kept: Vec<String> = (0..1024)
-        .map(|n| line_of(&format!("flood-{n:04}"), ends))
-        .collect();
-    assert_eq!(
-        said.len(),
-        1026,
-        "1,024 sessions are told of, then that no other is, then a kept one's other way"
-    );
-    assert_eq!(
-        said[..1024],
-        kept,
-        "each of the first 1,024 sessions is told of once, in the order they failed"
-    );
-    assert_eq!(
-        said[1024],
-        "1024 sessions' presences said a mission that is not kept, as many as this node keeps \
-         to say each once, so it says no other session's until it starts again",
-        "the log says once that it is told of no other session"
-    );
-    assert_eq!(
-        said[1025],
-        line_of("flood-0007", "mission.by is neither starter nor cell"),
-        "a session kept is still told of a way it has not failed in before"
-    );
-    assert!(
-        !said
-            .iter()
-            .any(|line| line.contains("flood-1024") || line.contains("flood-1025")),
-        "and no session past those kept is named, however it fails"
-    );
 }
 
 // A presence is read as JSON before its mission is judged, and a key
