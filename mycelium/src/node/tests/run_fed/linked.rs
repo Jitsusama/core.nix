@@ -5,6 +5,7 @@
 //! machine that dialled this node, whose link here carries no input,
 //! is refused in words that name which machine dialled which.
 
+use super::super::carried::{carried, heard, node};
 use super::*;
 
 /// The folder each machine of [`linked_to_kestrel`] keeps in `dir`,
@@ -13,12 +14,11 @@ fn socket_of(dir: &Path, machine: &str) -> PathBuf {
     dir.join(machine).join("work.sock")
 }
 
-// The same where the cell is on a machine this node dialled: the
-// input crosses the link a piece at a time, and 4 MiB and more
-// through `cat` on kestrel, asked of skiff, come back the same, so
-// no end of the link and neither node waits to write while it has
-// something to read. Each node keeps the count in its own record,
-// and no byte.
+// Where the cell is on a machine this node dialled, the input
+// crosses the link a piece at a time: 4 MiB and more through `cat`
+// on kestrel, asked of skiff, come back the same, so no end of the
+// link and neither node waits to write while it has something to
+// read. Each node keeps the count in its own record, and no byte.
 #[tokio::test]
 async fn a_fed_run_placed_on_a_machine_this_node_dialled_is_fed_across_the_link_and_kept_by_both() {
     let dir = tempfile::tempdir().expect("a temporary folder");
