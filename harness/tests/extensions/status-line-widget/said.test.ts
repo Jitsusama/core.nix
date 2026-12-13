@@ -7,6 +7,8 @@ import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, expect, it, vi } from "vitest";
 import statusLine from "../../../extensions/status-line-widget/index.ts";
 import { SAY_EVERY_MS } from "../../../extensions/status-line-widget/parts.ts";
+import { type Host, installHost } from "../../../lib/core/session/host.ts";
+import { withSession } from "../../../lib/core/session/identity.ts";
 import {
 	type FooterSaid,
 	onFooter,
@@ -97,9 +99,25 @@ async function drawing(statuses = new Map<string, string>()) {
 	};
 }
 
+/** Take the host of {@link framedBy} out again. */
+let unhost: (() => void) | undefined;
+
 afterEach(() => {
 	vi.useRealTimers();
+	unhost?.();
+	unhost = undefined;
 });
+
+/**
+ * A host whose windows on every session all draw the line themselves
+ * while `framed.all` is true, as its screens would say.
+ */
+function framedBy(framed: { all: boolean }): void {
+	unhost = installHost({
+		viewersSay: (_session: string, feature: string) =>
+			framed.all && feature === "status",
+	} as unknown as Host);
+}
 
 /** What a footer heard says on its right, as words. */
 const right = (said: FooterSaid | undefined) =>
@@ -148,6 +166,60 @@ it("draws a status that says the fence on pi's own line, and says none of it", a
 	expect(right(heard[0])).toContain("a status in words");
 	expect(right(heard[0])).not.toContain("fenced, strict");
 	expect(JSON.stringify(heard), "no part says it").not.toContain("fenced");
+});
+
+it("stands its line down where every window on it draws the line itself, and says so", async () => {
+	framedBy({ all: true });
+	const { session, heard, drawn, id } = await drawing(
+		new Map([["mesh", "a status in words"]]),
+	);
+
+	const rows = withSession(id, () => drawn?.render(200));
+	await session.stop();
+
+	expect(rows, "pi draws no row of its own").toEqual([]);
+	expect(heard).toHaveLength(1);
+	expect(heard[0]?.footer).toMatchObject({ drawn: false });
+	expect(heard[0]?.footer.left[0]).toEqual({ text: "/work/a", rank: 0 });
+	expect(right(heard[0]), "its parts are said all the same").toContain(
+		"a status in words",
+	);
+});
+
+// A window with no line of its own beside one that draws it would be
+// left with none until the pace let the next saying through.
+it("draws again, and says so at once, the moment a window that draws none joins", async () => {
+	const framed = { all: true };
+	framedBy(framed);
+	const { session, heard, drawn, id } = await drawing();
+	const draw = () => withSession(id, () => drawn?.render(200));
+	draw();
+
+	framed.all = false;
+	const joined = draw();
+	framed.all = true;
+	const left = draw();
+	await session.stop();
+
+	expect(joined?.join("\n"), "pi's line is back").toContain("/work/a");
+	expect(left, "and stands down again as that window leaves").toEqual([]);
+	expect(
+		heard.map((said) => said.footer.drawn),
+		"each turn said as it happened, inside the pace",
+	).toEqual([false, true, false]);
+});
+
+it("keeps its line where a status says the fence, which no window is told", async () => {
+	framedBy({ all: true });
+	const { session, heard, drawn, id } = await drawing(
+		new Map([["fence", "fenced, strict"]]),
+	);
+
+	const line = withSession(id, () => drawn?.render(200));
+	await session.stop();
+
+	expect(line?.join("\n")).toContain("fenced, strict");
+	expect(heard[0]?.footer).toMatchObject({ drawn: true });
 });
 
 it("says nothing again where a status that says the fence is all that changed", async () => {

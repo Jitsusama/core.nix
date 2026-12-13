@@ -128,6 +128,14 @@ export interface Host {
 	 */
 	viewed?(sessionId: string): boolean;
 	/**
+	 * Whether every window viewing this conversation now said `feature`
+	 * as it attached, as a window that draws the session's one line
+	 * itself says `status`; false with no window. Asked as the line is
+	 * drawn. A host without screens, or from before the ask, leaves it
+	 * out, and its session draws on.
+	 */
+	viewersSay?(sessionId: string, feature: string): boolean;
+	/**
 	 * Whether a park of this conversation carries its bash calls: the host
 	 * keeps a carried call alive through the stop, and wakes the
 	 * conversation once the last ends, so a call out need not keep it

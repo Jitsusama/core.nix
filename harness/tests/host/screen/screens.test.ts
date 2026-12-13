@@ -352,6 +352,7 @@ describe("hosted screens", () => {
 			{ ...attach("a"), features: ["edit", "suspend"] },
 			pressing,
 		);
+		expect(screens.viewersSay("a", "edit"), "its one window").toBe(true);
 		attached.input("g");
 
 		const edit = options.hosted.editText("draft");
