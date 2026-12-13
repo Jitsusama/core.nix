@@ -121,6 +121,8 @@ const LOADAVG: &str = "CHANGED_CHECKS_LOADAVG";
 pub fn busy_here() -> usize {
     let loadavg = std::env::var_os(LOADAVG).map_or_else(|| "/proc/loadavg".into(), PathBuf::from);
     let given = std::env::var_os(CORES).is_some();
+    // A machine with no such file says no load and is taken as idle: it is
+    // no builder many gates share, so nothing beside the run is counted.
     busy_beside(given, fs::read_to_string(loadavg).ok().as_deref())
 }
 
