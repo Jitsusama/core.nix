@@ -68,14 +68,13 @@ pub(super) fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
 }
 
 /// What the node answers the person's own login asking `act` of the
-/// starts agents ask of it, whole.
+/// starts agents ask of it, whole but for the later names, which
+/// are held to say what the earlier say and taken out
+/// ([`stop_names::said_twice`]).
 pub(super) async fn answered(person: &Shared<Memory>, act: &str) -> Value {
-    tokio::time::timeout(
-        PATIENCE,
-        asks_to_carry(person, &json!({"Starts": {"act": act}})),
-    )
-    .await
-    .expect("the person is answered in time")
+    let mut answer = stop_names::answered_whole(person, act).await;
+    stop_names::said_twice(&mut answer);
+    answer
 }
 
 /// What the node answers the person's own login asking `act` of the
@@ -601,11 +600,9 @@ fn an_answer_naming_a_room_by_a_word_of_tomorrow_is_read_whole_and_said_as_given
         {"machine": "wren", "stands": "thawing", "ended": "melted"},
     ]}});
     let read: Response = serde_json::from_value(answer.clone()).expect("the answer is read whole");
-    assert_eq!(
-        serde_json::to_value(&read).expect("it is said again"),
-        answer,
-        "each word is said as it was given"
-    );
+    let mut said = serde_json::to_value(&read).expect("it is said again");
+    stop_names::said_twice(&mut said);
+    assert_eq!(said, answer, "each word is said as it was given");
 }
 
 /// Holds that the node's list comes to name no room: asked until
