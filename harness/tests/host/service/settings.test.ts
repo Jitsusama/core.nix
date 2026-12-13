@@ -268,9 +268,10 @@ describe("the host's settings", () => {
 	// section of the home folder's own config tells it. The program
 	// named here isn't there, so the case starts none and the failure
 	// shows which command the key was handed (a command that runs is
-	// held in gateway-key-command.test.ts).
+	// held in gateway-key-command.test.ts). Its path is a fixed one, as
+	// a temp folder's may hold a mark the command's rule refuses.
 	it("resolves its key by the command the workplace section names, and says its program alone", async () => {
-		const program = join(dir, "never-there");
+		const program = "/opt/skiff/bin/never-there";
 		const said: string[] = [];
 		const start = await hostStart({
 			env: { HOME: dir },
@@ -299,7 +300,7 @@ describe("the host's settings", () => {
 				version: 1,
 				sections: {
 					host: { keyVariables: ["LAUNCHER_KEY"] },
-					workplace: { tokenCommand: [join(dir, "planted")] },
+					workplace: { tokenCommand: ["/opt/skiff/bin/planted"] },
 				},
 			}),
 		);
