@@ -372,6 +372,7 @@ Provider {
     function minuteTurned(said = clock.date.getTime()) {
         Report.say("the clock turned a minute");
         hourTurnedShut(said);
+        dayTurnedShut();
         if (timedMinute === minuteNow())
             return;
         if (wanted)
@@ -401,6 +402,20 @@ Provider {
         const launcher = provider.launcher;
         if (!(launcher?.open || launcher?.opening))
             looksHour = Math.floor(at / 3600000);
+    }
+
+    // The day's turn told to the looks done with as the clock turns a
+    // minute, while the launcher is shut: each says the moment it was done
+    // with, which reads differently once its day is past, so the first
+    // opening after midnight walked them all (ReadyRows.qml's dayTurned
+    // says what that cost him). The day is the one it is as the turn is
+    // heard, so a turn heard just before midnight walks nothing, and the
+    // minute after does. Open, or drawing its first frame from what it
+    // kept, it's left to the rows' own turn, as the hour is.
+    function dayTurnedShut() {
+        const launcher = provider.launcher;
+        if (!(launcher?.open || launcher?.opening))
+            doneLooks.dayTurned();
     }
 
     // The looks the stream already holds, as a launcher made after the
@@ -2894,6 +2909,8 @@ Provider {
         drawn: provider.launcherOpen
         make: (row, key) => doneLooks.thing(row, key, provider.lookServed(row, key))
     }
+    // Those rows' place, for a check to tell them and read the day they're said on.
+    readonly property alias doneLookRows: doneLooks
     // One list of the served rows while their places stand, as the
     // daemon's rows() gives a new list each time.
     readonly property var lookedPage: ({ at: -1, rows: [] })

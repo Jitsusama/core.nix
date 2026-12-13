@@ -1999,8 +1999,6 @@ Scope {
         ended();
     }
 
-    // The rows whose words the clock has moved on since they were made,
-    // let go of, so they're made again as they're next drawn.
     // Lets go of every row made, so each is made again as it's next asked
     // for, when what the place makes of a record has changed though no
     // record has, as Copies' do while the screen is shared.
@@ -2010,15 +2008,42 @@ Scope {
         placings += 1;
     }
 
+    // The rows whose words the clock has moved on since they were made,
+    // let go of, so they're made again as they're next drawn: those saying
+    // a minute, and once the day has turned every one saying a time.
     function turned() {
+        const daily = dayMoved();
+        if (eachMinute > 0 || daily)
+            staleLetGo(key => daily || ticking[key] === "minute");
+    }
+
+    // The day's turn alone, for a place whose clock tells it while the
+    // launcher is shut: only the rows saying a day are walked, and only
+    // once the day has turned, so no minute makes a row shut. Left to the
+    // next opening, the first after midnight walked every row held inside
+    // what Joel felt: his 1127 looks done with, 33 and 37 ms of Now's turn
+    // in the two such openings of 2026-12-12 and 13, where no other
+    // opening of 133 gave it 8. The rows saying a minute wait for it.
+    function dayTurned() {
+        if (dayMoved())
+            staleLetGo(key => ticking[key] === "day");
+    }
+
+    // Whether the day has turned since the rows were last said on one,
+    // which is then the day they're said on.
+    function dayMoved() {
         const today = Qt.formatDate(new Date(), "yyyy-MM-dd");
-        const daily = today !== saidOn;
+        const moved = today !== saidOn;
         saidOn = today;
-        if (eachMinute === 0 && !daily)
-            return;
+        return moved;
+    }
+
+    // Lets go of each row made that's `due` and reads differently by the
+    // clock now than as it was made.
+    function staleLetGo(due) {
         let moved = false;
         for (const key of Object.keys(ticking)) {
-            if (!(key in made) || (!daily && ticking[key] !== "minute"))
+            if (!(key in made) || !due(key))
                 continue;
             if (key in clocked && clocked[key] === clockSaid(served(key)))
                 continue;

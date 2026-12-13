@@ -161,7 +161,11 @@
   refused inside the node's answering is said there with no warning; and the hour its looks
   are split by turns as the clock says a minute while the launcher is shut, to the hour of
   the minute said, so the opening after splits none again, where a minute's turn leaves it
-  while the launcher is open or drawing a kept opening, and its shut turns it; and his
+  while the launcher is open or drawing a kept opening, and its shut turns it; and the
+  day's turn is told to the looks done with as the clock says a minute while the launcher
+  is shut, a row saying a day whose words moved let go of and one saying a minute left,
+  none walked while the day stands, where open or drawing a kept opening it's left to the
+  opening, which walks every row saying a time; and his
   Return on a look that asks nothing and would open only its session's window goes to no
   window, tells its session he saw it and takes it off his list, the launcher staying,
   where it stays out while its session says it still, a walk's Open of one taking

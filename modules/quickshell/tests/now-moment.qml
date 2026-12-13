@@ -2811,6 +2811,61 @@ ShellRoot {
         expect("a turn heard before its hour turns the looks' hour to the one it says",
             hourEarly === hourTold + 1 && now.looksHour >= hourTold,
             JSON.stringify([hourTold, hourEarly, now.looksHour]));
+        // The day's turn is told to the looks done with as the clock turns
+        // a minute shut, so the first opening after midnight walks none of
+        // them: each says the moment it was done with (history.rs's side),
+        // 1127 of them at home. Here one says a day and one a minute, each
+        // marked as said on a day before, as one made yesterday is once
+        // midnight passes.
+        const done = now.doneLookRows;
+        const dayKey = "row:looks-history:day";
+        const minuteKey = "row:looks-history:minute";
+        const longAgo = "2000-01-01";
+        const doneLook = (key, as, order) => ({ key, kind: "row", row: { key, order,
+            place: "looks-history", kind: "look", name: key, glyph: "", hue: "muted",
+            depth: 0, acts: [], side: [{ said: "opened {time}", at: minuteTold, as }],
+            held: { id: key, kind: "page", doneAt: minuteTold } } });
+        const saidBefore = key => {
+            const made = done.rowAt(key);
+            done.clocked[key] = "as it read the day before";
+            done.saidOn = longAgo;
+            return made;
+        };
+        done.link.took([doneLook(dayKey, "moment", 1024), doneLook(minuteKey, "ago", 2048)], []);
+        const dayMade = saidBefore(dayKey);
+        const minuteMade = saidBefore(minuteKey);
+        now.minuteTurned(minuteTold);
+        const dayShut = done.saidOn;
+        const dayAgain = done.rowAt(dayKey);
+        expect("shut, a minute's turn past midnight says the done looks' day again",
+            dayShut !== longAgo && dayAgain && dayAgain !== dayMade,
+            JSON.stringify([dayShut, dayAgain === dayMade]));
+        expect("and leaves one saying a minute for the opening",
+            done.rowAt(minuteKey) === minuteMade, "");
+        done.clocked[dayKey] = "as it read the day before";
+        now.minuteTurned(minuteTold);
+        expect("the day unturned, a minute's turn shut walks none",
+            done.rowAt(dayKey) === dayAgain, "");
+        done.saidOn = longAgo;
+        theLauncher.opening = true;
+        now.minuteTurned(minuteTold);
+        const dayKept = done.saidOn;
+        theLauncher.opening = false;
+        expect("inside a kept opening the day is left to the rows' own turn",
+            dayKept === longAgo && done.rowAt(dayKey) === dayAgain, dayKept);
+        theLauncher.open = true;
+        const dayOpened = done.saidOn;
+        const walked = [done.rowAt(dayKey) !== dayAgain, done.rowAt(minuteKey) !== minuteMade];
+        done.saidOn = longAgo;
+        now.minuteTurned(minuteTold);
+        const dayOpen = done.saidOn;
+        theLauncher.open = false;
+        expect("which the opening is, walking every one that says a time",
+            dayOpened !== longAgo && walked.every(one => one),
+            JSON.stringify([dayOpened, walked]));
+        expect("open, a minute's turn leaves the day", dayOpen === longAgo, dayOpen);
+        done.dayMoved();
+        done.link.took([{ key: dayKey, gone: true }, { key: minuteKey, gone: true }], []);
         // An opening and its shut with no notice read since hold the notices
         // as the very list they were, so nothing that reads them (their
         // join to the cells, what's held of each source) runs again for an
