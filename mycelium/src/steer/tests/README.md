@@ -1,0 +1,11 @@
+# A Steer's Tests Kept Apart
+
+The cases of `../../steer.rs` kept apart from its own, by subject:
+
+- `unread.rs`: the wake of a park whose presence names a hold in a
+  folder of holds that nothing can be read of. One that isn't there
+  holds no holder, so nothing wakes the park. One that is there and
+  is refused a listing, or can't be searched, says nothing of its
+  holders: the wake the presence names is taken whatever a look read
+  there, a wake written in the first lands, and one that can't be
+  written in the second says the folder and what mends it.
