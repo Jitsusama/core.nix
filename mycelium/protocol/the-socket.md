@@ -5079,13 +5079,13 @@ must speak for a link, as no session or fenced process there does, and
 the node's own record, laid as the machine was made, must name that
 machine its maker; where one of the three fails of a start it took as
 its maker's, its log says why once. Of every other relay
-it drops it: a worker machine beside's, one over a link no key proved, a
-carry's arrival where no person works, and any on a machine that keeps
-no maker. An `asked` that isn't this shape, or says one of its three
-keys twice, is read as none, as a `made_by` is, and a key it doesn't
-know is passed over. One left out says nothing: a node older than
-`asked` relays a start without it and passes over it on one relayed to
-it, so between a newer node and an older one a start begins as it did
+it drops it: one a worker machine beside relayed, one over a link no key
+proved, a carry's arrival where no person works, and any on a machine
+that keeps no maker. An `asked` that isn't this shape, or says one of
+its three keys twice, is read as none, as a `made_by` is, and a key it
+doesn't know is passed over. One left out says nothing: a node older
+than `asked` relays a start without it and passes over it on one relayed
+to it, so between a newer node and an older one a start begins as it did
 and no session is told who asked. A session reads it by `StartedOwn`
 (The Worker Socket).
 
