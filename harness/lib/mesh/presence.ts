@@ -102,7 +102,7 @@ import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
-import type { SaidToDo } from "./presence-to-dos.ts";
+import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
@@ -1374,6 +1374,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...footerSaid(one.footer),
 		...personSaid(one.person),
 		...looksSaid(one.looks),
+		...toDosSaid(one.toDos),
 		...codeSaid(one.code),
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),

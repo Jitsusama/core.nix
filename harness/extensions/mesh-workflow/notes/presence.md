@@ -75,7 +75,29 @@ cross as wants, a look is a want too, naming the same `kind`
 and `target`, so a reader of both folds them by those, and
 there the want rings. Known wrong: a parked session's looks
 stay as it last said them until it wakes, since no clock of
-its own runs. Its `code` is what its harness runs and whether
+its own runs. Its `toDos` are what it has waiting on the person
+for the quest it has loaded (`lib/mesh/presence-to-dos.ts`),
+said on every machine so a launcher elsewhere lists them from
+presences alone. Each has its `quest` and `id`, its `title`,
+`minutes`, whether it is `ready`, `said` (how often its
+session has said it anew, which an answer names, 0 from
+before sayings were counted), `done` and where it waits for
+something first `readyBy` (each one word: `person`, `check`,
+or `signal:` and a signal's name; a check's command is never
+said), and where it has them `why`, `when`, `at`,
+`deadline`, `machine`, `steps`, `raisedAt` and `checkedAt`.
+A to-do is no want: it rings nothing. Those ready are said
+first and 16 at most; a reader takes one for each quest and
+id from the first 64 entries; an item out of shape is left
+out, and none is said of a quest kept home. A session that
+ended says them still, until one carries its quest on and
+says them as its own. They are said as a session starts, the
+moment `mesh_wait` changes one, and within a minute of
+anything else. Known wrong: no reader lists them yet, so one
+raised on a worker machine still reaches the person only by
+its steward's line or a look; a session that puts its quest
+down says none of that quest's, though its file keeps them
+as that session's. Its `code` is what its harness runs and whether
 it follows its install, as the reload workflow's follower says
 them over the bus (`lib/mesh/presence-code.ts`): `runs`, the
 version, a commit or the name of the folder it was loaded

@@ -104,7 +104,7 @@ import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { raisedShared } from "./tools/shared-look.ts";
 import { type SproutParams, seatOf, sproutFrom } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
-import { waitOnPerson } from "./wait.ts";
+import { sayToDos, waitOnPerson } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
 
@@ -452,6 +452,7 @@ export function registerTools(
 				);
 			}
 			const outcome = waitOnPerson(at.waiting, params);
+			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
 			// No launcher reads such a machine: only the steward's line reaches.
 			const far = at.onARoom === true ? outcome.far : undefined;

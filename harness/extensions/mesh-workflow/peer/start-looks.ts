@@ -36,7 +36,7 @@ import {
 	sayListedLooks,
 	sumLooksAgain,
 } from "../looks-clock.ts";
-import { markOwnerRunning } from "../wait.ts";
+import { markOwnerRunning, sayToDos } from "../wait.ts";
 import { keepLooksFor, LOOKS_CHECK_MS } from "./looks.ts";
 import { looksTriedAgain } from "./looks-again.ts";
 import { tellUnread } from "./looks-unread.ts";
@@ -154,6 +154,8 @@ export function keepLooksClock(
 			// Needs You sends the person to one that runs.
 			if (m.waiting) {
 				markOwnerRunning(m.waiting, true);
+				// What the desktop settled or readied since, and what it took up.
+				sayToDos(m.waiting, peer);
 				const { folder, locked } = m.waiting;
 				// What every quest has waiting, once in a while by one session.
 				sweepWaits({

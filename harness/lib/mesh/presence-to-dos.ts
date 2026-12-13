@@ -25,7 +25,27 @@
  * one quest and id.
  */
 
-import type { WaitingItem } from "./waiting.ts";
+import { isRecord } from "../internal/record.ts";
+import { exact, held, worded } from "./presence-looks.ts";
+import { isSignal, type WaitingItem } from "./waiting.ts";
+import { zonedTimeOf } from "./zoned-time.ts";
+
+/** The most to-dos a presence says: those ready first, where more wait. */
+const MOST_TO_DOS_SAID = 16;
+
+/** The most entries read of a presence's to-dos, before any is weighed. */
+const MOST_TO_DOS_READ = MOST_TO_DOS_SAID * 4;
+
+/** The most steps of an item, and the most characters of a name. */
+const MOST_STEPS = 8;
+const NAME_CHARS = 200;
+
+/** The most characters of why it waits on him, and of a signal. */
+const WHY_CHARS = 400;
+const SIGNAL_CHARS = 2000;
+
+/** The most minutes an item says it takes: a week. */
+const MOST_MINUTES = 7 * 24 * 60;
 
 /** One to-do as a presence holds it. */
 export interface SaidToDo {
@@ -56,15 +76,149 @@ export interface SaidToDo {
 	readonly readyBy?: string;
 }
 
-/** The to-dos a presence says for `items`: none, until the next commit. */
-export function toDosToSay(
-	_items: readonly WaitingItem[],
-	_keptHome: (quest: string) => boolean = () => false,
-): readonly SaidToDo[] {
-	return [];
+/**
+ * One word of how an item will be known, held to the three a reader
+ * knows, or nothing: a signal is one an item may wait on, said whole.
+ */
+function known(word: unknown): string | undefined {
+	if (word === "person" || word === "check") return word;
+	const said = exact(word, SIGNAL_CHARS);
+	const signal = said.startsWith("signal:") ? said.slice(7) : "";
+	return isSignal(signal) ? said : undefined;
 }
 
-/** The to-dos a presence read from disk says: none, until the next commit. */
-export function toDosSaid(_value: unknown): { toDos?: readonly SaidToDo[] } {
-	return {};
+/** How an item's file says it will be known, in one word. */
+function knownBy(knowing: unknown): string | undefined {
+	if (!isRecord(knowing)) return undefined;
+	if (knowing.by === "person") return "person";
+	if (typeof knowing.check === "string") return "check";
+	return typeof knowing.signal === "string"
+		? known(`signal:${knowing.signal}`)
+		: undefined;
+}
+
+/** `name: time` where `value` is a time two machines place alike. */
+function timed<Name extends string>(
+	name: Name,
+	value: unknown,
+): Partial<Record<Name, string>> {
+	const time = zonedTimeOf(value);
+	return time === undefined ? {} : ({ [name]: time } as Record<Name, string>);
+}
+
+/** A whole count from nothing up to `most`, or nothing counted. */
+function counted(value: unknown, most: number): number {
+	return typeof value === "number" &&
+		Number.isInteger(value) &&
+		value >= 0 &&
+		value <= most
+		? value
+		: 0;
+}
+
+/** The steps an item says, each on one line, where it says any. */
+function stepsOf(value: unknown): { steps?: string[] } {
+	if (!Array.isArray(value)) return {};
+	const steps = value
+		.slice(0, MOST_STEPS)
+		.map((step) => held(step, NAME_CHARS))
+		.filter((step) => step !== "");
+	return steps.length > 0 ? { steps } : {};
+}
+
+/**
+ * One to-do held to its shape, or nothing where it names no quest, id
+ * or title, or says how it will be known in no word a reader knows.
+ */
+function saidToDo(one: {
+	readonly [field: string]: unknown;
+}): SaidToDo | undefined {
+	const quest = exact(one.quest, NAME_CHARS);
+	const id = exact(one.id, NAME_CHARS);
+	const title = held(one.title, NAME_CHARS);
+	const done = known(one.done);
+	if (quest === "" || id === "" || title === "" || done === undefined) {
+		return undefined;
+	}
+	const readyBy = known(one.readyBy);
+	if (one.readyBy !== undefined && readyBy === undefined) return undefined;
+	const machine = exact(one.machine, NAME_CHARS);
+	return {
+		quest,
+		id,
+		title,
+		...worded("why", one.why, WHY_CHARS),
+		minutes: counted(one.minutes, MOST_MINUTES),
+		ready: one.ready === true,
+		...worded("when", one.when, NAME_CHARS),
+		...timed("at", one.at),
+		...timed("deadline", one.deadline),
+		...(machine === "" ? {} : { machine }),
+		...stepsOf(one.steps),
+		...timed("raisedAt", one.raisedAt),
+		...timed("checkedAt", one.checkedAt),
+		said: counted(one.said, Number.MAX_SAFE_INTEGER),
+		done,
+		...(readyBy === undefined ? {} : { readyBy }),
+	};
+}
+
+/**
+ * The first `MOST_TO_DOS_SAID` of `toDos`, those ready before the
+ * rest and otherwise as they came, one for each quest and id: the
+ * first that says it.
+ */
+function inOrder(toDos: readonly SaidToDo[]): SaidToDo[] {
+	const keys = new Set<string>();
+	const first = toDos.filter((one) => {
+		const key = `${one.quest}:${one.id}`;
+		if (keys.has(key)) return false;
+		keys.add(key);
+		return true;
+	});
+	return [...first]
+		.sort((one, other) => Number(other.ready) - Number(one.ready))
+		.slice(0, MOST_TO_DOS_SAID);
+}
+
+/**
+ * The to-dos a presence says for `items`, a session's own as its
+ * quest's file keeps them, none of a quest `keptHome` answers for. A
+ * file is whatever was written to it, so an item out of shape is left
+ * out rather than failing the rest.
+ */
+export function toDosToSay(
+	items: readonly WaitingItem[],
+	keptHome: (quest: string) => boolean = () => false,
+): readonly SaidToDo[] {
+	const said = items.flatMap((item) => {
+		if (!isRecord(item) || keptHome(String(item.quest))) return [];
+		const one = saidToDo({
+			...item,
+			machine: isRecord(item.where) ? item.where.machine : undefined,
+			done: knownBy(item.doneWhen),
+			// One that says how in no word a reader knows is left out whole.
+			readyBy:
+				item.readyWhen === undefined
+					? undefined
+					: (knownBy(item.readyWhen) ?? null),
+		});
+		return one === undefined ? [] : [one];
+	});
+	return inOrder(said);
+}
+
+/**
+ * The to-dos a presence read from disk says, each held to its shape:
+ * of its first `MOST_TO_DOS_READ` entries, so a presence that lists
+ * more costs its reader no more.
+ */
+export function toDosSaid(value: unknown): { toDos?: readonly SaidToDo[] } {
+	if (!Array.isArray(value)) return {};
+	const read = value.slice(0, MOST_TO_DOS_READ);
+	const said = read.filter(isRecord).flatMap((one) => {
+		const toDo = saidToDo(one);
+		return toDo === undefined ? [] : [toDo];
+	});
+	return said.length > 0 ? { toDos: inOrder(said) } : {};
 }

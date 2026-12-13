@@ -91,6 +91,7 @@ import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
+import { type SaidToDo, toDosToSay } from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
 import { heldTreesOf } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
@@ -863,6 +864,8 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried either: whoever keeps the looks says them again as
 	// the session starts and on each tick of their clock.
 	let looks: readonly SaidLook[] | undefined;
+	// Never carried either: whoever keeps what waits says it at a start.
+	let toDos: readonly SaidToDo[] = [];
 	// Never carried either: the code that loads says what it is as the
 	// session starts (lib/internal/session/code.ts).
 	let code: Code | undefined;
@@ -941,6 +944,8 @@ export function localPeer(at: Surroundings): Peer {
 				"looks",
 				ended ? [] : (looks ?? []).filter((look) => !kept(look.at)),
 			),
+			// Said by an ended session too: what waits on him still waits.
+			...listed("toDos", toDos),
 			// An ended session runs nothing, whatever it last said.
 			...(code && !ended ? { code } : {}),
 			...listed(
@@ -1284,8 +1289,10 @@ export function localPeer(at: Surroundings): Peer {
 			looks = looksToSay(said);
 			publish();
 		},
-		setToDos() {
-			// Said by the commit after this one.
+		setToDos(next) {
+			const home = (quest: string) => questKeptHome(at.records.quests, quest);
+			toDos = toDosToSay(next, home);
+			publish();
 		},
 		setCode(next) {
 			code = codeToSay(next);
