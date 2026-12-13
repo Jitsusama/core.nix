@@ -381,25 +381,25 @@ fn a_read_of_the_realms_cells_that_fails_is_never_this_machines_in_its_place() {
     );
 }
 
-// A room's node still running a build from before it read the realm
-// there answers each read as an ask it doesn't know. The command says to
-// restart it, and cells are still this machine's.
+// A machine's node still running a build from before it read the realm
+// there answers each read as an ask it doesn't know. The command says
+// who to tell of it, and cells are still this machine's.
 #[test]
-fn a_node_from_before_it_read_the_realm_is_said_to_want_a_restart() {
+fn a_node_from_before_it_read_the_realm_says_who_to_tell() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker_of(home.path(), Node::Older);
     for args in [&["sessions"][..], &["place"]] {
         let (ran, printed) = read(home.path(), &worker, args);
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
-            !ran.status.success() && printed.is_empty() && said.contains("restart it"),
+            !ran.status.success() && printed.is_empty() && said.contains("starts no node"),
             "{args:?} fails, saying what to do: {ran:?}"
         );
     }
     let (ran, printed) = read(home.path(), &worker, &["cells", "-o", "json"]);
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
-        ran.status.success() && printed.contains("HERE01") && said.contains("restart it"),
+        ran.status.success() && printed.contains("HERE01") && said.contains("starts no node"),
         "its cells are this machine's, and it says why: {ran:?}"
     );
 }
@@ -408,7 +408,7 @@ fn a_node_from_before_it_read_the_realm_is_said_to_want_a_restart() {
 // answer to them says what to do as well, where it said only that the
 // ask was unknown to it (the owner's round on #778).
 #[test]
-fn machines_and_balance_of_a_node_from_before_say_to_restart_it_too() {
+fn machines_and_balance_of_a_node_from_before_say_who_to_tell_too() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker_of(home.path(), Node::Older);
     for args in [
@@ -421,7 +421,7 @@ fn machines_and_balance_of_a_node_from_before_say_to_restart_it_too() {
         let (ran, printed) = read(home.path(), &worker, args);
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
-            !ran.status.success() && printed.is_empty() && said.contains("restart it"),
+            !ran.status.success() && printed.is_empty() && said.contains("starts no node"),
             "{args:?} fails, saying what to do: {ran:?}"
         );
     }
@@ -645,8 +645,7 @@ fn a_session_with_no_node_socket_asks_its_own_carry_of_the_worker_socket() {
         (Node::Alone, "this process runs in no hold here"),
         (
             Node::Older,
-            "the node here was started before it took a seat's carry of itself through its \
-             worker socket: restart it on this build (not an ask of the worker socket",
+            "took a session's carry of itself through its worker socket, and",
         ),
         (Node::Breaks, "answered neither"),
     ] {
@@ -713,8 +712,9 @@ fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
             Node::Older,
             tern,
             "mycelium: the node here was started before it took a run through its worker \
-             socket: restart it on this build (not an ask of the worker socket: unknown \
-             variant `Sessions`, expected one of `Presence`, `Cells`)\n",
+             socket, and a session starts no node: tell your orchestrator, as a finding, \
+             that this machine's node runs a build from before it (not an ask of the worker \
+             socket: unknown variant `Sessions`, expected one of `Presence`, `Cells`)\n",
         ),
     ] {
         let home = tempfile::tempdir().expect("a home");
