@@ -454,7 +454,9 @@ def own_page(site: Site, root: Path) -> Left | None:
         if file and (name := own.get(file)):
             named = "" if page is None else f" {quoted(page)}"
             why = f"the row {quoted(site.path)} has the home's own {name} for its page{named}"
-            return Left(why, site.path, link=linked(root, at))
+            # The home's file can be the link itself, leading to the site's page.
+            link = linked(root, at) or (name if (root / name).is_symlink() else "")
+            return Left(why, site.path, link=link)
     return None
 
 
@@ -527,12 +529,36 @@ def write(path: Path, text: str) -> None:
     """Write a file only when it changes, so a run with nothing new touches nothing.
 
     It writes a copy beside the file and renames it over, so the server never
-    sends a page half written.
+    sends a page half written. The copy's name is this build's own, since the
+    path unit can start a build beside a switch's, and two writing under one
+    name take each other's copy away. What stands there is compared as bytes,
+    so a file that is no UTF-8 is written over rather than read.
     """
-    if not path.exists() or path.read_text(encoding="utf-8") != text:
-        fresh = path.with_name(f".{path.name}.new")
+    if not path.exists() or path.read_bytes() != text.encode():
+        fresh = path.with_name(f".{path.name}.{os.getpid()}.new")
         fresh.write_text(text, encoding="utf-8")
         fresh.replace(path)
+
+
+def lay(path: Path, text: str | None) -> bool:
+    """Write a file of the home's own, or take it away where there is no text, and say if it did.
+
+    The sites' folder is the sessions' to write, so what stands there in a
+    file's way, a folder of its name among them, is no fault of the machine's:
+    it is said in one line and passed over, for the build to end by RECORD
+    with the rest of the home written.
+    """
+    try:
+        if text is None:
+            path.unlink(missing_ok=True)
+        else:
+            write(path, text)
+    except OSError as error:
+        done, why = "taken away" if text is None else "written", error.strerror or error
+        folder = "in the sites' folder"
+        print(f"home: {path.name} {folder} can't be {done} ({why}): passed over", file=sys.stderr)
+        return False
+    return True
 
 
 def live(declared: Path, root: Path) -> tuple[list[Site], bool]:
@@ -715,22 +741,21 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     sites = [each for each in placed if isinstance(each, Site)]
     # Only then, so a claim is said taken from a row the readers would see.
     sites, taken = leaving(sites, rows_declared)
-    for name in FILES:
-        write(root / name, (sources / name).read_text(encoding="utf-8"))
+    laid = [lay(root / name, (sources / name).read_text(encoding="utf-8")) for name in FILES]
     mark = (sources / "favicon.svg").read_text(encoding="utf-8")
-    write(root / "favicon.svg", marked(mark, theme))
+    laid.append(lay(root / "favicon.svg", marked(mark, theme)))
     shell = (sources / "index.html").read_text(encoding="utf-8")
-    write(root / "index.html", grounds(home(shell, sites), theme))
+    paged = lay(root / "index.html", grounds(home(shell, sites), theme))
     # Only once the page that no longer loads them is in place.
-    for name in GONE:
-        (root / name).unlink(missing_ok=True)
-    write(root / "llms.txt", llms(root, sites))
-    write(root / "index.md", twin(sites))
+    laid += [paged, *(lay(root / name, None) for name in GONE if paged)]
+    laid.append(lay(root / "llms.txt", llms(root, sites)))
+    laid.append(lay(root / "index.md", twin(sites)))
     # What the home took is said beside the rows, since they don't say which
     # are declared; the system's and Code's readers read only "sites", and
     # the web-design skill's reader names each claim in "taken".
     listed = {"sites": [site.row for site in sites], "taken": taken}
-    write(root / "rows.json", json.dumps(listed, indent=2) + "\n")
+    laid.append(lay(root / "rows.json", json.dumps(listed, indent=2) + "\n"))
+    whole = whole and all(laid)
 
     pages = strips(root, sites)
     kept = sum(site.kept for site in sites)
