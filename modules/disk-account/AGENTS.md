@@ -53,7 +53,9 @@ nothing and clears nothing.
   that name a config, a folder, a quest's README or a tree's record.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
-  that holds a `/` is told as nothing, as is text under a size's name.
+  that holds a `/` is told as nothing, as is text under a size's name
+  and a day not written as `2026-12-09`: the account's guard keeps its
+  days as keys of files any of its programs may write.
   The guard's check of its config refuses a declared word that holds
   one as a machine is built, by the one function the table here reads
   (`disk_guard::accounting::names_no_place`), so the two can't part.
@@ -157,6 +159,15 @@ every disk each time. A look reads the one figure from it.
 
 - Neither guard serves the account, on purpose: root answers no page, and
   a guard busy clearing holds up none. Keep it so.
+- The daemon links the guard as a crate, with a lock of its own. When
+  the guard's lock moves a crate, move it here with
+  `cargo update -p <crate>@<its version> --precise <the guard's>`: a
+  plain update moves every crate to its newest. A check fails while
+  both locks fetch a crate at one major, or one minor under 1.0, and
+  not at the same version. It holds no features, which a lock doesn't
+  name: turn on none of `serde_json`'s here, nor in a crate only the
+  daemon links, or the guard's code would write a number another way
+  in the daemon alone.
 - What the account says belongs to the guard: change a field there, with
   the command's schema. A field added there is named in the guard's
   list of them and in `told.rs` too, told or left out, or it's in no
@@ -196,10 +207,19 @@ every disk each time. A look reads the one figure from it.
   at the account's top that follows the disk's use is named in that
   case's list, held to the command's by shape alone, and its sizes
   held to each other within the one record; any other field is held
-  to what the command answers. The case writes to its disk and reads
+  to what the command answers. That answer is of six files the guards
+  keep, four as the guard's suite lays them down
+  (`modules/disk-guard/tests/guard/account_kept.rs`, which both suites
+  read), and the case fails where the table tells as nothing a field
+  the answer says: what each mark allows is held to the guard's own
+  answer, not to a copy of the rule. No class is counted there, so a
+  class's fields are held only by the account the cases write by hand.
+  The case
+  writes to its disk and reads
   again, and a field at the top that moved and isn't in the list
   fails. That reaches only what the case's account says as something,
-  which is its sizes, its lines and two budgets, and proves nothing on
+  which is its sizes, its lines, two budgets, a day of writing and
+  what keeps the store, and proves nothing on
   Btrfs, where a write may show only once a transaction commits: add
   a field that follows the disk's use to the list by hand. One more
   ([`tests/starts.rs`][starts]) starts the program itself, since no

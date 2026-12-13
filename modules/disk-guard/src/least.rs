@@ -256,8 +256,10 @@ pub struct Least {
 }
 
 /// Whether `day` is written as a day is, `2026-12-09`: another key in
-/// a file isn't one to count or say.
-fn dated(day: &str) -> bool {
+/// a file isn't one to count or say. The disk-account daemon tells a
+/// day in a record by this too (../../disk-account/src/serve/told.rs).
+#[must_use]
+pub fn dated(day: &str) -> bool {
     let day = day.as_bytes();
     day.len() == 10
         && day.iter().enumerate().all(|(at, letter)| match at {
