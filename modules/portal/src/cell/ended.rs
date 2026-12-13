@@ -40,3 +40,64 @@ impl Joined {
         Err(was)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::super::tests::{shown, stood, told_until};
+    use crate::modes::Motion;
+
+    /// Looks at a talk that says his thirty lines twice, far apart,
+    /// as a record does the same command run again, while it is
+    /// drawn as far as the first saying, and again once it is whole.
+    /// The first saying is then as far from the talk's end as his
+    /// rows were and reads as they did; once the end is there, his
+    /// own are the ones that far from it. `earlier` has it looked at
+    /// before that too, drawn only as far as the lines over the
+    /// first saying, where no rows read as his.
+    fn looked_at_on_his_lines_said_before(earlier: bool) {
+        let script = "stty -echo; lines() { i=1; while [ $i -le 30 ]; do echo line $i; \
+                      i=$((i+1)); done; }; lines; printf end; read -r go; \
+                      printf '\\033[2J\\033[H\\033[3J'; i=0; while [ $i -lt 3000 ]; do \
+                      echo more $i; i=$((i+1)); done; printf part; read -r go; \
+                      printf '\\r'; lines; printf half; read -r go; \
+                      printf '\\r'; i=0; while [ $i -lt 500 ]; do echo other $i; \
+                      i=$((i+1)); done; lines; printf again; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let was = (stood(&joined), joined.back());
+        assert_eq!(was, (((3, 2), "line 23".into()), 5), "where he stood");
+        told_until(&joined, "part");
+        if earlier {
+            joined.keep(Instant::now());
+        }
+        told_until(&joined, "half");
+        joined.keep(Instant::now());
+        let on = (stood(&joined), joined.back());
+        assert_eq!(on, was, "on the first saying, the only one drawn yet");
+        told_until(&joined, "again");
+        joined.keep(Instant::now());
+        let on = (stood(&joined), joined.back());
+        assert_eq!(
+            on, was,
+            "he was left on the first saying of his lines, all the talk after it under him"
+        );
+    }
+
+    #[test]
+    fn a_talk_first_looked_at_drawn_as_far_as_his_lines_said_before_leaves_him_on_his_own() {
+        // The first look since the talk was cleared finds the first
+        // saying where his rows would be, counted from its end.
+        looked_at_on_his_lines_said_before(false);
+    }
+
+    #[test]
+    fn a_talk_looked_at_again_drawn_as_far_as_his_lines_said_before_leaves_him_on_his_own() {
+        // A look before found no rows that read as his, so they were
+        // still looked for from the talk's end when the first saying
+        // was drawn.
+        looked_at_on_his_lines_said_before(true);
+    }
+}
