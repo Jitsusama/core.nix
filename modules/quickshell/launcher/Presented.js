@@ -231,8 +231,8 @@ function settlingParts(spans, from, to) {
 // when it was pressed. A key niri answered for on a later frame of the shell's than its own says
 // how many later (`later`, keyClockOf), since its swap is its own frame's and its showing the
 // later one's; those are the shell's frames, not niri's refreshes. Only keys niri showed are said,
-// the last 300 (keysKept). Keys typed into an ask are never timed (Launcher.qml's searchedNow), so
-// none is secret.
+// the last 300 (keysKept). Keys typed into an ask are never timed (Launcher.qml's searchedNow),
+// and a secret's line has no key that steps out of it (Prompt.qml), so none is secret.
 function keysClockSaid(times) {
     if (times.length === 0) {
         return "";

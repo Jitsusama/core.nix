@@ -32,8 +32,9 @@
   talk to a session, and its new work, search nothing of Agents, each running the one
   search of its own empty or offered words, his Ctrl+O or - out of it listing the place on
   its first row with nothing typed and no jump leading further back; a - out of a link's
-  talk left empty, and out of its new work's words, is each timed to its frame as a step
-  out; the chord after a
+  talk left empty, and out of its new work's words with a letter typed before them, is
+  each timed once, as a step out named by the row that asked, in a frame that lists the
+  place, the letter no key beside it; the chord after a
   link's talk draws the place's rows from what was kept, not the ask; a talk asked while
   a copy's parting word stands leaves the shut card's words, Ctrl+O out of it listing the
   place afresh and - out of the place listing home with nothing typed;
