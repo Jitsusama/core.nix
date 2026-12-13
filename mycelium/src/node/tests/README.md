@@ -345,11 +345,17 @@ areas sharing one would hide one from a reader:
 - `missions_told.rs`: what a node's log is told of a mission that
   is not kept. Why, once of a session and a way it failed, in the
   judging's words and with nothing the mission held, for as long as
-  the node holds the session's presence: one whose presence went is
-  told of anew when it comes back failing the same way, and one a
-  short reading left out is not. Of 1,024 sessions at once: the
-  log says once that it is full and again only after it had room
-  and filled, and the 1,025th is told of once the first has left.
+  the store holds the session's presence: one whose presence went is
+  told of anew when it comes back failing the same way ten minutes
+  or more from its last line, so one that leaves and returns at
+  every reading buys no line at each, and one a reading left out,
+  short or whole, is not. Of 1,024 sessions at once: the log says
+  once that it is full and again only after it had room and filled,
+  ten minutes or more from when it last said so, and the 1,025th is
+  told of once the first has left; of 1,024 that left, the one told
+  longest ago is forgotten first. A presence that says no mission
+  tells nothing and takes no place, and a judgement says no line of
+  a mission but the one telling.
 - `jobs_told.rs`: where a node reads the notes the harness keeps
   of the jobs each session has out. Told the folder its sessions'
   harness keeps its state in, it reads those under it and none

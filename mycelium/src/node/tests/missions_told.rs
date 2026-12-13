@@ -1,12 +1,15 @@
 //! What a node's log is told of a mission that is not kept: why,
 //! once of a session and a way its mission failed, for as long as
-//! the node holds that session's presence, and of 1,024 sessions at
+//! the store holds that session's presence, and of 1,024 sessions at
 //! the most at once.
 //!
 //! Each case stands a node of its own and has it judge its sessions
 //! as it does when a presence moves, so what one case's log was told
 //! is no other's: a session whose presence went is told of anew when
-//! it comes back, and the room it left is the next's that fails.
+//! it comes back ten minutes or more from the last line said of it,
+//! and the room it left is the next's that fails. The ten minutes
+//! are counted on the clock a node's judgement reads: a case that
+//! waits them starts with that clock stopped and moves it by hand.
 
 use super::told_lost::started;
 use super::*;
@@ -26,6 +29,11 @@ const BY: &str = "mission.by is neither starter nor cell";
 const FULL: &str = "1024 sessions' presences say a mission that is not kept, as many as this \
                     node keeps to say each once, so it says no other session's until one of \
                     those presences goes";
+
+/// How long from the last line said of a session, or of the table
+/// being full, before the same is said anew: written here by hand,
+/// so the node's own bound can't move alone.
+const TEN_MINUTES: Duration = Duration::from_secs(600);
 
 /// What a mission in its shape says here as its purpose.
 const PURPOSE: &str = "Carry the oars to the harbour";
@@ -59,11 +67,17 @@ fn by_a_person() -> Value {
     mission(PURPOSE, &stowed(), "person")
 }
 
-/// What the session `id` says, addressed by its id in capitals, its
-/// mission `mission`: written by this process, so its store lets its
+/// What the session `id` says, addressed by its id in capitals with
+/// its hyphen out, which is an address's shape, its mission
+/// `mission`: written by this process, so its store lets its
 /// presence go at this process's word.
 fn says(id: &str, mission: &Value) -> Value {
-    json!({"session": id, "addresses": [id.to_uppercase()], "groups": [], "busy": false,
+    let address = id.replace('-', "").to_uppercase();
+    assert!(
+        forage::is_address(&address),
+        "{address}, the address of {id}, is one a cell may have"
+    );
+    json!({"session": id, "addresses": [address], "groups": [], "busy": false,
            "state": "listening", "at": "2026-12-12T15:58:00Z",
            "owner": {"pid": std::process::id()}, "mission": mission})
 }
@@ -80,6 +94,14 @@ fn stands_saying_none(store: &Memory, id: &str) {
     let said = body.as_object_mut().and_then(|body| body.remove("mission"));
     assert_eq!(said, Some(Value::Null), "the key is taken out");
     store.start_here(id, body, true);
+}
+
+/// Has skiff's session `id` end and its presence be let go, so
+/// `store` holds it no more.
+fn leaves(store: &Memory, id: &str) {
+    store
+        .remove_own_presence(id)
+        .expect("its presence is let go");
 }
 
 /// The line the log is told of `id`, whose mission failed as `fault`
@@ -118,10 +140,13 @@ fn listed_with(skiff: &Shared<Memory>, id: &str) -> Option<Value> {
 
 // What the log is told of a session's mission is its node's own and
 // goes with that session's presence: told once of a way while the
-// node holds the presence, however often it is written, and told
-// anew of a session that ended and came back failing as it did.
+// store holds the presence, however often it is written, and told
+// anew of a session that ended and came back failing as it did, ten
+// minutes or more from the last line said of it.
 #[tokio::test]
 async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_the_same_way() {
+    // The ten minutes pass by the paused clock, no test's to wait out.
+    tokio::time::pause();
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     stands(&store, "s-reef", &two_keys());
@@ -182,7 +207,8 @@ async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_t
     );
 
     // Its session ends and its presence is let go; then it comes back
-    // as it was.
+    // as it was: at once, which says nothing more, and ten minutes
+    // on from the last line said of it.
     store
         .remove_own_presence("s-reef")
         .expect("its presence is let go");
@@ -190,8 +216,17 @@ async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_t
     stands(&store, "s-reef", &two_keys());
     assert_eq!(
         judged(&skiff),
+        [""; 0],
+        "back within ten minutes of the last line said of it, it is told of no more"
+    );
+    leaves(&store, "s-reef");
+    assert_eq!(judged(&skiff), [""; 0], "nor as it goes again");
+    tokio::time::advance(TEN_MINUTES).await;
+    stands(&store, "s-reef", &two_keys());
+    assert_eq!(
+        judged(&skiff),
         [line_of("s-reef", ENDS)],
-        "back failing the same way, it is told of anew"
+        "back failing the same way ten minutes on, it is told of anew"
     );
     assert_eq!(judged(&skiff), [""; 0], "and once");
 
@@ -208,11 +243,119 @@ async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_t
         .remove_presence("s-jetty", "kestrel")
         .expect("the link lets its presence go");
     assert_eq!(judged(&skiff), [""; 0], "dropped, it says nothing");
+    tokio::time::advance(TEN_MINUTES).await;
     store.start_elsewhere("s-jetty", "kestrel", far);
     assert_eq!(
         judged(&skiff),
         [line_of("s-jetty", BY)],
-        "and carried again failing the same way, it is told of anew"
+        "and carried again failing the same way ten minutes on, it is told of anew"
+    );
+}
+
+// A whole reading may still leave a presence's file out, one given
+// up unread or caught as it is written again, and says nothing of
+// that file's session: the store has not let its presence go. So
+// what the log was told of it is held, however long its file stays
+// unread, and the same failing mission is told no second time when
+// the file reads.
+#[tokio::test(start_paused = true)]
+async fn a_session_whose_file_a_whole_reading_left_out_is_not_told_anew_when_it_reads_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    stands(&store, "s-reef", &two_keys());
+    stands(&store, "s-kelp", &by_a_person());
+    let before = crate::lines::said_holding(UNKEPT).len();
+    let skiff = started(dir.path(), &store);
+    let once = [line_of("s-kelp", BY), line_of("s-reef", ENDS)];
+    assert_eq!(told_since(before), once, "each is told of once");
+    // A whole reading, one that leaves s-reef's file out, and a
+    // whole one again, three times over: at once, and with the file
+    // unread for ten minutes and more.
+    for unread in [Duration::ZERO, TEN_MINUTES, TEN_MINUTES * 3] {
+        assert_eq!(judged(&skiff), [""; 0], "a whole reading tells nothing");
+        store.give_up_presences(&["s-reef"]);
+        assert_eq!(
+            judged(&skiff),
+            [""; 0],
+            "a whole reading that leaves its file out tells nothing"
+        );
+        tokio::time::advance(unread).await;
+        assert_eq!(judged(&skiff), [""; 0], "nor does the next like it");
+        store.give_up_presences(&[]);
+        assert_eq!(
+            judged(&skiff),
+            [""; 0],
+            "its file read again {unread:?} on, it is told of no more: its presence never went"
+        );
+    }
+    assert_eq!(
+        told_since(before),
+        once,
+        "so the log holds two lines of a mission, one a session, as it did"
+    );
+    stands(&store, "s-reef", &by_a_person());
+    assert_eq!(
+        judged(&skiff),
+        [line_of("s-reef", BY)],
+        "and a way it has not failed in before is told of still"
+    );
+}
+
+// A presence that leaves and returns buys no line at each return: a
+// session back within ten minutes of the last line said of it takes
+// up what it was told, so one that leaves and returns at every
+// reading is told of once in ten minutes, and of another way once.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_leaves_and_returns_at_every_reading_is_told_anew_once_in_ten_minutes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    stands(&store, "s-reef", &two_keys());
+    let before = crate::lines::said_holding(UNKEPT).len();
+    let skiff = started(dir.path(), &store);
+    assert_eq!(told_since(before), [line_of("s-reef", ENDS)], "told once");
+    for minute in 1..=9 {
+        leaves(&store, "s-reef");
+        assert_eq!(judged(&skiff), [""; 0], "a presence that goes says nothing");
+        tokio::time::advance(TEN_MINUTES / 10).await;
+        stands(&store, "s-reef", &two_keys());
+        assert_eq!(
+            judged(&skiff),
+            [""; 0],
+            "back {minute} minutes from its line, failing the same way, it says nothing"
+        );
+    }
+    leaves(&store, "s-reef");
+    assert_eq!(judged(&skiff), [""; 0], "gone once more");
+    tokio::time::advance(TEN_MINUTES / 10).await;
+    stands(&store, "s-reef", &two_keys());
+    assert_eq!(
+        judged(&skiff),
+        [line_of("s-reef", ENDS)],
+        "back ten minutes from its line, it is told of anew"
+    );
+    // Its ten minutes are counted again from that line, and a way it
+    // was not told of is said at once, as of a session that stands.
+    let gone = |skiff: &Shared<Memory>| {
+        leaves(&store, "s-reef");
+        assert_eq!(judged(skiff), [""; 0], "a presence that goes says nothing");
+    };
+    gone(&skiff);
+    stands(&store, "s-reef", &two_keys());
+    assert_eq!(judged(&skiff), [""; 0], "and no sooner again");
+    gone(&skiff);
+    stands(&store, "s-reef", &by_a_person());
+    assert_eq!(
+        judged(&skiff),
+        [line_of("s-reef", BY)],
+        "back failing another way, it says that way once"
+    );
+    gone(&skiff);
+    stands(&store, "s-reef", &by_a_person());
+    assert_eq!(judged(&skiff), [""; 0], "and that way no more either");
+    assert_eq!(
+        told_since(before).len(),
+        3,
+        "three lines in all of a session that left and returned 13 times"
     );
 }
 
@@ -313,7 +456,7 @@ async fn the_log_is_told_the_way_a_mission_failed_and_nothing_the_mission_held()
             line_of("s-kelp", "mission.end.when holds a control character"),
             line_of(
                 "s-reef",
-                "mission.purpose holds a character that hides or turns its line"
+                "mission.purpose holds a direction-turning character"
             ),
         ],
         "each is told of by its id, in the words that name its key"
@@ -358,10 +501,13 @@ fn flooded(dir: &Path, store: &Memory) -> (Shared<Memory>, Vec<String>) {
 // What is kept to say a fault once is bounded, at 1,024 sessions at
 // once. While a node keeps that many it says no other session's,
 // which its log says once; and again only after it has had room and
-// filled, so one writer of a thousand presences can't have the log
-// say so at every look, nor leave it mute once they are gone.
+// filled, ten minutes or more from when it last said so, so one
+// writer of a thousand presences can't have the log say so at every
+// look, nor leave it mute once they are gone.
 #[tokio::test]
 async fn a_full_table_says_so_once_and_again_only_after_one_left_and_it_filled() {
+    // The ten minutes pass by the paused clock, no test's to wait out.
+    tokio::time::pause();
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, told) = flooded(dir.path(), &store);
@@ -414,8 +560,15 @@ async fn a_full_table_says_so_once_and_again_only_after_one_left_and_it_filled()
     assert_eq!(judged(&skiff), [""; 0], "full again, with none unsaid");
 
     // One more fails: it has had room and filled again, so it says
-    // so once more, and no oftener.
+    // so once more, ten minutes from when it last did, and no
+    // oftener.
     stands(&store, "s-jetty", &two_keys());
+    assert_eq!(
+        judged(&skiff),
+        [""; 0],
+        "filled again within ten minutes of saying it is full, the log is not told so yet"
+    );
+    tokio::time::advance(TEN_MINUTES).await;
     assert_eq!(
         judged(&skiff),
         [FULL],
@@ -470,4 +623,103 @@ async fn the_1025th_session_is_told_once_the_first_has_left() {
         "the first has left, so the 1,025th is told of"
     );
     assert_eq!(judged(&skiff), [""; 0], "once");
+}
+
+// Sessions that take turns leaving a full table buy no line at each
+// turn: the one that left is back within ten minutes of its line and
+// takes up what it was told, and the table, full again each time,
+// says so no sooner than ten minutes from when it last did.
+#[tokio::test(start_paused = true)]
+async fn sessions_that_take_turns_leaving_a_full_table_buy_no_line_at_each_turn() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, told) = flooded(dir.path(), &store);
+    assert_eq!(told.len(), 1024, "1,024 sessions are told of");
+    stands(&store, "s-jetty", &two_keys());
+    assert_eq!(judged(&skiff), [FULL], "the 1,025th goes unsaid");
+    let before = crate::lines::said_holding(UNKEPT).len();
+    for turn in 0..3 {
+        leaves(&store, &flood(0));
+        let told = judged(&skiff);
+        if turn == 0 {
+            assert_eq!(told, [line_of("s-jetty", ENDS)], "the one unsaid is told");
+        } else {
+            assert_eq!(
+                told, [""; 0],
+                "turn {turn}: the one back takes up what it was told"
+            );
+        }
+        stands(&store, &flood(0), &two_keys());
+        assert_eq!(
+            judged(&skiff),
+            [""; 0],
+            "turn {turn}: full again within ten minutes of saying so, the log is told nothing"
+        );
+        leaves(&store, "s-jetty");
+        assert_eq!(
+            judged(&skiff),
+            [""; 0],
+            "turn {turn}: the first, back within ten minutes of its line, is told of no more"
+        );
+        stands(&store, "s-jetty", &two_keys());
+        assert_eq!(
+            judged(&skiff),
+            [""; 0],
+            "turn {turn}: nor is the log told it is full"
+        );
+        tokio::time::advance(TEN_MINUTES / 10).await;
+    }
+    assert_eq!(told_since(before).len(), 1, "one line in three turns");
+    tokio::time::advance(TEN_MINUTES).await;
+    assert_eq!(
+        judged(&skiff),
+        [FULL],
+        "ten minutes on, a session unsaid still, the log is told once more that it is full"
+    );
+    assert_eq!(judged(&skiff), [""; 0], "and once");
+    leaves(&store, &flood(1));
+    assert_eq!(
+        judged(&skiff),
+        [line_of("s-jetty", ENDS)],
+        "and with room, the one unsaid is told of anew, ten minutes past its line"
+    );
+}
+
+// What a node keeps of sessions that left is bounded as what it
+// keeps of those it holds, at 1,024: past them the one told longest
+// ago is forgotten first, and is told of anew when it comes back,
+// where each of the others takes up what it was told.
+#[tokio::test(start_paused = true)]
+async fn of_more_than_1024_sessions_that_left_the_one_told_longest_ago_is_forgotten_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, told) = flooded(dir.path(), &store);
+    assert_eq!(told.len(), 1024, "1,024 sessions are told of");
+    for n in 0..1024 {
+        leaves(&store, &flood(n));
+    }
+    assert_eq!(judged(&skiff), [""; 0], "each goes and says nothing");
+    tokio::time::advance(TEN_MINUTES / 10).await;
+    stands(&store, "s-reef", &two_keys());
+    assert_eq!(
+        judged(&skiff),
+        [line_of("s-reef", ENDS)],
+        "one more is told"
+    );
+    leaves(&store, "s-reef");
+    assert_eq!(judged(&skiff), [""; 0], "and goes: the 1,025th to leave");
+    for back in ["s-reef".to_owned(), flood(1), flood(1023)] {
+        stands(&store, &back, &two_keys());
+        assert_eq!(
+            judged(&skiff),
+            [""; 0],
+            "{back}, back within ten minutes of its line, is told of no more"
+        );
+    }
+    stands(&store, &flood(0), &two_keys());
+    assert_eq!(
+        judged(&skiff),
+        [line_of(&flood(0), ENDS)],
+        "the first of those told longest ago was forgotten, and is told of anew"
+    );
 }
