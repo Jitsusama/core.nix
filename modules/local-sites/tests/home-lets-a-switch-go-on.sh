@@ -1,27 +1,33 @@
 # shellcheck shell=bash
 # Checks the home's step at a switch, given as a file, $1, with the folder
-# of documents it names, $2. Each case runs the step as home-manager runs
-# its steps, under `set -eu`, with a step after it, on documents moved into
-# a folder of the case's own, where a record can be planted. Over what
-# sessions write, here a record that is a folder and so can't be opened,
-# the switch goes on, and says in a line of its own how the home stands and
-# when it builds again: where a home was built before, that it wasn't built
-# and the last one still serves; where none was, that one was built past
-# what the builder said. So it does over the sites' folder, here a folder
-# standing where a list of the home's goes, which the builder says stays
-# until what is in its way is moved. When it builds again is said as the one
-# command that always does, once what the builder said is mended. On a
+# of documents it names, $2, and the unit the machine declares to build the
+# home, $3. Each case runs the step as home-manager runs its steps, under
+# `set -eu`, with a step after it, on documents moved into a folder of the
+# case's own, where a record can be planted. Over what sessions write, here
+# a record that is a folder and so can't be opened, the switch goes on, and
+# says in a line of its own how the home stands and when it builds again:
+# where a home was built before, that it wasn't built and the last one
+# still serves; where none was, that one was built past what the builder
+# said. So it does over the sites' folder, here a folder standing where a
+# list of the home's goes, which the builder says stays until what is in
+# its way is moved, and a folder the account may not write with no home in
+# it, of which the step says that no home is built yet. When it builds
+# again is said as the one command that always does, once what the builder
+# said is mended: starting the unit the machine declares, by its name. On a
 # sound record the switch goes on with no such line, the builder's own
 # reaching standard output. Over any other failure the switch ends at the
 # home's step, and says no such line: a builder that ends 1 in the real
-# one's place, which leaves a mark that it ran, and the real builder on
-# rows the machine declares wrongly and with no sources to build from. The
-# builder is the word of the step that ends home.py. Every case runs, so
-# one failure names each case that fails.
+# one's place, which leaves a mark that it ran, the real builder on rows the
+# machine declares wrongly and with no sources to build from, and the real
+# builder refused a write by the machine's limits, here a file's greatest
+# size, whose own line, naming the file and what the system says, is the
+# last the step says. The builder is the word of the step that ends home.py.
+# Every case runs, so one failure names each case that fails.
 set -o errexit -o nounset -o pipefail
 
 step=$(< "${1}")
 documents=$2
+unit=$3
 if [[ ${step} != *"${documents}"* ]]; then
   echo "The home's step at a switch doesn't name its documents, ${documents}." >&2
   exit 1
@@ -31,7 +37,7 @@ if [[ ! ${step} =~ [^[:space:]\']*home\.py ]]; then
   exit 1
 fi
 builder=${BASH_REMATCH[0]}
-start="\`systemctl --user start local-sites-home\` builds it again"
+start="\`systemctl --user start ${unit}\` builds it again"
 again="once what the builder said is mended, ${start}, and the switch goes on"
 failed=0
 
@@ -42,7 +48,8 @@ fail() {
 
 # Runs the step, or the step $2 in its place, in the folder $1 on the
 # documents in $1/sites, keeping what it said on standard error in $1/said.
-# The step after it writes $1/went-on.
+# The step after it writes $1/went-on. What it says goes by pipes, so a step
+# whose files the system bounds can still say its lines.
 switched() {
   local text=${2:-${step}}
   {
@@ -52,7 +59,7 @@ switched() {
     echo "${text//"${documents}"/"${PWD}/${1}/sites"}"
     echo "echo on > '${PWD}/${1}/went-on'"
   } > "${1}/switch.sh"
-  "${BASH}" "${1}/switch.sh" > "${1}/out" 2> "${1}/said" || true
+  { "${BASH}" "${1}/switch.sh" | cat > "${1}/out"; } 2>&1 | cat > "${1}/said" || true
 }
 
 # Holds that the switch in $1 went on over $4, which the case planted: the
@@ -100,6 +107,17 @@ passed+=" then ${start}."
 went_on held "${passed}" "the home was built past what is said above" \
   "a folder where the home's llms.txt goes"
 [[ -s held/sites/index.html ]] || fail "held: no home was built"
+
+# A folder the account may not write is the sessions' too. With no home in
+# it there is no last one to serve, and the step says so.
+mkdir -p unwritable/sites
+echo '{"sites": []}' > unwritable/sites/sites.json
+chmod a-w unwritable/sites
+switched unwritable
+chmod u+w unwritable/sites
+went_on unwritable "home: the sites' folder isn't this account's to write, so nothing was written" \
+  "the home wasn't built, and no home is built yet" "a folder the account may not write"
+[[ ! -e unwritable/sites/index.html ]] || fail "unwritable: a home was built"
 
 # A sound record, which is every ordinary switch: the home is built, the
 # builder's own line reaches the switch's output, and the step says nothing.
@@ -150,5 +168,19 @@ ended_there misdeclared "rows declared wrongly" "the declared rows can't be list
 mkdir -p sourceless/sites sourceless/home
 switched sourceless "${step//" ${builder%/home.py} "/" ${PWD}/sourceless/home "}"
 ended_there sourceless "a builder with no sources" "sourceless/home/"
+
+# A fault of the machine's own, met by the real builder: with a file's
+# greatest size bounded to nothing, the system refuses the write of the
+# home's first file, which is no fault of anything in the folder. The
+# builder says so in a line of its own, the last the step says. The bound
+# is the step's alone, so the step after it could still leave its mark.
+mkdir -p limited/sites
+echo '{"sites": []}' > limited/sites/sites.json
+switched limited "(ulimit -f 0"$'\n'"${step})"
+mends="the machine's to mend (its disk or its limits), and nothing in the folder is at fault."
+refused="home: \"home.css\" in the sites' folder: File too large; ${mends}"
+ended_there limited "a write the machine's limits refuse" "${refused}"
+said=$(tail -n 1 limited/said)
+[[ ${said} == "${refused}" ]] || fail "limited: the step's last line was: ${said}"
 
 exit "${failed}"

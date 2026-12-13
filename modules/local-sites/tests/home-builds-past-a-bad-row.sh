@@ -554,11 +554,12 @@ fi
 # Holds that the record $2 is no row's fault: the build of $1, over a home
 # already built there, ends 0, writes over nothing, and says why in the
 # words a record that can't be read always had, with $3 as the reason where
-# the reason is the builder's own to word.
+# the reason is the builder's own to word. The home built first lists a
+# row, so a build that went on without the record would write over it.
 unread() {
   local ended=0 said why before after
   mkdir -p "$work/$1"
-  echo '{"sites": []}' > "$work/$1/sites.json"
+  echo "{\"sites\": [$tern]}" > "$work/$1/sites.json"
   "$python" "$sources/home.py" "$sources" "$work/$1" "$theme" > /dev/null ||
     fail "$1: the home wasn't built first"
   printf '%s\n' "$2" > "$work/$1/sites.json"

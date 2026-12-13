@@ -490,13 +490,14 @@ import ./ask-checks.nix args
   # What stands at a name in the sites' folder is the sessions', and costs
   # the builder a line at most: a folder, a pipe, a link to a device with no
   # end, or what is planted at the name a copy is made by, none of which is
-  # waited on, read without end or written through, and a folder the account
-  # may not write. The disk is the machine's: with no room, read-only, past
-  # a quota or failing, it ends the build by a traceback and 1, no copy
-  # left, and the step at a switch ends there. The disk is stood in for
-  # (tests/home-on-a-failing-disk.py), since no build can fill one. A record
-  # that can't be read with no home built yet leaves a home; two builds at
-  # once leave every list whole (tests/home-tells-whose-fault-it-is.sh).
+  # waited on, read without end or written through, and a folder, a file or
+  # a record the account may not write or read. Every other fault, reading
+  # or writing, is the machine's: it ends the build by a traceback, a line
+  # of the home's naming the file, and 1, no copy left, and the step at a
+  # switch ends there. The disk is stood in for, since no build can fill or
+  # fail one (tests/home-on-a-failing-disk.py). A record that can't be read
+  # with no home built yet leaves a home; a build held beside another ends
+  # as it does alone (tests/home-tells-whose-fault-it-is.sh).
   home-tells-whose-fault-it-is = homeBuilds {
     name = "home-tells-whose-fault-it-is";
     cases = ./tests/home-tells-whose-fault-it-is.sh;

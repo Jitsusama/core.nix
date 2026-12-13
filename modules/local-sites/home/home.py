@@ -43,11 +43,12 @@ home is built yet there is no last one to serve, so one is built all the same,
 of the rows Nix declares, the fault said, and the build fails once it is, but for a record that
 only can't be read. So does one whose folder holds a link that leads a declared row to a file of
 the home's own: the row is listed, no strip is written through the link, and the link is said. So
-does one that passes over a file of its own the folder won't take, or whose folder the account
-may not write (laying.py, beside this, says both). It fails by a code of its own, RECORD, since
-what is wrong is what sessions write and nothing of the machine's, which is how a switch tells
-the two apart (at-a-switch.py, beside this). A fault of the disk's is the machine's: it ends the
-build as any other fault of its own does.
+does one that passes over a file of its own the folder won't take, or that would change one in
+a folder the account may not write (laying.py, beside this, says both). It fails by a code of
+its own, RECORD, since what is wrong is what sessions write and nothing of the machine's, which
+is how a switch tells the two apart (at-a-switch.py, beside this). Every other fault met under
+the folder, reading or writing, is the machine's, its disk's or its limits': it ends the build
+as any other fault of its own does, after one line of the home's naming the file.
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -62,13 +63,26 @@ if need be.
 import html
 import json
 import re
+import signal
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from faults import DEEPEST, KINDS, PLAIN, deep, ours, quoted, unlisted, unwritable
-from laying import CLOSE, OPEN, RECORD, barred, lay, read, restrip, stay
+from laying import (
+    CLOSE,
+    MOST_PAGE,
+    MOST_RECORD,
+    OPEN,
+    RECORD,
+    judged,
+    lay_all,
+    read,
+    restrip,
+    served,
+    stay,
+)
 
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
 # Where the shell's sites go, from this marker to the end of its main.
@@ -435,7 +449,7 @@ def without(why: str, root: Path) -> None:
     live sites would have no home at all, so the build goes on without the
     record, for whoever called to end it by RECORD once the home is written.
     """
-    if (root / "index.html").is_file():
+    if served(root):
         print(f"home: {why}, so the last build stays", file=sys.stderr)
         sys.exit(RECORD)
     print(f"home: {why}, {NONE}", file=sys.stderr)
@@ -448,7 +462,7 @@ def recorded(record: Path) -> list[Any]:
     only as a plain file, since a pipe nobody writes to never ends.
     """
     try:
-        found = json.loads(read(record.resolve()).decode("utf-8"))
+        found = json.loads(read(record.resolve(), MOST_RECORD).decode("utf-8"))
     except FileNotFoundError:
         found = {"sites": []}
     rows = found.get("sites") if isinstance(found, dict) else None
@@ -467,18 +481,25 @@ def inside(root: Path, page: str) -> Path | None:
 def own_scripts(root: Path, sites: list[Site]) -> list[str]:
     """Name each document whose pages load a script file of their own, with the files.
 
-    A page that can't be read is passed over rather than failing the build,
-    since this only reports. An address is the page's to write, so each is
-    quoted as any value of a row's is, for the line it is said on.
+    A page the sessions keep from being read is passed over rather than
+    failing the build, since this only reports; a fault of the machine's met
+    reading one ends the build, as it does anywhere. An address is the
+    page's to write, so each is quoted as any value of a row's is, for the
+    line it is said on.
     """
     owning = []
     for site in (site for site in sites if site.kind != "app"):
         scripts = []
         for page in [lands(site.path), *(lands(site.path, page) for page in site.pages)]:
             path = inside(root, page)
+            if path is None:
+                continue
             try:
-                text = read(path).decode("utf-8", errors="replace") if path else ""
-            except OSError:
+                text = read(path, MOST_PAGE).decode("utf-8", errors="replace")
+            except FileNotFoundError, NotADirectoryError:
+                continue
+            except OSError as error:
+                judged(path, page, error, "read")
                 continue
             sources = (source for _, source in SCRIPT_SRC.findall(text))
             scripts += [s for s in sources if not s.startswith(KIT) or ".." in s]
@@ -500,14 +521,14 @@ def live(declared: Path, root: Path) -> tuple[list[Site], bool]:
     """
     rows = json.loads(declared.read_text(encoding="utf-8"))["sites"]
     # The folder isn't looked in as a row is read, since what it holds is judged below.
-    read = [
+    found = [
         Site.read(row, f"declared row {place}", None) for place, row in enumerate(rows, start=1)
     ]
-    left = [row for row in read if isinstance(row, Left)]
+    left = [row for row in found if isinstance(row, Left)]
     if strays := [row.stray for row in left if row.stray]:
         message = f"declared rows {', '.join(strays)} lead off the sites"
         raise ValueError(message)
-    sites = [row for row in read if isinstance(row, Site)]
+    sites = [row for row in found if isinstance(row, Site)]
     owned = {site.path: own for site in sites if (own := own_page(site, root))}
     left += [own for own in owned.values() if not own.link]
     if left:
@@ -520,7 +541,7 @@ def live(declared: Path, root: Path) -> tuple[list[Site], bool]:
     return [replace(site, strip=False) if site.path in owned else site for site in sites], not owned
 
 
-def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left]:
+def declaring(found: list[Site | Left], declared: list[Site]) -> list[Site | Left]:
     """Put each declared row in its recorded row's place, or first when none is recorded.
 
     Paths match however a session spelled them ("grove", "./grove/"), and a
@@ -530,12 +551,12 @@ def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left
     one read there.
     """
     by_path = {folder(site.path): site for site in declared}
-    recorded_paths = {folder(site.path) for site in read}
+    recorded_paths = {folder(site.path) for site in found}
     placed: list[Site | Left] = [
         site for site in declared if folder(site.path) not in recorded_paths
     ]
     taken: set[str] = set()
-    for site in read:
+    for site in found:
         key = folder(site.path)
         if key not in by_path:
             placed.append(site)
@@ -616,7 +637,7 @@ def strips(root: Path, sites: list[Site]) -> int:
         pages.update({lands(site.path, page): (site, kind) for page, kind in site.pages.items()})
     for page, (site, kind) in pages.items():
         path = inside(root, page)
-        if path and (why := restrip(path, strip(site, page, kind))):
+        if path and (why := restrip(path, page, strip(site, page, kind))):
             print(f"home: the strip of {quoted(page)} wasn't written: {why}", file=sys.stderr)
     return len(pages)
 
@@ -634,31 +655,32 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
         if not declared:
             return "home: no sites.json yet, so nothing to build", True
         root.mkdir(parents=True, exist_ok=True)
-    barred(root)
     # A record caught half written, or broken by a slip, leaves the last good build serving and
     # says why, since the next change to it builds again, or builds a first home without it where
     # none stands. One nested past what Python's parser walks is such a slip too. One that can't
-    # be opened is no slip the next write mends, so the build fails.
+    # be opened is no slip the next write mends, so the build fails, as the sessions' fault where
+    # it is theirs and as the machine's where it is not.
     whole = True
     try:
         rows = recorded(record)
     except OSError as error:
-        without(f"{record} can't be opened ({error.strerror or error})", root)
+        why = judged(record, record.name, error, "read").why
+        without(f"{record} can't be opened ({why})", root)
         rows, whole = [], False
     except (ValueError, RecursionError) as error:
         fault = f"home: sites.json can't be read ({error})"
-        if (root / "index.html").is_file():
+        if served(root):
             return f"{fault}, so the last build stays", True
         print(f"{fault}, {NONE}", file=sys.stderr)
         rows = []
-    read = [
+    found = [
         Site.read(row, f"row {place} of sites.json", root)
         for place, row in enumerate(rows, start=1)
     ]
     # Nix wrote the declared rows, so a fault in them is the build's, and fails
     # it, but for a link in the sites' folder that misleads one, which is said.
     rows_declared, unlinked = live(declared, root) if declared else ([], True)
-    placed = declaring(read, rows_declared) if declared else read
+    placed = declaring(found, rows_declared) if declared else found
     # A row the home can't read is left out, and said on a line of its own,
     # so the rest are built and whoever wrote it can find why it isn't there.
     # A row's path becomes the home's link to it, so one that would lead
@@ -666,31 +688,35 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     # line counts them, and names none a second time.
     unread = set_aside(placed)
     # With no row of the record read, the home would list nothing of it.
-    if unread and not any(isinstance(each, Site) for each in read):
+    if unread and not any(isinstance(each, Site) for each in found):
         without("no row of sites.json can be read", root)
         whole = False
     whole = whole and unlinked
     sites = [each for each in placed if isinstance(each, Site)]
     # Only then, so a claim is said taken from a row the readers would see.
     sites, taken = leaving(sites, rows_declared)
-    laid = [lay(root / name, (sources / name).read_text(encoding="utf-8")) for name in FILES]
+    # Each file of the home's own and what it is to hold, in the order they are laid; an old
+    # script is to hold nothing, and is taken away.
+    files: dict[str, str | None] = {
+        name: (sources / name).read_text(encoding="utf-8") for name in FILES
+    }
     mark = (sources / "favicon.svg").read_text(encoding="utf-8")
-    laid.append(lay(root / "favicon.svg", marked(mark, theme)))
+    files["favicon.svg"] = marked(mark, theme)
     shell = (sources / "index.html").read_text(encoding="utf-8")
-    paged = lay(root / "index.html", grounds(home(shell, sites), theme))
-    # Only once the page that no longer loads them is in place.
-    laid += [paged, *(lay(root / name, None) for name in GONE if paged)]
-    laid.append(lay(root / "llms.txt", llms(root, sites)))
-    laid.append(lay(root / "index.md", twin(sites)))
+    files["index.html"] = grounds(home(shell, sites), theme)
+    files |= dict.fromkeys(GONE)
+    files["llms.txt"] = llms(root, sites)
+    files["index.md"] = twin(sites)
     # What the home took is said beside the rows, since they don't say which
     # are declared; the system's and Code's readers read only "sites", and
     # the web-design skill's reader names each claim in "taken".
     listed = {"sites": [site.row for site in sites], "taken": taken}
-    laid.append(lay(root / "rows.json", json.dumps(listed, indent=2) + "\n"))
-    whole = whole and all(laid)
+    files["rows.json"] = json.dumps(listed, indent=2) + "\n"
+    passed = lay_all(root, files)
+    whole = whole and not passed
 
     pages = strips(root, sites)
-    stay(laid.count(False))
+    stay(passed)
     kept = sum(site.kept for site in sites)
     said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {pages} pages"
     owning = own_scripts(root, sites)
@@ -700,7 +726,14 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     return said + (f"; homes left to the declared sites: {left}" if taken else ""), whole
 
 
+def stopped(number: int, _: object) -> None:
+    """End a build a signal stops as one that exits, so the copy it was making is taken away."""
+    sys.exit(128 + number)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, stopped)
+    signal.signal(signal.SIGHUP, stopped)
     # The program, its two folders and the theme, then the declared rows when given.
     given, with_rows = 4, 5
     if len(sys.argv) not in {given, with_rows}:

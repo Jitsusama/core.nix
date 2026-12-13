@@ -67,26 +67,60 @@ in the documents stands in the way of a file of the home's own, a folder
 of its name among them, which is named and passed over, every other file
 written, the builder saying in its own words what stands there and, last,
 how many it passed over, that each stays so until what is in its way is
-moved,
+moved, or, where a fault is nothing standing at a name, until what stops
+each is mended,
 and that `systemctl --user start local-sites-home` then builds it again;
 and documents this account may not write at all, which are said in one
-line, nothing written. A file of the home's own that isn't UTF-8, or that
+line, nothing written, where a file of the home's own would change: a home
+already as it would be written passes there, touching nothing. A file of
+the home's own that isn't UTF-8, or that
 is a pipe or a link, is written over, and each build makes its copies
 new, through no link, under a name of its own, so one the path unit
 starts beside a switch's takes nothing of the other's, and takes away a
 copy it can't finish. Nothing in the documents is read unless it is a
 plain file, so a record or a page that is a pipe, a device or a folder is
-said and never waited on. A switch goes on past that code alone, saying
+said and never waited on, and no more of a record than 4 MB or of a page
+than 32 MB, so one that says it is vast is said as too large and never
+read. A build stopped by a signal takes away the copy it was making, and
+one that writes a file takes away the copies of it that builds killed
+outright left, each by its build's number, never a running build's. A
+switch goes on past that code alone, saying
 in a line of its own that the home wasn't built and the last one still
-serves, or that it was built past what the builder said, and that
+serves, or that no home is built yet, or that it was built past what the
+builder said, and that
 `systemctl --user start local-sites-home` builds it again once what the
 builder said is mended: the path unit builds only when `sites.json`
-changes, which clearing the documents never does. Any other failure of
-the builder is the machine's own, and ends the switch at the home's step:
-a disk with no room, a read-only mount, a spent quota and an I/O error
-among them, which are never passed over
+changes, which moving what is in a file's way never does. Any other
+failure of the builder is the machine's own, and ends the switch at the
+home's step. So is every fault it meets under the documents, reading as
+much as writing, but the ones named as the sessions' in the table below:
+the builder ends as on any fault of its own, and says last, after
+Python's own words, one line naming the file and what the system says
 ([`home/laying.py`][laying] tells the two apart, and
-`home-tells-whose-fault-it-is` holds each). A
+`home-tells-whose-fault-it-is` holds each row).
+
+| What the builder meets under the documents              | Whose     | What it does             |
+| ------------------------------------------------------- | --------- | ------------------------ |
+| a folder where it writes a file or takes one away       | sessions' | says it, passes it over  |
+| a pipe or a device where a page or the record is read   | sessions' | says it, never waits     |
+| a pipe, a link or no UTF-8 where it writes a file       | sessions' | writes over it           |
+| a link, a folder or an unopened file at a copy's name   | sessions' | goes round it, or says   |
+| a page whose copy's name would be too long              | sessions' | says it, keeps the strip |
+| a link on a page's path that leads back to itself       | sessions' | says it, keeps the strip |
+| a record or a page larger than its most                | sessions' | says it, never reads it  |
+| a page under what is no folder                          | sessions' | reads it as no page      |
+| a page in a folder the account may not write            | sessions' | says it, keeps the strip |
+| a record the account may not read                       | sessions' | says it, keeps the home  |
+| a file the account may not write over or take away      | sessions' | says it, passes it over  |
+| documents the account may not write, a file to change   | sessions' | says it, writes nothing  |
+| the same documents, the home already as it would be     | nobody's  | ends well, touches none  |
+| refused where nothing stands, the folder the account's  | machine's | ends, saying the file    |
+| no room, a read-only mount, a spent quota, an I/O error | machine's | ends, saying the file    |
+| no memory, too many open files, a stale handle, a limit | machine's | ends, saying the file    |
+| any of those met reading: the record, a page, a list    | machine's | ends, saying the file    |
+| any other fault, met making, moving or taking away      | machine's | ends, saying the file    |
+
+A
 generation older than
 the sixth kind, the proposal, fails its activation while a proposal's row
 is recorded, since its builder has no word for the kind: roll forward to a
