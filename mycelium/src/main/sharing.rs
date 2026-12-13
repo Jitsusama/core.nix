@@ -45,16 +45,18 @@ pub(super) struct Sharing {
     /// at 120 or under it is given 30.
     #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
     pub(super) within: u64,
-    /// Gives `--to`, a worker, a seat on the quest: what a session
-    /// there writes of its record comes home, as with `--write`, and
-    /// it is sent what a worker left the quest only to read is, so
-    /// nothing of its scratch unasked, its handover among it, and no
-    /// attachment over 256 KiB. A machine given the quest with
-    /// `--write` stays given it whole, which the share says; `--write`
-    /// gives a seat the rest, and `--read` takes its writing back.
+    /// Gives `--to`, a worker, the quest for a session there: what a
+    /// session there writes of its record comes home, as with
+    /// `--write`, and it is sent what a worker left the quest only to
+    /// read is, so nothing of its scratch unasked, its handover among
+    /// it, and no attachment over 256 KiB. A machine given the quest
+    /// with `--write` stays given it whole, which the share says;
+    /// `--write` gives one given it for a session the rest, and
+    /// `--read` takes its writing back.
     // `--seat` is its older word, taken still and shown by no help:
-    // every harness out types it, and every line the node says names
-    // it, until each node takes both words.
+    // every harness out types it, and the lines the node and this
+    // command say of what it gives name it, until each installed
+    // mycelium takes both words.
     #[arg(long = "for-a-session", alias = "seat", requires = "to")]
     #[arg(conflicts_with_all = ["write", "read", "attachments"])]
     pub(super) seat: bool,
@@ -112,8 +114,8 @@ pub(super) enum Gift {
     Stands,
     /// To write as well as read, whole.
     Write,
-    /// A seat: to write its record, sent what a reader is, where it
-    /// wasn't given it whole before.
+    /// For a session there: to write its record, sent what a reader
+    /// is, where it wasn't given it whole before.
     Seat,
     /// Only to read, taking back the writing it was given, and the
     /// attachments it was given whole.
