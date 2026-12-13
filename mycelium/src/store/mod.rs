@@ -234,8 +234,8 @@ pub struct Reading {
     /// end may write. Whole all the same, such a reading says
     /// nothing of that file's session, so what asks whether any
     /// session names a thing can't take none read for none there.
-    /// Only the link's asking whether a session names a machine heeds
-    /// it yet.
+    /// A link heeds it, and a node, for the ends of its sessions, what
+    /// a session is owed and what its log was told of a mission.
     pub left_out: bool,
 }
 
