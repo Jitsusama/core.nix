@@ -29,7 +29,16 @@
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::word_start;
+/// How far into what's typed its last word begins, the spaces after
+/// it its own: what Ctrl+W erases back to, as in his shell.
+fn word_start(typed: &str) -> usize {
+    typed.trim_end().rfind(' ').map_or(0, |space| space + 1)
+}
+
+/// Takes the last word off what's typed.
+pub(super) fn word_back(typed: &mut String) {
+    typed.truncate(word_start(typed));
+}
 
 /// Where the caret stands in what's typed: before this many of its
 /// last letters.

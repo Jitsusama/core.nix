@@ -57,6 +57,7 @@ mod suggests;
 mod wheel;
 mod yanking;
 
+use caret::word_back;
 pub use jumping::Jump;
 pub(crate) use keyed::named;
 use moving::moving;
@@ -1812,17 +1813,6 @@ impl Modes {
         self.rows = false;
         vec![]
     }
-}
-
-/// How far into what's typed its last word begins, the spaces after
-/// it its own: what Ctrl+W erases back to, as in his shell.
-fn word_start(typed: &str) -> usize {
-    typed.trim_end().rfind(' ').map_or(0, |space| space + 1)
-}
-
-/// Takes the last word off what's typed.
-fn word_back(typed: &mut String) {
-    typed.truncate(word_start(typed));
 }
 
 /// What a letter that moves Normal's cursor does: its motion, as many
