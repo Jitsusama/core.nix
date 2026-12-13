@@ -942,14 +942,15 @@ areas sharing one would hide one from a reader:
   machine stands past 300 seconds, and an hour on, with the one
   reader it began with; an asker of one that takes no line for 30
   seconds is hung up on, the log saying so once by what it asked,
-  and asking again after the last entry it took loses none; a
-  reader that ends badly under a follow fails it in the reader's
-  own last words, a second on at the latest where what it started
-  holds its error stream open. A follow that stands is cut at the
-  beat after the record shows its session on another machine,
-  after the last entry said whole or naming none, said no `Quiet`
-  after it, its reader ended, and asked again it is that machine's
-  to answer. Each time passes on a clock the case holds.
+  and asking again after the last entry it took loses none. Each
+  time passes on a clock the case holds.
+- `entries_ended.rs`: what ends a follow that stands. A reader
+  that ends badly under a follow fails it in the reader's own last
+  words, a second on at the latest where what it started holds its
+  error stream open. A follow that stands is cut at the beat after
+  the record shows its session on another machine, after the last
+  entry said whole or naming none, said no `Quiet` after it, its
+  reader ended, and asked again it is that machine's to answer.
 - `entries_paged.rs`: a page of a session's entries asked of a
   node. An ask for the last entries alone is handed the reader as
   said, with no word it left out; a reader's first line that names

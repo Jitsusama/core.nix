@@ -28095,12 +28095,15 @@ mod tests {
     mod unread_why;
     // And a session's entries, said as data by a machine's reader.
     mod entries_said;
+    use entries_said::entries_with;
     // And those a link's end asks for the machine that made this one.
     mod entries_afar;
     // And those its node asks of the machine that runs the session.
     mod entries_asked;
     // And those an ask follows, said as each is written.
     mod entries_followed;
+    // And what ends one that stands: a carry, its reader's end, its asker.
+    mod entries_ended;
     // And a page of them, what its reader is handed and says of it.
     mod entries_paged;
     // And what the node takes under its own name.
@@ -28935,18 +28938,6 @@ mod tests {
             recalls: recalls_with(socket),
             entries: entries_with(socket),
         }
-    }
-
-    /// The command a node on `socket` runs as its machine's reader
-    /// of entries: the script a test of those leaves beside the
-    /// socket before its node starts, as `entries-with`, and none
-    /// where it left none.
-    fn entries_with(socket: &Path) -> Vec<String> {
-        let script = fs::read_to_string(socket.with_file_name("entries-with"));
-        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
-        script
-            .map(|script| run(script).to_vec())
-            .unwrap_or_default()
     }
 
     /// The command a node on `socket` runs as its machine's reader
