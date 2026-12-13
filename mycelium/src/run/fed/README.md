@@ -8,5 +8,6 @@ What `../fed.rs` keeps apart from itself:
   the count a run's input is held to and each way it is wrong, the
   most a run is fed, an input read whole and no further than a
   byte past that, the lines its pieces are sent as, the words a fed
-  run goes through a login shell by, and a profile that reads none
-  of its input.
+  run goes through a login shell by, a profile that reads none of
+  its input, and a piece that waits as a record takes the count,
+  handed to nobody.

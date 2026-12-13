@@ -16,8 +16,6 @@
 //! after it does any run.
 
 use std::collections::VecDeque;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
 
 use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -25,7 +23,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::{Shared, write};
 use crate::acts::TELLS;
-use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces};
+use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
 use crate::store::Store;
 use crate::wire::{Ran, Reply, Response, Run};
 
@@ -123,7 +121,7 @@ fn named(asked: &mut Run) -> Result<Counted, String> {
 pub(super) fn noted(
     fed: Option<Input>,
     started: &mut serde_json::Value,
-) -> (Option<Pieces>, Option<Arc<AtomicU64>>) {
+) -> (Option<Pieces>, Option<Taken>) {
     let Some(fed) = fed else {
         return (None, None);
     };

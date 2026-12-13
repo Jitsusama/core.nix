@@ -572,3 +572,39 @@ async fn a_profile_the_login_shell_reads_takes_none_of_a_fed_runs_input() {
     );
     assert!(out == input, "and the command read all of it: {err}");
 }
+
+// A record ends with the count of its input as its last line is
+// written, and what takes the pieces may still stand then: its
+// asker let go, and the step or the link hears of it a turn later.
+// A piece taken in that turn would be fed and in no count, so once
+// the record has the count, what waits is handed to nobody.
+#[tokio::test]
+async fn a_piece_that_waits_as_a_record_takes_the_count_is_handed_to_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = dir.path().join("runs.jsonl");
+    let (feeder, mut pieces) = pieces();
+    let (_says, said) = mpsc::channel(1);
+    let record = ("r1".to_owned(), Some(pieces.taken()));
+    let heard = crate::run::journaled(file.clone(), record, said);
+    let waits = feeder.send(Some(b"abcd".to_vec())).await;
+    waits.expect("a piece waits to be taken");
+    // Its asker lets go, so the record ends with the piece waiting.
+    drop(heard);
+    let written = async {
+        loop {
+            match std::fs::read_to_string(&file) {
+                Ok(line) if line.ends_with('\n') => break line,
+                _ => tokio::task::yield_now().await,
+            }
+        }
+    };
+    let written = tokio::time::timeout(PATIENCE, written).await;
+    let written = written.expect("the record ends once its asker let go");
+    let line: serde_json::Value = serde_json::from_str(&written).expect("a line of JSON");
+    assert_eq!(line["input"], 0, "no piece was taken yet: {written}");
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, pieces.recv()).await,
+        Ok(None),
+        "the piece that waited is handed to nobody, the record having counted without it"
+    );
+}
