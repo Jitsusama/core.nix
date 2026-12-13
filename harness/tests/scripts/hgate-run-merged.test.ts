@@ -20,6 +20,7 @@ import "../../scripts/hgate-run.sh";
 import "../../scripts/judged-main.sh";
 import "../../scripts/lent-check.sh";
 import "../../scripts/merged-rules.sh";
+import { program } from "./support/gate-there.ts";
 import {
 	CHECK,
 	endedAs,
@@ -42,10 +43,26 @@ const MERGED = { MERGED: "1" };
 /**
  * merged-rules.sh's stand-in: whose rules ran, the folder they ran in
  * and the tree checked out there, what lay in that folder, and an end
- * the checkout's `ends` file names.
+ * the checkout's `ends` file names, said as a pass where it is 0.
  */
 const rulesOf = (whose: string): string =>
-	`#!/bin/sh\necho "merged-rules: ${whose} rules ran in $(basename "$PWD") over $(git rev-parse 'HEAD^{tree}')"\nls > "$FAKE_RULES"\nexit "$(cat ends 2> /dev/null || echo 0)"\n`;
+	`#!/bin/sh\necho "merged-rules: ${whose} rules ran in $(basename "$PWD") over $(git rev-parse 'HEAD^{tree}')"\nls > "$FAKE_RULES"\nends=$(cat ends 2> /dev/null || echo 0)\n[ "$ends" != 0 ] || echo "merged-rules: passed: the stand-in's"\nexit "$ends"\n`;
+
+/** A dozen lines, enough for git to know the file again once moved. */
+const LONG = `${Array.from({ length: 12 }, (_, at) => `line ${at}`).join("\n")}\n`;
+
+/** What one side brings: files by their paths, or what it does there. */
+type Brought = Record<string, string> | ((checkout: string) => Promise<void>);
+
+/** Does in `on`'s checkout what `brought` is, and names what to write. */
+async function bring(
+	on: Kept,
+	brought: Brought,
+): Promise<Record<string, string>> {
+	if (typeof brought !== "function") return brought;
+	await brought(on.checkout);
+	return {};
+}
 
 /** A kept machine whose main holds the rules beside its gate. */
 const ruled = (more: Record<string, string> = {}) =>
@@ -66,13 +83,13 @@ const lay = (on: Kept): string => join(on.bin, "rules-lay");
  */
 async function parted(
 	on: Kept,
-	mine: Record<string, string> = { "change.txt": "a change\n" },
-	theirs: Record<string, string> = { "main.txt": "main's own\n" },
+	mine: Brought = { "change.txt": "a change\n" },
+	theirs: Brought = { "main.txt": "main's own\n" },
 ) {
 	const left = await git(on.checkout, "rev-parse", "HEAD");
-	const head = await pushed(on, mine);
+	const head = await pushed(on, await bring(on, mine));
 	await git(on.checkout, "checkout", "-q", "--detach", left);
-	const main = await landed(on, theirs);
+	const main = await landed(on, await bring(on, theirs));
 	const made = await git(
 		on.checkout,
 		"merge-tree",
@@ -130,18 +147,47 @@ describe(
 			expect(there).toContain("main.txt");
 		});
 
-		it("leaves nothing a whole gate's pass is read from, having run no gate", async () => {
+		it("installs in the checkout of what git makes of the two", async () => {
 			const on = await ruled();
+			const { head, tree } = await parted(on);
+			const at = join(on.bin, "installed-at");
+
+			await weighed(on, head, {
+				FAKE_INSTALL_DOES: `git rev-parse 'HEAD^{tree}' > '${at}'`,
+			});
+
+			expect(read(at)).toBe(`${tree}\n`);
+		});
+
+		it("ends 90 with no line where the rules end 0 and never say they passed", async () => {
+			const on = await ruled({
+				"scripts/merged-rules.sh": "#!/bin/sh\nexit 0\n",
+			});
 			const { head } = await parted(on);
 
 			const { code, result } = await weighed(on, head);
 
-			expect(code).toBe(0);
-			expect(result).not.toContain("main's gate judged");
-			const left = readdirSync(join(on.run, "out")).filter(
-				(name) => name.startsWith("gate-") || name.startsWith("rc.txt"),
+			expect(code).toBe(90);
+			expect(result).toContain(
+				"merged: the rules ended 0 and said no line opening 'merged-rules: passed: ', so what they ran isn't known and no line is left\n",
 			);
-			expect(left).toEqual([]);
+			expect(line(on, head)).toBe("");
+		});
+
+		it("takes out a line the tree's own code left where the rules fail", async () => {
+			const on = await ruled({
+				"scripts/merged-rules.sh":
+					'#!/bin/sh\necho "rc=0" > "../out/merged-$(git rev-parse HEAD^2 | cut -c1-8).log"\nexit 3\n',
+			});
+			const { head } = await parted(on);
+
+			const { code, result } = await weighed(on, head);
+
+			expect(code).toBe(3);
+			expect(result).toContain(
+				"merged: no line left in out/, since the run ends 3; out/rules.log says what the rules found\n",
+			);
+			expect(line(on, head)).toBe("");
 		});
 
 		it("ends as the rules did where they fail, and leaves no line", async () => {
@@ -199,8 +245,97 @@ describe("hgate-run.sh refusing to weigh a merged tree", SLOW, () => {
 	/** That `on`'s rules never ran and no line was left for `head`. */
 	const unweighed = (on: Kept, head: string): void => {
 		expect(existsSync(lay(on)), "the rules ran all the same").toBe(false);
+		expect(read(join(on.bin, "pnpm-words")), "nothing was installed").toBe("");
 		expect(line(on, head)).toBe("");
 	};
+	/** A stand-in on `on`'s path that fails where its words hold `word`. */
+	const failing = (on: Kept, name: string, word: string): void =>
+		program(
+			on.bin,
+			name,
+			`#!/bin/sh\nfor word in "$@"; do [ "$word" != "${word}" ] || exit 128; done\nPATH="${process.env.PATH ?? ""}" exec ${name} "$@"\n`,
+		);
+
+	it("ends 96 where the head moved a file away that main wrote to, a move being a path gone and a path come", async () => {
+		const on = await ruled({ "long.txt": LONG });
+		const { head, main, left } = await parted(
+			on,
+			(checkout) => git(checkout, "mv", "long.txt", "moved.txt").then(),
+			{ "long.txt": LONG.replace("line 3", "main's line") },
+		);
+
+		const { code, result } = await weighed(on, head);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: origin's main ${main} and the head both moved 1 path(s) of the package since the head left main at ${left}, such as long.txt, `,
+		);
+		unweighed(on, head);
+	});
+
+	it("ends 96 where what each moved couldn't be read, taking no list for an empty one", async () => {
+		const on = await ruled();
+		const same = { "shared.txt": "the same words\n" };
+		const { head, main } = await parted(on, same, same);
+		failing(on, "comm", "-12");
+
+		const { code, result } = await weighed(on, head);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: what origin's main ${main} and the head each moved of the package couldn't be read, out/clone.log may say why, so nothing was weighed\n`,
+		);
+		unweighed(on, head);
+	});
+
+	it("ends 96 where the two share no commit", async () => {
+		const on = await ruled();
+		const left = await git(on.checkout, "rev-parse", "HEAD");
+		await git(on.checkout, "checkout", "-q", "--orphan", "lone");
+		await git(on.checkout, "commit", "-q", "-m", "a history of its own");
+		await git(on.checkout, "push", "-q", "origin", "HEAD:work");
+		const head = await git(on.checkout, "rev-parse", "HEAD");
+		await git(on.checkout, "checkout", "-q", "--detach", left);
+		const main = await landed(on, { "main.txt": "main's own\n" });
+
+		const { code, result } = await weighed(on, head);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: origin's main ${main} and the head share no commit, so the head left main nowhere and nothing was weighed\n`,
+		);
+		unweighed(on, head);
+	});
+
+	it("ends 96 naming the machine, not the head, where git couldn't make the tree", async () => {
+		const on = await ruled();
+		const { head, main } = await parted(on);
+		failing(on, "git", "merge-tree");
+
+		const { code, result } = await weighed(on, head);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: git couldn't make a tree of origin's main ${main} and the head (merge-tree ended 128, and out/clone.log holds what it said): that is this machine's git or disk and no fault of the head, so the run is laid again as it is\n`,
+		);
+		unweighed(on, head);
+	});
+
+	it("ends 96 where the install left the checkout at other than what git made", async () => {
+		const on = await ruled();
+		const { head } = await parted(on);
+
+		const { code, result } = await weighed(on, head, {
+			FAKE_INSTALL_DOES: "git checkout -q --detach refs/remotes/origin/main",
+		});
+
+		expect(code).toBe(96);
+		expect(result).toMatch(
+			/\nstopped: the install left the checkout at [0-9a-f]{40}, which isn't what git made of main and the head\n/,
+		);
+		expect(existsSync(lay(on)), "the rules ran all the same").toBe(false);
+		expect(line(on, head)).toBe("");
+	});
 
 	it("ends 96 where main and the head both moved a path, which only a whole gate speaks for", async () => {
 		const on = await ruled();
@@ -291,8 +426,9 @@ describe(
 		const PACKAGE = "pkg/inner";
 		const IN = { HGATE_PACKAGE: PACKAGE };
 		/** A kept machine whose main holds the package, gate and rules, there. */
-		const holding = () =>
+		const holding = (more: Record<string, string> = {}) =>
 			kept({
+				...more,
 				[`${PACKAGE}/scripts/lent-check.sh`]: CHECK,
 				[`${PACKAGE}/scripts/merged-rules.sh`]: rulesOf("main's"),
 				[`${PACKAGE}/scripts/gate-objects.sh`]: `# The gates' word.\nGATE_FOLDER=${PACKAGE}\n`,
@@ -321,6 +457,45 @@ describe(
 				`head ${head} main ${main} merged ${folder}\nrules ${await rules(on, main, `${PACKAGE}/`)}\nrc=0\n`,
 			);
 			expect(read(lay(on)).split("\n")).toContain("main.txt");
+		});
+
+		it("leaves nothing a whole gate's pass is read from, having run no gate", async () => {
+			const on = await holding();
+			const { head } = await parted(
+				on,
+				{ [`${PACKAGE}/change.txt`]: "a change\n" },
+				{ [`${PACKAGE}/main.txt`]: "main's own\n" },
+			);
+
+			const { code, result } = await weighed(on, head, IN);
+
+			expect(code).toBe(0);
+			expect(result).not.toContain("main's gate judged");
+			const left = readdirSync(join(on.run, "out")).filter(
+				(name) => name.startsWith("gate-") || name.startsWith("rc.txt"),
+			);
+			expect(left).toEqual([]);
+		});
+
+		it("ends 96 where main moved a file into the folder that the head wrote to beside it", async () => {
+			const on = await holding({ "tools/long.txt": LONG });
+			const { head, main } = await parted(
+				on,
+				{
+					"tools/long.txt": LONG.replace("line 3", "the head's line"),
+					[`${PACKAGE}/change.txt`]: "a change\n",
+				},
+				(checkout) =>
+					git(checkout, "mv", "tools/long.txt", `${PACKAGE}/long.txt`).then(),
+			);
+
+			const { code, result } = await weighed(on, head, IN);
+
+			expect(code).toBe(96);
+			expect(result).toContain(
+				`stopped: what git makes of origin's main ${main} and the head holds 1 path(s) of the package as neither left them, such as ${PACKAGE}/long.txt, as where one moved a file over the package's edge and the other wrote to it: the head is made again on main and run whole\n`,
+			);
+			expect(line(on, head)).toBe("");
 		});
 
 		it("ends 96 where main moved only what lies beside the folder", async () => {
