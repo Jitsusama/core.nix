@@ -77,7 +77,9 @@ would miss what another binds over it.
   `.config`, on through a second link or back out of a folder its
   target names, the config left unopened, where a row names a folder as a
   file or a file as a folder, which would hide nothing, where a
-  row's place is a link, which a command may have laid, or where the
+  row's place is a link, which a command may have laid, or is spelt
+  otherwise than the disk spells it, as a Mac's volume lets it be
+  (`fence-hidden-rows.ts` holds a row against the disk), or where the
   config home pi was started with names rows nothing reads: a
   command's wrap, `pi-fence`'s run, a file tool's call and the
   census each refuse in the reader's words, naming the file or the

@@ -1,7 +1,8 @@
 /**
  * A machine's rows held against the disk each time they are read: a
- * row whose place is a link is refused, whatever the link leads to.
- * The rows' reading itself is fence-hidden.test.ts's.
+ * row whose place is a link is refused, whatever the link leads to,
+ * and so is one the disk spells otherwise than the row does. The
+ * rows' reading itself is fence-hidden.test.ts's.
  */
 
 import {
@@ -14,7 +15,103 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { machineHidden } from "../../../../lib/internal/fence/fence-hidden.ts";
+import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import {
+	type MachineAsk,
+	machineHidden,
+} from "../../../../lib/internal/fence/fence-hidden.ts";
+
+// A Mac's volume opens a name in another case, or folded otherwise, as
+// the folder it names, and its profile's rule is laid by the row's
+// spelling, which the path a command opens then doesn't bear. No disk
+// here does that, so the disk's spelling is handed in.
+describe("a machine's rows held against the disk's spelling", () => {
+	const HOME = "/home/someone";
+	const PATH = `${HOME}/.config/pi/agentic-harness.pi/config.json`;
+
+	/** What the made-up machine hides, naming `rows`, on a disk told by `ask`. */
+	const hiddenBy = (rows: readonly { home: string }[], ask: MachineAsk) =>
+		machineHidden(HOME, {
+			load: (): ConfigLoadResult => ({
+				ok: true,
+				path: PATH,
+				config: { version: 1, sections: { workplace: { hidden: rows } } },
+			}),
+			links: {
+				pointsTo: () => undefined,
+				leads: (path) => path,
+				stands: () => true,
+			},
+			env: {},
+			...ask,
+		});
+
+	const KEPT = { home: ".local/state/kestrel/" };
+
+	it.each([
+		[
+			"a folder in another case",
+			{ home: ".local/state/Tideline/" },
+			"folder" as const,
+			`${HOME}/.local/state/tideline`,
+		],
+		[
+			"a file under a folder in another case",
+			{ home: ".local/state/shoal/token" },
+			"file" as const,
+			`${HOME}/.local/state/Shoal/token`,
+		],
+		[
+			"a name folded otherwise",
+			{ home: ".local/state/caf\u00e9/" },
+			"folder" as const,
+			`${HOME}/.local/state/cafe\u0301`,
+		],
+	])("refuse a row the disk spells otherwise: %s", (_what, row, kind, disk) => {
+		const hidden = hiddenBy([KEPT, row], {
+			kind: (path) => (path.endsWith("kestrel") ? "folder" : kind),
+			spelt: (path) =>
+				path === HOME || path.endsWith("kestrel") ? path : disk,
+		});
+
+		expect(hidden).toEqual({
+			refused: `row 2 of the places this machine hides of its own isn't spelt as the disk spells its place (${PATH}), so the fence would hide nothing there and nothing fenced runs. Spell the row as a listing of the folder above its place does. No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.`,
+			read: [KEPT, row],
+		});
+	});
+
+	it("take a row whose place the disk spells as the row does, past a home spelt through a link", () => {
+		const hidden = hiddenBy([KEPT], {
+			kind: () => "folder",
+			spelt: (path) => path.replace(HOME, "/Volumes/tern/someone"),
+		});
+
+		expect(hidden).toEqual({ places: [KEPT], from: PATH });
+	});
+
+	it("take a row whose place lies past a link, which is another place and no other spelling", () => {
+		const hidden = hiddenBy([KEPT], {
+			kind: () => "folder",
+			spelt: (path) => path.replace(".local/state", "skiff"),
+		});
+
+		expect(hidden).toEqual({ places: [KEPT], from: PATH });
+	});
+
+	it("ask the spelling of no row whose place isn't there", () => {
+		const asked: string[] = [];
+
+		hiddenBy([KEPT], {
+			kind: () => undefined,
+			spelt: (path) => {
+				asked.push(path);
+				return path;
+			},
+		});
+
+		expect(asked).toEqual([]);
+	});
+});
 
 describe("a machine's rows held against the disk", () => {
 	let home: string;
