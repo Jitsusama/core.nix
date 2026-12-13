@@ -263,10 +263,11 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
         used: vec![Some(1), None],
         ..Glance::default()
     };
+    let why = Some("the case has it fail".to_owned());
     let unread = [
-        seen.answers_past(&[true, false]),
-        seen.answers_past(&[false, false]),
-        read.answers_past(&[true, true]),
+        seen.answers_past(&[None, why.clone()]),
+        seen.answers_past(&[why.clone(), why]),
+        read.answers_past(&[None, None]),
     ];
     assert_eq!(
         unread,

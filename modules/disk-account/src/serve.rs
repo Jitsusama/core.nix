@@ -12,8 +12,9 @@
 //!   more than once a second, so a page asking in a loop makes it no
 //!   reader of the disk. An ask that names none of them reads nothing.
 //! - While a watch is open it looks once a minute: one `statvfs` a disk,
-//!   the kernel's list of mounts where it serves a disk that isn't the
-//!   root, its list of swap files, the time, size and identity of
+//!   the kernel's list of mounts and which mount each path reaches
+//!   where it serves a disk that isn't the root (`mounts`), its list
+//!   of swap files, the time, size and identity of
 //!   each file the answer reads, and since when the guard's memory
 //!   says a measure is owed. It reads whole again only where one of
 //!   those files or that figure moved, what a disk or swap holds moved
@@ -87,26 +88,11 @@ fn numbered(kind: &str, why: &io::Error) -> String {
     }
 }
 
-/// Why a disk named as it started has no record, as health says it:
-/// the kernel no longer lists it as a mount. Its folder is then a
-/// folder of the disk beneath, whose sizes, classes and budgets a
-/// whole read would say under this one's key.
-const UNMOUNTED: &str = "is no mount now";
-
-/// Why it has none where the kernel's list of mounts won't read: the
-/// disk may be a mount still, and nothing says so.
-const UNLISTED: &str = "mount couldn't be checked";
-
-/// Whether `disk` is a mount still by `mounts`, the kernel's list of
-/// them as it was just read, or why the list says nothing. The root
-/// is one wherever it is, whatever the list says.
-fn still<'a>(mounts: &'a io::Result<String>, disk: &Path) -> Result<bool, &'a io::Error> {
-    if disk == Path::new("/") {
-        return Ok(true);
-    }
-    mounts
-        .as_ref()
-        .map(|mounts| mounted(mounts, &disk.to_string_lossy()).is_some())
+/// Why a disk gave a whole read nothing: as health says it, and as the
+/// daemon's own log does, which may name a file or a folder.
+struct Silent {
+    said: String,
+    logged: String,
 }
 
 /// The key of the record of the disk mounted at `disk`.
@@ -123,35 +109,33 @@ type Whole = dyn Fn(&Env, &Path) -> io::Result<Value> + Send + Sync;
 /// What reads how much a disk holds, at a glance.
 type Used = dyn Fn(&Path) -> io::Result<u64> + Send + Sync;
 
-/// What reads the kernel's list of mounts, as text. A mount's path is
-/// bytes, and one that is no text is read with its bytes replaced: read
-/// as text or not at all, any account that may mount a folder of its
-/// own under such a name would have the list say nothing.
-type Mounts = dyn Fn() -> io::Result<String> + Send + Sync;
-
-/// What reads a disk and the time: the guard's own, the kernel's and
-/// the wall's, but for a case, which sets them.
+/// What reads a disk and the time, and what its log is said on: the
+/// guard's own, the kernel's, the wall's and its unit's, but for a
+/// case, which sets them.
 struct Reads {
     whole: Box<Whole>,
     used: Box<Used>,
-    mounts: Box<Mounts>,
+    mounts: Box<mounts::Mounts>,
+    reaches: Box<mounts::Reaches>,
     /// The time, in seconds since the epoch.
     clock: Box<dyn Fn() -> f64 + Send + Sync>,
+    /// A line of its log.
+    says: Box<dyn Fn(&str) + Send + Sync>,
 }
 
 impl Reads {
     /// As the daemon reads: by the guard's own code and the kernel's
-    /// list of mounts under `env`'s processes, timed by the wall.
+    /// list of mounts under `env`'s processes, timed by the wall and
+    /// logged where its unit's journal reads.
     fn own(env: &Env) -> Reads {
         let mounts = env.processes.join("self/mountinfo");
         Reads {
             whole: Box::new(cli::account_answer),
             used: Box::new(cli::used_at_a_glance),
-            mounts: Box::new(move || {
-                let list = std::fs::read(&mounts)?;
-                Ok(String::from_utf8_lossy(&list).into_owned())
-            }),
+            mounts: Box::new(move || std::fs::read(&mounts)),
+            reaches: Box::new(disk_guard::linux::mount_reached),
             clock: Box::new(wall),
+            says: Box::new(|line| disk_guard::tell(&mut io::stderr(), format_args!("{line}"))),
         }
     }
 }
@@ -199,10 +183,11 @@ impl Glance {
     }
 
     /// Whether a disk that says what it holds here is one of those that
-    /// `answered` says the last whole read got no account from.
-    fn answers_past(&self, answered: &[bool]) -> bool {
-        let unread = |(used, answered): (&Option<u64>, &bool)| used.is_some() && !answered;
-        self.used.iter().zip(answered).any(unread)
+    /// `silent` says the last whole read got no account from.
+    fn answers_past(&self, silent: &[Option<String>]) -> bool {
+        let unread =
+            |(used, silent): (&Option<u64>, &Option<String>)| used.is_some() && silent.is_some();
+        self.used.iter().zip(silent).any(unread)
     }
 }
 
@@ -217,8 +202,9 @@ struct Last {
     ended: Option<f64>,
     /// The records it handed on.
     records: Vec<Value>,
-    /// Which disks gave it an account, in the order served.
-    answered: Vec<bool>,
+    /// Why each disk gave it no account, as the log said it, in the
+    /// order served: none where one did.
+    silent: Vec<Option<String>>,
 }
 
 /// When it last read whole and last looked, as health says them: kept
@@ -233,6 +219,9 @@ struct Stamps {
     /// read stuck on a disk that went shows here as a read minutes
     /// old, where a daemon nobody asks says none.
     reading_since: Option<f64>,
+    /// The same by a clock that only runs on, for how long it has
+    /// been under way: the wall may say no time, or be set meanwhile.
+    reading_from: Option<Instant>,
 }
 
 /// Says on health that the disks are being read, from when it's made
@@ -242,7 +231,8 @@ struct Reading<'a>(&'a Mutex<Stamps>);
 
 impl Drop for Reading<'_> {
     fn drop(&mut self) {
-        locked(self.0).reading_since = None;
+        let mut stamps = locked(self.0);
+        (stamps.reading_since, stamps.reading_from) = (None, None);
     }
 }
 
@@ -285,13 +275,14 @@ impl Holder {
             // A disk that won't say is none here, and the whole read
             // says why. One that is no mount now would say the disk
             // beneath it, so it's asked nothing and is none too, as is
-            // one whose mount can't be checked: mounted again, it
-            // answers past the read that gave it no account.
+            // one hidden under another mount and one whose mount can't
+            // be checked: mounted again, it answers past the read that
+            // gave it no account.
             used: self
                 .disks
                 .iter()
                 .map(|disk| {
-                    let mounted = matches!(still(&mounts, disk), Ok(true));
+                    let mounted = mounts::held(&mounts, &*self.reads.reaches, disk).is_ok();
                     mounted.then(|| (self.reads.used)(disk).ok()).flatten()
                 })
                 .collect(),
@@ -304,9 +295,9 @@ impl Holder {
     /// disk of a glance or of a whole read, so each is held to the one
     /// list. The root is a mount wherever it is, so a daemon that
     /// serves it alone, as the unit's does, reads no list.
-    fn mounts_now(&self) -> io::Result<String> {
+    fn mounts_now(&self) -> io::Result<Vec<u8>> {
         if self.disks.iter().all(|disk| disk == Path::new("/")) {
-            return Ok(String::new());
+            return Ok(Vec::new());
         }
         (self.reads.mounts)()
     }
@@ -314,7 +305,8 @@ impl Holder {
     /// Says on health that the disks are read from `now` on, until what
     /// it answers is dropped.
     fn reading(&self, now: f64) -> Reading<'_> {
-        locked(&self.stamps).reading_since = Some(now);
+        let mut stamps = locked(&self.stamps);
+        (stamps.reading_since, stamps.reading_from) = (Some(now), Some(Instant::now()));
         Reading(&self.stamps)
     }
 
@@ -363,7 +355,7 @@ impl Holder {
         let _reading = self.reading(now);
         let seen = self.glance();
         let moved = match &last.glance {
-            Some(read) => read.moved_to(&seen) || seen.answers_past(&last.answered),
+            Some(read) => read.moved_to(&seen) || seen.answers_past(&last.silent),
             None => true,
         };
         if moved {
@@ -377,43 +369,51 @@ impl Holder {
     /// disks are read then shows as moved at the next look.
     fn read_whole(&self, last: &mut Last, now: f64, seen: Glance) {
         let mounts = self.mounts_now();
+        let reaches = &*self.reads.reaches;
         let mut records = Vec::new();
         let mut sources = Map::new();
-        let mut answered = Vec::new();
-        for disk in &self.disks {
+        let mut silent = Vec::new();
+        for (index, disk) in self.disks.iter().enumerate() {
             let name = disk.display().to_string();
             let key = key(disk);
             let before = last.records.iter().find(|record| record["key"] == *key);
-            // Each failure as health says it, and as the log does.
-            let read = match still(&mounts, disk) {
-                Ok(true) => self
-                    .record(disk, &key, now, before)
-                    .map_err(|why| (unread(&why), why.to_string())),
-                Ok(false) => {
-                    let beneath = "what's read there is the disk beneath";
-                    Err((UNMOUNTED.to_owned(), format!("{UNMOUNTED}: {beneath}")))
-                }
-                Err(why) => {
-                    let unlisted = format!("the kernel's list of mounts won't read: {why}");
-                    Err((numbered(UNLISTED, why), unlisted))
-                }
+            // Held to its mount before it's read and after: one that
+            // went between the two was read as the disk beneath.
+            let read = mounts::held(&mounts, reaches, disk).and_then(|mount| {
+                let record = self.record(disk, &key, now, before);
+                let record = record.map_err(|why| Silent {
+                    said: unread(&why),
+                    logged: why.to_string(),
+                })?;
+                mounts::kept(reaches, disk, mount).map(|()| record)
+            });
+            // The log says why a disk gives nothing when that moves,
+            // and not at each read: a drive left unplugged for days is
+            // an ordinary thing, read whole about as often as a page
+            // asks. It says when the disk answers again, too.
+            let was = last.silent.get(index).and_then(Option::as_ref);
+            let says = |what: &str| {
+                let quoted = disk_guard::quoted(disk);
+                (self.reads.says)(&format!("disk-account: {quoted}: {what}"));
             };
-            answered.push(read.is_ok());
             match read {
                 Ok(record) => {
+                    if was.is_some() {
+                        says("answers again");
+                    }
                     records.push(record);
                     sources.insert(name, json!("answering"));
+                    silent.push(None);
                 }
-                Err((reason, why)) => {
-                    // The guard's words may name a file or a folder, so
-                    // they go to the daemon's own log, which its account
-                    // alone reads, and health says what kind they are.
-                    let quoted = disk_guard::quoted(disk);
-                    disk_guard::tell(
-                        &mut io::stderr(),
-                        format_args!("disk-account: {quoted}: {why}"),
-                    );
-                    sources.insert(name, json!({"state": "not answering", "reason": reason}));
+                // The guard's words may name a file or a folder, so
+                // they go to the daemon's own log, which its account
+                // alone reads, and health says what kind they are.
+                Err(Silent { said, logged }) => {
+                    if was != Some(&logged) {
+                        says(&logged);
+                    }
+                    sources.insert(name, json!({"state": "not answering", "reason": said}));
+                    silent.push(Some(logged));
                 }
             }
         }
@@ -421,7 +421,7 @@ impl Holder {
             glance: Some(seen),
             ended: Some((self.reads.clock)()),
             records: records.clone(),
-            answered,
+            silent,
         };
         locked(&self.stamps).read_at = Some(now);
         self.shared.change(records, Value::Object(sources));
@@ -477,14 +477,16 @@ impl Holder {
     }
 
     /// What health says beside daemon-serve's own: when the records were
-    /// last read whole, since when a read of its disks is under way,
-    /// when it last looked, whether a watch is open and the disks it
-    /// serves.
+    /// last read whole, since when a read of its disks is under way
+    /// and for how many seconds, when it last looked, whether a watch
+    /// is open and the disks it serves.
     fn health(&self) -> Value {
         let stamps = *locked(&self.stamps);
+        let reading_for = stamps.reading_from.map(|from| from.elapsed().as_secs_f64());
         json!({
             "read_at": stamps.read_at,
             "reading_since": stamps.reading_since,
+            "reading_for": reading_for,
             "looked_at": stamps.looked_at,
             "watched": self.watched(),
             "disks": self.disks,
@@ -564,10 +566,8 @@ pub fn run(args: &[String]) -> Result<(), Failure> {
     let started = Instant::now();
     let env = Env::from_environment();
     let reads = Reads::own(&env);
-    // A kernel that lists no mounts names none but the root, which is
-    // one wherever it is: another named is then refused as no mount.
-    let mounts = (reads.mounts)().unwrap_or_default();
-    let (socket, disks) = asked(args, &mounts)?;
+    let (socket, named) = asked(args)?;
+    let disks = mounts::served(named, &*reads.mounts)?;
     let (shared, holder, wakes) = serving(env, disks, reads);
     listening(shared, &socket, || started.elapsed(), &mut io::stderr())?;
     looking(&holder, &wakes, PACE);
@@ -601,27 +601,9 @@ fn looking(holder: &Holder, wakes: &Receiver<()>, pace: Duration) {
     }
 }
 
-/// The mount `word` names, as `mounts`, the kernel's list of them
-/// (`/proc/self/mountinfo`), spells where it is: the root, or a line's
-/// fifth field. A folder within a mount names none, as one in a home
-/// doesn't, nor does a Btrfs subvolume that isn't mounted of itself, a
-/// link to a mount, or a path that isn't whole. What's served, and so
-/// the record's key, is the kernel's spelling rather than the word.
-fn mounted(mounts: &str, word: &str) -> Option<PathBuf> {
-    let (asked, root) = (Path::new(word), Path::new("/"));
-    if asked == root {
-        return Some(root.to_owned());
-    }
-    mounts
-        .lines()
-        .filter_map(|line| line.split(' ').nth(4))
-        .map(|point| PathBuf::from(disk_guard::accounting::unescaped(point)))
-        .find(|point| point == asked)
-}
-
-/// Where it serves and which disks: the socket named, and each mount
-/// named after it, or `/` alone. `mounts` is the kernel's list of them.
-fn asked(args: &[String], mounts: &str) -> Result<(PathBuf, Vec<PathBuf>), Failure> {
+/// Where it serves and the words after that, each to name a mount it
+/// serves: the socket named first, and no option among the words.
+fn asked(args: &[String]) -> Result<(PathBuf, &[String]), Failure> {
     let wrongly = |what: String| Failure::new(Exit::Usage, what).try_this("disk-account --help");
     let (socket, named) = match args {
         [flag, path, rest @ ..] if flag == "--socket" => (PathBuf::from(path), rest),
@@ -636,36 +618,13 @@ fn asked(args: &[String], mounts: &str) -> Result<(PathBuf, Vec<PathBuf>), Failu
             return Err(wrongly(needs.to_owned()));
         }
     };
-    let mut disks = Vec::new();
-    for word in named {
-        if word.starts_with('-') {
-            return Err(flags::unknown("option", word, &FLAGS));
-        }
-        let Some(disk) = mounted(mounts, word) else {
-            return Err(wrongly(format!(
-                "{word} is no mount: disk-account serves a disk by where it's mounted"
-            )));
-        };
-        // A key's place ends at its second `:` to whoever reads keys
-        // (daemon-serve's `place_of`), so a watch of such a mount's
-        // place was looked for and never told.
-        if disk.to_string_lossy().contains(':') {
-            return Err(wrongly(format!(
-                "{word} holds a `:`, where a record's key ends its place: disk-account \
-                 serves no disk mounted there, nor the others named with it, until it's \
-                 mounted at a path with none or left unnamed"
-            )));
-        }
-        if !disks.contains(&disk) {
-            disks.push(disk);
-        }
+    match named.iter().find(|word| word.starts_with('-')) {
+        Some(word) => Err(flags::unknown("option", word, &FLAGS)),
+        None => Ok((socket, named)),
     }
-    if disks.is_empty() {
-        disks.push(PathBuf::from("/"));
-    }
-    Ok((socket, disks))
 }
 
+mod mounts;
 mod told;
 
 #[cfg(test)]

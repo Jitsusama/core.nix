@@ -262,10 +262,16 @@ fn a_list_that_wont_read_leaves_the_root_read_beside_a_mount_named_by_hand() {
 // A read stuck on a disk that went holds every ask behind it, and
 // health then said what a daemon nobody asks says: an old `read_at`.
 // The glance's `statvfs` is the first thing to wait on such a disk.
+// It says for how long too, by a clock of its own: whoever reads
+// health has another wall, or none the daemon's agrees with.
 #[test]
 fn health_says_since_when_its_disks_are_being_read_and_nothing_once_they_were() {
     let served = Served::saying(&[], &json!({"used_bytes": 1}));
-    let unsaid = || served.health().get("reading_since") == Some(&Value::Null);
+    let unsaid = || {
+        let health = served.health();
+        let none = Some(&Value::Null);
+        health.get("reading_since") == none && health.get("reading_for") == none
+    };
     assert!(
         unsaid(),
         "a daemon that read nothing should say the field, as none"
@@ -301,6 +307,11 @@ fn health_says_since_when_its_disks_are_being_read_and_nothing_once_they_were() 
         (&[json!(220.0), json!(220.0)][..], true),
         "a look that reads whole should be said as a read from its glance to the end \
          of its whole read, and not after"
+    );
+    assert_eq!(
+        locked(&served.set).mid_for,
+        [true; 5],
+        "health asked as the disks were read didn't say for how many seconds each time"
     );
     served.set(|set| set.fails = true);
     served.at(250.0);
