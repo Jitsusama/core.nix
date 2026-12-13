@@ -170,7 +170,9 @@ areas sharing one would hide one from a reader:
   by sixteen readers at once. Sixteen reads begin while every read is
   held and no more are ever under way; messages read while an earlier
   one's read waits are kept in the order of their ids; held by what
-  waits at the store, with no clock.
+  waits at the store, with no clock. A read of fewer than 512 is
+  made by one reader, and a message whose read fails is left out
+  with every other kept.
 - `stood_asked.rs`: a room saying how the take of the build it runs
   went. The build and its commit, when it was taken and proved, how
   often its node started on it since, the sessions it held before and
