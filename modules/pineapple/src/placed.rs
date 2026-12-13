@@ -18,8 +18,10 @@ use std::path::Path;
 
 use serde_json::Value;
 
+mod found;
 mod hold;
 
+pub(crate) use found::{There, there};
 pub(crate) use hold::alone;
 #[cfg(test)]
 pub(crate) use hold::tests::{brief_asks, held, refusing_asks, spent, waiting};
@@ -228,31 +230,6 @@ pub(crate) fn unless(
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)
-}
-
-/// The record that reads at `path`, which is a JSON object. Nothing
-/// there answers none, as does what is no JSON, which a power loss
-/// may leave of a record unsynced, and JSON that is no object: no
-/// stop, so whoever reads a place by this weighs and marks records.
-///
-/// # Errors
-///
-/// Why what is there couldn't be read, naming it. It may be whole, a
-/// stop since resumed or widened, so it is never taken for one to
-/// write over.
-pub(crate) fn there(path: &Path) -> io::Result<Option<Value>> {
-    match fs::read(path) {
-        Ok(read) => Ok(serde_json::from_slice(&read).ok().filter(Value::is_object)),
-        // No record is kept under this name yet.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(io::Error::new(
-            error.kind(),
-            format!(
-                "what is kept at {} can't be read, so it is left as it is: {error}",
-                path.display()
-            ),
-        )),
-    }
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use crate::pause::typed::{record_unread, unseen};
-use crate::placed::{self, Unsynced};
+use crate::placed::{self, There, Unsynced};
 use crate::record;
 use crate::resume;
 use crate::tell;
@@ -250,13 +250,18 @@ fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<()> {
     std::fs::create_dir_all(stops)?;
     let _alone = placed::alone(stops);
     let path = stops.join(format!("{}.json", record::file_name(id)));
-    let mut pressed = match placed::there(&path)? {
-        Some(there) if there["shadow"] == false && !resume::ended(&there) => there,
+    let mut pressed = match There::at(&path)? {
+        There::Record(there) if there["shadow"] == false && !resume::ended(&there) => there,
         there => {
-            // What is there and reads as no record, torn or JSON
-            // that is no object, is said as that.
-            let none = || path.exists().then(|| json!("no record"));
-            if let Some(was) = there.as_ref().map(was).or_else(none) {
+            // Said of what that one read found: a record as it
+            // ended, a file that is no record, torn or JSON that is
+            // no object, as that, and nothing where no file was.
+            let was = match &there {
+                There::Record(there) => Some(was(there)),
+                There::NoRecord => Some(json!("no record")),
+                There::Nothing => None,
+            };
+            if let Some(was) = was {
                 journalled(&format!(
                     "<5>writing Joel's stop of {id} over what held nothing there: {was}"
                 ));
@@ -616,15 +621,16 @@ mod tests {
             stands.is_ok() && record_of(&dir, "s1") == later,
             "and his stop stands in its place: {stands:?}"
         );
-        for none in ["[1]", "{\"id\": \"s1\", \"resu"] {
+        for none in ["", "[1]", "{\"id\": \"s1\", \"resu"] {
             fs::write(stops.join("s1.json"), none).expect("no record");
             let (stands, said) = stood(&stops, "s1", &mine);
             assert!(
                 stands.is_ok()
                     && said == over(&json!("no record"))
                     && record_of(&dir, "s1") == mine,
-                "what is there and is no record, JSON that is no object or a \
-                 record torn, is written over and said as that, {none}: \
+                "what is there and is no record, a file of no bytes, JSON that \
+                 is no object or a record torn, is written over and said as \
+                 that, {none:?}: \
                  {stands:?} {said:?}"
             );
         }

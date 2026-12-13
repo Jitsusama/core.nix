@@ -1,4 +1,5 @@
-//! Cases for a record in place, a key's file name and the ledger.
+//! Cases for a record in place, a key's file name, the ledger, and
+//! lines added to and read from a log.
 
 use super::*;
 

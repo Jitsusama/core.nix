@@ -227,23 +227,27 @@ fn json_that_is_no_record_stands_for_no_stop_and_no_resume_says_it_ended_one() {
         stop("stands", &["everything"]),
         stop("after", &["everything"]),
     ];
-    let dir = folder("no-object-since", &listed);
-    let spoilt = std::cell::Cell::new(false);
-    let resumed = resume_only(&dir, "all", 1, "joel", |_| {
-        if !spoilt.replace(true) {
-            fs::write(dir.join("0.json"), "[]").expect("JSON that is no record");
-        }
-        true
-    })
-    .expect("resumes");
-    assert_eq!(
-        (resumed, kept_at(&dir, "0")),
-        (vec!["after".to_owned()], "[]".to_owned()),
-        "a stop listed, whose record is JSON and no object by the time the resume \
-         holds the folder, isn't said to be ended: nothing of it was marked \
-         resumed, what is there is left as it is, and the resume goes on to end \
-         the stop after it"
-    );
+    // A list would fail a mark made of it; null would take one, and
+    // be said ended.
+    for none in ["[]", "null"] {
+        let dir = folder("no-object-since", &listed);
+        let spoilt = std::cell::Cell::new(false);
+        let resumed = resume_only(&dir, "all", 1, "joel", |_| {
+            if !spoilt.replace(true) {
+                fs::write(dir.join("0.json"), none).expect("JSON that is no record");
+            }
+            true
+        })
+        .expect("resumes");
+        assert_eq!(
+            (resumed, kept_at(&dir, "0")),
+            (vec!["after".to_owned()], none.to_owned()),
+            "a stop listed, whose record is JSON and no object by the time the \
+             resume holds the folder, {none}, isn't said to be ended: nothing of \
+             it was marked resumed, what is there is left as it is, and the \
+             resume goes on to end the stop after it"
+        );
+    }
 }
 
 /// What is kept in `dir` under the file name `stem`, as it is written.
