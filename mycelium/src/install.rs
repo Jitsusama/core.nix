@@ -294,6 +294,8 @@ where
 mod tests {
     use super::*;
 
+    mod stays;
+
     /// How long a test gives a stand-in it wrote a moment ago to say:
     /// longer than an end gives, since a loaded machine starts one
     /// slowly.
