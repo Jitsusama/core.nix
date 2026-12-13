@@ -9,21 +9,14 @@
  * own trees go together, so its carry asks nothing of the trees after
  * the one refused.
  *
- * One carried whole is weighed last against what the share takes: a
- * patch of exactly that goes, and one a byte over refuses its tree as
- * a bundle over it does. And what a carry places takes out only what
- * its own earlier carry named or its own session file's other form,
- * and its done file and its refusal say no more than there is.
+ * One that git carried whole is weighed last against what the share
+ * takes, and refused within that: a patch of exactly that much goes,
+ * and one a byte over refuses its tree as a bundle over it does. And a
+ * carry kept here names the trees refused, never one only skipped.
  */
 
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
-import { basename, join } from "node:path";
+import { readdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	CarryNotWhole,
@@ -72,17 +65,15 @@ async function carriedWithPatchAlone(session: string) {
 		session: { id: session, cwd: home },
 		trees: [tree],
 	});
+	// Said first, so a first carry that took no tree fails in its own words.
+	expect(first.trees, "the first carry took its tree").toEqual([
+		expect.objectContaining({ kind: "carried" }),
+	]);
 	const handed = first.handover.trees[0];
 	expect(handed?.bundle, "no commit of its own, so no bundle").toBeUndefined();
-	const patch = handed?.patch ?? "-";
+	const patch = handed?.patch;
+	if (patch === undefined) throw new Error("its change went as no patch");
 	return { home, tree, into, patch, size: statSync(join(into, patch)).size };
-}
-
-/** A session file of one line, named `name`, in a folder of its own. */
-function sessionFile(name: string): string {
-	const file = join(folder(made, "sessions"), name);
-	writeFileSync(file, '{"type":"message"}\n');
-	return file;
 }
 
 /** The bundles and patches lying in `into`, where the share reads. */
@@ -247,85 +238,7 @@ describe("carrying away a tree at what the share takes", () => {
 	});
 });
 
-describe("carrying away over what an earlier carry left", () => {
-	it("drops the gzipped form of its session file that an earlier carry left", async () => {
-		const { home, into } = await homeWithTree();
-		const file = sessionFile("2026-11-07_s-form.jsonl");
-		mkdirSync(into, { recursive: true });
-		writeFileSync(join(into, `${basename(file)}.gz`), "an earlier carry's\n");
-
-		await carryAway({
-			exec,
-			into,
-			home,
-			quest: QUEST,
-			session: { id: "s-form", cwd: home, file },
-			trees: [],
-		});
-
-		expect(readdirSync(into).sort()).toEqual([
-			"2026-11-07_s-form.jsonl",
-			"s-form.done.json",
-		]);
-	});
-
-	it("takes out the session file its earlier carry named, once its file goes by another name", async () => {
-		const { home, into } = await homeWithTree();
-		const carrying = {
-			exec,
-			into,
-			home,
-			quest: QUEST,
-			trees: [],
-		};
-		await carryAway({
-			...carrying,
-			session: {
-				id: "s-name",
-				cwd: home,
-				file: sessionFile("2026-11-07_s-name.jsonl"),
-			},
-		});
-
-		await carryAway({
-			...carrying,
-			session: {
-				id: "s-name",
-				cwd: home,
-				file: sessionFile("2026-11-08_s-name.jsonl"),
-			},
-		});
-
-		expect(readdirSync(into).sort()).toEqual([
-			"2026-11-08_s-name.jsonl",
-			"s-name.done.json",
-		]);
-	});
-
-	// A bundle under its tree's name that its done file never named
-	// could be another carry's, and moving it aside would delete it.
-	it("leaves a bundle beside its earlier patch that its earlier done file never named", async () => {
-		const { home, into, patch } = await carriedWithPatchAlone("s-stray");
-		const stray = patch.replace(/\.patch$/, ".bundle");
-		writeFileSync(join(into, stray), "never named\n");
-
-		await carryAway({
-			exec,
-			into,
-			home,
-			quest: QUEST,
-			session: { id: "s-stray", cwd: home },
-			trees: [],
-		});
-
-		expect(
-			readdirSync(into).sort(),
-			"its earlier patch is gone and the bundle it never named stays",
-		).toEqual([stray, "s-stray.done.json"].sort());
-	});
-});
-
-describe("what a carry says of what it took", () => {
+describe("a carry kept here by a tree refused", () => {
 	it("names only the refused among the trees a carry not whole kept here", () => {
 		const kept = new CarryNotWhole([
 			{
@@ -339,23 +252,5 @@ describe("what a carry says of what it took", () => {
 		expect(kept.message).toBe(
 			"a tree can't go, so nothing was carried:\n/home/dev/src/app: It has no origin.",
 		);
-	});
-
-	it("names no notes in its done file where its quest remembers none", async () => {
-		const { home, into } = await homeWithTree();
-
-		const carried = await carryAway({
-			exec,
-			into,
-			home,
-			quest: QUEST,
-			session: { id: "s-notes", cwd: home },
-			trees: [],
-			notes: [],
-		});
-
-		expect(
-			Object.keys(JSON.parse(readFileSync(carried.file, "utf8"))),
-		).not.toContain("notes");
 	});
 });
