@@ -38,23 +38,25 @@
 # space where a block comment stood, with its strings as they are. A
 # file's first line is read by `opens_file`: Rust drops one that opens
 # `#!` unless the first thing after it is `[`, spaces and comments
-# apart, a block comment that documents being a thing and no comment
-# there (`/**` or `/*!`, but neither `/**/` nor `/***`). The spaces are
-# Rust's own, ASCII's that a line may hold and the five outside it,
-# whatever a locale calls a space: by a locale's word the five would be
-# no spaces where awk counts bytes, and a space that is none of Rust's
-# would be one where it counts characters. Such a line is read as empty,
-# whatever it holds; where it ends inside a comment with nothing before
-# that but spaces and comments, what Rust makes of it lies further down
-# than a line is read, and `unplaced` says the reader can't tell. Each
-# reader of a whole file reads its first line so, as the reader of a
-# change does: taken as code, that line would have all under a comment
-# it seemed to open read as the comment's. They ask nothing of
-# `unplaced`: where the reader can't tell, the line is read as it
-# stands. The characters outside ASCII are made here from their bytes,
-# so this file holds none: one of two bytes, by whose length an awk says
-# whether it counts bytes; Rust's five spaces; and the mark of bytes'
-# order a file may open with, which Rust drops first.
+# apart, a comment that documents being a thing and no comment there
+# (`/**` or `/*!`, but neither `/**/` nor `/***`; `///` or `//!`, but
+# not `////`). The spaces are Rust's own, ASCII's that a line may hold
+# and the five outside it, whatever a locale calls a space: by a
+# locale's word the five would be no spaces where awk counts bytes, and
+# a space that is none of Rust's would be one where it counts
+# characters. Such a line is read as empty, whatever it holds. Where
+# nothing follows the `#!` on its line but spaces and comments, what
+# Rust makes of it lies further down than a line is read: the line is
+# read as it stands, a hash with no bracket, which `misleads` has words
+# for, and where it ends inside a comment `unplaced` says the reader
+# can't tell. Each reader of a whole file reads its first line so, as
+# the reader of a change does: taken as code, that line would have all
+# under a comment it seemed to open read as the comment's. They ask
+# nothing of `unplaced`: where the reader can't tell, the line is read
+# as it stands. The characters outside ASCII are made here from their
+# bytes, so this file holds none: one of two bytes, by whose length an
+# awk says whether it counts bytes; Rust's five spaces; and the mark of
+# bytes' order a file may open with, which Rust drops first.
 # What `bare` holds less the words of its strings and characters, each
 # left as its quotes alone, is left in `lean`: a bracket counted there
 # is one Rust reads as a bracket, on whichever line its string began.
@@ -146,7 +148,7 @@ rust_reader() {
         rest = substr(rest, RSTART + 2)
       } while (depth)
     }
-    return rest ~ /^(\[|$)/ ? line : ""
+    return rest ~ /^(\[|$|\/\/([^\/!]|$)|\/\/\/\/)/ ? line : ""
   }
   function left_open(line, state,    i, j, c, depth, mark, kept, shut, drawn) {
     i = 1
