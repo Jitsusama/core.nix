@@ -698,6 +698,28 @@ def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shel
     shell.close_launcher()
 
 
+def test_a_step_out_of_an_ask_is_timed_as_the_step_it_is(shell: Shell) -> None:
+    """- out of an ask is timed to its frame as a step out, named by the row that asked.
+
+    A link's ask lists the place it passed through only as Joel steps out of it, and no line
+    timed that step: out of new work, whose words the field changes back from, it was said as
+    a key of no letters (a run, 2026-12-13), and out of a talk left empty, with no words to
+    change, nothing in the launcher times it. Each is its arrow and the row left now.
+    """
+    for asks in (["talkTo", "LISTEN"], ["newWork", "words:tidy the rows", "from:LISTEN"]):
+        asked = shell.ipc(asks[0], *(shlex.quote(word) for word in asks[1:]))
+        did = cast("Json", json.loads(shell.as_account(asked)))
+        assert did["done"], did
+        time.sleep(LINK_QUIET)
+        shell.launcher_until(lambda shown: shown["keys"] and shown["asking"])
+        shell.normal()
+        since = shell.mark()
+        shell.send_chars("-")
+        shell.reported("key framed \u2190 ", bool, since)
+        shell.launcher_until(listed_afresh)
+        shell.close_launcher()
+
+
 def test_a_links_ask_is_never_kept_as_agents(shell: Shell) -> None:
     """The chord into Agents after a link's talk draws its rows from what was kept, not the ask.
 
