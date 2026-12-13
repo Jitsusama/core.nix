@@ -5739,6 +5739,8 @@ fn run_link(
     // Where its node keeps the ways it holds, which this link says
     // and keeps among.
     link::ways::keep_in(state.join(WAYS));
+    // And where this end keeps what it ends for, by its key's name.
+    install::keep_in(&state, keyed.kept_as().map(|kept| kept.0));
     // A node that answered has settled its realm and recorded its name,
     // so only a link told a state folder of its own still waits here.
     let left = (awaited.0.saturating_sub(began.elapsed()), awaited.1);
@@ -6228,10 +6230,7 @@ fn serve_link(
                     .map(|_| ())
                     .map_err(|error| io::Error::new(error.kind(), link::failure_said(&error)))
             }
-            newer = install::replaced(running) => {
-                tell!("{} is installed now, so this link ends for it", newer.display());
-                Ok(())
-            }
+            () = install::replaced(running) => Ok(()),
         }
     });
     // Its read of this process's input is one no drop ends, so an end
