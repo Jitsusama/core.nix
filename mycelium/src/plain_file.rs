@@ -144,4 +144,38 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
         assert_eq!(error.to_string(), "it holds more than 16777216 bytes");
     }
+
+    /// How many bytes this thread has asked its kernel to read, of
+    /// any file, as the kernel counts them.
+    #[cfg(target_os = "linux")]
+    fn read_by_this_thread() -> u64 {
+        let counted = fs::read_to_string("/proc/thread-self/io").expect("the kernel's count");
+        let mut lines = counted.lines();
+        let read = lines.find_map(|line| line.strip_prefix("rchar: "));
+        read.and_then(|read| read.parse().ok())
+            .expect("a count of the bytes read")
+    }
+
+    // A file that says it holds more than the bound is refused by
+    // that word alone. Read first and judged after, a long file
+    // cost its reader the bound's own length each time it was asked
+    // for, and a lend is read at every ask. Held to Linux, where
+    // the kernel counts what a thread reads.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_says_it_is_past_the_bound_is_refused_unread() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cuts.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024 + 1)
+            .expect("it is made a byte past the bound");
+        let before = read_by_this_thread();
+        let error = read(&file).expect_err("a file past the bound isn't read");
+        let taken = read_by_this_thread() - before;
+        assert_eq!(error.to_string(), "it holds more than 16777216 bytes");
+        assert!(
+            taken < 64 * 1024,
+            "it says how long it is, so none of it is read to tell: {taken} bytes were"
+        );
+    }
 }
