@@ -131,6 +131,18 @@ mod tests {
     }
 
     #[test]
+    fn a_yes_that_found_its_ask_withheld_is_shown_and_is_no_unread_yes() {
+        let mut asks = Asks::default();
+        asks.took(&ask("withheld", Some(300), "d", "no"));
+        assert_eq!(
+            (asks.shown, asks.unread_yeses, asks.granted),
+            (1, 0, 0),
+            "an ask he said yes to that was then withheld wasn't counted as shown, or \
+             its quick yes was counted as one that released a secret unread"
+        );
+    }
+
+    #[test]
     fn asks_are_counted_as_shown_read_and_asked_again() {
         let mut asks = Asks::default();
         asks.took(&ask("released", Some(400), "a", "unknown"));
