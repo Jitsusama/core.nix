@@ -658,6 +658,7 @@ impl Releaser for Passwords {
             ask_of(&self.shared, manager, asked, RELEASE_PATIENCE).map_err(|(_, lost)| Unread {
                 session: lost.to_session(manager),
                 person: lost.on_his_row(manager),
+                fault: None,
             })?;
         match answer.remove("value") {
             Some(serde_json::Value::String(value)) => Ok(Secret::new(value)),

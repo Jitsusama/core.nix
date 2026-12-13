@@ -68,6 +68,7 @@ use crate::reading::{self, Outcome};
 // still so each daemon reaches it where it always has.
 pub use crate::releaser::{Releaser, Secret, Unread};
 use crate::row::{self, Held, STAYS_MS, State};
+use crate::told;
 use crate::tree::{self, Checkout, Tree};
 use crate::words::Words;
 
@@ -273,6 +274,10 @@ pub struct Engine {
     /// The time it goes by, in milliseconds since 1970: the system's
     /// own, unless a test hands it another ([`Engine::with_clock`]).
     clock: Box<dyn Fn() -> i64 + Send + Sync>,
+    /// Where its own lines for the journal go: its standard error,
+    /// which its unit's journal reads, unless a test listens
+    /// ([`Engine::with_teller`]).
+    told: Box<dyn Fn(&str) + Send + Sync>,
 }
 
 impl Engine {
@@ -293,7 +298,21 @@ impl Engine {
             forge,
             changed: Mutex::new(changed),
             clock: Box::new(now_ms),
+            told: Box::new(|line| eprintln!("{line}")),
         }
+    }
+
+    /// The engine saying its own lines for the journal to `told`
+    /// rather than on its standard error, so a test can read them.
+    #[must_use]
+    pub fn with_teller(mut self, told: impl Fn(&str) + Send + Sync + 'static) -> Engine {
+        self.told = Box::new(told);
+        self
+    }
+
+    /// Says a line of its own to the journal at `level`.
+    fn tell(&self, level: u8, said: &str) {
+        (self.told)(&told::line(level, said));
     }
 
     /// The engine going by `clock` rather than the system's, so a test
@@ -468,7 +487,7 @@ impl Engine {
     /// it was left.
     fn mark(&self, id: &str) -> bool {
         std::fs::write(self.mark_path(id), "")
-            .inspect_err(|why| eprintln!("<3>secret-asks: can't mark {id} as releasing: {why}"))
+            .inspect_err(|why| self.tell(3, &format!("can't mark {id} as releasing: {why}")))
             .is_ok()
     }
 
@@ -481,7 +500,7 @@ impl Engine {
     /// Writes an ask's answer and takes its file and mark away.
     fn answer(&self, id: &str, said: &Value) {
         if let Err(why) = write_whole(&self.answer_path(id), said) {
-            eprintln!("<3>secret-asks: can't answer {id}: {why}");
+            self.tell(3, &format!("can't answer {id}: {why}"));
         }
         self.forget(id);
     }
@@ -496,7 +515,7 @@ impl Engine {
 
     /// Answers an ask that ended without running, saying why.
     fn answered(&self, id: &str, state: &str, why: &str) {
-        eprintln!("<6>secret-asks: {id} {state}: {why}");
+        self.tell(6, &format!("{id} {state}: {why}"));
         self.answer(
             id,
             &json!({"version": ask::VERSION, "id": id, "state": state, "why": why}),
@@ -569,12 +588,15 @@ impl Engine {
             if one.tree.landed == Some(true) && self.mark(&id) {
                 self.release_by_grant(&mut one, now);
             } else {
-                eprintln!(
-                    "<6>secret-asks: {id} asked by {} for {} to run {:?} {}",
-                    one.ask.session,
-                    one.ask.item,
-                    one.ask.argv,
-                    one.ask.place()
+                self.tell(
+                    6,
+                    &format!(
+                        "{id} asked by {} for {} to run {:?} {}",
+                        one.ask.session,
+                        one.ask.item,
+                        one.ask.argv,
+                        one.ask.place()
+                    ),
                 );
             }
             held.insert(id, one);
@@ -586,13 +608,16 @@ impl Engine {
     /// the lock's say, since Joel's yes that made it was given unlocked.
     fn release_by_grant(self: &Arc<Self>, one: &mut Held, now: i64) {
         let ask = &one.ask;
-        eprintln!(
-            "<6>secret-asks: {} released by grant to {} for {} to run {:?} {}",
-            ask.id,
-            ask.session,
-            ask.item,
-            ask.argv,
-            ask.place()
+        self.tell(
+            6,
+            &format!(
+                "{} released by grant to {} for {} to run {:?} {}",
+                ask.id,
+                ask.session,
+                ask.item,
+                ask.argv,
+                ask.place()
+            ),
         );
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
@@ -851,6 +876,7 @@ impl Engine {
             self.ran(ask, &value).map_err(|session| Unread {
                 session,
                 person: UNRUN.to_owned(),
+                fault: None,
             })
         });
         let (state, mut said) = match ran {
@@ -858,7 +884,7 @@ impl Engine {
             // session can do about it, and the journal that it failed,
             // for whoever keeps the machine.
             Err(why) => {
-                eprintln!("{}", journalled(&ask.id, granted, unread, &why));
+                (self.told)(&journalled(&ask.id, granted, unread, &why));
                 (
                     State::Failed { why: why.person },
                     json!({"state": "failed", "why": why.session}),
@@ -889,12 +915,7 @@ impl Engine {
         said["id"] = json!(ask.id);
         said["started"] = json!(started);
         said["ended"] = json!(self.now());
-        eprintln!(
-            "<6>secret-asks: {} {} {}",
-            ask.id,
-            state.name(),
-            said["exit"]
-        );
+        self.tell(6, &format!("{} {} {}", ask.id, state.name(), said["exit"]));
         self.answer(&ask.id, &said);
         if let Some(one) = self.held().get_mut(&ask.id) {
             one.state = state;
@@ -993,7 +1014,7 @@ impl Engine {
         if !revoked {
             return self.refusal("refused", "no such grant", "grantGone");
         }
-        eprintln!("<6>secret-asks: grant {} revoked", id.unwrap_or_default());
+        self.tell(6, &format!("grant {} revoked", id.unwrap_or_default()));
         self.changed();
         json!({"revoked": true})
     }

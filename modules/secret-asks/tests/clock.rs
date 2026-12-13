@@ -646,10 +646,12 @@ fn the_journal_says_a_failed_release_with_no_word_of_a_managers() {
     let unread = Unread {
         session: "the manager said: a word of its own".to_owned(),
         person: "the manager said: a word of its own".to_owned(),
+        fault: None,
     };
     let unmade = Unread {
         session: "its place /a\n<0>b\twas led elsewhere".to_owned(),
         person: UNRUN.to_owned(),
+        fault: None,
     };
     let kept = "its value wasn't read; why is in the ask's answer and on its row, and kept from \
                 the journal";

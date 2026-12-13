@@ -10,6 +10,7 @@
 //! - `mask`: a command's output with the value masked.
 //! - `words`: Asks' words, from the launcher's vocabulary.
 //! - `reading`: how each ask ended, told to the journal as fields alone.
+//! - `told`: the engine's own lines for the journal, each with its level.
 //! - `grant`: a yes that lasts a week, for one item, one command and
 //!   one repository, held in the daemon alone.
 //! - `releaser`: what a daemon decides of its own, and the value it
@@ -27,5 +28,6 @@ pub mod mask;
 pub mod reading;
 pub mod releaser;
 pub mod row;
+pub mod told;
 pub mod tree;
 pub mod words;

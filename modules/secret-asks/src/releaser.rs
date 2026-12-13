@@ -38,6 +38,9 @@ pub struct Unread {
     pub session: String,
     /// What the person's row says.
     pub person: String,
+    /// The fault of the machine's own it went unread for, where it was
+    /// one, in words fixed as the releaser was built.
+    pub fault: Option<&'static str>,
 }
 
 /// One saying for both, as a releaser with nothing more to tell the
@@ -47,6 +50,7 @@ impl From<String> for Unread {
         Unread {
             session: why.clone(),
             person: why,
+            fault: None,
         }
     }
 }
