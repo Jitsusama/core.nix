@@ -74,7 +74,11 @@ fn a_release_whose_manager_stops_says_to_ask_again_once_and_then_tell() {
     // the machine's own: written whole, a why went where the manager
     // lets none of its words go, and with no why at notice a manager
     // that stopped was said nowhere the machine's keeper reads (a
-    // council, 2026-12-13).
+    // council, 2026-12-13). No stand-in for the journal is bound
+    // here, so the line is read as the daemon says it on standard
+    // error where the journal can't be told, its level the mark it
+    // begins with: this case and one of steered's are what hold that
+    // way round, which a case that binds a stand-in never takes.
     let logged = running.logged();
     let failed: Vec<&str> = logged
         .lines()
@@ -87,6 +91,22 @@ fn a_release_whose_manager_stops_says_to_ask_again_once_and_then_tell() {
              manager stopped before it answered"
         )],
         "the journal's line for a release whose manager stopped: {logged}"
+    );
+    // The reading of his yes went the same way round, and is counted
+    // from nothing else: what is said in its place names the ask and
+    // how it ended, where it said only that the journal couldn't be
+    // told (a council, 2026-12-13).
+    let lost: Vec<&str> = logged
+        .lines()
+        .filter(|line| line.contains("can't tell the journal"))
+        .collect();
+    assert!(
+        lost.len() == 1
+            && lost[0].starts_with(&format!(
+                "<4>secret-asks: can't tell the journal of {id} released: "
+            )),
+        "what is said of the one reading the journal didn't take doesn't name its ask and how \
+         it ended: {lost:?}"
     );
 }
 

@@ -213,7 +213,10 @@ fn a_row_led_into_a_cache_once_the_yes_is_said_runs_no_command() {
     // answer is the session's, so the machine's own reader had the
     // reason nowhere (a council, 2026-12-13). At warning, its mark
     // read here as the daemon wrote it: a command that couldn't be
-    // made is a fault of the machine's own.
+    // made is a fault of the machine's own. The line is on standard
+    // error since this case binds no stand-in for the journal: it
+    // holds the way round a journal that can't be told, with one of
+    // the managers' cases.
     let logged = running.logged();
     assert!(
         logged.contains(&format!("<4>secret-asks: {id} failed after its yes: {why}")),

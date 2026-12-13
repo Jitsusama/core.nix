@@ -133,8 +133,25 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
 /// more would hold them all.
 pub fn send(journal: &Path, line: &str) {
     if let Err(why) = told::send(journal, line) {
-        eprintln!("<4>secret-asks: can't tell the journal: {why}");
+        eprintln!("{}", lost(line, &why.to_string()));
     }
+}
+
+/// What standard error is told of `line`, which the journal didn't
+/// take for `why`: a warning with the line's own message, which for
+/// a reading is its ask and how it ended. A reading isn't sent again
+/// and health counts asks from readings alone, so said without them
+/// a day's count ran short with nothing to make it up from (a
+/// council, 2026-12-13). The fields beside the message stay unsaid:
+/// they are hashes and counts, of use only where they can be asked
+/// for by field.
+#[must_use]
+pub fn lost(line: &str, why: &str) -> String {
+    let message = line
+        .lines()
+        .find_map(|field| field.strip_prefix("MESSAGE="))
+        .unwrap_or("a line with no message");
+    told::line(4, &format!("can't tell the journal of {message}: {why}"))
 }
 
 #[cfg(test)]
@@ -210,10 +227,30 @@ mod tests {
     }
 
     #[test]
-    fn a_journal_that_takes_no_more_holds_no_reading_up() {
+    fn what_is_said_of_a_line_the_journal_didnt_take_holds_its_message_on_one_line() {
+        let reading = line(&ask(None), Outcome::Expired, None);
+        assert_eq!(
+            lost(&reading, "no room"),
+            "<4>secret-asks: can't tell the journal of 3f0c9e2a7b5d41e8a6c2f9d01b7e4a35 \
+             expired: no room",
+            "what is said of a reading the journal didn't take"
+        );
+        assert_eq!(
+            lost("PRIORITY=6\n", "no room\n<3>secret-asks: forged"),
+            "<4>secret-asks: can't tell the journal of a line with no message: no room \
+             <3>secret-asks: forged",
+            "what is said of a line with no message, for a reason with a line break in it"
+        );
+    }
+
+    #[test]
+    fn a_journal_that_takes_no_more_holds_no_line_up_and_refuses_it() {
         // A reading is sent with the asks held. Sent as any datagram
         // is, one to a journal whose socket was full waited there
-        // until the journal read, and every ask with it.
+        // until the journal read, and every ask with it. Sent without
+        // waiting it is refused, which is what has it said elsewhere:
+        // a full journal that refused nothing would lose it unsaid (a
+        // council, 2026-12-13).
         let folder = std::env::temp_dir().join(format!("secret-asks-full-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).expect("the folder is made");
@@ -223,18 +260,27 @@ mod tests {
         let (done, ended) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             // Far more than a socket nobody reads holds.
-            for _ in 0..4096 {
-                send(&path, "MESSAGE=one more\n");
-            }
-            let _ = done.send(());
+            let refused = (0..1024)
+                .filter(|_| {
+                    told::send(&path, "MESSAGE=one more\n")
+                        .is_err_and(|why| why.kind() == std::io::ErrorKind::WouldBlock)
+                })
+                .count();
+            // Each door a line goes by, once the journal is full: a
+            // reading's, and the engine's own lines'.
+            send(&path, "MESSAGE=a reading\n");
+            told::say(&path, 6, "a line of the engine's own");
+            let _ = done.send(refused);
         });
         // A minute's bound only so sending that waits fails the case
         // rather than never ending it: it takes no part in a pass.
         let sent = ended.recv_timeout(std::time::Duration::from_secs(60));
         drop(unread);
+        let _ = std::fs::remove_dir_all(&folder);
+        let refused = sent.expect("a line sent to a journal that takes no more waited on it");
         assert!(
-            sent.is_ok(),
-            "a reading sent to a journal that takes no more waited on it"
+            refused > 0,
+            "a journal that takes no more refused none of the 1024 lines sent it"
         );
     }
 
