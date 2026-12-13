@@ -12709,6 +12709,13 @@ Scope {
     // chord's first frame would draw the ask, his words and his Return
     // then going to whoever the link named. Given a way too, the way is
     // walked and nothing asked.
+    //
+    // Nothing searched, each way back reads what the shut card held. At
+    // rest that's home as kept. A shut card not put back yet, as while a
+    // copy's parting word shows, still holds what it closed on, and Ctrl+O
+    // out of the ask typed its words into the place's find, and - out of
+    // the place typed them at home (two councils, 2026-12-13). So the kept
+    // rows are put back first, as a viewer's line does (viewerCommandLine).
     function into(name, way, asks) {
         // Gone into while the launcher is a viewer's, as by a chord pressed
         // over what its command line said, it shuts first, as :help on the
@@ -12742,8 +12749,9 @@ Scope {
             intoWhole(name, true);
             walkInto(way, begun);
         } else if (asks) {
+            if (!open && !opening && !homeHeld && homeKept.length > 0)
+                homePut(homeKept);
             intoWhole(name, true);
-            passedBare();
             openedHere();
             ask(asks.row, asks.offered);
         } else {
@@ -12753,29 +12761,6 @@ Scope {
             keepPlace(name);
         if (asked)
             askDone();
-    }
-
-    // Empties the line and the rows the shut card held, searching nothing,
-    // under a place passed through to an ask: none of the place is listed,
-    // so every way back out of the ask reads a place just opened, with
-    // nothing typed and no row of its own, where it would read what the
-    // launcher was shut over: home's first row at rest, and a find's words
-    // and its row while a shut card hasn't put home back (keepHome), which
-    // Ctrl+O then typed into the place's find.
-    function passedBare() {
-        keeping = true;
-        try {
-            listing = false;
-            listedInDrawer = false;
-            steadying = false;
-            typed = "";
-            candidates = [];
-            prompt.text = "";
-            matches = [];
-            current = 0;
-        } finally {
-            keeping = false;
-        }
     }
 
     // Opens into a collection as into does, the cursor going to the first

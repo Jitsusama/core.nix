@@ -654,9 +654,12 @@ def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shel
     link searched Agents for a frame that drew none of it, 12 to 15 ms of 71 to 91 to its
     frame (2026-12-12). The ask's own search, of an empty field, is the one search left. His
     way out, by Ctrl+O or -, lists the place then, on its first row with nothing typed, as it
-    opened before, and no way leads further back, to a home the opening never showed. Neither
-    ask is kept as the place: its chord's next opening draws its rows from what was kept.
+    opened before, and no jump leads further back, to a home the opening never showed.
     """
+    # Warming done and home kept: each place warming keeps is a search, as is home found by
+    # an opening with none kept.
+    launcher_on_niri.warmed(shell)
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     before = launcher_on_niri.searched(shell)
     did = followed(shell, "talkTo", "LISTEN")
     assert did["done"], did
@@ -669,7 +672,7 @@ def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shel
     shell.normal()
     shell.send_key("ctrl-o")
     shell.launcher_until(listed_afresh)
-    # Nowhere further back: a second Ctrl+O leaves him in Agents, where j moves.
+    # No jump further back: a second Ctrl+O leaves him in Agents, where j moves.
     shell.send_key("ctrl-o")
     shell.normal()
     shell.send_chars("j")
@@ -693,20 +696,35 @@ def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shel
     shell.send_chars("-")
     shell.launcher_until(listed_afresh)
     shell.close_launcher()
-    # Neither ask was kept as Agents: its chord's first frame, drawn from what was kept, shows
-    # its rows under its own find, as the fill after it does.
+
+
+def test_a_links_ask_is_never_kept_as_agents(shell: Shell) -> None:
+    """The chord into Agents after a link's talk draws its rows from what was kept, not the ask.
+
+    A link's talk passes through Agents and lists none of it, so it keeps nothing as the
+    place. Kept with the ask, the chord's first frame would draw the ask, and Joel's words and
+    Return then go to whoever the link named, until its fill lists the place (a council,
+    2026-12-13). What the launcher shows is reported a frame at a time, and that frame and
+    its fill can fall in one, so the opening's own record is read: what its first frame drew.
+    """
+
+    def openings() -> list[Json]:
+        return cast("list[Json]", json.loads(shell.as_account(shell.ipc("openings"))))
+
+    did = followed(shell, "talkTo", "LISTEN")
+    assert did["done"], did
+    shell.launcher_until(lambda shown: shown["keys"] and shown["asking"])
+    shell.close_launcher()
     shell.launcher_until(lambda shown: shown.get("kept"))
+    asked = openings()[-1]["nth"]
     opened(shell)
-    last: list[Json] = []
-
-    def filled_in(_: Json) -> bool:
-        last[:] = cast("list[Json]", json.loads(shell.as_account(shell.ipc("openings"))))[-1:]
-        return "filled" in last[0]
-
-    shell.launcher_until(filled_in)
-    assert last[0]["kept"], last[0]
-    assert last[0]["shown"]["keys"], last[0]
-    assert last[0]["shown"]["ask"] == last[0]["filled"]["ask"], last[0]
+    shell.launcher_until(lambda _: openings()[-1]["nth"] > asked)
+    drawn = openings()[-1]
+    assert drawn["kept"], f"Agents' chord drew nothing kept, so the case shows nothing: {drawn}"
+    shell.launcher_until(lambda _: "filled" in openings()[-1])
+    drawn = openings()[-1]
+    assert drawn["shown"]["keys"], drawn
+    assert drawn["shown"]["ask"] == drawn["filled"]["ask"], drawn
     shell.close_launcher()
 
 
@@ -715,9 +733,10 @@ def test_a_links_ask_over_a_card_not_put_back_takes_none_of_its_words(shell: She
 
     A launcher shut by a copy stands as it was, its words typed, until its parting word fades
     and home is put back. A link's ask then passes through Agents over that card, and the way
-    back from the ask, Ctrl+O, typed the card's words into Agents' find (a council,
-    2026-12-13). The place passed through is emptied first, so Ctrl+O lists Agents as it
-    opens. The word is held (holdParting), so the link asks inside it however long the calls
+    back from the ask, Ctrl+O, typed the card's words into Agents' find, and - out of Agents
+    typed them at home (two councils, 2026-12-13). The card is put back to home before the
+    place is passed through, so Ctrl+O lists Agents as it opens and - lists home with nothing
+    typed. The word is held (holdParting), so the link asks inside it however long the calls
     take.
     """
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
@@ -737,6 +756,11 @@ def test_a_links_ask_over_a_card_not_put_back_takes_none_of_its_words(shell: She
     shell.normal()
     shell.send_key("ctrl-o")
     shell.launcher_until(listed_afresh)
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(
+        lambda shown: shown["held"] == [] and shown["typed"] == "" and len(shown["rows"]) > 0
+    )
     shell.close_launcher()
 
 
