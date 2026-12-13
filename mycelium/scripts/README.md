@@ -229,9 +229,11 @@ Programs run beside the repository rather than built into the command:
   with one of the five blanks outside ASCII that Rust reads as blanks
   is read from its margin by no rule here. A head that holds either
   outside the comments and strings of a file it changes is not judged,
-  the run ending 2 and naming the file, but for a file's first line
-  that opens `#!`, which is read through its comments. What a macro is
-  told beyond a value is not read:
+  the run ending 2 and naming the file. A file's first line that opens
+  `#!` is held to the same wherever Rust may read an attribute there:
+  its `[` a blank or a comment away is an attribute apart, and so is a
+  line with nothing after the `#!` but those, whose `[` may stand
+  further down. What a macro is told beyond a value is not read:
   whether two other marks stood joined, and how a carried string was
   written, which `stringify!` keeps. A test whose words end inside a
   string or a `/* */` comment as read here, as one that a line read as

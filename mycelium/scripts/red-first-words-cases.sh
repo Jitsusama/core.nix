@@ -355,6 +355,28 @@ expect 2 from-blank-within to-blank-within \
 along blank-held $'        let it = "a\342\200\250b"; // c\342\200\216d' \
   $'    let it = "a\342\200\250b"; // c\342\200\216d' \
   "a blank outside ASCII in a string or a comment parts nothing of the code"
+# A file's first line that opens `#!` is an attribute's to Rust where a
+# `[` follows it, each of Rust's blanks and comments that document
+# nothing apart, on that line or a later one, and rustfmt leaves some of
+# each. So laid it is an attribute apart, and a head that holds one is
+# not judged, where awk counts bytes and where it counts characters; a
+# first line Rust drops, as it does for a comment that documents, parts
+# nothing.
+for apart in $'#!\n[cfg(any())]' $'#!// why\n[cfg(any())]' $'#!//// why\n[cfg(any())]' \
+  '#!/* why */[cfg(any())]' '#! [cfg(any())]' '#!/**/ [cfg(any())]' '#!/*** */ [cfg(any())]' \
+  $'#! \t\f\v\r\302\205\342\200\216\342\200\217\342\200\250\342\200\251[cfg(any())]' \
+  $'#!/* */\302\205/* */\342\200\251[cfg(any())]'; do
+  moves "apart$((parted += 1))" "${one}" "${one}" '' "${apart}"$'\n#[test]'
+  for way in C ${wide}; do
+    LC_ALL=${way} expect 2 "from-apart${parted}" "to-apart${parted}" \
+      "tests/to.rs holds an attribute whose hash, bracket and first word stand apart" \
+      "a first line's attribute laid apart is not judged, asked as ${way}: ${apart//$'\n'/\\n}"
+  done
+done
+for dropped in '#!//! a page' '#!/// a page'; do
+  along "dropped$((parted += 1))" "${one}" "${one}" \
+    "a first line Rust drops for its comment parts nothing: ${dropped}" '' "${dropped}"$'\n#[test]'
+done
 across unshut $'        let it = m!(r#"a \\\n            b");' \
   $'    let it = m!(r#"a \\\n      b");' \
   "a test whose raw opening nothing shuts is told as no other test"

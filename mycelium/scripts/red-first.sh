@@ -410,8 +410,7 @@ fi
 # or a string on either side, which no file Rust builds does, or its
 # first line left `unplaced` set; and with `#`, and what `misleads` says
 # of it, where a line of the head's side holds what Rust reads and no
-# rule here would, but for a file's first line that opens `#!`, which
-# `opens_file` reads through its comments.
+# rule here would, but for a first line that left `unplaced` set.
 names_by() {
   awk -v only="${1:-}" -v plain="${2:-}" "${reads_rust}"'
   function of(line) {
@@ -467,8 +466,7 @@ names_by() {
       open_adds = side($0, "adds")
       adds = substr($0, 1, 1) bare
       adds_lean = lean
-      top = top && lean ~ /^#!/
-      if (!top && !apart) apart = misleads(lean)
+      if (!(top && unplaced) && !apart) apart = misleads(lean)
     }
     if (!plain && /^[- ]/) {
       open_cuts = side($0, "cuts")

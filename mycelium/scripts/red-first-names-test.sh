@@ -810,31 +810,9 @@ commit 'fix(src): make it hold'
 held_placed worded marked \
   "a test below such a first line that the mark of bytes' order stands before is named"
 
-# Each of Rust's spaces is a space after the `#!` too, and after a
-# comment there: the `[` behind them makes the line an attribute's, read
-# as code, and the comment it opens ends where the next line closes it.
-git checkout -q -b bang-spaced worded
-printf '%s\n' \
-  $'#! \t\f\v\r\302\205\342\200\216\342\200\217\342\200\250\342\200\251[allow(unused)] /*' \
-  '" */ // "; /*' '#[test]' 'fn holds() {}' '// */' > src/spaced.rs
-commit 'test(src): hold it'
-echo 'plain weak calm still spare holds' > src/lib.rs
-commit 'fix(src): make it hold'
-held_placed worded bang-spaced \
-  "a test below a first line whose attribute follows each of Rust's spaces is named"
-
-git checkout -q -b bang-noted worded
-printf '%s\n' $'#!/* */\302\205/* */\342\200\251[allow(unused)] /*' \
-  '" */ // "; /*' '#[test]' 'fn holds() {}' '// */' > src/noted.rs
-commit 'test(src): hold it'
-echo 'plain weak calm still spare holds' > src/lib.rs
-commit 'fix(src): make it hold'
-held_placed worded bang-noted \
-  "a test below a first line whose attribute follows comments and Rust's spaces is named"
-
-# A space that is none of Rust's is no space there, whatever the
-# locale calls it: Rust drops the line, and the comment it seems to
-# open is none.
+# A space that is none of Rust's is no space after a first line's `#!`,
+# whatever the locale calls it: Rust drops the line, and the comment it
+# seems to open is none.
 git checkout -q -b bang-wide worded
 printf '%s\n' $'#!\343\200\200[allow(unused)] /*' '#[test]' 'fn holds() {}' '// */' > src/wide.rs
 commit 'test(src): hold it'
@@ -855,20 +833,16 @@ unsaid worded attributed "no place kept" "and the reader kept its place"
 
 # A block comment that documents is a thing to Rust and no comment
 # there, so with one before the `[` the line is dropped: `/**` and
-# `/*!`, the first of them at the line's end too. `/**/` and `/***`
-# document nothing, and the `[` after one makes the line code, the
-# comment it then opens holding what stands inside.
+# `/*!`, the first of them at the line's end too.
 git checkout -q -b documented worded
 printf '%s\n' '#!/** */ [ /*' '#[test]' 'fn holds() {}' > src/outer.rs
 printf '%s\n' '#!/*! */ [ /*' '#[test]' 'fn holds() {}' > src/inner.rs
 printf '%s\n' '#! /* */ /**' '#[test]' 'fn holds() {}' > src/ending.rs
-printf '%s\n' '#!/**/ [allow(unused)] /*' '#[test]' 'fn draft() {}' '*/' > src/empty.rs
-printf '%s\n' '#!/*** */ [allow(unused)] /*' '#[test]' 'fn draft() {}' '*/' > src/starry.rs
 commit 'test(src): hold it'
 echo 'plain weak calm still spare holds' > src/lib.rs
 commit 'fix(src): make it hold'
 expect 0 worded documented \
-  "1 red first, 0 pins that passed before. Named by the plain reading alone: 2." \
+  "1 red first, 0 pins that passed before. Named by the plain reading alone: 0." \
   "a test below a first line dropped for the comment that documents in it is named"
 unsaid worded documented "no place kept" "and by the reader, which kept its place"
 
