@@ -22,7 +22,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use super::words::{SETTING, holds_its_tree, in_its_tree, mishidden, movable, unread};
-use super::{Fence, MOST_LINKS, Passwords, is_folder, of_the_tree, real, stepped};
+use super::{Fence, MOST_LINKS, Passwords, caches_of, is_folder, of_the_tree, real, stepped};
 
 /// Whether a row is a path under home: parts between strokes, none of
 /// them empty, `.` or `..`, a last stroke allowed, and no `~` or `$`
@@ -266,7 +266,7 @@ impl Passwords {
             // A tree that isn't there is bound nowhere, so holds no row.
             tree: tree.and_then(real),
             asked: tree.map_or_else(Vec::new, |tree| binds(&of_the_tree(tree))),
-            always: binds(&self.caches()),
+            always: binds(&caches_of(&self.home, self.overlays)),
         }
     }
 
@@ -355,8 +355,8 @@ impl Passwords {
 
 #[cfg(test)]
 mod tests {
-    use super::super::TOOL_CACHES;
-    use super::under;
+    use super::super::{LAYERED_CACHES, TOOL_CACHES};
+    use super::{binds, caches_of, under};
 
     /// The rows the build's check judges too, which reads the same file
     /// (checks.nix), by their kind: `fine`, `wrong` or `cached`.
@@ -385,18 +385,52 @@ mod tests {
     }
 
     #[test]
-    fn each_cache_a_command_writes_has_a_row_the_build_is_held_to_refuse() {
-        // A cache added here and not to the build's list would pass the
-        // build and refuse every ask: its row in the file fails the
-        // build's check until the build knows the cache too.
-        let cached = judged("cached");
-        for cache in [".cache"].iter().chain(&TOOL_CACHES) {
-            assert!(
-                cached
-                    .iter()
-                    .any(|row| row.starts_with(&format!("{cache}/"))),
-                "no row the build judges lies under the cache {cache:?}"
-            );
+    fn each_cache_a_command_is_bound_to_write_has_a_row_the_build_is_held_to_refuse() {
+        // A cache bound writable here and not on the build's list would
+        // pass the build and refuse every ask: its row in the file
+        // fails the build's check until the build knows the cache too.
+        // Read from what is bound, over a home that holds every cache
+        // named here, the layered ones too, with layers and without:
+        // read from the names, a cache bound by another road than
+        // TOOL_CACHES passed (a council, 2026-12-13). A cache bound from
+        // a name this home doesn't hold is seen by nothing still.
+        let home = std::env::temp_dir().join(format!("passwords-own-bound-{}", std::process::id()));
+        // None is there on a first run, which is no fault.
+        let _ = std::fs::remove_dir_all(&home);
+        let laid = [".cache/nix"]
+            .iter()
+            .chain(&TOOL_CACHES)
+            .chain(&LAYERED_CACHES);
+        for cache in laid {
+            std::fs::create_dir_all(home.join(cache)).expect("a cache couldn't be laid");
         }
+        let home = std::fs::canonicalize(&home).expect("the home laid isn't there");
+        let cached = judged("cached");
+        for overlays in [true, false] {
+            let bound: Vec<String> = binds(&caches_of(&home, overlays))
+                .iter()
+                .map(|cache| {
+                    let named = cache
+                        .strip_prefix(&home)
+                        .unwrap_or_else(|_| panic!("{cache:?} is bound writable outside the home"));
+                    named.to_string_lossy().into_owned()
+                })
+                .collect();
+            for cache in [".cache"].iter().chain(&TOOL_CACHES) {
+                assert!(
+                    bound.iter().any(|named| named == cache),
+                    "the cache {cache:?} isn't bound writable, of {bound:?}"
+                );
+            }
+            for cache in &bound {
+                assert!(
+                    cached
+                        .iter()
+                        .any(|row| row.starts_with(&format!("{cache}/"))),
+                    "no row the build judges lies under the cache {cache:?}, bound writable"
+                );
+            }
+        }
+        std::fs::remove_dir_all(&home).expect("the home laid couldn't be taken away");
     }
 }
