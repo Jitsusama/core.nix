@@ -453,6 +453,8 @@ mod tests {
     use super::{Bounds, Client, line_asked_within, line_bounded, written_through};
     use crate::wire::{Request, Response};
 
+    mod bounded;
+    mod interrupted;
     mod made_again;
 
     /// A stand-in for what a socket is read and written through,
