@@ -25,7 +25,8 @@
 // 2026-12-11: "we need to have logic to auto-discover when i am back,
 // and it can't be tied simply to agentic use"). Once his keys have been
 // back in use ten minutes, after a stillness that ended since the mark
-// was said, a key at a screen that isn't locked asks the door. That is
+// was said, with a key heard in five of those minutes or more, a key at
+// a screen that isn't locked asks the door. That is
 // the shell's own reading of keys at this desk (Still.qml), which no
 // walk from outside moves; keys a program types are taken for his. A
 // mark that stands over a start of the machine has no such stillness
@@ -162,6 +163,13 @@ Piece {
     // that refuses is not asked again at every key.
     property bool byKeys: false
     property real keysAsked: 0
+    // The tally of his keys since they came back (AwayMark.js's
+    // keysHeard): in how many minutes one has been heard. It is kept
+    // here alone, so a shell started again has heard none and counts
+    // from its start. A key at a locked screen isn't counted, being no
+    // one known to be him, and neither is the first after a stillness,
+    // which the shell hears before it says his keys are back.
+    property var keysTally: null
     // Whether the row offers the press: while the mark stands, the door
     // is there, none is being asked and none has said him back, the mark
     // then only waiting for the node's word; and where the vocabulary
@@ -223,19 +231,22 @@ Piece {
     // His keys say he is back, with no press: a key come since the last
     // second with none (Still.qml's `inUse`), at a screen that isn't
     // locked, once they have been back in use ten minutes after a
-    // stillness that ended since the mark was said (AwayMark.js's
-    // keysBack). It is read as a key comes and at each minute's tick,
-    // since keys in use with no second's rest tell of no key come. The
-    // door is asked as a press asks it, where it is there and the
-    // machine keeps a mark, and never while a press or his keys are
-    // being asked or have said him back.
+    // stillness that ended since the mark was said, a key heard in five
+    // of those minutes or more (AwayMark.js's keysBack). It is read, and
+    // the key counted, as a key comes and at each minute's tick, since
+    // keys in use with no second's rest tell of no key come. The door is
+    // asked as a press asks it, where it is there and the machine keeps
+    // a mark, and never while a press or his keys are being asked or
+    // have said him back.
     function keyed() {
+        if (Still.inUse !== true || Still.locked === true)
+            return;
+        const now = keyedAt();
+        keysTally = AwayMark.keysHeard(keysTally, Still.all?.state, now);
         const words = door.says ?? [];
         if (!active || !there || never || asking || press?.kind === "back" || words.length === 0)
             return;
-        if (Still.inUse !== true || Still.locked === true)
-            return;
-        const since = AwayMark.keysBack(Still.all?.state, Sessions.markedSince, keyedAt());
+        const since = AwayMark.keysBack(Still.all?.state, keysTally, Sessions.markedSince, now);
         if (since === 0 || since === keysAsked)
             return;
         keysAsked = since;

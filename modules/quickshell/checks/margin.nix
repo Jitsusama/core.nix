@@ -170,9 +170,10 @@
   # holds of each. The door is looked for again as the piece's reading
   # moves, which the cases move as a tick does.
   #
-  # His keys back in use say him back with no press. What the shell keeps
-  # of them (Still.qml) is stood in, and the time a key is heard at, so
-  # the cases say a key themselves and wait on no clock: that the
+  # His keys back in use say him back with no press, once a key has come
+  # in five of the minutes since. What the shell keeps of them (Still.qml)
+  # is stood in, and the time a key is heard at, so the cases say a key
+  # in each minute themselves and wait on no clock: that the
   # compositor tells the shell of a key, and Still.qml's own word of one,
   # are the stillness checks' (./still.nix), not run here.
   #
