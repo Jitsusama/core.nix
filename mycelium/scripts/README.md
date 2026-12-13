@@ -502,6 +502,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
   says nothing, with a stand-in cargo that stays, or says a line a
   second and then nothing for less than the bound, run beside them
+- `writers-gate-stale-test.sh`: its cases of a build that built
+  nothing of the tree, the stand-in cargo saying at a build what a
+  case orders in place of the crate compiled, run beside them
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them

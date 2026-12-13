@@ -56,6 +56,15 @@ ordered() {
 said() {
   if [[ -f ${STUB}/$1 ]]; then cat "${STUB}/$1"; else printf '%s\n' "${@:2}"; fi
 }
+# A build says the crate compiled, as cargo does of a tree it builds,
+# or what a case orders in its place, and ends as ordered. How cargo
+# was told to say its words is kept.
+built() {
+  echo "$1 quiet=${CARGO_TERM_QUIET:-unset} colour=${CARGO_TERM_COLOR:-unset}" \
+    >> "${STUB}/cargo-told"
+  said "$1-build" "   Compiling mycelium v0.1.0 (${PWD})"
+  ordered "$1-build"
+}
 case "$*" in
   metadata*)
     printf '{"targets":[{"kind":["lib"]},{"kind":["bin"]}'
@@ -64,7 +73,8 @@ case "$*" in
     done
     echo ',{"kind":["bench"]}]}'
     ;;
-  *--no-run*) ;;
+  *--no-run*--lib) built lib ;;
+  *--no-run*) built rest ;;
   *--lib)
     said lib "test result: ok. 5 passed; 0 failed; 0 ignored"
     ordered lib
