@@ -1,7 +1,8 @@
 /**
  * A machine's rows held against the disk each time they are read: a
  * row whose place is a link is refused, whatever the link leads to,
- * and so is one the disk spells otherwise than the row does. The
+ * and so is one the disk spells otherwise than the row does. A link
+ * laid on the way to the config while it was read is judged too. The
  * rows' reading itself is fence-hidden.test.ts's.
  */
 
@@ -47,6 +48,44 @@ describe("a machine's rows held against the disk's spelling", () => {
 		});
 
 	const KEPT = { home: ".local/state/kestrel/" };
+
+	// A command that turns a folder on the way to the config into a link
+	// out, after the links were judged and before the file was read, had
+	// its own file read through that link: the links are judged again
+	// once it is read, and what was read is carried as read, not as the
+	// machine's rows.
+	it("refuse a link out laid on the way to the config while it was read", () => {
+		const linked = `${HOME}/.config/pi`;
+		let read = false;
+		const hidden = hiddenBy([KEPT], {
+			load: (): ConfigLoadResult => {
+				read = true;
+				return {
+					ok: true,
+					path: PATH,
+					config: { version: 1, sections: { workplace: { hidden: [KEPT] } } },
+				};
+			},
+			kind: () => undefined,
+			links: {
+				pointsTo: (path) =>
+					read && path === linked ? "/srv/kestrel" : undefined,
+				leads: (path) => (read ? path.replace(linked, "/srv/kestrel") : path),
+				stands: () => true,
+			},
+		});
+
+		expect(hidden).toMatchObject({
+			refused: expect.stringContaining(
+				`leads out of the home folder's .config, where the fence keeps nothing from a command (${linked})`,
+			),
+			read: [KEPT],
+		});
+		expect(
+			hidden,
+			"what was read through the link hides nothing",
+		).not.toHaveProperty("places");
+	});
 
 	it.each([
 		[
