@@ -360,11 +360,13 @@ fn json(env: &Env, account: &Account, beside: &Beside) -> Value {
 }
 
 /// The account of the disk `path` is on as `disk-guard.account/2`, what
-/// `account --json` answers: read for whoever holds it ready, as the
-/// disk-account daemon does (../../../disk-account), so the two never
-/// say a disk differently. That daemon's records tell no path and no
-/// folder's name, by a table of the fields named here: one added is
-/// named in `tests/guard/account_fields.txt` too, or no record tells it.
+/// `account --json` answers. Whoever holds it ready for several disks,
+/// as the disk-account daemon does (../../../disk-account), answers by
+/// `answer_beside`, and the command by the same `json`, so none of the
+/// three says a disk differently: this one is what a case holds the
+/// others to. That daemon's records tell no path and no folder's name,
+/// by a table of the fields named here: one added is named in
+/// `tests/guard/account_fields.txt` too, or no record tells it.
 ///
 /// # Errors
 ///
@@ -375,15 +377,22 @@ pub fn answer(env: &Env, path: &Path) -> std::io::Result<Value> {
     Ok(json(env, &disk(env, path)?, &Beside::of(env)))
 }
 
-/// `answer`, with what the guards kept handed in as `beside`, so a
-/// reader of several disks reads that once: the disk at `path` is read
-/// now, and `beside` says what it said when it was read.
+/// `answer`, with what the guards kept asked of `beside`, so a reader
+/// of several disks reads that once: the disk at `path` is read now,
+/// and `beside` says what it said when it was read. It is asked only
+/// once the disk has read, as `answer` reads, so a reader that keeps
+/// it from its first asking opens no kept file for a disk that won't.
 ///
 /// # Errors
 ///
 /// As `answer`.
-pub fn answer_beside(env: &Env, path: &Path, beside: &Beside) -> std::io::Result<Value> {
-    Ok(json(env, &disk(env, path)?, beside))
+pub fn answer_beside<'kept>(
+    env: &Env,
+    path: &Path,
+    beside: &dyn Fn() -> &'kept Beside,
+) -> std::io::Result<Value> {
+    let account = disk(env, path)?;
+    Ok(json(env, &account, beside()))
 }
 
 /// What the disk `path` is on holds by the kernel's own count, in one

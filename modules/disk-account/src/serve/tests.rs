@@ -95,7 +95,8 @@ struct Set {
     /// The disks whose read doesn't, where one does.
     spared: Vec<PathBuf>,
     /// How many disks were read whole, and how many times what the
-    /// guards kept was read for them.
+    /// guards kept was read for them: the daemon's own two reads are
+    /// run where a case sets no answer, so its wiring is what counts.
     reads: usize,
     kept_read: usize,
     /// The daemon the case serves, once it does, and how often it read
@@ -198,12 +199,12 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
             };
             match answer {
                 Some(answer) if disk.exists() => Ok(answer),
-                _ => cli::account_answer_beside(env, disk, beside),
+                _ => (Reads::own(env).whole)(env, disk, beside),
             }
         }),
         beside: Box::new(move |env| {
             locked(&kept).kept_read += 1;
-            cli::AccountBeside::of(env)
+            (Reads::own(env).beside)(env)
         }),
         used: Box::new(move |disk| {
             let mut set = locked(&used);

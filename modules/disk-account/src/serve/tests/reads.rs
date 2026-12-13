@@ -221,32 +221,49 @@ fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_rea
 // What the guards kept is the same whichever disk is asked about, and
 // reading it reads the README of each quest the account's config names
 // a folder of: read with each disk's account, a daemon of three disks
-// read those three times at every whole read.
+// read those three times at every whole read. Each disk is read by the
+// daemon's own two reads here, so the count is of what it hands on.
 #[test]
 fn a_whole_read_reads_what_the_guards_kept_once_for_all_its_disks() {
-    let served = Served::saying(&["more", "third"], &json!({"used_bytes": 1}));
+    let served = Served::disks(&["more", "third"]);
     for disk in ["more", "third"] {
         std::fs::create_dir(served.root.path().join(disk)).expect("the disk is there");
     }
     let read = || {
         let set = locked(&served.set);
-        (set.reads, set.kept_read)
+        (set.reads, set.kept_read, set.listed)
     };
-    served.listed();
+    let records = served.listed().len();
+    let (reads, kept, lists) = read();
     assert_eq!(
-        read(),
-        (3, 1),
+        (records, reads, kept),
+        (3, 3, 1),
         "a whole read of three disks should read each, and what the guards kept once"
+    );
+    // The first disk is no mount now: the next that is one asks, and
+    // each whole read asks anew, nothing being kept from the last.
+    let first = served.root.path().to_owned();
+    served.set(|set| set.mounts.retain(|disk| *disk != first));
+    served.at(200.0);
+    let records = served.listed().len();
+    let (reads, kept, _) = read();
+    assert_eq!(
+        (records, reads, kept),
+        (2, 5, 2),
+        "a read whose first disk is no mount should read the guards' files once, for \
+         the two that are"
     );
     // A disk that is no mount is asked nothing, so a read that finds
     // none of them one has nothing to say the guards' files beside.
     served.set(|set| set.mounts.clear());
-    served.at(200.0);
-    served.listed();
+    served.at(300.0);
+    let records = served.listed().len();
+    let (reads, kept, listed) = read();
     assert_eq!(
-        read(),
-        (3, 1),
-        "a read that finds no disk a mount should read none, and nothing the guards kept"
+        (records, reads, kept, listed > lists),
+        (0, 5, 2, true),
+        "a read that finds no disk a mount should run, read none, and nothing the \
+         guards kept"
     );
 }
 

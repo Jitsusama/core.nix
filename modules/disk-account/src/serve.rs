@@ -11,9 +11,9 @@
 //!   answered it reads each disk whole, as the command does, though no
 //!   more than once a second, so a page asking in a loop makes it no
 //!   reader of the disk. An ask that names none of them reads nothing.
-//!   What the guards kept is the same whichever disk is asked about,
-//!   the quests' READMEs among it, so one read of every disk reads
-//!   that once, at the first disk that is there to answer.
+//!   What the guards kept that says the same whichever disk is asked
+//!   about, the quests' READMEs among it, is read once a read of every
+//!   disk, by the first disk that is a mount and reads.
 //! - While a watch is open it looks once a minute: one `statvfs` a disk,
 //!   the kernel's list of mounts and which mount each path reaches
 //!   where it serves a disk that isn't the root (`mounts`), its list
@@ -108,8 +108,12 @@ fn key(disk: &Path) -> String {
 const FLAGS: [&str; 1] = ["--socket"];
 
 /// What reads a disk's account whole, as the command answers it,
-/// beside what the guards kept.
-type Whole = dyn Fn(&Env, &Path, &cli::AccountBeside) -> io::Result<Value> + Send + Sync;
+/// asking for what the guards kept once the disk has read.
+type Whole =
+    dyn for<'asks, 'kept> Fn(&Env, &Path, Asked<'asks, 'kept>) -> io::Result<Value> + Send + Sync;
+
+/// What a disk's read asks for what the guards kept by.
+type Asked<'asks, 'kept> = &'asks (dyn Fn() -> &'kept cli::AccountBeside + 'asks);
 
 /// What reads what the guards kept, which every disk's account says.
 type Beside = dyn Fn(&Env) -> cli::AccountBeside + Send + Sync;
@@ -399,10 +403,11 @@ impl Holder {
         let mut sources = Map::new();
         let mut silent = Vec::new();
         last.silent.resize(self.disks.len(), None);
-        // Read at the first disk held to its mount and kept for the
-        // rest: it reads the README of each quest the account's config
-        // names a folder of, and says the same of every disk.
+        // Read as the first disk that reads asks for it and kept for
+        // the rest: it reads the README of each quest the account's
+        // config names a folder of, and says the same of every disk.
         let beside = OnceCell::new();
+        let kept = || beside.get_or_init(|| (self.reads.beside)(&self.env));
         for (index, disk) in self.disks.iter().enumerate() {
             let name = disk.display().to_string();
             let key = key(disk);
@@ -411,8 +416,7 @@ impl Holder {
             // Held to its mount before it's read and after: one that
             // went between the two was read as the disk beneath.
             let read = mounts::held(&mounts, reaches, disk).and_then(|mount| {
-                let beside = beside.get_or_init(|| (self.reads.beside)(&self.env));
-                let record = self.record(disk, &key, now, before, beside);
+                let record = self.record(disk, &key, now, before, &kept);
                 let record = record.map_err(|why| Silent {
                     said: unread(&why),
                     logged: why.to_string(),
@@ -478,7 +482,7 @@ impl Holder {
         key: &str,
         now: f64,
         before: Option<&Value>,
-        beside: &cli::AccountBeside,
+        beside: Asked<'_, '_>,
     ) -> io::Result<Value> {
         let answer = (self.reads.whole)(&self.env, disk, beside)?;
         let mut answer = told::told(&answer, &told::ACCOUNT);

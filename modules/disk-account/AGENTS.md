@@ -35,9 +35,11 @@ nothing and clears nothing.
   saying the same to the byte keeps the record and its time, so a watch
   is told a record only when it moved; health's `read_at` dates the last
   whole read.
-- **By whose code:** the guard's own (`disk_guard::cli::account_answer`,
-  [`../disk-guard/src/cli/accounting.rs`][accounting]), which the command
-  answers with too, so the two never say a disk differently.
+- **By whose code:** the guard's own
+  (`disk_guard::cli::account_answer_beside`,
+  [`../disk-guard/src/cli/accounting.rs`][accounting]), which says a
+  disk by the function the command answers with, so the two never say
+  one differently.
 - **No path and no folder's name:** the command is run by an account that
   could list its folders itself; a record is read by whoever may open
   the socket and by any page a feed hands it to, and a folder beneath a
@@ -146,10 +148,14 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 - Before a get, a list or a watch that names a disk it serves is
   answered it reads each disk whole, as the command does, though at
   most once a second however many ask. An ask that names none of its
-  disks, by key or by place, reads nothing. What the guards kept,
-  which every disk's account says and which reads the account's
-  config and the README of each quest it names a folder of, is read
-  once a whole read, at the first disk that is a mount.
+  disks, by key or by place, reads nothing. What the guards kept that
+  says the same of every disk (swap's most, the writes, what keeps the
+  store, the last measure and the measure owed, and whether the
+  store's owners ended, which reads the account's config and the
+  README of each quest it names a folder of) is read once a whole
+  read, by the first disk that is a mount and reads. The classes as
+  counted, the machine's config and each day's least use are read
+  with each disk, being judged by the disk.
 - While a watch of a disk it serves is open it looks once a minute: one
   `statvfs` a disk, the kernel's list of mounts where it serves a disk
   that isn't `/` (once a look, and once more for each such disk a
