@@ -7,8 +7,10 @@ its length:
   dialled. The node's end of the link says each piece of its input
   only against the link's word that it takes one, and answers the
   run itself for a link from before that word. A word said twice
-  with no piece between is said one piece, and one said of a run
-  the link hasn't answered none. The link's process
+  while its asker has given no piece is said one piece, and one
+  said of a run the link hasn't answered none. A run that ends, or
+  that its asker lets go, while its link awaits a piece lets go
+  where the input came. The link's process
   takes one piece ahead of its end, none of a run its end refused
   or that isn't fed, and lets the input go short where the run is
   let go. A link that drops lets go where the input came, with no
