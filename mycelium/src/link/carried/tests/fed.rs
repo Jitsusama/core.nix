@@ -135,12 +135,8 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
         .map(drop);
     assert_eq!(
         refused,
-        Err(
-            "the link that machine dialled is run here by a build from before one fed a run \
-             over such a link"
-                .to_owned()
-        ),
-        "the node's end of the link answers it, in the words its node reads"
+        Err(crate::run::fed::FROM_AN_OLDER_LINK.to_owned()),
+        "the node's end of the link answers it, in the words its node reads for it"
     );
     let (handed, _said) = running(&asks, &mut link).await;
     assert_eq!(
