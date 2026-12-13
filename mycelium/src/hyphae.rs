@@ -188,10 +188,9 @@ fn one<'a>(
 fn older(through: Through<'_>, error: io::Error) -> io::Error {
     let why = error.to_string();
     match through {
-        Through::Worker(_) if why.starts_with(NO_SUCH_ASK) => io::Error::other(format!(
-            "the node here was started before it answered a read of its quests through its \
-             worker socket: restart it on this build ({why})"
-        )),
+        Through::Worker(_) if why.starts_with(NO_SUCH_ASK) => io::Error::other(
+            crate::from_before::told("answered a read of its quests", Some(&why)),
+        ),
         Through::Node(socket) if why.starts_with("not a request") => io::Error::other(format!(
             "the node at {} was started before it answered this read of its quests: restart \
              it on this build ({why})",
