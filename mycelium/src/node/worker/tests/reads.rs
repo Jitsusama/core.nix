@@ -36,7 +36,7 @@ mod words;
 /// laid ([`super::own::woken`]), in hold 5e551011, where this process runs
 /// below its program 4242, another lane's beside it, and one of tern's.
 /// Its node said it started 5e551011 in the fence `said` names, if any.
-pub(super) fn room(dir: &Path, said: Option<&str>) -> Shared<Memory> {
+pub(super) fn worker_machine(dir: &Path, said: Option<&str>) -> Shared<Memory> {
     room_below(dir, said, Some(P4242))
 }
 
@@ -50,7 +50,7 @@ pub(super) fn started(dir: &Path, ticks: u64) {
         .expect("when it started is written");
 }
 
-/// [`room`], with this process below `program`: 4242 is the program of
+/// [`worker_machine`], with this process below `program`: 4242 is the program of
 /// 5e551011, 4343 of b0b0d1ce, and none is in no hold.
 pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Memory> {
     let store = Memory::default();
@@ -147,7 +147,7 @@ fn sessions_in(answer: &Value) -> Vec<&str> {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_the_realm_as_the_node_answers_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let sessions = answered(&room, Request::Sessions);
     assert_eq!(
         sessions_in(&sessions),
@@ -295,17 +295,17 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
 #[tokio::test]
 async fn a_strict_hold_reads_its_own_machines_cells_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = room(dir.path(), Some("\"strict\""));
+    let strict = worker_machine(dir.path(), Some("\"strict\""));
     reads_its_own_machine_alone(&strict, "runs in the strict fence").await;
 }
 
 #[tokio::test]
 async fn a_hold_whose_fence_the_node_never_said_reads_as_a_strict_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let unsaid = room(dir.path(), None);
+    let unsaid = worker_machine(dir.path(), None);
     reads_its_own_machine_alone(&unsaid, "said no fence").await;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let misread = room(dir.path(), Some("\"loose\""));
+    let misread = worker_machine(dir.path(), Some("\"loose\""));
     reads_its_own_machine_alone(&misread, "said no fence").await;
 }
 
@@ -314,7 +314,7 @@ async fn a_hold_whose_fence_the_node_never_said_reads_as_a_strict_one() {
 #[tokio::test]
 async fn a_hold_beside_its_nodes_own_account_reads_as_a_strict_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut beside = room(dir.path(), Some("\"fence\""));
+    let mut beside = worker_machine(dir.path(), Some("\"fence\""));
     beside.starts_apart = false;
     reads_its_own_machine_alone(&beside, "run as its own account").await;
 }
@@ -339,7 +339,7 @@ async fn refused(machine: &Shared<Memory>, ask: Value) -> String {
 #[tokio::test]
 async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = room(dir.path(), Some("\"fence\""));
+    let mut room = worker_machine(dir.path(), Some("\"fence\""));
     let kept = dir.path().join("placements");
     room.placements = Some(Arc::new(crate::placements::Log::at(kept.clone())));
     // Every record the node holds of a kind this socket doesn't list,
@@ -451,7 +451,7 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
 async fn a_hold_whose_session_has_run_strict_since_reads_as_a_strict_one() {
     for word in ["strict", "tight"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let room = worker_machine(dir.path(), Some("\"fence\""));
         says_its_fence(&room, "01c3", Some(json!(word))).await;
         reads_its_own_machine_alone(&room, "runs in the strict fence").await;
         // Said again, a strict word already there is not written again,
@@ -495,7 +495,7 @@ async fn says_its_fence(machine: &Shared<Memory>, session: &'static str, fence: 
 #[tokio::test]
 async fn a_hold_whose_session_says_no_stricter_fence_still_reads_the_realm() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let said = [
         Some(json!("fence")),
         Some(json!("none")),
@@ -521,7 +521,7 @@ async fn a_hold_whose_session_says_no_stricter_fence_still_reads_the_realm() {
 #[tokio::test]
 async fn a_connection_that_reads_already_reads_no_more_once_its_hold_says_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let (mut wire, mut listed) = (client_of(&room), client_of(&room));
     let (mut wire, mut listed) = tokio::task::spawn_blocking(move || {
         let read = wire.ask(&json!("Sessions"));
@@ -558,7 +558,7 @@ async fn a_connection_that_reads_already_reads_no_more_once_its_hold_says_strict
 #[tokio::test]
 async fn a_watch_opened_already_is_sent_no_more_of_the_realm_once_its_hold_says_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut watching = client_of(&room);
     let (mut watching, held) = tokio::task::spawn_blocking(move || {
         watching.ask(&json!({"id": 1, "ask": "hello"}));
@@ -597,7 +597,7 @@ async fn a_watch_opened_already_is_sent_no_more_of_the_realm_once_its_hold_says_
 #[tokio::test]
 async fn the_nodes_word_is_written_as_its_own_alone_and_through_no_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let file = dir.path().join("held").join("5e551011.fenced");
     fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
     says_its_fence(&room, "01c3", Some(json!("strict"))).await;
@@ -609,7 +609,7 @@ async fn the_nodes_word_is_written_as_its_own_alone_and_through_no_link() {
 #[tokio::test]
 async fn a_link_in_the_place_of_the_nodes_word_is_written_through_by_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let file = dir.path().join("held").join("5e551011.fenced");
     let elsewhere = dir.path().join("elsewhere");
     fs::write(&elsewhere, "\"fence\"").expect("a file elsewhere");
@@ -628,7 +628,7 @@ async fn a_link_in_the_place_of_the_nodes_word_is_written_through_by_nothing() {
 #[tokio::test]
 async fn a_presence_refused_still_marks_its_hold_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut present = client_of(&room);
     let said = tokio::task::spawn_blocking(move || {
         present.ask(&json!({"Presence": {"presence": {"fence": "strict"}}}))
@@ -642,7 +642,7 @@ async fn a_presence_refused_still_marks_its_hold_strict() {
 #[tokio::test]
 async fn a_process_that_took_a_senders_number_marks_no_hold_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut present = client_of(&room);
     // The node has read who connected once its task waits on a line.
     tokio::task::yield_now().await;
@@ -699,7 +699,7 @@ async fn the_hold_that_reads_is_the_one_the_asking_process_runs_in() {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_reads_nothing_of_the_realm() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut client = client_of(&room);
     // The node has read who connected once its task waits on a line.
     tokio::task::yield_now().await;
@@ -730,7 +730,7 @@ async fn a_process_that_took_an_askers_number_reads_nothing_of_the_realm() {
 #[tokio::test]
 async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let unread = "can't be read as this node's word alone";
     let held = dir.path().join("held");
     let open = fs::Permissions::from_mode(0o777);
@@ -773,9 +773,9 @@ async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
 #[tokio::test]
 async fn a_read_of_its_own_machines_cells_says_how_far_its_hold_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let fenced = room(dir.path(), Some("\"fence\""));
+    let fenced = worker_machine(dir.path(), Some("\"fence\""));
     let strict_dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = room(strict_dir.path(), Some("\"strict\""));
+    let strict = worker_machine(strict_dir.path(), Some("\"strict\""));
     let (whole, alone) = (client_of(&fenced), client_of(&strict));
     tokio::task::spawn_blocking(move || {
         let (mut whole, mut alone) = (whole, alone);

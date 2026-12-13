@@ -31,7 +31,7 @@ const OSPREY: &str = "changes/git.example/jsama/osprey/5";
 /// `program` is its `4242`, started at a time the node can read, and
 /// its worker socket takes and says what cells sense only where
 /// `opens`, as its start line would.
-pub(super) fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
+pub(super) fn worker_machine(dir: &Path, program: Option<u32>, opens: bool) -> Given {
     let table = dir.join("senses.json");
     let open = [
         "changes/git.example/jsama/tern",
@@ -56,7 +56,7 @@ pub(super) fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
     given
 }
 
-/// Says under `dir`, in the stand-ins a [`room`] there looks at, that
+/// Says under `dir`, in the stand-ins a [`worker_machine`] there looks at, that
 /// the pi `owner`, by its id and when it started, runs in no fence and
 /// holds the log of `session` open: all a look needs to tell that
 /// session unfenced.
@@ -139,7 +139,11 @@ async fn a_node_not_started_to_takes_and_says_nothing_of_what_cells_sense() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), false));
+    let (stop, node) = alone_with(
+        &store,
+        &socket,
+        worker_machine(dir.path(), Some(P4242), false),
+    );
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
@@ -177,7 +181,11 @@ async fn a_machines_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers
     store.start_here("01a1", sensing("01a1", "4UHC5Q", &[SKIFF]), true);
     let worker = dir.path().join("worker").join("socket");
     let rests = dir.path().join("receptors").join("sensed.json");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
+    let (stop, node) = alone_with(
+        &store,
+        &socket,
+        worker_machine(dir.path(), Some(P4242), true),
+    );
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 2);
@@ -299,7 +307,7 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
     unshaped["wake"] = wake("5e551011");
     store.start_here("01-b0", unshaped, true);
     let worker = dir.path().join("worker").join("socket");
-    let given = room(dir.path(), Some(P4242), true);
+    let given = worker_machine(dir.path(), Some(P4242), true);
     runs_pi(dir.path(), (P5151.cast_signed(), 700), "01c3");
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
@@ -345,7 +353,11 @@ async fn a_hold_whose_cells_go_by_no_address_is_told_no_call() {
     unshaped["wake"] = json!(crate::hold::wake(&dir.path().join("held"), "5e551011"));
     store.start_here("01-e5 `x`", unshaped, true);
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
+    let (stop, node) = alone_with(
+        &store,
+        &socket,
+        worker_machine(dir.path(), Some(P4242), true),
+    );
     tokio::task::spawn_blocking(move || {
         covered(&socket, 1);
         let answer = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "4UHC5Q"}}));
@@ -373,7 +385,7 @@ async fn a_tray_lanes_said_into_marks_what_it_tells_after_its_node_starts_again(
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let given = room(dir.path(), Some(P4242), true);
+    let given = worker_machine(dir.path(), Some(P4242), true);
     let receptors = dir.path().join("receptors");
     std::fs::create_dir(&receptors).expect("the receptors' folder is made");
     let now = jiff::Timestamp::now().as_millisecond();
@@ -412,7 +424,11 @@ async fn a_lane_waits_through_the_worker_socket_for_what_it_senses_to_move() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
+    let (stop, node) = alone_with(
+        &store,
+        &socket,
+        worker_machine(dir.path(), Some(P4242), true),
+    );
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
@@ -498,7 +514,7 @@ async fn a_process_in_no_hold_reads_no_cells_tray_through_the_worker_socket() {
     let store = Memory::default();
     store.start_here("01a1", sensing("01a1", "4UHC5Q", &[SKIFF]), true);
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), None, true));
+    let (stop, node) = alone_with(&store, &socket, worker_machine(dir.path(), None, true));
     tokio::task::spawn_blocking(move || {
         covered(&socket, 1);
         // A reader runs in no hold, and is taken all the same.
@@ -541,7 +557,11 @@ async fn a_lane_that_asks_and_says_no_more_is_still_answered() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
+    let (stop, node) = alone_with(
+        &store,
+        &socket,
+        worker_machine(dir.path(), Some(P4242), true),
+    );
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
@@ -576,7 +596,11 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
+    let (stop, node) = alone_with(
+        &store,
+        &socket,
+        worker_machine(dir.path(), Some(P4242), true),
+    );
     let folder = dir.path().to_owned();
     let stat = folder
         .join("proc")
@@ -672,7 +696,7 @@ async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words(
     anothers["wake"] = json!(crate::hold::wake(&dir.path().join("held"), "b0b0d1ce"));
     store.start_here("01a1", anothers, true);
     let worker = dir.path().join("worker").join("socket");
-    let given = room(dir.path(), None, true);
+    let given = worker_machine(dir.path(), None, true);
     held_alone_as(dir.path(), "4ef05ed1", P4444);
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
@@ -725,7 +749,11 @@ async fn a_process_in_two_holds_refused_a_cells_tray_is_said_as_the_worker_accou
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
+    let (stop, node) = alone_with(
+        &store,
+        &socket,
+        worker_machine(dir.path(), Some(P4242), true),
+    );
     // The program of 5e551011 runs below that of b0b0d1ce, so this
     // process runs in both.
     let program = dir.path().join("proc").join(P4242.to_string());

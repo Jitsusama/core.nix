@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::super::asker::asked;
-use super::super::reads::{client_with, room};
+use super::super::reads::{client_with, worker_machine};
 use super::super::stands::records;
 use super::{booked, of_no_asker, told, vouched};
 use crate::node::Shared;
@@ -21,7 +21,7 @@ use crate::store::memory::Memory;
 /// booked for, this process below that hold's program, its seats
 /// kept in no file and none taken yet.
 fn unseated(dir: &std::path::Path) -> Shared<Memory> {
-    let mut session = room(dir, Some("\"fence\""));
+    let mut session = worker_machine(dir, Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     session.seats = Arc::new(seats::Seats::keeping_in(None, false));
     session
@@ -117,7 +117,7 @@ async fn a_session_seated_after_its_holds_first_is_not_that_holds_own() {
 #[tokio::test]
 async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut session = room(dir.path(), Some("\"fence\""));
+    let mut session = worker_machine(dir.path(), Some("\"fence\""));
     let mut line = vouched();
     line["unattended"] = json!(true);
     booked(&session, line, "skiff", "5e551011");

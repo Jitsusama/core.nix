@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde_json::{Value, json};
 
 use super::super::presence;
-use super::{answered, client_of, room};
+use super::{answered, client_of, worker_machine};
 use crate::daemon::Holds as _;
 use crate::facts;
 use crate::node::Shared;
@@ -89,7 +89,7 @@ fn keys(listed: &Value) -> BTreeSet<String> {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_lists_the_cells_ties_and_hubs_a_need_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     talked(&room);
     let held = |kind: &str| room.records(kind).map_or(0, |records| records.len());
     let held = [held("cell"), held("tie"), held("hub")];
@@ -146,7 +146,7 @@ async fn a_fenced_hold_on_a_machine_lists_the_cells_ties_and_hubs_a_need_reads()
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_is_handed_no_tie_a_receptor_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     talked(&room);
     let now = jiff::Timestamp::now().as_millisecond();
     room.tie_fed("slack", &BTreeSet::from(["EASES1".to_owned()]), now);
@@ -182,7 +182,7 @@ async fn a_fenced_hold_on_a_machine_is_handed_no_tie_a_receptor_ends() {
 #[tokio::test]
 async fn a_watch_of_the_ties_at_a_machines_door_is_sent_no_tie_a_receptor_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     talked(&room);
     let now = jiff::Timestamp::now().as_millisecond();
     room.tie_fed("slack", &BTreeSet::from(["EASES1".to_owned()]), now);
@@ -233,7 +233,7 @@ async fn a_watch_of_the_ties_at_a_machines_door_is_sent_no_tie_a_receptor_ends()
 #[tokio::test]
 async fn a_tie_of_talk_named_as_a_receptor_in_capitals_is_handed_to_no_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     talked(&room);
     asks(&room, "RECEPTOR:X", "@KESTRL");
     let (_, talk) = held(&room);
@@ -264,7 +264,7 @@ async fn a_tie_of_talk_named_as_a_receptor_in_capitals_is_handed_to_no_hold() {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_is_handed_no_tie_of_talk_a_receptors_cell_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     talked(&room);
     fed(&room, "EASES1");
     let (_, talk) = held(&room);
@@ -327,7 +327,7 @@ const DESK_FED: &str = "slack: your person's review is asked on a change of tern
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_is_handed_nothing_of_a_feeding_by_any_kind_it_lists() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     talked(&room);
     fed(&room, "EASES1");
     node_asks(&room, "EASES1", DESK_FED);
@@ -395,7 +395,7 @@ async fn a_fenced_hold_on_a_machine_is_handed_nothing_of_a_feeding_by_any_kind_i
 #[tokio::test]
 async fn a_receptors_name_a_presence_lists_as_its_own_un_hides_none_of_its_ties() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut lists_it = presence("01c8", "ALIAS1");
     lists_it["addresses"] = json!(["ALIAS1", "slack@skiff"]);
     room.store.start_here("01c8", lists_it, true);
@@ -437,7 +437,7 @@ fn kestrel_says(machine: &Shared<Memory>, talked: &Value) {
 #[tokio::test]
 async fn a_room_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_talked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     for (session, address) in [("0e11", "KELP01"), ("0e12", "TERN01"), ("0e13", "GULL01")] {
         let mut far = presence(session, address);
         far["subjects"] = json!(["mycelium:hubs"]);
@@ -474,7 +474,7 @@ async fn a_room_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_ta
 #[tokio::test]
 async fn a_machines_count_orders_no_cell_of_the_rooms_own_at_the_same_address() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut eases = presence("01c3", "EASES1");
     eases["subjects"] = json!(["mycelium:hubs"]);
     room.store.start_here("01c3", eases, true);
@@ -513,7 +513,7 @@ async fn a_machines_count_orders_no_cell_of_the_rooms_own_at_the_same_address() 
 #[tokio::test]
 async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_machines_holds() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {
         let mut one = presence(session, address);
         one["subjects"] = json!(["mycelium:hubs"]);
@@ -554,7 +554,7 @@ async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_machines
 #[tokio::test]
 async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_machines_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {
         let mut one = presence(session, address);
         one["subjects"] = json!(["mycelium:hubs"]);
@@ -600,7 +600,7 @@ async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_machines_ow
 #[tokio::test]
 async fn a_far_session_at_a_name_a_cell_lists_second_takes_no_talk_of_the_cells() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {
         let mut one = presence(session, address);
         one["subjects"] = json!(["mycelium:hubs"]);
@@ -643,7 +643,7 @@ async fn a_far_session_at_a_name_a_cell_lists_second_takes_no_talk_of_the_cells(
 #[tokio::test]
 async fn a_far_session_stands_by_no_name_a_cell_lists_and_one_holding_nothing_unseats_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {
         let mut one = presence(session, address);
         one["subjects"] = json!(["mycelium:hubs"]);
@@ -686,7 +686,7 @@ async fn a_far_session_stands_by_no_name_a_cell_lists_and_one_holding_nothing_un
 #[tokio::test]
 async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subject() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     room.store
         .start_here("01d4", presence("01d4", "QUEST1"), true);
     for (session, address) in [("0e11", "KELP01"), ("0e15", "QUEST1")] {
@@ -719,7 +719,7 @@ async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subje
 #[tokio::test]
 async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_unseats_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {
         let mut one = presence(session, address);
         one["subjects"] = json!(["mycelium:hubs"]);
@@ -767,7 +767,7 @@ async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_u
 #[tokio::test]
 async fn a_room_serves_no_machines_count_of_its_cells_talk() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     kestrel_says(&room, &json!({"KELP01": 0.5}));
     let known = answered(&room, Request::Machines);
     let kestrel = (known["Ok"]["Machines"].as_array().into_iter().flatten())

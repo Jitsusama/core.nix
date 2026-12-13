@@ -28,7 +28,7 @@ const QUEST: &str = "QEST-20261106-KP0L6A";
 /// Skiff as a room that keeps its carries and shares a scratch, in
 /// `dir`.
 fn carrying_room(dir: &std::path::Path) -> Shared<Memory> {
-    let mut shared = reads::room(dir, None);
+    let mut shared = reads::worker_machine(dir, None);
     shared.carries = dir.join("carries.jsonl");
     shared.scratch = Some(dir.join("scratch"));
     shared

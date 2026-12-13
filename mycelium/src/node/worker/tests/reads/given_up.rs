@@ -5,7 +5,7 @@
 use serde_json::json;
 
 use super::stood::{asked, beside, handed_nothing, next, soon, unanswered, went};
-use super::{client_of, room};
+use super::{client_of, worker_machine};
 use crate::node::tests::carried::{carried, handed, said};
 
 // Council 202 (F13), 7 December 2026, the pin: the count of a
@@ -17,7 +17,7 @@ use crate::node::tests::carried::{carried, handed, said};
 #[tokio::test]
 async fn a_session_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("wigeon")).await;
     let of_wigeon = json!({"Stood": {"machine": "wigeon"}});
     let mut first = asked(&room, of_wigeon.clone());

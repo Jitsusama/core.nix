@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::super::super::{Shared, document, hyphae};
 use super::super::hyphae::{LISTED_BYTES, MOST_LISTED};
 use super::presence;
-use super::reads::{client_of, room, room_below};
+use super::reads::{client_of, room_below, worker_machine};
 use crate::store::memory::Memory;
 
 mod cell_view;
@@ -63,7 +63,7 @@ fn roomed(dir: &Path, said: Option<&str>) -> Shared<Memory> {
     quest(&store, KESTRL, "Teach Kestrel to Hover");
     quest(&store, OSPREY, "Osprey Fishes the Bay");
     write(&store, &format!("{KESTRL}/{PLAN}"), HOVERS);
-    sharing(room(dir, said), &store)
+    sharing(worker_machine(dir, said), &store)
 }
 
 /// What `machine` answers `asked`, the first and only ask of a connection
@@ -309,7 +309,7 @@ async fn a_page_of_the_index_holds_so_many_records_and_says_how_many_follow() {
     for at in 0..many {
         quest(&store, &format!("QEST-20261116-N{at:05}"), "One of Many");
     }
-    let room = sharing(room(dir.path(), Some("\"fence\"")), &store);
+    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
     let first = answered(&room, json!({"Hyphae": {}})).await;
     let listed = ids(&first);
     assert_eq!(
@@ -362,7 +362,7 @@ async fn a_page_of_the_index_is_held_to_its_bytes_and_cuts_no_record() {
             write(&store, &format!("{id}/plans/{name}.md"), "- [ ] one\n");
         }
     }
-    let room = sharing(room(dir.path(), Some("\"fence\"")), &store);
+    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
     let mut read: Vec<String> = Vec::new();
     let mut pages = 0;
     // How many bytes the page before held, were there one.
@@ -530,7 +530,7 @@ async fn a_store_that_cant_be_read_is_refused_and_never_answered_as_one_that_hol
     // nothing of what it holds.
     let unread = dir.path().join("a-file");
     fs::write(&unread, "no folder\n").expect("written");
-    let unreading = sharing(room(dir.path(), Some("\"fence\"")), &unread);
+    let unreading = sharing(worker_machine(dir.path(), Some("\"fence\"")), &unread);
     for ask in asks() {
         assert_eq!(
             answered(&unreading, ask).await,
@@ -542,11 +542,11 @@ async fn a_store_that_cant_be_read_is_refused_and_never_answered_as_one_that_hol
     // holds none either.
     let gone = tempfile::tempdir().expect("a temporary folder");
     let store = gone.path().join("quests");
-    let absent = sharing(room(gone.path(), Some("\"fence\"")), &store);
+    let absent = sharing(worker_machine(gone.path(), Some("\"fence\"")), &store);
     let none = json!({"Ok": {"Hyphae": {"records": [], "more": 0}}});
     assert_eq!(answered(&absent, json!({"Hyphae": {}})).await, none);
     let apart = tempfile::tempdir().expect("a temporary folder");
-    let shares_none = room(apart.path(), Some("\"fence\""));
+    let shares_none = worker_machine(apart.path(), Some("\"fence\""));
     assert_eq!(answered(&shares_none, json!({"Hyphae": {}})).await, none);
     // The absent store appears as what can't be read. The look is
     // made as if asked two seconds on, so it is one of its own and the
@@ -626,7 +626,7 @@ async fn the_log_says_which_hold_read_which_quest_and_never_what_it_held() {
     for id in [logged, "QEST-20261116-LOGGE2", "QEST-20261116-LOGGE3"] {
         quest(&store, id, "Told to Nobody");
     }
-    let room = sharing(room(dir.path(), Some("\"fence\"")), &store);
+    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
     let _ = answered(&room, json!({"Hyphae": {}})).await;
     let _ = answered(&room, json!({"Hyphae": {"quest": logged}})).await;
     let _ = answered(&room, json!({"Hyphae": {"quest": "QEST-20261116-MADEUP"}})).await;
@@ -660,7 +660,7 @@ async fn the_log_names_so_many_reads_of_one_hold_in_a_minute_and_then_says_only_
     for at in 0..many {
         quest(&store, &format!("QEST-20261116-L{at:05}"), "One of Many");
     }
-    let room = sharing(room(dir.path(), Some("\"fence\"")), &store);
+    let room = sharing(worker_machine(dir.path(), Some("\"fence\"")), &store);
     for at in 0..many {
         let one = json!({"Hyphae": {"quest": format!("QEST-20261116-L{at:05}")}});
         let record = answered(&room, one).await;

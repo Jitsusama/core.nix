@@ -4,7 +4,7 @@
 
 use serde_json::json;
 
-use super::super::reads::room;
+use super::super::reads::worker_machine;
 use super::{AT, booked, told};
 
 // The lead's ruling of 11 December 2026: a session started to work
@@ -23,7 +23,7 @@ async fn a_session_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_star
         (json!("Person"), json!(null), json!("unknown")),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), None);
+        let room = worker_machine(dir.path(), None);
         let line = json!({"at": AT, "by": by, "started_by": started_by, "unattended": true});
         booked(&room, line, "skiff", "5e551011");
         assert_eq!(
@@ -46,7 +46,7 @@ async fn a_session_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_star
 #[tokio::test]
 async fn a_session_is_told_nothing_of_it_once_a_newer_start_of_its_hold_says_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let said = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": "OSPREY",
                       "unattended": true});
     booked(&room, said, "skiff", "5e551011");

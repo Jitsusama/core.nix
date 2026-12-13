@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::super::asker::asked;
-use super::super::reads::{client_with, room};
+use super::super::reads::{client_with, worker_machine};
 use super::{AT, booked, told};
 use crate::node::worker::Holdings;
 
@@ -18,7 +18,7 @@ use crate::node::worker::Holdings;
 #[tokio::test]
 async fn a_session_is_told_how_its_askers_hold_stood_and_what_that_asker_said_was_typed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     let typed = json!({"line": "7e".repeat(32), "at": AT - 9_000, "changes": ["harbour#12"]});
     let words = "0a".repeat(32);
     let since = "2026-12-11T15:38:00Z";

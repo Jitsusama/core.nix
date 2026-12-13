@@ -21,7 +21,7 @@ use crate::node::worker::Holdings;
 #[tokio::test(start_paused = true)]
 async fn what_a_pace_held_back_is_told_as_the_pace_ends() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -66,7 +66,7 @@ async fn what_a_pace_held_back_is_told_as_the_pace_ends() {
 #[tokio::test(start_paused = true)]
 async fn of_findings_held_back_the_last_is_told_and_the_rest_counted() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -116,7 +116,7 @@ async fn of_findings_held_back_the_last_is_told_and_the_rest_counted() {
 #[tokio::test(start_paused = true)]
 async fn a_finding_held_back_is_told_before_the_next_that_comes() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -155,7 +155,7 @@ async fn a_finding_held_back_is_told_before_the_next_that_comes() {
 #[tokio::test(start_paused = true)]
 async fn a_park_a_pace_held_back_is_told_as_the_pace_ends() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -186,7 +186,7 @@ async fn a_park_a_pace_held_back_is_told_as_the_pace_ends() {
 #[tokio::test(start_paused = true)]
 async fn a_finding_owed_as_its_hold_ends_is_told_all_the_same() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -213,7 +213,7 @@ async fn a_finding_owed_as_its_hold_ends_is_told_all_the_same() {
 #[tokio::test(start_paused = true)]
 async fn a_finding_told_at_the_look_counts_toward_its_holds_pace() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -244,7 +244,7 @@ async fn a_finding_told_at_the_look_counts_toward_its_holds_pace() {
 #[tokio::test(start_paused = true)]
 async fn a_five_minute_telling_waits_its_holds_pace_out() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     later(1).await;
@@ -289,7 +289,7 @@ async fn a_five_minute_telling_waits_its_holds_pace_out() {
 #[tokio::test(start_paused = true)]
 async fn each_finding_held_back_before_the_last_is_counted_as_told_to_nobody() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -330,7 +330,7 @@ async fn each_finding_held_back_before_the_last_is_counted_as_told_to_nobody() {
 #[tokio::test(start_paused = true)]
 async fn a_finding_held_back_says_the_clock_as_it_was_held() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let shared = super::super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));

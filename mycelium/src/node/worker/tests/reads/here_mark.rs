@@ -8,7 +8,7 @@ use super::*;
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_whether_the_person_is_at_its_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let mut reader = client_of(&room);
     let read = tokio::task::spawn_blocking(move || {
         // Asked again on the one connection, as any read is.
@@ -27,7 +27,7 @@ async fn a_fenced_hold_on_a_machine_reads_whether_the_person_is_at_its_maker() {
 #[tokio::test]
 async fn a_strict_hold_is_told_nothing_of_where_the_person_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = room(dir.path(), Some("\"strict\""));
+    let strict = worker_machine(dir.path(), Some("\"strict\""));
     let why = refused(&strict, json!("HereMark")).await;
     assert!(
         why.contains("runs in the strict fence"),

@@ -14,7 +14,7 @@ use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::super::super::{Shared, document, hyphae, serve};
-use super::reads::{client_of, room};
+use super::reads::{client_of, worker_machine};
 use crate::store::memory::Memory;
 
 /// A quest the room's own store holds.
@@ -58,7 +58,7 @@ pub(super) fn hanging_to_wait(dir: &Path, said: &str, wait: Option<Duration>) ->
     let store = dir.join("quests");
     fs::create_dir_all(store.join(SKIFF)).expect("the quest's folder");
     fs::write(store.join(SKIFF).join("README.md"), README).expect("its README");
-    let mut room = room(dir, Some(said));
+    let mut room = worker_machine(dir, Some(said));
     let index = hyphae::Hyphae::at(Some(store.clone()));
     let index = Arc::new(match wait {
         Some(wait) => index.asking_within(wait),
