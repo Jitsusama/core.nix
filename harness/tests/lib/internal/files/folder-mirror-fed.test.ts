@@ -451,10 +451,10 @@ describe("a mirror its kind's feed follows", () => {
 		const again = await feedAsked(2);
 		expect(again.closed, "asked for a feed again").toBe(false);
 		// One nothing feeds, made by another map as another copy of the
-		// module would make it, watches its folder itself.
+		// module would make it, watches its folder itself on each poll.
 		const beside = join(dir, "beside");
 		mkdirSync(beside);
-		const read = folderMirrors(FED, { pollMs: 20 })(beside);
+		const read = folderMirrors(FED, { pollMs: 20, feedFallbackMs: 0 })(beside);
 		read.files();
 		const watched = () => watches.get(beside) ?? 0;
 		await vi.waitFor(() => expect(watched(), "watched").toBe(1), {
@@ -465,9 +465,11 @@ describe("a mirror its kind's feed follows", () => {
 			true,
 			0,
 		]);
-		// Many polls: a clock still running watches its folder again in one.
+		// Many polls: a clock still running asks for a feed again in one.
 		await new Promise((done) => setTimeout(done, 200));
-		expect(watched(), "its clock is down too").toBe(0);
+		expect([asked.length, watched()], "no clock asks or watches again").toEqual(
+			[2, 0],
+		);
 		writeFileSync(join(beside, "a.txt"), "here");
 		await vi.waitFor(() => expect(wordsOf(read.files())).toEqual(["here"]), {
 			timeout: 2000,
