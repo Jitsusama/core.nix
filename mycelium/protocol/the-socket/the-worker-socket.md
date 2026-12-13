@@ -1399,7 +1399,7 @@ name no realm in what they answer, so they are asked of it only where
 `MYCELIUM_REALM`, which the node tells every program it holds, names
 the realm asked. Where the node was started before it answered these,
 `sessions`, `machines`, `balance`, `place` and `health` each fail
-saying to restart it.
+saying who to tell of it, since a session starts no node.
 
 Asked there, `health` says only what the node answered. What a node
 keeps of each link, how often it dropped in a day, until when it
@@ -1436,7 +1436,7 @@ node's socket, which a room's worker account has none of, and where
 none answers is told that the worker socket wasn't asked and which
 realm it was told before it fails. `mycelium hyphae list` and
 `hyphae show` ask it by that rule too, a connection an ask, and each
-fails saying to restart a node started before it answered them; on a
+fails saying who to tell of a node started before it answered them; on a
 machine they list the node's `hypha` records, every one in one page
 and picked from after an id by the command, and ask its own socket's
 `Hypha`. `found` says
@@ -1465,7 +1465,7 @@ Lines taken are told to cells already, and said again they are found
 as they were. Where the node wasn't started with `--worker-senses`, or
 is from before it took these there, `wants` ends 1, `found` with a
 line to say ends 1 and `sensed` ends 69, each saying which; one from
-before is told to be restarted, its own words after. A node that
+before says who to tell of it, its own words after. A node that
 hangs up on the cover, before its answer or part way through it, or
 hasn't read the ask whole or answered it whole within four seconds
 each, is told as that, and one that says more than 4 MiB in one line
@@ -2273,7 +2273,7 @@ any run's does. A run on a connection holding a presence is refused.
 `mycelium run` asked so prints what the run writes and ends with its
 code, or 255, saying why, where the node answered that it took none,
 the room ran none, or the node hung up once it said the run began; of
-a node from before it took a run there, it says to restart it. Where
+a node from before it took a run there, it says who to tell. Where
 the worker socket can't be reached, or hangs up with no answer, it
 fails as it does where no node's socket answers.
 
@@ -2340,7 +2340,7 @@ room shares the quest itself. It answers
 seat's own address as a finding, as any carry the node carries on is.
 The node's log says who asked, in which hold, to which room and for
 which quest. A carry on a connection holding a presence is refused.
-Of a node from before it took one, the command says to restart it.
+Of a node from before it took one, the command says who to tell.
 
 A connection may open with `{"ShareOwn": {"quest"}}`, the share of a
 quest made on a room that a seat there asks of its own node. A quest a
