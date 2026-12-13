@@ -144,7 +144,7 @@ out=$(cd "${out}" && pwd) || usage "${out} can't be read"
 L=${out}/gate-${H:0:8}.log
 # When and where this run began: a head's wait is counted nowhere else.
 began_at=$(date -u +%s)
-here=$(uname -n)
+here=$(uname -n 2> /dev/null) || here=${HOSTNAME}
 aged=
 {
   date -u +%FT%TZ
