@@ -27,6 +27,25 @@ async fn answered(skiff: &Shared<Memory>, asked: Sprout) -> Answer {
         .expect("a sprout is answered within the case's patience")
 }
 
+/// A sprout on `skiff`, begun in `dir` by a holder that runs for
+/// real, of which no session is ever present: the hold it started
+/// as, its holder and its program, kept so that both are ended with
+/// the case if the node left them running, and what its asker is
+/// answered once the one second it is waited on is spent.
+pub(super) async fn never_present(skiff: &Shared<Memory>, dir: &Path) -> (String, LetGo, Answer) {
+    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir), Duration::from_secs(1));
+    tokio::pin!(sprouting);
+    let given = holder_given(dir, &mut sprouting).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.join("held"), &held);
+    let_go.0.extend([holder, program]);
+    let sprouted = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once its patience is spent");
+    (held, let_go, sprouted)
+}
+
 // A sprout that started says where, then what its seed left out, then
 // that a session of it is present: three lines, each beginning with
 // the first, which names the sprout, its machine and its hold.
@@ -106,16 +125,7 @@ async fn a_sprout_never_present_says_so_under_its_id() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = forking_skiff(dir.path(), &[], By::Person);
     let logged = logged_by(&mut skiff);
-    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), Duration::from_secs(1));
-    tokio::pin!(sprouting);
-    let given = holder_given(dir.path(), &mut sprouting).await;
-    let held = given_after(&given, "--id").to_owned();
-    let mut let_go = LetGo::default();
-    let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
-    let_go.0.extend([holder, program]);
-    let sprouted = tokio::time::timeout(PATIENCE, sprouting)
-        .await
-        .expect("it answers once its patience is spent");
+    let (held, _started, sprouted) = never_present(&skiff, dir.path()).await;
     let Answer::Err(why) = sprouted else {
         panic!("no session of it was present: {sprouted:?}");
     };
