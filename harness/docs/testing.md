@@ -92,13 +92,13 @@ it only among those: with none to take it, elsewhere would run it on
 the desktop, which the guard refuses.
 The work Mac is the machine it is meant for, once it declares one.
 
-`pnpm check:there` stays the way to send the whole gate, for a pushed
-branch. It goes only to the one host agreed for agents' checks, unless
-it is typed at a terminal with no pi, pi spawner, host or mycelium
-node among the processes it runs under and no PI_SESSION_ID:
-Joel, typing it at his own terminal, may name another, such as the
-work Mac. A process it can't read, or a sandbox's own first process,
-counts as pi's. It guards against a slip, not an agent set on the Mac.
+The whole gate, for a pushed commit, goes by `bash scripts/lent-check.sh`:
+on a cloud machine it runs the merge gate (`scripts/merge-gate.sh`,
+under Tests below) on that commit where it stands, from any other
+machine it has a cloud machine run it, and either way it says what it
+found. The pass a merge is asked with is written by a run that names a
+folder for it, as a kept run (`scripts/hgate-run.sh`) does; both are
+told of below. No script here sends a check to a host a session names.
 
 ## Tests
 
@@ -146,10 +146,10 @@ imports in turn, that imports a script, since they would read it as
 JavaScript. A name built from parts is past the first, so such a test
 imports its scripts by hand, as `ssh-guard.test.ts` does the guard's
 wrappers, and the second holds it to them. The rule is a package
-test, so it runs under a whole `pnpm test` and `pnpm check:there`,
+test, so it runs under a whole `pnpm test` and the merge gate,
 and under `pnpm check` only when a change reaches it. So removing a
 script another only follows runs no test under `pnpm check`, since
-nothing imports it then; `pnpm check:there` names it gone, when it
+nothing imports it then; the merge gate names it gone, when it
 was named from beside.
 Vite's `?raw` won't do: vitest drops a dependency whose id, query
 included, names no file. A `.ts` script a test runs as its own process

@@ -13,7 +13,6 @@ lib/core/work/stranded.ts 1
 lib/mcp/content.ts 1
 lib/subagent/runpi/supervisor.mjs 1
 lib/ui/gate/gate-queue.ts 1
-scripts/check-there.sh 1
 scripts/host-send-runtime.sh 1
 skills/github-sub-issue-guide/scripts/query-sub-issues.sh 1
 tests/core/web/telemetry/failure.test.ts 1
