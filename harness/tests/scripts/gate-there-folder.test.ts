@@ -186,6 +186,24 @@ describe("lent-check.sh, where the package is a folder", () => {
 		]);
 	});
 
+	it("hands the folder named for a pass on to the gate it becomes", async () => {
+		const on = await machine();
+		const sha = await packaged(on);
+
+		const answered = await answer(
+			on,
+			OSPREY,
+			reading(PKG, "lent-check.sh"),
+			[],
+			{ HARNESS_GATE_OUT: "/somewhere/pass", FAKE_SAID: passed(sha) },
+		);
+
+		expect(answered.code, answered.err).toBe(1);
+		expect(answered.err).toContain(
+			"gate-there: HARNESS_GATE_OUT names /somewhere/pass for a pass, but this machine is no cloud room",
+		);
+	});
+
 	it("refuses changes not committed under the folder, and reads past those beside it", async () => {
 		const on = await machine();
 		const sha = await packaged(on);
