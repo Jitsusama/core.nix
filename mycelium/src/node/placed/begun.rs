@@ -475,6 +475,11 @@ impl<S: Store> Shared<S> {
         let attach = start::attach_here(&self.realm, &held);
         Ok(Response::Started(Box::new(Started {
             folder: own.map_or(folder, |own| home.join(own)),
+            // Said only of a launcher that runs it as another account,
+            // under whose home its folder was found: where it then
+            // begins, this node can't read.
+            launched: launched && self.launches_home.is_some(),
+            tree: self.tree_said(&held),
             ..Started::held_on(machine, held, attach)
         })))
     }

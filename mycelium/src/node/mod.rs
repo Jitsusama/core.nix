@@ -21017,7 +21017,7 @@ impl<S: Store> Shared<S> {
         match present {
             Ok(address) => {
                 started.address = self.its_own(&started, address);
-                Ok(Response::Started(Box::new(started)))
+                Ok(Response::Started(Box::new(self.entered(started))))
             }
             Err(ended_first) => Err(self.never_present(&started, patience, ended_first).await),
         }
