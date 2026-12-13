@@ -245,7 +245,11 @@ pub fn parse(line: &str) -> Option<Entry> {
             Some(unit) if unit.starts_with(DISK_OPENER) => Some(Mark::Opened),
             _ => None,
         },
-        _ if origin == Origin::Shell && is_ready(&message) => Some(Mark::Ready),
+        // A line of secret-asks holds its asker's words, so the
+        // launcher's ready words there are no ready of the shell's.
+        _ if origin == Origin::Shell && thing != asks::IDENTIFIER && is_ready(&message) => {
+            Some(Mark::Ready)
+        }
         _ => None,
     };
     Some(Entry {
@@ -420,8 +424,14 @@ pub fn followed() -> Vec<Vec<String>> {
             "notice..info".to_owned(),
             format!("--grep={}", launches::READY_FOLLOWED),
         ],
-        // Each ask for a secret Joel answered, said only as information.
-        vec![format!("SYSLOG_IDENTIFIER={}", asks::IDENTIFIER)],
+        // Each ask for a secret Joel answered, said only as information;
+        // what secret-asks warns of itself comes through the first, and
+        // asked for here too it would be counted twice.
+        vec![
+            "-p".to_owned(),
+            "notice..info".to_owned(),
+            format!("SYSLOG_IDENTIFIER={}", asks::IDENTIFIER),
+        ],
         // The kernel's notices and information, which is where it says a
         // USB device dropped or a PCIe link corrected itself; the day keeps
         // only those and leaves the rest, about a thousand lines an hour.

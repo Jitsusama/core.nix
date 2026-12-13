@@ -223,7 +223,16 @@ fn asked_by_each(message: impl Fn(usize) -> String) -> Vec<Vec<String>> {
         line
     };
     vec![
-        line(0, &["PRIORITY=4", "SYSLOG_IDENTIFIER=d"]),
+        // A warning secret-asks says of itself, which the first alone
+        // asks for: read by the follower of its asks too, the day would
+        // count it twice.
+        line(
+            0,
+            &[
+                "PRIORITY=4",
+                &format!("SYSLOG_IDENTIFIER={}", asks::IDENTIFIER),
+            ],
+        ),
         line(
             1,
             &[
