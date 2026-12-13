@@ -1462,6 +1462,21 @@ socket. Where the node and its worker socket are the asker's own
 account's, as at home, the node's socket is asked as before. A
 command that asks no worker socket asks what stands there still.
 
+Where nothing stands there, none was named with `--socket`, and the
+worker socket told is another account's, the asker has no node of its
+own to ask, whichever realm it asks of. From 13 December 2026 what
+that worker socket doesn't take is refused there before anything is
+asked, ending 77, where it failed on no node answering at a path the
+asker never had. An act a node alone does is refused saying whose the
+node is, that no call of a session's on the machine does it, and who
+can ask it; a share, a carry or a run in a shape the worker socket
+doesn't take is refused naming the one call it takes; and `mycelium
+said` is refused saying that the person's words are read on the
+person's own machine. The refusal names the command by its words
+down to its last sub-command, a command typed by another of its
+names by its own. What the worker socket takes, what the holds ask of
+it, and what asks no node are asked as before.
+
 `mycelium receptors wants`, `receptors found` and `sensed` ask the
 worker socket by the same rule: no socket named, no node's socket
 there, and `MYCELIUM_REALM` naming the realm asked. A room's reader
