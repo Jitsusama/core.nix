@@ -41,7 +41,7 @@ fn padded(words: &str, bytes: usize) -> String {
 
 impl Stood {
     /// What the asker of the ask `id` was answered: its state and why.
-    fn told_asker(&self, id: &str) -> (Option<String>, Option<String>) {
+    pub(super) fn told_asker(&self, id: &str) -> (Option<String>, Option<String>) {
         let answer = self.folder.join("asks").join(format!("{id}.answer.json"));
         let answered = std::fs::read_to_string(answer).unwrap_or_default();
         let written: Value = serde_json::from_str(&answered).unwrap_or_default();
@@ -49,14 +49,8 @@ impl Stood {
         (said("state"), said("why"))
     }
 
-    /// Each line the journal was told of a file that couldn't be
-    /// read at a yes.
-    fn told_unread(&self) -> Vec<String> {
-        self.told_holding("can't be read at a yes")
-    }
-
     /// A moment past the ask's ten minutes, read from its file.
-    fn past_its_wait(&self) -> i64 {
+    pub(super) fn past_its_wait(&self) -> i64 {
         let said: Value =
             serde_json::from_str(&std::fs::read_to_string(self.file()).expect("the ask reads"))
                 .expect("the ask is JSON");
@@ -66,7 +60,7 @@ impl Stood {
     /// Makes the asks' folder no folder, which opening any file in
     /// it fails for in words of its own, a fault no ask lays on its
     /// own file. Answers what puts the folder back.
-    fn no_folder(&self) -> impl FnOnce() + Send + 'static {
+    pub(super) fn no_folder(&self) -> impl FnOnce() + Send + 'static {
         let asks = self.folder.join("asks");
         taken_away(&asks);
         move || put_back(&asks)
@@ -74,7 +68,7 @@ impl Stood {
 
     /// Has the asks' folder made no folder once the next yes has
     /// read its ask, and answers what puts it back.
-    fn no_folder_once_read(&self) -> impl FnOnce() {
+    pub(super) fn no_folder_once_read(&self) -> impl FnOnce() {
         let asks = self.folder.join("asks");
         let stands = asks.clone();
         self.once_read(move || taken_away(&stands));
@@ -101,7 +95,7 @@ fn put_back(asks: &Path) {
 }
 
 /// The system's words for a file whose folder is no folder.
-fn no_folder_said() -> String {
+pub(super) fn no_folder_said() -> String {
     std::io::Error::from_raw_os_error(libc::ENOTDIR).to_string()
 }
 
@@ -203,7 +197,7 @@ fn a_yes_to_an_ask_whose_file_cant_be_opened_ends_nothing_and_a_later_yes_runs_i
     // machine's day as often as its asker chose (a council,
     // 2026-12-13).
     assert_eq!(
-        stood.told_unread(),
+        stood.told_of_file(),
         [format!(
             "<5>secret-asks: {}'s file can't be read at a yes: {why}",
             stood.id
@@ -240,7 +234,7 @@ fn a_yes_to_an_ask_whose_file_a_fault_of_the_machines_keeps_shut_warns_the_journ
         "a yes to an ask whose folder is no folder: {answer}"
     );
     assert_eq!(
-        stood.told_unread(),
+        stood.told_of_file(),
         [format!(
             "<4>secret-asks: {}'s file can't be read at a yes: {}",
             stood.id,
@@ -659,6 +653,8 @@ fn a_yes_past_an_asks_ten_minutes_whose_file_opens_once_read_ends_nothing_and_wa
         )],
         "what the journal is told of a file that opened once a yes past the wait had read it"
     );
+    // As the daemon answers the wake: a look, then the tidy.
+    stood.engine.look();
     stood.engine.tidy();
     assert_eq!(
         (
@@ -701,7 +697,7 @@ fn an_ask_whose_file_cant_be_opened_is_ended_at_its_ten_minutes_by_the_tidy() {
         "an ask the tidy ended with its file shut still stands in the folder"
     );
     assert_eq!(
-        stood.told_unread(),
+        stood.told_of_file(),
         Vec::<String>::new(),
         "the journal is told of a file unread at a yes where the tidy ended its ask"
     );
@@ -751,7 +747,7 @@ fn a_yes_past_its_ten_minutes_to_an_ask_whose_file_cant_be_opened_ends_it_unansw
         "an ask that ended with its file shut still stands in the folder"
     );
     assert_eq!(
-        stood.told_unread(),
+        stood.told_of_file(),
         Vec::<String>::new(),
         "the journal is warned of a file unread at a yes that came past the ask's ten minutes"
     );
@@ -788,7 +784,7 @@ fn a_yes_at_a_locked_screen_to_an_ask_whose_file_cant_be_opened_is_told_it_is_lo
         "an answer was written at a locked screen for an ask whose file is shut"
     );
     assert_eq!(
-        stood.told_unread(),
+        stood.told_of_file(),
         Vec::<String>::new(),
         "the journal is warned of a file unread at a yes that met a locked screen"
     );
