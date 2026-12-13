@@ -472,10 +472,9 @@ fn a_word_left_naming_a_build_in_words_that_end_a_line_is_said_on_one_line() {
     );
 }
 
-// A line of the log names each machine a take named only once the
-// take is judged, so one named as no machine is, in letters that turn
-// a line about or stand as two names, is counted there and never
-// said, on each machine the take goes on to.
+// A name a take says that no machine bears, in letters that turn a
+// line about or stand as two names, is counted in what the log says
+// of the take's word and never said there.
 #[test]
 fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
     let path = a_build().path;

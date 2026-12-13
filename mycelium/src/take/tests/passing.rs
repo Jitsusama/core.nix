@@ -267,8 +267,7 @@ fn only_a_machine_passes_a_build_on_and_only_one_of_mycelium() {
         "a machine that declares nothing"
     );
     // A machine whose declaration fails to read isn't told it is no
-    // worker, under a line that named one it had just asked: it is
-    // told what can't be read.
+    // worker: it is told what can't be read.
     assert_eq!(
         whom_unread(&a_build(), (&others, &["tern"])),
         Err(format!(
@@ -576,7 +575,7 @@ async fn a_room_whose_ask_never_left_is_asked_again_as_the_machines_move() {
 }
 
 // A proof whose one machine took no ask doesn't close as having found
-// none to ask, under three lines that named it.
+// none to ask.
 #[tokio::test(start_paused = true)]
 async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_room() {
     let take = a_build();
@@ -726,9 +725,9 @@ fn what_a_machine_answers_a_take_passed_on_is_said_plain_and_no_longer_than_a_li
     assert!(line.len() < 2_000, "nor a refusal of any length");
 }
 
-// A look that says why none is asked ends the passing where it
-// stands, whether it is the first look or a later one: it is said
-// once, and no machine that comes after is looked for or asked.
+// A look after the first that says why none is asked ends the
+// passing where it stands: it is said once, and no machine that
+// comes after is looked for or asked.
 #[tokio::test(start_paused = true)]
 async fn a_look_that_passes_to_none_ends_a_passing_that_had_asked_machines() {
     let take = a_build();

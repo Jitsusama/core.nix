@@ -247,11 +247,10 @@ async fn a_machines_hold_is_the_reason_said_beside_a_stray_word() {
     );
 }
 
-// The same council, F10: PROTOCOL.md says a take onward of the build
-// a node runs already is answered `took` and passes nothing, and a
-// log line sends its reader to rely on that, with no test of it. The
-// tempting mend, a re-ask that tells the node, would pass a build on
-// the say of a take that proved nothing.
+// A take onward of the build a node runs already is answered `took`
+// and passes nothing, as the protocol's page says and a log line
+// sends its reader to rely on. A re-ask that told the node would pass
+// a build on the say of a take that proved nothing.
 #[tokio::test]
 async fn a_take_onward_of_the_build_a_node_runs_passes_nothing() {
     let mut tern = stood();

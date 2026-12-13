@@ -122,8 +122,8 @@ async fn a_mark_lifted_lets_the_next_build_passed_on_in() {
     assert_eq!(taken["ended"], "restarting");
 }
 
-// The same council: a mark that is no file was read by `stays` alone,
-// and by no take.
+// A mark that is no file holds a build passed on too: a take reads
+// it as `stays` does.
 #[tokio::test]
 async fn a_mark_that_is_no_file_holds_a_build_passed_on_too() {
     let tern = stood();
