@@ -73,12 +73,12 @@ const STARTED: &str = "mycelium.started";
 const LINKED: &str = "mycelium.linked";
 
 /// The name beside it of the link to the build on trial that says its
-/// take asked for it to go onward to every room, as a build from
-/// before a take named its rooms reads it. It counts only where it
+/// take asked for it to go onward to every machine, as a build from
+/// before a take named its machines reads it. It counts only where it
 /// names that build, and goes with the trial however that ends. This
 /// build reads the word of a take in the file a take keeps
 /// ([`word::NAMED`]), and the link with no file as the bare word of
-/// a node from before, which goes to no room.
+/// a node from before, which goes to no machine.
 const ONWARD: &str = "mycelium.onward";
 
 /// The name beside it of the link to a build pointed back from by what
@@ -110,7 +110,7 @@ pub struct Was {
     /// that build.
     pub linked: bool,
     /// Whether the take of that build asked for it to go onward, and
-    /// to which rooms.
+    /// to which machines.
     pub onward: Onward,
     /// What stood where that take's word would and didn't name the
     /// build, if anything did, and what follows of it: another take's
@@ -232,7 +232,7 @@ const OLDER: &str = "so its take is read as asking for no passing; one that did 
 /// What the link an older node lays for a take's word says of the
 /// build at `path` on trial in `links`, no file of a take standing
 /// there: the bare word where it names that build, since the node
-/// that laid it knew of no rooms to name; else what stood there, to
+/// that laid it knew of no machines to name; else what stood there, to
 /// be said, if anything did.
 fn bare(links: &Path, path: &Path) -> (Onward, Option<String>) {
     let word = links.join(ONWARD);
@@ -261,10 +261,10 @@ fn bare(links: &Path, path: &Path) -> (Onward, Option<String>) {
 /// Points the link in `links` at `path`, recording what it named before,
 /// or the build the node `ran` where it named nothing, whether the
 /// node stood `linked` with another machine, and the word its take
-/// said of going `onward`: one that names its rooms is kept as a file
-/// holding the take ([`word::keep`]), and one that says every room as
+/// said of going `onward`: one that names its machines is kept as a file
+/// holding the take ([`word::keep`]), and one that says every machine as
 /// that file and as a link that names `path` too, which a build from
-/// before a take named its rooms reads. A bare word lays nothing.
+/// before a take named its machines reads. A bare word lays nothing.
 /// What an earlier take left that says onward is taken away first, so
 /// a take says so only for itself. No build may be on trial as this
 /// is called, which a take sees to before it asks: a pointing that

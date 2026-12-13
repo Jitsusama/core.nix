@@ -63,9 +63,9 @@ pub struct Given {
     /// build on trial's health is timed from ([`super::started::prove`]).
     pub taking: Arc<tokio::sync::Notify>,
     /// Told the build this node's own health proved, which the node
-    /// then passes on to the rooms beside it ([`super::passed`]). A trial's
-    /// end tells it only of a build whose take asked for it to go
-    /// onward ([`super::passed::proved`]), so no other is passed.
+    /// then passes on to the machines beside it ([`super::passed`]). A
+    /// trial's end tells it only of a build whose take asked for it to
+    /// go onward ([`super::passed::proved`]), so no other is passed.
     pub proved: passed::Proved,
     /// The folder the node's sessions are held in, which a take
     /// counts them by ([`super::stood`]), or none where it wasn't told.

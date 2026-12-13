@@ -1,22 +1,22 @@
-//! A take's word to go onward: which rooms it names, how it is written
-//! where it crosses a socket or a link, why one is refused, and how it
-//! is kept beside the link across the restart a take ends in.
+//! A take's word to go onward: which machines it names, how it is
+//! written where it crosses a socket or a link, why one is refused, and
+//! how it is kept beside the link across the restart a take ends in.
 //!
-//! The word was one bit, and a build said to go onward went from the
-//! room asked to every room in its reach, and from each of those to
-//! every room in theirs: on 7 December 2026 one take meant for three
-//! proof rooms restarted six rooms that seats work in. So the word
-//! names its rooms ([`Onward::To`]), and a room passes a build on only
-//! to rooms it names. Every room in reach is asked only in so many
-//! words ([`Onward::All`]). The bare word ([`Onward::Bare`]) is what a
-//! client or a node from before this still says: asked at a socket it
-//! is refused, and heard over a link it goes to no room. A link's end
-//! handed it by its own node answers it there and frames nothing.
+//! A word of one bit would send a build from the machine asked to
+//! every machine in its reach, and from each of those to every one in
+//! theirs, so a take meant for three could restart every machine that
+//! sessions work in. So the word names its machines ([`Onward::To`]),
+//! and a machine passes a build on only to those it names. Every
+//! machine in reach is asked only in so many words ([`Onward::All`]).
+//! The bare word ([`Onward::Bare`]) is what a client or a node from
+//! before this still says: asked at a socket it is refused, and heard
+//! over a link it goes to no machine. A link's end handed it by its
+//! own node answers it there and frames nothing.
 //!
-//! A take that names rooms is never written with the bare word beside
-//! them, so an end from before this, which drops the names unread,
-//! reads a take of the one machine, and never one to pass to every
-//! room. Each room such a take reaches is one it named.
+//! A take that names machines is never written with the bare word
+//! beside them, so an end from before this, which drops the names
+//! unread, reads a take of the one machine, and never one to pass to
+//! every machine. Each machine such a take reaches is one it named.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -29,11 +29,11 @@ use super::{Kind, Take, told};
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 
 /// The name beside a node's link of the file that keeps the take
-/// whose build is on trial, where that take's word names its rooms or
-/// says every room. A file of its own, and not the link an older node
-/// lays ([`super::pointed`]): the build taken may be from before a
-/// take named its rooms, and reads that link as a word to pass to
-/// every room.
+/// whose build is on trial, where that take's word names its machines
+/// or says every one. A file of its own, and not the link an older
+/// node lays ([`super::pointed`]): the build taken may be from before a
+/// take named its machines, and reads that link as a word to pass to
+/// every machine.
 pub(super) const NAMED: &str = "mycelium.onward-to";
 
 /// The sibling that file is written as before it is moved into place.
@@ -42,11 +42,11 @@ pub(super) const NAMED_NEXT: &str = ".mycelium.onward-to.new";
 /// How many machines a take may name.
 pub const MACHINES_MOST: usize = 64;
 
-/// How many bytes a room's name may be ([`names_a_machine`]).
+/// How many bytes a machine's name may be ([`names_a_machine`]).
 pub const NAME_MOST: usize = MOST_NAME_BYTES;
 
 /// The most bytes the file that keeps a take's word holds: the most
-/// rooms at their longest and a build's path, twice over.
+/// machines at their longest and a build's path, twice over.
 const KEPT_MOST: u64 = 16 * 1024;
 
 /// How the stray of that file ends ([`kept`]). It says nothing of a
@@ -55,25 +55,25 @@ const KEPT_MOST: u64 = 16 * 1024;
 const KEPT_TAIL: &str =
     "so its take is read as asking for no passing, and each machine is asked by name";
 
-/// How many of its rooms a line of the log names.
+/// How many of its machines a line of the log names.
 const SAID_MOST: usize = 8;
 
-/// Whether a take asks for its build to go onward, and to which rooms.
+/// Whether a take asks for its build to go onward, and to which machines.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Worded", into = "Worded")]
 pub enum Onward {
     /// It doesn't: the take is of the one machine.
     #[default]
     No,
-    /// It says so and names no rooms, as a client or a node from
-    /// before a take named its rooms says it. It is read, and never
-    /// written by anything here; its build goes to no room.
+    /// It says so and names no machines, as a client or a node from
+    /// before a take named its machines says it. It is read, and never
+    /// written by anything here; its build goes to no machine.
     Bare,
-    /// To these rooms and no others: each room that takes the build
+    /// To these machines and no others: each that takes the build
     /// and proves it asks those of them beside it, in its reach.
     To(BTreeSet<String>),
-    /// To every room in reach of each room that takes it, said in so
-    /// many words.
+    /// To every machine in reach of each machine that takes it, said in
+    /// so many words.
     All,
 }
 
@@ -83,17 +83,17 @@ struct Worded {
     /// The bare word, written only with `to_all`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     onward: bool,
-    /// The rooms named, written alone.
+    /// The machines named, written alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     to: Vec<String>,
-    /// That every room is meant.
+    /// That every machine is meant.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     to_all: bool,
 }
 
 impl From<Worded> for Onward {
-    /// Rooms named are the word, whatever else stands beside them:
-    /// the fewer rooms of two readings.
+    /// Machines named are the word, whatever else stands beside them:
+    /// the fewer machines of two readings.
     fn from(said: Worded) -> Self {
         if !said.to.is_empty() {
             Self::To(said.to.into_iter().collect())
@@ -119,8 +119,8 @@ impl From<Onward> for Worded {
                 to: machines.into_iter().collect(),
                 ..Self::default()
             },
-            // The bare word with it is what a room from before a take
-            // named its rooms reads, and it reads it as this means.
+            // The bare word with it is what a node from before a take
+            // named its machines reads, and it reads it as this means.
             Onward::All => Self {
                 onward: true,
                 to_all: true,
@@ -132,9 +132,9 @@ impl From<Onward> for Worded {
 
 impl fmt::Display for Onward {
     /// As a line of the log says it after the build a take names: at
-    /// most [`SAID_MOST`] of its rooms, and how many more. A line is
-    /// written before its take is judged, and on every room the take
-    /// goes on to, so it names only rooms named as a machine is
+    /// most [`SAID_MOST`] of its machines, and how many more. A line is
+    /// written before its take is judged, and on every machine the take
+    /// goes on to, so it names only those named as a machine is
     /// ([`names_a_machine`]), and counts the rest: nothing else a
     /// take's asker put there is ever said.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -169,9 +169,9 @@ impl Onward {
         matches!(self, Self::To(_) | Self::All)
     }
 
-    /// Whether this word names `machine` among the rooms its build goes
-    /// onward to, which only a word that names its rooms does
-    /// ([`Self::To`]): every room named is one whoever asked chose.
+    /// Whether this word names `machine` among those its build goes
+    /// onward to, which only a word that names its machines does
+    /// ([`Self::To`]): every machine named is one whoever asked chose.
     #[must_use]
     pub fn names(&self, machine: &str) -> bool {
         matches!(self, Self::To(machines) if machines.contains(machine))
@@ -202,7 +202,7 @@ impl Onward {
     }
 }
 
-/// Why a build proved goes to no room where its take's word was bare.
+/// Why a build proved goes to no machine where its take's word was bare.
 pub(super) const BARE: &str = "its take asked for it to go onward and named no machines, as one \
      said to a node from before a take named its machines, so it goes to none: ask each \
      further machine to take it by name";
@@ -218,12 +218,12 @@ pub const UNNAMED: &str = "a take that goes onward names the machines it may rea
 /// asked for, as one a link's end hands on does, and not a client
 /// asking for itself or of another machine.
 ///
-/// A harness is proved by nothing a node can tell, nor is pi, so no room
-/// passes either on, and a take of the one machine isn't what was asked. The
-/// bare word a client says is refused, since it names no rooms, so
-/// it never crosses a link from this node; one a link carries is an
-/// older node's, which can say no other, and is taken to go nowhere
-/// ([`Onward::Bare`]). And rooms named past
+/// A harness is proved by nothing a node can tell, nor is pi, so no
+/// machine passes either on, and a take of the one machine isn't what
+/// was asked. The bare word a client says is refused, since it names no
+/// machines, so it never crosses a link from this node; one a link
+/// carries is an older node's, which can say no other, and is taken to
+/// go nowhere ([`Onward::Bare`]). And machines named past
 /// [`MACHINES_MOST`], or as no machine is named, are refused whoever
 /// says them, in words that say how many are and none of them.
 #[must_use]
@@ -268,9 +268,9 @@ pub fn refused(take: &Take, linked: bool) -> Option<String> {
 /// ([`refused`]); or what stood there instead, to be said; or none
 /// where nothing stands there.
 ///
-/// The file's content says which rooms restart, so it is held to what
-/// a take asked at a socket is: a word laid there by another hand
-/// that names more rooms than a take may, or what is no machine's
+/// The file's content says which machines restart, so it is held to
+/// what a take asked at a socket is: a word laid there by another hand
+/// that names more machines than a take may, or what is no machine's
 /// name, is no take's word.
 pub(super) fn kept(links: &Path, path: &Path) -> Option<Result<Onward, String>> {
     let word = links.join(NAMED);

@@ -3,11 +3,11 @@
 //!
 //! A machine made from an image holds the image's own store paths with
 //! no signature, since they were laid, not fetched. A build that needs
-//! one of them, as a harness needs the image's own node, was refused
-//! whole, though its own path was signed: on four rooms no harness was
-//! taken for a day. What the running system holds runs there already,
-//! as root, by whoever made the machine, so a build that needs it
-//! trusts nothing new by it, and it is asked no signature.
+//! one of them, as a harness needs the image's own node, would be
+//! refused whole, though its own path is signed, and such a machine
+//! could take no harness. What the running system holds runs there
+//! already, as root, by whoever made the machine, so a build that needs
+//! it trusts nothing new by it, and it is asked no signature.
 //!
 //! Only that is let by. What the system holds is what nix says
 //! [`SYSTEM`] needs, each an entry of the store spelled as one is, and

@@ -12,7 +12,7 @@
 //! against what the machine holds of that kind: a build of mycelium
 //! against the build the node runs, a harness against the harness its
 //! profile names, and pi against the pi its own profile names. Pi is
-//! held as a harness is, saying none taken after none: the pi a room
+//! held as a harness is, saying none taken after none: the pi a machine
 //! takes says no revision yet. A build of mycelium that says no
 //! revision is never taken, and a node that can't say the revision it
 //! runs takes none at all, since it can't tell a take forward from one
