@@ -64,7 +64,7 @@ struct Line {
     /// words of its own.
     tagged: &'static str,
     /// It holds any other character that draws as nothing where it
-    /// stands ([`hides`]).
+    /// stands, or a noncharacter, which no font draws ([`hides`]).
     unseen: &'static str,
     /// It holds a format character that is none of those, which a
     /// log line would escape ([`crate::declared::escaped`]).
@@ -161,17 +161,19 @@ pub(crate) fn in_a_record<'de, D: serde::Deserializer<'de>>(
 /// direction ([`crate::forage::turns_direction`]); a character that
 /// draws as nothing ([`crate::forage::unseen`]), as a joiner, a soft
 /// hyphen, a filler, a variation selector and every point of the
-/// tags' block and past it are; and any other format character, which
-/// the node's log escapes ([`crate::declared::escaped`]). A reader
-/// draws a mission's line as it is, where a cleaning strips such a
-/// character and a log line escapes it, so here each is refused,
-/// wherever it stands, but one: a variation selector straight after
-/// a character it could draw picks that character's form and hides
-/// nothing, so an emoji drawn by one is kept ([`hides`]). A joiner
-/// is refused wherever it stands, and an emoji joined by one with
-/// it, since one beside a letter carries what nobody sees. The fault
-/// names the character's kind, the first of those kinds the line
-/// holds, in this order.
+/// tags' block and past it are; a noncharacter, which no font draws
+/// ([`crate::forage::noncharacter`]); and any other format character,
+/// which the node's log escapes ([`crate::declared::escaped`]). A
+/// reader draws a mission's line as it is, where a cleaning strips
+/// such a character and a log line escapes it, so here each is
+/// refused, wherever it stands, but one: a variation selector of
+/// U+FE00 to U+FE0F straight after a character it could draw picks
+/// that character's form and hides nothing, so an emoji drawn by one
+/// is kept ([`hides`]), where one past the tags (U+E0100 to U+E01EF)
+/// is refused wherever it stands. A joiner is refused wherever it
+/// stands, and an emoji joined by one with it, since one beside a
+/// letter carries what nobody sees. The fault names the character's
+/// kind, the first of those kinds the line holds, in this order.
 fn line(said: &Value, faults: &Line) -> Result<String, &'static str> {
     let said = said.as_str().ok_or(faults.unwritten)?;
     if said.is_empty() {
@@ -207,12 +209,20 @@ fn line(said: &Value, faults: &Line) -> Result<String, &'static str> {
 /// draw or after another selector draws nothing, a byte nobody sees,
 /// and is unseen as any other, and so is a selector past the tags
 /// (U+E0100 to U+E01EF) wherever it stands.
+///
+/// So is a noncharacter ([`crate::forage::noncharacter`]), U+FDD0 to
+/// U+FDEF and the last two points of each plane, wherever it stands:
+/// no font draws one, so a run of them carries what nobody sees as a
+/// run of selectors does. Two of them are the marks the crate's own
+/// tables are lined up by (`swarm::COUNTS_AT`, `swarm::DOING_AT`),
+/// which every text drawn there is cleaned of; no table draws a
+/// mission's line, and none a table may come to draw holds a mark.
 fn hides(said: &str) -> bool {
     let mut before = None;
     said.chars().any(|each| {
         let draws = matches!(each, '\u{FE00}'..='\u{FE0F}') && before.is_some_and(takes_a_selector);
         before = Some(each);
-        crate::forage::unseen(each) && !draws
+        (crate::forage::unseen(each) && !draws) || crate::forage::noncharacter(each)
     })
 }
 
