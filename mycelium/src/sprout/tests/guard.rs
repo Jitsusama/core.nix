@@ -68,6 +68,30 @@ fn a_command_a_letter_off_a_guard_or_behind_none_is_no_sprouts() {
     );
 }
 
+// A guard runs whatever follows it, so what follows is the command's
+// own, word for word: a word put in ahead of what pi is told, as one
+// that names what pi loads would be, or another program where the
+// command's stands, leaves no sprout's command behind either guard.
+#[test]
+fn a_command_whose_words_after_a_guard_differ_is_no_sprouts() {
+    for says in [IN_HOME, EITHER_CAUSE] {
+        let mut more = behind(says);
+        more.insert(5, "LD_PRELOAD=/tmp/other.so".to_owned());
+        assert!(
+            !is_a_sprouts(&more),
+            "a word put in after the guard makes it no sprout's: {:?}",
+            &more[3..]
+        );
+        let mut other = behind(says);
+        other[4] = "nice".to_owned();
+        assert!(
+            !is_a_sprouts(&other),
+            "another program after the guard makes it no sprout's: {:?}",
+            &other[3..]
+        );
+    }
+}
+
 // The guard's words are said by a shell within double quotes, which
 // read a quote, a dollar, a backtick and a backslash as their own.
 // Neither guard's words hold one, and a shell says the longer ones as
