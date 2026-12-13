@@ -91,7 +91,7 @@ impl<S: Store> Shared<S> {
         let by = self.ordered_said(by);
         let mut said = before.to_owned();
         said.push_str(&crate::carry::orchestrator_said(
-            (quest, names, to),
+            (quest, names, &self.machine, to),
             &by,
             failed,
         ));
@@ -201,7 +201,8 @@ impl<S: Store> Shared<S> {
         }
         let by = self.ordered_said(by);
         let mut said = before.to_owned();
-        said.push_str(&crate::carry::starter_said((quest, names, to), &by, failed));
+        let places = (quest, names, self.machine.as_str(), to);
+        said.push_str(&crate::carry::starter_said(places, &by, failed));
         said.push_str(after);
         if let Err(error) = self.tell_found(starter, said) {
             said!(

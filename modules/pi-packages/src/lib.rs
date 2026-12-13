@@ -39,7 +39,9 @@
 //! A package may follow a ref of its repository in place of its
 //! branch's head: a repository whose gate says which landings it judged
 //! moves such a ref, and the package takes the commit it names, held to
-//! the branch's own line and never a step back (follows.rs).
+//! the branch's own line and never a step back that can be told: what
+//! is installed that the branch no longer holds gives way to it, and
+//! the update says so (follows.rs).
 //!
 //! A dependency that names another package installed here is pointed at
 //! that package's `current` once pnpm has installed, so a package that

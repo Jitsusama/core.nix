@@ -29,10 +29,10 @@ import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
 import { findJobHost } from "../../lib/jobs/index.ts";
 import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import {
+	goByStake,
 	LOOK_KINDS,
 	type Look,
 	looksToWithdraw,
-	type Pointing,
 	pointAt,
 	refusalOf,
 	withdrawLook,
@@ -75,6 +75,7 @@ import {
 } from "./tools/groups.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
+import { pointingSaid, type ShowPersonParams } from "./tools/look-said.ts";
 import { NEED_GRANTS_NOTHING } from "./tools/need.ts";
 import {
 	type AsksFrom,
@@ -493,6 +494,12 @@ export function registerTools(
 						"Why it matters to him, at most 200 characters, e.g. 'At 76 columns it showed only the folder, so you couldn't see what a session cost.'",
 				}),
 			),
+			stake: Type.Optional(
+				Type.String({
+					description:
+						"Only where its choices say just when or whether to begin (Tonight, Not Yet, Go Ahead): one sentence of what he would notice or what can't be undone, read after matters and within its 200 characters. With no such thing to say, decide it yourself and ask nothing",
+				}),
+			),
 			act: Type.Optional(
 				Type.String({
 					description:
@@ -546,22 +553,7 @@ export function registerTools(
 					{ withdrawn: took },
 				);
 			}
-			const pointing: Pointing = {
-				kind,
-				target,
-				title: params.title ?? "",
-				why: "",
-				ask: "",
-				// Said in the second form always, so a look made from the tool
-				// carries what happened and why it matters (Joel, 22 November:
-				// the look list is inscrutable).
-				happened: params.happened ?? "",
-				matters: params.matters ?? "",
-				act: params.act ?? "",
-				...(params.choices ? { choices: params.choices } : {}),
-				...(params.follows ? { follows: params.follows } : {}),
-				...(params.thread ? { thread: params.thread } : {}),
-			};
+			const pointing = pointingSaid(params, target);
 			const refused =
 				refusalOf(pointing) ??
 				(looksCross() ? crossingRefusal(pointing, at.peer.session) : undefined);
@@ -598,6 +590,7 @@ export function registerTools(
 			const stood = looksToWithdraw(at.looks, pointer, kind, target);
 			const dir = at.looks;
 			const look = pointAt(dir, pointing, pointer, now);
+			if (goByStake(pointing)) refusals.passedByStake(at.quests, quest);
 			sayLooks(at.peer, dir, pointer);
 			const again = stood.some((one) => one.id === look.id);
 			const told = await lookTold(at, look, again, now);
@@ -782,18 +775,4 @@ export function registerTools(
 			);
 		},
 	});
-}
-
-/** What show_person is called with: a pointing, or a withdraw of one. */
-interface ShowPersonParams {
-	readonly kind: Pointing["kind"];
-	readonly target: string;
-	readonly title?: string;
-	readonly happened?: string;
-	readonly matters?: string;
-	readonly act?: string;
-	readonly choices?: readonly string[];
-	readonly follows?: readonly string[];
-	readonly thread?: string;
-	readonly withdraw?: boolean;
 }

@@ -594,8 +594,10 @@ fn main_took_a_line(repo: &Path, base: &str, main: &str, file: &str) -> Result<b
 
 /// The tree git merges `commit` into `main` as in the repository at
 /// `repo`: none where the two conflict, which git says by leaving
-/// with 1. What git said where it couldn't make the merge at all,
-/// which is no conflict.
+/// with 1 having named the tree it made with the conflicts in it.
+/// What git said where it couldn't make the merge at all, which is
+/// no conflict: it leaves with 1 for a name that is no commit too,
+/// and names no tree then.
 pub(super) fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<String>, String> {
     let asked = ["merge-tree", "--write-tree", main, commit];
     let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
@@ -608,7 +610,7 @@ pub(super) fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<S
     let said = String::from_utf8_lossy(&ran.stdout);
     match (ran.status.code(), said.lines().next()) {
         (Some(0), Some(tree)) if !tree.is_empty() => Ok(Some(tree.to_owned())),
-        (Some(1), _) => Ok(None),
+        (Some(1), Some(tree)) if !tree.is_empty() => Ok(None),
         _ => Err(failed(String::from_utf8_lossy(&ran.stderr).trim())),
     }
 }
