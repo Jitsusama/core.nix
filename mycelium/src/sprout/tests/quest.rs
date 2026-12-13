@@ -399,3 +399,21 @@ fn a_cell_holding_backticks_is_said_back_with_none() {
         "the word is said back with each backtick as its code point, and no backtick stands"
     );
 }
+
+// No map reads a tie a session makes with `mycelium web`, so a
+// session's first words name no such call: one that came from a cell
+// is told what one that came from none is, of words and of a link.
+#[test]
+fn a_sprout_that_came_from_a_cell_is_told_to_tie_nothing() {
+    assert_eq!(
+        first_words(&words("tidy the rows"), Some("HARBOR"), None),
+        MAKES_A_QUEST,
+        "of words, it is told what one that came from no cell is"
+    );
+    let issue = "https://example.org/owner/skiff/issues/3";
+    assert_eq!(
+        first_words(&link(issue), Some("HARBOR"), None),
+        first_words(&link(issue), None, None),
+        "of a link, it is told what one that came from no cell is"
+    );
+}

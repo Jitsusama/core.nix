@@ -2931,8 +2931,8 @@ pub(crate) mod tests {
         }
     }
 
-    // The cell goes into a command the lane is told to run, where one
-    // opening with a dash reads as a flag.
+    // The cell is told to the lane, which may name it in a command,
+    // where one opening with a dash reads as a flag.
     #[test]
     fn a_cell_it_came_from_never_opens_as_a_flag() {
         for not in ["-", "-h", "--how", "--help", "-HARBOR"] {
@@ -2958,7 +2958,7 @@ pub(crate) mod tests {
         assert!(!said.contains("tie it"));
         let from = first_words(&words("make tea"), Some("HARBOR"), None);
         assert!(from.contains("\"make tea\""));
-        assert!(from.contains("tie <its id> HARBOR --how sprouted-from"));
+        assert!(!from.contains("mycelium web"), "it is told to tie: {from}");
     }
 
     #[test]

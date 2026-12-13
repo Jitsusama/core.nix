@@ -6,7 +6,9 @@ area, each a module of its `tests` that shares its helpers:
 - `quest.rs`: a sprout that names the quest its session works, and
   one that names none. One that names none has its session make a
   quest, word for word as it ever was, from a seed of the first
-  shape, and its start says nothing of a quest. One that names a
+  shape, and its start says nothing of a quest; and where it came
+  from a cell it is told what one that came from none is, tying
+  nothing, since no map reads such a tie. One that names a
   quest tells its session to load it and make none, a refused load
   said to the cell it came from or in its own session; seeds it in
   a shape of its own that names the quest and hashes as the first
