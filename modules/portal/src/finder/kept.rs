@@ -132,6 +132,8 @@ mod tests {
             json!({}),
             json!({"purpose": 7}),
             json!({"purpose": " \n "}),
+            // Nothing a terminal is sent: no word is left to say.
+            json!({"purpose": "\u{7}\u{200e}"}),
             json!("Mend the bar"),
         ];
         for mission in none {
