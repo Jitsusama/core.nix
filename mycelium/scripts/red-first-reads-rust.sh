@@ -366,10 +366,16 @@ names_by() {
   # less its comments, and `adds_lean` and `cuts_lean` those less what
   # strings hold, by which brackets are counted; a line of one side
   # alone is itself on the other, where its mark matches nothing asked
-  # of that side. What a side left open is dropped where a file is
-  # named, at its `diff` line, once it is said whether the file before
-  # ended with anything open, so that a file the patch holds no line of
-  # is never said to end as the one before it did. It is dropped again
+  # of that side. A line that stands, in which the head reads code where
+  # BASE read none, a comment or a string having held the whole of it
+  # there, is a line added on the side of the head, and on that of BASE
+  # stands as it did: a test that a change above it lets out of a
+  # comment is a test added, though the patch adds no line of it. A line
+  # the head shuts into a comment or a string so is one that stands on
+  # both sides. What a side left open is dropped where a file is named,
+  # at its `diff` line, once it is said whether the file before ended
+  # with anything open, so that a file the patch holds no line of is
+  # never said to end as the one before it did. It is dropped again
   # where the lines of the file begin, at its `@@`, the patch holding
   # every line of the file as one run of them: the lines that name the
   # file stand between, and a path may hold what opens a comment, as a
@@ -390,6 +396,9 @@ names_by() {
       open_cuts = side($0, "cuts")
       cuts = substr($0, 1, 1) bare
       cuts_lean = lean
+    }
+    if (/^ / && cuts_lean ~ /^[[:space:]]*$/ && adds_lean !~ /^[[:space:]]*$/) {
+      adds = "+" substr(adds, 2)
     }
   }
   /^@@/ {
@@ -418,7 +427,7 @@ names_by() {
     armed = 0
     next
   }
-  armed && /^\+/ { next }
+  armed && adds ~ /^\+/ { next }
   armed {
     if (only == "") print file "\t?"
     armed = 0

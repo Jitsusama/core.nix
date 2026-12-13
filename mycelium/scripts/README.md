@@ -100,6 +100,9 @@ Programs run beside the repository rather than built into the command:
   A comment between an attribute and its function parts neither,
   whatever its lines hold, and what a comment holds is neither an
   attribute nor a function.
+  A test that main holds inside a comment or a string, and the head
+  outside it by a change above the test, is one added whole, though no
+  line of it is new.
   The patch is read a second way as well, plainly, each line whole,
   as it was read before comments were: a name that reading alone
   has is said, `FILE: NAME is named by the plain reading alone`,
