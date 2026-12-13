@@ -8306,7 +8306,8 @@ then opening `HERE can't read what it declares at FILE: WHY; it may be
 that it is a worker`, where `WHY` is as the read that failed says it,
 `it isn't a plain file` of a folder, a pipe or a device standing there,
 which is never waited on, `it holds more than 16777216 bytes` of a
-file longer than that, of which a byte past it is read at most, or
+file longer than that, of which nothing is read where it says so
+itself and a byte past it at most where it holds more than it says, or
 `it stands, and a read of it gave no declaration` of a file that read
 and gave none; so a lasting machine whose declaration stands and
 fails to read, as one in a shape its build doesn't read does, refuses a
