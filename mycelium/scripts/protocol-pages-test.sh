@@ -7,8 +7,13 @@
 # in a fence of code where it lies, and joins back byte for byte; a
 # link to an anchor no page holds, a page the list doesn't name and a
 # page it names that isn't there are each said; and a cut into a folder
-# that holds pages, or of a page whose heading has no blank line before
-# it, is refused.
+# that holds pages, of a page whose heading has no blank line before
+# it, or of two headings or two parts that name one page, is refused,
+# the last before a file is laid; two headings named alike under two
+# parts cut again are each a page; neither a heading in a fence of
+# code that bears a part's name nor two named alike under a part that
+# isn't cut again names a page twice; and the refusal says a control
+# byte of a heading as «?».
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -27,7 +32,9 @@ fail() {
 
 # The crate's own: joined, cut again, and its links followed.
 bash "${pages}" join "${crate}" > "${work}/one.md"
-bash "${pages}" cut "${work}/one.md" "${work}/again"
+if ! said=$(bash "${pages}" cut "${work}/one.md" "${work}/again" 2>&1); then
+  fail "the crate's pages, joined to one page, aren't cut again: ${said}"
+fi
 if said=$(diff -r -x README.md "${crate}/protocol" "${work}/again/protocol" 2>&1) &&
   cmp -s "${crate}/PROTOCOL.md" "${work}/again/PROTOCOL.md"; then
   echo "PASS the crate's pages join to one page that cuts again to them, byte for byte"
@@ -44,7 +51,8 @@ fi
 # A page made here: an opening, a part with a link into The Socket's
 # cut and one to a file beside PROTOCOL.md, The Socket with an opening
 # and two parts of its own, one holding a fence with a heading in it,
-# and a last part.
+# a last part with a part of its own, and Coming Next with an opening
+# and a part of its own, which a part of The Socket links to.
 made=${work}/made
 mkdir "${made}"
 cat > "${made}/one.md" << 'EOF'
@@ -73,15 +81,28 @@ Of [the far part](#far-part) and [a part's own](#a-deeper-heading).
 
 ### Far Part
 
-Back to [the opening](#the-socket) and [the retries](RETRIES.md).
+Back to [the opening](#the-socket), [what is next](#next-part) and [the retries](RETRIES.md).
 
 ## Last's Part
 
 Of [nothing](#no-such-heading).
+
+### A Part of Its Own
+
+Which lies on its part's page.
+
+## Coming Next
+
+What comes, after [the last part](#lasts-part).
+
+### Next Part
+
+Back to [what comes](#coming-next).
 EOF
 bash "${pages}" cut "${made}/one.md" "${made}/cut"
 laid=$(cd "${made}/cut" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
-want="./PROTOCOL.md ./protocol/first-part.md ./protocol/lasts-part.md ./protocol/the-socket.md "
+want="./PROTOCOL.md ./protocol/coming-next.md ./protocol/coming-next/next-part.md "
+want+="./protocol/first-part.md ./protocol/lasts-part.md ./protocol/the-socket.md "
 want+="./protocol/the-socket/far-part.md ./protocol/the-socket/near-part.md "
 if [[ ${laid} == "${want}" ]]; then
   echo "PASS a made page is cut into a page for each part, named by its heading"
@@ -116,6 +137,14 @@ holds protocol/the-socket/far-part.md "[the retries](../../RETRIES.md)" \
   "a link from under the-socket/ to a file beside PROTOCOL.md climbs two folders"
 holds protocol/lasts-part.md "[nothing](#no-such-heading)" \
   "a link to an anchor no page holds is left as it was"
+holds protocol/coming-next/next-part.md "[what comes](../coming-next.md#coming-next)" \
+  "a part of Coming Next is a page under coming-next/, linked as one under the-socket/ is"
+holds protocol/the-socket/far-part.md "[what is next](../coming-next/next-part.md#next-part)" \
+  "a link from under the-socket/ to a page under coming-next/ climbs one folder into the other"
+holds PROTOCOL.md "  - [Next Part](protocol/coming-next/next-part.md)" \
+  "PROTOCOL.md lists a page of Coming Next's under Coming Next's own"
+holds protocol/lasts-part.md "### A Part of Its Own" \
+  "a part of a part that isn't cut again stays on its part's page"
 holds PROTOCOL.md "  - [Far Part](protocol/the-socket/far-part.md)" \
   "PROTOCOL.md lists a page of The Socket's under The Socket's own"
 bash "${pages}" join "${made}/cut" > "${made}/joined.md"
@@ -183,12 +212,164 @@ fi
 # A page whose heading has no blank line before it.
 awk '/^## Last.s Part$/ { blank = 0 } blank { print ""; blank = 0 } /^$/ { blank = 1; next } 1' \
   "${made}/one.md" > "${made}/tight.md"
+want="protocol-pages.sh: line 27 opens a page with no blank line before it, "
+want+="which a page of its own would lose"
 if said=$(bash "${pages}" cut "${made}/tight.md" "${made}/tight" 2>&1); then
   fail "a page opened with no blank line before it was cut"
-elif [[ ${said} == *"line 27 opens a page with no blank line before it"* ]]; then
-  echo "PASS a page opened with no blank line before it is refused, naming its line"
+elif [[ ${said} == "${want}" ]]; then
+  echo "PASS a page opened with no blank line before it is refused, naming its line alone"
 else
   fail "a page opened with no blank line before it is refused as: ${said}"
+fi
+
+# What a refusal of a page named twice says around the two lines it
+# names: each case below wants the whole of what its cut said, so a
+# refusal that said more, or left its advice out, fails it.
+ahead="protocol-pages.sh: "
+after=": one file cannot hold both, so name one otherwise"
+
+# Two headings that name one page, a part between them: refused before
+# a file is laid, so the page mended is cut into the same folder, and
+# what the folder held before is left as it lay.
+mkdir "${made}/twice"
+echo "Kept." > "${made}/twice/RETRIES.md"
+{
+  cat "${made}/one.md"
+  printf '\n### Other Part\n\nBetween the two.\n'
+  printf '\n### Next Part?\n\nNamed as the first is.\n'
+} > "${made}/twice.md"
+want='line 48, "### Next Part?", opens protocol/coming-next/next-part.md, '
+want+='which line 40, "### Next Part", opened'
+if said=$(bash "${pages}" cut "${made}/twice.md" "${made}/twice" 2>&1); then
+  fail "two headings that name one page were cut, the later over the earlier"
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
+  echo "PASS two headings that name one page are refused, naming both lines and headings"
+else
+  fail "two headings that name one page are refused as: ${said}"
+fi
+held="no folder"
+if [[ -d ${made}/twice ]]; then
+  held=$(cd "${made}/twice" && find . -mindepth 1 | sort | tr '\n' ' ')
+fi
+if [[ ${held} == "./RETRIES.md " ]]; then
+  echo "PASS a cut refused for a page named twice lays no file and takes none away"
+else
+  fail "a cut refused for a page named twice left its folder holding: ${held}"
+fi
+if said=$(bash "${pages}" cut "${made}/one.md" "${made}/twice" 2>&1); then
+  echo "PASS the page mended is cut into the folder its refused cut was asked into"
+else
+  fail "the page mended, cut into the folder its refused cut was asked into: ${said}"
+fi
+
+# Two parts that name one page.
+{
+  cat "${made}/one.md"
+  printf '\n## First part!\n\nNamed as the first is.\n'
+} > "${made}/again.md"
+want='line 44, "## First part!", opens protocol/first-part.md, '
+want+='which line 5, "## First Part", opened'
+if said=$(bash "${pages}" cut "${made}/again.md" "${made}/again" 2>&1); then
+  fail "two parts that name one page were cut, the later over the earlier"
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
+  echo "PASS two parts that name one page are refused, naming both lines and headings"
+else
+  fail "two parts that name one page are refused as: ${said}"
+fi
+# The folder that cut was asked into wasn't there before it: the cut
+# made it, and takes back no more than the protocol/ it made in it.
+held="no folder"
+if [[ -d ${made}/again ]]; then
+  held=$(cd "${made}/again" && find . -mindepth 1 | sort | tr '\n' ' ')
+fi
+if [[ ${held} == "" ]]; then
+  echo "PASS a cut refused into a folder it made leaves that folder, holding nothing"
+else
+  fail "a cut refused into a folder it made left of it: ${held}"
+fi
+
+# Three parts that name one page, a part after them: the last of them
+# is said with the first, and the page they name, not the last page.
+{
+  sed '/^## Coming Next$/,$d' "${made}/one.md"
+  printf '## First part!\n\nNamed as the first is.\n\n'
+  printf '## First part?\n\nNamed so too.\n\n'
+  sed -n '/^## Coming Next$/,$p' "${made}/one.md"
+} > "${made}/thrice.md"
+want='line 40, "## First part?", opens protocol/first-part.md, '
+want+='which line 5, "## First Part", opened'
+if said=$(bash "${pages}" cut "${made}/thrice.md" "${made}/thrice" 2>&1); then
+  fail "three parts that name one page were cut, the later over the earlier"
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
+  echo "PASS three parts that name one page are refused, naming the last and the first alone"
+else
+  fail "three parts that name one page are refused as: ${said}"
+fi
+
+# Two headings named alike under two parts cut again name two pages.
+{
+  cat "${made}/one.md"
+  printf '\n### Near Part\n\nOf what is not built.\n'
+} > "${made}/alike.md"
+if ! said=$(bash "${pages}" cut "${made}/alike.md" "${made}/alike" 2>&1); then
+  fail "two headings named alike under two parts are refused as: ${said}"
+elif grep -qF "Of what is not built." "${made}/alike/protocol/coming-next/near-part.md" \
+  && grep -qF "Of [the far part]" "${made}/alike/protocol/the-socket/near-part.md"; then
+  echo "PASS two headings named alike under two parts cut again are each a page"
+else
+  fail "two headings named alike under two parts cut again are not each a page"
+fi
+
+# A heading in a fence of code opens no page, so one that bears the
+# name of a part, or of a part's part, names no page twice.
+awk '{ print ($0 == "## Not a Part" ? "## First Part\n### Far Part" : $0) }' \
+  "${made}/one.md" > "${made}/fenced.md"
+if ! said=$(bash "${pages}" cut "${made}/fenced.md" "${made}/fenced" 2>&1); then
+  fail "a heading in a fence that bears a part's name is refused as: ${said}"
+elif grep -qxF "## First Part" "${made}/fenced/protocol/the-socket/near-part.md" \
+  && grep -qxF "### Far Part" "${made}/fenced/protocol/the-socket/near-part.md"; then
+  echo "PASS a heading in a fence of code that bears a part's name names no page twice"
+else
+  fail "a heading in a fence that bears a part's name isn't where it lay"
+fi
+
+# Two headings named alike under a part that isn't cut again are one
+# page's anchors and open no page.
+{
+  sed '/^## Coming Next$/,$d' "${made}/one.md"
+  printf '### A part of its own?\n\nNamed as the one above is.\n\n'
+  sed -n '/^## Coming Next$/,$p' "${made}/one.md"
+} > "${made}/uncut.md"
+if ! said=$(bash "${pages}" cut "${made}/uncut.md" "${made}/uncut" 2>&1); then
+  fail "two headings named alike under a part not cut again are refused as: ${said}"
+elif grep -qxF "### A Part of Its Own" "${made}/uncut/protocol/lasts-part.md" \
+  && grep -qxF "### A part of its own?" "${made}/uncut/protocol/lasts-part.md"; then
+  echo "PASS two headings named alike under a part not cut again stay on its page"
+else
+  fail "two headings named alike under a part not cut again aren't both on its page"
+fi
+
+# A refusal says each control byte of both its headings as «?», so no
+# page's words drive the terminal of whoever cuts it. The earlier
+# heading holds every such byte a line can: each below a space but
+# the line's own end and the byte no text holds, and the one after
+# the last letter. The later one holds a letter past ASCII and a
+# mark the page's name drops, which a refusal says as they stand.
+bytes=$(printf '\001\002\003\004\005\006\007\010\011\013\014\015\016\017\020')
+bytes+=$(printf '\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037\177')
+{
+  cat "${made}/one.md"
+  printf '\n### Odd%s Part\n\nWith every byte that drives a terminal.\n' "${bytes}"
+  printf "\n### Odd Part\007é'\n\nNamed as the one above is.\n"
+} > "${made}/bytes.md"
+want="line 48, \"### Odd Part?é'\", opens protocol/coming-next/odd-part.md, "
+want+="which line 44, \"### Odd${bytes//?/?} Part\", opened"
+if said=$(bash "${pages}" cut "${made}/bytes.md" "${made}/bytes" 2>&1); then
+  fail "two headings that name one page, one with control bytes, were cut"
+elif [[ ${said} == "${ahead}${want}${after}" ]]; then
+  echo "PASS a refusal says a heading's control bytes as «?» and its other bytes as they are"
+else
+  fail "a refusal says a heading's control bytes as: $(printf '%q' "${said}")"
 fi
 
 exit "${failed}"

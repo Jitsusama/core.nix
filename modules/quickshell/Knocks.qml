@@ -5,8 +5,9 @@ pragma Singleton
 // comes without a sound, so this is how he knows one's for him (Joel,
 // 2026-11-12: "the slack sound is the only way i notice"). Never while a
 // call is on, and once for a burst, so three lines sent together knock
-// once, as does one behind his safe word's knock. One the daemon says `alarms`, someone stopping his agents with his
-// safe word, knocks whatever holds, and the calls program isn't asked.
+// once, as does one behind his safe word's knock. One the daemon says
+// `alarms`, someone stopping his agents with his safe word, knocks
+// whatever holds, and the calls program isn't asked.
 //
 // It is held by what holds the want bell, read where the bell reads it
 // (Sessions.qml's sounds): held notices, his away mark, his locked screen
@@ -19,18 +20,61 @@ pragma Singleton
 import qs
 import Quickshell
 import QtQuick
+import KeyTimes
 import "Knock.js" as Knock
 import "SessionLines.js" as SessionLines
 
 Singleton {
     id: root
 
-    // When the last burst of each kind began (Knock.js's kind), in
-    // milliseconds since 1970: none of a kind that never was.
+    // When the last burst of each kind began (Knock.js's kind), as
+    // `clock` said it: none of a kind that never was.
     property var last: ({})
 
-    // The time a knock is made at: now, but for a case that says its own.
-    property var clock: () => Date.now()
+    // The moment a knock is made at, in milliseconds on two clocks, but
+    // for a case that says its own: `ran`, the shell's monotonic clock,
+    // which nothing sets but which stands still while the machine
+    // sleeps, and `wall`, the wall's, which a sleep moves on but which
+    // is set, back as well as on. A burst is what both call one
+    // (Knock.js's begins). By the wall's alone a stamp left ahead of it
+    // took his safe word's sound, with no line, when the clock came
+    // round to it again; by the running clock alone a sleep begun
+    // inside two seconds of a knock left what was left of them to run
+    // after the wake (councils, 2026-12-12). Two silences are left: a
+    // sleep the wall's clock was set back across by its length, to
+    // within two seconds, and a wake at which the kernel moved the
+    // wall's clock on by nothing, on a machine with nothing to time
+    // its sleep by. And the wall's clock stepped inside a burst knocks
+    // a second time, the knock being the side to fail on.
+    property var clock: () => ({ ran: KeyTimes.now(), wall: Date.now() })
+
+    // The moment by `clock`, or none where its read throws or answers
+    // no time on either clock, each said in the journal: none knocks
+    // (Knock.js's begins). Each clock's time is read once, inside the
+    // guard, and kept as read: judged and then read again from what
+    // the clock answered, a time that changed between, or threw at
+    // its second read, was outside it (a council, 2026-12-12). Thrown
+    // out of the knock it left no sound and no line of the knock's
+    // own, and what the notice does after its knock undone (a
+    // council, 2026-12-12). It guards a clock to come:
+    // on a desktop today the notices' line is read on the plugin's
+    // clock before it reaches here (Daemon.qml's said), so a throw
+    // there stops the notice before its knock, and nothing a desktop
+    // runs answers no time.
+    function moment() {
+        let now;
+        try {
+            const read = root.clock();
+            now = { ran: read?.ran, wall: read?.wall };
+        } catch (error) {
+            console.warn(Knock.unread(error));
+            return undefined;
+        }
+        if (Knock.timed(now))
+            return now;
+        console.warn(Knock.timeless(now));
+        return undefined;
+    }
 
     // The want bell's word for `sound` now. Asked only as a knock is due
     // (chime), so a shell that shows notices alone reads nothing of the
@@ -46,10 +90,18 @@ Singleton {
             return;
         const became = Knock.knock(alarms, held(sound));
         const kind = Knock.kind(alarms, became);
-        const now = root.clock();
+        const now = root.moment();
         if (!Knock.free(now, kind, root.last))
             return;
-        root.last = Object.assign({}, root.last, { [kind]: now });
+        // A knock with no moment leaves the burst that stood: stamped
+        // with none, one failed read wiped it, and the good read behind
+        // it knocked a third time (a council, 2026-12-12). It begins
+        // none either, so with no burst standing the message behind it
+        // knocks too, and a clock that is never read knocks every
+        // message, each behind its line, with no bound: the knock is
+        // the side to fail on, and a knock held is held all the same.
+        if (now !== undefined)
+            root.last = Object.assign({}, root.last, { [kind]: now });
         const played = 'exec "$2" --volume=0.4 "$3"';
         if (became === "knocked")
             Niri.spawn(["sh", "-c", alarms ? played : `"$1" || ${played}`, "chime",

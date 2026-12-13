@@ -179,16 +179,22 @@ function sourceNamed(all, nameOf, provider) {
 
 // Whether an opening leaves finding home and joining its sources to a
 // slice after its fill's frame (Launcher.qml's fillFound), since the card
-// already shows what was kept: only home's fill, run by `filled()` and so
+// already shows what was kept: only a fill run by `filled()`, and so
 // sure of a slice to follow, with a home kept for the card to stand on
-// until then. A place's fill, whose steps into it run in the open, and any
-// other opening find and join there as ever (H6EDLC, 2026-11-18). Nor
+// until then (H6EDLC, 2026-11-18). A place's fill does where the place is
+// `plain`, a collection's own that leads nowhere deeper and lands on no
+// row, the card showing it as its chord drew it until then: its
+// joining and its search ran 4 to 10 ms of the one turn its fill is, and
+// that turn held Joel's thread 13 to 27 ms in 14 openings past 30 ms in
+// one evening (2026-12-11). Any other place's steps into it read what's
+// joined, so it and any other opening find and join in the open. Nor
 // while the screen may be shared (`shared`, Shared.js's hidden): home kept
 // from before a share can name what it hides, an ask or a copy, which its
 // first frame would draw on the shared screen (5GLTPH, 2026-11-19). An
 // opening that never says counts as shared, as Shared.js fails closed.
 function findsLater(opening) {
-    return opening.byFill && !opening.intoPlace && opening.kept > 0 && opening.shared === false;
+    return opening.byFill && opening.kept > 0 && opening.shared === false
+        && (!opening.intoPlace || opening.plain === true);
 }
 
 // Whether a chord may draw home's kept card before it's filled in
@@ -454,12 +460,14 @@ function sharedMidOpening(opening) {
     return opening.finding === true ? "find" : "";
 }
 
-// Whether that slice, or a key, a click, a chord or a share run before it, searches
-// home again rather than only joining: only where the open would have
-// found home, and never for a chord, which steps away from it at once, or
-// once a step taken or a word typed has found its own.
+// Whether that slice, or a key, a click, a chord, a walk or a share run before it,
+// searches home again rather than only joining: only where the open would
+// have found home, or the place its fill left unsearched (`place`), and
+// never for a chord or a walk, which steps away from it at once, or once a
+// step taken past where it opened (`held`) or a word typed has found its own.
 function findsAgain(by, stands) {
-    return stands.home && by !== "chord" && stands.held === 0 && stands.typed === "";
+    return (stands.home || stands.place === true) && by !== "chord" && by !== "walk"
+        && stands.held === 0 && stands.typed === "";
 }
 
 // How a kept opening's sources woke: the longest slice, and the longest

@@ -81,6 +81,7 @@ from live_page import (
     Served,
     a_press_with_no_click_lets_a_key_act,
     first_press_only_shows,
+    goes_up_on_minus,
     readied,
     serving,
     shown_by_its_cap,
@@ -167,7 +168,7 @@ KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # files' bodies, 332 of them the three faces. The elements are 80 in the list of keys and its
 # switch, 24 in the document's head, 19 in the page's head, 28 in the outline's two rows and their
 # drawings and 14 round them, with two of room.
-BUDGET = Budget(files=40, kilobytes=468, elements=167)
+BUDGET = Budget(files=40, kilobytes=469, elements=167)
 CELLS_SITE = "cells/"
 
 
@@ -687,6 +688,16 @@ def test_stepping_out_shuts_what_is_open_deepest_one_level_a_press(
         "data-id", named("repository", CORE)
     )
     expect(code_page.locator("#outline .open"), "something stayed open").to_have_count(0)
+
+
+def test_minus_lets_go_of_a_name_and_with_nothing_left_goes_up_to_your_sites(
+    code_page: Page,
+) -> None:
+    """Minus lets go of a name being found and stays; pressed again it follows the way home."""
+    code_page.keyboard.press("/")
+    code_page.locator("#find").fill("notes")
+    code_page.keyboard.press("Enter")
+    goes_up_on_minus(code_page, ["#finding:not([hidden])"])
 
 
 def test_stepping_out_shuts_a_row_the_find_hides_and_then_lets_go_of_the_name(

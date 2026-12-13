@@ -17,13 +17,16 @@ mod support;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
 use portal::cells;
+use portal::crossing::here::{Here, Known};
 use portal::lines;
 use portal::looks::answer::{Answer, Names, Pick};
+use portal::node::machine::Here as Machine;
 use portal::node::{self, Heard, Named, Node};
 use portal::reach::{self, Reach, Sprouting};
 use portal::sprout::Started;
@@ -742,10 +745,10 @@ fn a_choice_he_picked_is_his_answer_s_steer_with_the_choice_s_value_whole() {
         raised: Some(4),
         picked: Some(Box::new(picked)),
     };
-    node::saw(&node, &answer, 1_796_731_200).expect("the node hands it on");
+    let talk = node::saw(&node, &answer, 1_796_731_200).expect("the node hands it on");
     // The steer that says he saw a look, with the choice's value in
     // that word's place letter for letter, and never its label.
-    let steer = json!({"act": "answer", "look": "L7", "from": "joel",
+    let steer = json!({"act": "answer", "look": "L7", "from": "joel", "id": talk,
         "at": "2026-12-08T12:00:00.000Z", "value": " keep\tit", "raised": 4});
     assert_eq!(
         heard(&told, "the steer"),
@@ -936,4 +939,97 @@ fn the_realm_the_node_keeps_is_read_where_none_is_named() {
     .node()
     .expect("the kept realm names it");
     assert_eq!(node.socket, Path::new("/run/user/1000/mycelium/home.sock"));
+}
+
+#[test]
+fn the_machine_the_node_runs_on_is_the_one_its_list_of_machines_marks_here() {
+    // Its machines as a room's node listed them on 12 December
+    // 2026, cut to `here` as they are asked for.
+    let (_folder, node, asked) = answering(|asked| {
+        let machines = json!([
+            {"here": false, "key": "machine:kestrel", "kind": "machine"},
+            {"here": true, "key": "machine:wren", "kind": "machine"},
+        ]);
+        json!({"id": asked["id"], "records": machines})
+    });
+    let named = node::machine::here(&node).expect("the node answers");
+    assert_eq!(named, Machine::Named("wren".to_owned()));
+    let list = json!({"id": 2, "ask": "list", "kind": "machine", "fields": ["here"]});
+    assert_eq!(heard(&asked, "the list"), list, "asked otherwise");
+    // One that lists none as its own hasn't measured its own yet,
+    // which is told from one that refuses the list and from one
+    // that isn't there.
+    let (_folder, unmeasured, _asked) = answering(|asked| {
+        let other = json!({"here": false, "key": "machine:kestrel", "kind": "machine"});
+        json!({"id": asked["id"], "records": [other]})
+    });
+    let said = node::machine::here(&unmeasured).expect("the node answers");
+    assert_eq!(said, Machine::Unmeasured);
+    let (_folder, refusing, _asked) = answering(|asked| {
+        let refused = json!({"code": "unknown-kind", "message": "this node holds no \"machine\""});
+        json!({"id": asked["id"], "error": refused})
+    });
+    let said = node::machine::here(&refusing).expect("the node answers");
+    assert_eq!(said, Machine::Unlisted);
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert!(
+        node::machine::here(&nowhere).is_err(),
+        "a node that isn't there said which machine it runs on"
+    );
+}
+
+/// What a node came to say of its machine, waited for.
+fn said(here: &Here) -> Known<'_> {
+    let started = Timed::start();
+    while here.known() == Known::Unsaid {
+        assert!(
+            started.within(PATIENCE),
+            "what the node said of its machine was never kept: it {}",
+            started.said(PATIENCE)
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    here.known()
+}
+
+/// How often the node of the case below has been asked its machines.
+static MEASURING: AtomicUsize = AtomicUsize::new(0);
+
+#[test]
+fn a_window_is_told_its_node_s_machine_once_the_node_has_measured_it() {
+    // A node in its first minute lists no machine as its own, and
+    // is asked again until it does: the third time, here.
+    let (_folder, node, asked) = answering(|asked| {
+        let here = MEASURING.fetch_add(1, Ordering::SeqCst) >= 2;
+        let own = json!({"here": here, "key": "machine:wr\u{1b}en\n", "kind": "machine"});
+        json!({"id": asked["id"], "records": [own]})
+    });
+    let here = Here::asked(node, Duration::from_millis(20));
+    assert_eq!(
+        here.known(),
+        Known::Unsaid,
+        "said before the node was heard"
+    );
+    for nth in ["first", "second", "third"] {
+        heard(&asked, &format!("the {nth} ask"));
+    }
+    // Its name is kept on one line, as a cell's machine is read.
+    assert_eq!(said(&here), Known::Named("wren"), "its name as kept");
+    // Once named it is asked no more, and a node that refuses the
+    // list is asked once and known never to say.
+    let quiet = asked.recv_timeout(Duration::from_millis(200));
+    assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "asked again");
+    let (_folder, refusing, asked) = answering(|asked| {
+        let refused = json!({"code": "unknown-kind", "message": "this node holds no \"machine\""});
+        json!({"id": asked["id"], "error": refused})
+    });
+    let unlisted = Here::asked(refusing, Duration::from_millis(20));
+    heard(&asked, "its one ask");
+    let quiet = asked.recv_timeout(Duration::from_millis(200));
+    assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "asked again");
+    assert_eq!(said(&unlisted), Known::Unlisted, "a refusal read otherwise");
 }

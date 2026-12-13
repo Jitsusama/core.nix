@@ -52,7 +52,7 @@ async fn each_refusal_of_an_act_leaves_one_line_in_the_nodes_log_and_names_the_a
         &dir.path().join("node.sock"),
         &json!({"waits": {"runs": [stored("sleep"), "600"]}}),
     );
-    let running = shared.acts.begin("waits", "K3STR1", "skiff");
+    let running = shared.acts.begin("waits", "K3STR1", "skiff", None);
     let _running = running.expect("nothing of the name runs yet");
     let mut several = act_as_a_run("waits", "skiff");
     several.work.needs.push(Need::Machine("kestrel".to_owned()));

@@ -535,7 +535,8 @@ fn check_command(command: &[String]) -> Result<(), String> {
 
 /// Refuses a class of the account with a root that isn't a plain
 /// absolute path, or with no name or the name of the count's own row for
-/// what lies under no root, which is told from a class by its name, and
+/// what lies under no root, which is told from a class by its name, or
+/// with a `/` in its name or in who makes it or what it's for, and
 /// a budget on a class the account doesn't declare, or on each folder
 /// of one that counts none apart, a root two classes declare, and a
 /// kind of the store's holders that would hold nothing or can't be
@@ -570,6 +571,13 @@ fn plain_classes(account: &Counting) -> Result<(), String> {
     for (name, class) in classes {
         if name.trim().is_empty() || name == crate::accounting::NO_CLASS {
             return Err(format!("a class of the account can't be named {name:?}"));
+        }
+        for (what, word) in [
+            ("the name of a class of the account".to_owned(), name),
+            (format!("who makes the class {name:?}"), &class.made_by),
+            (format!("what the class {name:?} is for"), &class.what_for),
+        ] {
+            crate::accounting::told_whole(&what, word)?;
         }
         if let Some(root) = class.roots.iter().find(|root| !plain_absolute(root)) {
             return Err(format!("{} is not a plain absolute path", root.display()));

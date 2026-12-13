@@ -14,7 +14,9 @@ Each case holds one thing the page does and is named for it. They stand in
 the order the page is met: what it draws at rest, what a reading may and may
 not move, its keys and its pointer, a cell opened, the same cells as an
 outline, its addresses, its foot, its feeds, its size and cost, its look, and
-the web-design skill's page checks. A wait is on what the page says of
+the web-design skill's page checks. The names on a fleet's realm stand after a
+day's, and going closer after the keys, the view that follows them last of it. A
+wait is on what the page says of
 itself, its `data-state`, a count or a word, never on the clock, and what was
 painted is read off the canvas's own pixels. Anything the page logs fails the
 case that opened it, but for the browser's own lines once a case takes the
@@ -26,16 +28,22 @@ hold a copy of the names that realm is known by.
 """
 
 import json
+import math
 import re
+import statistics
+from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, readied
+from fleet_live import LINES_READ, crosses
+from live_page import LOOKS, SIZES, Budget, Opened, Served, goes_up_on_minus, readied
 from map_live import (
     DAY_CELLS,
     DAY_MARKS,
     DAY_PAIRS,
     DESK_SIZE,
+    FLEET_MARKS,
     GROWN_NEEDS,
     HERE,
     MARKS,
@@ -51,6 +59,10 @@ from map_live import (
     balance,
     drawn_whole,
     feeding,
+    fleet,
+    fleet_names,
+    fleet_needs,
+    fleet_strong,
     foot,
     grown,
     here,
@@ -67,6 +79,8 @@ from map_live import (
 from playwright.sync_api import Browser, Locator, Page, expect
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from stand_in_daemon import StandIn
 
 # The server watches a node that went again every 2 seconds, so its return shows inside this.
@@ -102,9 +116,10 @@ DRAWN = {
     RECEPTOR: "receptor",
 }
 # The foot's line at rest on node.json's realm, at a desk and on a phone, which leaves out the
-# pairs and when it was read; osprey runs short of processor there, so it is named.
+# pairs and when it was read; osprey runs short of processor there, so it is named. The space
+# after each dot is one no line breaks at (footing.ts), so no line of the foot ends on a dot.
 FOOT = re.compile(
-    r"^7 cells · 5 pairs talking · 1 needs you n · read \d\d:\d\d · osprey: cpu short$"
+    r"^7 cells ·\xa05 pairs talking ·\xa01 needs you n ·\xa0read \d\d:\d\d ·\xa0osprey: cpu short$"
 )
 PHONE_FOOT = "7 cells · 1 needs you n · osprey: cpu short"
 REACHING = "Reaching this machine's node."
@@ -324,8 +339,11 @@ NAMES_AND_LINES = f"""() => {{
 
 
 # The most names a desk's window says at rest: the cell the keys are on, each of the five
-# that need him or are stuck, and the eight busiest others; a phone says three.
+# that need him or are stuck, and the eight busiest others; a phone says three. And the
+# fewest: a desk says one beside the keys' own, since a name that needs him is always said
+# there; a phone, with no edge to stand one off the web at, may say the keys' own alone.
 MOST_NAMES = {DESK_SIZE[0]: 14, PHONE_SIZE[0]: 3}
+FEWEST_NAMES = {DESK_SIZE[0]: 2, PHONE_SIZE[0]: 1}
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -338,9 +356,259 @@ def test_a_days_names_lie_over_no_other_name_and_no_line(
         cursor = here(tab.page)
         assert cursor in found["said"], f"the cell the keys are on, {cursor}, wasn't named"
         names = [each for each in found["said"] if each.startswith("C")]
-        assert 1 < len(names) <= MOST_NAMES[size[0]], f"the map said {len(names)} names: {names}"
+        fewest, most = FEWEST_NAMES[size[0]], MOST_NAMES[size[0]]
+        assert fewest <= len(names) <= most, f"the map said {len(names)} names: {names}"
         assert found["over"] == [], f"names lie over each other: {found['over']}"
         assert found["under"] == [], f"ink was painted under the names {found['under']}"
+
+
+# His desk's two windows, where the map failed him on 12 December 2026, and a phone's.
+FLEET_SIZES = [(1728, 1000), (1280, 800), PHONE_SIZE]
+# The most characters a name at rest says, and the most the name the keys are on does; and
+# a cell of the fleet that has said nothing, in open ground, whose name is between the two.
+SHORT_NAME = 28
+WHOLE_NAME = 64
+LONG_NAMED = "F0076"
+# How far past the ground a name's ink may reach: the room layout.ts's groundOf leaves round
+# a name's box, and a px of a letter's own overhang. How many names that need him may lie
+# over the web for want of a clear place. The ground's edges on a phone, the
+# width under which a page is one, and how far round the head's words no name may stand,
+# beside them and under them (layout.ts's groundOf and keepOf, page.ts).
+NAME_EDGE = 8
+SETTLED = 1
+PHONE_EDGE = 12
+PHONE_UNDER = 640
+HEAD_BESIDE = 30
+HEAD_UNDER = 14
+# What the map says of its names and marks: each name by its cell, its words without what
+# follows them, the box of its ink and how it is drawn; each mark's box; how many names
+# stand off their marks on a hair of a leader; where the ink of the head's words ends; and
+# the page's width and the window's height.
+NAMES_READ = """() => {
+  const box = (each) => {
+    const edges = each.getBoundingClientRect();
+    return [edges.left, edges.top, edges.right, edges.bottom];
+  };
+  const ink = (found) => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector(found));
+    return box(range);
+  };
+  const head = [ink("#title"), ink(".purpose")];
+  return {
+    names: [...document.querySelectorAll("#names text[data-name]")].map((each) => ({
+      cell: each.dataset.name,
+      words: each.firstChild.textContent,
+      box: box(each),
+      quiet: each.classList.contains("minor"),
+      here: each.classList.contains("here"),
+    })),
+    marks: Object.fromEntries([...document.querySelectorAll("#cells [data-key]")].map((each) =>
+      [each.dataset.key.slice(2), box(each.querySelector(".cell"))])),
+    hairs: document.querySelectorAll("#names .hair").length,
+    head: [Math.max(head[0][2], head[1][2]), head[1][3]],
+    ground: [document.querySelector(".page").clientWidth,
+      document.documentElement.clientHeight],
+  };
+}"""
+
+type Box = list[float]
+
+
+@dataclass(frozen=True)
+class Name:
+    """A name as the map drew it: whose, its words, the box of its ink and how it is drawn."""
+
+    cell: str
+    words: str
+    box: Box
+    quiet: bool
+    here: bool
+
+
+@dataclass(frozen=True)
+class Names:
+    """What the map drew of its names, with what a name may not lie over or leave."""
+
+    names: list[Name]
+    marks: dict[str, Box]
+    hairs: int
+    head: tuple[float, float]
+    ground: tuple[float, float]
+
+    @property
+    def phone(self) -> bool:
+        """Say whether the page is a phone's, as page.ts judges it by its width."""
+        return self.ground[0] < PHONE_UNDER
+
+    @property
+    def quiet(self) -> list[Name]:
+        """Give the names of the busiest others, drawn quietly."""
+        return [each for each in self.names if each.quiet]
+
+
+def names_read(page: Page) -> Names:
+    """Read the map's names and marks as it drew them."""
+    found = page.evaluate(NAMES_READ)
+    names = [Name(**each) for each in found["names"]]
+    return Names(
+        names, found["marks"], found["hairs"], tuple(found["head"]), tuple(found["ground"])
+    )
+
+
+def meet(one: Box, other: Box) -> bool:
+    """Say whether two boxes lie over each other by more than a px each way."""
+    across = min(one[2], other[2]) - max(one[0], other[0])
+    down = min(one[3], other[3]) - max(one[1], other[1])
+    return across > 1 and down > 1
+
+
+def off_the_ground(name: Name, found: Names) -> list[str]:
+    """Say each way `name` leaves the ground the map keeps, or runs under the head's words."""
+    width, height = found.ground
+    edge = PHONE_EDGE if found.phone else EDGE
+    right, bottom = found.head
+    box, astray = name.box, []
+    if box[0] < edge - NAME_EDGE or box[2] > width - edge + NAME_EDGE:
+        astray.append(f"{name.words} leaves the ground sideways: {box}")
+    if box[3] > height - FOOT_ROOM + NAME_EDGE or box[1] < 0:
+        astray.append(f"{name.words} leaves the ground: {box}")
+    # The head keeps the corner its ink takes at a desk, and the whole of a phone's top.
+    beside = found.phone or box[0] < right + HEAD_BESIDE - NAME_EDGE
+    if box[1] < bottom + HEAD_UNDER - NAME_EDGE and beside:
+        astray.append(f"{name.words} runs under the head's words: {box}")
+    if box[1] < HEAD - NAME_EDGE:
+        astray.append(f"{name.words} runs under the mark's line: {box}")
+    return astray
+
+
+def names_astray(page: Page) -> tuple[Names, list[str]]:
+    """Read the fleet's names as drawn, and say each that lies where no name may.
+
+    Judged from outside, on what is drawn: none but the name the keys are on lies across the
+    straight line between two marks whose pair is one of the fleet's strong ones, or over a
+    mark; no two meet; and none leaves the ground the map keeps, runs under the head's words
+    or is cut by the window's edge. The realm's ties fade by the second, so each run lays
+    its web out a little otherwise, and in a rare one a single name that needs him finds no
+    clear place within a hair's reach: one such is let by, and no more.
+    """
+    found = names_read(page)
+    places = placed(page)
+    strong = fleet_strong()
+    astray: list[str] = []
+    settled: list[str] = []
+    for name in found.names:
+        box = name.box
+        inner = [box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1]
+        over = [ends for ends in strong if crosses(places[ends[0]], places[ends[1]], inner)]
+        under = [cell for cell, mark_box in found.marks.items() if meet(box, mark_box)]
+        if (over or under) and not name.here:
+            # A name that needs him is said even where its corner of the ground holds no
+            # clear place for it, over the least of the web; a quiet one never is.
+            (astray if name.quiet else settled).append(
+                f"{name.words} lies over {len(over)} heavy lines and the marks {under}"
+            )
+        astray.extend(off_the_ground(name, found))
+    if len(settled) > SETTLED:
+        astray.extend(settled)
+    for at, one in enumerate(found.names):
+        astray.extend(
+            f"{one.words} meets {other.words}"
+            for other in found.names[at + 1 :]
+            if meet(one.box, other.box)
+        )
+    return found, astray
+
+
+# Joel, 12 December 2026, of the map on his own fleet: "text hides most of the network".
+# Seventeen names of 40 to 75 characters lay whole across the web's dense middle.
+@pytest.mark.parametrize("size", FLEET_SIZES)
+def test_a_fleets_names_are_short_and_lie_over_no_heavy_line_no_mark_and_no_other_name(
+    browser: Browser, fleet_served: Served, size: tuple[int, int]
+) -> None:
+    with visiting(browser, home(fleet_served), size) as tab:
+        tab.first(lambda page: drawn_whole(page, FLEET_MARKS))
+        found, astray = names_astray(tab.page)
+        assert astray == [], f"at {size} names lie where none may: {astray}"
+        cursor = here(tab.page)
+        own = [each for each in found.names if each.here]
+        assert [each.cell for each in own] == [cursor], f"the keys' own name: {own}"
+        rest = [each for each in found.names if not each.here]
+        long = [each.words for each in rest if len(each.words) > SHORT_NAME]
+        assert long == [], f"names at rest say more than {SHORT_NAME} characters: {long}"
+        whole = fleet_names()[cursor]
+        said = own[0].words
+        assert said == whole or (said.endswith("...") and whole.startswith(said[:-3])), (
+            f"the name the keys are on, {whole}, reads {said}"
+        )
+        if size == PHONE_SIZE:
+            assert len(found.names) <= MOST_NAMES[size[0]], f"a phone said {found.names}"
+            assert said.endswith("..."), f"a phone has no room for the whole of {said}"
+            return
+        cut = [each.words for each in rest if each.words.endswith("...")]
+        assert cut, f"no name was cut, proving nothing: {[each.words for each in rest]}"
+        needing = fleet_needs()
+        named = {each.cell for each in found.names if not each.quiet}
+        assert named - {cursor} == needing - {cursor}, (
+            f"the cells that need him are {needing}, and named {named}"
+        )
+        assert found.hairs > 0, "no name of the dense middle stands off it on a leader"
+        assert found.hairs < len(found.names), "every name stands off its mark"
+        pointed_at_says_more_than_a_name_at_rest(tab.page)
+        pointed_at_says_its_whole_name(tab.page)
+
+
+def pointed_at_says_its_whole_name(page: Page) -> None:
+    """Rest the pointer on a cell in open ground with a long name, which is then said whole.
+
+    Where the whole web leaves the whole of it no clear place, it is the longest cut that
+    has one, and whole once the view is close enough for the ground to hold it.
+    """
+    mark(page, LONG_NAMED).hover()
+    name = page.locator(f'#names [data-name="{LONG_NAMED}"]')
+    expect(name, "the pointer's name didn't take the page's ink").to_have_class(
+        re.compile(r"\bhere\b")
+    )
+    whole = fleet_names()[LONG_NAMED]
+    assert SHORT_NAME < len(whole) <= WHOLE_NAME, f"{whole} proves no whole long name"
+    words = "(each) => each.firstChild.textContent"
+    said = str(name.evaluate(words))
+    assert said == whole or whole.startswith(said.removesuffix("...")), (
+        f"the name the pointer is on, {whole}, reads {said}"
+    )
+    _, astray = names_astray(page)
+    assert astray == [], f"with the pointer on a cell, names lie where none may: {astray}"
+    page.locator("#web").focus()
+    for times in STEPS:
+        if str(name.evaluate(words)) != whole:
+            page.keyboard.press("+")
+            closer(page, times)
+    assert str(name.evaluate(words)) == whole, (
+        f"{STEPS[-1]} times in, {whole} still reads {name.evaluate(words)}"
+    )
+
+
+def pointed_at_says_more_than_a_name_at_rest(page: Page) -> None:
+    """Rest the pointer on cells in open ground until one says more than a name at rest does.
+
+    A cell that talks with no one stands in the ground the web leaves open, and is named
+    only while the keys or the pointer are on it: somewhere there the ground holds a longer
+    cut than a name at rest is given, which shows the pointer's name is tried longer.
+    """
+    names = fleet_names()
+    talking = {end for tie in fleet()["tie"] for end in str(tie["key"])[len("tie:") :].split("~")}
+    alone = [cell for cell in names if cell not in talking and len(names[cell]) > SHORT_NAME]
+    said: dict[str, str] = {}
+    for cell in alone:
+        mark(page, cell).hover()
+        name = page.locator(f'#names [data-name="{cell}"]')
+        expect(name, f"the pointer on {cell} said no name").to_have_class(re.compile(r"\bhere\b"))
+        said[cell] = str(name.evaluate("(each) => each.firstChild.textContent"))
+        if len(said[cell]) > SHORT_NAME:
+            break
+    assert any(len(each) > SHORT_NAME for each in said.values()), (
+        f"no name the pointer was on said more than one at rest does: {said}"
+    )
 
 
 def test_the_canvas_paints_each_line_it_says_it_drew(browser: Browser, day_served: Served) -> None:
@@ -568,6 +836,38 @@ def test_a_window_resized_keeps_the_picture(page: Page) -> None:
     assert page.evaluate(KEPT) == [], "a resize made the marks again"
     canvas = page.evaluate("() => document.querySelector('#lines').getBoundingClientRect().width")
     assert canvas == narrowed[0], f"the canvas kept {canvas} px of a {narrowed[0]} px page"
+
+
+# A receptor's square, as wide as it is drawn, with the radius of a cell's mark beside it.
+SQUARE = """([receptor, cell]) => {
+  const mark = (of) => document.querySelector(`#cells [data-key="c:${of}"]`);
+  return [Number(mark(receptor).querySelector("rect").getAttribute("width")),
+    Number(mark(cell).querySelector(".cell").getAttribute("r"))];
+}"""
+# How wide a receptor's square is for each px of its radius, and that radius at a desk and on
+# a phone (stage.ts, web.ts's radiusOf).
+SQUARE_SIDE = 1.7
+RECEPTOR_R = {DESK_SIZE[0]: 4, PHONE_SIZE[0]: 2.6}
+
+
+def test_a_receptors_square_is_a_phones_size_once_its_window_is_and_a_desks_again(
+    page: Page,
+) -> None:
+    _, radius = page.evaluate(SQUARE, [RECEPTOR, BUSIEST])
+    for size in (PHONE_SIZE, DESK_SIZE):
+        page.set_viewport_size({"width": size[0], "height": size[1]})
+        # The window is taken up a frame later: a cell's mark, drawn at another size, shows it.
+        page.wait_for_function(
+            f"""(was) => ({SQUARE})({json.dumps([RECEPTOR, BUSIEST])})[1] !== was""",
+            arg=radius,
+            timeout=SOON_MS,
+        )
+        at_rest(page)
+        side, radius = page.evaluate(SQUARE, [RECEPTOR, BUSIEST])
+        due = RECEPTOR_R[size[0]] * SQUARE_SIDE
+        assert abs(side - due) < STEP_WITHIN, (
+            f"in a window {size[0]} px wide a receptor's square is {side} px wide, not {due}"
+        )
 
 
 def test_a_reload_lays_the_same_record_out_to_the_same_picture(page: Page) -> None:
@@ -959,7 +1259,17 @@ FOCUSED = """() => {
 }"""
 # Each stop Tab makes from the top of the page at rest, in reading order: the skip link, the
 # way home, the keys, the map, the foot's words that are pressed, and then the page is left.
-STOPS = ["skip", "way-home", "way-keys", "web", "needs", "trouble", "sprout-way", "outline-way"]
+STOPS = [
+    "skip",
+    "way-home",
+    "way-keys",
+    "web",
+    "needs",
+    "trouble",
+    "near-way",
+    "sprout-way",
+    "outline-way",
+]
 
 
 def tabbed(page: Page, stops: int) -> list[str]:
@@ -974,10 +1284,8 @@ def tabbed(page: Page, stops: int) -> list[str]:
 def test_tab_reaches_each_control_once_in_reading_order_and_leaves_the_map(page: Page) -> None:
     reached = tabbed(page, len(STOPS))
     assert reached == STOPS, f"Tab stopped at {reached}"
-    page.keyboard.press("Shift+Tab")
-    page.keyboard.press("Shift+Tab")
-    page.keyboard.press("Shift+Tab")
-    page.keyboard.press("Shift+Tab")
+    for _ in STOPS[STOPS.index("web") + 1 :]:
+        page.keyboard.press("Shift+Tab")
     assert page.evaluate(FOCUSED) == "web", "Shift+Tab didn't come back to the map"
     page.keyboard.press("Shift+Tab")
     assert page.evaluate(FOCUSED) == "way-keys", "Shift+Tab didn't leave the map"
@@ -1008,6 +1316,1018 @@ def test_a_pointer_moved_onto_a_mark_gives_it_the_cursor_and_moves_nothing(page:
     expect(page.locator("#cells [data-here]"), "two marks held the cursor").to_have_count(1)
     assert moved(marks, placed(page)) == {}, "a pointer over a mark moved the map"
     is_shut(page)
+
+
+def test_minus_steps_out_of_a_cell_then_a_name_and_then_goes_up_to_your_sites(page: Page) -> None:
+    """Minus shuts new work's line, comes out of the cell, lets go of a name, then goes up."""
+    page.locator("#web").focus()
+    page.keyboard.press("/")
+    page.keyboard.type("sails")
+    page.keyboard.press("Enter")
+    mark(page, BUSIEST).click()
+    goes_in(page, BUSIEST)
+    page.keyboard.press("s")
+    page.keyboard.type("mend the sails")
+    page.locator("#web").focus()
+    goes_up_on_minus(
+        page, ["#sprouting:not([hidden])", "#opened:not([hidden])", "#finding:not([hidden])"]
+    )
+
+
+# A cell of the fleet's dense middle, and how many times in each press of plus goes, as the
+# map says it (data-closer): a step is one and a half times.
+MIDDLE_CELL = "F0005"
+STEP = 1.5
+STEPS = ["1.5", "2.25", "3.38"]
+# How near a mark must stand to where the view's arithmetic puts it, in px for each time
+# closer: a mark is written to the tenth of a px, and the view is read off two of them. And
+# how near a view read so must be to the step the keys asked for.
+VIEW_PX = 0.3
+STEP_WITHIN = 0.01
+# How far off a pointer's whole px the middle of the mark it rests on may be, each way.
+UNDER_PX = 0.75
+
+
+def closer(page: Page, times: str | None) -> None:
+    """Expect the map to say it is `times` times in and at rest, or the whole web for none."""
+    web = page.locator("#web")
+    if times is None:
+        expect(web, "the map never came back to the whole web").not_to_have_attribute(
+            "data-closer", re.compile("."), timeout=SOON_MS
+        )
+    else:
+        expect(web, f"the map never went {times} times in").to_have_attribute(
+            "data-closer", times, timeout=SOON_MS
+        )
+    expect(web, "the map never came to rest").to_have_attribute(
+        "data-state", "settled", timeout=SOON_MS
+    )
+
+
+def fleet_at_rest(browser: Browser, served: Served) -> Iterator[Page]:
+    """Open the map on the fleet's realm at a desk, drawn whole, the keys on the map."""
+    with visiting(browser, home(served)) as tab:
+        tab.first(lambda page: drawn_whole(page, FLEET_MARKS))
+        tab.page.locator("#web").focus()
+        yield tab.page
+
+
+@pytest.fixture
+def fleet_page(browser: Browser, fleet_served: Served) -> Iterator[Page]:
+    """Hand over the map on the fleet's realm at rest: the whole web, laid out and drawn."""
+    yield from fleet_at_rest(browser, fleet_served)
+
+
+def about(
+    before: dict[str, list[float]], after: dict[str, list[float]], point: list[float]
+) -> tuple[float, dict[str, tuple[list[float], list[float]]]]:
+    """Give how many times closer `after` is than `before`, and each mark off that view.
+
+    A view only scales the web about a point and moves it, so every mark of `after` stands
+    where its place in `before` falls, scaled about `point`: one that doesn't was laid out
+    again, or the view is not about `point`.
+    """
+    # Read off the two marks furthest apart across, which a tenth of a px moves least.
+    one = min(before, key=lambda cell: before[cell][0])
+    other = max(before, key=lambda cell: before[cell][0])
+    times = math.dist(after[one], after[other]) / math.dist(before[one], before[other])
+    off = {
+        cell: (after[cell], [point[at] + (place[at] - point[at]) * times for at in (0, 1)])
+        for cell, place in before.items()
+        if max(abs(after[cell][at] - point[at] - (place[at] - point[at]) * times) for at in (0, 1))
+        > VIEW_PX * max(1, times)
+    }
+    return times, off
+
+
+# One turn of the wheel at a point as the page hears it, timed on the page's own clock: how
+# long the frame that draws it took, from the frame's start to the end of the page's own
+# drawing in it, and what its painting of the lines cost, each in milliseconds.
+WHEELED = """([x, y, turn]) => new Promise((done) => {
+  let began = 0;
+  requestAnimationFrame(() => { began = performance.now(); });
+  document.querySelector("#web").dispatchEvent(new WheelEvent("wheel",
+    { deltaY: turn, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  requestAnimationFrame(() => done([performance.now() - began,
+    Number(document.querySelector("#lines").dataset.paintMs)]));
+})"""
+# How far a notch of the wheel turns it, as Chromium counts one, in px, and the least three
+# notches, and a pinch's four small turns, go closer.
+NOTCH = 100
+WHEELED_IN = 1.5
+PINCHED_IN = 1.2
+
+
+def test_a_wheel_turn_over_a_mark_goes_closer_and_leaves_that_mark_under_the_pointer(
+    fleet_page: Page, capsys: pytest.CaptureFixture[str]
+) -> None:
+    page = fleet_page
+    page.evaluate(MARKED)
+    before = placed(page)
+    radius = float(mark(page, MIDDLE_CELL).locator(".cell").get_attribute("r") or 0)
+    # A pointer rests on a whole px, so on the mark to within half of one.
+    at = [float(round(each)) for each in before[MIDDLE_CELL]]
+    page.mouse.move(*at)
+    page.mouse.wheel(0, -3 * NOTCH)
+    page.wait_for_function("() => document.querySelector('#web').dataset.closer !== undefined")
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    after = placed(page)
+    times, off = about(before, after, at)
+    assert times > WHEELED_IN, f"three notches toward the web went {times} times in"
+    assert off == {}, f"the wheel moved marks off the view about its pointer, (is, due): {off}"
+    strayed = math.dist(after[MIDDLE_CELL], at)
+    assert strayed <= UNDER_PX * times, f"the mark under the pointer is now {strayed} px off it"
+    assert page.evaluate(KEPT) == [], "the wheel made the marks again"
+    grown = float(mark(page, MIDDLE_CELL).locator(".cell").get_attribute("r") or 0)
+    assert abs(grown - radius * math.sqrt(times)) < VIEW_PX, (
+        f"a mark of {radius} px, {times} times in, is {grown} px: it grows with the root"
+    )
+    is_shut(page)
+    # Every turn is drawn in the frame it is heard in, so its cost is that frame's drawing.
+    cost = [page.evaluate(WHEELED, [*at, turn]) for turn in (-NOTCH, NOTCH) * 5]
+    with capsys.disabled():
+        print(
+            f"\na fleet of {FLEET_MARKS} cells cost each turn of the wheel, to draw and to "
+            f"paint, in ms: {[[round(each, 1) for each in turn] for turn in cost]}"
+        )
+    # Held to the middle of the ten: a shared builder's slowest turns measure the builder,
+    # and the quickest alone would pass nine slow ones.
+    middle = statistics.median(drawn for drawn, _ in cost)
+    assert middle <= KEY_MS, f"half the turns took {middle} ms or more: {cost}"
+    # Back out past the whole web: it stops there, where it was laid.
+    page.mouse.wheel(0, 8 * NOTCH)
+    closer(page, None)
+    assert moved(before, placed(page)) == {}, "the whole web came back elsewhere"
+
+
+def test_a_pinch_on_a_trackpad_goes_closer_about_the_pointer(fleet_page: Page) -> None:
+    page = fleet_page
+    before = placed(page)
+    at = [float(round(each)) for each in before[MIDDLE_CELL]]
+    page.mouse.move(*at)
+    scale = page.evaluate("() => devicePixelRatio")
+    # A trackpad's pinch is told as a wheel with Control held, in small turns.
+    page.keyboard.down("Control")
+    for _ in range(4):
+        page.mouse.wheel(0, -12)
+    page.keyboard.up("Control")
+    page.wait_for_function("() => document.querySelector('#web').dataset.closer !== undefined")
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    times, off = about(before, placed(page), at)
+    assert times > PINCHED_IN, f"a pinch went {times} times in"
+    assert off == {}, f"a pinch moved marks off the view about its pointer, (is, due): {off}"
+    assert page.evaluate("() => devicePixelRatio") == scale, "the browser zoomed the page too"
+
+
+# Two fingers down a hundred px apart, and how far each then moves out, a step at a time.
+FINGERS = ((600, 450), (700, 450))
+SPREAD = 80
+STEPPED = 8
+
+
+def test_two_fingers_pinch_the_web_about_their_middle_and_one_finger_drags_it(
+    fleet_page: Page,
+) -> None:
+    """Touch the map as a screen is touched, through the browser's own touch input."""
+    page = fleet_page
+    before = placed(page)
+    told = page.context.new_cdp_session(page)
+    told.send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 2})
+
+    def touch(kind: str, *fingers: tuple[float, float]) -> None:
+        points = [{"x": x, "y": y, "id": nth} for nth, (x, y) in enumerate(fingers)]
+        told.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+    (left, level), (right, _) = FINGERS
+    touch("touchStart", *FINGERS)
+    for step in range(1, STEPPED + 1):
+        out = step * SPREAD / STEPPED
+        touch("touchMove", (left - out, level), (right + out, level))
+    touch("touchEnd")
+    page.wait_for_function("() => document.querySelector('#web').dataset.closer !== undefined")
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    pinched = placed(page)
+    times, off = about(before, pinched, [(left + right) / 2, level])
+    wanted = (right - left + 2 * SPREAD) / (right - left)
+    assert abs(times - wanted) < STEP_WITHIN, f"fingers {wanted} times as far apart went {times}"
+    assert off == {}, f"a pinch moved marks off the view about its middle, (is, due): {off}"
+    touch("touchStart", FINGERS[0])
+    for step in range(1, STEPPED + 1):
+        touch("touchMove", (left + step * DRAGGED / STEPPED, level + step * DRAGGED / STEPPED / 2))
+    touch("touchEnd")
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    dragged = placed(page)
+    astray = {
+        cell: (dragged[cell], place)
+        for cell, place in pinched.items()
+        if abs(dragged[cell][0] - place[0] - DRAGGED) > VIEW_PX
+        or abs(dragged[cell][1] - place[1] - DRAGGED / 2) > VIEW_PX
+    }
+    assert astray == {}, f"a finger's drag didn't move these with it, (is, was): {astray}"
+    is_shut(page)
+
+
+def test_plus_goes_closer_about_the_keys_mark_and_as_many_minus_show_the_whole_web(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    before = placed(page)
+    at = before[here(page)]
+    for key, times in zip(("+", "=", "+"), STEPS, strict=True):
+        page.keyboard.press(key)
+        closer(page, times)
+    said, off = about(before, placed(page), at)
+    assert abs(said - STEP**3) < STEP_WITHIN, f"three steps went {said} times in"
+    assert off == {}, f"the steps moved marks off the view about the keys' mark: {off}"
+    assert page.url.endswith("/mycelium/"), f"the view was written into the address: {page.url}"
+    for out in (*reversed(STEPS[:-1]), None):
+        page.keyboard.press("-")
+        closer(page, out)
+    assert moved(before, placed(page)) == {}, "the whole web came back elsewhere"
+    assert page.url.endswith("/mycelium/"), f"minus left the page for {page.url}"
+    # The view is the reader's for now: a reload shows the whole web again.
+    page.keyboard.press("+")
+    closer(page, STEPS[0])
+    page.reload()
+    at_rest(page, FLEET_MARKS)
+    closer(page, None)
+
+
+def test_minus_steps_out_of_a_closer_view_and_goes_up_only_by_a_press_of_its_own(
+    fleet_page: Page,
+) -> None:
+    """Minus comes out a step at a press; held, it stops at the whole web; then it goes up."""
+    page = fleet_page
+    for times in STEPS:
+        page.keyboard.press("+")
+        closer(page, times)
+    goes_up_on_minus(page, [f'#web[data-closer="{times}"]' for times in reversed(STEPS)])
+
+
+def test_zero_shows_the_whole_web_from_a_closer_view_and_from_a_cell_opened_there(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    before = placed(page)
+    page.keyboard.press("+")
+    page.keyboard.press("+")
+    closer(page, STEPS[1])
+    page.keyboard.press("0")
+    closer(page, None)
+    assert moved(before, placed(page)) == {}, "0 showed the whole web elsewhere"
+    page.keyboard.press("+")
+    closer(page, STEPS[0])
+    page.keyboard.press("Enter")
+    goes_in(page, here(page))
+    page.keyboard.press("0")
+    is_shut(page)
+    closer(page, None)
+    assert moved(before, placed(page)) == {}, "0 from an opened cell left the web elsewhere"
+
+
+def test_a_cell_opened_from_a_closer_view_steps_out_to_that_view(fleet_page: Page) -> None:
+    page = fleet_page
+    page.keyboard.press("+")
+    page.keyboard.press("+")
+    closer(page, STEPS[1])
+    near = placed(page)
+    cell = here(page)
+    page.keyboard.press("Enter")
+    goes_in(page, cell)
+    assert moved(near, placed(page)) != {}, "going in to a cell moved nothing, proving nothing"
+    page.keyboard.press("-")
+    is_shut(page)
+    closer(page, STEPS[1])
+    assert moved(near, placed(page)) == {}, "stepping out didn't come back to the view he had"
+
+
+# How far a drag is taken across the map, how far a press may wander and still be one where
+# a drag would move the web, and how far where it would move nothing: past a press's slop
+# (presses.ts) and still on its mark, which takes a press 9 px round its middle or more.
+DRAGGED = 120
+WANDERED = 2
+WANDERED_FAR = (5, 3)
+
+
+def test_a_drag_moves_the_web_and_opens_nothing_and_a_press_still_opens_a_mark(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    whole = placed(page)
+    cell = here(page)
+    # At the whole web there is nowhere to move it to: a drag moves nothing and opens nothing.
+    page.mouse.move(*whole[cell])
+    page.mouse.down()
+    page.mouse.move(whole[cell][0] + DRAGGED, whole[cell][1], steps=6)
+    page.mouse.up()
+    is_shut(page)
+    assert moved(whole, placed(page)) == {}, "a drag moved the whole web"
+    # So a press that wanders across its mark there drags nothing, and is the press it was.
+    page.mouse.move(*whole[cell])
+    page.mouse.down()
+    page.mouse.move(whole[cell][0] + WANDERED_FAR[0], whole[cell][1] + WANDERED_FAR[1], steps=3)
+    page.mouse.up()
+    goes_in(page, cell)
+    page.keyboard.press("-")
+    is_shut(page)
+    page.keyboard.press("+")
+    page.keyboard.press("+")
+    closer(page, STEPS[1])
+    near = placed(page)
+    x, y = near[cell]
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - DRAGGED, y + DRAGGED / 2, steps=6)
+    page.mouse.up()
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    is_shut(page)
+    after = placed(page)
+    off = {
+        each: (after[each], place)
+        for each, place in near.items()
+        if abs(after[each][0] - place[0] + DRAGGED) > VIEW_PX
+        or abs(after[each][1] - place[1] - DRAGGED / 2) > VIEW_PX
+    }
+    assert off == {}, f"a drag didn't move these with the pointer, (is, was): {off}"
+    closer(page, STEPS[1])
+    # A press that wanders a px or two on its mark is still a press: it goes in.
+    x, y = after[cell]
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + WANDERED, y + 1)
+    page.mouse.up()
+    goes_in(page, cell)
+
+
+def test_a_double_press_on_open_ground_goes_closer_there(fleet_page: Page) -> None:
+    page = fleet_page
+    before = placed(page)
+    at = page.evaluate(OPEN_GROUND)
+    page.mouse.dblclick(*at)
+    closer(page, STEPS[0])
+    times, off = about(before, placed(page), at)
+    assert abs(times - STEP) < STEP_WITHIN, f"a double press went {times} times in"
+    assert off == {}, f"a double press moved marks off the view about its place: {off}"
+    is_shut(page)
+    # On a mark, here one in open ground, it is two presses of the page's, which go in and
+    # come back out: no step closer.
+    page.keyboard.press("0")
+    closer(page, None)
+    page.mouse.dblclick(*before[LONG_NAMED])
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    is_shut(page)
+    closer(page, None)
+    assert moved(before, placed(page)) == {}, "a double press on a mark moved the web"
+
+
+# How many more of the busiest others' names a view two steps in says, at the least.
+MORE_NAMED = 2
+# A place on the map's open ground toward its lower right, found as OPEN_GROUND finds its
+# first, so a drag from it up and to the left ends inside the window.
+LOW_GROUND = """() => {
+  for (let y = innerHeight - 120; y > 120; y -= 40) {
+    for (let x = innerWidth - 80; x > 60; x -= 40) {
+      const at = document.elementFromPoint(x, y);
+      if (at !== null && at.closest("#web") !== null && at.closest("[data-key]") === null) {
+        return [x, y];
+      }
+    }
+  }
+  return null;
+}"""
+# The box the ink of each of the head's words takes, the title and the sentence.
+HEAD_INK = """() => ["#title", ".purpose"].map((found) => {
+  const words = document.createRange();
+  words.selectNodeContents(document.querySelector(found));
+  const box = words.getBoundingClientRect();
+  return [box.left, box.top, box.right, box.bottom];
+})"""
+
+
+def lines_behind_the_head(page: Page) -> int:
+    """Count the lines the canvas says it drew that run through the ink of the head's words."""
+    inks: list[Box] = page.evaluate(HEAD_INK)
+    lines: list[list[dict[str, float]]] = page.evaluate(
+        "() => document.querySelector('#lines').lines()"
+    )
+    return sum(
+        any(
+            crosses([one["x"], one["y"]], [other["x"], other["y"]], ink)
+            for one, other in pairwise(line)
+            for ink in inks
+        )
+        for line in lines
+    )
+
+
+def test_going_closer_says_more_names_each_still_clear_and_clears_under_the_head(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    whole, astray = names_astray(page)
+    assert astray == [], f"names lie where none may: {astray}"
+    page.keyboard.press("+")
+    page.keyboard.press("+")
+    closer(page, STEPS[1])
+    near, astray = names_astray(page)
+    near_places = placed(page)
+    assert astray == [], f"{STEPS[1]} times in, names lie where none may: {astray}"
+    assert len(near.quiet) > len(whole.quiet) + MORE_NAMED, (
+        f"{STEPS[1]} times in the map said {len(near.quiet)} of the busiest others' names, "
+        f"and {len(whole.quiet)} at the whole web"
+    )
+    long = [each.words for each in near.names if len(each.words) > WHOLE_NAME]
+    assert long == [], f"a name got longer as the view went in: {long}"
+    # The web drawn up under the head's words: the ground clears there, as under an outline.
+    start = page.evaluate(LOW_GROUND)
+    page.mouse.move(*start)
+    page.mouse.down()
+    page.mouse.move(start[0] - 500, start[1] - 300, steps=8)
+    page.mouse.up()
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    assert moved(near_places, placed(page)) != {}, "the drag moved nothing, proving nothing"
+    behind = lines_behind_the_head(page)
+    assert behind > 0, "no line runs behind the head's words, so nothing is cleared there"
+    inked = page.evaluate(
+        f"""() => {{
+          {PAINTED}
+          return Math.max(...["#title", ".purpose"].map((found) => {{
+            const words = document.createRange();
+            words.selectNodeContents(document.querySelector(found));
+            const box = words.getBoundingClientRect();
+            return ink(box.left, box.top, box.width, box.height)[3];
+          }}));
+        }}"""
+    )
+    assert inked <= CLEARED, (
+        f"of {behind} lines behind the head's words, one is painted as solid as {inked}"
+    )
+    _, astray = names_astray(page)
+    assert astray == [], f"with the web under the head, names lie where none may: {astray}"
+
+
+# A key pressed on the map as the page hears one, and what the map says of its view in the
+# same turn, before any frame is drawn: how many times in it is, and whether it is at rest.
+STEPPED_AT_ONCE = """(key) => {
+  const web = document.querySelector("#web");
+  web.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  return [web.dataset.closer ?? null, web.dataset.state];
+}"""
+
+
+def test_with_less_motion_asked_for_a_step_closer_is_there_at_once(fleet_page: Page) -> None:
+    page = fleet_page
+    # With motion a step is still on its way in the turn its key is heard, so the turn tells.
+    said = page.evaluate(STEPPED_AT_ONCE, "+")
+    assert said == [STEPS[0], "gliding"], f"a step with motion said {said} as its key was heard"
+    closer(page, STEPS[0])
+    page.emulate_media(reduced_motion="reduce")
+    said = page.evaluate(STEPPED_AT_ONCE, "+")
+    assert said == [STEPS[1], "settled"], f"a step with less motion said {said}: it glided"
+    said = page.evaluate(STEPPED_AT_ONCE, "0")
+    assert said == [None, "settled"], f"the whole web with less motion said {said}: it glided"
+
+
+def test_the_foots_word_goes_closer_then_shows_the_whole_web_and_stands_on_the_map_only(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    word = page.locator("#near-way")
+    expect(word, "the foot didn't say the map goes closer").to_have_text("Closer +")
+    word.click()
+    closer(page, STEPS[0])
+    expect(word, "closer, the foot didn't say the way back").to_have_text("Whole 0")
+    expect(page.locator("#web"), "a press on the word kept the keys from the map").to_be_focused()
+    word.click()
+    closer(page, None)
+    expect(word, "at the whole web the foot didn't say closer again").to_have_text("Closer +")
+    page.keyboard.press("Enter")
+    goes_in(page, here(page))
+    expect(word, "in on a cell, the foot didn't say the way back out").to_have_text("Whole 0")
+    page.keyboard.press("-")
+    is_shut(page)
+    page.keyboard.press(".")
+    expect(page.locator("#outline"), ". didn't show the outline").to_be_visible()
+    expect(word, "the outline's foot offers a closer view").to_be_hidden()
+    page.keyboard.press(".")
+    expect(word, "back on the map the word was gone").to_be_visible()
+    page.keyboard.press("?")
+    keys = page.locator("#keys")
+    keys.get_by_role("button", name="+", exact=True).click()
+    expect(keys, "a tap on a key left its list open").to_be_hidden()
+    closer(page, STEPS[0])
+    page.keyboard.press("?")
+    keys.get_by_role("button", name="0", exact=True).click()
+    closer(page, None)
+
+
+def test_the_wheel_scrolls_the_list_view_and_goes_no_closer(fleet_page: Page) -> None:
+    page = fleet_page
+    page.keyboard.press(".")
+    expect(page.locator("#outline"), ". didn't show the outline").to_be_visible()
+    # At rest the fleet's list is a line a row and near its window's height: a fold's cells
+    # make it one that scrolls.
+    fold = row(page, "f:quiet")
+    fold.locator(".line").click()
+    expect(fold, "the fold didn't say it is open").to_have_attribute("aria-expanded", "true")
+    tall = page.evaluate("() => document.documentElement.scrollHeight - innerHeight")
+    assert tall > NOTCH, f"the fleet's outline is {tall} px taller than its window, proving nothing"
+    page.mouse.move(700, 450)
+    page.mouse.wheel(0, 3 * NOTCH)
+    page.wait_for_function("() => scrollY > 0", timeout=SOON_MS)
+    # Plus alone, so nothing undoes it: the map comes back as it was left, the whole web.
+    page.keyboard.press("+")
+    page.keyboard.press(".")
+    closer(page, None)
+    # And from a closer view, neither plus nor 0 moves the map from under the list.
+    page.keyboard.press("+")
+    closer(page, STEPS[0])
+    for key in ("0", "+"):
+        page.keyboard.press(".")
+        expect(page.locator("#outline"), ". didn't show the outline").to_be_visible()
+        page.keyboard.press(key)
+        page.keyboard.press(".")
+        closer(page, STEPS[0])
+
+
+# Where the view brings a mark it follows the keys to (follow.ts): this far in from the
+# ground's sides, room for a name at rest, and this far in from its top and its foot and out
+# from under the head's words, room for a name and the line under it. The ground clears under
+# the head's mark's line down to HEAD_LINE once closer, and no further past the ink of its
+# words than HEAD_CLEARS, beside them or under them (zoom.ts). And how far inside the
+# window a mark stands to be in plain sight, whatever the page's own reckoning of an edge.
+HELD_BESIDE = 240
+HELD_OVER = 48
+HEAD_LINE = 84
+HEAD_CLEARS = 60
+PLAIN_EDGE = 16
+# A mark within the cone of a way: 45 degrees either side of it (walk.ts).
+CONE = math.cos(math.pi / 4) - 1e-6
+
+
+def off_the_window(place: list[float], ground: tuple[float, float]) -> bool:
+    """Say whether a mark at `place` lies off a window of `ground`, where nobody can see it."""
+    width, height = ground
+    return not (0 <= place[0] <= width and 0 <= place[1] <= height)
+
+
+def in_plain_sight(place: list[float], found: Names) -> bool:
+    """Say whether a mark at `place` stands well inside the window, clear of head and foot."""
+    width, height = found.ground
+    right, bottom = found.head
+    x, y = place
+    across = PLAIN_EDGE < x < width - PLAIN_EDGE
+    down = HEAD_LINE + PLAIN_EDGE < y < height - FOOT_ROOM - PLAIN_EDGE
+    return across and down and (x > right + HEAD_CLEARS or y > bottom + HEAD_CLEARS)
+
+
+def in_sight(place: list[float], found: Names) -> bool:
+    """Say whether a mark at `place` is in the window, off its foot and the head's words' ink."""
+    width, height = found.ground
+    right, bottom = found.head
+    x, y = place
+    return 0 <= x <= width and HEAD < y < height - FOOT_ROOM / 2 and (x > right or y > bottom)
+
+
+def held_in_sight(page: Page, cell: str, when: str) -> None:
+    """Hold the mark of `cell` inside the ground with room for its name, off head and foot."""
+    found = names_read(page)
+    width, height = found.ground
+    right, bottom = found.head
+    x, y = placed(page)[cell]
+    assert EDGE + HELD_BESIDE - 1 <= x <= width - EDGE - HELD_BESIDE + 1, (
+        f"{when}, {cell} stands {x} px across a window of {width}, with no room for its name"
+    )
+    assert HEAD_LINE + HELD_OVER - 1 <= y <= height - FOOT_ROOM - HELD_OVER + 1, (
+        f"{when}, {cell} stands {y} px down a window of {height}, on its head or its foot"
+    )
+    assert x >= right + HELD_OVER or y >= bottom + HELD_OVER, (
+        f"{when}, {cell} stands at {x}, {y}, under the head's words, which end at {found.head}"
+    )
+
+
+def panned(
+    before: dict[str, list[float]], after: dict[str, list[float]], cell: str, when: str
+) -> None:
+    """Hold `after` to `before` moved whole by as far as `cell` moved: a view no nearer."""
+    across, down = (after[cell][at] - before[cell][at] for at in (0, 1))
+    off = {
+        each: (after[each], place)
+        for each, place in before.items()
+        if abs(after[each][0] - place[0] - across) > VIEW_PX
+        or abs(after[each][1] - place[1] - down) > VIEW_PX
+    }
+    assert off == {}, f"{when}, the view did more than move with {cell}, (is, was): {off}"
+
+
+def ahead(places: dict[str, list[float]], start: str, way: list[int]) -> dict[str, float]:
+    """Give each mark within 45 degrees of `way` from `start`, by how far along the way."""
+    x, y = places[start]
+    found: dict[str, float] = {}
+    for cell, place in places.items():
+        across, down = place[0] - x, place[1] - y
+        far = across * way[0] + down * way[1]
+        if cell != start and far > 0 and far / math.hypot(across, down) >= CONE:
+            found[cell] = far
+    return found
+
+
+def walks_on(page: Page, key: str, times: str) -> tuple[list[str], int]:
+    """Walk `key`'s way to where the web ends, giving each mark landed on and how many off it.
+
+    Each step lands on a mark within 45 degrees of the way, and leaves it where a person can
+    see it. Where one stands in plain sight it is the nearest such, and the view stays put.
+    Where the step lands on one off the window none stood in plain sight, and the view has
+    moved, `times` times in still, by no more than brings that mark in with room for its
+    name. The last press finds no mark that way anywhere in the web, and is left for the
+    case to read what the foot says of it.
+    """
+    trail: list[str] = []
+    beyond = 0
+    while True:
+        before, start, found = placed(page), here(page), names_read(page)
+        due = ahead(before, start, WAYS[key])
+        page.keyboard.press(key)
+        if not due:
+            return trail, beyond
+        expect(
+            mark(page, start), f"{key} from {start} stayed, with {sorted(due)} its way"
+        ).not_to_have_attribute("data-here", "")
+        closer(page, times)
+        landed, after = here(page), placed(page)
+        assert landed in due, f"{key} from {start} landed on {landed}, which isn't its way"
+        plain = [far for cell, far in due.items() if in_plain_sight(before[cell], found)]
+        assert not plain or due[landed] <= min(plain), (
+            f"{key} from {start} passed a mark in plain sight for {landed}"
+        )
+        if in_plain_sight(before[landed], found):
+            assert moved(before, after) == {}, f"{key} to a mark in plain sight moved the view"
+        if off_the_window(before[landed], found.ground):
+            assert not plain, f"{key} from {start} went off the window past marks in plain sight"
+            beyond += 1
+            panned(before, after, landed, f"after {key} past the window's edge")
+            held_in_sight(page, landed, f"after {key} past the window's edge")
+        assert in_sight(after[landed], found), (
+            f"{key} from {start} left the keys on {landed} at {after[landed]}, out of sight"
+        )
+        trail.append(landed)
+        assert len(trail) < MOST_STEPS, f"{key} walked on past {trail}"
+
+
+def test_by_keys_alone_the_view_goes_closer_follows_the_arrows_past_its_edge_and_comes_to_a_find(
+    fleet_page: Page,
+) -> None:
+    """No pointer moves here: the foot's word by Tab, plus, the arrows, a find and minus."""
+    page = fleet_page
+    whole = placed(page)
+    word = tabbed(page, STOPS.index("near-way") - STOPS.index("web"))[-1]
+    assert word == "near-way", f"Tab from the map came to {word}, not the foot's word"
+    page.keyboard.press("Enter")
+    closer(page, STEPS[0])
+    expect(page.locator("#web"), "Return on the word kept the keys from the map").to_be_focused()
+    for times in STEPS[1:]:
+        page.keyboard.press("+")
+        closer(page, times)
+    trail, beyond = walks_on(page, "ArrowRight", STEPS[-1])
+    assert beyond > 0, f"walking right never left the window, proving nothing: {trail}"
+    names = fleet_names()
+    expect(foot(page), "the web's end wasn't said").to_contain_text(
+        f"Nothing to the right of {names[here(page)]}; the keys stay on it."
+    )
+    # The cell furthest left is out of this view: a find goes to it, and the view comes too.
+    alone = [cell for cell in whole if sum(names[cell] in each for each in names.values()) == 1]
+    away = min(alone, key=lambda cell: whole[cell][0])
+    before = placed(page)
+    assert off_the_window(before[away], names_read(page).ground), (
+        f"{away} is in sight from the web's right edge, proving nothing"
+    )
+    page.keyboard.press("/")
+    page.keyboard.type(names[away])
+    page.keyboard.press("Enter")
+    expect(mark(page, away), "the find didn't put the keys on its cell").to_have_attribute(
+        "data-here", ""
+    )
+    closer(page, STEPS[-1])
+    panned(before, placed(page), away, "after a find")
+    held_in_sight(page, away, "after a find")
+    expect(
+        page.locator(f'#names [data-name="{away}"]'), "the cell found says no name"
+    ).to_have_class(re.compile(r"\bhere\b"))
+    page.keyboard.press("Escape")
+    # From there the web runs on past the window's top or its foot, whichever is the further.
+    low = whole[away][1] > (HEAD + names_read(page).ground[1] - FOOT_ROOM) / 2
+    key = "ArrowUp" if low else "ArrowDown"
+    trail, beyond = walks_on(page, key, STEPS[-1])
+    assert beyond > 0, f"{key} never left the window, proving nothing: {trail}"
+    words = WAY_WORDS[WAYS[key][0], WAYS[key][1]]
+    expect(foot(page), "the web's end wasn't said").to_contain_text(
+        f"Nothing {words} {names[here(page)]}; the keys stay on it."
+    )
+    for out in (*reversed(STEPS[:-1]), None):
+        page.keyboard.press("-")
+        closer(page, out)
+    assert moved(whole, placed(page)) == {}, "the whole web came back elsewhere"
+
+
+def to_the_edge(page: Page, key: str) -> str:
+    """Walk `key`'s way while a mark in the window lies there, and give the mark next due.
+
+    That mark is the nearest the way holds, and lies off the window with every other mark
+    that way: the step to it is one the view follows. The keys rest on the mark before it.
+    """
+    steps = 0
+    while True:
+        before, found = placed(page), names_read(page)
+        due = ahead(before, here(page), WAYS[key])
+        assert due, f"{key} came to the web's end with every mark in the window, proving nothing"
+        if all(off_the_window(before[cell], found.ground) for cell in due):
+            return min(due, key=lambda cell: due[cell])
+        page.keyboard.press(key)
+        expect(page.locator("#web"), "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        steps += 1
+        assert steps < MOST_STEPS, f"{key} walked {steps} steps with marks in the window still"
+
+
+def test_with_less_motion_asked_for_the_view_is_with_the_keys_at_once(fleet_page: Page) -> None:
+    page = fleet_page
+    page.emulate_media(reduced_motion="reduce")
+    for times in STEPS:
+        page.keyboard.press("+")
+        closer(page, times)
+    away = to_the_edge(page, "ArrowRight")
+    before = placed(page)
+    # Read in the turn of its key: a view that glided to the keys would still be on its way.
+    said = page.evaluate(STEPPED_AT_ONCE, "ArrowRight")
+    assert here(page) == away, f"the keys stepped to {here(page)}, not {away}"
+    assert said == [STEPS[-1], "settled"], f"a step past the window's edge said {said}: it glided"
+    panned(before, placed(page), away, "at once")
+    held_in_sight(page, away, "at once, with less motion")
+
+
+def test_a_drag_in_hand_keeps_the_view_though_the_keys_step_out_of_it(fleet_page: Page) -> None:
+    page = fleet_page
+    for times in STEPS:
+        page.keyboard.press("+")
+        closer(page, times)
+    away = to_the_edge(page, "ArrowRight")
+    # He takes hold of the web and has it in hand, a little moved, as the keys step on.
+    x, y = page.evaluate(LOW_GROUND)
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + DRAGGED / 2, y, steps=4)
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    held = placed(page)
+    page.keyboard.press("ArrowRight")
+    expect(mark(page, away), "the arrow didn't step the keys past the edge").to_have_attribute(
+        "data-here", ""
+    )
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    closer(page, STEPS[-1])
+    assert moved(held, placed(page)) == {}, "the view left the hand that held it for the keys"
+    # Let go, the view stays where his hand left it, until a key next lands out of sight.
+    page.mouse.up()
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    assert moved(held, placed(page)) == {}, "letting go moved the view"
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowRight")
+    expect(mark(page, away), "the arrows didn't come back to the mark").to_have_attribute(
+        "data-here", ""
+    )
+    closer(page, STEPS[-1])
+    held_in_sight(page, away, "once the keys stepped there again")
+
+
+# The cell the map is in on, once it has gone in to one other than `was` and come to rest.
+WENT_IN = """(was) => {
+  const web = document.querySelector("#web");
+  const within = web.dataset.within;
+  return within !== undefined && within !== was && web.dataset.state === "settled" && within;
+}"""
+
+
+def test_stepping_out_of_a_cell_that_lies_out_of_the_view_he_had_brings_that_view_to_it(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    for times in STEPS:
+        page.keyboard.press("+")
+        closer(page, times)
+    near = placed(page)
+    ground = names_read(page).ground
+    away = {cell for cell in fleet_needs() if off_the_window(near[cell], ground)}
+    assert away, "every cell that needs him is in this view, proving nothing"
+    # n goes in to each cell that needs him in turn, and so in time to one out of the view.
+    within = ""
+    for _ in fleet_needs():
+        page.keyboard.press("n")
+        within = str(page.wait_for_function(WENT_IN, arg=within, timeout=SOON_MS).json_value())
+        if within.removeprefix("c:") in away:
+            break
+    cell = within.removeprefix("c:")
+    assert cell in away, f"n never went in to one of {away}"
+    page.keyboard.press("-")
+    is_shut(page)
+    closer(page, STEPS[-1])
+    assert here(page) == cell, f"stepping out left the keys on {here(page)}"
+    panned(near, placed(page), cell, "stepping out")
+    held_in_sight(page, cell, "stepping out")
+
+
+# A window as wide as a desk's and far shorter, and how far above the top of the view a mark
+# must be due for it to count as lifted out of it, whatever a share of the ground rounds to.
+SHORTER = (DESK_SIZE[0], 600)
+LIFTED_PX = 40
+# Whether the mark of a cell has moved from where it `was` and the map has come to rest.
+MOVED_AND_AT_REST = """([cell, was]) => {
+  const web = document.querySelector("#web");
+  const at = web.querySelector(`#cells [data-key="c:${cell}"]`).getAttribute("transform");
+  return web.dataset.state === "settled" && at !== was;
+}"""
+
+
+def test_a_window_made_shorter_under_a_closer_view_keeps_the_keys_mark_in_sight(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    whole = placed(page)
+    for times in STEPS:
+        page.keyboard.press("+")
+        closer(page, times)
+    near, found = placed(page), names_read(page)
+    # The highest mark in plain sight: a shorter window, which keeps each mark its share of
+    # the ground, lifts it out of the top of a view left where it was.
+    plain = [cell for cell in near if in_plain_sight(near[cell], found)]
+    top = min(plain, key=lambda cell: near[cell][1])
+    mark(page, top).hover()
+    expect(mark(page, top), "the pointer didn't put the keys on the mark").to_have_attribute(
+        "data-here", ""
+    )
+    was = mark(page, top).get_attribute("transform")
+    nearer, _ = about(whole, near, [0, 0])
+    kept = (SHORTER[1] - HEAD - FOOT_ROOM) / (found.ground[1] - HEAD - FOOT_ROOM)
+    laid = HEAD + (whole[top][1] - HEAD) * kept
+    due = near[top][1] + (laid - whole[top][1]) * nearer
+    assert due < HEAD_LINE - LIFTED_PX, (
+        f"{top} would stand {due} px down the shorter window anyway, proving nothing"
+    )
+    page.set_viewport_size({"width": SHORTER[0], "height": SHORTER[1]})
+    page.wait_for_function(MOVED_AND_AT_REST, arg=[top, was], timeout=SOON_MS)
+    closer(page, STEPS[-1])
+    assert here(page) == top, f"the window resized moved the keys to {here(page)}"
+    held_in_sight(page, top, "after the window was made shorter")
+
+
+# How many presses of plus go from the whole web to the closest view, six times in, how the
+# map says that view, and the step back out of it.
+TO_CLOSEST = 5
+CLOSEST = "6"
+OUT_OF_CLOSEST = "4"
+
+
+def test_plus_at_the_closest_view_says_so_anew_at_each_press_until_a_step_back_out(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    for _ in range(TO_CLOSEST):
+        page.keyboard.press("+")
+    closer(page, CLOSEST)
+    near = placed(page)
+    for said in ("The map goes no closer.", "Still no closer.") * 2:
+        page.keyboard.press("+")
+        expect(foot(page), "plus at the closest view said nothing new").to_contain_text(said)
+    closer(page, CLOSEST)
+    assert moved(near, placed(page)) == {}, "plus at the closest view moved the web"
+    page.keyboard.press("-")
+    closer(page, OUT_OF_CLOSEST)
+    expect(foot(page), "a step back out kept the foot's words").not_to_contain_text("no closer")
+
+
+# How many notches of the wheel, turned at the window's lower right, carry a mark of the
+# web's middle off the window.
+CARRIED_OFF = 5
+
+
+def test_plus_goes_closer_about_the_grounds_middle_once_the_wheel_took_the_keys_mark_from_sight(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    cell = here(page)
+    page.mouse.move(*page.evaluate(LOW_GROUND))
+    page.mouse.wheel(0, -CARRIED_OFF * NOTCH)
+    page.wait_for_function("() => document.querySelector('#web').dataset.closer !== undefined")
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    near, found = placed(page), names_read(page)
+    assert off_the_window(near[cell], found.ground), (
+        f"the keys' mark is in sight still, at {near[cell]}, proving nothing"
+    )
+    # The wheel is his hand's, so the view stays where he turned it: the keys draw nothing.
+    assert here(page) == cell, f"the wheel moved the keys to {here(page)}"
+    page.keyboard.press("+")
+    closer(page, CLOSEST)
+    width, height = found.ground
+    _, off = about(near, placed(page), [width / 2, (HEAD + height - FOOT_ROOM) / 2])
+    assert off == {}, f"plus moved marks off the view about the ground's middle, (is, due): {off}"
+    assert here(page) == cell, f"plus moved the keys to {here(page)}"
+
+
+# A pinch on a trackpad as the page hears one, a wheel with Control held, at a point of the
+# window: whether the page cancelled it, so the browser zooms nothing of its own.
+PINCH_CANCELLED = """([x, y]) => {
+  const pinch = new WheelEvent("wheel",
+    { deltaY: -12, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true });
+  document.elementFromPoint(x, y).dispatchEvent(pinch);
+  return pinch.defaultPrevented;
+}"""
+# The pointer the map's ground wears.
+GROUND_POINTER = "() => getComputedStyle(document.querySelector('#web')).cursor"
+
+
+def test_with_a_cell_open_nothing_goes_closer_and_a_pinch_is_still_the_maps_to_cancel(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    page.keyboard.press("+")
+    closer(page, STEPS[0])
+    cell = here(page)
+    page.keyboard.press("Enter")
+    goes_in(page, cell)
+    marks = placed(page)
+    at = page.evaluate(OPEN_GROUND)
+    page.mouse.move(*at)
+    page.mouse.wheel(0, -3 * NOTCH)
+    page.keyboard.down("Control")
+    page.mouse.wheel(0, -12)
+    page.keyboard.up("Control")
+    page.keyboard.press("+")
+    assert page.evaluate(PINCH_CANCELLED, at), "a pinch over an opened cell's map is the browser's"
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    goes_in(page, cell)
+    assert moved(marks, placed(page)) == {}, "with a cell open the wheel, a pinch or plus moved it"
+    page.keyboard.press("-")
+    is_shut(page)
+    closer(page, STEPS[0])
+    assert page.evaluate(PINCH_CANCELLED, at), "a pinch on the map is the browser's"
+
+
+def test_the_ground_wears_the_hand_of_a_drag_only_where_a_drag_would_move_the_view(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    assert page.evaluate(GROUND_POINTER) != "grab", "the whole web offers a drag"
+    page.keyboard.press("+")
+    closer(page, STEPS[0])
+    assert page.evaluate(GROUND_POINTER) == "grab", "a closer view offers no drag"
+    page.keyboard.press("Enter")
+    goes_in(page, here(page))
+    assert page.evaluate(GROUND_POINTER) != "grab", "with a cell open the ground offers a drag"
+    page.keyboard.press("-")
+    is_shut(page)
+    closer(page, STEPS[0])
+    assert page.evaluate(GROUND_POINTER) == "grab", "stepped out, the closer view offers no drag"
+    page.keyboard.press("0")
+    closer(page, None)
+    assert page.evaluate(GROUND_POINTER) != "grab", "the whole web offers a drag once more"
+
+
+def test_a_press_let_go_off_the_map_is_lifted_so_a_pointer_with_nothing_held_drags_nothing(
+    fleet_page: Page,
+) -> None:
+    page = fleet_page
+    page.keyboard.press("+")
+    page.keyboard.press("+")
+    closer(page, STEPS[1])
+    cell = here(page)
+    page.keyboard.press("Enter")
+    goes_in(page, cell)
+    # A drag tried with the cell open, let go over its outline, which hangs over the map.
+    x, y = page.evaluate(OPEN_GROUND)
+    hung = page.locator("#opened").bounding_box()
+    assert hung is not None, "the opened cell's outline isn't drawn"
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(hung["x"] + hung["width"] / 2, hung["y"] + hung["height"] / 2, steps=4)
+    page.mouse.up()
+    goes_in(page, cell)
+    page.keyboard.press("-")
+    is_shut(page)
+    closer(page, STEPS[1])
+    near = placed(page)
+    # The pointer comes back over the map with no button down: the web stays where it is.
+    page.mouse.move(x, y, steps=3)
+    page.mouse.move(x + DRAGGED, y + DRAGGED / 2, steps=6)
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    assert moved(near, placed(page)) == {}, "a pointer with nothing held dragged the web"
+    held = page.evaluate("() => document.querySelector('#web').style.cursor")
+    assert held == "", f"the map still wears the pointer of a drag in hand: {held}"
+    # And the next press is a press: on a mark, wandering a px, it goes in.
+    at = near[cell]
+    page.mouse.move(*at)
+    page.mouse.down()
+    page.mouse.move(at[0] + 1, at[1])
+    page.mouse.up()
+    goes_in(page, cell)
 
 
 def test_a_press_on_a_mark_goes_in_to_it_and_a_press_on_it_again_comes_back_out(
@@ -1380,8 +2700,11 @@ def test_a_days_cell_opened_stands_with_its_own_over_ground_cleared_under_its_ou
         own = len(own_of(grown(DAY_CELLS, DAY_PAIRS), DAY_RESTS))
         assert found["own"] == own, f"{found['own']} marks stood with a cell of {own}"
         assert found["back"] == DAY_MARKS - own, f"{found['back']} marks fell back"
+        # A neighbour is named only where its name lies clear, so a phone, with the opened
+        # cell's ties all round it, may name none.
         named = len(found["names"])
-        assert 0 < named <= NEIGHBOURS[size[0]], f"the map named {named} of its neighbours"
+        fewest = 1 if size == DESK_SIZE else 0
+        assert fewest <= named <= NEIGHBOURS[size[0]], f"the map named {named} of its neighbours"
         assert found["under"] == [], f"names lie under its outline: {found['under']}"
         assert found["inked"] <= CLEARED, f"a line runs under its outline, as solid as {found}"
 
@@ -1575,8 +2898,12 @@ def balance_read(page: Page, words: str = "even") -> None:
 
 
 def said_of(of: Locator) -> str:
-    """Give what a row's own line reads, a space between its parts."""
-    parts = of.locator(":scope > :is(.line, .kid) > span:not(.g)").all_inner_texts()
+    """Give what a row's own line says, a space between its parts.
+
+    Its words as they are written, which is what a screen reader says and a copy takes: a
+    fold's name is drawn in capitals by the sheet, and is no shout.
+    """
+    parts = of.locator(":scope > :is(.line, .kid) > span:not(.g)").all_text_contents()
     return " ".join(part for part in parts if part)
 
 
@@ -1608,7 +2935,8 @@ def test_the_outline_says_each_row_in_a_phrase_with_balance_and_spend_last(page:
     needs, stuck, machine = said[f"c:{NEEDS}"], said[f"c:{STUCK}"], said["m:osprey"]
     assert needs.startswith("Mend The Sails Which thread: the waxed or the plain?"), needs
     assert stuck.startswith("Chart The Harbour stuck, waiting to be resumed"), stuck
-    assert machine.startswith("osprey 3 cells; cpu 81%, memory 0%, io 0%; cpu short"), machine
+    # A machine's row says how many cells it holds and why it wants tending, and no more.
+    assert machine == "osprey 3 cells; cpu short", machine
     assert said["f:moving"].startswith("At work 2 cells"), said["f:moving"]
     assert said["f:quiet"].startswith("Waiting 2 cells"), said["f:quiet"]
     assert said["f:dormant"] == "Parked 1 cell", said["f:dormant"]
@@ -1870,6 +3198,10 @@ def test_a_machine_in_trouble_opens_to_its_cells_the_worst_first(page: Page) -> 
     expect(row(page, held[0]), "a machine's cell wasn't set inside it").to_have_attribute(
         "aria-level", "2"
     )
+    # How it stands in figures is its facts, under its cells, each fact a part of its own.
+    facts = row(page, "m:osprey").locator(":scope > [role=group] > .fact > span")
+    said = [" ".join(each.split()) for each in facts.all_inner_texts()]
+    assert said[:2] == ["cpu 81%, memory 0%, io 0% ·", "cpu short ·"], f"its facts read {said}"
 
 
 def test_the_ways_out_of_a_row_open_in_the_outline_are_taken_by_their_keys(page: Page) -> None:
@@ -1894,6 +3226,25 @@ def test_n_in_the_outline_opens_the_row_of_the_next_cell_that_needs_him(
         page.keyboard.press("n")
         expect(row(page, f"c:{cell}"), f"n didn't open {cell}'s row").to_have_class(OPEN)
         assert on_row(page) == f"c:{cell}", f"n left the cursor on {on_row(page)}"
+
+
+def test_minus_in_the_outline_shuts_new_works_line_a_row_and_a_name_and_then_goes_up(
+    page: Page,
+) -> None:
+    """In the outline too minus keeps his words: the line, the open row, the name, then up."""
+    outlined(page)
+    page.keyboard.press("/")
+    page.keyboard.type("sails")
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")
+    expect(row(page, f"c:{NEEDS}"), "Return didn't open the row").to_have_class(OPEN)
+    page.keyboard.press("s")
+    page.keyboard.type("mend the sails")
+    page.locator("#outline").focus()
+    goes_up_on_minus(
+        page,
+        ["#sprouting:not([hidden])", '#outline [aria-expanded="true"]', "#finding:not([hidden])"],
+    )
 
 
 def test_a_find_narrows_the_outline_to_the_cells_named_like_it(page: Page) -> None:
@@ -1976,8 +3327,8 @@ def test_an_address_naming_a_cell_not_told_yet_opens_it_once_it_comes(
 @pytest.mark.parametrize(
     ("address", "name", "says"),
     [
-        ("#machine=osprey", "m:osprey", "3 cells; cpu 81%, memory 0%, io 0%; cpu short"),
-        ("#machine=kestrel", "m:kestrel", "5 cells; cpu 13%, memory 0%, io 0%"),
+        ("#machine=osprey", "m:osprey", "3 cells; cpu short"),
+        ("#machine=kestrel", "m:kestrel", "5 cells; well"),
         ("#builder=tern", "b:tern", "a builder, lent, running, 16 builds at once"),
         ("#balance", "balance", "even"),
         ("#spend", "spend", "$8.10 at list prices"),
@@ -2598,20 +3949,55 @@ def test_the_page_keeps_the_measures_of_the_look_he_accepted(
         )
 
 
+# The head's sentence as a desk's window breaks it: at its colon, so its second line is the
+# key to the lines, whole. Left to wrap it broke "joins two / that talk" at every desk.
+SENTENCE = [
+    "Every cell at work for you, set where its talk puts it:",
+    "green joins two that talk, gold the one that made another. Open a cell to go in.",
+]
+# The words of it a phone never parts, and the most lines it takes there.
+JOINED = ("made another", "go in")
+SENTENCE_LINES = 3
+
+
+@pytest.mark.parametrize("size", [(1728, 1000), (1280, 800), (1024, 700), PHONE_SIZE])
+def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_line(
+    browser: Browser, served: Served, size: tuple[int, int]
+) -> None:
+    with visiting(browser, home(served), size) as tab:
+        tab.first(lambda page: drawn_whole(page, MARKS))
+        lines: list[str] = tab.page.evaluate(LINES_READ, ".purpose")
+        if size != PHONE_SIZE:
+            assert lines == SENTENCE, f"at {size} the sentence breaks as {lines}"
+            return
+        assert len(lines) <= SENTENCE_LINES, f"a phone's sentence takes {len(lines)} lines"
+        assert lines[0] == SENTENCE[0], f"a phone's first line reads {lines[0]}"
+        for words in JOINED:
+            assert any(words in line for line in lines), f"{words} is parted: {lines}"
+
+
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, on 12 December 2026, 56 files, 542.7 KB (555,705 bytes)
-# and 228 elements, with room for four files, 8 KB and 16 elements, so most changes never
-# touch the line and parallel ones never clash on it (local-sites/AGENTS.md, The map holds
-# room). The files are the page, its two sheets, its icon and its 35 modules, the three
-# faces, the theme's two sheets, and the kit's two sheets, its sprig and nine modules, two
-# of them the rows and the walk every outline shares, which cost this page 8.3 KB over
-# what its own walk of its rows weighed. The kilobytes are those files' bodies, 332 of them
-# the faces. The elements are 82 in the list of keys and its switch, 24 in the document's
-# head, 20 in the page's head, 55 in the map's eight marks and their names, 25 in the foot
-# and 22 round them. A change that grows the map says in its commit what it cost and why;
-# one that would pass the line sets it again to its measured cost plus the room, writing
-# that cost here. Every run's summary says the cost.
-BUDGET = Budget(files=60, kilobytes=551, elements=244)
+# cost when this line was last set, 63 files, 583.2 KB (597,196 bytes) and 241 elements, and
+# over it the room local-sites/AGENTS.md (The map holds room) gives the map, four files,
+# 8 KB and 16 elements. The files are the page, its three sheets, its icon and its 42
+# modules, the three faces, the theme's two sheets, and the kit's two sheets and nine
+# modules, two of them the rows and the walk every outline shares, which cost this page
+# 8.3 KB over what its own walk of its rows weighed. The kilobytes are those files' bodies,
+# 332 of them the faces. The elements are 90 in the list of keys and its switch, 25 in the
+# document's head, 21 in the page's head, 56 in the map's eight marks and their names, 27
+# in the foot and 22 round them. The list's own sheet cost a file, 4.4 KB and an element of
+# that (outline.css). Going closer and the names that keep off the web cost 3 files,
+# 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
+# (gestures.ts), the spots a name is tried at off its mark (spots.ts, 3.8 KB), 11.8 KB more
+# in the names' and the lines' own modules and the page itself, and two keys and a word.
+# The view that follows the keys cost 2 files and 4.3 KB: where it is moved to, where the
+# arrows then step and what a key with nowhere to go says (follow.ts, 2.1 KB), what the
+# pointers held down come to, told apart from the listeners that hear them (presses.ts,
+# 2.1 KB, which gestures.ts is 0.7 KB the lighter for), and 0.8 KB in the modules that cut
+# a name between characters, say the keys and set the foot. A change that grows the map
+# says in its commit what it cost and why; one that would pass the line sets it again to
+# its measured cost plus the room, writing that cost here. Every run's summary says the cost.
+BUDGET = Budget(files=67, kilobytes=591, elements=257)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

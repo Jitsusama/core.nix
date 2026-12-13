@@ -27,7 +27,7 @@
 //! Long because what is read of a log is tested here beside it, a
 //! folder of logs written for each test as pi writes its own.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
 use std::os::unix::fs::OpenOptionsExt;
@@ -39,6 +39,10 @@ use terminal_kit::layout::{cut, one_line};
 
 use crate::cells::Cell;
 use crate::lines::{self, Line, Under};
+
+mod back;
+
+use back::Read;
 
 /// How pi writes that a line of a log is something Joel typed, or
 /// something the model said: looked for in a line before it is read
@@ -325,123 +329,6 @@ pub(crate) fn read(path: &Path, from: u64, mut heard: impl FnMut(&str)) -> io::R
     }
 }
 
-/// The newest lines read of one session's logs.
-#[derive(Default)]
-struct Newest {
-    wrote: Vec<Wrote>,
-    bytes: usize,
-    /// How many lines it has taken, those since let go too.
-    taken: usize,
-}
-
-impl Newest {
-    /// Takes what a log's line holds, and lets the oldest go once
-    /// twice what's kept is held, so a log read whole holds no more.
-    fn take(&mut self, line: &str, seen: &mut HashSet<String>) {
-        let Some((id, who, text)) = written(line) else {
-            return;
-        };
-        // A log that rolled over holds the newest of the one before.
-        if !seen.insert(id.clone()) {
-            return;
-        }
-        for wrote in said(&id, who, &text) {
-            self.bytes += wrote.words.len();
-            self.wrote.push(wrote);
-            self.taken += 1;
-        }
-        if self.bytes > 2 * KEPT {
-            self.trim(KEPT);
-        }
-    }
-
-    /// Lets the oldest go until no more than `room` bytes are held.
-    fn trim(&mut self, room: usize) {
-        let mut gone = 0;
-        while self.bytes > room && gone < self.wrote.len() {
-            self.bytes -= self.wrote[gone].words.len();
-            gone += 1;
-        }
-        self.wrote.drain(..gone);
-    }
-}
-
-/// One session's log as last read: where it was read to, and what it
-/// and the logs it rolled over from held.
-struct Read {
-    path: PathBuf,
-    to: u64,
-    newest: Newest,
-    wrote: Arc<Vec<Wrote>>,
-}
-
-impl Read {
-    /// Reads a session's log whole, and the logs it rolled over from
-    /// while there is room for what they hold, the nearest first: an
-    /// entry is read once, from the newest log that holds it. None
-    /// where the session has no log among `by`.
-    fn first(by: &HashMap<String, PathBuf>, session: &str) -> Option<Self> {
-        let path = by.get(session)?.clone();
-        let mut seen = HashSet::new();
-        let (mut newest, to, mut parent) = whole(&path, &mut seen)?;
-        newest.trim(KEPT);
-        let mut visited = vec![session.to_owned()];
-        while let Some(older) = parent.take().filter(|older| !visited.contains(older)) {
-            if newest.bytes >= KEPT || visited.len() > ROLLED {
-                break;
-            }
-            let read = by.get(&older).and_then(|path| whole(path, &mut seen));
-            let Some((mut before, _, further)) = read else {
-                break;
-            };
-            before.trim(KEPT - newest.bytes);
-            before.wrote.append(&mut newest.wrote);
-            before.bytes += newest.bytes;
-            (newest, parent) = (before, further);
-            visited.push(older);
-        }
-        let wrote = Arc::new(newest.wrote.clone());
-        Some(Self {
-            path,
-            to,
-            newest,
-            wrote,
-        })
-    }
-
-    /// Reads what the log holds past where it was last read to, and
-    /// says whether that was anything he or the model wrote. A log
-    /// that can't be read on, or was cut short, is said as changed
-    /// and read whole the next time.
-    fn more(&mut self) -> Option<bool> {
-        let taken = self.newest.taken;
-        let mut seen = HashSet::new();
-        let newest = &mut self.newest;
-        self.to = read(&self.path, self.to, |line| newest.take(line, &mut seen)).ok()?;
-        self.newest.trim(KEPT);
-        // Counted by what was taken: as many lines may be held once
-        // the oldest have made room for them.
-        let changed = self.newest.taken != taken;
-        if changed {
-            self.wrote = Arc::new(self.newest.wrote.clone());
-        }
-        Some(changed)
-    }
-}
-
-/// What one log holds from its start: its newest lines, where it was
-/// read to and the session its newest rollover's record says it
-/// rolled over from. None where it can't be read.
-fn whole(path: &Path, seen: &mut HashSet<String>) -> Option<(Newest, u64, Option<String>)> {
-    let mut newest = Newest::default();
-    let mut parent = None;
-    let to = read(path, 0, |line| {
-        parent = rolled_from(line).or(parent.take());
-        newest.take(line, seen);
-    });
-    Some((newest, to.ok()?, parent))
-}
-
 /// The folder pi keeps its sessions' logs in, as pi finds it: the one
 /// a variable names for them, else `sessions` in the folder one names
 /// for pi's own files, else in `.pi/agent` under the account's.
@@ -452,8 +339,9 @@ pub fn folder(named: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
 }
 
 /// The logs of this machine's sessions, as last read: each is read
-/// whole once and from where it was left after that, so a window that
-/// asks as often as the node's cells change reads what was added.
+/// back from its end once (back.rs) and from where it was left after
+/// that, so a window that asks as often as the node's cells change
+/// reads what was added.
 #[derive(Default)]
 pub struct Logs {
     /// pi's sessions folder; none where nothing names one.
@@ -480,7 +368,7 @@ impl Logs {
         for session in sessions {
             let changed = match self.read.get_mut(session).map(Read::more) {
                 Some(Some(changed)) => changed,
-                // One that can't be read on is read whole again.
+                // One that can't be read on is read from its end again.
                 Some(None) => self.read.remove(session).is_some(),
                 None => {
                     let by = listed.get_or_insert_with(|| self.listed());

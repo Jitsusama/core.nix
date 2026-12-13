@@ -5,25 +5,26 @@
 // its cell, so nothing under the reader moves unless something of it did.
 // What is drawn where is scene.ts's; this writes it.
 
+import type { Box, Frame } from "./layout.ts";
 import type { Box as Plate } from "./lines.ts";
 import { openedOf } from "./opened.ts";
 import { type Inks, type Painting, paint, said } from "./paint.ts";
 import { hung } from "./rows.ts";
-import { cursorOver, type Named, type Naming, placedAll } from "./said.ts";
+import type { Named } from "./said.ts";
 import {
   type Asked,
-  askedOf,
-  cursorAsked,
   described,
   type Lines,
   linesOf,
   type Scene,
   type Shown,
+  saidOf,
   shownOf,
   walkedOf,
 } from "./scene.ts";
 import { clearings, type Hung, hangOf, leaderOf, roomOf, stacked } from "./view.ts";
 import type { Reached } from "./walk.ts";
+import { clearedAt } from "./zoom.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -31,6 +32,12 @@ const SVG = "http://www.w3.org/2000/svg";
 const SPRIG =
   '<path d="M1 7h12" stroke-width="1.6" stroke-linecap="round" fill="none"/>' +
   '<path d="M13 7c2-4 5-6 8-6-1 4-4 6-8 6zM13 7c2 4 5 6 8 6-1-4-4-6-8-6z" stroke="none"/>';
+
+/** How far over the foot's line an opened cell's outline ends at the lowest, in px. */
+const FOOT_GAP = 12;
+
+/** How wide the hair from a mark to a name stood off it is drawn, in px. */
+const HAIR = 0.75;
 
 /** What the map is called, to a screen reader, once it holds a mark. */
 const MAP_NAME = "Your cells, each set where its talk puts it";
@@ -86,6 +93,8 @@ class Stage {
   };
   #shown = new Map<string, Shown>();
   #walked: readonly Reached[] = [];
+  /** The ground as last cleared under the marks, so its mask is written only as it changes. */
+  #cleared = "";
 
   /** Draws in `parts`, and has the canvas say its lines to whoever asks. */
   constructor(parts: Parts) {
@@ -118,7 +127,10 @@ class Stage {
     this.#shown = shown;
     // Where the outline hangs comes first, since a mark under it is one the keys pass by.
     const hang = this.#hang(scene);
-    const cleared = hang === null ? [] : clearings(scene.frame, hang);
+    // The ground clears under an opened cell's outline and the head, and in a closer view
+    // under the head alone, where the web would else run behind its words.
+    const { frame } = scene;
+    const cleared = hang === null ? clearedAt(frame, scene.view) : clearings(frame, hang);
     this.#walked = walkedOf(scene, shown, cleared);
     this.#drawMarks(scene, shown);
     const lines = linesOf(scene, shown);
@@ -135,6 +147,7 @@ class Stage {
     const took = paint(this.#parts.canvas, this.#painting);
     this.#parts.canvas.dataset["strokes"] = String(lines.strokes.length);
     this.#parts.canvas.dataset["paintMs"] = took.toFixed(1);
+    this.#clear(frame, cleared);
     this.#drawOpened(scene, shown, hang);
   }
 
@@ -163,13 +176,27 @@ class Stage {
     panel.setAttribute("aria-label", named);
     panel.hidden = false;
     panel.style.maxBlockSize = "";
-    const hang = hangOf(scene.frame, panel.offsetHeight);
+    // It is as wide as its window gives it, set before it is measured, since how tall its
+    // words stand depends on it; and it keeps clear of the foot's line as that stands now.
+    const foot = this.#footRoom(scene.frame.height);
+    panel.style.inlineSize = `${hangOf(scene.frame).wide}px`;
+    const hang = hangOf(scene.frame, panel.offsetHeight, foot);
     panel.style.left = `${hang.x}px`;
     panel.style.top = `${hang.y}px`;
     // One taller than the window has room for scrolls inside itself.
-    panel.style.maxBlockSize = `${scene.frame.height - 56 - hang.y}px`;
+    panel.style.maxBlockSize = `${scene.frame.height - hang.foot - hang.y}px`;
     panel.scrollTop = scrolled;
     return hang;
+  }
+
+  /**
+   * How much of a window `height` tall the foot's line takes as it stands, with the gap an
+   * outline keeps over it: a narrow window wraps the line to a second and a third, so its
+   * room is measured where an outline is hung, never taken as one line's.
+   */
+  #footRoom(height: number): number {
+    const foot = this.#parts.hung.ownerDocument.querySelector(".foot");
+    return foot === null ? 0 : height - foot.getBoundingClientRect().top + FOOT_GAP;
   }
 
   /**
@@ -261,7 +288,18 @@ class Stage {
     const standing = mark.cell?.standing;
     const asks = standing === "asks" && mark.cell?.receptor === false;
     const stuck = standing === "stuck";
-    const key = [mark.drawn, r.toFixed(2), asks, stuck, at.here].join(" ");
+    // A receptor's square is made at its size, which no view changes: only a window that
+    // becomes a phone's, or a desk's again, where it is made anew.
+    const square = mark.drawn === "receptor" ? r : "";
+    const key = [mark.drawn, square, asks, stuck, at.here].join(" ");
+    // How far out each part of a mark stands, by the class it is drawn in.
+    const out: Readonly<Record<string, number>> = {
+      hit: Math.max(r + 4, 9),
+      cell: r,
+      "asks-ring": r + at.rings.state,
+      "stuck-ring": r + at.rings.state,
+      "on-ring": r + at.rings.here,
+    };
     element.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     element.setAttribute("class", `mark${recedes ? " recedes" : ""}`);
     element.setAttribute("aria-label", described(mark));
@@ -275,10 +313,20 @@ class Stage {
     } else {
       element.dataset["within"] = at.within;
     }
+    const size = r.toFixed(2);
     if (element.dataset["drawn"] === key) {
+      // The same mark at another size, as while the view goes closer: a wheel's turn resizes
+      // every mark in sight, so each circle is resized where it is, and none is made again.
+      for (const part of element.dataset["size"] === size
+        ? []
+        : element.querySelectorAll("circle")) {
+        part.setAttribute("r", String(out[part.classList[0] ?? ""] ?? r));
+      }
+      element.dataset["size"] = size;
       return;
     }
     element.dataset["drawn"] = key;
+    element.dataset["size"] = size;
     const side = r * 1.7;
     const shape =
       mark.drawn === "receptor"
@@ -291,15 +339,16 @@ class Stage {
             rx: 1.2,
           })
         : made("circle", { class: `cell ${mark.drawn}`, r });
-    const parts = [made("circle", { class: "hit", r: Math.max(r + 4, 9) }), shape];
+    const ring = (name: string): SVGElement => made("circle", { class: name, r: out[name] ?? r });
+    const parts = [ring("hit"), shape];
     if (asks) {
-      parts.push(made("circle", { class: "asks-ring", r: r + at.rings.state }));
+      parts.push(ring("asks-ring"));
     }
     if (stuck) {
-      parts.push(made("circle", { class: "stuck-ring", r: r + at.rings.state }));
+      parts.push(ring("stuck-ring"));
     }
     if (at.here) {
-      parts.push(made("circle", { class: "on-ring", r: r + at.rings.here }));
+      parts.push(ring("on-ring"));
     }
     element.replaceChildren(...parts);
   }
@@ -331,106 +380,71 @@ class Stage {
     return text;
   }
 
-  /** Places and writes the names of `scene`, answering each with the box it takes. */
+  /**
+   * Places and writes the names of `scene` (scene.ts's saidOf), answering each with the box
+   * it takes: its words, the hair from its mark where it stands off it, and for the
+   * cursor's own the sprig before it and the line of facts under it.
+   */
   #drawNames(
     scene: Scene,
     { shown, lines, hang }: { shown: ReadonlyMap<string, Shown>; lines: Lines; hang: Hung | null },
   ): Named[] {
-    const { frame, open } = scene;
-    const ground = {
-      frame,
-      marks: [...shown.values()].map((each) => ({
-        at: [each.x, each.y] as const,
-        r: each.r,
-        own: each.own,
-      })),
-      room: hang === null ? null : roomOf(frame, hang),
-    };
-    const naming = (name: Asked, classes: string, sub?: string): Naming[] => {
-      const at = shown.get(name.id);
-      return at === undefined
-        ? []
-        : [
-            {
-              id: name.id,
-              width: this.#widthOf(name, classes),
-              at: [at.x, at.y],
-              r: at.r,
-              ringed: name.note !== "",
-              here: sub !== undefined,
-              sub: sub ? this.#widthOf({ ...name, words: sub, note: "" }, "sub") : 0,
-            },
-          ];
-    };
-    const classesOf = (name: Asked): string => `lbl${name.minor ? " minor" : ""}`;
-    const asked = askedOf(scene);
-    const standing = placedAll(
-      asked.flatMap((each) => naming(each, classesOf(each))),
-      { ...ground, samples: lines.heavy },
-      this.#kept,
-    );
-    this.#kept = new Map(standing.map((each) => [each.id, each.spot]));
-    const own = cursorAsked(scene);
-    const here = `lbl ${open === null ? "here" : "here near"}`;
-    const over =
-      own === undefined
-        ? { named: undefined, hidden: new Set<string>() }
-        : cursorOver(
-            naming(own, here, own.sub)[0] as Naming,
-            { ...ground, samples: [...lines.heavy, ...lines.lit] },
-            standing,
-          );
-    const byId = new Map(asked.map((each) => [each.id, each]));
+    const { said: names, kept } = saidOf(scene, {
+      shown,
+      lines,
+      room: hang === null ? null : roomOf(scene.frame, hang),
+      kept: this.#kept,
+      wide: (asked, classes) => this.#widthOf(asked, classes),
+    });
+    this.#kept = kept;
+    const hairs: SVGElement[] = [];
     const drawn: SVGElement[] = [];
-    const named: Named[] = [];
-    for (const each of standing) {
-      const words = byId.get(each.id);
-      if (words !== undefined && !over.hidden.has(each.id)) {
-        const text = this.#text(words, classesOf(words));
-        text.setAttribute("x", each.x.toFixed(1));
-        text.setAttribute("y", each.y.toFixed(1));
-        text.dataset["name"] = each.id;
-        drawn.push(text);
-        named.push(each);
+    for (const { asked, named, classes, here, sub } of names) {
+      const [x, y] = [named.x.toFixed(1), named.y.toFixed(1)];
+      const text = this.#text(asked, classes);
+      text.setAttribute("x", x);
+      text.setAttribute("y", y);
+      text.dataset["name"] = named.id;
+      drawn.push(text);
+      if (named.lead !== undefined) {
+        const [[x1, y1], [x2, y2]] = named.lead;
+        hairs.push(made("line", { class: "hair", x1, y1, x2, y2, "stroke-width": HAIR }));
+      }
+      if (here) {
+        const sprig = made("g", {
+          class: "sprig",
+          transform: `translate(${named.x - 24} ${named.y - 11}) scale(0.9)`,
+        });
+        sprig.innerHTML = SPRIG;
+        drawn.push(sprig);
+      }
+      if (sub !== "") {
+        const under = made("text", { class: "sub", x, y: (named.y + 17).toFixed(1) });
+        under.textContent = sub;
+        drawn.push(under);
       }
     }
-    if (own !== undefined && over.named !== undefined) {
-      const { x, y } = over.named;
-      const text = this.#text(own, here);
-      text.setAttribute("x", x.toFixed(1));
-      text.setAttribute("y", y.toFixed(1));
-      text.dataset["name"] = own.id;
-      const sprig = made("g", {
-        class: "sprig",
-        transform: `translate(${x - 24} ${y - 11}) scale(0.9)`,
-      });
-      sprig.innerHTML = SPRIG;
-      drawn.push(text, sprig);
-      if (own.sub !== "") {
-        const sub = made("text", { class: "sub", x: x.toFixed(1), y: (y + 17).toFixed(1) });
-        sub.textContent = own.sub;
-        drawn.push(sub);
-      }
-      named.push(over.named);
-    }
-    this.#parts.names.replaceChildren(...drawn);
-    return named;
+    // A hair lies under every name, so the ground round a name's letters ends it cleanly.
+    this.#parts.names.replaceChildren(...hairs, ...drawn);
+    return names.map((each) => each.named);
   }
 
-  /** Clears the ground under the outline hung at `hang`, and draws the thread to its name. */
-  #drawOpened(scene: Scene, shown: ReadonlyMap<string, Shown>, hang: Hung | null): void {
-    const { mask, cells, names } = this.#parts;
-    const { frame, open } = scene;
-    const at = open === null ? undefined : shown.get(open);
-    if (at === undefined || hang === null) {
+  /** Clears the ground of marks softly under each of `cleared`, as the lines' is cleared. */
+  #clear(frame: Frame, cleared: readonly Box[]): void {
+    const { mask, cells } = this.#parts;
+    const key = JSON.stringify([frame.width, frame.height, cleared]);
+    if (key === this.#cleared) {
+      return;
+    }
+    this.#cleared = key;
+    if (cleared.length === 0) {
       cells.removeAttribute("mask");
       return;
     }
-    // The ground clears under the outline and the head, softly, as the lines' does.
     const whole = { x: 0, y: 0, width: frame.width, height: frame.height };
     mask.replaceChildren(
       made("rect", { ...whole, fill: "white" }),
-      ...clearings(frame, hang).map((box) =>
+      ...cleared.map((box) =>
         made("rect", {
           x: box.x0,
           y: box.y0,
@@ -446,6 +460,16 @@ class Stage {
       mask.setAttribute(name, String(value));
     }
     cells.setAttribute("mask", "url(#clear)");
+  }
+
+  /** Draws the thread from the opened cell to its outline's name, hung at `hang`. */
+  #drawOpened(scene: Scene, shown: ReadonlyMap<string, Shown>, hang: Hung | null): void {
+    const { names } = this.#parts;
+    const { frame, open } = scene;
+    const at = open === null ? undefined : shown.get(open);
+    if (at === undefined || hang === null) {
+      return;
+    }
     const { path, end } = leaderOf(frame, hang, { x: at.x, y: at.y, off: at.r + 9 });
     const thread = [made("path", { class: "leader", d: path })];
     if (!stacked(frame)) {

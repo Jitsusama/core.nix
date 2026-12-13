@@ -330,11 +330,21 @@
       "in": "on",
       "name": "Marked Away",
       "said": {
+        "asking": "saying you're back",
         "eyebrow": "on this desktop \u00b7 marked away",
-        "holds": "the bell and the knock make no sound"
+        "holds": "no bell rings and no message knocks, but for your safe word",
+        "on": "on",
+        "refused": "still on: the press didn't take it off",
+        "since": "since {when}",
+        "soundless": "no bell rings, and this machine has no knock sound set, so not even your safe word knocks",
+        "told": "said back, waiting for this machine's node to say so",
+        "yesterday": "yesterday"
       },
       "tells": {
-        "silent": "While you're marked away, no bell rings for a session that needs you and no message knocks. Tell a session on this machine you're back and the mark comes off."
+        "fault": "The press went wrong by the launcher's own fault, which its journal names.",
+        "off": "The usual way to take the mark off is to tell a session on this machine you're back.",
+        "press": "Say You're Back takes the mark off for every session on this machine.",
+        "unheard": "This machine's node hasn't answered, so the mark is as it was last read and may have come off since."
       }
     },
     {
@@ -1106,6 +1116,17 @@
       "name": "Pause {player} Too",
       "verb": "pause",
       "glyph": "pause"
+    },
+    {
+      "id": "verb:on:away:back",
+      "act": "do",
+      "in": "on",
+      "name": "Say You're Back",
+      "verb": "say",
+      "glyph": "done",
+      "said": {
+        "outside": "the launcher says you're back only at your own Return on Say You're Back \u00b7 nothing asked from outside does: a session takes the mark off when you tell it you're back"
+      }
     },
     {
       "id": "verb:on:sharing:stop",

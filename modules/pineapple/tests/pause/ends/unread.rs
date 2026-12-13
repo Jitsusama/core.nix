@@ -72,13 +72,13 @@ impl Drop for Shut {
 /// there then can't be read by anyone, root among them, and is no
 /// record gone, torn or without text: an error of a kind the look
 /// takes for the machine failing to read.
-struct Swapped {
+pub(super) struct Swapped {
     at: PathBuf,
     record: Vec<u8>,
 }
 
 impl Swapped {
-    fn of(state: &Path, path: &str) -> Swapped {
+    pub(super) fn of(state: &Path, path: &str) -> Swapped {
         let at = state.join(path);
         let record = fs::read(&at).expect("the record there");
         fs::remove_file(&at).expect("the record taken away");
@@ -155,7 +155,12 @@ fn unread(state: &Path, way: &str) -> Option<Box<dyn Any>> {
 /// `tending` from look to look, as the one that serves does: which
 /// records it told as unread among it, so the end of one is said by
 /// the look that reads it and by none before.
-fn minded(tending: &mut Tending, state: &Path, at: u64, here: &mut Machine) -> Vec<String> {
+pub(super) fn minded(
+    tending: &mut Tending,
+    state: &Path,
+    at: u64,
+    here: &mut Machine,
+) -> Vec<String> {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -12,21 +12,22 @@
 //! whole by git before any of it runs, run in the crate's folder of
 //! the checkout `ready` is asked in, of the commit the head lands as
 //! (`merged.rs`), since what is judged is main as it would be. Each
-//! ask is said as it begins and stopped past fifteen minutes, since
-//! the script fetches main with no limit of its own.
+//! ask is said as it begins and stopped five minutes past the bound on
+//! the script's build, fifteen minutes where its caller named none,
+//! since the script fetches main with no limit of its own.
 //!
 //! The script ends 0 where the commit keeps the counts, the last line
-//! it writes being its yes. That alone is a judgement by its end. It
-//! ends 1 where a count rises, and 1 as well where it judged nothing
-//! of the commit: a main that moved since the commit was made, a
-//! program this machine lacks, a build of the head's reader that
-//! timed out. The last line it says on standard error says which, in
-//! prose that points at the lines above it, so `ready` says that line
-//! whole with those above it and never that a count rose. Every other
-//! end judged nothing either: 4 where a command under it failed, as
-//! in a checkout that isn't whole, 128 where git ended it, 129, 130
-//! or 143 where a signal did, and a 1 whose line is its usage, as a
-//! copy from before `--lists` ends.
+//! it writes being its yes, and 1 where it refuses the commit, the
+//! last line it says on standard error saying why, in prose that
+//! points at the lines above it, so `ready` says that line whole with
+//! those above it. It ends 4 where it judged nothing of the commit: a
+//! main that moved since the commit was made, a program the machine
+//! lacks, a build of the head's reader that timed out, a command that
+//! failed under it, as in a checkout that isn't whole. Its last line
+//! on standard error then says what was missing and whose that is to
+//! mend. Every other end judged nothing either: 128 where git ended
+//! it, 129, 130 or 143 where a signal did, and a 1 whose line is its
+//! usage, as a copy from before `--lists` ends.
 //!
 //! So an end that is no yes is weighed beside what the script says of
 //! main itself, which holds main and raises nothing:
@@ -45,6 +46,28 @@
 //!   nothing is asked once more. Still so, the head gets no yes, as a
 //!   no that learnt nothing of it (`stands.rs`): no rise is waved
 //!   through on a fault of the moment, and none is laid to a head.
+//! - Nothing judged of the head beside a line of main's own is read
+//!   the same way, the head asked once more and then given no yes. A
+//!   head can end the script with nothing judged, as by a reader that
+//!   builds past the bound, so while main is red by its own counts a
+//!   rise would else go by unread. Its cost is a head that a machine's
+//!   fault ended, which gets no yes here while the fault lasts, as it
+//!   gets none beside a yes of main.
+//!
+//! The script fetches main itself, so a main that moved since `ready`
+//! read it is one the head's landing doesn't hold, and the script
+//! judges nothing on a line saying so, of the landing and of the
+//! older main alike. That is never told as main's own line: main is
+//! not red, it moved. No yes is said over a main that moved
+//! (`stands.rs`), and the weighing made again asks the counts over the
+//! newer, so nothing goes by unjudged. So where no yes was said, of
+//! the head or of main, no refusal judged the head, and main as the
+//! script fetched it is past the main asked over, that is what is
+//! told: a no that learnt nothing of the head would there send its
+//! writer to another machine for a main that is only gone. A no said
+//! beside a yes of main stands as said: main hadn't moved when the
+//! script said that yes, though the head's second ask may have found
+//! it so.
 //!
 //! Asking main is no control for a build: main raises nothing, so the
 //! script builds no reader for it. A machine that builds none of the
@@ -54,13 +77,15 @@
 //! Where a head brings its own `nix/counts.sh` and a waiting line that
 //! rises, the script builds the head's reader, for half an hour unless
 //! `MERGE_GATE_BUILD_SECONDS` says less. `ready` says ten minutes
-//! where its caller said nothing, to end inside its own time. The
-//! script reads no kept pass for `--lists` but opens on a line about
-//! `MERGE_GATE_PASSED` where that is set, so it is asked without it.
+//! where its caller said nothing, to end inside its own time, and
+//! stops the ask by the bound its caller named where it named one. The
+//! script reads no kept pass for `--lists`, so it is asked without
+//! `MERGE_GATE_PASSED`.
 //! The script judges a head by main's rule alone, so its yes of a head
 //! that moves the rule or the script is no reading of that move, and
 //! `ready` says so beside the yes.
 
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
@@ -87,16 +112,19 @@ const USAGE: &str = "merge-gate: Name the commit by its whole sha";
 
 /// The word that bounds the script's build of a head's reader, and
 /// the seconds `ready` gives it where its caller named none.
-const BOUND: (&str, &str) = ("MERGE_GATE_BUILD_SECONDS", "600");
+const BOUND: (&str, u64) = ("MERGE_GATE_BUILD_SECONDS", 600);
 
 /// The word that names a folder of kept passes, which `--lists` reads
 /// none of.
 const PASSES: &str = "MERGE_GATE_PASSED";
 
-/// The program that ends one ask, and the seconds it gives it: the
-/// build's bound, the minute the script gives a stopped build to
-/// end, and a fetch of main beside them.
-const ENDS_IT: (&str, &str) = ("timeout", "900");
+/// The program that ends one ask, and the seconds it gives it past
+/// the build's bound: the minute the script gives a stopped build to
+/// end, and a fetch of main beside it.
+const ENDS_IT: (&str, u64) = ("timeout", 300);
+
+/// The name the script fetches main into, and reads it by.
+const FETCHED: &str = "refs/remotes/origin/main";
 
 /// How many of the lines the script said are repeated with its last:
 /// its closing line points at those above it.
@@ -110,9 +138,9 @@ const NAMED: usize = 12;
 pub enum Said {
     /// The commit keeps the counts, in the script's own lines.
     Yes(String),
-    /// It ended 1 with a `line` of its own, held here: a count rises,
-    /// or it judged nothing of the commit, and the line says which,
-    /// often by the lines it said `above` it.
+    /// It ended 1 with a `line` of its own, held here: it refuses the
+    /// commit, as where a count rises, and the line says why, often
+    /// by the lines it said `above` it.
     Not { line: String, above: String },
     /// The script judged nothing, and how it ended.
     Nothing(String),
@@ -267,9 +295,10 @@ pub fn judged(
     }
     let mut of_main = ask(main);
     // One fetch that failed makes the two differ in these ways, so the
-    // one that judged nothing is asked once more.
+    // one that judged nothing is asked once more; a head that judged
+    // nothing beside main's own line is asked again as well.
     match (&of_head, &of_main) {
-        (Said::Nothing(_), Said::Yes(_)) => of_head = ask(&lands),
+        (Said::Nothing(_), Said::Yes(_) | Said::Not { .. }) => of_head = ask(&lands),
         (Said::Not { .. }, Said::Nothing(_)) => of_main = ask(main),
         _ => {}
     }
@@ -322,6 +351,16 @@ pub fn judged(
             "twice, where it says yes of main itself: nothing is judged of the head, so \
              ask once more, and where it ends so again, the head's change is what ends it",
         ),
+        (Said::Nothing(_), mains @ Said::Not { .. }) => no(
+            false,
+            &format!(
+                "twice, where it {}: nothing is judged of the head, and main's own line is \
+                 no yes of it, so ask once more, from another machine where this one can't judge \
+                 it: the script's last line of it, where it said one, names what was missing \
+                 and whose that is to mend",
+                ended(mains, "main itself")
+            ),
+        ),
         (Said::Nothing(_), of_main) => nothing(&format!(
             "and {}, so that is no word of the head's change: the counts are unjudged \
              here and hold nothing: say so where it lands",
@@ -330,30 +369,101 @@ pub fn judged(
     }
 }
 
+/// [`judged`], of a main that may move while it is asked, `moved`
+/// saying the main the script fetched where that is past `main`. A
+/// yes of the head stands as told, since the script says it only of a
+/// commit that holds main as it fetched it, and so does a refusal
+/// that judged the head, or one said beside a yes of main. What else
+/// is told, that nothing is held or a no that learnt nothing of the
+/// head, is told as said of a main that moved where it did, and
+/// never as main's own red (see the header): such a no would send
+/// the writer to another machine for a main that is only gone.
+pub fn over(
+    commit: &str,
+    main: &str,
+    files: &[String],
+    lands: &dyn Fn() -> Result<String, String>,
+    ask: &dyn Fn(&str) -> Said,
+    moved: &dyn Fn() -> Option<String>,
+    builds: bool,
+) -> Result<Option<String>, No> {
+    let kept = Cell::new(false);
+    let told = judged(
+        commit,
+        main,
+        files,
+        lands,
+        &|sha| {
+            let said = ask(sha);
+            // A yes of main makes no `Ok`: beside it the head is
+            // refused or was judged of nothing. It keeps that no as
+            // said, though, where main moved (see the header).
+            kept.set(kept.get() || matches!(said, Said::Yes(_)));
+            said
+        },
+        builds,
+    );
+    let unjudged = matches!(told, Ok(Some(_)) | Err(No { judged: false, .. }));
+    if kept.get() || !unjudged {
+        return told;
+    }
+    let Some(newer) = moved() else {
+        return told;
+    };
+    Ok(Some(format!(
+        "main's copy of {PROGRAM} was asked of what {} lands as on main as it was, {}, and \
+         main has since moved to {}, which the script judges by, so what it said is of a \
+         main that is gone and holds nothing: the counts are asked again where the head is \
+         weighed at the newer main",
+        short(commit),
+        short(main),
+        short(&newer)
+    )))
+}
+
 /// Whether `set`, what the bound's word holds, bounds the build: a
 /// word set to nothing leaves the script its own half hour.
 fn bounded(set: Option<&OsStr>) -> bool {
     set.is_some_and(|seconds| !seconds.is_empty())
 }
 
+/// The seconds one ask is given where the bound's word holds `set`:
+/// `ENDS_IT`'s past the bound its caller named, or past `ready`'s own
+/// where it named none. A word that isn't digits alone, the first of
+/// them above 0, is no count to the script, which refuses it before
+/// it builds, so `ready`'s own stands there too. An ask of main itself
+/// is given `ready`'s own whatever is set, since the script builds
+/// only for a head that raises a count, which main doesn't of itself.
+fn limit(set: Option<&OsStr>) -> u64 {
+    set.and_then(OsStr::to_str)
+        .filter(|seconds| {
+            !seconds.starts_with('0') && seconds.bytes().all(|digit| digit.is_ascii_digit())
+        })
+        .and_then(|seconds| seconds.parse().ok())
+        .unwrap_or(BOUND.1)
+        .saturating_add(ENDS_IT.1)
+}
+
 /// The call of the script `gate` on the commit `sha`, run in `folder`:
 /// with no word of kept passes, with git asking nothing of a person,
 /// with `ready`'s bound on the build unless its caller `bounded` it,
-/// and where `limited`, ended by `ENDS_IT`.
-fn call(gate: &str, folder: &Path, sha: &str, bounded: bool, limited: bool) -> Command {
-    let mut bash = if limited {
-        let mut ends_it = Command::new(ENDS_IT.0);
-        ends_it.args(["-k", "5", ENDS_IT.1, "bash"]);
-        ends_it
-    } else {
-        Command::new("bash")
+/// and ended by `ENDS_IT`'s program past the seconds `limited` holds,
+/// where it holds any.
+fn call(gate: &str, folder: &Path, sha: &str, bounded: bool, limited: Option<u64>) -> Command {
+    let mut bash = match limited {
+        Some(seconds) => {
+            let mut ends_it = Command::new(ENDS_IT.0);
+            ends_it.args(["-k", "5", &seconds.to_string(), "bash"]);
+            ends_it
+        }
+        None => Command::new("bash"),
     };
     bash.args(["-c", gate, "merge-gate.sh", "--lists", sha])
         .current_dir(folder)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env_remove(PASSES);
     if !bounded {
-        bash.env(BOUND.0, BOUND.1);
+        bash.env(BOUND.0, BOUND.1.to_string());
     }
     bash
 }
@@ -376,27 +486,27 @@ fn asked(repo: &Path, main: &str, sha: &str, whose: &str) -> Said {
             "the checkout at {top} holds no {JUDGED} to run it in"
         ));
     }
-    let bounded = bounded(std::env::var_os(BOUND.0).as_deref());
+    let set = std::env::var_os(BOUND.0);
+    let bounded = bounded(set.as_deref());
+    let limit = limit(set.as_deref().filter(|_| sha != main));
     eprintln!(
         "merge-net: asking main's copy of {PROGRAM} whether {whose} keeps the counts, \
-         stopped where it isn't done within {} seconds",
-        ENDS_IT.1
+         stopped where it isn't done within {limit} seconds"
     );
-    let ran = match call(&gate, &folder, sha, bounded, true).output() {
+    let ran = match call(&gate, &folder, sha, bounded, Some(limit)).output() {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             eprintln!(
                 "merge-net: this machine has no `{}` to end it, so it runs with no limit",
                 ENDS_IT.0
             );
-            call(&gate, &folder, sha, bounded, false).output()
+            call(&gate, &folder, sha, bounded, None).output()
         }
         ran => ran,
     };
     match ran {
         // `timeout` ends 124 where it stopped what it ran.
         Ok(ran) if ran.status.code() == Some(124) => Said::Nothing(format!(
-            "it wasn't done within {} seconds and was stopped",
-            ENDS_IT.1
+            "it wasn't done within {limit} seconds and was stopped"
         )),
         Ok(ran) => read(
             ran.status.code(),
@@ -407,7 +517,20 @@ fn asked(repo: &Path, main: &str, sha: &str, whose: &str) -> Said {
     }
 }
 
-/// [`judged`], by what git and main's copy of the script say in the
+/// The main the script fetched in the repository at `repo`, where that
+/// holds `main` and is past it. A repository that holds no such name,
+/// or one whose main there doesn't hold `main`, was asked over a main
+/// of its own, which nothing moved. This words what is told and
+/// judges nothing: whether a yes may be said over `main` is read from
+/// origin itself (`stands.rs`).
+fn moved(repo: &Path, main: &str) -> Option<String> {
+    let fetched = format!("{FETCHED}^{{commit}}");
+    let now = crate::git_at(repo, &["rev-parse", "--verify", "--quiet", &fetched]).ok()?;
+    let holds = || crate::git_at(repo, &["merge-base", "--is-ancestor", main, &now]).is_ok();
+    (now != main && holds()).then_some(now)
+}
+
+/// [`over`], by what git and main's copy of the script say in the
 /// repository at `repo`. A no that learnt nothing of the head is
 /// marked so (`stands.rs`).
 pub fn here(
@@ -425,7 +548,7 @@ pub fn here(
         &["rev-parse", "--verify", &format!("{main}^{{commit}}")],
     )?;
     let head = short(commit);
-    judged(
+    over(
         commit,
         &whole,
         files,
@@ -438,6 +561,7 @@ pub fn here(
             };
             asked(repo, &whole, sha, &judged)
         },
+        &|| moved(repo, &whole),
         super::merged::builds_here(),
     )
     .map_err(|no| {
@@ -451,3 +575,6 @@ pub fn here(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod unjudged;

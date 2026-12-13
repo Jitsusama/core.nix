@@ -7,7 +7,10 @@
 # key bringing him back stays the desktop's to show (docs/testing.md, The
 # Desktop on niri). A start that owes a look is read once the shell has said
 # how the look ended, and one that owes none once it has said two seconds
-# passed with no key.
+# passed with no key. The check's root (tests/still.qml) says each write of
+# the line with the line as it read it back, so what was in the file as a
+# look was said, and whether a start owed a look, are read from the order
+# of its log and wait on nothing.
 # usage: still-starts-as-it-ended-on-niri.sh <shell folder> <logs> <shell-says.sh>
 set -euo pipefail
 
@@ -41,20 +44,81 @@ started() {
   says "Configuration Loaded"
 }
 
-# Fails unless the line the shell wrote matches: `reads <pattern> <of what start>`.
+# Fails unless the line the shell wrote matches: `reads <pattern> <of what
+# start>`. It is read once, after `says`, and the line judged is the line
+# shown: read again to show it, a failed start showed the line it was
+# asked for, the shell having written between the two (a council,
+# 2026-12-12). The line there before a look ends is no line the check
+# laid but the shell's own, written as it started with the lock's word
+# and all, which the two starts with nobody marked would match, so this
+# read can't tell whether their look wrote: `looked` does.
 reads() {
-  if ! grep -qE "$1" "$line"; then
-    echo "quickshell-still doesn't say $1 for $2:" >&2
-    cat "$line" >&2 || true
+  local got
+  got=$(cat "$line" 2>&1 || true)
+  if ! grep -qE "$1" <<< "$got"; then
+    echo "quickshell-still doesn't say $1 for $2, but:" >&2
+    printf '%s\n' "$got" >&2
+    cat "$said" >&2
+    exit 1
+  fi
+}
+
+# The writes of the line the check's root said, each with what it read
+# back: all of them, or with words given only those said before the shell
+# first said the words: `writes [words]`.
+writes() {
+  local wrote="still check: the line written at"
+  if [ $# -eq 0 ]; then
+    grep -F "$wrote" "$said" || true
+  else
+    sed -n "/still: .*$1/q;p" "$said" | grep -F "$wrote" || true
+  fi
+}
+
+# Fails unless the look's line was in the file before the shell said how
+# the look ended: `looked <words said> <pattern> <of what start>`. The
+# last write said before those words must be the look's own, which owes
+# no look, must read back as the pattern, and must read back the time it
+# was said written at, so the write had landed as it returned. With the
+# word said first, the last write before it is the start's, which owes a
+# look: every case passed that order, which a gate once failed on, and
+# the starts with nobody marked passed a look that never wrote (a
+# council, 2026-12-12).
+looked() {
+  local last at read
+  last=$(writes "$1" | tail -n 1)
+  read=${last##*, reads }
+  at=${last##*the line written at }
+  at=${at%%,*}
+  if [[ $last != *", a look owed no, reads "* ]] || ! grep -qE "$2" <<< "$read" \
+    || [[ $read != *"\"said\":$at,"* ]]; then
+    echo "Before the shell said '$1' for $3, the last write of its line was" >&2
+    echo "'${last:-none}' and not the look's own, reading back $2 as written then:" >&2
+    cat "$said" >&2
+    exit 1
+  fi
+}
+
+# Fails unless the shell began owing no look: `owes_none <of what start>`.
+# Its first write says so as the shell starts, where no look said two
+# seconds on was all that showed it, a look begun late on a stalled
+# builder passing unseen (a council, 2026-12-12).
+owes_none() {
+  local first
+  first=$(writes | head -n 1)
+  if [[ $first != *", a look owed no, reads "* ]]; then
+    echo "The shell's first write was '${first:-none}', not one owing no look, for $1:" >&2
     cat "$said" >&2
     exit 1
   fi
 }
 
 # Fails unless the shell last said the hour so: `hour <gone|not gone> <of what start>`.
+# A log with no word of the hour is said as that: unguarded, the grep that
+# found none ended the script there, with neither the sentence nor the log.
 hour() {
   local last
-  last=$(grep -F "still check: the hour is" "$said" | tail -n 1)
+  last=$(grep -F "still check: the hour is" "$said" | tail -n 1 || true)
   if [ "${last##*the hour is }" != "$1" ]; then
     echo "The shell last said '${last:-nothing of the hour}' rather than '$1' for $2:" >&2
     cat "$said" >&2
@@ -76,6 +140,7 @@ ends='"said":[0-9]+,"locked":false\}$'
 rm -f "$line" "$someone"
 started first
 says "still check: two seconds with no key"
+owes_none "a shell with none before it"
 reads "^\{\"word\":\"here\",\"since\":0,\"still_from\":0,$ends" "a shell with none before it"
 hour "not gone" "a shell with none before it"
 ended
@@ -86,6 +151,8 @@ ended
 printf '{"word":"still","since":%s,"said":%s}\n' "$two_hours_ago" "$now" > "$line"
 started long
 says "$unmarked"
+looked "$unmarked" "^\{\"word\":\"still\",\"since\":$two_hours_ago,$ends" \
+  "a shell started two hours into a stillness, nobody marked there"
 reads "^\{\"word\":\"still\",\"since\":$two_hours_ago,$ends" \
   "a shell started two hours into a stillness, nobody marked there"
 hour "gone" "a shell started two hours into a stillness, nobody marked there"
@@ -96,6 +163,8 @@ ended
 printf '{"word":"still","since":%s,"said":%s}\n' "$half_an_hour_ago" "$now" > "$line"
 started short
 says "$unmarked"
+looked "$unmarked" "^\{\"word\":\"still\",\"since\":$half_an_hour_ago,$ends" \
+  "a shell started half an hour into a stillness, nobody marked there"
 reads "^\{\"word\":\"still\",\"since\":$half_an_hour_ago,$ends" \
   "a shell started half an hour into a stillness, nobody marked there"
 hour "not gone" "a shell started half an hour into a stillness, nobody marked there"
@@ -108,6 +177,9 @@ printf '{"word":"still","since":%s,"said":%s}\n' "$two_hours_ago" "$now" > "$lin
 touch "$someone"
 started marked
 says "$marked"
+looked "$marked" \
+  "^\{\"word\":\"here\",\"since\":[1-9][0-9]*,\"still_from\":$two_hours_ago,$ends" \
+  "a shell started two hours into a stillness, someone marked there"
 reads "^\{\"word\":\"here\",\"since\":[1-9][0-9]*,\"still_from\":$two_hours_ago,$ends" \
   "a shell started two hours into a stillness, someone marked there"
 hour "not gone" "a shell started two hours into a stillness, someone marked there"
@@ -119,6 +191,7 @@ printf '{"word":"here","since":%s,"still_from":%s,"said":%s}\n' \
   "$half_an_hour_ago" "$two_hours_ago" "$now" > "$line"
 started here
 says "still check: two seconds with no key"
+owes_none "a shell started where the last said him here"
 reads "^\{\"word\":\"here\",\"since\":$half_an_hour_ago,\"still_from\":$two_hours_ago,$ends" \
   "a shell started where the last said him here"
 hour "not gone" "a shell started where the last said him here"
@@ -134,6 +207,7 @@ ended
 printf 'still\n' > "$line"
 started torn
 says "still check: two seconds with no key"
+owes_none "a shell that found a torn line"
 reads "^\{\"word\":\"here\",\"since\":0,\"still_from\":0,$ends" "a shell that found a torn line"
 hour "not gone" "a shell that found a torn line"
 if grep -qF "the shell before said his keys still" "$said"; then

@@ -35,9 +35,6 @@ const UNLINKED: &str = "no link reaches finch now";
 /// descriptors is told.
 const UNREAD: &str = "Too many open files (os error 24)";
 
-/// How long a test waits for what should come.
-const PATIENCE: Duration = Duration::from_secs(10);
-
 /// The rooms skiff passes `take` on to, declaring `declared` of itself
 /// and made by `maker`, of the `others` it knows and those it has
 /// `reached`; or why it passes it to none.
@@ -48,7 +45,7 @@ fn whom(
     (others, reached): (&[Machine], &[&str]),
 ) -> Result<Vec<String>, String> {
     let here = Here {
-        guarded: &crate::guarded::Guarded::of(&[]),
+        guarded: &crate::guarded::Guards::of(&[]),
         name: "skiff",
         declared: Ok(declared),
         maker,
@@ -66,7 +63,7 @@ fn whom_unread(
 ) -> Result<Vec<String>, String> {
     let unread = Unread(UNREAD.to_owned());
     let here = Here {
-        guarded: &crate::guarded::Guarded::of(&[]),
+        guarded: &crate::guarded::Guards::of(&[]),
         name: "skiff",
         declared: Err(&unread),
         maker: Ok(None),

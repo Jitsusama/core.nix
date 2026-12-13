@@ -239,16 +239,42 @@ impl Account {
     /// since `barred` stops this account, which its launcher runs it as,
     /// on its way there.
     pub(super) fn refusal(&self, machine: &str, folder: &Path, barred: &Path) -> String {
+        format!(
+            "{}; ask again naming a folder that account can enter: --folder /tmp names one on \
+             every machine",
+            self.stopped(machine, folder, barred)
+        )
+    }
+
+    /// How both of its refusals open: the folder `machine` won't begin
+    /// in, this account, and `barred`, which stops it on its way there.
+    fn stopped(&self, machine: &str, folder: &Path, barred: &Path) -> String {
         let account = match &self.name {
             Some(name) => format!("{} ({name})", self.uid),
             None => self.uid.to_string(),
         };
         format!(
             "{machine}{CANT_BEGIN_IN}{}, since its launcher runs it as account {account}, which \
-             can't enter {}; ask again naming a folder that account can enter: --folder /tmp \
-             names one on every machine",
+             can't enter {}",
             folder.display(),
             barred.display()
+        )
+    }
+
+    /// What `machine` answers a run a machine beside handed on that it
+    /// won't begin in `folder`, the scratch it chose for that run, since
+    /// `barred` stops this account on its way there. Such a run may name
+    /// no folder, so [`Self::refusal`]'s ending would send its asker to
+    /// a call that is refused: this one says that no ask mends it, what
+    /// does and whose that is, and what a session that meets it does.
+    fn handed_on_refusal(&self, machine: &str, folder: &Path, barred: &Path) -> String {
+        format!(
+            "{}; a run handed on from a machine beside names no folder, so asking again mends \
+             nothing: what does is {} opened to that account on {machine}, which is for \
+             whoever keeps {machine} to bring about: {}",
+            self.stopped(machine, folder, barred),
+            barred.display(),
+            crate::acts::TELLS
         )
     }
 }
@@ -286,7 +312,11 @@ impl<S: Store> Shared<S> {
     /// so: it may name no folder, so words that end on naming one
     /// would send its asker to a call that is refused, and what
     /// follows here begins it in the scratch of its quest or refuses
-    /// it as beginning nowhere.
+    /// it as beginning nowhere. What a machine beside hands on is
+    /// judged here for the account its launcher runs it as instead,
+    /// and refused in words that name no folder to ask with
+    /// ([`Account::handed_on_refusal`]), before the judging every
+    /// agent's run meets would refuse it in the words that do.
     pub(super) fn run_begins_in(
         &self,
         by: By,
@@ -305,11 +335,16 @@ impl<S: Store> Shared<S> {
             Some(named) if held => start::runs_in(named, home, &self.machine),
             _ => Ok(start::begins_in(named.or(temporary), home)),
         };
-        let judged = |folder| {
-            if beside {
-                Ok(folder)
-            } else {
-                run_stands_in(&self.machine, folder)
+        let judged = |folder: PathBuf| {
+            if !beside {
+                return run_stands_in(&self.machine, folder);
+            }
+            let theirs = self.launches_as.filter(|_| held).and_then(Account::of);
+            match theirs.and_then(|theirs| Some((theirs.first_barred(&folder)?, theirs))) {
+                Some((barred, theirs)) => {
+                    Err(theirs.handed_on_refusal(&self.machine, &folder, &barred))
+                }
+                None => Ok(folder),
             }
         };
         folder.and_then(judged).inspect_err(|why| refused(why))

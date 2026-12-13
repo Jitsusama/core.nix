@@ -12,8 +12,6 @@ use test_pace::Timed;
 
 use super::*;
 use crate::cells::Standing;
-use crate::crossing;
-use crate::finder;
 use crate::frame::Looks;
 use crate::handed::{self, Closes, PART};
 use crate::language;
@@ -21,6 +19,7 @@ use crate::last::State;
 use crate::line::parted;
 use crate::node::Node;
 use crate::sprout::{Sprout, Started};
+use crate::{crossing, finder};
 
 mod answers;
 mod closing;
@@ -37,6 +36,7 @@ mod next;
 mod next_looks;
 mod normal;
 mod opening;
+mod pages;
 mod parts;
 mod pasted;
 mod pointed;
@@ -182,6 +182,9 @@ fn window_on(opens: Opens, size: (u16, u16)) -> Opened {
     window.clipboard.with = None;
     let (sends, sent) = mpsc::channel();
     window.clipboard.sends = sends;
+    // Nor has its node said which machine it runs on, until a
+    // test says which.
+    window.clipboard.here = crossing::here::Here::default();
     let (lowers, lowered) = mpsc::channel();
     window.lowers = lowers;
     window.clock = || NOW;

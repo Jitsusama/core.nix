@@ -2,6 +2,10 @@
 
 What `../sensing.rs` keeps apart from itself, each a module of it:
 
+- `moved.rs`: the lines saying what moved of a cell's senses from one
+  gathering to the next. A sense taken that a look then leaves out
+  waits and is said by the look's line alone, and taken again is said
+  in one line of its cell's.
 - `parked.rs`: parked cells held as they were while they ran. One whose
   park stands keeps its senses at the fence it was last judged at, and
   is what `rousing.rs` wakes.

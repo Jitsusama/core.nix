@@ -22,6 +22,7 @@ set -euo pipefail
 
 usage="red-first-names-test.sh RED_FIRST"
 check=$(realpath "${1:?Name the check: ${usage}}")
+words_cases=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/red-first-words-cases.sh
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 # A crate under a folder of its repository is asked of where
@@ -220,10 +221,9 @@ laid_under() {
   fi
 }
 
-# The change of 10 December 2026 itself: a new test whose function's
-# line git lays over a cut test's, under that test's attribute. It
-# was named by nothing, so a run said the change added no test, or
-# one test fewer than it did.
+# A new test whose function's line git lays over a cut test's, under
+# that test's attribute. Named by nothing, it would have a run say the
+# change added no test, or one test fewer than it did.
 git checkout -q -b over main
 relaid src/tests.rs 'fn calm() {}' 'fn holds() {}'
 commit 'test(src): hold it'
@@ -398,8 +398,7 @@ expect 1 main pin-rewritten "prove nothing of HEAD's change: spare" \
 # A change of pins alone isn't built, the suite at HEAD running what
 # it adds; one whose pin is laid over a cut test's line under a
 # `#[cfg` of that test's own is, since under it the pin may never
-# run and no added line says so: until the change after 10 December
-# 2026's second it was passed unbuilt.
+# run and no added line says so, so it is not passed unbuilt.
 git checkout -q -b pin-alone main
 relaid src/tests.rs 'fn calm() {}' 'fn spare() {}'
 commit 'test(src): pin that it is spare'
@@ -438,12 +437,11 @@ expect 0 tested pin-tested "Nothing judged" \
   "a pin alone, laid over a cut test's line under cfg(test), isn't built"
 
 # A pin added whole is barred too, and by each shape an attribute
-# that stood takes over a test: until the change after 10 December
-# 2026's third a pin added whole under a `#[cfg` was passed unbuilt,
-# and no case held an `#[ignore`, a `#[cfg` above the test attribute,
-# one over many lines, or a `/* */` line under one, which let the
-# bar fall. A line that opens as a comment and goes on as code is
-# code, and the attribute above it is that code's.
+# that stood takes over a test: a pin added whole under a `#[cfg`, an
+# `#[ignore`, a `#[cfg` above the test attribute, one over many lines,
+# and a `/* */` line under one, which lets no bar fall. A line that
+# opens as a comment and goes on as code is code, and the attribute
+# above it is that code's.
 git checkout -q -b guards main
 printf '%s\n' '#[cfg(unix)]' 'fn only_here() {}' '// then' \
   '#[test]' '#[ignore]' 'fn slow() {}' '// then' \
@@ -517,12 +515,11 @@ expect 0 written-out pin-written-out "${barred}" \
 expect 0 written-out pin-written-out "0 red first, 1 pin that passed before." "and run as a pin"
 
 # A comment of many lines is one whatever its lines open with, and
-# what is written inside it is no code: until the change after 10
-# December 2026's fourth a line inside one that opened no `*` let
-# the bar fall and ended the wait for a test's function, a function
-# whose line changed inside one read as a test cut and a test laid,
-# and a test attribute written inside one stood over what came
-# below, so a new test taking the name of a function cut there was
+# what is written inside it is no code: a line inside one that opens no
+# `*` lets no bar fall and ends no wait for a test's function, a
+# function whose line changed inside one reads as no test cut and none
+# laid, and a test attribute written inside one stands over nothing
+# below, or a new test taking the name of a function cut there would be
 # named by nothing.
 git checkout -q -b worded guards
 printf '%s\n' '#[cfg(unix)]' '/* why' '   it is so' '*/' '#[test]' 'fn kept() {}' '// then' \
@@ -664,21 +661,21 @@ expect 0 worded suffixed "red: holds" \
   "a test added below a string that follows another's suffix of r is named"
 unsaid worded suffixed "no place kept" "and by the reader, which kept its place"
 
-# Each line below is Rust that rustc 1.99.1 builds, and the test
-# under it runs; each was read, the day the reader of comments
-# landed, as leaving a comment open, and hid that test with nothing
-# said. The file's end would catch each, so each case asks that the
-# reader kept its place too. Those that turn on a character outside
-# ASCII are asked a second time where this awk counts characters in
-# a locale of UTF-8, as `wide` names one; where it counts bytes in
-# every locale there is no second way to ask. A letter outside ASCII
-# before the `r` is a suffix's or a name's: the string after is
-# plain.
+# Each line below is Rust that rustc 1.99.1 builds, and the test under
+# it runs; each was read, the day the reader of comments landed, as
+# leaving a comment open, and hid that test with nothing said. The
+# file's end would catch each, so each case asks that the reader kept
+# its place too. Those that turn on a character outside ASCII are asked
+# a second time where this awk counts characters in a locale of UTF-8,
+# as `wide` names one; where it counts bytes in every locale there is no
+# second way to ask. A letter outside ASCII before the `r` is a suffix's
+# or a name's: the string after is plain.
 wide=""
 counted=$(LC_ALL=C.UTF-8 awk 'BEGIN { print length("\303\251") }' 2> /dev/null) || true
 if [[ ${counted} == 1 ]]; then
   wide=C.UTF-8
 fi
+echo "red-first-names-test: asked again where awk counts characters: ${wide:-nowhere here}"
 # Both asked of BASE..BRANCH: that `holds` is red first, and that
 # the reader kept its place, where awk counts bytes whatever locale
 # this shell was given; then both again as `wide` has it.
@@ -702,10 +699,9 @@ commit 'fix(src): make it hold'
 held_placed worded outside-suffixed \
   "a test below a string whose suffix ends a letter outside ASCII and r is named"
 
-# A raw name, `r#r` or `r#br`, is a name, and the string after it
-# plain; an `r` straight after a string's close, or a character's,
-# is its suffix, and the `#r` after that opens a raw string all the
-# same.
+# A raw name, `r#r` or `r#br`, is a name, and the string after it plain;
+# an `r` straight after a string's close, or a character's, is its
+# suffix, and the `#r` after that opens a raw string all the same.
 git checkout -q -b raw-named worded
 printf '%s\n' 'const D: &str = stringify!(r#r"\"/*");' 'const E: &str = stringify!(r#br"\"/*");' \
   'const H: &str = stringify!("a"r#r"\", "/*");' \
@@ -736,10 +732,9 @@ held_placed worded suffix-hashed \
 
 # The `r` a raw name is named by opens no raw name of its own: in
 # `r#r#r"` the second `r` is the name the first `r#` opens, the `#`
-# after it stands alone and the `r"` after that opens a raw string,
-# as a `br"` there does. A third `r#` opens a raw name again, and
-# so does one after a suffix of `r` and its `#`: the string after
-# each is plain.
+# after it stands alone and the `r"` after that opens a raw string, as a
+# `br"` there does. A third `r#` opens a raw name again, and so does one
+# after a suffix of `r` and its `#`: the string after each is plain.
 git checkout -q -b raw-named-twice worded
 printf '%s\n' 'const Q: &str = stringify!(r#r#r"\", "/*");' \
   'const R: &str = stringify!(r#r#br"\", "/*");' \
@@ -765,11 +760,10 @@ commit 'fix(src): make it hold'
 held_placed worded lifetimed \
   "a test below a lifetime outside ASCII, a space outside ASCII and a character is named"
 
-# Each of Rust's spaces parts an `r` from what came before, the
-# five outside ASCII and the form feed, the vertical tab and a
-# carriage return inside a line as any other: the string after it
-# is raw, and an `r#r` after it is a raw name, the string after
-# that plain.
+# Each of Rust's spaces parts an `r` from what came before, the five
+# outside ASCII and the form feed, the vertical tab and a carriage
+# return inside a line as any other: the string after it is raw, and an
+# `r#r` after it is a raw name, the string after that plain.
 git checkout -q -b wide-spaced worded
 for space in $'\302\205' $'\342\200\216' $'\342\200\217' $'\342\200\250' $'\342\200\251' \
   $'\f' $'\v' $'\r'; do
@@ -817,9 +811,8 @@ held_placed worded marked \
   "a test below such a first line that the mark of bytes' order stands before is named"
 
 # Each of Rust's spaces is a space after the `#!` too, and after a
-# comment there: the `[` behind them makes the line an attribute's,
-# read as code, and the comment it opens ends where the next line
-# closes it.
+# comment there: the `[` behind them makes the line an attribute's, read
+# as code, and the comment it opens ends where the next line closes it.
 git checkout -q -b bang-spaced worded
 printf '%s\n' \
   $'#! \t\f\v\r\302\205\342\200\216\342\200\217\342\200\250\342\200\251[allow(unused)] /*' \
@@ -987,11 +980,10 @@ expect 0 worded noted \
   "1 red first, 0 pins that passed before. Named by the plain reading alone: 0." \
   "a test the reader alone names is judged, and the plain reading alone names none"
 
-# The plain reading takes a comment's line between a test's
-# attribute and its function as no line at all, as the reading
-# before comments were read did: a test given a new name below
-# one, in a file the reader lost its place in, is named by the
-# plain reading and judged.
+# The plain reading takes a comment's line between a test's attribute
+# and its function as no line at all, as the reading before comments
+# were read did: a test given a new name below one, in a file the reader
+# lost its place in, is named by the plain reading and judged.
 git checkout -q -b parted worded
 printf '%s\n' '#!/*' '#[test]' '// said' 'fn stood() {}' '// */' > src/parted.rs
 commit 'test(src): stand'
@@ -1090,10 +1082,9 @@ fi
 # The way back from a break owes this nothing. A line of main's own
 # holds the change above as a merge, and a head that is git's taking
 # back of that merge lays the cut test's line over the new one's,
-# under the attribute that stands: from 10 December 2026 until the
-# change after, that named the test laid down again, which the code
-# taken back no longer held, and the way back ended 2. Main is named
-# to the check, as the line each case below is cut on.
+# under the attribute that stands: naming the test laid down again,
+# which the code taken back no longer holds, would end the way back 2.
+# Main is named to the check, as the line each case below is cut on.
 git checkout -q -b lined main
 export RED_FIRST_MAIN=lined
 git merge -q --no-ff -m 'Merge over on the merge train' over
@@ -1152,9 +1143,8 @@ git revert -m 1 --no-commit "${taken}" > /dev/null
 git commit -q -m 'fix(src): take it back'
 judged "${taken}" back-hand "prove nothing of HEAD's change: calm" \
   "a taking back that doesn't say what it reverts is judged"
-# Nor are words a signature's check shows the commit's own: the
-# same taking back, signed, where git shows signatures with each
-# commit.
+# Nor are words a signature's check shows the commit's own: the same
+# taking back, signed, where git shows signatures with each commit.
 # The signer stands in for gpg: it signs anything, and calls any
 # signature good, showing the words in `shown`.
 printf '#!%s\n' "${BASH}" > "${work}/signer"
@@ -1374,13 +1364,12 @@ expect 0 main stood-loose "Tests that stood, changed: 1. On main's code 0 fail, 
 
 # A head that adds no test and holds a commit of another kind is
 # built for the tests that stood and a `test` commit changed, and
-# for them alone: until the change after 11 December 2026's
-# seventeenth nothing was built for it, so such a head landed with
-# no run of its changed test on main's code, one whose test was
-# changed to pass whatever the fix does among them. Only the
-# target that holds one is built, and the run ends 0 however one
-# ends: one red there, and one the run names no result for, as a
-# test the build on this machine leaves out.
+# for them alone: with nothing built for it, such a head would land with
+# no run of its changed test on main's code, one whose test was changed
+# to pass whatever the fix does among them. Only the target that holds
+# one is built, and the run ends 0 however one ends: one red there, and
+# one the run names no result for, as a test the build on this machine
+# leaves out.
 rm -f "${work}/built-for"
 BUILT_FOR="${work}/built-for" CARGO_TARGET_DIR="${work}/shared" \
   expect 0 main words "stood, changed, passes on main's code: still" \
@@ -1460,10 +1449,9 @@ RED_FIRST_CARGO="${work}/idle" expect 0 main words "${stood_none} 0 fail, 0 pass
 
 # A run in which cargo ran no test at all says nothing of a test
 # that stood, and ends 2 with cargo's own words, as it does where a
-# test is added. The change of 11 December 2026 that built for them
-# let such a run end 0 with each said as having no result, so a
-# cargo that never began, as one with no way to its crates, read as
-# a test the build left out.
+# test is added. Ended 0 with each said as having no result, a cargo
+# that never began, as one with no way to its crates, would read as a
+# test the build left out.
 printf '#!%s\n' "${BASH}" > "${work}/unbegun"
 echo 'echo "error: failed to get the stand-in as a dependency"' >> "${work}/unbegun"
 chmod +x "${work}/unbegun"
@@ -1547,9 +1535,8 @@ relaid src/pair.rs '    }' '    } }'
 commit 'fix(src): lay the lower back and close the upper oddly'
 expect 0 paired astray-back "stood, changed, passes on main's code: below" \
   "one laid back in a file whose layout lost an end is run all the same"
-# One under an attribute whose brackets don't close by its
-# function's line was read as attribute to the next test, and never
-# named.
+# One under an attribute whose brackets don't close by its function's
+# line was read as attribute to the next test, and never named.
 git checkout -q -b astray-open paired
 relaid src/odd.rs '    let _ = 3;' '    let _ = 6;'
 commit 'test(src): ask less of the odd one'
@@ -1591,12 +1578,11 @@ expect 0 lettered astray-string \
   "tests/shows.rs holds a test whose end wasn't found as rustfmt lays one" \
   "and its file is said"
 # A function's line among an attribute's own words, in a string a
-# comment holds, is no function of that attribute where its
-# brackets close: the test under it is the one named. As this
-# change first stood it took the first such line met while brackets
-# were open, so a `test` commit could lay one over a test it
-# weakened, and the test was named by neither side and asked of no
-# run, where it had been run before.
+# comment holds, is no function of that attribute where its brackets
+# close: the test under it is the one named. As this change first stood
+# it took the first such line met while brackets were open, so a `test`
+# commit could lay one over a test it weakened, and the test was named
+# by neither side and asked of no run, where it had been run before.
 git checkout -q -b real main
 printf '%s\n' '#[test]' 'fn real() {' '    let _ = 1;' '}' > tests/real.rs
 echo 'plain weak calm still spare real' > src/lib.rs
@@ -1785,10 +1771,9 @@ commit 'fix(src): hold more'
 expect 0 plainly once-lost "stood, changed, passes on main's code: upper" \
   "a name held once that loses its end on the head's side alone is asked"
 # One that lost its end on BASE's side alone, the head closing it
-# plainly and asking less of the test under it.
-# Main's copy: upper, `Tests that stood, changed: 1.`: the test
-# under it, which BASE's side held as the upper one's lines, was
-# said nowhere.
+# plainly and asking less of the test under it. Main's copy: upper,
+# `Tests that stood, changed: 1.`: the test under it, which BASE's side
+# held as the upper one's lines, was said nowhere.
 git checkout -q -b loosely main
 printf '%s\n' '#[test]' 'fn upper() {' '    let _ = 1; if true {' '} }' '#[test]' \
   'fn under() {' '    let _ = 2;' '}' > tests/lostb.rs
@@ -1883,12 +1868,11 @@ expect 0 copied copy-cut "stood, changed, passes on main's code: twin" \
   "a name BASE's side alone holds twice, a string's copy taken out, is asked"
 expect 0 copied copy-cut "Tests that stood, changed: 2." \
   "and it is counted with the test that held the copy"
-# A line of comment taken from between the attribute and the
-# function of the first of two tests of one name, where the test
-# between the two closes on no bare brace: each side holds the
-# name twice, the one under that line a test as any, and it is
-# told for the line taken, no line of a test being added.
-# Main's copy: none, `Tests that stood, changed: 0.`
+# A line of comment taken from between the attribute and the function of
+# the first of two tests of one name, where the test between the two
+# closes on no bare brace: each side holds the name twice, the one under
+# that line a test as any, and it is told for the line taken, no line of
+# a test being added. Main's copy: none, `Tests that stood, changed: 0.`
 git checkout -q -b veiled-twin main
 printf '%s\n' 'mod a {' '    #[test]' '    /* kept */' '    fn twin() {' \
   '        let _ = 7;' '    }' '}' \
@@ -1975,13 +1959,12 @@ expect 0 tailed tail-cut "stood, changed, passes on main's code: lower" \
   "a test cut short in the first of two files is asked"
 expect 0 tailed tail-cut "Tests that stood, changed: 2." \
   "and a test cut whole from the second, read whole, is no test that stood"
-# A test stands under its attribute whatever Rust lets stand
-# between the two: a `/* */` comment, on one line or over many,
-# and the words a function opens with, laid on a line of their
-# own. In a file read whole a `test` commit that asks less of such
-# a test is said, five ways. Main's copy read each as no test of
-# the side that held the line: none, `Tests that stood, changed:
-# 0.`, for all five.
+# A test stands under its attribute whatever Rust lets stand between the
+# two: a `/* */` comment, on one line or over many, and the words a
+# function opens with, laid on a line of their own. In a file read whole
+# a `test` commit that asks less of such a test is said, five ways.
+# Main's copy read each as no test of the side that held the line: none,
+# `Tests that stood, changed: 0.`, for all five.
 #
 # The head lays a line of comment there and asks less.
 git checkout -q -b bare-pair main
@@ -2221,10 +2204,10 @@ expect 0 main stood-pin-said "says it pins and adds no test this can name" \
 expect 0 main stood-pin-said "stood, changed, passes on main's code: still" \
   "beside the test that stood, run"
 
-# A case that only changed file: a test cut from one file that
-# arrives in another in the same words, every blank out, is no
-# test added. It is said as moved and counted on the line a run
-# ends on, and nothing is built for it.
+# A case that only changed file: a test cut from one file that arrives
+# in another in the same words, read as Rust reads them, is no test
+# added. It is said as moved and counted on the line a run ends on, and
+# nothing is built for it.
 git checkout -q -b from-here main
 printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ =' \
   '            vec![1, 2,];' '    }' \
@@ -2272,9 +2255,8 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.
 commit 'test(tests): pin a case moved as it stood'
 expect 0 from-here to-kept "Cases that only changed file: 1." \
   "a pin commit that moves a case in its own words moves it"
-# A name that arrives twice, once as it left and once anew, is a
-# test added: the reader can't say which of the two a run answers
-# for.
+# A name that arrives twice, once as it left and once anew, is a test
+# added: the reader can't say which of the two a run answers for.
 git checkout -q -b to-twice from-here
 printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
   > tests/from.rs
@@ -2344,53 +2326,6 @@ unsaid from-here to-bare "Cases that only changed file" \
   "and it is no case moved"
 unsaid from-here to-there "left its file" \
   "a case that only changed file is not said to have left"
-# A blank a string holds is the test's own: a case that arrives
-# with one fewer between two quotes arrives in other words. One
-# whose string is as it was, the line around it laid again, moved.
-git checkout -q -b from-said main
-printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        assert_eq!(' \
-  '            said(), "no such cell",' '        );' '    }' '}' > tests/from.rs
-echo 'plain weak calm still spare upper twin' > src/lib.rs
-commit 'feat(tests): one stands that reads a string'
-git checkout -q -b to-unspaced from-said
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no suchcell");' '}' > tests/to.rs
-commit 'refactor(tests): move a case and close up its string'
-judged from-said to-unspaced "prove nothing of HEAD's change: upper" \
-  "a case whose string lost a blank as it moved is a test added"
-git checkout -q -b to-spaced from-said
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no such cell");' '}' > tests/to.rs
-commit 'refactor(tests): move a case that reads a string'
-expect 0 from-said to-spaced "Cases that only changed file: 1." \
-  "a case whose string kept its blanks, the line laid again, is moved"
-# A string a backslash carries over a line's end is the test's as
-# Rust reads it, less the backslash, the line's end and the blanks
-# the next line opens with: a case whose carried string is set in
-# less as it moves is moved, and one that lost a blank before the
-# backslash arrives in other words. So does one whose string is
-# raw, which holds all three as its own.
-for raw in '' r; do
-  git checkout -q -b "from-carried${raw}" main
-  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "        let _ = ${raw}\"no such \\" \
-    '            cell";' '    }' '}' > tests/from.rs
-  echo 'plain weak calm still spare upper twin' > src/lib.rs
-  commit 'feat(tests): one stands that reads a carried string'
-  git checkout -q -b "to-carried${raw}" "from-carried${raw}"
-  printf '%s\n' 'mod a {' '}' > tests/from.rs
-  printf '%s\n' '#[test]' 'fn upper() {' "    let _ = ${raw}\"no such \\" '      cell";' '}' > tests/to.rs
-  commit 'refactor(tests): move a case that reads a carried string'
-done
-expect 0 from-carried to-carried "Cases that only changed file: 1." \
-  "a case whose carried string is set in less as it moves is moved"
-judged from-carriedr to-carriedr "prove nothing of HEAD's change: upper" \
-  "a case whose raw string holds a backslash at a line's end and is set in less is a test added"
-git checkout -q -b to-uncarried from-carried
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' $'    let _ = "no such\\' '      cell";' '}' > tests/to.rs
-commit 'refactor(tests): move a case and close up its carried string'
-judged from-carried to-uncarried "prove nothing of HEAD's change: upper" \
-  "a case whose carried string lost a blank as it moved is a test added"
 # Two of one name that leave two files, one of them taken by a
 # third in its words: one moved and one left.
 git checkout -q -b from-two from-here
@@ -2419,9 +2354,8 @@ expect 0 from-two to-two "Cases that only changed file: 1." \
   "two of a name that leave two files and arrive in two, in their words, are moved"
 unsaid from-two to-two "Tests that left" \
   "and neither is said to have left"
-# A comma before a brace that closes comes and goes as rustfmt
-# lays a literal over lines or on one: a case that arrives so is
-# moved.
+# A comma before a brace that closes comes and goes as rustfmt lays a
+# literal over lines or on one: a case that arrives so is moved.
 git checkout -q -b from-braced main
 printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = Pair {' \
   '            near: 1,' '            far: 2,' '        };' '    }' '}' > tests/from.rs
@@ -2460,9 +2394,8 @@ over to-built-over-lines "a case that gains an attribute laid over lines is a te
   '#[cfg(' '    any()' ')]'
 over to-ignored-apart "an attribute a comment and an empty line part from the test's is its too" \
   '#[ignore]' '// why' ''
-# A `/* */` comment between such an attribute and the test's own
-# parts neither, on a line, over lines, or opened on the
-# attribute's line.
+# A `/* */` comment between such an attribute and the test's own parts
+# neither, on a line, over lines, or opened on the attribute's line.
 over to-ignored-veiled "an attribute a comment's line parts from the test's is its too" \
   '#[ignore]' '/* why */'
 over to-ignored-veiled-long "so is one a comment over lines parts from it" \
@@ -2564,11 +2497,10 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.
 commit 'refactor(tests): move the case under one that is not run'
 expect 0 from-under to-under "Cases that only changed file: 1." \
   "an attribute over the test before it is no word of a case that moves"
-# Where the two readings of attributes part, a case is in the
-# same words only where each says so, whichever side they part
-# on. `parted NAME WHY LINES... -- LINES...` lays the first lines
-# over the test BASE holds and the others over it where HEAD
-# moves it.
+# Where the two readings of attributes part, a case is in the same words
+# only where each says so, whichever side they part on. `parted NAME WHY
+# LINES... -- LINES...` lays the first lines over the test BASE holds
+# and the others over it where HEAD moves it.
 parted() {
   local name=$1 why=$2 was=()
   shift 2
@@ -2590,10 +2522,9 @@ parted() {
   unsaid "from-${name}" "to-${name}" "moved, the same words in another file" \
     "and it is not said as moved"
 }
-# On BASE's side: an `#[ignore]` that stood in a comment there,
-# which the first reading took for the test's, is no word BASE's
-# test held, so a case that gains the true one as it moves is a
-# test added.
+# On BASE's side: an `#[ignore]` that stood in a comment there, which
+# the first reading took for the test's, is no word BASE's test held, so
+# a case that gains the true one as it moves is a test added.
 parted seemed "a case that gains what only seemed its attribute on BASE is a test added" \
   '/* a */ #[allow(unused)] /* was' '#[ignore] // */ use std::fmt;' \
   -- '#[ignore] // */ use std::fmt;'
@@ -2603,10 +2534,9 @@ parted first-more "a case that gains an attribute the first reading alone keeps 
   '#[ignore]' -- '#[should_panic]' '/* why "/*" so */ */' '#[ignore]'
 parted newer-more "and so is one that gains an attribute this reading alone keeps" \
   '#[ignore]' -- '/* why */ #[should_panic]' '#[ignore]'
-# Each reading's words are a test's whole words by themselves: a
-# quote the first reading's run leaves open pairs with none of
-# the other's, so a string this reading alone keeps is read as
-# one, blanks and all.
+# Each reading's words are a test's whole words by themselves: a quote
+# the first reading's run leaves open pairs with none of the other's, so
+# a string this reading alone keeps is read as one, blanks and all.
 parted quoted "a case whose string changed under a quote the first reading left open is a test added" \
   '/* why */ #[should_panic(expected = "no such cell")]' $'#[allow(unused)] // " \\' \
   -- '/* why */ #[should_panic(expected = "nosuchcell")]' $'#[allow(unused)] // " \\'
@@ -2666,9 +2596,8 @@ echo 'plain weak calm still spare upper twin more' > src/lib.rs
 commit 'fix(src): hold more'
 expect 0 first-here first-more-here "Tests that stood, changed: 1." \
   "a test that stood and gains an attribute the first reading alone keeps is named"
-# A bracket the first reading left open over one test is shut at
-# that test's attribute: no line under the test is a word of the
-# next.
+# A bracket the first reading left open over one test is shut at that
+# test's attribute: no line under the test is a word of the next.
 git checkout -q -b from-open-over main
 printf '%s\n' '#[doc = "a ["]' '#[test]' 'fn twin() {' '    let _ = 7;' '}' 'fn helper() {}' \
   '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/from.rs
@@ -2726,33 +2655,10 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let it = 1; // why' '    assert!(it 
 commit 'refactor(tests): move a case that says why on a line'
 expect 0 from-why to-why "Cases that only changed file: 1." \
   "a case that keeps the end of its comment's line as it moves is moved"
-# The byte a kept line end is told as is one a file can hold, and
-# so are the two a string's line end and its tab are told as: a
-# file that holds one is read less surely and moves none, so a
-# line joined onto a comment across the first reads as no line's
-# end, and a string that holds one of the others as no string
-# that held the end or the tab.
-across() {
-  local branch=$1 held=$2 laid=$3 why=$4
-  git checkout -q -b "from-${branch}" main
-  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "${held}" '    }' '}' > tests/from.rs
-  echo 'plain weak calm still spare upper twin' > src/lib.rs
-  commit 'feat(tests): one stands whose words a byte could stand in'
-  git checkout -q -b "to-${branch}" "from-${branch}"
-  printf '%s\n' 'mod a {' '}' > tests/from.rs
-  printf '%s\n' '#[test]' 'fn upper() {' "${laid}" '}' > tests/to.rs
-  commit 'refactor(tests): move a case and lay a byte in it'
-  judged "from-${branch}" "to-${branch}" "prove nothing of HEAD's change: upper" "${why}"
-  unsaid "from-${branch}" "to-${branch}" "moved, the same words in another file" \
-    "and it is not said as moved"
-}
-across ended $'        let it = 1; // why\n        assert!(it > 0); // sure' \
-  $'    let it = 1; // why\036assert!(it > 0); // sure' \
-  "a line joined onto a comment across the byte a line end is told as is lost"
-across tabbed $'        let it = "a\tb";' $'    let it = "a\035b";' \
-  "a string whose tab became the byte a tab is told as is another string"
-across strung $'        let it = "a \\\nb";' $'    let it = "a \\\034b";' \
-  "a string whose line end became the byte one is told as is another string"
+# A case that only changed file is told by its words as Rust reads
+# them: those cases, each a test laid again as it moves.
+# shellcheck source=scripts/red-first-words-cases.sh
+source "${words_cases}"
 # A name is moved as often as it arrives in its own words, and no
 # oftener: one more test of that name, added in a file that held
 # the name already and so tells nothing of it, is a test added.

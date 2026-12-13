@@ -1,0 +1,32 @@
+{
+  "refused": [
+    "",
+    "main",
+    "refs",
+    "refs/judged",
+    "refs/judged/",
+    "refs/judged/main/",
+    "refs//main",
+    "/refs/judged/main",
+    "heads/judged/main",
+    "refs/judged/.",
+    "refs/judged/..",
+    "refs/judged/../heads/main",
+    "refs/judged/main^",
+    "refs/judged/main~1",
+    "refs/judged/main^{commit}",
+    "refs/judged/main@{1}",
+    "refs/judged/main:file",
+    "refs/judged/ma in",
+    "refs/judged/ma*n",
+    "refs/judged/main\n",
+    "+refs/judged/main",
+    "-refs/judged/main"
+  ],
+  "taken": [
+    "refs/judged/main",
+    "refs/heads/main",
+    "refs/tags/v1.2.3",
+    "refs/judged/a/longer_name-of.parts"
+  ]
+}

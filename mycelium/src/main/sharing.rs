@@ -1,0 +1,125 @@
+//! What `mycelium share` and `mycelium unshare` take, and how a share
+//! gives its quest to the machine it names.
+
+use mycelium::share::reached;
+
+use super::Here;
+
+/// A quest to stop sending, and the one machine to stop sending it to,
+/// if only one.
+#[derive(clap::Args)]
+pub(super) struct Unsharing {
+    #[command(flatten)]
+    pub(super) here: Here,
+    /// The quest's id, such as `QEST-20261112-HARBOR`.
+    pub(super) quest: String,
+    /// The machine to take it back from, by name; none stops its share.
+    #[arg(long)]
+    pub(super) from: Option<String>,
+}
+
+/// A quest to share, and the machine to wait for, if any.
+#[derive(clap::Args)]
+pub(super) struct Sharing {
+    #[command(flatten)]
+    pub(super) here: Here,
+    /// The quest's id, such as `QEST-20261112-HARBOR`.
+    pub(super) quest: String,
+    /// A folder of the quest's scratch to share too, such as `notes`;
+    /// none is shared unless named, but its handover, and one holding
+    /// more than 10,000 files or 4 GiB is refused. A worker given the
+    /// quest only to read is sent none of it unasked, which a share
+    /// with `--to` says as it answers.
+    #[arg(long)]
+    pub(super) scratch: Vec<String>,
+    /// The machine to wait for, by name.
+    #[arg(long, requires = "wait")]
+    pub(super) to: Option<String>,
+    /// Waits until `--to` holds what it is sent of the quest's record
+    /// and named scratch, and each README above it that it is served,
+    /// at this machine's versions, failing past `--within`.
+    #[arg(long, requires = "to")]
+    pub(super) wait: bool,
+    /// How many seconds to wait at most. Past 120, a linked
+    /// node slow to say it holds the quest is given them all;
+    /// at 120 or under it is given 30.
+    #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
+    pub(super) within: u64,
+    /// Gives `--to`, a worker, the quest for a session there: what a
+    /// session there writes of its record comes home, as with
+    /// `--write`, and it is sent what a worker left the quest only to
+    /// read is, so nothing of its scratch unasked, its handover among
+    /// it, and no attachment over 256 KiB. A machine given the quest
+    /// with `--write` stays given it whole, which the share says;
+    /// `--write` gives one given it for a session the rest, and
+    /// `--read` takes its writing back.
+    // `--seat` is its older word, taken still and shown by no help:
+    // every harness out types it, and the lines the node and this
+    // command say of what it gives name it, until each installed
+    // mycelium takes both words.
+    #[arg(long = "for-a-session", alias = "seat", requires = "to")]
+    #[arg(conflicts_with_all = ["write", "read", "attachments"])]
+    pub(super) seat: bool,
+    #[command(flatten)]
+    pub(super) given: Given,
+}
+
+/// What a share gives the machine it names of its quest.
+#[derive(clap::Args, Clone, Copy)]
+pub(super) struct Given {
+    /// Gives the quest to `--to`, a worker, to write as well as read, so
+    /// what a session there writes of its record comes home: each file
+    /// only where built on this machine's copy, and otherwise put beside
+    /// it, never its harness log and never a deletion. Sharing it again to
+    /// that machine without `--write` leaves it given so, and `--read`
+    /// takes the writing back.
+    #[arg(long, requires = "to")]
+    pub(super) write: bool,
+    /// Takes back the writing `--to` was given with `--write` and leaves
+    /// it the quest to read, so what a session there wrote of it that
+    /// this machine hasn't taken, and what it writes from then on, comes
+    /// home no longer. With no `--attachments` it takes back the
+    /// attachments `--to` was given whole as well. Either is taken back
+    /// though the share is then refused. A share that says neither
+    /// `--read` nor `--write` leaves both as they stand.
+    #[arg(long, requires = "to", conflicts_with = "write")]
+    pub(super) read: bool,
+    /// Gives `--to`, a worker left the quest only to read, its
+    /// attachments whole: those over 256 KiB, which such a worker is
+    /// otherwise not sent. Its scratch stays on this machine all the
+    /// same. Sharing it again to that machine with neither `--read`
+    /// nor `--write` leaves them given, `--read` with no
+    /// `--attachments` takes them back, and `--write` gives the
+    /// writing in their place.
+    #[arg(long, requires = "read", conflicts_with = "write")]
+    pub(super) attachments: bool,
+}
+
+impl Given {
+    /// How the share gives its quest, by what it was asked.
+    pub(super) fn gift(self) -> Gift {
+        match (self.write, self.read, self.attachments) {
+            (true, ..) => Gift::Write,
+            (_, true, true) => Gift::Attached,
+            (_, true, false) => Gift::Read,
+            _ => Gift::Stands,
+        }
+    }
+}
+
+/// How a share gives its quest to the machine it names.
+#[derive(Clone, Copy)]
+pub(super) enum Gift {
+    /// As it stands: to read, or to write where it was given so before.
+    Stands,
+    /// To write as well as read, whole.
+    Write,
+    /// For a session there: to write its record, sent what a reader
+    /// is, where it wasn't given it whole before.
+    Seat,
+    /// Only to read, taking back the writing it was given, and the
+    /// attachments it was given whole.
+    Read,
+    /// Only to read, as [`Self::Read`], with its attachments whole.
+    Attached,
+}

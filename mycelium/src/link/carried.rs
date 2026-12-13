@@ -12,6 +12,10 @@
 //! from: a run that writes faster than its asker reads waits, as it
 //! does over a link this machine dialled, and the node never waits on
 //! a run's asker, so no run holds up the other asks of that machine.
+//! A run that is fed is handed to a link that says it feeds one, its
+//! input after it, a piece each time the link's process says it
+//! takes one ([`feeds`]); to a link from before that word the node
+//! answers the run itself, so none of its input leaves this machine.
 //! A take is carried, one a person asked and one the node passes on
 //! alike, so that a room's build reaches the rooms that dialled it.
 //!
@@ -37,18 +41,22 @@ use serde_json::{Map, Value};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader, Lines};
 use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio::task::{AbortHandle, JoinSet};
+use tokio::task::JoinSet;
 
 pub(super) use self::again::Left;
 use self::again::{ASKED_AGAIN_AFTER, Refused, asked_again_after, refused};
 use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
+use crate::run::fed::Feed;
 use crate::steer::Steer;
 use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
 mod again;
+mod feeds;
+mod readers;
 mod says;
 
+use readers::Readers;
 use says::carries;
 
 /// What a link answers its node for an ask the other machine never
@@ -439,6 +447,8 @@ pub enum Newer {
     StartsOf,
     /// An ask for a session's entries.
     Entries,
+    /// A run's input, a piece a line.
+    Feeds,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -483,6 +493,7 @@ impl Carries {
             stops,
             starts_of,
             entries,
+            feeds,
         } = request
         else {
             return None;
@@ -505,6 +516,7 @@ impl Carries {
             (Newer::Stops, *stops),
             (Newer::StartsOf, *starts_of),
             (Newer::Entries, *entries),
+            (Newer::Feeds, *feeds),
         ]);
         Some((machine, said))
     }
@@ -593,6 +605,8 @@ enum ToLink {
     /// The asker of the run of this ask, or of the entries it
     /// asked, took a piece of what was said.
     Took { took: u64 },
+    /// A piece of the input of the fed run of this ask, or its end.
+    Feed { feed: u64, piece: Feed },
 }
 
 /// A line the link writes to the node.
@@ -626,6 +640,11 @@ enum FromLink {
     /// line, and drops it.
     Twice {
         twice: Vec<String>,
+    },
+    /// The link takes one more piece of the input of the fed run of
+    /// this ask.
+    Fed {
+        fed: u64,
     },
 }
 
@@ -677,10 +696,13 @@ pub async fn to_link<R, W>(
         entering: HashMap::new(),
         gone,
         of_runs,
+        fed: feeds::Fed::default(),
         next: 0,
         said_why: None,
     };
     loop {
+        // A run that ended, was refused or was let go is fed no more.
+        handing.fed.still(&handing.running);
         let written = tokio::select! {
             ask = asked.recv() => {
                 // None once another link reaching the machine has taken
@@ -728,6 +750,8 @@ struct Handing<'a> {
     /// Where the handing of a run, or of a session's entries, says
     /// what its asker did.
     of_runs: mpsc::UnboundedSender<OfRun>,
+    /// What feeds each fed run among `running` its input.
+    fed: feeds::Fed,
     next: u64,
     /// Why what the link last handed wasn't taken, said once.
     said_why: Option<String>,
@@ -735,8 +759,9 @@ struct Handing<'a> {
 
 impl Handing<'_> {
     /// Hands the link `ask` under the next number, or answers it here
-    /// where the link is too old to read it, or it is a run that is
-    /// fed, whose input no such link carries yet.
+    /// where the link is too old to read it. A run that is fed is
+    /// handed apart from its input, which follows it a piece each
+    /// time the link says it takes one ([`feeds::Fed`]).
     async fn hand(&mut self, ask: Ask, writing: &mut (impl AsyncWrite + Unpin)) -> io::Result<()> {
         let Ask {
             asked,
@@ -745,12 +770,13 @@ impl Handing<'_> {
             ..
         } = ask;
         let machine = self.machine;
-        if matches!(asked, Asked::Run(_, _, Some(_))) {
+        if feeds::is_fed(&asked) && !self.said.feeds() {
             // Its node names both machines to its asker, who may
             // have given up waiting.
-            let _ = answer.send(Err(crate::run::fed::DIALLED_IN.to_owned()));
+            let _ = answer.send(Err(crate::run::fed::FROM_AN_OLDER_LINK.to_owned()));
             return Ok(());
         }
+        let (asked, fed) = feeds::apart(asked);
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
             Err(why) => {
@@ -778,6 +804,9 @@ impl Handing<'_> {
             Some(Askers::Ran(ran)) => {
                 let handing = running_on((ask, machine), ran, self.of_runs.clone());
                 self.running.insert(ask, handing);
+                if let Some(pieces) = fed {
+                    self.fed.feed(ask, pieces, self.of_runs.clone());
+                }
             }
             Some(Askers::Entered(entered)) => {
                 let handing = running_on((ask, machine), entered, self.of_runs.clone());
@@ -804,8 +833,9 @@ impl Handing<'_> {
 
     /// Tells the link what the asker of a run, or of a session's
     /// entries, did: took a piece, so the link says one more, or
-    /// hung up, so the ask is let go there. One that ended or was
-    /// let go meanwhile is told none.
+    /// hung up, so the ask is let go there; and says the link a
+    /// piece of a fed run's input, which it said it takes. One that
+    /// ended or was let go meanwhile is told none.
     async fn of_run(
         &mut self,
         said: OfRun,
@@ -820,6 +850,11 @@ impl Handing<'_> {
             OfRun::Gone(unrun) => {
                 if self.running.remove(&unrun).is_some() || self.entering.remove(&unrun).is_some() {
                     write(writing, &ToLink::Unrun { unrun }).await?;
+                }
+            }
+            OfRun::Feed(feed, piece) => {
+                if self.running.contains_key(&feed) {
+                    write(writing, &ToLink::Feed { feed, piece }).await?;
                 }
             }
         }
@@ -884,6 +919,7 @@ impl Handing<'_> {
                     self.said_why = Some(why);
                 }
             },
+            Ok(FromLink::Fed { fed }) => self.fed.takes(fed, &self.unanswered),
             Err(_) => {}
         }
         Ok(())
@@ -976,6 +1012,9 @@ enum OfRun {
     Took(u64),
     /// Its asker hung up.
     Gone(u64),
+    /// A piece of the input its asker feeds it, which the link said
+    /// it takes.
+    Feed(u64, Feed),
 }
 
 /// Hands the pieces the link says of the run `ask` asked of `machine`,
@@ -1270,14 +1309,8 @@ async fn carry(
     let (lending, mut lent) = mpsc::channel(BACKLOG);
     let (running, mut ran) = mpsc::channel(crate::run::BACKLOG);
     let (entering, mut entered) = mpsc::channel(crate::run::BACKLOG);
-    let mut readers = Readers {
-        reading: JoinSet::new(),
-        lends: HashMap::new(),
-        runs: HashMap::new(),
-        lending,
-        running,
-        entering,
-    };
+    let (wanting, mut wanted) = mpsc::channel(BACKLOG);
+    let mut readers = Readers::new(lending, running, entering, wanting);
     loop {
         tokio::select! {
             line = hearing.recv() => {
@@ -1286,6 +1319,7 @@ async fn carry(
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
                 let Some(Handed { ask, asked, within }) = readers.told(said) else { continue };
                 let (asked, pieces) = asked.asked();
+                let asked = readers.feeding(ask, asked);
                 let (answer, answered) = oneshot::channel();
                 let asking = Ask::waited_on(asked, answer, within);
                 if asks.send(asking).is_err() {
@@ -1301,8 +1335,15 @@ async fn carry(
                 });
             }
             Some(answered) = answering.join_next() => {
-                let answered = FromLink::Answered(answered.map_err(io::Error::other)?);
-                write(&mut writing, &answered).await?;
+                let answered = answered.map_err(io::Error::other)?;
+                readers.answered(answered.ask, answered.reply.is_ok());
+                write(&mut writing, &FromLink::Answered(answered)).await?;
+            }
+            // Said only of a fed run that still stands here.
+            Some(fed) = wanted.recv() => {
+                if readers.takes(fed) {
+                    write(&mut writing, &FromLink::Fed { fed }).await?;
+                }
             }
             Some((ask, piece)) = lent.recv() => match piece {
                 Some(lent) => write(&mut writing, &FromLink::Lent { ask, lent }).await?,
@@ -1312,15 +1353,11 @@ async fn carry(
             },
             Some((ask, piece)) = ran.recv() => match piece {
                 Some(ran) => write(&mut writing, &FromLink::Ran { ask, ran }).await?,
-                None => {
-                    readers.runs.remove(&ask);
-                }
+                None => readers.ended(ask),
             },
             Some((ask, piece)) = entered.recv() => match piece {
                 Some(entered) => write(&mut writing, &FromLink::Entered { ask, entered }).await?,
-                None => {
-                    readers.runs.remove(&ask);
-                }
+                None => readers.ended(ask),
             },
             // A reading that ended, or was let go, has nothing more.
             Some(_) = readers.reading.join_next() => {}
@@ -1338,132 +1375,6 @@ async fn carry(
             }
         }
     }
-}
-
-/// A link's reading, for its node, of what each lend, each run and
-/// each ask for a session's entries its node handed it answers: each
-/// ends as the node hangs up.
-struct Readers {
-    reading: JoinSet<()>,
-    lends: HashMap<u64, AbortHandle>,
-    /// The reading of each run, and of each ask for a session's
-    /// entries, with where the node's word that its asker took a
-    /// piece goes.
-    runs: HashMap<u64, (AbortHandle, mpsc::Sender<()>)>,
-    lending: mpsc::Sender<(u64, Option<Lent>)>,
-    running: mpsc::Sender<(u64, Option<Ran>)>,
-    entering: mpsc::Sender<(u64, Option<Entered>)>,
-}
-
-impl Readers {
-    /// The ask the node handed as `said`, or none where it said of a
-    /// lend, a run or a session's entries handed before that it is
-    /// let go, which dropping its reader does there, or that the
-    /// asker of a run or of entries took a piece, so one more is
-    /// said.
-    fn told(&mut self, said: ToLink) -> Option<Handed> {
-        match said {
-            ToLink::Handed(handed) => return Some(*handed),
-            ToLink::Unlend { unlend } => {
-                if let Some(reader) = self.lends.remove(&unlend) {
-                    reader.abort();
-                }
-            }
-            ToLink::Unrun { unrun } => {
-                if let Some((reader, _)) = self.runs.remove(&unrun) {
-                    reader.abort();
-                }
-            }
-            ToLink::Took { took } => {
-                // More taken than were said counts for nothing.
-                if let Some((_, taken)) = self.runs.get(&took) {
-                    let _ = taken.try_send(());
-                }
-            }
-        }
-        None
-    }
-
-    /// Reads what the lend, the run or the ask for a session's
-    /// entries handed as `ask` answers, for the node. The reading of
-    /// a run or of entries may say [`RUN_AHEAD`] pieces before the
-    /// node says any was taken.
-    fn read(&mut self, ask: u64, pieces: Option<Pieces>) {
-        match pieces {
-            Some(Pieces::Lent(answers)) => {
-                let reading = read_lend(ask, answers, self.lending.clone());
-                self.lends.insert(ask, self.reading.spawn(reading));
-            }
-            Some(Pieces::Ran(said)) => self.read_paced(ask, said, self.running.clone()),
-            Some(Pieces::Entered(said)) => self.read_paced(ask, said, self.entering.clone()),
-            None => {}
-        }
-    }
-
-    /// Reads what the run handed as `ask` says, or what is said of
-    /// the entries it asked, for the node through `saying`, no more
-    /// than [`RUN_AHEAD`] pieces ahead of those the node says were
-    /// taken. The two are kept as one, since an ask is one or the
-    /// other and the node's words of it are the same.
-    fn read_paced<T: super::Piece>(
-        &mut self,
-        ask: u64,
-        said: mpsc::Receiver<T>,
-        saying: mpsc::Sender<(u64, Option<T>)>,
-    ) {
-        let (taken, took) = mpsc::channel(RUN_AHEAD);
-        for _ in 0..RUN_AHEAD {
-            // It holds that many, so each goes in.
-            let _ = taken.try_send(());
-        }
-        let reading = read_run(ask, said, saying, took);
-        self.runs.insert(ask, (self.reading.spawn(reading), taken));
-    }
-}
-
-/// Hands each piece the link lends for `ask` to `lending`, a line each
-/// for the node, waiting while the node's connection is behind, then that
-/// the lend ended.
-async fn read_lend(
-    ask: u64,
-    mut answers: mpsc::Receiver<Lent>,
-    lending: mpsc::Sender<(u64, Option<Lent>)>,
-) {
-    while let Some(piece) = answers.recv().await {
-        if lending.send((ask, Some(piece))).await.is_err() {
-            return;
-        }
-    }
-    // The connection may have closed; then nobody needs telling.
-    let _ = lending.send((ask, None)).await;
-}
-
-/// Hands each piece the link's end says of the run `ask`, or of the
-/// entries it asked, to `running`, a line each for the node, waiting
-/// while the node's connection is behind, and no more than
-/// [`RUN_AHEAD`] ahead of those the node said its asker `took`; then
-/// that it ended.
-async fn read_run<T: super::Piece>(
-    ask: u64,
-    mut said: mpsc::Receiver<T>,
-    running: mpsc::Sender<(u64, Option<T>)>,
-    mut took: mpsc::Receiver<()>,
-) {
-    // None once the run is let go, and this reading with it.
-    while took.recv().await.is_some() {
-        let Some(piece) = said.recv().await else {
-            break;
-        };
-        let ends = piece.last();
-        if running.send((ask, Some(piece))).await.is_err() {
-            return;
-        }
-        if ends {
-            break;
-        }
-    }
-    // The connection may have closed; then nobody needs telling.
-    let _ = running.send((ask, None)).await;
 }
 
 /// Writes `said` as one JSON line, in a single write so no reader sees part
@@ -2207,6 +2118,7 @@ mod tests {
             stops: true,
             starts_of: true,
             entries: true,
+            feeds: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2978,9 +2890,9 @@ mod tests {
     /// What a room asks to be told of a source as a node hands it to a
     /// link, and its answer.
     fn senses_handed() -> (Value, Reply) {
-        let asked = json!({"source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7});
+        let asked = json!({"source":"threads","units":["threads/harbour/channels/1"],"after":7});
         let answer = Response::RoomSensed {
-            lines: vec![json!({"unit": "threads/harbour/rooms/1"})],
+            lines: vec![json!({"unit": "threads/harbour/channels/1"})],
             count: 9,
             shut: Vec::new(),
         };
@@ -2998,7 +2910,7 @@ mod tests {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let (handed, answer) = senses_handed();
-        let units = vec!["threads/harbour/rooms/1".to_owned()];
+        let units = vec!["threads/harbour/channels/1".to_owned()];
         let mut asking = std::pin::pin!(asks.senses(
             "tern",
             "threads",
@@ -3034,7 +2946,7 @@ mod tests {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let (mut handed, _) = senses_handed();
-        let unit = "threads/harbour/rooms/1";
+        let unit = "threads/harbour/channels/1";
         handed["asked"]["Senses"]["fences"] = json!({unit: "strict"});
         let fences =
             std::collections::BTreeMap::from([(unit.to_owned(), crate::declared::Kind::Strict)]);
@@ -3086,7 +2998,7 @@ mod tests {
             .await
             .expect("the node answers");
         let (mut handed, answer) = senses_handed();
-        let unit = "threads/harbour/rooms/1";
+        let unit = "threads/harbour/channels/1";
         handed["asked"]["Senses"]["fences"] = json!({unit: "fence"});
         write(&mut writing, &handed)
             .await
@@ -3150,6 +3062,7 @@ mod tests {
             stops: true,
             starts_of: true,
             entries: true,
+            feeds: true,
         })
         .expect("a carry is said");
         assert!(
@@ -3646,6 +3559,7 @@ mod tests {
             stops: true,
             starts_of: true,
             entries: true,
+            feeds: true,
         })
         .expect("a carry is said");
         assert!(

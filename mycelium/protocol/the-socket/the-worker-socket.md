@@ -1635,7 +1635,7 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "from"?, "quest"?, "typed"?, "unattended"?}}`, a
+"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "unattended"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -1659,7 +1659,14 @@ is answered and no second begins, here as on a room. A model named
 is the one its `pi` runs on, and the machine's own choice only where
 none is. Its needs are judged as any start's beside the machine it
 begins on, which they never choose: that machine is refused where it
-isn't each of them, and none is made. A cell named is told to the
+isn't each of them, and none is made. It may say `tolerates`, the
+taints of that machine its work doesn't mind, each by its key, on
+the terms of a sprout at the node's own socket (`"Sprout"`): the
+judge that places any start weighs them, so a machine that takes
+only work tolerating a key takes the lane that says it, and a key
+said here lifts nothing that no toleration lifts. `mycelium sprout
+--tolerate` says each key to whichever socket it asks, and only
+where its asker said one. A cell named is told to the
 lane alone, which ties its quest to that cell and answers it and its
 asker: who asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is
@@ -2383,8 +2390,20 @@ already, whole or as a quest above another, is left as it is: the
 answer says which, and how many of its files the machine that made the
 room has said it holds or was seen to take, and one shared only as a
 quest above another is made whole by no seat's ask. It answers
-`{"Ok": {"Shared": {"quest", "said"}}}`, `said` a sentence, or
-`{"Err": "why"}`, one line. Of one shared by the ask the sentence says
+`{"Ok": {"Shared": {"quest", "said", "how"}}}`, `said` a sentence and
+`how` one word, or `{"Err": "why"}`, one line. The word is for a
+program to read, so that none reads the sentence by its letters: `now`
+says the quest was shared by this ask; `already`, that it was shared
+here before the ask in its own right and is left as it was; `above`,
+that it was shared here before the ask only as a quest above another,
+its README alone, and is left so. The word says how the quest stood
+as it was asked and no more: `already` follows an ask of the same
+session's that shared the quest and failed before it answered, as it
+follows another's, and says nothing of whether the handover went. A
+node from before the word says none, and a reader that meets none, or
+a word it doesn't know, reads the sentence in its place, which beside
+any word holds `is shared here` after the quest's id. Of one shared by
+the ask the sentence says
 that the machine that made the room takes it up at its next look where
 it holds no quest of that id and fewer than 64 quests this room began
 stand there, which the room can't count, and never that that machine

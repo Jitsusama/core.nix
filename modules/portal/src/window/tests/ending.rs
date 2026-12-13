@@ -40,7 +40,7 @@ fn a_newer_portal_installed_is_said_at_the_line_s_right_and_to_the_journal() {
     updates();
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     let said = bottom(&opened);
-    assert!(said.ends_with("  newer portal: :restart"), "{said:?}");
+    assert!(said.ends_with("  newer ostiole: :restart"), "{said:?}");
     let entries: Vec<_> = std::iter::from_fn(|| journal::tests::next(&heard)).collect();
     let of_it = |entry: &&String| entry.starts_with("MESSAGE=a newer portal is installed: ");
     let [entry] = entries.iter().filter(of_it).collect::<Vec<_>>()[..] else {
@@ -52,7 +52,7 @@ fn a_newer_portal_installed_is_said_at_the_line_s_right_and_to_the_journal() {
     );
     // It stands at his next key, and is journalled no more.
     opened.type_in("jk");
-    let stood = bottom(&opened).ends_with("newer portal: :restart");
+    let stood = bottom(&opened).ends_with("newer ostiole: :restart");
     assert!(stood, "it went");
     let again = std::iter::from_fn(|| journal::tests::next(&heard)).any(|entry| of_it(&&entry));
     assert!(!again, "journalled a second time");
@@ -230,7 +230,7 @@ fn a_window_that_took_another_s_place_says_so_and_is_without_the_focus() {
     notes(
         &opened,
         &[
-            "the portal began again on a newer build",
+            "the ostiole began again on a newer build",
             "0a1b2c3d",
             "marks, registers and jumps are new",
         ],
@@ -296,7 +296,8 @@ fn a_window_s_end_is_weighed_for_the_journal_by_whether_he_asked_for_it() {
                 front: false,
             }),
             Weight::Said,
-            "it started again by itself, a newer one installed and he away",
+            "it started again by itself, a newer one installed and its terminal out of focus five \
+             minutes",
         ),
         (
             Ok(Ended::Renewed {
@@ -316,7 +317,7 @@ fn a_window_s_end_is_weighed_for_the_journal_by_whether_he_asked_for_it() {
         (
             Ok(Ended::Broke),
             Weight::Failed,
-            "one of the portal's own threads broke",
+            "one of the ostiole's own threads broke",
         ),
         (
             went(Some(0), "bye"),

@@ -9,20 +9,29 @@
 //! A join of a conversation a pi host on this machine holds may say
 //! its own too. It places nothing, since a session here keeps the
 //! window its holder or its own presence says, and it takes no
-//! window from a join of a session elsewhere. It is counted while
-//! it stands ([`Standing::hosted`]): such a conversation runs in no
-//! hold of its own, so nothing else on its machine counts the
-//! terminals on it. Where none stands the node counts nothing: a
-//! view of it from another machine comes through its host and says
-//! no join here, so none here is not nobody.
+//! window from a join of a session elsewhere. It is counted
+//! ([`Standing::hosted`]): such a conversation runs in no hold of
+//! its own, so nothing else on its machine counts the terminals on
+//! it. A view of it from another machine joins through its host
+//! too, by the command that machine's link key runs here, and says
+//! its own as any does ([`crate::viewed`]). A join the node was
+//! never told of, or was told of before it began, it can't count,
+//! and of a conversation such a one may stand on it never says
+//! that none does ([`super::uncounted`]).
 //!
 //! A portal showing a cloud room's cell sent the talk line to nobody
 //! on 9 December 2026: the node listed no session of another machine
 //! in any window here, so nothing could say which cell it showed.
 
-use std::num::NonZeroU32;
+use std::path::{Path, PathBuf};
 
+use tokio::io::BufReader;
+
+use super::uncounted::{Hosted, Told, Uncounted};
+use super::{Shared, asker, write};
 use crate::record::{Session, Window};
+use crate::store::Store;
+use crate::wire::{Reply, Response};
 
 /// The most joins a node keeps: past it one more is refused in words.
 pub const MOST: usize = 256;
@@ -79,12 +88,46 @@ struct Join {
     on: String,
     joins: Joins,
     window: Window,
+    /// The number of the process that said it, where one was told.
+    teller: Option<i32>,
+}
+
+impl Join {
+    /// This join as the file of those told keeps it, where it is of
+    /// a conversation hosted on `here`.
+    fn told(&self, here: &str) -> Option<Told> {
+        let Joins::Hosted { host, conversation } = &self.joins else {
+            return None;
+        };
+        (self.on == here).then(|| Told {
+            host: host.clone(),
+            conversation: conversation.clone(),
+            process: self.teller,
+        })
+    }
+}
+
+/// A conversation hosted on this node's machine whose last join
+/// left, and when.
+#[derive(Debug, Clone)]
+struct Left {
+    joins: Joins,
+    at: jiff::Timestamp,
 }
 
 /// The joins that stand now.
 #[derive(Debug, Default)]
 pub struct Standing {
     joins: Vec<Join>,
+    /// Each conversation hosted on this node's machine whose last
+    /// join left since this node began, newest last, [`MOST`] at
+    /// most: the oldest goes first, and of one gone nothing is said
+    /// ([`Standing::hosted`]). One joined again since keeps its
+    /// place, unread while a join of it stands. None is kept of one
+    /// a join this node can't count may stand on.
+    left: Vec<Left>,
+    /// The joins of conversations hosted here that it can't count.
+    uncounted: Uncounted,
     next: u64,
     /// How many times the joins have changed, so a judgement of the
     /// sessions knows whether those it kept were placed by these.
@@ -92,17 +135,46 @@ pub struct Standing {
 }
 
 impl Standing {
-    /// Keeps a join of `joins` on `on` from `window`, joined `at`,
-    /// answering its key, or why it is refused.
+    /// No join standing, as a node beginning in `boot` holds them,
+    /// with what `file` says the nodes before it were told of the
+    /// conversations hosted here, each of `hosted` untold where
+    /// none kept it ([`Uncounted::began`]).
+    #[must_use]
+    pub fn began(
+        file: PathBuf,
+        boot: Option<String>,
+        hosted: impl FnOnce() -> Vec<Hosted>,
+    ) -> Self {
+        Self {
+            uncounted: Uncounted::began(file, boot, hosted),
+            ..Self::default()
+        }
+    }
+
+    /// The same, as the node of `realm` begins: by its own file
+    /// beside `carries`, in this boot, each conversation the
+    /// presences in `store` say a host here holds untold where no
+    /// node kept that file.
+    #[must_use]
+    pub fn beside(carries: &Path, realm: &str, store: &impl Store) -> Self {
+        let file = carries.with_file_name(format!("joins-{realm}.json"));
+        let hosted = || Hosted::among(&store.presences());
+        Self::began(file, crate::store::folders::boot_id(), hosted)
+    }
+
+    /// Keeps a join of `joins` on `on` from `window`, said by the
+    /// process `teller` and joined `at`, answering its key, or why
+    /// it is refused. One of a conversation hosted on `here`, this
+    /// node's machine, is written to the file of those told before
+    /// this answers, and is no longer owed where it was.
     ///
     /// # Errors
     ///
     /// Where [`MOST`] stand already.
     pub fn join(
         &mut self,
-        on: String,
-        joins: Joins,
-        mut window: Window,
+        (on, joins, mut window): (String, Joins, Window),
+        (teller, here): (Option<i32>, &str),
         at: jiff::Timestamp,
     ) -> Result<u64, String> {
         if self.joins.len() >= MOST {
@@ -114,39 +186,133 @@ impl Standing {
         let key = self.next;
         self.next += 1;
         self.changed += 1;
-        self.joins.push(Join {
+        let join = Join {
             key,
             on,
             joins,
             window,
-        });
+            teller,
+        };
+        let told = join.told(here);
+        self.joins.push(join);
+        if let Some(told) = told {
+            self.uncounted.told_again(&told);
+            self.keep(here);
+        }
         Ok(key)
     }
 
-    /// Lets go of the join keyed `key`, whose connection closed.
-    pub fn leaves(&mut self, key: u64) {
-        let before = self.joins.len();
-        self.joins.retain(|join| join.key != key);
-        if self.joins.len() != before {
-            self.changed += 1;
+    /// The conversation a refused join of `joins` on `on` leaves
+    /// untold, where it is of one hosted on `here`, this node's
+    /// machine, and not every conversation hosted here is untold
+    /// already.
+    #[must_use]
+    pub fn leaves_untold(&self, here: &str, on: &str, joins: &Joins) -> Option<Hosted> {
+        let Joins::Hosted { host, conversation } = joins else {
+            return None;
+        };
+        (on == here && !self.uncounted.all()).then(|| Hosted {
+            host: host.clone(),
+            conversation: conversation.clone(),
+        })
+    }
+
+    /// Keeps that a join of `refused`, hosted on `here`, was
+    /// refused: its view may stand and tells nothing more, so that
+    /// conversation is untold from now ([`Uncounted::refused`]),
+    /// `held` where a presence here says a host holds it.
+    pub fn refused(&mut self, here: &str, refused: Hosted, held: bool) {
+        if self.uncounted.refused(refused, held) {
+            self.keep(here);
         }
     }
 
-    /// How many joins said here of `conversation`, which the pi
-    /// host `host` on `here` holds, stand now. None where none
-    /// does: a view of it from another machine comes through its
-    /// host and says no join here, and a join from before joins
-    /// said theirs says none, so a node can't tell none here from
-    /// somebody there.
+    /// Writes the file of the joins told of conversations hosted on
+    /// `here` anew, by those that stand.
+    fn keep(&mut self, here: &str) {
+        let standing = self.joins.iter().filter_map(|join| join.told(here));
+        self.uncounted.keep(standing.collect());
+    }
+
+    /// Lets go of what this node can't count of each conversation
+    /// that `held`, those the presences on `here` say a host holds,
+    /// no longer names: a join ends with its conversation.
+    pub fn ended(&mut self, here: &str, held: &[Hosted]) {
+        if self.uncounted.ended(held) {
+            self.keep(here);
+        }
+    }
+
+    /// Whether this node can't count some join, so what the
+    /// presences here say is worth reading ([`Self::ended`]).
     #[must_use]
-    pub fn hosted(&self, here: &str, host: &str, conversation: &str) -> Option<NonZeroU32> {
-        let is = |join: &&Join| {
-            join.on == here
-                && matches!(&join.joins, Joins::Hosted { host: its, conversation: one }
+    pub fn owes(&self) -> bool {
+        self.uncounted.any()
+    }
+
+    /// Lets go of the join keyed `key`, whose connection closed
+    /// `at`, keeping when it left where it was the last to stand of
+    /// a conversation hosted on `here`, this node's machine. A join
+    /// of a conversation another machine hosts is counted by
+    /// nothing here, and one that goes while others of its
+    /// conversation stand is no last join, so neither leaves a
+    /// time, nor takes the place of one that did. Nor does the
+    /// last this node knows of where one it can't count may stand
+    /// on that conversation still.
+    pub fn leaves(&mut self, key: u64, here: &str, at: jiff::Timestamp) {
+        let Some(place) = self.joins.iter().position(|join| join.key == key) else {
+            return;
+        };
+        let left = self.joins.remove(place);
+        self.changed += 1;
+        let Some(told) = left.told(here) else {
+            return;
+        };
+        self.keep(here);
+        let Join { on, joins, .. } = left;
+        let stands = |join: &Join| join.on == on && join.joins == joins;
+        let counted = !self.uncounted.of(&told.host, &told.conversation);
+        if counted && !self.joins.iter().any(stands) {
+            self.left.retain(|left| left.joins != joins);
+            if self.left.len() >= MOST {
+                self.left.remove(0);
+            }
+            self.left.push(Left { joins, at });
+        }
+    }
+
+    /// How the joins said here of `conversation`, which the pi host
+    /// `host` on `here` holds, stand: how many do now, and when the
+    /// last left where none does. None where no join of it has said
+    /// its own since this node began, or as many as [`MOST`] other
+    /// conversations' last joins have left since its own did: a
+    /// join from before joins said theirs says none, and a node
+    /// can't tell that from no join. None too where none stands
+    /// that this node knows of and one it can't count may
+    /// ([`Uncounted::of`]): it never says nobody is there of that.
+    #[must_use]
+    pub fn hosted(
+        &self,
+        here: &str,
+        host: &str,
+        conversation: &str,
+    ) -> Option<(u32, Option<jiff::Timestamp>)> {
+        let is = |on: &str, joins: &Joins| {
+            on == here
+                && matches!(joins, Joins::Hosted { host: its, conversation: one }
                     if its == host && one == conversation)
         };
-        let stand = self.joins.iter().filter(is).count();
-        NonZeroU32::new(u32::try_from(stand).unwrap_or(u32::MAX))
+        let stand = (self.joins.iter())
+            .filter(|join| is(&join.on, &join.joins))
+            .count();
+        if stand > 0 {
+            return Some((u32::try_from(stand).unwrap_or(u32::MAX), None));
+        }
+        if self.uncounted.of(host, conversation) {
+            return None;
+        }
+        let left = (self.left.iter().rev()).find(|left| is(here, &left.joins));
+        left.map(|left| (0, Some(left.at)))
     }
 
     /// How many times the joins have changed.
@@ -181,6 +347,86 @@ impl Standing {
         };
         let later = |later: &&Join| later.key > join.key && later.on != here;
         !(self.joins.iter().filter(later)).any(|later| pane(&later.window))
+    }
+}
+
+/// Keeps the window a join here says it runs in, of the session it joins
+/// on another machine or through a pi host here, until the join hangs up,
+/// judging the sessions again as it comes and as it goes. Only a process judged
+/// the person's own here says one: a link key's command is, whoever ran it on the far machine.
+/// One of a conversation hosted here is kept by the process that says it
+/// before it is answered ([`Standing::join`]), and one refused leaves its
+/// conversation untold ([`Standing::refused`]), unless what asked is told
+/// an agent's: an agent's view is nobody's.
+pub(super) async fn be_joined<S: Store>(
+    shared: &Shared<S>,
+    (on, joins, window): (String, Result<Joins, String>, Window),
+    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let (client, processes) = (shared.client, shared.processes.clone());
+    let asked = tokio::task::spawn_blocking(move || {
+        asker::persons_own_or_agents(client, &processes, "say which window a join is in")
+    });
+    let own = match asked.await {
+        Ok(judged) => judged,
+        Err(error) => Err((format!("who asks couldn't be told: {error}"), false)),
+    };
+    let said = (shared.client, shared.machine.as_str());
+    let key = match joins {
+        // Who asks is answered before what a join's words lack, and
+        // words that name no one conversation leave none to keep.
+        Err(words) => Err(own.err().map_or(words, |(refused, _)| refused)),
+        Ok(joins) => {
+            let taken = own
+                .and_then(|()| bounded(&on, &joins, &window).map_err(|long| (long, false)))
+                .and_then(|()| {
+                    let join = (on.clone(), joins.clone(), window);
+                    let joined = (shared.lock().joins).join(join, said, jiff::Timestamp::now());
+                    joined.map_err(|full| (full, false))
+                });
+            taken.map_err(|(refused, agents)| {
+                if !agents {
+                    shared.refused_join(&on, &joins);
+                }
+                refused
+            })
+        }
+    };
+    let key = match key {
+        Ok(key) => key,
+        Err(refused) => {
+            // A join that hung up already hears nothing either way.
+            let _ = write(&mut writing, &Reply::Err(refused)).await;
+            return;
+        }
+    };
+    shared.judge_sessions_apart();
+    if write(&mut writing, &Reply::Ok(Response::Joined))
+        .await
+        .is_ok()
+    {
+        // A join says nothing more; its hanging up is its end. What it
+        // says anyway is read as bytes and dropped, as a present
+        // process's is.
+        let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
+    }
+    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
+    shared.judge_sessions_apart();
+}
+
+impl<S: Store> Shared<S> {
+    /// Keeps that this node refused a join of `joins` on `on`
+    /// ([`Standing::refused`]). What the presences say is read with
+    /// the node's lock let go: a reading a moment old only keeps a
+    /// conversation that ended until the next look.
+    fn refused_join(&self, on: &str, joins: &Joins) {
+        let here = self.machine.as_str();
+        let untold = (self.lock().joins).leaves_untold(here, on, joins);
+        if let Some(refused) = untold {
+            let held = Hosted::among(&self.store.presences()).contains(&refused);
+            (self.lock().joins).refused(here, refused, held);
+        }
     }
 }
 

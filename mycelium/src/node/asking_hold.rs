@@ -19,14 +19,11 @@
 //! neither is told by that hold's terminals.
 //!
 //! A conversation a pi host holds runs in no hold: whoever views
-//! it joins it through its host, and each such join here says its
-//! own to this node, which counts those that stand
-//! ([`super::joins::Standing::hosted`]).
+//! it joins it through its host, from another machine as from
+//! this one, and each such join here says its own to this node,
+//! which counts them ([`super::joins::Standing::hosted`]).
 //! So of an asker in no one hold whose start counts toward such a
-//! conversation, that count is how it stood ([`Among`]), while a
-//! join of it stands here. Of one none stands of, nothing is kept,
-//! as of any asker in no hold: a view of it from another machine
-//! says no join here, so none here tells nothing of who views it.
+//! conversation, that count is how it stood ([`Among`]).
 //!
 //! How an asker stood is read before its start is counted, and
 //! the sessions standing here may change between the two. So the
@@ -37,6 +34,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::asker::{Claim, charged};
+use super::uncounted::Hosted;
 use super::worker::{asker_record, still_the_asker};
 use super::{Processes, Shared};
 use crate::hold::Held;
@@ -51,31 +49,36 @@ pub(super) struct Among {
     /// The address each answers to, of those whose address a cell
     /// goes by: its id, then that address.
     cells: Vec<(String, String)>,
-    /// Each a pi host here holds that a join said here stands of
-    /// ([`super::joins::Standing::hosted`]): its id, and how many
-    /// joins of it stood.
-    hosted: Vec<(String, u32)>,
+    /// Each a pi host here holds whose joins this node counts
+    /// ([`super::joins::Standing::hosted`]): its id, how many joins of it
+    /// stood, and when the last left where none did.
+    hosted: Vec<(String, u32, Option<jiff::Timestamp>)>,
 }
 
 impl<S: Store> Shared<S> {
     /// What this node reads now of the sessions standing here, for
     /// the reading of how a sprout's asker stood ([`of_client`]).
+    /// What it can't count of a conversation no presence here says
+    /// a host holds any longer is let go first
+    /// ([`super::joins::Standing::ended`]).
     pub(super) fn asked_among(&self) -> Among {
         let standing = self.standing();
         let claims = (standing.iter())
             .filter_map(|presence| Claim::of(&presence.session, &presence.body))
             .collect();
-        let kept = self.lock();
+        let mut kept = self.lock();
+        if kept.joins.owes() {
+            let held = Hosted::among(&self.store.presences());
+            kept.joins.ended(&self.machine, &held);
+        }
         let cells = (kept.state.sessions().into_iter())
             .filter(|session| crate::forage::is_address(&session.address))
             .map(|session| (session.id, session.address))
             .collect();
         let counted = |presence: &crate::store::Presence| {
-            let said = presence.body.get("hosted")?;
-            let host = said.get("host")?.as_str()?;
-            let conversation = said.get("conversation")?.as_str()?;
-            let joined = kept.joins.hosted(&self.machine, host, conversation)?;
-            Some((presence.session.clone(), joined.get()))
+            let Hosted { host, conversation } = Hosted::said_by(&presence.body)?;
+            let (joined, left) = kept.joins.hosted(&self.machine, &host, &conversation)?;
+            Some((presence.session.clone(), joined, left))
         };
         let hosted = standing.iter().filter_map(counted).collect();
         Among {
@@ -211,12 +214,16 @@ fn counted(
 
 /// The conversation a pi host here holds that a start the process
 /// `asker` asks counts toward ([`charged`]), where this node
-/// counted a join of ([`Among`]): its session's id, and how many
-/// joins of it stood. Where its host holds several the one is the
-/// session the asker names its own, as the cell its start counts
-/// toward is, which proves nothing: so the count is worth what
-/// that cell is.
-fn hosted<'a>(asker: i32, processes: &Processes, among: &'a Among) -> Option<&'a (String, u32)> {
+/// counts its joins ([`Among`]): its session's id, how many joins
+/// of it stood and when the last left. Where its host holds
+/// several the one is the session the asker names its own, as
+/// the cell its start counts toward is, which proves nothing: so
+/// the count is worth what that cell is.
+fn hosted<'a>(
+    asker: i32,
+    processes: &Processes,
+    among: &'a Among,
+) -> Option<&'a (String, u32, Option<jiff::Timestamp>)> {
     let cell = charged(Some(asker), processes, &among.claims)?;
     among.hosted.iter().find(|(session, ..)| *session == cell)
 }
@@ -236,11 +243,10 @@ fn hosted<'a>(asker: i32, processes: &Processes, among: &'a Among) -> Option<&'a
 /// it ever was, since the start then counts toward no cell.
 ///
 /// Of a process in no one hold whose start counts toward a
-/// conversation a pi host here holds that a join said here
-/// stands of, how many such joins stood is answered in a hold's
-/// place ([`hosted`]), as this node counted them, with what was
-/// said typed on a hold's terms. Where none stands it is read as
-/// any process in no hold is.
+/// conversation a pi host here holds, how the joins of that
+/// conversation stood is answered in a hold's place ([`hosted`]):
+/// how many stood, and since when none did, as this node counted
+/// them, with what was said typed on a hold's terms.
 ///
 /// Either reading names the cell it is of ([`Stood`]).
 pub(super) fn of_client(
@@ -271,10 +277,11 @@ pub(super) fn of_client(
         Err(why) => {
             let viewed =
                 client.and_then(|client| Some((client, hosted(client.0, processes, among)?)));
-            if let Some((client, (session, joined))) = viewed {
+            if let Some((client, (session, joined, left))) = viewed {
                 let who =
                     format!("the asker of the hosted session {session}, at the node's own socket,");
-                let read = counted((*joined, None), &who, client, processes, typed);
+                let stands = (*joined, left.map(|left| left.to_string()));
+                let read = counted(stands, &who, client, processes, typed);
                 return read_for(read, among.cell(session));
             }
             let dropped = typed.map(|_| {

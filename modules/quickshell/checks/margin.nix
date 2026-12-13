@@ -5,13 +5,16 @@
   account,
   bareNixos,
   copied,
+  graphical,
   holds,
   launcherOnNiri,
   lib,
   noFonts,
   pkgs,
+  qs,
   self,
   shellFolderLint,
+  singleton,
   ...
 }:
 {
@@ -97,7 +100,8 @@
   # Now's own pieces say in their drawers all their source holds, in the
   # order every drawer keeps, as modules/quickshell/tests/piece-drawers.qml
   # holds pieces/Drawers.js to what the disk guards, Notices, lag-watch, niri,
-  # the recorder, Quiet and the mark of away say.
+  # the recorder, Quiet and the mark of away say, the mark's drawer through a
+  # press that says he is back and over the piece's own sentences among them.
   a-piece-says-all-it-knows =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -105,11 +109,145 @@
     pkgs.runCommandLocal "a-piece-says-all-it-knows" { } ''
       mkdir pieces
       cp ${../tests/piece-drawers.qml} piece-drawers.qml
-      ${copied [ "pieces/Drawers.js" ]}
+      ${copied [
+        "pieces/AwayMark.js"
+        "pieces/Drawers.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml piece-drawers.qml
+      touch $out
+    '';
+
+  # What the Marked Away piece says before its drawer is drawn is worked out
+  # in pieces/AwayMark.js, which modules/quickshell/tests/away-mark.qml holds
+  # to: its side and its drawer's day for a mark, a time a moment ahead said
+  # as now, why a day can't be said, which reading a mark is held against,
+  # the piece's own words where the vocabulary gives none and the
+  # vocabulary's where it gives one, its drawer's sentences among them, what
+  # a press that says he is back became, by the door's exit, and what the
+  # row's note says through one.
+  marked-away-says-a-mark-and-a-press =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "marked-away-says-a-mark-and-a-press" { } ''
+      cp ${../tests/away-mark.qml} away-mark.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      ${copied [ "pieces/AwayMark.js" ]}
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml away-mark.qml
+      touch $out
+    '';
+
+  # The Marked Away piece's own file is built, where its cases above reach
+  # only what it hands on: lit by the mark and by nothing else, saying since
+  # when with its date, and its drawer drawn as Now draws it, in the shell's
+  # own words (modules/quickshell/tests/marked-away.qml), through Quickshell
+  # itself, with the sessions, the node's mark and the machine's knock sound
+  # stood in for. What it reads a mark's time against is
+  # modules/quickshell/tests/marked-away-clock.qml's: a clock of its own that
+  # runs while it is lit and reads the minute's start, and, both readings
+  # stood in for since no case can set the clock, a mark dated inside the
+  # allowance of the time its line is made, the line made again as the
+  # clock's reading moves, and the side and its reason from one asking of
+  # the time. That Quickshell's clock ticks at the minute is read, not run.
+  #
+  # Its row's press that says he is back is made over doors stood in, one
+  # that isn't there, one that refuses, one that takes it, one asked wrongly,
+  # a program that can't be started, an older door that refuses under its
+  # name, a program that crashed with the same exit, a door gone by the time
+  # it is pressed, a program a signal ended and a machine that keeps no mark,
+  # and modules/quickshell/tests/marked-away-said.sh reads what the journal
+  # holds of each. That the door is looked for again each minute is read, not run.
+  #
+  # What the piece does given less is modules/quickshell/tests/
+  # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
+  # the journal's stage, marks of its own with each step taken up as the
+  # piece settles, and the script reads why each day couldn't be said. Over
+  # the vocabulary with the mark's own words taken out, as a machine that
+  # sets its vocabulary whole may leave it, but for one of the drawer's
+  # sentences made another, and the word for the press's walk made another,
+  # one case is run and a walk after it: the piece says its own words at the
+  # row and in the drawer, and the vocabulary's for the press's sentence and
+  # the walk. Each stage holds first that the vocabulary is the one it is
+  # for, and a test the script's bound ends is said to have been. The
+  # press's cases are not run over that vocabulary.
+  marked-away-says-its-day =
+    let
+      shipped = import ../launcher/words.nix;
+      wordless =
+        thing:
+        if thing.id == "on:away" then
+          removeAttrs thing [ "said" ]
+          // {
+            tells.press = "A sentence this machine set for the press.";
+          }
+        else if thing.id == "verb:on:away:back" then
+          thing
+          // {
+            said = thing.said // {
+              outside = "a word this machine set for a walk";
+            };
+          }
+        else
+          thing;
+      bare = pkgs.writeText "words.json" (
+        builtins.toJSON (shipped.value // { things = map wordless shipped.value.things; })
+      );
+      sessions = singleton "Sessions.qml" ''
+        property bool markedAway: false
+        property real markedSince: 0
+      '';
+      source = singleton "PiSource.qml" "property var markKind: null";
+      options = singleton "Options.qml" ''
+        property var sounds: ({ addressed: "knock.oga" })
+        property var backDoor: ({ says: [], there: [] })
+      '';
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs with.
+    pkgs.runCommandLocal "marked-away-says-its-day" { } ''
+      mkdir -p launcher pieces runtime && chmod 700 runtime
+      ${copied [
+        "Words.qml"
+        "launcher/Showing.js"
+        "launcher/words.json"
+        "pieces/MarkedAway.qml"
+        "pieces/Piece.qml"
+      ]}
+      cp ${../tests/marked-away.qml} shell.qml
+      cp ${../tests/marked-away-unsaid.qml} unsaid.qml
+      cp ${../tests/marked-away-clock.qml} clocked.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${sessions} Sessions.qml
+      cp ${source} PiSource.qml
+      cp ${options} Options.qml
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      ${lib.getExe pkgs.bash} ${../tests/marked-away-said.sh} ${qs} ${bare}
+      touch $out
+    '';
+
+  # What a press on the Marked Away row runs writes the desktop's mark of
+  # someone at the keys before it asks the harness's door, passes on what
+  # the door says and exits with, and runs no door that isn't there, as
+  # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
+  # to, with a node stood in; and the Options an account writes name
+  # say-back and the door in the harness's install for the press.
+  a-press-marks-the-desk-before-it-asks =
+    let
+      options =
+        pkgs.writeText "Options.qml"
+          (account graphical).xdg.configFile."quickshell/Options.qml".text;
+    in
+    pkgs.runCommandLocal "a-press-marks-the-desk-before-it-asks" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/say-back-marks-first.sh} ${../say-back.sh} ${options}
       touch $out
     '';
 
@@ -155,8 +293,9 @@
   # tests/now-pieces-have-a-way-in.sh says, since a piece saying a state with
   # nothing to engage is the miss Joel found on the Work Network; and each of
   # its acts that goes to a place of the launcher's own says which, so the
-  # launcher steps into it with the card up. The rule is first seen to name
-  # the pieces planted wrong and pass the one planted right, as
+  # launcher steps into it with the card up; one that stays and only asks
+  # whose Return it was goes nowhere and says none. The rule is first seen to name
+  # the pieces planted wrong and pass the two planted right, as
   # tests/now-pieces-have-a-way-in-planted.sh says.
   every-piece-in-now-has-a-way-in =
     let

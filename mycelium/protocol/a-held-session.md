@@ -517,9 +517,16 @@ and that process runs in one hold of its own. Where it proves no
 such hold, as of a room's seat, whose presence names its node as
 its owner, the carry is not refused for it and reads that hold as
 the session's presence names it, as a room's seat's carry of
-itself does. Its look at that process is waited for five seconds
-and no longer: past them the carry goes on and its line is read
-as the session's presence names it, which the log says once,
+itself does. Its look reads the files of that one session's
+process and of no other's, and no fence: the sessions beside it
+are counted by what the kernel and their hosts say of their
+claims, whether or not their processes hold their logs, so no
+session can hold a look but its own, and a hold one of them
+shares, not below the carried session's process, is not known to
+be that session's own. The look is waited for five seconds and no
+longer: past them the carry goes on with its proof failed, so its
+line keeps no starter and no word that nobody attends the
+session, and the log says why where it says no starter is kept,
 naming the session. Where that presence names
 no hold of its own, as one that says a host holds it, a node that
 launches its machine's sessions reads it of the hold its own word

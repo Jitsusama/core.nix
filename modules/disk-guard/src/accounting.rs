@@ -142,11 +142,12 @@ pub fn swap_files(swaps: &str) -> Vec<Swap> {
 
 /// A name as the kernel wrote it, in its list of swap files or of
 /// mounts, each `\` and three octal digits read back as the byte they
-/// stand for.
+/// stand for. It takes text or bytes: the kernel writes a name's other
+/// bytes as they are, so one that is no text is only whole as bytes.
 #[must_use]
-pub fn unescaped(name: &str) -> std::ffi::OsString {
+pub fn unescaped(name: &(impl AsRef<[u8]> + ?Sized)) -> std::ffi::OsString {
     use std::os::unix::ffi::OsStringExt;
-    let bytes = name.as_bytes();
+    let bytes = name.as_ref();
     let mut read = Vec::with_capacity(bytes.len());
     let mut at = 0;
     while at < bytes.len() {
@@ -202,6 +203,34 @@ pub const SWAP: &str = "swap files";
 
 /// What's counted of files under no class's root.
 pub const NO_CLASS: &str = "in no class";
+
+/// Whether `word` names no place: it holds no `/`, which every path
+/// does. A record of the account tells a word only where this holds,
+/// and the config check refuses a declared word where it doesn't, so
+/// the disk-account daemon and the check read the one rule here and a
+/// word one takes is a word the other tells.
+#[must_use]
+pub fn names_no_place(word: &str) -> bool {
+    !word.contains('/')
+}
+
+/// Refuses a word a machine declares for its account, `what` it is,
+/// that holds a `/`. The account says a class's name, a store kind's
+/// name and who makes each and what it's for beside its bytes, and the
+/// disk-account daemon's records tell them on, but tell no path, so a
+/// word that holds a `/` reaches a page as nothing with nothing saying
+/// why. Refused where it's declared, the reason is said as the machine
+/// is built, on every machine and not only one that runs that daemon,
+/// so a machine that comes to run it has no word to mend first.
+pub(crate) fn told_whole(what: &str, word: &str) -> Result<(), String> {
+    if !names_no_place(word) {
+        return Err(format!(
+            "{what}, {word:?}, holds a `/`, and a record of the account tells a word \
+             that holds one as nothing, since a path does: say it without one"
+        ));
+    }
+    Ok(())
+}
 
 /// A disk as the machine's guard counted it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

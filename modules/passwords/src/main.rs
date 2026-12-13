@@ -125,6 +125,10 @@ struct ManagersFile {
     /// The agent fence's list of what it hides, which an ask's command is
     /// kept from too; none refuses every ask.
     hidden: Option<PathBuf>,
+    /// The rows this machine hides from an ask's command of its own,
+    /// beside that list's; none adds nothing.
+    #[serde(default, rename = "alsoHidden")]
+    also_hidden: Vec<String>,
     /// Whether bubblewrap lays a throwaway layer over a folder, as 0.10
     /// and later do; without, the caches that take one are read-only.
     #[serde(default)]
@@ -425,6 +429,22 @@ fn answer_asks(shared: &Shared, given: ManagersFile, words: Option<&str>) -> boo
         .collect();
     let (changed, heard) = mpsc::channel();
     let folder = runtime.join("secret-asks");
+    let passwords = asks::Passwords {
+        shared: Arc::clone(shared),
+        releases: given.releases,
+        references,
+        bwrap,
+        loginctl: given.loginctl,
+        runtime,
+        home: home.clone(),
+        profiles: given.profiles,
+        hidden: given.hidden,
+        also_hidden: given.also_hidden,
+        unhidden: std::sync::Mutex::default(),
+        overlays: given.overlays,
+        seen: std::sync::Mutex::default(),
+    };
+    passwords.says_its_rows();
     let engine = Arc::new(
         Engine::new(
             Setting {
@@ -440,19 +460,7 @@ fn answer_asks(shared: &Shared, given: ManagersFile, words: Option<&str>) -> boo
                 least_shown_ms: Some(secret_asks::engine::LEAST_SHOWN_MS),
                 says_commits: true,
             },
-            Box::new(asks::Passwords {
-                shared: Arc::clone(shared),
-                releases: given.releases,
-                references,
-                bwrap,
-                loginctl: given.loginctl,
-                runtime,
-                home,
-                profiles: given.profiles,
-                hidden: given.hidden,
-                overlays: given.overlays,
-                seen: std::sync::Mutex::default(),
-            }),
+            Box::new(passwords),
             changed,
         )
         // Joel's yes stands a week for the same ask from a clean tree on main,

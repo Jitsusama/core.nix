@@ -43,14 +43,23 @@ end's methods stand in; a folder's note; and what rustfmt lays anew
 of a line a word of visibility made too long. A file its tests keep
 past the bar leaves them in a file of their own, in a folder of its
 name: each case as it stood less the module's indent, and what
-rustfmt lays anew of a line the lesser indent lets fit. A line that
-carries a string on after a `\` keeps its blanks all the same:
-`scripts/red-first.sh` reads them as the string's own, and a case
-that lost them would read as added.
+rustfmt lays anew of a line the lesser indent lets fit. A line a
+`\` carries a string onto is set in anew with the rest:
+`scripts/red-first.sh` reads a carried string by its value, as Rust
+does, so one set in or wrapped anew is the same string, whether or not
+a line of it holds `//`. A raw string it keeps as written, a quote in
+it and all, and so a plain string written over lines with no `\`,
+since the blanks a line of either opens with are the string's own: one
+set in anew reads as added. Code laid again after a raw string that
+holds a quote reads as the same code.
 
 A folder's module is the file of its name beside it, as `ways.rs` is
 for `ways/`, and a file that has a folder of its own, as `hands.rs`
-has `hands/`, moves with it.
+has `hands/`, moves with it. One kind of folder departs from it:
+where files of `tests/` are folded into a folder to keep `tests/`
+within the forty entries a folder may hold, the folder's module is
+its own `mod.rs`, since a file beside it would be the entry the fold
+saved.
 
 A piece has moved once its file stands in its folder and the folder's
 note names it. What else a move must see to:

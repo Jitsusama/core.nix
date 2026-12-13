@@ -441,10 +441,12 @@ fn resume_among(
         .filter(|stop| names(stop, scope) && keep(&stop.record))
     {
         // Read again with the folder held (src/placed/hold.rs), and left
-        // where it isn't the stop listed, as one pressed since, or isn't
-        // one picked as it reads now, or is one the scope no longer
-        // names: Joel's press may have widened it to everything since
-        // it was listed, which a scope narrower than that doesn't end.
+        // where no record reads there now, so nothing of it is marked
+        // and it isn't said ended, or it isn't the stop listed, as one
+        // pressed since, or isn't one picked as it reads now, or is
+        // one the scope no longer names: Joel's press may have widened
+        // it to everything since it was listed, which a scope narrower
+        // than that doesn't end.
         let _alone = crate::placed::alone(folder);
         let same = |now: &Value| !ended(now) && now["heard_at"] == stop.record["heard_at"];
         let there = crate::placed::there(&stop.file).map_err(|error| after(error, &resumed))?;
@@ -453,14 +455,7 @@ fn resume_among(
         else {
             continue;
         };
-        // What reads there as no object is no record, so not the stop
-        // listed: nothing of it is marked, and it isn't said ended.
-        // A stop listed that says when it was heard is told from it
-        // by `same` above; this holds for one that gives no such time.
-        let Some(fields) = record.as_object_mut() else {
-            continue;
-        };
-        fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
+        record["resumed"] = json!({ "at": at, "by": by });
         crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)
             .map_err(|error| after(error, &resumed))?;
         resumed.push(stop.id);

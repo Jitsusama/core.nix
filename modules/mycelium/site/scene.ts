@@ -1,18 +1,31 @@
 // What the map draws of the web as it stands: where each mark falls on
-// screen in the view, the lines between them with their weights, and the
-// names asked for. Decided from the web, its places and the view alone,
-// apart from the page that then draws it, so each can be tried alone.
+// screen in the view, the lines between them with their weights, the names
+// asked for and where each is said. Decided from the web, its places and the
+// view alone, apart from the page that then draws it, so each can be tried
+// alone.
 
-import type { Box, Frame, Place } from "./layout.ts";
-import { bowed, type Line, type Point, quadAt, straight } from "./lines.ts";
-import { cut } from "./names.ts";
+import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
+import { bowed, type Line, type Point, quadAt, type Run, straight, stretchIn } from "./lines.ts";
+import { brief, cut } from "./names.ts";
 import { saysOf } from "./opened.ts";
-import { samples, type Stroke } from "./paint.ts";
-import { busiest, chosen, neighbours } from "./said.ts";
+import type { Stroke } from "./paint.ts";
+import {
+  busiest,
+  chosen,
+  cursorClear,
+  givingWay,
+  least as byMark,
+  type Named,
+  type Near,
+  neighbours,
+  placedCuts,
+} from "./said.ts";
+import type { Naming } from "./spots.ts";
 import { onScreen, seen, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
 import { type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
 import { plural, STANDING_WORD } from "./words.ts";
+import { clearedAt } from "./zoom.ts";
 
 /** What the map is asked to draw. */
 interface Scene {
@@ -48,10 +61,24 @@ const RECEDED = 0.3;
 const TENTHS = 10;
 /** How far a making bends off the straight, of its length. */
 const BEND = 0.16;
-/** How strong a pair must be for a name to keep off its line. */
-const HEAVY = 0.62;
-/** How far apart the points a name avoids are taken along a heavy line, in px. */
-const SAMPLE_PX = 14;
+/**
+ * How plain to see a line must be for a name to keep off it at the whole
+ * web: its width in px times how bright it is drawn. A hair at full strength
+ * is one, and so is a wide line half faded; a faint old tie is not, however
+ * many there are. A name hides the same few px of a line however near the
+ * view, and the line runs as many times longer as the view is in, so that
+ * many times plainer a line must be for a name to keep off it there.
+ */
+const PLAIN = 0.5;
+/** How many straight runs a making's curve is kept off as. */
+const CURVE_RUNS = 10;
+/** How many characters of its name a cell says at rest, and the cell the keys are on. */
+const AT_REST = 28;
+const WHOLE = 64;
+/** How many a name that needs him is cut to where no clear place holds the whole of that. */
+const SHORTER = 20;
+/** The rooms the name the keys are on is tried in, till one fits the ground beside its mark. */
+const FITS = [WHOLE, 48, 36, AT_REST, SHORTER];
 /** How many names a find shows. */
 const FOUND_NAMES = 12;
 /** How many letters of what a cell says follow how many it talks with, under its name. */
@@ -107,13 +134,17 @@ function walkedOf(
   return walked;
 }
 
-/** The lines of a scene, as painted, and the points along them a name avoids. */
+/** The lines of a scene, as painted, and the runs of them a name keeps off. */
 interface Lines {
   readonly strokes: readonly Stroke[];
-  /** Points along the heavy lines and the makings, the same wherever the keys are. */
-  readonly heavy: readonly Point[];
-  /** Points along the lit lines: the opened cell's own, else the cursor's. */
-  readonly lit: readonly Point[];
+  /**
+   * The lines plain to see and the makings, the same wherever the keys are,
+   * so no name that stands moves as they walk: each weighed as it is drawn
+   * with the keys elsewhere, and an opened cell's own ties, which stay lit.
+   */
+  readonly heavy: readonly Run[];
+  /** The lit ties: the opened cell's own, else the cursor's, which its own name keeps off too. */
+  readonly lit: readonly Run[];
 }
 
 /** The lines of `scene` between the marks `shown`, the lightest first and the lit last. */
@@ -121,6 +152,7 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
   const { web, frame, open, cursor } = scene;
   const lit = open ?? cursor;
   const stepped = open !== null || scene.found !== null;
+  const plain = PLAIN * Math.max(1, scene.view.z);
   const between = (a: string, b: string): readonly [Point, Point] | undefined => {
     const [p, q] = [shown.get(a), shown.get(b)];
     return p === undefined || q === undefined
@@ -137,25 +169,27 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
     ((shown.get(a)?.recedes ?? true) || (shown.get(b)?.recedes ?? true) || open !== null);
   const under: Stroke[] = [];
   const over: Stroke[] = [];
-  const heavy: Point[] = [];
-  const mine: Point[] = [];
+  const heavy: Run[] = [];
+  const mine: Run[] = [];
   for (const pair of web.pairs) {
     const ends = between(pair.a, pair.b);
     if (ends === undefined) {
       continue;
     }
     const line = straight(...ends);
+    const run: Run = [...ends[0], ...ends[1]];
     const width = widthOf(pair.share, frame.phone);
-    if (pair.a === lit || pair.b === lit) {
+    const own = pair.a === lit || pair.b === lit;
+    const faded = back(pair.a, pair.b) ? RECEDED_TALK : 1;
+    if ((own && open !== null) || width * pair.fresh * faded >= plain) {
+      heavy.push(run);
+    }
+    if (own) {
       const wide = open === null ? width : width * 1.5;
       over.push({ line, width: wide, alpha: Math.max(0.75, pair.fresh), ink: "tint" });
-      mine.push(...samples(line, SAMPLE_PX));
+      mine.push(run);
     } else {
-      const faded = back(pair.a, pair.b) ? RECEDED_TALK : 1;
       under.push({ line, width, alpha: pair.fresh * faded, ink: "talk" });
-      if (pair.share > HEAVY) {
-        heavy.push(...samples(line, SAMPLE_PX));
-      }
     }
   }
   for (const want of web.wants) {
@@ -178,15 +212,17 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
     }
     const line: Line = bowed(...ends, at % 2 === 1 ? BEND : -BEND);
     const own = making.by === lit || making.cell === lit;
-    const faded = !own && back(making.by, making.cell) ? RECEDED : 1;
-    (own ? over : under).push({
-      line,
-      width: frame.phone ? 1.1 : 1.5,
-      alpha: 0.9 * faded,
-      ink: "gold",
-    });
-    for (let along = 1; along < 10; along += 1) {
-      heavy.push(quadAt(line, along / 10));
+    const receded = back(making.by, making.cell) ? RECEDED : 1;
+    const width = frame.phone ? 1.1 : 1.5;
+    (own ? over : under).push({ line, width, alpha: 0.9 * (own ? 1 : receded), ink: "gold" });
+    if (width * 0.9 * (own && open !== null ? 1 : receded) >= plain) {
+      for (let along = 0; along < CURVE_RUNS; along += 1) {
+        const [from, to] = [
+          quadAt(line, along / CURVE_RUNS),
+          quadAt(line, (along + 1) / CURVE_RUNS),
+        ];
+        heavy.push([...from, ...to]);
+      }
     }
   }
   return { strokes: [...under, ...over], heavy, lit: mine };
@@ -211,18 +247,33 @@ function noteOf(mark: Mark): Asked["note"] {
 }
 
 /**
- * The names `scene` asks for beside the cursor's own, in the order they
- * are placed: at rest, each cell that needs him or is stuck and the busiest
- * others; with a cell open, its neighbours; while a name is being found,
- * the cells found.
+ * How near `scene` is seen and which of the marks `shown` are in sight,
+ * for a view closer than the whole web: in the window and not under the
+ * head's words. None at the whole web, where every mark is.
  */
-function askedOf(scene: Scene): Asked[] {
+function sightOf(scene: Scene, shown: ReadonlyMap<string, Shown> | undefined): Near | undefined {
+  const { frame, view } = scene;
+  if (shown === undefined || view.z <= 1) {
+    return undefined;
+  }
+  const cleared = clearedAt(frame, view);
+  const within = [...shown.values()].filter(({ x, y }) => seen({ x, y }, frame, cleared));
+  return { z: view.z, within: new Set(within.map((each) => each.mark.id)) };
+}
+
+/**
+ * The names `scene` asks for beside the cursor's own, in the order they
+ * are placed, each cut short: at rest, each cell that needs him or is
+ * stuck and the busiest others, and in a closer view those of them among
+ * the marks `shown` in sight, more of them the closer; with a cell open,
+ * its neighbours; while a name is being found, the cells found.
+ */
+function askedOf(scene: Scene, shown?: ReadonlyMap<string, Shown>): Asked[] {
   const { web, frame, open, found } = scene;
   const named = (id: string, quiet: boolean): Asked[] => {
     const mark = web.marks.get(id);
-    return mark?.cell
-      ? [{ id, words: mark.cell.short, note: quiet ? "" : noteOf(mark), minor: quiet }]
-      : [];
+    const words = brief(mark?.cell?.short ?? "", AT_REST);
+    return mark?.cell ? [{ id, words, note: quiet ? "" : noteOf(mark), minor: quiet }] : [];
   };
   if (open !== null) {
     return neighbours(web, nearOf(web, open), open, frame.phone).flatMap((id) => named(id, true));
@@ -232,11 +283,14 @@ function askedOf(scene: Scene): Asked[] {
       .slice(0, FOUND_NAMES)
       .flatMap((id) => named(id, true));
   }
-  const { urgent, minor } = chosen(web, frame.phone, scene.cursor);
+  const { urgent, minor } = chosen(web, frame.phone, scene.cursor, sightOf(scene, shown));
   return [...urgent.flatMap((id) => named(id, false)), ...minor.flatMap((id) => named(id, true))];
 }
 
-/** The cursor's own name, and at rest on a desk the line under it; none on a husk or an opened cell. */
+/**
+ * The cursor's own name, whole where it is no longer than a line holds,
+ * and at rest on a desk the line under it; none on a husk or an opened cell.
+ */
 function cursorAsked(scene: Scene): (Asked & { readonly sub: string }) | undefined {
   const { web, cursor, open, frame } = scene;
   const mark = cursor === null || cursor === open ? undefined : web.marks.get(cursor);
@@ -248,11 +302,147 @@ function cursorAsked(scene: Scene): (Asked & { readonly sub: string }) | undefin
   const sub = open === null && !frame.phone ? `${talks} · ${says}` : "";
   return {
     id: mark.id,
-    words: mark.cell.short,
+    words: brief(mark.cell.short, WHOLE),
     note: open === null ? noteOf(mark) : "",
     minor: false,
     sub,
   };
+}
+
+/** A name as the map says it: what was asked for, where it stands, and how it is drawn. */
+interface Saying {
+  readonly asked: Asked;
+  readonly named: Named;
+  /** The classes its words are drawn in. */
+  readonly classes: string;
+  /** Whether it is the cursor's own, drawn with the sprig before it. */
+  readonly here: boolean;
+  /** The line of facts under it, or nothing. */
+  readonly sub: string;
+}
+
+/** The names that give way to the cursor's own: its own standing name, and each it would crowd. */
+interface Hides {
+  readonly hidden: ReadonlySet<string>;
+}
+
+/** What the names of a scene are placed among, and how wide each draws. */
+interface Standing {
+  readonly shown: ReadonlyMap<string, Shown>;
+  readonly lines: Lines;
+  /** Where an opened cell's outline hangs, which no name may lie under. */
+  readonly room: Box | null;
+  /** The spot each standing name took in the last drawing, so it keeps it. */
+  readonly kept: ReadonlyMap<string, number>;
+  /** How wide `asked` draws in `classes`, its note with it, in px. */
+  readonly wide: (asked: Asked, classes: string) => number;
+}
+
+/**
+ * Each name `scene` says and where: those that stand, each keeping the
+ * spot it had while that is clear, then the cursor's own over them, to
+ * which its own standing name and each it would crowd give way. The
+ * cursor's is whole where that stands clear, by its mark or off it on a
+ * hair, and cut as short as does where it doesn't, as on a phone. Answers
+ * the spots the standing names took, to be kept.
+ */
+function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string, number> } {
+  const { frame, open, web } = scene;
+  // Only what is in the window can lie under a name: closer, most of the web is out of it.
+  const inside: Run = [0, 0, frame.width, frame.height];
+  const within = (run: Run): boolean => stretchIn(run, inside) !== undefined;
+  // A mark that has stepped back is faint ground, which a name of what stands may lie over.
+  const stood = [...on.shown.values()].filter(
+    ({ x, y, r, recedes }) => !recedes && within([x - r, y - r, x + r, y + r]),
+  );
+  const obstacle = (each: Shown) => ({ at: [each.x, each.y] as const, r: each.r });
+  const marks = stood.map(obstacle);
+  const [heavy, lit] = [on.lines.heavy.filter(within), on.lines.lit.filter(within)];
+  // Closer, the head keeps only the corner its ink takes, and a name may stand beside it;
+  // with a cell open the ground clears under the whole of its band, so no name stands there.
+  const closer = open === null && scene.view.z > 1;
+  const head = closer ? clearedAt(frame, scene.view) : [keepOf(frame)];
+  const among = { frame, marks, room: on.room, lines: heavy, head };
+  const namingOf = (name: Asked, classes: string, sub?: string): Naming[] => {
+    const at = on.shown.get(name.id);
+    if (at === undefined) {
+      return [];
+    }
+    const under = sub ? on.wide({ ...name, words: sub, note: "" }, "sub") : 0;
+    const [width, ringed, here] = [on.wide(name, classes), name.note !== "", sub !== undefined];
+    return [{ id: name.id, width, at: [at.x, at.y], r: at.r, ringed, here, sub: under }];
+  };
+  const classesOf = (name: Asked): string => `lbl${name.minor ? " minor" : ""}`;
+  // A name that needs him is cut shorter still sooner than lie over the web.
+  const asked = askedOf(scene, on.shown).map((each) => {
+    const shorter = { ...each, words: brief(each.words, SHORTER) };
+    return each.minor || shorter.words === each.words ? [each] : [each, shorter];
+  });
+  const standing = placedCuts(
+    asked.map((cuts) => cuts.flatMap((each) => namingOf(each, classesOf(each)))),
+    among,
+    on.kept,
+  );
+  const here = `lbl ${open === null ? "here" : "here near"}`;
+  /**
+   * The cursor's own name over those standing: the longest cut of it that stands clear, by
+   * its mark or off it, of the web and of each name that stands; with none, the longest
+   * clear of the web that lies over names, which give way; and with no cut clear at all,
+   * the longest that fits the ground by its mark, said there.
+   */
+  const fitted = (keys: Asked & { readonly sub: string }): (Saying & Hides) | undefined => {
+    const whole = web.marks.get(keys.id)?.cell?.short ?? keys.words;
+    // A mark that talks with no one and wears no ring is small and faint, in the open ground
+    // a long name needs: the cursor's own may lie over one for as long as the keys rest there.
+    const faint = ({ mark }: Shown): boolean => mark.drawn === "silent" && noteOf(mark) === "";
+    const talking = stood.filter((each) => !faint(each)).map(obstacle);
+    const ground = { ...among, marks: talking, lit };
+    const said = (words: Asked, named: Named): Saying & Hides => {
+      const hidden = givingWay(named, standing, keys.id);
+      return { asked: words, named, classes: here, here: true, sub: keys.sub, hidden };
+    };
+    const cuts = FITS.flatMap((room) => {
+      const words = { ...keys, words: brief(whole, room) };
+      return namingOf(words, here, keys.sub).map((naming) => ({ words, naming }));
+    });
+    // Where its shortest cut stands nowhere clear, no longer one does: a web that fills its
+    // ground is asked once, not once for each cut.
+    const shortest = cuts.at(-1)?.naming;
+    const anywhere = shortest !== undefined && cursorClear(shortest, ground, standing).over;
+    let over: (Saying & Hides) | undefined;
+    for (const { words, naming } of anywhere ? cuts : []) {
+      const clear = cursorClear(naming, ground, standing);
+      if (clear.beside !== undefined) {
+        return said(words, clear.beside);
+      }
+      if (over === undefined && clear.over !== undefined) {
+        over = said(words, clear.over);
+      }
+    }
+    for (const { words, naming } of over === undefined ? cuts : []) {
+      const named = byMark(naming, ground, []);
+      if (named !== undefined) {
+        return said(words, named);
+      }
+    }
+    return over;
+  };
+  const own = cursorAsked(scene);
+  const mine = own === undefined ? undefined : fitted(own);
+  const byId = new Map(asked.map((cuts) => [cuts[0]?.id, cuts]));
+  const hidden = mine === undefined ? new Set<string>() : mine.hidden;
+  const said: Saying[] = [];
+  for (const named of standing) {
+    const words = byId.get(named.id)?.[named.cut ?? 0];
+    if (words !== undefined && !hidden.has(named.id)) {
+      said.push({ asked: words, named, classes: classesOf(words), here: false, sub: "" });
+    }
+  }
+  if (mine !== undefined) {
+    const { asked: words, named, classes, sub } = mine;
+    said.push({ asked: words, named, classes, here: true, sub });
+  }
+  return { said, kept: new Map(standing.map((each) => [each.id, each.spot])) };
 }
 
 /** What a mark is, in words a screen reader says as the keys land on it. */
@@ -266,5 +456,5 @@ function described(mark: Mark): string {
   return `${cell.short}, ${cell.receptor ? "a receptor" : STANDING_WORD[cell.standing]}, ${talks}`;
 }
 
-export type { Asked, Lines, Scene, Shown };
-export { askedOf, cursorAsked, described, linesOf, shownOf, walkedOf };
+export type { Asked, Lines, Saying, Scene, Shown, Standing };
+export { askedOf, cursorAsked, described, linesOf, saidOf, shownOf, walkedOf };

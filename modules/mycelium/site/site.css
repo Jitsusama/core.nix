@@ -24,6 +24,10 @@
   --tint-words: color-mix(in oklab, var(--tint) 80%, var(--strong));
   --asks-words: color-mix(in oklab, var(--person) 75%, var(--strong));
   --alert-words: color-mix(in oklab, var(--alert) 75%, var(--strong));
+  /* What a row inside a thing open is set in: the column its mark stands
+     in, and the most a row measures, hung from a cell or under the list. */
+  --mark-column: 1.75rem;
+  --row-measure: 40rem;
 }
 
 /* One window: the map takes all of it and the page never scrolls, but as
@@ -62,7 +66,7 @@ kbd {
 }
 
 /* What is hidden stays hidden, whatever lays it out when it is shown. */
-:is(.asking, .asking .from, .web, .opened, .ol)[hidden] {
+:is(.asking, .asking .from, .web, .opened, .ol, .acts button)[hidden] {
   display: none;
 }
 
@@ -86,8 +90,12 @@ kbd {
   color: var(--voice);
 }
 
+/* The sentence under the title breaks at its colon (index.html), and is as
+   wide as holds its second line, the key to the lines, whole: the look's
+   own measure for a sentence. Left to wrap, it broke inside "joins two that
+   talk" at 31 rem and left "gold" at a line's end past 34.2. */
 .page-head > .purpose {
-  max-inline-size: 31rem;
+  max-inline-size: 36rem;
 }
 
 /* The sentence is the key to the lines: its two words are set in their inks. */
@@ -151,12 +159,20 @@ kbd {
   }
 }
 
-/* ---- The map: the whole window is its ground. ---- */
+/* ---- The map: the whole window is its ground, and a finger's drag and
+   pinch on it are the map's own (gestures.ts), never the browser's. ---- */
 
 .web {
   position: absolute;
   inset: 0;
   -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+/* Closer than the whole web, the ground can be taken hold of and moved,
+   but for while a cell is open, when a drag moves nothing. */
+.web[data-closer]:not([data-within]) {
+  cursor: grab;
 }
 
 /* The ground thins out under the foot's line, so no mark runs behind its words. */
@@ -293,7 +309,8 @@ kbd {
   fill: var(--muted);
 }
 
-.lbl .asks {
+/* What follows a name: that it needs him, or, in the alert's ink, that it is stuck. */
+.lbl tspan {
   fill: var(--asks-words);
   font-style: italic;
   font-weight: 400;
@@ -301,8 +318,6 @@ kbd {
 
 .lbl .stuck {
   fill: var(--alert-words);
-  font-style: italic;
-  font-weight: 400;
 }
 
 /* What the keys are on: its name in the page's colour, the sprig before it. */
@@ -328,43 +343,39 @@ kbd {
   stroke-linecap: round;
 }
 
-/* ---- A cell opened: the same outline as any other page's, hung from the cell. ---- */
+/* The hair from a mark to its name, where the name stands off the web's
+   dense middle: as thin as the drawing sets it (stage.ts), in the quiet ink. */
+.hair {
+  stroke: var(--muted);
+}
+
+/* ---- A cell opened: the same outline as any other page's, hung from the
+   cell. It is as wide as its window gives it (view.ts's wideOf, which the
+   page sets it to), never as wide as its words, so nothing in it runs past
+   its side; one taller than its room scrolls inside itself, up and down
+   only. What it holds is rows.css's, its name's line first. ---- */
 
 .opened {
   position: absolute;
   z-index: 1;
-  overflow-y: auto;
-  inline-size: min(33rem, calc(100% - 2 * var(--inset)));
+  overflow: hidden auto;
+  inline-size: min(var(--row-measure), calc(100% - 2 * var(--inset)));
   font-family: var(--serif);
   color: var(--text);
 }
 
-.opened > .line {
-  display: flex;
-  align-items: baseline;
-  gap: var(--items);
-  margin: 0;
-  font: inherit;
-}
-
-.opened .name {
-  font-size: 1.5rem;
-  font-weight: 520;
-  font-variation-settings:
-    "SOFT" 100,
-    "WONK" 1;
-  color: var(--tint);
-  white-space: nowrap;
-}
-
-/* ---- The foot: one small line, and the page's two acts as words. ---- */
+/* ---- The foot: one small line, and the page's acts as words at its
+   right, on the line's first line: where a narrow window wraps the line,
+   its second runs on under them, so a part too long for the room beside
+   them lies under no word. The lines are set in the middle of the foot as
+   one, as a foot that wraps is told to set them. ---- */
 
 .foot {
   position: absolute;
   z-index: 1;
   inset: auto var(--inset) 0;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-content: center;
   gap: var(--items);
   margin: 0;
   min-block-size: var(--target);
@@ -375,6 +386,7 @@ kbd {
 
 .foot .said {
   display: inline-flex;
+  flex: 1 1 0;
   align-items: baseline;
   gap: var(--mark);
   min-inline-size: 0;
@@ -387,13 +399,18 @@ kbd {
   line-height: 1.4;
 }
 
-/* The words at the foot draw no box: each is its words and its key. */
+/* The words at the foot draw no box: each is its words and its key. One
+   that is pressed stands in its line as a link in a sentence does, so a
+   line it is on is no taller than one it isn't; the press it takes is
+   still a whole target tall, round it and behind the words of the lines
+   beside it, so a press on those words is theirs. */
 .foot :is(a, button) {
   pointer-events: auto;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--mark);
-  min-block-size: var(--target);
+  min-block-size: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -403,20 +420,17 @@ kbd {
   cursor: pointer;
 }
 
-/* A word that is pressed stands in its line as a link in a sentence does,
-   so a line it is on is no taller than one it isn't; the press it takes is
-   still a whole target tall, round it and behind the words of the lines
-   beside it, so a press on those words is theirs. */
-.foot [role="status"] :is(a, button) {
-  position: relative;
-  min-block-size: 0;
-}
-
-.foot [role="status"] :is(a, button)::before {
+.foot :is(a, button)::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: calc((100% - var(--target)) / 2) 0;
+}
+
+/* A part that is pressed is kept whole, its dot with it, at every width:
+   a line breaks before the dot and never ends on one. */
+.foot .part:has(> :is(a, button)) {
+  white-space: nowrap;
 }
 
 .foot .needs {
@@ -431,6 +445,9 @@ kbd {
   display: flex;
   flex: none;
   gap: var(--groups);
+  /* As tall as its keys and no taller, so a second line of the foot's
+     that runs on under its words lies clear of them. */
+  line-height: 1;
 }
 
 .foot .acts button,
@@ -471,6 +488,16 @@ kbd {
   margin-block-start: var(--groups);
 }
 
+/* ---- A window under 1024 px, where an opened cell's outline hangs under
+   its cell: the foot's line says what a phone's does, so it and the words
+   at its right stand in two lines at the most. ---- */
+
+@media (width < 64rem) {
+  .foot .part.wide {
+    display: none;
+  }
+}
+
 /* ---- A phone: the head a step smaller, and the foot's line shorter. ---- */
 
 @media (max-width: 40rem) {
@@ -493,30 +520,7 @@ kbd {
     overflow: hidden;
   }
 
-  /* The dot before a word that is pressed stays on its line. */
-  .foot .part:has(> :is(a, button)) {
-    white-space: nowrap;
-  }
-
   .lbl {
     font-size: 13px;
-  }
-
-  .opened .name {
-    font-size: 1.25rem;
-  }
-
-  .opened > .line {
-    flex-wrap: wrap;
-    row-gap: var(--tie);
-  }
-
-  .opened > .line .when {
-    margin-inline-start: auto;
-  }
-
-  .opened > .line .says {
-    order: 3;
-    flex-basis: 100%;
   }
 }

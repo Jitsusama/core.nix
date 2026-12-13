@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="../local-sites/kit/quiet-head.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="rows.css">
+<link rel="stylesheet" href="outline.css">
 <link rel="alternate" type="text/markdown" href="index.md">
 <link rel="describedby" type="text/plain" href="llms.txt">
 </head>
@@ -57,7 +58,7 @@
     </span>
   </p>
   <h1 id="title">Your Mycelium, <em>Now</em></h1>
-  <p class="purpose">Every cell at work for you, set where its talk puts it: <span class="k-talk">green</span> joins two that talk, <span class="k-made">gold</span> the one that made another. Open a cell to go in.</p>
+  <p class="purpose">Every cell at work for you, set where its talk puts it:<br><span class="k-talk">green</span> joins two that talk, <span class="k-made">gold</span> the one that made&nbsp;another. Open a cell to go&nbsp;in.</p>
 </header>
 
 <main id="main">
@@ -86,16 +87,18 @@
 </main>
 
 <p class="foot"><span class="said"><span class="dot" aria-hidden="true"></span><span id="asof" role="status" data-state="connecting">Reaching this machine's node.</span></span>
-  <span class="acts"><button type="button" id="sprout-way">New work <kbd>s</kbd></button><button type="button" id="outline-way" class="wide">As an outline <kbd>.</kbd></button></span></p>
+  <span class="acts"><button type="button" id="near-way" class="wide">Closer <kbd>+</kbd></button><button type="button" id="sprout-way">New work <kbd>s</kbd></button><button type="button" id="outline-way" class="wide">As an outline <kbd>.</kbd></button></span></p>
 </div>
 
 <dialog class="keypanel" id="keys" aria-labelledby="keys-title">
   <h2 id="keys-title">Keys</h2>
   <h3>Getting Around</h3>
   <dl>
-    <div><dt><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></dt><dd>Walk to the nearest cell you can see that way, as the arrows do. In the outline, j and k step down or up a row, l opens the one you are on and h steps out, as the arrows do there, and Home and End go to the first row and the last</dd></div>
+    <div><dt><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></dt><dd>Walk to the nearest cell that way, as the arrows do; in a closer view the view follows the keys past its edge. In the outline, j and k step down or up a row, l opens the one you are on and h steps out, as the arrows do there, and Home and End go to the first row and the last</dd></div>
     <div><dt><kbd>Return</kbd></dt><dd>Go in to the cell the keys are on: it and the cells it talks with are drawn large, and its outline hangs beside it; again to step back out. In the outline, open the row in place, under itself, or shut it; a folded row opens to the rows it stands for</dd></div>
-    <div><dt><kbd>-</kbd></dt><dd>Step back out of what is open; in the outline, a level at a press, as <kbd>Esc</kbd> does there</dd></div>
+    <div><dt><kbd>+</kbd></dt><dd>Go closer to the web, about the cell the keys are on: the closer, the more cells say their names. The wheel and a pinch go closer where the pointer is, a double press where it lands, and a drag moves the web</dd></div>
+    <div><dt><kbd>0</kbd></dt><dd>Show the whole web again</dd></div>
+    <div><dt><kbd>-</kbd></dt><dd>Step back out of what is open, then out of a closer view, a step at a press; in the outline, a level at a press, as <kbd>Esc</kbd> does there. With nothing left to step out of, go up to Your Sites</dd></div>
     <div><dt><kbd>n</kbd></dt><dd>Go in to the next cell that needs you; again for the one after</dd></div>
     <div><dt><kbd>/</kbd></dt><dd>Find a cell by its name: the rest fall back; <kbd>Return</kbd> goes to the first found, and <kbd>Esc</kbd> lets go of the name</dd></div>
     <div><dt><kbd>.</kbd></dt><dd>The same cells as an outline, with the realm's balance and what was spent today at its end; again for the map</dd></div>

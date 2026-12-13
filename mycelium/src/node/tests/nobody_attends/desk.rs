@@ -107,10 +107,10 @@ async fn a_desks_session_the_person_carries_keeps_no_word_where_somebody_attends
     );
 }
 
-/// The environment of a process as the kernel never tells it: the
-/// pipe laid where it was told, and the hold on that pipe that
-/// keeps the look that came to read it waiting.
-struct NeverTold {
+/// When a process started, as the kernel never tells it: the pipe
+/// laid where it was told, and the hold on that pipe that keeps the
+/// look that came to read it waiting.
+pub(in crate::node::tests) struct NeverTold {
     at: PathBuf,
     _held: fs::File,
 }
@@ -135,11 +135,11 @@ impl Drop for NeverTold {
 const LOOKS_WITHIN: Duration = Duration::from_secs(30);
 
 /// Lays a pipe, held by nothing, where the kernel's stand-in beside
-/// `socket` tells the environment of s-harbour's pi, which a look at
-/// that process reads, and answers where it lies: a look that comes
-/// to open it waits there until [`held_under_a_look`] finds it.
-fn environment_laid_as_a_pipe(socket: &Path) -> PathBuf {
-    let at = procs_of(socket).join(P7003.to_string()).join("environ");
+/// `socket` tells `what` of s-harbour's pi, and answers where it
+/// lies: a look that comes to open it waits there for as long as
+/// nothing holds its other end.
+pub(in crate::node::tests) fn laid_as_a_pipe(socket: &Path, what: &str) -> PathBuf {
+    let at = procs_of(socket).join(P7003.to_string()).join(what);
     fs::remove_file(&at).expect("the file it was told by is taken away");
     let made = std::process::Command::new("mkfifo")
         .arg(&at)
@@ -158,7 +158,7 @@ fn environment_laid_as_a_pipe(socket: &Path) -> PathBuf {
 /// machine's own clock, the node's being held still. Where no look
 /// came, the pipe's name is taken away with both its ends held, so
 /// one that comes later finds no file, and the case fails saying so.
-async fn held_under_a_look(at: PathBuf) -> NeverTold {
+pub(in crate::node::tests) async fn held_under_a_look(at: PathBuf) -> NeverTold {
     use rustix::fs::{Mode, OFlags};
     let ends = std::time::Instant::now() + LOOKS_WITHIN;
     loop {
@@ -171,7 +171,7 @@ async fn held_under_a_look(at: PathBuf) -> NeverTold {
             let both = fs::OpenOptions::new().read(true).write(true).open(&at);
             drop(both.map(|held| NeverTold { at, _held: held }));
             panic!(
-                "no look at the session's process came to read its environment within {} s \
+                "no look at the session's process came to read when it started within {} s \
                  of the carry being asked",
                 LOOKS_WITHIN.as_secs()
             );
@@ -186,7 +186,8 @@ async fn held_under_a_look(at: PathBuf) -> NeverTold {
 /// its read, the carry is given longer than any such look is waited
 /// for, a round at a time, until it is done.
 async fn carried_past_a_look(dir: &Path, desk: &Shared<Memory>) -> Value {
-    let at = environment_laid_as_a_pipe(&dir.join("work.sock"));
+    // When its process started is what a look reads of it first.
+    let at = laid_as_a_pipe(&dir.join("work.sock"), "stat");
     tokio::time::pause();
     let carrying = tokio::spawn({
         let (dir, desk) = (dir.to_owned(), desk.clone());
@@ -211,30 +212,33 @@ async fn carried_past_a_look(dir: &Path, desk: &Shared<Memory>) -> Value {
     line
 }
 
-// The person's carry goes at once where the person asks it, and
-// nothing a session's process holds may keep it: where the kernel
-// never answers what that process is, as of a file under a mount
-// that stopped answering, the carry goes on all the same, and its
-// line keeps the word its presence names, as it did before any
-// carry of the person's looked at a process.
+// The person's carry goes on where the person asks it, and nothing
+// a session's process holds may keep it: where the kernel never
+// answers what that process is, as of a file under a mount that
+// stopped answering, the carry goes on all the same. Its look
+// reads the files of the carried session's own process and of no
+// other's, so only that process can hold it, and the proof of a
+// session that holds its own look is failed: its line keeps no
+// word that nobody attends it, whatever hold its presence names.
 #[tokio::test]
-async fn a_desks_session_whose_process_is_never_told_is_carried_with_its_presences_word() {
+async fn a_desks_session_whose_look_is_never_answered_is_carried_with_no_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
     booked_here(&desk, &asked_just_now(true));
     let line = Box::pin(carried_past_a_look(dir.path(), &desk)).await;
     assert_eq!(
         line.get("unattended"),
-        Some(&json!(true)),
-        "the line of the person's carry of a session whose process the kernel never told \
-         of keeps that nobody attends it, by the hold its presence names: {line}"
+        None,
+        "the line of the person's carry of a session whose look was never answered keeps \
+         a word of who attends it, read of the hold its presence names: {line}"
     );
 }
 
-// And the starter of that hold: the cell the book names as starting
-// the hold the session's presence names.
+// Nor the starter of the hold its presence names: a line read by
+// the presence alone is one the session could have written for
+// itself.
 #[tokio::test]
-async fn a_desks_session_whose_process_is_never_told_is_carried_with_its_presences_starter() {
+async fn a_desks_session_whose_look_is_never_answered_is_carried_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
     let at = jiff::Timestamp::now().as_millisecond();
@@ -244,10 +248,26 @@ async fn a_desks_session_whose_process_is_never_told_is_carried_with_its_presenc
     let line = Box::pin(carried_past_a_look(dir.path(), &desk)).await;
     assert_eq!(
         line.get("starter"),
-        Some(&json!("KESTRL")),
-        "the line of the person's carry of a session whose process the kernel never told \
-         of names the cell its book says started the hold its presence names: {line}"
+        None,
+        "the line of the person's carry of a session whose look was never answered names \
+         a starter, read of the hold its presence names: {line}"
     );
+}
+
+/// The line `desk`, under `dir`, keeps of the person's carry of its
+/// one session, as [`persons_carry_kept`] asks it, where the kernel
+/// never tells the environment of that session's process: a look
+/// that read it would wait there for good. Once the carry is done
+/// the pipe is held at both its ends, which lets go whatever waits
+/// to open it, and its name is taken away before those ends are,
+/// so what comes later finds no file.
+async fn carried_with_its_environment_never_told(dir: &Path, desk: &Shared<Memory>) -> Value {
+    let at = laid_as_a_pipe(&dir.join("work.sock"), "environ");
+    let line = Box::pin(persons_carry_kept(dir, desk)).await;
+    let both = fs::OpenOptions::new().read(true).write(true).open(&at);
+    fs::remove_file(&at).expect("the pipe's name is taken away");
+    drop(both.expect("the pipe is held at both its ends"));
+    line
 }
 
 /// What a session says besides that names the wake file of
@@ -322,6 +342,29 @@ async fn a_desks_session_saying_a_host_holds_it_leaves_with_the_word_of_the_hold
     );
 }
 
+// That proof holds the carried session's own claim to its log: a
+// process that holds no log of the session open isn't proved to
+// own it, whatever else backs its claim, and the line is read as
+// the session's presence names it, here of no hold.
+#[tokio::test]
+async fn a_desks_session_whose_process_holds_no_log_of_it_is_read_by_its_presence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), a_host_holds_it, None).await;
+    let log = procs_of(&dir.path().join("work.sock"))
+        .join(P7003.to_string())
+        .join("fd")
+        .join("3");
+    fs::remove_file(log).expect("its process holds its log no longer");
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        None,
+        "the line of the person's carry of a session whose process holds no log of it keeps \
+         a word its presence names no hold for: {line}"
+    );
+}
+
 // And one that said it was parked by the wake file of the hold
 // beside its own, which the book names no start of, left by that
 // hold's word: as one somebody attends.
@@ -359,13 +402,10 @@ async fn a_desks_session_saying_anothers_wake_leaves_with_the_starter_of_the_hol
     );
 }
 
-// The person's carry looks at its session's process now, and that
-// look stands where the carry went at once before. So it is waited
-// for five seconds and no longer, and the log says, once and
-// naming the session, that its line was read with no answer from
-// that look: a line read by the presence alone is one the session
-// could have written for itself, which whoever reads the log is
-// told of.
+// The look of the person's carry stands where the carry went at
+// once before it looked. So it is waited for five seconds and no
+// longer, and the log says, once and naming the session, that its
+// line keeps no starter and why: no answer from that look.
 #[tokio::test]
 async fn a_desks_session_whose_look_never_answers_is_said_once_in_the_log() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -374,12 +414,75 @@ async fn a_desks_session_whose_look_never_answers_is_said_once_in_the_log() {
     let before = crate::lines::said().len();
     Box::pin(carried_past_a_look(dir.path(), &desk)).await;
     let said = crate::lines::said();
-    let why = "the carry of s-harbour had no answer within 5 s from the look at its \
-               session's process, so its line is read as its presence names it";
-    let told = said[before..].iter().filter(|line| line.as_str() == why);
+    let why = format!(
+        "the carry of s-harbour keeps no starter, where its presence names {HELD}: the look \
+         at its process gave no answer within 5 s"
+    );
+    let told = said[before..].iter().filter(|line| **line == why);
     assert_eq!(
         told.count(),
         1,
         "the log says once, naming the session, that the look gave no answer: {said:?}"
+    );
+}
+
+// The look of the person's carry reads no fence: the carry proves
+// which hold its session runs in and nothing of what fences it. So
+// the environment of the session's process, which tells its fence,
+// is not read, and a process the kernel never tells it of is
+// carried by what its process proves all the same: here a session
+// that says a host holds it, which by its presence names no hold.
+#[tokio::test]
+async fn a_desks_session_whose_environment_is_never_told_leaves_by_what_its_process_proves() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), a_host_holds_it, None).await;
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(carried_with_its_environment_never_told(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of the person's carry of a session whose process's environment is never \
+         told keeps that nobody attends it, by the hold its process runs in: {line}"
+    );
+}
+
+/// Stands a second session on `desk`, s-above, claiming a pi of
+/// its own that holds no log of it, with the pi of s-harbour
+/// running below that pi.
+fn above_harbours_pi_holding_no_log(desk: &Shared<Memory>, socket: &Path) {
+    let at = jiff::Timestamp::now().to_string();
+    let above = json!({
+        "session": "s-above", "addresses": ["above"], "groups": [], "busy": false,
+        "state": "listening", "at": at, "fence": "strict",
+        "owner": {"pid": P7004, "startTicks": started_at(P7004)},
+    });
+    desk.store.start_here("s-above", above, true);
+    pi_runs(socket, P7004, STRICT);
+    let status = procs_of(socket).join(P7003.to_string()).join("status");
+    fs::write(status, format!("Name:\tpi\nPPid:\t{P7004}\n")).expect("its parent is told");
+    desk.read_sessions();
+}
+
+// What that look costs: the claims beside the carried session's
+// are counted by what the kernel and their hosts say of them, no
+// file their processes hold being read, so one whose process holds
+// no log of its session counts beside all the same. A hold such a
+// process runs in, and not below the carried session's, is then
+// not known to be the carried session's own, and its line is read
+// as its presence names it: here of no hold, so with no word.
+#[tokio::test]
+async fn a_desks_session_below_a_pi_that_only_claims_a_session_is_read_by_its_presence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), a_host_holds_it, None).await;
+    let socket = dir.path().join("work.sock");
+    records(&held_of(&socket), HELD, Some(P7004.cast_unsigned()));
+    above_harbours_pi_holding_no_log(&desk, &socket);
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        None,
+        "the line of the person's carry of a session whose pi runs below one another \
+         session only claims keeps a word its presence names no hold for: {line}"
     );
 }

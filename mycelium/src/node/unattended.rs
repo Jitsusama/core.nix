@@ -30,8 +30,9 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::{Owned, Shared, own_hold, worker};
+use super::{Owned, Shared, asker, hold_run_in, own_hold, worker};
 use crate::carry::{easing, kept};
+use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Start, Unattended};
@@ -42,11 +43,11 @@ use crate::wire::{By, Start, Unattended};
 /// carry went at once before it, and one that never answers, as of
 /// an open file under a mount that stopped answering, since the
 /// proof makes each such path whole, would hold a carry the person
-/// asked for good. Timed on a room on 12 December 2026, the files
-/// such a proof reads of one session's process took a fifth of a
-/// millisecond, so this is some two hundred times a look at a
-/// hundred sessions. Nothing is tried again past it, and the look
-/// keeps its thread until it answers.
+/// asked for good. The look reads the files of that one session's
+/// process and of no other's ([`asker::one::owned_alone`]), which
+/// took a fifth of a millisecond where it was timed, so this is
+/// some twenty-five thousand times a look. Nothing is tried again
+/// past it, and the look keeps its thread until it answers.
 const OWNED_WITHIN: Duration = Duration::from_secs(5);
 
 /// The word a carry's line keeps where nobody attends its session,
@@ -148,44 +149,71 @@ impl<S: Store> Shared<S> {
     }
 
     /// What a look at the process of `leaving`, a session here the
-    /// person carries, proves of the hold it runs in ([`Owned`]), as
-    /// a judged carry's look does ([`Self::shown_owned`]): a session
-    /// writes its presence, and by naming no hold in it, or another
-    /// hold's wake file, one nobody attends would leave as one
-    /// somebody attends, or with another hold's starter. None where
-    /// that look proves no hold its own: who owns it can't be proved
-    /// here, as of a room's seat, whose presence names its node as
-    /// its owner, or its process runs in no one hold of one
-    /// session's, as a pi below another session's does. The
-    /// person's carry is not refused for it, and its line's words
-    /// are then read as with nothing proved ([`Self::left_kept`]),
-    /// where a judged carry's line keeps none: by this look the
-    /// person's carry loses no word it kept before but one a
-    /// presence said against what its process proves.
+    /// person carries, proves of the hold it runs in ([`Owned`]): a
+    /// session writes its presence, and by naming no hold in it, or
+    /// another hold's wake file, one nobody attends would leave as
+    /// one somebody attends, or with another hold's starter. None
+    /// where that look proves no hold its own: who owns it can't be
+    /// proved here, as of a session on a machine where no person
+    /// works, whose presence names its node as its owner, or its
+    /// process runs in no one hold of one session's, as a pi below
+    /// another session's does. The person's carry is not refused
+    /// for it, and its line's words are then read as with nothing
+    /// proved ([`Self::left_kept`]), where a judged carry's line
+    /// keeps none: by this look the person's carry loses no word it
+    /// kept before but one a presence said against what its process
+    /// proves.
     ///
-    /// None as well where the look gives no answer within
-    /// [`OWNED_WITHIN`]: it is waited for no longer, the carry goes
-    /// on, and the log says once, naming the session, that its
-    /// line is read as its presence names it. A failed proof there
-    /// would keep neither word, and the look proves every claim
-    /// standing at this node, so one session whose process held
-    /// the look would take the starter and the word from each
-    /// session the person carries from here, which lost neither
-    /// before this look was taken.
+    /// Where the look gives no answer within [`OWNED_WITHIN`] it is
+    /// waited for no longer and the carry goes on, its proof failed:
+    /// its line keeps no starter and no word that nobody attends
+    /// it, and the log says why where it says the starter is not
+    /// kept ([`Self::starter_kept`]). The look reads the files of
+    /// the carried session's own process alone ([`Self::owned_alone`]),
+    /// so only that process can hold it, and a session that holds
+    /// its own look loses what its presence alone would have kept
+    /// for it, and takes nothing from a session beside.
     pub(super) async fn owned_at_hand(&self, leaving: &Session) -> Option<Owned> {
         let session = easing::id(leaving);
-        let looked = tokio::time::timeout(OWNED_WITHIN, self.shown_owned(session));
+        let looked = tokio::time::timeout(OWNED_WITHIN, self.owned_alone(session));
         let Ok(looked) = looked.await else {
-            said!(
-                "the carry of {} had no answer within {} s from the look at its session's \
-                 process, so its line is read as its presence names it",
-                session.escape_debug(),
+            return Some(Err(format!(
+                "the look at its process gave no answer within {} s",
                 OWNED_WITHIN.as_secs()
-            );
-            return None;
+            )));
         };
-        let (_, owned) = looked.ok()?;
-        owned.is_ok().then_some(owned)
+        looked.ok()?.ok().map(Ok)
+    }
+
+    /// The hold the process proved to own `session` runs in
+    /// ([`Owned`]), by a look that proves that one session's claim
+    /// and counts the others beside it, reading no file of their
+    /// processes ([`asker::one::owned_alone`]), and no fence.
+    ///
+    /// # Errors
+    ///
+    /// Where who owns `session` can't be proved, or the look ended
+    /// before it answered.
+    async fn owned_alone(&self, session: &str) -> Result<Owned, String> {
+        let claims = self.claims();
+        let (processes, hosts, logs, session) = (
+            self.processes.clone(),
+            self.hosts.clone(),
+            self.logs.clone(),
+            session.to_owned(),
+        );
+        let folder = self.held.clone();
+        let look = move || {
+            let (pid, beside) =
+                asker::one::owned_alone(&claims, &processes, &hosts, &logs, &session)?;
+            Ok(hold_run_in(
+                &hold::held(&folder),
+                (pid, &beside),
+                &processes,
+            ))
+        };
+        let looked = tokio::task::spawn_blocking(look).await;
+        looked.map_err(|error| format!("the hold it runs in couldn't be told: {error}"))?
     }
 
     /// This node's own words of `leaving` that a carry's line keeps,

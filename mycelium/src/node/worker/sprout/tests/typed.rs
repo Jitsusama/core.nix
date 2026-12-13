@@ -223,11 +223,12 @@ async fn a_sprout_keeps_what_was_said_typed_only_from_a_process_its_pi_started_u
 
 /// What the node's log says, after naming the asker, of what was
 /// said typed by a process it can't tell is its session's harness.
-const DROPPED: &str = "said what was typed, and none of it is kept: the node can't tell the \
-                       asking process is one its pi started itself that may still gain \
-                       privileges, which it can tell of no fenced command, and of no process \
-                       where the kernel doesn't say; its sprout goes on as one that said \
-                       nothing typed";
+pub(super) const DROPPED: &str = "said what was typed, and none of it is kept: the node \
+                                  can't tell the asking process is one its pi started \
+                                  itself that may still gain privileges, which it can \
+                                  tell of no fenced command, and of no process where the \
+                                  kernel doesn't say; its sprout goes on as one that \
+                                  said nothing typed";
 
 /// What the node's log says, after naming the asker, of a sprout
 /// asked from a hold whose terminals nothing counted.
@@ -316,19 +317,29 @@ pub(super) fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
                       "typed": typed}})
 }
 
+/// A node that runs: what stops it, and its task.
+pub(super) type Running = (
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<io::Result<()>>,
+);
+
 /// A node in `dir` as [`sprouting`] makes it, run at `socket` over
 /// `store`, with this process standing in `dir`'s harbour below the
 /// hold's pi, which its session's presence names its owner, as on a
 /// machine whose sessions run as the node's account.
-pub(super) async fn at_its_own_socket(
+pub(super) async fn at_its_own_socket(dir: &Path, socket: &Path, store: &Memory) -> Running {
+    let (node_given, _given) = sprouting(dir, socket, None);
+    at_its_own_socket_given(dir, socket, store, node_given).await
+}
+
+/// The same, of a node given `node_given`, which [`sprouting`] made
+/// for `dir` and `socket`.
+pub(super) async fn at_its_own_socket_given(
     dir: &Path,
     socket: &Path,
     store: &Memory,
-) -> (
-    tokio::sync::oneshot::Sender<()>,
-    tokio::task::JoinHandle<io::Result<()>>,
-) {
-    let (node_given, _given) = sprouting(dir, socket, None);
+    node_given: crate::node::Given,
+) -> Running {
     asks_as(dir, &its_harness());
     let harbour = dir.join("harbour");
     fs::create_dir(&harbour).expect("a folder to work in");

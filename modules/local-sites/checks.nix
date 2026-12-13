@@ -232,8 +232,8 @@ import ./ask-checks.nix args
   # has at its top, once: it passes the field (`fields`, as a machine
   # declares the feed) or holds it back (`heldBack`), both in
   # disk-fields.nix. What the record has is each field the guard's list of
-  # its answer's fields names as told, a line as it stands and none marked
-  # after a space, as the daemon's suite reads that list
+  # its answer's fields names as told, a line's first word where its
+  # second isn't `untold`, as the daemon's suite reads that list
   # (modules/disk-account/src/serve/tests/tells.rs), and each field of the
   # record as the daemon's suite has it served, where what the daemon adds
   # as it serves is too (modules/disk-guard/site/tests/daemons-record.json).
@@ -251,7 +251,8 @@ import ./ask-checks.nix args
       listed = lib.pipe ../disk-guard/tests/guard/account_fields.txt [
         builtins.readFile
         (lib.splitString "\n")
-        (lib.filter (line: line != "" && !lib.hasPrefix "#" line && !lib.hasInfix " " line))
+        (lib.filter (line: line != "" && !lib.hasPrefix "#" line && !lib.hasSuffix " untold" line))
+        (map (line: lib.head (lib.splitString " " line)))
         (map (line: lib.head (lib.splitString "." (lib.head (lib.splitString "[" line)))))
         lib.unique
       ];
@@ -699,7 +700,7 @@ import ./ask-checks.nix args
             name = "system";
             inherit site;
           }}"
-          ./standalone.sh
+          sites.standaloneScript
           "${site}"
           "${sites.kit}/kit"
           "${site.webKit}"

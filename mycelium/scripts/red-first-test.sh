@@ -461,10 +461,7 @@ expect 2 side red "isn't an ancestor" "a base HEAD doesn't hold can't be judged"
 
 # A test that pins what already held passes on main's code by its
 # nature. In a `test` commit of its own whose subject says it pins, it
-# is run there with the rest, must pass, and is counted apart: until 7
-# December 2026 a change that pinned what a council found unheld ended
-# 1 beside its own red test, and until the change after that one a pin
-# was left out on its commit's word, never run.
+# is run there with the rest, must pass, and is counted apart.
 git checkout -q -b pinned main
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
@@ -477,8 +474,7 @@ expect 0 main pinned "pin: plain" "a pin is run on main's code and named"
 expect 0 main pinned "1 red first, 1 pin that passed before." "and the end says both counts"
 expect 0 main red "1 red first, 0 pins that passed before." "as it does where nothing pins"
 
-# The change of 7 December 2026 itself: four pins in one commit beside
-# one red test.
+# Four pins in one commit beside one red test.
 git checkout -q -b four-pins main
 add_test plain '#[test]'
 add_test weak '#[test]'
@@ -497,10 +493,8 @@ add_test weak '#[test]'
 commit 'test: pin that it is weak'
 # A change of pins alone, with or without a scope: no commit of it is
 # reverted, so main's code is HEAD's own tree, which the suite at HEAD
-# builds and runs. Until the change after 7 December 2026's seventh
-# that tree was built here a second time, seven minutes of each such
-# landing; it is built no more, a cargo that can't run being all one
-# to it, and its last line says nothing was judged and why.
+# builds and runs. It isn't built here, a cargo that can't run being
+# all one to it, and its last line says nothing was judged and why.
 RED_FIRST_CARGO="${work}/no-such-cargo" expect 0 main pin-alone \
   "the change, 1 pin, touches tests alone" \
   "a change of pins alone, with or without a scope, runs no cargo"
@@ -666,8 +660,7 @@ commit 'test(unit): pin that the unit is plain'
 expect 1 main pin-above "says it pins, but touches src/unit.rs, which isn't a test's alone" \
   "a pin in a commit that changes a line above the tests module is judged"
 # Run from a folder below the top, where git reads a path as from
-# there: until the change after 7 December 2026 the file's lines were
-# then asked of a path that isn't, and none read as tests alone.
+# there, the file's lines are asked of the path it has from the top.
 cd src
 expect 1 main pin-above "says it pins, but touches src/unit.rs, which isn't a test's alone" \
   "and is judged the same asked from a folder below the top"
@@ -690,8 +683,7 @@ expect 1 main pin-and-mode "says it pins, but touches src/unit.rs" \
 # A commit that says it pins and adds no Rust test, as one pinning a
 # script's cases or tightening a test already there, has no test to
 # run: nothing is said of what it touches, and it is said that nothing
-# of it is counted, where until the change after 7 December 2026 a
-# writer read "0 pins" with no word of the commit.
+# of it is counted, so no writer reads "0 pins" with no word of it.
 git checkout -q -b script-pin main
 echo ': more cases' >> scripts/cases-test.sh
 commit 'test(scripts): pin that the cases say so'
@@ -840,10 +832,10 @@ expect 0 main carried-past-none "1 red first, 0 pins that passed before." \
   "a test commit that touches code beside no pin is judged as it was"
 silent main carried-past-none "so every pin is judged" "and nothing is said of pins"
 
-# Where a tests module closes, read from src/node/mod.rs as it stood on
-# 7 December 2026: its tests hold a script in a raw string with a `}`
-# at the margin, 14,000 lines above the module's own, so a pin put
-# after it was read as outside the module and refused.
+# Where a tests module closes, in a shape src/node/mod.rs has had: its
+# tests hold a script in a raw string with a `}` at the margin, far
+# above the module's own, where a pin put after it would be read as
+# outside the module and refused.
 git checkout -q -b raw-pin main
 printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
   '    const SCRIPT: &str = r#"say() {' '  echo held' '}' 'say"#;' '    #[test]' \
@@ -881,6 +873,23 @@ expect 1 main carried "prove nothing of HEAD's change: plain" \
   "a pin beside a test commit that touches code is judged as any test"
 expect 1 main carried "touches src/other.rs, which isn't a test's alone, so every pin is judged" \
   "and the check says which commit and file kept it in"
+# Asked only of pins, it says what sets one aside as the whole run does,
+# ends 1 and builds nothing, with no cargo to run; it ends 0 where
+# nothing sets one aside, and as the whole run does where that ends
+# before a build. A stand-in asks so for `expect`.
+printf 'exec bash %q --pins "$@"\n' "${check}" > "${work}/asks-pins"
+ahead() {
+  check="${work}/asks-pins" RED_FIRST_CARGO="${work}/no-such-cargo" expect "$@"
+}
+ahead 1 main carried "touches src/other.rs, which isn't a test's alone, so every pin is judged" \
+  "a test commit that sets every pin aside is said ahead of any build"
+ahead 1 main carried "No code was built." "and that no code was built is said"
+ahead 1 main pin-rewritten "isn't as that commit left it" "so is a pin a fix rewrote"
+ahead 1 main pin-and-code "says it pins, but touches src/other.rs" "and one whose commit adds code"
+ahead 0 main four-pins "sets a pin of BASE..HEAD aside, and no code was built" \
+  "pins that nothing sets aside are passed ahead of a build"
+ahead 0 main red "sets a pin of BASE..HEAD aside" "as is a head that pins nothing"
+ahead 2 main merged "holds merges" "and an end the whole run comes to before a build is the same"
 git checkout -q -b carried-by-pin main
 echo 'fn helper() {}' > src/other.rs
 commit 'test(src): pin that the helper is there'
@@ -931,9 +940,8 @@ commit 'test(src): pin that it is plain'
 expect 1 main carried-unscoped "prove nothing of HEAD's change: plain" \
   "a pin beside a test commit of no scope that touches code is judged as any test"
 
-# What the change after that one leaves as it was, each as main's
-# check already had it. The raw string of src/node/mod.rs as it
-# opens there, on a script's first line:
+# What stays as it was beside the cases above. The raw string of
+# src/node/mod.rs as it opens there, on a script's first line:
 git checkout -q -b raw-shebang main
 printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
   '    const SCRIPT: &str = r#"#!/bin/sh' 'say() {' '  echo held' '}' 'say' '"#;' \
@@ -1004,10 +1012,10 @@ commit 'test(bare): pin that the bare one is plain'
 expect 1 main bare-blank-and-code "says it pins, but touches src/bare.rs" \
   "a pin commit that adds code over the blank line above a first tests module is judged"
 
-# The file is read as Rust reads it. On 7 December 2026 a council
-# showed the reader of raw strings taking `r#"` in a comment for one
-# opening: the module's close went unseen, and a pin's commit could
-# carry code after it up to a later `"#` and `}`.
+# The file is read as Rust reads it. A reader of raw strings that took
+# `r#"` in a comment for one opening would not see the module's close,
+# and a pin's commit could carry code after it up to a later `"#` and
+# `}`.
 git checkout -q -b comment-raw main
 unit '    use super::*;' '    // a script goes in r#" and its close' '    #[test]' \
   '    fn plain() {}'
@@ -1043,8 +1051,8 @@ commit 'test(unit): pin that the unit is plain'
 expect 0 main commented "the change, 1 pin, touches tests alone" \
   "a pin after a comment in a comment that holds a brace at the margin is a pin"
 # A file's first tests module comes under a blank line, which is the
-# module's too: src/link/fared.rs got its own so on 6 December 2026,
-# and every pin beside it was set aside.
+# module's too: src/link/fared.rs got its own so, and read otherwise
+# every pin beside it would be set aside.
 git checkout -q -b bare-blank main
 printf '%s\n' 'fn bare() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' \
   '}' > src/bare.rs
@@ -1122,8 +1130,8 @@ echo ': more cases' >> scripts/cases-test.sh
 commit 'test(scripts): pin that the cases say so'
 expect 0 main script-pin-alone "says it pins and adds no test this can name, so nothing of it" \
   "a pin of a script's cases alone in a range is said"
-# On 7 December 2026 a pin failed for the folder it ran in, under a
-# TMPDIR others may write: the check says where it ran.
+# A pin may fail for the folder it ran in, under a TMPDIR others may
+# write: the check says where it ran.
 expect 1 main pin-red "set TMPDIR to a folder of your own and run this again" \
   "a pin that fails on main's code is told where it ran"
 
@@ -1297,10 +1305,9 @@ commit 'test(src): pin that it is plain'
 expect 0 long-parent long-parent-stand-in "the change, 1 pin, touches tests alone" \
   "a file built for tests alone is read so where a long file declares it"
 
-# Pins of 7 December 2026, for shapes a council found no case held.
-# A stand-in is one where a file of its folder's name declares it,
-# where it is declared `pub(crate)`, and where it is a folder's
-# `mod.rs`, as the tree's own are:
+# A stand-in is one where a file of its folder's name declares it, where
+# it is declared `pub(crate)`, and where it is a folder's `mod.rs`, as
+# the tree's own are:
 git checkout -q -b carry-base main
 printf '%s\n' '#[cfg(test)]' 'mod stand_in;' > src/carry.rs
 mkdir src/carry
@@ -1353,10 +1360,9 @@ commit 'test(src): pin that it is plain'
 expect 1 main pointed-at "touches kit.inc, which isn't a test's alone" \
   "as does one a module is pointed at"
 
-# A pin is judged in the tree it runs in. On 7 December 2026 a
-# council showed what a `test` commit touched being read at that
-# commit, though main's code is built with every other commit
-# reverted: a commit reverted there could lend a file the
+# A pin is judged in the tree it runs in. Were what a `test` commit
+# touched read at that commit, though main's code is built with every
+# other commit reverted, a commit reverted there could lend a file the
 # `#[cfg(test)]` it was read under, or take it away.
 git checkout -q -b lent main
 printf '%s\n' '#[cfg(test)]' 'mod stand_in;' '#[cfg(test)]' 'mod real;' > src/link/mod.rs
@@ -1484,12 +1490,10 @@ expect 1 main declared-in-tests "touches src/link/real.rs, which isn't a test's 
 # A file's first line that opens `#!` with no attribute after it is
 # none of Rust's, and a comment it seems to open is none: each
 # reader of a whole file reads it so, as the reader of a change
-# does. Until the change after 10 December 2026's seventh four of
-# them read that line as code and all below it as a comment's: a
-# tests module there was no module, a stand-in its parent declares
-# there was code, a helper above a pin was among the pin's own
-# words, and a file that code there names for the compiler was
-# named by nothing, so a pin's commit could change it unsaid.
+# does. Read as code, with all below it a comment's, a tests module
+# there would be no module, a stand-in its parent declares there
+# code, a helper above a pin among the pin's own words, and a file
+# that code there names for the compiler named by nothing.
 git checkout -q -b banged-base main
 mkdir src/shut data
 printf '%s\n' '#!/bin/true /*' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
@@ -1557,10 +1561,9 @@ expect 1 main lifetime-r-and-after "says it pins, but touches src/unit.rs" \
 expect 1 main pin-red "  thread 'tests::holds' panicked: it held nothing here" \
   "a pin that fails on main's code is told the run's own words for it"
 
-# More pins of 7 December 2026, each found by changing a line of the
-# change after and seeing no case fail. A stand-in the crate's own
-# file declares is a test's whole, and so is one a comment above
-# declares bare:
+# Each of these was found by changing a line of the check and seeing no
+# case fail. A stand-in the crate's own file declares is a test's whole,
+# and so is one a comment above declares bare:
 git checkout -q -b lib-base main
 printf '%s\n' '#[cfg(test)]' 'mod helper;' >> src/lib.rs
 echo 'pub fn fake() {}' > src/helper.rs
@@ -1629,11 +1632,10 @@ commit 'test(src): it waits'
 silent main pin-red-beside "thread 'tests::waits' panicked" \
   "a test red beside a failed pin isn't said as the pin's"
 
-# More of the change after, each written after it for a change to a
-# line of the check that no case failed on. A line in the declaring
-# file's tests module declares nothing where the file's own line
-# reads as none this knows, and a file declared for tests and for
-# all else is code:
+# More cases, each written for a change to a line of the check that no
+# case failed on. A line in the declaring file's tests module declares
+# nothing where the file's own line reads as none this knows, and a file
+# declared for tests and for all else is code:
 git checkout -q -b in-base main
 printf '%s\n' '// what the link holds' '#[cfg(test)]' 'mod stand_in;' \
   'pub(in crate::link) mod real;' > src/link/mod.rs
@@ -1692,9 +1694,8 @@ PATH="${work}/bin:${PATH}" expect 2 main red "git couldn't search main's code" \
 expect 1 main pin-red "    at step 11" "a failed pin is told the run's first lines for it"
 silent main pin-red "    at step 12" "and no more than those"
 
-# Pins of 7 December 2026, for what a council found no case held.
-# What is said of a failed pin ends where libtest's list of the
-# failed begins, however short what the run said under its name:
+# What is said of a failed pin ends where libtest's list of the failed
+# begins, however short what the run said under its name:
 git checkout -q -b pin-red-brief pin-red
 echo holds > brief
 commit 'test(src): it says little'
@@ -1800,8 +1801,7 @@ commit 'test(src): pin that it is plain'
 expect 1 main named-under "touches UNDER.md, which isn't a test's alone" \
   "a file named two lines under the macro sets every pin aside"
 
-# What a council of 7 December 2026 found the check passed by. A
-# file a commit reverted here had moved is under another name in
+# A file a commit reverted here had moved is under another name in
 # main's code, where nobody judged what a `test` commit did to it:
 git checkout -q -b engulfed-moved wide-base
 git mv src/wide.rs src/wider.rs
@@ -2076,11 +2076,10 @@ expect 1 main pin-red-erring "  (The first 12 of the 27 lines the run said under
 expect 1 main pin-red-erring "    said 12" "to the twelfth"
 silent main pin-red-erring "    said 13" "and no further"
 
-# Cases of 7 December 2026 that a changed line of the check asked
-# for, each written after changing the line and seeing none fail. A
-# `;` at a line's end inside a wrapped string, with no blank line
-# beside it, ends no code; nor does one in a comment after the line
-# the string closes on:
+# Cases a changed line of the check asked for, each written after
+# changing the line and seeing none fail. A `;` at a line's end inside a
+# wrapped string, with no blank line beside it, ends no code; nor does
+# one in a comment after the line the string closes on:
 git checkout -q -b pin-wrapped-semi main
 printf '%s\n' '// tests' '#[should_panic(expected = "first;' 'second")]' '#[test]' \
   'fn plain() {}' > src/tests.rs
@@ -2268,11 +2267,10 @@ expect 1 main pin-red-located \
 expect 1 main pin-red-located "  thread 'tests::holds' panicked at src/tests.rs:1:1:" \
   "the first panic first"
 silent main pin-red-located "again as it fell" "and nothing of the second"
-# What a council of 7 December 2026 found the check passed by, again.
 # A file a reverted commit moved onto a name a `test` commit had laid
 # and a reverted one dropped is in main's code here under both names:
-# the test's file as first laid, and the code's as a later `test`
-# commit rewrote it, which no commit's own reading finds.
+# the test's file as first laid, and the code's as a later `test` commit
+# rewrote it, which no commit's own reading finds.
 git checkout -q -b laid-anew main
 mkdir -p tests
 echo '// cases' > tests/lib.rs
@@ -2853,14 +2851,10 @@ rm "${work}/tmp-home/Cargo.toml"
 # One laid after the clone is made and before cargo runs is looked
 # for again as cargo is about to: here it is laid as the pins are
 # told from the other tests, by the last program run before cargo
-# is, where until the change after 7 December 2026's sixth it was
-# laid as the tree of main's code is written, many runs of git
-# before. And only once a file is laid in the clone, which is laid
-# out straight after the first look and not before: until the
-# change after 11 December 2026's sixteenth it was laid at the
-# run's first `comm -23` wherever that came, which for one change
-# was before the clone, so the first look caught it and the case
-# held nothing of the second. The file is found by a glob the
+# is. And only once a file is laid in the clone, which is laid
+# out straight after the first look and not before: laid at a
+# `comm -23` that came before the clone, the first look would catch
+# it and the case hold nothing of the second. The file is found by a glob the
 # shell lays itself: the bash of nix's sandbox holds no `compgen`.
 mkdir "${work}/late" "${work}/tmp-late"
 real_comm=$(command -v comm)
@@ -3178,8 +3172,7 @@ rm "${work}/held"
 RED_FIRST_FLOCK="${work}/no-such-flock" kept_run "${work}/tree" main red
 apart "and so does one with no flock to hold a place by"
 # A run in which cargo says results but not that it compiled the tree
-# laid here read a build made of another tree, as one did on
-# 5 December: it is not judged.
+# laid here read a build made of another tree: it is not judged.
 BUILT_BEFORE=1 kept_run "${work}/tree" main red
 kept 2 "cargo said results without saying it compiled main's code as laid here" \
   laid-at "${shared}/red-first-kept/1/${laid_as}" "a build cargo didn't make of the tree laid is not judged"
@@ -3217,8 +3210,7 @@ kept_run "${work}/tree" main both
 kept 0 "2 red first" built-for "--lib --test outside" \
   "tests added under src and in a program have both built"
 # The command's cases lie in its own file and in the folder beside it,
-# src/main: until the change after 12 December 2026 one added in that
-# folder had the library's tests built, where it is not.
+# src/main, so one added in that folder is no test of the library's.
 while IFS='|' read -r branch file why; do
   git checkout -q -b "${branch}" main
   mkdir -p "$(dirname "${file}")"
@@ -3350,10 +3342,8 @@ as_built "debug=0 units=10000 through=${through}: ${on_threads}4" \
 
 # What is built is every target a `test` commit touches, not only
 # those it adds a test to: an old test changed to ask what only the
-# fix adds doesn't build on main's code, and until the change after
-# 8 December 2026's second its target went unbuilt, so the run ended
-# well where it had ended "doesn't compile" while every target was
-# built. What tests share, in a folder under `tests`, or what the
+# fix adds doesn't build on main's code, and a run that left its target
+# unbuilt would end well. What tests share, in a folder under `tests`, or what the
 # crate is built by, has every target built.
 git checkout -q -b older main
 mkdir -p tests/shared
@@ -3388,8 +3378,7 @@ EDITED
 
 # The kept place lies straight above the tree cargo runs in, and
 # outlives every run, so a config another laid in it is looked for
-# as one above it is. Until that change the look began a folder up,
-# as it could while the folder was this run's own.
+# as one above it is.
 mkdir -p "${shared}/red-first-kept/1/.cargo"
 touch "${shared}/red-first-kept/1/.cargo/config.toml"
 kept_run "${work}/tree" main red
@@ -3441,8 +3430,7 @@ CARGO_TERM_COLOR=always expect 0 main red "red: holds" \
 # A compiler that won't take its threads is refused as cargo first
 # asks it what it builds for, before any crate is built, so cargo
 # never says it couldn't compile one: it too is run once more as it
-# comes, and that run is judged. Until the change after 8 December
-# 2026's third such a run ended unjudged, every time.
+# comes, and that run is judged.
 git checkout -q -b refuses main
 add_test holds '#[test]'
 touch refuses

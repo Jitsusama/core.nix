@@ -25,3 +25,8 @@ Each lands behind a seam above, or as a seam of its own:
   `Discovery`; membership then checks the realm's enrolled keys. SSH
   and providers' programs stay the only dials until per-pair keys become
   the burden, or SSH itself makes a link miss 5 ms.
+- **Ending an idle cell:** a node tells the cells that started and own
+  a session when it has sat idle half an hour, and ends none; next, a
+  rule that writes which cells it would end and why, and ends none,
+  read from what a cell's own machine keeps
+  ([Ending an Idle Cell](coming-next/ending-an-idle-cell.md#ending-an-idle-cell)).

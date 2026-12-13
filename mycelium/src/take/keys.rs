@@ -5,10 +5,10 @@
 
 /// The variable a unit gives a node a key it takes mycelium by in,
 /// the first where it gives several, as `mycelium node --take-key`
-/// does. A unit starts whichever build its link names, and a build
-/// from before takes refuses a flag it doesn't know and ignores a
-/// variable. Set to nothing, it gives no key, and neither does
-/// [`KEYS_ALSO`] then.
+/// does. A unit that gives a key starts whichever build its link
+/// names, and a build from before takes refuses a flag it doesn't
+/// know and ignores a variable. Set to nothing, it gives no key, and
+/// neither does [`KEYS_ALSO`] then.
 pub const KEY_GIVEN: &str = "MYCELIUM_TAKE_KEY";
 
 /// The variable a unit gives a node the keys it takes mycelium by as

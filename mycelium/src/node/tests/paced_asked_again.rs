@@ -9,7 +9,8 @@
 
 use super::carry_failed::{QUEST, carried_on, carry_fails, given_and_held, said_to, told_kept};
 use super::stop_let_go::{
-    agents_started_their_most_at, eased, eases, held_kept, paced_at_its_start, told_times,
+    agents_started_their_most_at, eased, eases, fails_at_a_start_the_stop_refused, held_kept,
+    paced_at_its_start, told_times,
 };
 use super::*;
 
@@ -45,17 +46,6 @@ fn rooms_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> Vec<jiff::Times
         .collect()
 }
 
-/// Waits until skiff's record says `times` that the failed carry of
-/// HARBOR's session ordered at `began` is owed a start the limits
-/// paced.
-async fn paced_times(skiff: &Shared<Memory>, began: jiff::Timestamp, times: usize) {
-    while rooms_kept(skiff, began).len() < times {
-        // The record is a file the node's own task writes: looked
-        // at again shortly, under the bound its caller sets.
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-}
-
 /// Skiff once its carry of HARBOR's session, made to ease its
 /// machine, failed at a start the limits paced, with agents having
 /// brought back their most this hour too, so its own return of the
@@ -81,12 +71,84 @@ fn room_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> jiff::Timestamp 
     *room
 }
 
-// A lead's order of 11 December 2026: past the returns a node
-// leaves uncounted an hour, its own return of a session whose
-// carry failed is new work, and one the limits then paced was told
-// of and left closed for good. It is kept as owed that start, with
-// the whole minute the limits said they would let it, which lies
-// within the hour they count.
+/// The one carry skiff's record keeps as owed a start, ordered at
+/// `began`, with whom its own line says asked it: what a look hands
+/// the task that asks that start again.
+fn owed_one(skiff: &Shared<Memory>, began: jiff::Timestamp) -> (kept::Untold, Vouched) {
+    let since = began - jiff::SignedDuration::from_secs(1);
+    let untold = kept::untold(&skiff.carries, since).expect("its record reads");
+    let [one] = untold.as_slice() else {
+        panic!("the one carry is owed a start: {untold:?}");
+    };
+    let vouched = (skiff.stopped_here(one)).expect("the node's own carry says who asked it");
+    (one.clone(), vouched)
+}
+
+/// Asks again the start `owed` is owed, in the case's own turn as
+/// the task a look hands it to would, and answers what skiff's node
+/// said in its log of that carry's session meanwhile. A look's own
+/// task runs on a thread whose lines no case reads.
+async fn asked_again(skiff: &Shared<Memory>, owed: (kept::Untold, Vouched)) -> Vec<String> {
+    let before = crate::lines::said().len();
+    let asking = skiff.clone().back_stopped(vec![owed]);
+    tokio::time::timeout(PATIENCE, Box::pin(asking))
+        .await
+        .expect("what the node does of it ends in time");
+    let mut said = crate::lines::said().split_off(before);
+    said.retain(|line| line.starts_with("the session of the failed carry "));
+    said
+}
+
+/// The first whole minute at or after an hour from `filled`, when
+/// the limits have room where agents filled their hour then, as
+/// the node says it in its log.
+fn minute_with_room(filled: jiff::Timestamp) -> jiff::Timestamp {
+    let up = jiff::TimestampRound::new()
+        .smallest(jiff::Unit::Minute)
+        .mode(jiff::RoundMode::Ceil);
+    (filled + jiff::SignedDuration::from_hours(1))
+        .round(up)
+        .expect("a whole minute")
+}
+
+/// Gives skiff a book whose hour agents filled twenty seconds past
+/// a whole minute a little ahead of now, as a clock set back leaves
+/// it, and answers the first whole minute at or after the hour
+/// from then: when the limits have room by that book, which
+/// rounding down and rounding to the nearest both miss.
+fn filled_later(skiff: &mut Shared<Memory>, dir: &Path) -> jiff::Timestamp {
+    let minute = jiff::TimestampRound::new().smallest(jiff::Unit::Minute);
+    let whole = (jiff::Timestamp::now() + jiff::SignedDuration::from_mins(5))
+        .round(minute)
+        .expect("a whole minute a little ahead");
+    skiff.starts = Arc::new(starts::Starts::at(dir.join("starts-filled-later")));
+    agents_resumed_their_most(skiff);
+    agents_started_their_most_at(skiff, whole + jiff::SignedDuration::from_secs(20));
+    whole + jiff::SignedDuration::from_mins(61)
+}
+
+/// How many failures skiff's node holds as its own to act on: a
+/// look marks one before it hands it to its task, and the task
+/// lets go of one the limits pace again.
+fn own_held(skiff: &Shared<Memory>) -> usize {
+    skiff.kept_failed.lock().expect("its own failures").len()
+}
+
+/// Waits until skiff's node holds no failure as its own to act on.
+async fn let_go_of_its_own(skiff: &Shared<Memory>) {
+    while own_held(skiff) > 0 {
+        // The mark is let go by the task a look handed the failure
+        // to: looked at again shortly, under the bound its caller
+        // sets.
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+// Past the returns a node leaves uncounted an hour, its own return
+// of a session whose carry failed is new work, and one the limits
+// then paced was told of and left closed for good. It is kept as
+// owed that start, with the whole minute the limits said they
+// would let it, which lies within the hour they count.
 #[tokio::test]
 async fn a_return_the_limits_paced_is_kept_as_owed_with_when_there_is_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -116,7 +178,7 @@ async fn a_return_the_limits_paced_is_kept_as_owed_with_when_there_is_room() {
     );
 }
 
-// The same order: a look before the limits said there is room asks
+// The same rule: a look before the limits said there is room asks
 // nothing of the session and tells nobody again, though it is a
 // millisecond before; the look at that time brings the
 // session back as its carry's failing would have, by this run of
@@ -172,20 +234,23 @@ async fn a_look_before_there_is_room_asks_nothing_and_the_look_at_it_brings_it_b
     );
 }
 
-// The same order, where the limits still stand at the look that
-// asks again: the start is paced once more, so the carry is kept
-// as owed again, with when there is room by then, and nobody is
-// told of it a second time. Whoever answers for it heard once that
-// its node asks again by itself.
+// The same rule, where the limits still stand as its start is
+// asked again: it is paced once more and nobody is told of it a
+// second time, since whoever answers for it heard once that its
+// node asks again by itself. Its record gains no line: one a
+// minute, for the week a carry is looked for, would grow a record
+// that every look reads whole.
 #[tokio::test]
 async fn a_return_paced_again_as_it_is_asked_is_kept_owed_again_and_told_to_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, began) = Box::pin(return_paced(dir.path())).await;
     let room = room_kept(&skiff, began);
-    skiff.failed_untold_at(room);
-    tokio::time::timeout(PATIENCE, paced_times(&skiff, began, 2))
-        .await
-        .expect("it is kept as owed a start once more");
+    let said = asked_again(&skiff, owed_one(&skiff, began)).await;
+    assert_eq!(
+        said.len(),
+        1,
+        "its log says once that it is paced still: {said:?}"
+    );
     assert!(
         !dir.path().join("given").exists(),
         "the limits stand still, so no holder is given anything"
@@ -195,59 +260,194 @@ async fn a_return_paced_again_as_it_is_asked_is_kept_owed_again_and_told_to_nobo
         1,
         "nobody is told of it a second time"
     );
-    let rooms = rooms_kept(&skiff, began);
-    assert!(
-        rooms[1] >= room,
-        "with when there is room as the limits say it then: {rooms:?}"
+    assert_eq!(
+        rooms_kept(&skiff, began),
+        [room],
+        "its record says once that it is owed a start, and gains no line as it is paced again"
     );
 }
 
-// A hand fault of 12 December 2026 lived: the minute kept rounded
-// down passed every case here, and a look at a minute rounded down
-// asks before the limits have room and is paced again for nothing.
-// And the case above held only that a second minute is kept, which
-// was the first one written again. So the book is one whose hour
-// agents filled twenty seconds past a whole minute, a little ahead
-// of now as a clock set back leaves it: the minute kept is the
-// first whole one after the hour from then, which rounding down
-// and rounding to the nearest both miss.
+// A minute rounded down passes every other case here, and a look
+// at a minute rounded down asks before the limits have room and is
+// paced again for nothing. So the book the look at the first
+// minute asks is one filled later, to a time off the whole minute.
+// The minute the limits say then is held in the node's memory and
+// in no line, so it is read by which look takes the failure. Each
+// of those looks asks a book that has counted nothing: one that
+// took the failure would bring the session back and keep its mark,
+// so that none is held shows the look left it.
 #[tokio::test]
 async fn a_return_paced_again_is_kept_with_the_first_whole_minute_the_limits_have_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, began) = Box::pin(return_paced(dir.path())).await;
     let room = room_kept(&skiff, began);
-    let minute = jiff::TimestampRound::new().smallest(jiff::Unit::Minute);
-    let whole = (jiff::Timestamp::now() + jiff::SignedDuration::from_mins(5))
-        .round(minute)
-        .expect("a whole minute a little ahead");
-    let filled = whole + jiff::SignedDuration::from_secs(20);
-    skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-filled-later")));
-    agents_resumed_their_most(&skiff);
-    agents_started_their_most_at(&skiff, filled);
+    let later = filled_later(&mut skiff, dir.path());
     skiff.failed_untold_at(room);
-    tokio::time::timeout(PATIENCE, paced_times(&skiff, began, 2))
+    tokio::time::timeout(PATIENCE, let_go_of_its_own(&skiff))
         .await
-        .expect("it is kept as owed a start once more");
+        .expect("the look's task lets go of it once the limits pace it again");
+    skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-an-hour-on")));
+    // Twice, since a look that reads the held minute must leave it
+    // held for the next.
+    let early = later - jiff::SignedDuration::from_millis(1);
+    skiff.failed_untold_at(early);
+    skiff.failed_untold_at(early);
     assert_eq!(
-        told_kept(&skiff, began),
-        1,
-        "nobody is told of it a second time"
+        own_held(&skiff),
+        0,
+        "neither of two looks a millisecond before {later}, the first whole minute at or \
+         after the limits have room, takes a failure as its own to act on"
     );
-    let rooms = rooms_kept(&skiff, began);
     assert_eq!(
-        rooms[1],
-        whole + jiff::SignedDuration::from_mins(61),
-        "the limits have room an hour after {filled}, and the minute kept is the first \
-         whole one at or after that: {rooms:?}"
+        (told_kept(&skiff, began), rooms_kept(&skiff, began)),
+        (1, vec![room]),
+        "nobody is told again, and the record keeps the first minute and no line more"
+    );
+    skiff.failed_untold_at(later);
+    let telling = Box::pin(told_times(&skiff, began, 2));
+    let (given, _let_go) = given_and_held(dir.path(), telling).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "the look at that minute has its holder given pi's bare resume of it: {given:?}"
     );
 }
 
-// The fix's own known wrong, 12 December 2026: nothing held that a
-// return owed since the limits paced it is passed over while the
-// person's stop of agents' starts stands, as one the stop itself
-// held is. Asked then, the stop would refuse it and whoever answers
-// for it would be told again of a session nothing changed for. The
-// look after the stop is let go brings it back.
+// The newer minute is held by the run of the node that was paced
+// again and by nothing else. A node started since reads the minute
+// its record keeps, which is past by then, and asks at its first
+// look: one ask, which the limits pace again where they stand
+// still, and let where they have room.
+#[tokio::test]
+async fn a_node_started_since_a_return_was_paced_again_asks_it_at_its_first_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, began) = Box::pin(return_paced(dir.path())).await;
+    let room = room_kept(&skiff, began);
+    let later = filled_later(&mut skiff, dir.path());
+    let said = asked_again(&skiff, owed_one(&skiff, began)).await;
+    assert_eq!(
+        said,
+        [format!(
+            "the session of the failed carry s-harbour:{began} is paced still, so it is \
+             asked again at the first look from {} on",
+            later.strftime("%H:%MZ")
+        )],
+        "the run that asked it holds a minute later than the one its record keeps"
+    );
+    // A node started since holds nothing in memory, and the hour
+    // the limits count is over by a book that counted nothing.
+    skiff.kept_failed = Arc::default();
+    skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-an-hour-on")));
+    skiff.failed_untold_at(room);
+    let telling = Box::pin(told_times(&skiff, began, 2));
+    let (given, _let_go) = given_and_held(dir.path(), telling).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its look at the minute the record keeps has its holder given pi's bare resume: \
+         {given:?}"
+    );
+}
+
+// One the limits paced is owed its start with no end, as one the
+// stop held is: limits that stayed full past the week its carry is
+// looked for left it closed for good, with nobody told. The look
+// is handed a time eight days past the minute its record keeps,
+// and asks a book that has counted nothing.
+#[tokio::test]
+async fn a_return_the_limits_paced_is_asked_its_start_past_the_week_its_carry_is_looked_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, began) = Box::pin(return_paced(dir.path())).await;
+    let room = room_kept(&skiff, began);
+    // A node started since knows no failure as its own to tell of.
+    skiff.kept_failed = Arc::default();
+    skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-days-on")));
+    skiff.failed_untold_at(room + jiff::SignedDuration::from_hours(8 * 24));
+    let telling = Box::pin(told_times(&skiff, began, 2));
+    let (given, _let_go) = given_and_held(dir.path(), telling).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it, eight days on: {given:?}"
+    );
+}
+
+// Where the limits pace a return again as it is asked, nobody is
+// told, so the node's log is the one place that says why the
+// session stays closed and from which minute it is asked again.
+// The book was filled between the two times read here, so the
+// minute is one of the whole ones an hour on from them, laid here
+// and not read off the node's record.
+#[tokio::test]
+async fn a_return_paced_still_as_it_is_asked_says_in_the_log_when_it_is_asked_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let before = jiff::Timestamp::now();
+    let (skiff, began) = Box::pin(return_paced(dir.path())).await;
+    let after = jiff::Timestamp::now();
+    let said = asked_again(&skiff, owed_one(&skiff, began)).await;
+    let mut wanted = Vec::new();
+    let mut minute = minute_with_room(before);
+    while minute <= minute_with_room(after) {
+        wanted.push(format!(
+            "the session of the failed carry s-harbour:{began} is paced still, so it is \
+             asked again at the first look from {} on",
+            minute.strftime("%H:%MZ")
+        ));
+        minute += jiff::SignedDuration::from_mins(1);
+    }
+    let [line] = said.as_slice() else {
+        panic!("its log says once that it is paced still: {said:?}");
+    };
+    assert!(
+        wanted.contains(line),
+        "with the minute it is asked again from: {line}; where one of these was wanted: \
+         {wanted:?}"
+    );
+}
+
+// The same line of a return the person's stop held: once the stop
+// is let go its start is asked, and where agents filled their hour
+// meanwhile the limits pace it for the first time, so the line
+// says it is paced and not that it is paced still. The book is
+// filled at a time laid here, to the millisecond as the book keeps
+// it, so the minute the log and the record say is held exactly.
+#[tokio::test]
+async fn a_return_the_stop_held_that_the_limits_then_pace_says_so_in_the_log_and_is_kept_owed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = eased(dir.path());
+    fails_at_a_start_the_stop_refused(&skiff, (&session, began)).await;
+    skiff.starts.resume().expect("the person lets the stop go");
+    agents_resumed_their_most(&skiff);
+    let filled = jiff::Timestamp::now().as_millisecond();
+    let filled = jiff::Timestamp::from_millisecond(filled).expect("a time");
+    agents_started_their_most_at(&skiff, filled);
+    let said = asked_again(&skiff, owed_one(&skiff, began)).await;
+    let room = minute_with_room(filled);
+    assert_eq!(
+        said,
+        [format!(
+            "the session of the failed carry s-harbour:{began} is paced, so it is asked \
+             again at the first look from {} on",
+            room.strftime("%H:%MZ")
+        )],
+        "its log says once that the limits pace it, and from which minute it is asked again"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "the limits stand, so no holder is given anything"
+    );
+    assert_eq!(
+        (told_kept(&skiff, began), rooms_kept(&skiff, began)),
+        (1, vec![room]),
+        "nobody is told again, and it is kept as owed its start from that minute"
+    );
+}
+
+// A return owed since the limits paced it is passed over while
+// the person's stop of agents' starts stands, as one the stop
+// itself held is. Asked then, the stop would refuse it and whoever
+// answers for it would be told again of a session nothing changed
+// for. The look after the stop is let go brings it back.
 #[tokio::test]
 async fn a_look_while_the_persons_stop_stands_asks_nothing_of_a_paced_return() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -325,10 +525,10 @@ fn told_whole(skiff: &Shared<Memory>) -> String {
     told.text.clone()
 }
 
-// A lead's ruling of 12 December 2026: the limits' refusal ends by
-// telling its asker to tell its orchestrator, and the asker of the
-// start that brings a session back is the node, so whoever was told
-// the session rests closed read an order given to nobody they are.
+// The limits' refusal ends by telling its asker to tell its
+// orchestrator, and the asker of the start that brings a session
+// back is the node: told with that ending, whoever was told the
+// session rests closed read an order given to nobody they are.
 // What they are told is held whole: the refusal with that ending
 // off it, then that the node, said by its machine's name since
 // whoever is told may stand on another, asks again by itself and
@@ -387,8 +587,8 @@ async fn whoever_ordered_a_carry_is_told_whole_of_a_return_the_limits_paced() {
     );
 }
 
-// The same ruling, of the person's stop: its refusal ends the same
-// way, and the node asks again by itself once the stop is let go.
+// The same of the person's stop: its refusal ends the same way,
+// and the node asks again by itself once the stop is let go.
 #[tokio::test]
 async fn whoever_ordered_a_carry_is_told_whole_of_a_return_the_persons_stop_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -411,14 +611,54 @@ async fn whoever_ordered_a_carry_is_told_whole_of_a_return_the_persons_stop_held
     assert_eq!(told_whole(&skiff), whole, "told whole");
 }
 
-// A keeper's row of 12 December 2026: a return owed since the
-// limits paced it, asked again as the person's stop is made, is
-// refused by the stop, and was then told of once more, in words
-// that said the limits have room now, of a session nothing changed
-// for. It is kept as owed its start once the stop is let go and
-// told to nobody, as one paced again is. What a look hands its task
-// is done here in the case's own turn, since a stop made between
-// the look and its task's ask is a race no case can lay.
+// Where whether the person's stop stands can't be told, agents'
+// starts are held as the stop holds them, and the node asks the
+// start again at its first look once it can tell. That refusal
+// ends in no order to its asker, so it was told as it is, and
+// whoever read it couldn't tell that anything asks again, nor
+// what mends it and where. The book's folder is a file here, so
+// nobody can ask after a stop beside it, whoever runs the case;
+// the fault is said as the system says it of that very path.
+#[tokio::test]
+async fn whoever_ordered_a_carry_is_told_whole_of_a_return_held_while_the_stop_cant_be_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = eases(dir.path(), carried_on(dir.path(), "WCJQSG"));
+    let no_folder = dir.path().join("no-folder");
+    fs::write(&no_folder, "").expect("a file where the book's folder would be");
+    skiff.starts = Arc::new(starts::Starts::at(no_folder.join("starts")));
+    let stop = no_folder.join("starts.stopped");
+    let fault = fs::symlink_metadata(&stop).expect_err("no stop can be asked after there");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", UNSHARED));
+    tokio::time::timeout(PATIENCE, Box::pin(failing))
+        .await
+        .expect("what the node does of its failing ends in time");
+    let whole = format!(
+        "{}agents' starts are held, since whether the person stopped them can't be told \
+         from {}: {fault}. That was said to skiff's node, which asked the start: it asks it \
+         again by itself at its first look after it can read that path and finds no stop \
+         there. Making the path one skiff's node can read mends it, which is for whoever \
+         keeps skiff to do; no call of mycelium's does: {}.",
+        told_until_why(),
+        stop.display(),
+        crate::acts::TELLS
+    );
+    assert_eq!(told_whole(&skiff), whole, "told whole");
+    assert_eq!(
+        held_kept(&skiff, began),
+        1,
+        "and it is kept as owed its start, for the look that can tell to ask"
+    );
+}
+
+// A return owed since the limits paced it, asked again as the
+// person's stop is made, is refused by the stop. Told of once
+// more then, it would be in words that say the limits have room
+// now, of a session nothing changed for. It is kept as
+// owed its start once the stop is let go and told to nobody, as one
+// paced again is, so the node's log is where it says why and until
+// when. What a look hands its task is done here in the case's own
+// turn, since a stop made between the look and its task's ask is a
+// race no case can lay.
 #[tokio::test]
 async fn a_paced_return_the_stop_refuses_as_it_is_asked_is_kept_owed_and_told_to_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -426,20 +666,21 @@ async fn a_paced_return_the_stop_refuses_as_it_is_asked_is_kept_owed_and_told_to
     let room = room_kept(&skiff, began);
     // The hour the limits count is over, by a book that counted nothing.
     skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-an-hour-on")));
-    let since = began - jiff::SignedDuration::from_secs(1);
-    let untold = kept::untold(&skiff.carries, since).expect("its record reads");
-    let [one] = untold.as_slice() else {
-        panic!("the one carry is owed a start: {untold:?}");
-    };
-    let vouched = (skiff.stopped_here(one)).expect("the node's own carry says who asked it");
+    let owed = owed_one(&skiff, began);
     skiff
         .starts
         .stop()
         .expect("the person stops agents' starts");
-    let asking = skiff.clone().back_stopped(vec![(one.clone(), vouched)]);
-    tokio::time::timeout(PATIENCE, Box::pin(asking))
-        .await
-        .expect("what the node does of it ends in time");
+    let said = asked_again(&skiff, owed).await;
+    assert_eq!(
+        said,
+        [format!(
+            "the session of the failed carry s-harbour:{began} is held by the person's stop \
+             of agents' starts, so it is asked again at the first look after the stop is let \
+             go"
+        )],
+        "its log says once that the stop holds it, and when it is asked again"
+    );
     assert!(
         !dir.path().join("given").exists(),
         "the stop stands, so no holder is given anything"

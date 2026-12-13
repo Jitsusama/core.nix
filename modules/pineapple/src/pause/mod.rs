@@ -24,6 +24,7 @@
 //! stands, [`tend`] freezes agents' work started since, as `pineapple
 //! serve` asks it to each time it looks.
 
+mod afresh;
 mod beyond;
 mod both;
 pub mod carry;
@@ -74,11 +75,13 @@ const RETRY_MS: u64 = 60_000;
 /// its id. One whose pause is then taken away, its record never
 /// reading, stays minded, so no end is said until the daemon starts
 /// again: the record is unread still, and an end would say it reads.
+/// And each stop a look left with nothing kept of what it pauses.
 #[derive(Default)]
 struct Minding {
     starts: standing::Minded,
     undone: undoing::Unmarked,
     unread: Vec<String>,
+    unkept: afresh::Unkept,
 }
 
 /// What a machine pauses for a stop on everything, as its config names it.
@@ -180,6 +183,9 @@ pub struct Tended {
     /// Agents' timers a stop had noted, found running and stopped, each
     /// named once though two stops found it.
     pub found_running: Vec<String>,
+    /// What is told of each stop said here that stood with nothing
+    /// kept of what it paused, which this look kept afresh.
+    pub afresh: Vec<String>,
     /// The realms whose agents' starts, open while a stop stands, are
     /// refused now; mycelium's own realm is the empty name.
     pub refused: Vec<String>,
@@ -200,11 +206,12 @@ pub struct Tended {
     /// look's stops, and is taken for standing in nothing else.
     pub unread: Vec<String>,
     /// Whether the look's read of the stops left unread the record
-    /// of a stop in `unread`, or of one a look before had there where
+    /// of a stop in `unread`, of one a look before had there where
     /// whoever tends minds that from look to look, its listing not
-    /// reaching it among them: no end of a record told unread is said
-    /// at such a look. Another record unread there, as an undone
-    /// stop's, of which nothing is told, holds no end back.
+    /// reaching it among them, or of one minded with nothing kept:
+    /// no end of a record told unread, or of what couldn't be kept
+    /// afresh, is said at such a look. Another record unread there,
+    /// as an undone stop's, of which nothing is told, holds none back.
     pub left_unread: bool,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
@@ -263,7 +270,9 @@ pub fn id(at: u64) -> String {
 /// alone: one the stop reached keeps nothing a look there reads, so
 /// its starts are asked refused at the stop and by nothing after. A
 /// record that can't be written is told as what the look couldn't hold
-/// or undo, and fails nothing else of it.
+/// or undo, and fails nothing else of it. A stop said here that
+/// stands with nothing kept of what it paused has that kept afresh,
+/// and is held by it from this look (src/pause/afresh.rs).
 ///
 /// # Errors
 ///
@@ -298,11 +307,12 @@ fn tend_minding(
         });
     };
     let (stops, unread) = resume::read(&state.join("stops"));
-    let standing: Vec<String> = stops.into_iter().map(|stop| stop.id).collect();
+    let standing: Vec<String> = stops.iter().map(|stop| stop.id.clone()).collect();
     let mut tended = Tended::default();
     let mut starts = standing::Gathered::default();
-    let (paused, unpaused) = pauses_read(state);
+    let (mut paused, unpaused) = pauses_read(state);
     tended.unheld.extend(standing::unpaused(&unpaused));
+    let unkept = afresh::kept(state, host, &stops, (&mut paused, &unpaused), &mut tended);
     let mut records: Vec<Value> = paused.into_iter().map(|one| one.1).collect();
     // What the look couldn't read of a record's stop. One that was
     // read is held or undone as it reads, whatever of its folder went
@@ -390,13 +400,14 @@ fn tend_minding(
     }
     let Tended { froze, missed, .. } = &mut tended;
     missed.retain(|unit| !froze.contains(unit));
+    let unkept = minded.unkept.mind(unkept, &unread, &unpaused, &mut tended);
     for id in &tended.unread {
         if !minded.unread.contains(id) {
             minded.unread.push(id.clone());
         }
     }
     minded.unread.retain(|id| unread.of(&file_of(id)).is_some());
-    tended.left_unread = !minded.unread.is_empty();
+    tended.left_unread = unkept || !minded.unread.is_empty();
     Ok(tended)
 }
 
@@ -709,8 +720,9 @@ fn lock_file(state: &Path) -> io::Result<File> {
 /// can be written (src/pause/carry/every.rs),
 /// and a stop said again is answered only as standing already, which
 /// the failure says since that answer exits clean; where it never was,
-/// no look but the carrier's knows of the stop, and nothing here says
-/// one stands, so it can be said again.
+/// each look tries to keep it afresh (src/pause/afresh.rs) and holds
+/// so from the one that can, asking the starts at once; until then
+/// nothing here says one stands, so a stop said again is a second.
 fn stood(error: &io::Error, noted: bool) -> io::Error {
     let after = if noted {
         "each look freezes agents' work once it can write that down and, from a minute \
@@ -719,10 +731,12 @@ fn stood(error: &io::Error, noted: bool) -> io::Error {
          a run only once that can be written down, until pineapple resume all ends it, \
          and a stop said again before then is told only that this one stands"
     } else {
-        "no look freezes agents' work or refuses their starts for it, and no other \
-         machine was asked to stop, though one whose own node keeps its stops is given \
-         this one while it stands: a stop said again does all of that once it can be \
-         written, and pineapple resume all ends each"
+        "each look tries to write that down, and from the one that can freezes agents' \
+         work and asks to refuse the starts mycelium lists open, but no other machine \
+         was asked to stop: a later look asks each, one that takes the stop by a run \
+         only once that is written down, until pineapple resume all ends it; a stop \
+         said again before a look has written that down stands beside this one, and \
+         after is told only that this one stands"
     };
     io::Error::new(
         error.kind(),

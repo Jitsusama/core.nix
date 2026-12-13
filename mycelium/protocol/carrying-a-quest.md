@@ -25,7 +25,10 @@ in order and says each step:
    `declared` doesn't say `takes_carries`, as `tern is a worker that
    doesn't declare it takes carries, so nothing is carried there (a
    worker is lent by a provider's link, reaches a guarded network, or
-   leaves within 30 days)`.
+   leaves within 30 days; where the machine that judged this read no
+   answer from its own node of the networks it guards, any network
+   tern says, probes for or was found to reach counts as guarded, and
+   the carry may be asked again once that machine's node answers)`.
    So is every carry to a machine a provider's link lent, a room for
    agents and a worker that takes carries included, whose `declared`
    doesn't say `starts_carried`, since a session carried to one
@@ -700,7 +703,8 @@ own, `{"told": "<session>:<at>", "said"}`. A node tells in the one
 task that carried the carry on, which a stop of the node ends, so one
 stopped between the two lines told nobody. At each look at its
 carries a node tells of each carry from its machine, ordered within
-the week, whose `failed` line holds `why` and has no `told` line,
+the week or owed a start here whenever it was ordered (`held`,
+`paced`, below), whose `failed` line holds `why` and has no `told` line,
 unless this run of the node kept that `failed` line itself: whoever
 ordered it, where that is a cell other than the session carried,
 the quest's orchestrator by its own record and the cell its line
@@ -1082,7 +1086,10 @@ session says of itself:
   the process is pi's own, with no other session claiming it. Either
   way, that process must hold the session's log open, as pi does each
   it owns: `<time>_<session>.jsonl` in a folder of pi's `sessions`, by
-  the real path the kernel gives in `/proc/<pid>/fd`. Any process of
+  the real path the kernel gives in `/proc/<pid>/fd`. The node reads
+  4096 of the names there at most, in the kernel's order, so a
+  process holding more files than that may hold its log among the
+  names left unread and back no claim. Any process of
   the person's account may open that file, so this keeps one session
   from being taken for another by confusion, not by a helper set on
   it: the fence is the boundary against that. One filed
@@ -2088,8 +2095,16 @@ the minute a wait ends, an order is refused that the look let by:
 those
 ordered before it are told and carried without it, and the command
 fails as one told in part does. It then asks the look again, of
-those it told that the node doesn't carry on, and that look is asked
-the count as the first was. A client that orders with no look, or
+those it told that the node doesn't carry on, and says that look
+`told`: each of those was let as it was ordered, an agent's past the
+count, so the node asks that look no count, and a return noted since
+those orders refuses it for none of them. The node checks that word
+against nothing: a look starts, counts and books nothing, so an asker
+that says `told` of sessions it never told is asked no count by that
+look and is held by each order it then makes. A node built before
+the word passes over it, and asks an agent's look again the count as
+it asks the first. A client that orders
+with no look, or
 asks one not said `ordered`, is held by each order alone. The look
 proves no orchestration: any agent that
 asks one said `ordered` is told, of a session it names that is at
@@ -2618,8 +2633,12 @@ the person's stop of agents' starts stands. A stop only holds it
 back: the node keeps beside the carry's line that its session is
 owed that start (`held`), and the first look once the stop is let
 go, by that node or one started since, brings the session back and
-asks it to go on, for as long as the carry is looked for, a week
-from when it was ordered. A bring-back the limits pace is kept so
+asks it to go on, for as long as the start is owed: no week from
+when the carry was ordered ends it, as it ends the telling of a
+failure owed no start. Until 13 December 2026 a look read no
+failure of a carry ordered over a week before, so a stop that
+stood longer, or limits full for longer, left the session closed
+for good with nobody told. A bring-back the limits pace is kept so
 too (`paced`, with `room`, the whole minute at or after when the
 limits said there is room), and the first look at or after that
 minute, by that node or one started since, asks its start again,
@@ -2629,10 +2648,34 @@ that ending tells the start's asker to tell its orchestrator, and
 the asker was the node. In its place the telling says that the
 node asks again by itself, after the person resumes agents' starts
 or from which minute, so nothing is asked of whoever reads it.
-Where the limits said no minute the node can keep, it says that
-the node asks no more. One the stop or the limits refuse again as
-it is asked is kept as owed again, until the stop is let go or
-with the minute the limits say then, and told to nobody twice.
+Where whether the stop stands can't be told, the refusal ends in
+no such order and is told whole, the path and the fault with it;
+after it the telling says that the node asks again by itself at
+its first look after it can read that path and finds no stop
+there, that making the path one that machine's node can read
+mends it, which is for whoever keeps that machine to do, and that
+no call of mycelium's does; and it ends by telling a session that
+meets it to tell its orchestrator, as a finding. Until 12 December
+2026 that refusal was told bare, and read as a session closed for
+good.
+The limits' refusal and the minute they have room are one reading
+of the node's book of starts. Where no minute reaches the telling,
+or one that is no time, the start is owed from the whole minute at
+or after its refusal, kept and told as any the limits pace, and the
+next look asks it. Until 13 December 2026 the two were read apart, so a
+start that failed between them left room, the refusal stood with
+no minute, and the session was told that its node asks no more
+and was kept as owed nothing: closed for good, though the limits
+would have let it at once.
+One the stop refuses as it is asked is kept as owed again, until
+the stop is let go, and one the limits refuse again is owed from
+the minute they say then; neither is told to anybody twice. That
+newer minute is kept in no line: the node holds it in memory, and
+one started since reads the minute its record keeps, which is
+past by then, asks once at its first look, and holds what the
+limits say then. Until 13 December 2026 each such refusal kept a
+line, one a minute at the closest for the week a carry is looked
+for, in a record every look reads whole.
 Until 12 December 2026 a bring-back the limits paced was told as
 not brought back and nothing asked it again.
 One whose carry failed at its start is

@@ -55,6 +55,7 @@ macro_rules! record_fields {
     ("lines", Whole),
     ("machine", Whole),
     ("made_by", Whole),
+    ("mission", Whole),
     ("model_name", Whole),
     ("name", Whole),
     ("orchestrated_by", Whole),
@@ -402,5 +403,96 @@ impl<'de> Visitor<'de> for Fields {
 
     fn visit_string<E>(self, value: String) -> Result<Value, E> {
         Ok(Value::String(value))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::{RECORD, paths, pruned};
+    use crate::networks::Mycelium;
+
+    /// The record of a session at REEF01 as a node says it, whole,
+    /// with `mission` as its mission.
+    fn saying(mission: &Value) -> Value {
+        json!({
+            "key": "session:REEF01",
+            "id": "01a1d045-d581-7000-8000-000000000000",
+            "address": "REEF01",
+            "title": "Reef",
+            "state": "busy",
+            "machine": "skiff",
+            "groups": [],
+            "landings": [{"ref": "world#1", "what": "A landing"}],
+            "mission": mission,
+        })
+    }
+
+    /// What the cell of the session at REEF01 says as its mission,
+    /// where it says one, made of `record` as the networks keep it and
+    /// said as a line of `mycelium networks -o json` says it.
+    fn said_by_its_cell(record: &Value) -> Option<Value> {
+        let kept = pruned(record, &RECORD);
+        assert_eq!(
+            kept.get("landings"),
+            None,
+            "what no network reads is let go"
+        );
+        let mycelium = Mycelium::of("work", &[], &[kept], &[]);
+        let line = (mycelium.lines().into_iter())
+            .find(|line| line["kind"] == "cell" && line["name"] == "REEF01")
+            .expect("the session's cell has a line");
+        line.get("mission").cloned()
+    }
+
+    // The networks pass a session's mission beside what it is
+    // doing, whole as its node
+    // judged it. A record is read for only the fields named here, so
+    // one not named would reach no cell the command makes.
+    #[test]
+    fn a_records_mission_is_kept_whole_and_its_cell_says_it_as_judged() {
+        let mission = json!({
+            "purpose": "Carry the oars to the harbour",
+            "end": {"standing": "keeper"},
+            "by": "starter",
+            "at": "2026-12-12T15:56:00.000Z",
+            "changes": 2,
+        });
+        assert!(
+            paths(&RECORD).contains(&"mission".to_owned()),
+            "a node is asked for a record's mission by name, whole"
+        );
+        assert_eq!(
+            pruned(&saying(&mission), &RECORD).get("mission"),
+            Some(&mission),
+            "a record's mission is kept whole"
+        );
+        assert_eq!(
+            said_by_its_cell(&saying(&mission)),
+            Some(mission.clone()),
+            "and its cell says it whole, as it was judged"
+        );
+        let changed = |key: &str, said: Value| {
+            let mut other = mission.clone();
+            other[key] = said;
+            other
+        };
+        for other in [
+            changed("end", json!({"standing": "steward"})),
+            changed("end", json!({"when": "dusk", "standing": "lead"})),
+            changed("purpose", json!("a".repeat(241))),
+            changed("at", json!("2026-12-12T15:56:00Z")),
+            changed("changes", json!(-1)),
+            changed("owner", json!("REEF01")),
+            json!("Carry the oars to the harbour"),
+            Value::Null,
+        ] {
+            assert_eq!(
+                said_by_its_cell(&saying(&other)),
+                None,
+                "a record saying {other} makes a cell that says no mission"
+            );
+        }
     }
 }

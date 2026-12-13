@@ -67,7 +67,9 @@ kit's `quiet-head.css` says why; Code is the first, the machines' page the
 next, the disk's the third, the network's
 ([`modules/net/site`][network]) the fourth and the mycelium map the fifth)
 draws its own way home on its mark's line, and the build writes no strip
-over it.
+over it. On each of them minus, with nothing left to step out of, follows
+that way home, and the home puts its cursor on the site come up from (the
+kit's [README][kit] says how).
 
 A live site can also be laid out as one folder that stands alone, for a
 host that serves a folder as it is: `site.nix`'s `standalone` puts its
@@ -77,7 +79,10 @@ leaves the strip out, since the home it leads to stays here, as it does
 the way home a redrawn page draws in the strip's place. The two stay
 apart, unlike the one `kit/` a document carries. Anything the folder
 still loads from outside fails the build, naming the file and the
-address, while a link to another of the sites stays as drawn. Its feed is
+address, while a link to another of the sites stays as drawn. A page's
+tags are read for that as a browser reads them, a letter at a time
+([`tags.awk`][tags]), and each address as a browser's URL parser takes it
+up ([`addresses.awk`][addresses]). Its feed is
 still asked of `/feed/<name>`, so on a host that bridges none the page
 says the sites' server can't be reached and keeps trying. On a host that
 answers there, whatever answers is what the page draws, and where its
@@ -101,6 +106,8 @@ builds, each document still loading a script file of its own.
 | [`site.nix`][site]                  | how the kit and a live site are built and tested        |
 | [`kit.sh`][kit-build]               | the kit's build: typechecked, tested, its sheets bare   |
 | [`standalone.sh`][standalone]       | a built live site laid out as a folder standing alone   |
+| [`tags.awk`][tags]                  | the tags a browser makes of a page, for standalone.sh   |
+| [`addresses.awk`][addresses]        | what those tags lead to and load, as a browser reads it |
 | [`kept-comments.sh`][kept]          | what fails a script still holding a comment to stay     |
 | [`headless-browsers.nix`][browsers] | the one browser a headless launch opens                 |
 | [`src/`][src]                       | the server: config, door, files, gate, feeds, pages     |
@@ -122,6 +129,7 @@ a page shows at rest, with the list of rules each page still breaks, as
 markup alone, with no browser, holding each to the kit's head, or to the
 head that replaces it where the page is named redrawn.
 
+[addresses]: ./addresses.awk
 [browsers]: ./headless-browsers.nix
 [code]: ../repos/site
 [disk]: ../disk-guard/site
@@ -142,4 +150,5 @@ head that replaces it where the page is named redrawn.
 [standalone]: ./standalone.sh
 [src]: ./src
 [system]: ../system/site
+[tags]: ./tags.awk
 [tests]: ./tests

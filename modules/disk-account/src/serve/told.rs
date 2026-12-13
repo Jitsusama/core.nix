@@ -10,8 +10,12 @@
 //! adds to its answer reaches no reader here until `ACCOUNT` names it.
 //! The guard's suite and this one read one list of the answer's fields
 //! (../../../disk-guard/tests/guard/account_fields.txt), so a field
-//! added there at any depth fails a case until it's decided here.
+//! added there at any depth fails a case until it's decided here. The
+//! list marks how each is told: this suite holds `ACCOUNT` to the
+//! marks, and the guard's holds what its answer says to them.
 
+use disk_guard::accounting::names_no_place;
+use disk_guard::least::dated;
 use serde_json::{Map, Value};
 
 /// How one field of the answer is told.
@@ -23,9 +27,18 @@ pub(super) enum Told {
     /// A word the machine declared, the guard chose or the kernel gave,
     /// or nothing, as the answer says it. One holding a `/` is told as
     /// nothing: none of those words is a path, and a path that came to
-    /// stand under a word's name would be. A list or an object is told
-    /// by `Each` or `Fields` alone, so none passes whole.
+    /// stand under a word's name would be. The rule is the guard's own
+    /// (`names_no_place`), which its config check refuses a declared
+    /// word by, so the two can't part. A list or an object is told by
+    /// `Each` or `Fields` alone, so none passes whole.
     Word,
+    /// A day written as `2026-12-09`, or nothing. A day is a key of a
+    /// file a guard keeps, and the account's guard keeps its own where
+    /// any of its programs may write: text in a day's place is told as
+    /// nothing, so no sentence reaches a page under a day's name. The
+    /// rule is the guard's own (`least::dated`), by which it reads the
+    /// days it counts.
+    Day,
     /// An object, by the fields named here and no other.
     Fields(&'static [(&'static str, Told)]),
     /// A list, each of its members told alike.
@@ -38,7 +51,7 @@ pub(super) enum Told {
     Whether,
 }
 
-use Told::{Count, Each, Fields, Figure, Whether, Word};
+use Told::{Count, Day, Each, Fields, Figure, Whether, Word};
 
 /// One kind of Btrfs chunk.
 const CHUNKS: Told = Fields(&[
@@ -64,8 +77,8 @@ const CLASS: Told = Fields(&[
 ]);
 
 /// A day's writing, each drive by the kernel's name for it.
-const DAY: Told = Fields(&[
-    ("day", Word),
+const WRITTEN: Told = Fields(&[
+    ("day", Day),
     ("swapped_out_bytes", Figure),
     (
         "disks",
@@ -137,11 +150,11 @@ const BUDGET: Told = Fields(&[
     ("bytes", Figure),
     ("budget_bytes", Figure),
     ("over_bytes", Figure),
-    ("last_within", Word),
+    ("last_within", Day),
     ("days_past_since", Figure),
     ("days_past", Figure),
-    ("past_each_day_since", Word),
-    ("oldest_day_kept", Word),
+    ("past_each_day_since", Day),
+    ("oldest_day_kept", Day),
 ]);
 
 /// The account as a record tells it. The disk's own path goes untold,
@@ -179,13 +192,13 @@ pub(super) const ACCOUNT: Told = Fields(&[
     (
         "swap_peaks",
         Each(&Fields(&[
-            ("day", Word),
+            ("day", Day),
             ("used_bytes", Figure),
             ("on_disk_bytes", Figure),
             ("programs_bytes", Figure),
         ])),
     ),
-    ("written", Each(&DAY)),
+    ("written", Each(&WRITTEN)),
     ("store", STORE),
     ("budgets", Each(&BUDGET)),
     ("budgets_unread", Whether),
@@ -199,7 +212,8 @@ pub(super) const ACCOUNT: Told = Fields(&[
 pub(super) fn told(answer: &Value, how: &Told) -> Value {
     match (how, answer) {
         (Figure, Value::Number(_) | Value::Bool(_)) => answer.clone(),
-        (Word, Value::String(word)) if !word.contains('/') => answer.clone(),
+        (Word, Value::String(word)) if names_no_place(word) => answer.clone(),
+        (Day, Value::String(day)) if dated(day) => answer.clone(),
         (Fields(named), Value::Object(fields)) => {
             let mut tells = Map::new();
             for (name, how) in *named {
@@ -220,6 +234,6 @@ pub(super) fn told(answer: &Value, how: &Told) -> Value {
         (Whether, Value::String(why)) => (!why.is_empty()).into(),
         (Whether, Value::Array(whys)) => (!whys.is_empty()).into(),
         (Whether, _) => true.into(),
-        (Figure | Word | Fields(_) | Each(_) | Count, _) => Value::Null,
+        (Figure | Word | Day | Fields(_) | Each(_) | Count, _) => Value::Null,
     }
 }

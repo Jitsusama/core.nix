@@ -301,6 +301,10 @@ impl Picture {
         let (ratios, shifts) = learned(&inputs, &zone);
         let pieces = inputs.pieces(&ratios);
         let listed = inputs.listed_since(now_hour - LISTED_HOURS);
+        // The window as it was read goes once its pieces are made: it held
+        // every turn of it a second time for the rest of the pass.
+        let fed = inputs.fed;
+        drop(inputs);
         let (hours, budget_hours) = hours_of(&pieces);
         let today = zone.day(now);
         let first_day = zone.day(crate::time::hour_start(first_hour)).min(today);
@@ -374,7 +378,7 @@ impl Picture {
             machine: config.machine(),
             logs_at,
             crossings,
-            fed: inputs.fed,
+            fed,
             zone: zone.clone(),
             hours: hours.clone(),
             budget_hours,
@@ -481,17 +485,20 @@ impl Picture {
     }
 }
 
-/// Every hour's dollars, and each budget's apart.
+/// Every hour's dollars, and each budget's apart. A budget's name is
+/// copied when its first piece is met, not once a piece: a picture has
+/// a few budgets and as many pieces as its history has hour rows.
 fn hours_of(pieces: &[Piece]) -> (BTreeMap<i64, f64>, HashMap<String, BTreeMap<i64, f64>>) {
     let mut hours: BTreeMap<i64, f64> = BTreeMap::new();
     let mut budget_hours: HashMap<String, BTreeMap<i64, f64>> = HashMap::new();
     for piece in pieces {
         *hours.entry(piece.hour).or_default() += piece.dollars;
-        *budget_hours
-            .entry(piece.budget.clone())
-            .or_default()
-            .entry(piece.hour)
-            .or_default() += piece.dollars;
+        if !budget_hours.contains_key(piece.budget.as_str()) {
+            budget_hours.insert(piece.budget.to_string(), BTreeMap::new());
+        }
+        if let Some(of_budget) = budget_hours.get_mut(piece.budget.as_str()) {
+            *of_budget.entry(piece.hour).or_default() += piece.dollars;
+        }
     }
     (hours, budget_hours)
 }
@@ -1385,7 +1392,8 @@ mod tests {
         );
     }
 
-    fn store(history: &History, line: &serde_json::Value) {
+    /// A line a feed gives, kept as the proxy's.
+    pub(super) fn store(history: &History, line: &serde_json::Value) {
         let record = crate::feed::parse(&line.to_string()).unwrap();
         crate::feed::store(history, "proxy", &record, NOW).unwrap();
     }
@@ -1480,3 +1488,7 @@ mod tests {
         assert_eq!(after.caps[0].used, Some(0.0));
     }
 }
+
+#[cfg(test)]
+#[path = "picture_names_tests.rs"]
+mod names_tests;

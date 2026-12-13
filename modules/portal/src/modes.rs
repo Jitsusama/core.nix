@@ -36,8 +36,6 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use terminal_kit::layout;
 
 use crate::keys;
-use crate::language;
-use crate::verbs;
 
 mod caret;
 mod changing;
@@ -45,6 +43,8 @@ mod command;
 mod ending;
 mod history;
 mod jumping;
+mod keyed;
+mod led;
 mod lettered;
 mod placed;
 mod placing;
@@ -56,6 +56,7 @@ mod wheel;
 mod yanking;
 
 pub use jumping::Jump;
+pub(crate) use keyed::named;
 pub use selecting::{Object, Of, Span};
 pub use suggests::{Row, Suggested};
 pub use yanking::Taken;
@@ -421,6 +422,10 @@ pub enum Does {
     /// from, or one he marked, is copied to his clipboard, as his
     /// editor's `y` and a key to a mark copy it.
     YanksTo(Jump),
+    /// The lines from Normal's cursor to a row of the view, so many
+    /// from its first or its last, are copied to his clipboard, as
+    /// his editor's `y` before H, M or L copies them.
+    YanksOnto(Put, u32),
     /// Normal's cursor goes to the selection's other end, which is
     /// then where it began.
     OtherEnd,
@@ -1096,14 +1101,6 @@ impl Modes {
         self.names().into_iter().chain(self.flash).min()
     }
 
-    /// When the leader's verbs are to be named, while it waits unnamed.
-    fn names(&self) -> Option<Instant> {
-        match self.pair {
-            Some((' ', pressed)) if !self.lists => Some(pressed + language::which_key()),
-            _ => None,
-        }
-    }
-
     /// Names the leader's verbs where it has waited that long by `now`,
     /// and puts out what a copy left lit once its moment has passed.
     pub fn woke(&mut self, now: Instant) {
@@ -1461,31 +1458,13 @@ impl Modes {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let scrolls = scrolls(key, count);
         let between = self.aside(first, key, count, now);
+        let led_to = self.led(first, key, (now, listed));
         match (first, key.code) {
-            (Some(' '), KeyCode::Esc) => vec![],
-            (Some(' '), KeyCode::Char('f')) if plain => {
-                self.mode = Mode::Find(String::new());
-                vec![Does::Choose(Step::First)]
-            }
-            (Some(' '), KeyCode::Char('w')) | (Some('Z'), KeyCode::Char('Z')) if plain => {
-                vec![Does::Leave]
-            }
-            (Some(' '), KeyCode::Char(verb @ ('b' | 'n'))) if plain => {
-                // Held, the letter would say it isn't here over the
-                // cell opened.
-                self.asked = Some((key.code, now, Pressed::Once));
-                vec![if verb == 'b' { Does::Back } else { Does::Next }]
-            }
-            // His editor's key for every key there, and Vim's own
-            // for its help.
-            (Some(' '), KeyCode::Char('?')) | (None, KeyCode::F(1)) if plain => {
-                self.floated(Does::Keys)
-            }
-            (Some(' '), code) if code != KeyCode::Char(' ') || !plain => {
-                let not_here = format!("Space {} not here", named(key));
-                self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
-                vec![]
-            }
+            // What the leader takes, and its `i` (modes/led.rs).
+            _ if led_to.is_some() => led_to.unwrap_or_default(),
+            (Some('Z'), KeyCode::Char('Z')) if plain => vec![Does::Leave],
+            // Vim's own key for its help.
+            (None, KeyCode::F(1)) if plain => self.floated(Does::Keys),
             // The chord that does the leader's n from a cell does it
             // here too, so one key goes on from cell to cell.
             (_, KeyCode::Char('n')) if keys::asks_next(key) => {
@@ -1962,59 +1941,6 @@ fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
 const HALF_ON: Move = Move::Half { back: false };
 const HALF_BACK: Move = Move::Half { back: true };
 
-/// A key by the name a note says it in, which is the name the key
-/// map spells it by: what's held with it, then the key. A letter
-/// says its own Shift, and a terminal says Shift+Tab as one key. A
-/// note said "that key" of every key but a letter, alone or with
-/// Ctrl (his journal of 2026-12-11 holds it ten times), which told
-/// nobody what he had pressed; it says so now only of a key no key
-/// map spells.
-pub(crate) fn named(key: &KeyEvent) -> String {
-    let name = match key.code {
-        KeyCode::Char(' ') => "Space".to_owned(),
-        KeyCode::Char(letter) => letter.to_string(),
-        KeyCode::F(number) => format!("F{number}"),
-        code => match spelled(code) {
-            Some(name) => name.to_owned(),
-            None => return "that key".to_owned(),
-        },
-    };
-    let letter = matches!(key.code, KeyCode::Char(_));
-    let shifted = key.code == KeyCode::BackTab || key.modifiers.contains(KeyModifiers::SHIFT);
-    let held = [
-        (key.modifiers.contains(KeyModifiers::CONTROL), "Ctrl+"),
-        (key.modifiers.contains(KeyModifiers::ALT), "Alt+"),
-        (key.modifiers.contains(KeyModifiers::SUPER), "Super+"),
-        (shifted && !letter, "Shift+"),
-    ];
-    let held: String = held
-        .iter()
-        .filter_map(|(is, word)| is.then_some(*word))
-        .collect();
-    format!("{held}{name}")
-}
-
-/// A key that types no letter, by the name the key map spells.
-fn spelled(code: KeyCode) -> Option<&'static str> {
-    Some(match code {
-        KeyCode::Enter => "Return",
-        KeyCode::Esc => "Escape",
-        KeyCode::Backspace => "Backspace",
-        KeyCode::Tab | KeyCode::BackTab => "Tab",
-        KeyCode::Delete => "Delete",
-        KeyCode::Insert => "Insert",
-        KeyCode::Home => "Home",
-        KeyCode::End => "End",
-        KeyCode::PageUp => "Page_Up",
-        KeyCode::PageDown => "Page_Down",
-        KeyCode::Up => "Up",
-        KeyCode::Down => "Down",
-        KeyCode::Left => "Left",
-        KeyCode::Right => "Right",
-        _ => return None,
-    })
-}
-
 fn parts(words: &[&str]) -> Vec<String> {
     words.iter().map(|part| (*part).to_owned()).collect()
 }
@@ -2032,12 +1958,23 @@ mod tests {
     use std::slice::from_ref;
 
     use super::*;
+    use crate::language;
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     pub(super) fn letter(letter: char) -> Event {
         let modifiers = if letter.is_uppercase() { SHIFT } else { NONE };
         key(KeyCode::Char(letter), modifiers)
     }
+
+    /// What a wrong key after the leader is told the leader takes.
+    const TAKES: [&str; 6] = [
+        "b back",
+        "f find",
+        "n next",
+        "w close",
+        "? keys",
+        "i insides",
+    ];
 
     pub(super) fn noted(modes: &Modes) -> Vec<&str> {
         modes.note.iter().flatten().map(String::as_str).collect()
@@ -3025,17 +2962,8 @@ mod tests {
         );
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &[letter(' '), letter('x')]), []);
-        assert_eq!(
-            modes.note,
-            Some(parts(&[
-                "Space x not here",
-                "b back",
-                "f find",
-                "n next",
-                "w close",
-                "? keys"
-            ]))
-        );
+        let told = [&["Space x not here"], &TAKES[..]].concat();
+        assert_eq!(noted(&modes), told, "what a key that is no verb is told");
         let mut modes = normal();
         assert_eq!(
             pressed(
@@ -3467,16 +3395,11 @@ mod tests {
         );
         let mut modes = normal();
         pressed(&mut modes, &[letter(' '), key(KeyCode::Char(' '), CONTROL)]);
+        let told = [&["Space Ctrl+Space not here"], &TAKES[..]].concat();
         assert_eq!(
             noted(&modes),
-            [
-                "Space Ctrl+Space not here",
-                "b back",
-                "f find",
-                "n next",
-                "w close",
-                "? keys"
-            ]
+            told,
+            "what the leader held with Ctrl is told"
         );
     }
 

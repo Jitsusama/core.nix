@@ -3,11 +3,10 @@
 # repository of its own made here: asked whether a main may be taken,
 # the gate holds it to the checks the gate in that main's own tree
 # names, where that gate can say them, and to its own lists, whole,
-# where it can't. A main from before a check joined the lists
-# holds a gate that doesn't name it and a flake that doesn't hold it,
-# so nothing can be built there to pass it: from the merge that made a
-# twelfth check wait, on 10 December 2026, until the change after,
-# main's gate gave no main before that one a yes.
+# where it can't. A main from before a check joined the lists holds a
+# gate that doesn't name it and a flake that doesn't hold it, so nothing
+# can be built there to pass it: held to the newest lists, no main
+# before that check's merge would get a yes.
 #
 #   merge-gate-lists-test.sh GATE COUNTS
 set -euo pipefail

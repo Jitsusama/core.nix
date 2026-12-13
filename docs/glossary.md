@@ -226,8 +226,8 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | necromass | what a cell leaves when it ends, one line of what its log, its record and its presence said of it, written by a sweep every quarter of an hour, or as it ends on a machine this one made by the gatherer watching the node, saying how the cell ended: landed, septum (handed on to a cell that carries its session on), ended by tending, lost or dieback (its log 30 days unwritten with no end), or nothing with the reason none shows; the plural is the same | | `omni necromass`, the necromass module |
 | humus | the folder every necromass is written into, a file a day for each machine; not a noun of `omni` | | `~/.local/state/humus/<machine>/<day>.jsonl` |
 | forage | a cell's own purpose, read from the one quest the cell works on, with the research, plans and reports it keeps for it, which go with the cell and end with it | | `mycelium forage`, the `forage` kind |
-| finder | a float that finds one thing among many as its name is typed, the chosen one shown beside the list: Neovim's over files, the portal's over the node's cells | | `finder` |
-| portal | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, the mode they are in, with nothing ever beside the cell | | `portal`; `omni mycelium session go` |
+| finder | a float that finds one thing among many as its name is typed, the chosen one shown beside the list: Neovim's over files, the ostiole's over the node's cells | | `finder` |
+| ostiole | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, the mode they are in, with nothing ever beside the cell | portal | `ostiole`, `portal`; `omni mycelium session go` |
 | address | a peer's own group on the mesh, six letters | | |
 | group | a set of peers a mesh message goes to, such as an orchestration's | | `#quest/<id>` |
 | question | a mesh message asking peers for an answer | mesh question | `intent: question` |
@@ -397,6 +397,7 @@ screens themselves are the machine's, in Machine.
 | arrival line | one line at the top of the screen, where the launcher stands, showing the notice that waits on Joel as it comes, without taking the keys | | `NoticeLine.qml` |
 | notice kind | what a notice is about, as its program files it, said in its drawer's eyebrow: message, mail, device, network, status or transfer, with failed or bounced after it when it went wrong | | `notices:kind`, the notification's `category` hint |
 | Do Not Disturb | the setting that holds notices back while it's on, and on by itself while the screen may be shared | dnd, quiet | `session:quiet` |
+| Marked Away | the piece lit while this desktop's away mark says Joel is away from it, which holds the want bell and the knock, his safe word's knock apart where the machine sets a knock's sound and sets the word's sender no level under a card | | `on:away` |
 | dictation | what Joel says, typed where the focus is, while he holds Super+D or after Return on its row | | `modules/dictation`, `Dictated.qml` |
 | question | what the desktop asks Joel: a centred box for a password or a yes, or the file chooser's which file, or where to save | | `Polkit.qml`, `Askpass.qml`, the file chooser's `said` |
 | mark | one drawn symbol, such as each one in the margin | glyph, icon | `glyphs.nix` |
@@ -673,6 +674,8 @@ now, and keep or stop keeping a folder.
 | Nix's floor | the free space Nix keeps on its store's filesystem by collecting its own garbage | | Nix's `min-free`, a status's `nix_floor` and `floor_at` |
 | holder | a folder the disk guard names as taking a filesystem's room, with whose it is | | `holders` |
 | store's holder | a kind of root that keeps paths in the Nix store from a collection, as a machine declares it, with who makes it and what for; never a holder alone, which is a folder | | `account.store.holders`, an account's `store`, a walk of step `store` |
+| disk's account | where a filesystem's room is, as the disk guard says it: its size and free room as read from the disk at the ask, and what each class holds, what keeps the store and what it's held to from what both guards kept; said in full wherever a person's account on a machine could be meant | | `disk-guard account`; a record of kind `disk-account`, keyed `disk-account:<mount>`, which the `disk-account` daemon serves |
+| class | a named share of a disk's account, counted by what only it holds and what it shares: a kind of folder a machine declares, with who makes it and what for, or one of the two the disk guard names itself, swap files and what is in no class | | `account.classes`; `classes` in what `disk-guard account` answers |
 | ledger | the disk guard's record of what held each filesystem over two days, so a holder says how much it grew | history | `ledger.json`, a holder's `grew` |
 | keep | Joel telling the disk guard never to clear a folder, with his reason | pin, protect, exclude | `disk-guard keeps` |
 | clear | the disk guard removing builds, caches and waste it may, as a band allows or at once when Joel asks | purge, wipe | `disk-guard clear` |
@@ -743,6 +746,7 @@ entry can be copied from, opened at its site and filled in.
 | lock screen | what hides the desktop while Joel is away, until he signs in again | | swayidle |
 | at the machine | of Joel, having touched a key or the pointer in the last two minutes, or taken as there because the watcher died; what waits for him to be away waits on it, but a followed switch counts him there until the lock screen has the screens too | | `someone-at-the-machine` |
 | hand over | of a unit a switch keeps, to take the new system's files by its own reload afterwards, as the shell does once the launcher is idle, so a switch with someone there counts it as restarted | | `handsOver` |
+| away mark | the word, away or here, that a harness writes to a file as Joel says he leaves and is back, which the machine's node reads and carries as the machine's own; not the mark that someone is at the machine, which the watcher keeps by his keys | here mark | `here_mark` |
 | mark | the file that says someone is at the machine, which everything that asks reads: the watcher keeps it, its unit puts it up for a watcher that died, and it goes with the session | | `$XDG_RUNTIME_DIR/someone-at-the-machine` |
 | watcher | the one program that hears Joel's keys and touches, to keep the mark and to lock the screen as he steps away | | `swayidle-away` |
 | stick | the USB stick the guide writes for one machine, to install or reinstall it | reinstall stick | |

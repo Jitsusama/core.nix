@@ -12,19 +12,21 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 
 use crate::declared::{NeedsIn, PrefersIn};
 use crate::flow::{Code, Refusal};
-use crate::placement::{Need, Work};
+use crate::placement::Need;
 use crate::places::{self, Kind, Place, Unfound};
-use crate::wire::{Model, Reply, Response, Sprout, Start};
+use crate::wire::{Model, Sprout, Start};
 
 mod asks;
+mod left_out;
 mod quest;
 
+use asks::placed_by_needs;
 pub use asks::start;
+pub use left_out::{LeftOut, keys_said};
 pub use quest::{QUEST_KEY, a_quests_id, quest_refused, works_in};
 use quest::{SEED_QUESTED, left_to_first_words, told_first};
 
@@ -1235,58 +1237,6 @@ impl Out {
     }
 }
 
-/// What a sprout's seed leaves out, kept to be said once its start has
-/// answered, since only then is the session it is about known.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LeftOut {
-    /// The sprout's own id, which its seed carries where one is sent.
-    id: String,
-    /// Each thing left out, with why.
-    reasons: Vec<String>,
-}
-
-impl LeftOut {
-    /// What is said of it, given what its start answered: each reason
-    /// once a session started, naming the sprout by its id, the machine
-    /// it started on and the session holding it, since a seed too long
-    /// for its session goes with its id, which then names nothing else;
-    /// and nothing where none started, since then no quest is made at
-    /// all. A start whose answer was lost on its way back from another
-    /// machine counts as none, though it may have started there, and one
-    /// that started counts even where its guard then ends it for
-    /// beginning in home, which no answer says.
-    #[must_use]
-    pub fn told(&self, reply: &Reply) -> Vec<String> {
-        let Ok(Response::Started(started)) = reply else {
-            return Vec::new();
-        };
-        self.reasons
-            .iter()
-            .map(|why| {
-                format!(
-                    "sprout {} on {}, held as {}: {why}",
-                    self.id, started.machine, started.held
-                )
-            })
-            .collect()
-    }
-
-    /// Writes to `log` what [`Self::told`] says, a line each, as the node
-    /// logs it once its start has answered. Each is escaped before it is
-    /// written, since the machine and the held are a far node's words and
-    /// a log takes a newline as a line's end.
-    ///
-    /// # Errors
-    ///
-    /// Where `log` can't be written.
-    pub fn tell(&self, reply: &Reply, log: &mut (impl Write + ?Sized)) -> io::Result<()> {
-        for said in self.told(reply) {
-            writeln!(log, "{}", crate::declared::controls_escaped(&said))?;
-        }
-        Ok(())
-    }
-}
-
 /// A fresh id for a sprout, fit for its harness's alias of it: when it
 /// was made, and a tail keeping two made at once apart.
 #[must_use]
@@ -1577,12 +1527,6 @@ pub fn starting(
         }
     }
     Ok(sprouted)
-}
-
-/// `work` needing what `asked` needs as well, on the machine it names or
-/// whichever meets them.
-fn placed_by_needs(work: &mut Work, asked: &Sprout) {
-    work.needs.extend(asked.needs.iter().cloned());
 }
 
 /// `start` needing what this machine declares work like it needs
@@ -2079,6 +2023,7 @@ fn stays(folder: &Path, home: &Path, disk: &impl Disk) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::wire::{Reply, Response};
     use std::collections::{BTreeMap, BTreeSet};
 
     /// A disk holding the folders, checkouts, links, bare repositories
@@ -3091,6 +3036,7 @@ pub(crate) mod tests {
             from: None,
             on: on.map(str::to_owned),
             needs: Vec::new(),
+            tolerates: Vec::new(),
             cwd: None,
             model: None,
             typed: None,
@@ -5598,4 +5544,5 @@ pub(crate) mod tests {
     // A sprout that names the quest its session works, and one that
     // names none, in a file of their own for this one's length.
     mod quest;
+    mod tolerated;
 }

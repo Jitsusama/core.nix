@@ -27,12 +27,12 @@ reader finds the file before reading any.
 - `facts.rs`, `facts/`: what a node measures of its machine.
 - `declared.rs`, `declared/`: what the machine's configuration says of
   it.
-- `guarded.rs`: the networks a node guards, as its judges are handed
-  them.
+- `guarded.rs`, `guarded/`: the networks a node guards, as its judges
+  are handed them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
   `own_health.rs`: one measured fact each.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
-- `machines.rs`: the realm's machines drawn for a person.
+- `machines.rs`, `machines/`: the realm's machines drawn for a person.
 - `builders/`: the builders a machine sends Nix builds to.
 - `offer.rs`, `made.rs`: machines a provider offers, and those made.
 - `flow.rs`: the one-way roads between realms.
@@ -47,7 +47,8 @@ reader finds the file before reading any.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting
   on it.
-- `acts.rs`: the commands a machine declares by name, run by that name.
+- `acts.rs`, `acts/`: the commands a machine declares by name, run by
+  that name, and how far apart the runs of one are held.
 - `timings.rs`: how long each act on a session took.
 
 ## Sessions
@@ -59,7 +60,7 @@ reader finds the file before reading any.
 - `viewed.rs`: a join of a pi host's conversation told to its node.
 - `carry/`: a quest and its sessions carried to another machine.
 - `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
-- `steer.rs`, `words.rs`: what the person says to a session.
+- `steer.rs`, `steer/`, `words.rs`: what the person says to a session.
 - `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
   stops on a room.
 - `claims.rs`: which trees cut for sessions are still claimed.

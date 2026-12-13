@@ -168,6 +168,19 @@ onLinux {
   # reaching every cell; its budget kept; and nothing logged but what a test
   # causes. It runs no accessibility audit beyond those probes, since the
   # harness carries none. Chromium builds only on Linux.
+  # Beside it, the same page held to a fleet's size and shape
+  # (fleet-reads-live-test.py), on the made-up fleet fleet.ts tells, which
+  # Node says once here so its cases and the browser's read one fleet: 131
+  # cells named in a long line, fifty machines named in 37 characters, 370
+  # pairs with a dense middle. The map's own test holds its names and
+  # going closer on that fleet; this one the
+  # list a row a line, a target tall, at 1728, 1280 and 1024 px, cut by the
+  # layout and whole once open, a fold set apart, a machine's row its trouble
+  # alone, a phone's row a name over its phrase; and an opened cell's
+  # outline with no part through another, nothing past its side, its name
+  # on two lines at the most, a plan's bars and count whole, a folder cut at
+  # its start, each fact whole, clear of the foot and of every name, and
+  # the foot's line never ending on a dot.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -180,18 +193,25 @@ onLinux {
         inherit webKit;
         tint = "program";
       };
+      tests = ../mycelium/site/tests;
+      # The made-up fleet as the node would tell it, said by the same
+      # TypeScript the site's own tests read it from.
+      fleet = pkgs.runCommandLocal "mycelium-fleet.json" { } ''
+        ${lib.getExe pkgs.nodejs} ${tests}/tell-fleet.ts > $out
+      '';
     in
     # It launches the browsers mycelium-map-check carries, readsLive's own,
     # so the map's tests launch what a machine runs it with.
     readsLive "mycelium-site-reads-live" {
       MYCELIUM_SITE = "${map}";
       NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+      FLEET = "${fleet}";
       # What stands the page up, map_live.py, is beside the test, which
       # imports it by name and takes its fixtures from it as a plugin,
       # loaded after live_page, which it imports.
-      PYTHONPATH = "${./tests}:${../mycelium/site/tests}";
+      PYTHONPATH = "${./tests}:${tests}";
       PYTEST_ADDOPTS = "-p live_page -p map_live";
-    } "${../mycelium/site/tests}/map-reads-live-test.py";
+    } "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

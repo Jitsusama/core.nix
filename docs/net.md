@@ -116,24 +116,73 @@ moved the script is still one; nothing signs the folder
 (`tools/merge-net/src/ready/writers.rs`).
 
 Such a head is held to mycelium's counts as well, which no pass carries:
-`ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in
-the `mycelium` folder of the checkout it is asked in, on the commit the
-head lands as, saying each ask as it begins and stopping one past fifteen
-minutes. It ends 0 where no held count rises and no waiting list grows.
-It ends 1 where one does, and 1 as well where it judged nothing of the
-commit, its last line saying which; any other end judged nothing. So where
-it says no yes, `ready` asks the same of main itself. A yes there leaves
-the head's line its own, and the head is refused in the script's words,
-with the lines it said above its last. A main that ends on the same line
-is main's own red, and nothing judged of either is the machine's or the
-checkout's, as where it holds no `mycelium` folder: each is said and holds
-nothing. Where one ask judged and the other judged nothing, as one failed
-fetch makes them, that one is asked once more; still so, the head gets a no
-that learnt nothing of it, to ask again. A yes of a head that moves
-`nix/counts.sh` or the script reads nothing of that move, and says so. Where a head brings its own
-`nix/counts.sh` the script may build the head's reader, for ten minutes
-unless `MERGE_GATE_BUILD_SECONDS` says otherwise
+`ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
+`mycelium` folder of the checkout it is asked in, on the commit the head lands
+as, saying each ask as it begins and stopping one five minutes past the bound
+on the script's build. It ends 0 where no held count rises and no waiting list
+grows. It ends 1 where one does, and 4 where it judged nothing of the commit,
+its last line saying what was missing and whose that is to mend; any other end
+judged nothing either. So where it says no yes, `ready` asks the same of main
+itself. A yes there leaves the head's line its own, and the head is refused in
+the script's words, with the lines it said above its last. A main that ends on
+the same line is main's own red, and nothing judged of either is the machine's
+or the checkout's, as where it holds no `mycelium` folder: each is said and
+holds nothing. Where one ask judged and the other judged nothing, as one
+failed fetch makes them, that one is asked once more; still so, the head gets
+a no that learnt nothing of it, to ask again. The script fetches main itself,
+so where main moved since `ready` read it and no yes was said of the head,
+what was said is of a main that is gone: it is told as that, never as main's
+own red, and the weighing `ready` makes again over a main that moved asks the
+counts over the newer. A yes of a head that moves `nix/counts.sh` or the
+script reads nothing of that move, and says so. Where a head brings its own
+`nix/counts.sh` the script may build the head's reader, for ten minutes unless
+`MERGE_GATE_BUILD_SECONDS` says otherwise
 (`tools/merge-net/src/ready/lists.rs`).
+
+Such a head is also told which of three roads it is on where main moved
+under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
+none of the files it moves under `mycelium/`: a gate and a second step
+that passed stand and nothing is run again. Main moved pages alone,
+`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md`: the three
+programs that read the pages, and rumdl, are still to run on the merge's
+tree, and the library's tests with them where the head touches the
+crate's code and no earlier merge's tree was run. Main moved any other of
+its files: the library's tests whole and each test program the head adds
+or changes are. A run made on a merge's tree since main last moved one of
+the head's files is not asked again. The last two hold only where git merges the two
+with no conflict and each shared file's change has one id at the head and
+over that merge, by `git patch-id --stable` of its diff taken from the
+folder; `ready` makes each id both ways and says the first twelve, each
+cut to twelve letters, with the main it read, the base and the merge's
+tree, so a landing line can quote them. A conflict, or an id that moved,
+is told as a head to remake on main and gate again; a merge or an id git
+couldn't make is told as a road not read, the writer's to read. A
+folder's note, a `README.md` under the folder's `src` or `tests`, whose
+id moved is read once more with no lines around its change, since a row
+main laid beside the head's own moves the first id with no conflict:
+the same both ways then, the head keeps its road. That is tried only
+where main took no line out of the note and no Rust under `mycelium/`
+holds both an `include` macro and the name `README.md`; a note either
+holds back, or a read git couldn't make, keeps the id it had, and the
+head is told which it was. A note no Rust
+so takes in asks for no test, whichever way its id was read: where main
+moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
+still to run on the merge's tree and nothing more, and where it moved
+one and another file, the other file says the runs and those two go
+with them. A file of Rust whose id moved is read with no lines around
+its change too, and both ids said both ways: the same then, only a line
+beside the change moved, and the head is told its gate stands only where
+each owner of the file has read what the merge changes in it and says
+yes again by the merge's tree, the line that moved being none the
+change reads or is read by; apart, or with no id, it is remade. A head
+that lays the first Rust under `mycelium/` to hold both an `include`
+macro and the name `README.md` is told so with its road, since once it
+is main no folder's note is read by its own lines alone. It is
+read the same from any folder of the checkout. The line refuses nothing
+and reads no run, nor the gate it says stands: the runs it names
+are the writer's, on a machine lent for builds, and a head that holds a
+merge of main's is read from its base with main as any other
+(`tools/merge-net/src/ready/which/mod.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
@@ -411,7 +460,16 @@ file's count of lines naming what builds on core to a kept figure: two
 changes that each lower one file's figure by a line pass apart and fail
 together, as two do that lower one row of `stands-alone-dated`, which
 holds each file taken in while it still names such a word to a row of
-its lines and the day they are gone by. They are built on the asking
+its lines and the day they are gone by. `stands-alone` itself is on
+the list too, which reads the tree's lines for such a word: a change
+that adds a word to its list and one that says that word pass apart
+and fail together, and one cut before the check came to read more
+files fails alone at main's copy of it. The last is
+`disk-account-resolves-the-guards-crates-as-the-guard-does`, which reads
+two locks and the manifests between them and builds no package: a
+change that takes a crate out of the guard's manifest and one that
+turns on a feature of `serde_json` in that crate's own manifest can
+fail it together. They are built on the asking
 machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
 where it doesn't, the build stopped at fifteen minutes, or at thirty
@@ -497,7 +555,9 @@ from lying about one.
 ## Review Rounds and Drafts
 
 When no review round read the head, it says so and lets it merge on its green
-gate all the same, the round running beside it. A finding marked
+gate all the same, the round running beside it. Where a round of this
+machine's read one of the head's own commits in full, it names the newest
+such commit beside that, and concludes nothing from it. A finding marked
 critical holds the head all the same: each critical finding the machine
 that merges keeps for the head's pull request, through every push of it,
 or for a change a round was asked of the head for, stands until

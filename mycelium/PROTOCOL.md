@@ -2,7 +2,7 @@
 
 What mycelium keeps, what crosses between machines, and how a client
 speaks to a node. Each seam below is a trait in the code, with one
-implementation today and room for the next.
+implementation today and a place for the next.
 
 Its pages, one for each subject, read in this order:
 
@@ -26,3 +26,4 @@ Its pages, one for each subject, read in this order:
   - [Hyphae](protocol/the-socket/hyphae.md)
 - [A Held Session](protocol/a-held-session.md)
 - [Coming Next](protocol/coming-next.md)
+  - [Ending an Idle Cell](protocol/coming-next/ending-an-idle-cell.md)

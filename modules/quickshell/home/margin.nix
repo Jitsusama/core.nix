@@ -15,6 +15,7 @@
   "ScreenPicture.qml"
   "Lifted.qml"
   "OpenBelow.qml"
+  "pieces/AwayMark.js"
   "pieces/Drawers.js"
   "pieces/Holding.js"
   "pieces/HomeNetwork.js"

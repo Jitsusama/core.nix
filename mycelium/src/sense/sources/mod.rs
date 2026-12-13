@@ -7,8 +7,8 @@
 //!
 //! ```json
 //! {"sources": {"threads": {
-//!     "units": [[["harbour"], ["rooms"], "id"],
-//!               [["harbour"], ["rooms"], "id", "stamp"]],
+//!     "units": [[["harbour"], ["channels"], "id"],
+//!               [["harbour"], ["channels"], "id", "stamp"]],
 //!     "fields": {"latest": "stamp", "replies": "count"}}}}
 //! ```
 //!

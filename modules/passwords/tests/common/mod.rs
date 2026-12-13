@@ -302,13 +302,30 @@ impl Running {
     /// A daemon releasing as `releasing` does, whose bubblewrap lays
     /// throwaway layers over folders only where `overlays` says.
     pub fn releasing_as(test: &str, releases: &[&str], overlays: bool) -> Running {
-        Running::releasing_through(test, releases, overlays, &Manager::Script(RELEASING))
+        Running::releasing_through(test, releases, overlays, &Manager::Script(RELEASING), &[])
+    }
+
+    /// A daemon releasing as `releasing` does, on a machine that hides
+    /// these rows of its own beside the fence's list.
+    pub fn releasing_hiding(test: &str, releases: &[&str], own: &[&str]) -> Running {
+        Running::releasing_through(test, releases, true, &Manager::Script(RELEASING), own)
     }
 
     /// A releasing daemon whose 1Password is `manager` and not RELEASING
     /// reading `op://`.
     pub fn releasing_of(test: &str, releases: &[&str], manager: &Manager) -> Running {
-        Running::releasing_through(test, releases, true, manager)
+        Running::releasing_through(test, releases, true, manager, &[])
+    }
+
+    /// A daemon releasing as `releasing_of` does, on a machine that hides
+    /// these rows of its own.
+    pub fn releasing_hiding_of(
+        test: &str,
+        releases: &[&str],
+        manager: &Manager,
+        own: &[&str],
+    ) -> Running {
+        Running::releasing_through(test, releases, true, manager, own)
     }
 
     fn releasing_through(
@@ -316,10 +333,11 @@ impl Running {
         releases: &[&str],
         overlays: bool,
         manager: &Manager,
+        own: &[&str],
     ) -> Running {
         let words = std::env::var("LAUNCHER_WORDS")
             .expect("LAUNCHER_WORDS names no vocabulary; passwords-holds-no-secret hands it one");
-        let folder = Running::folder_of(test);
+        let folder = Running::made(test);
         let bwrap = folder.join("bwrap");
         let runtime = folder.join("runtime");
         let home = folder.join("home");
@@ -332,6 +350,7 @@ impl Running {
             "references": {"1password": "op://"},
             "profiles": [stored_folder("bash"), folder.join("home/.nix-profile/bin")],
             "hidden": folder.join("fence-hidden.json"),
+            "alsoHidden": own,
             "overlays": overlays,
             // The stand-in forge a yes stands for, the folder of bare
             // repositories a test's tree takes as origin, as a machine
@@ -350,19 +369,11 @@ impl Running {
                 Vec::new()
             }
         };
-        let running = Running::started_with(
-            test,
-            &scripts,
-            &[
-                ("XDG_RUNTIME_DIR", runtime.to_str().unwrap()),
-                ("HOME", home.to_str().unwrap()),
-                ("RELEASED_VALUE", RELEASED_VALUE),
-            ],
-            &words,
-            &also,
-        );
+        // The home is laid before the daemon starts, since the daemon
+        // says as it starts what its own rows come to there: laid after,
+        // what it said went by which of the two was first.
         program(&bwrap, &format!("#!/bin/sh\n{BWRAP}"));
-        std::fs::write(running.fence_list(), FENCE_LIST).unwrap();
+        std::fs::write(folder.join("fence-hidden.json"), FENCE_LIST).unwrap();
         for folder in [".secret-folder", ".ssh", ".cache", ".docker"] {
             std::fs::create_dir_all(home.join(folder)).unwrap();
         }
@@ -381,7 +392,17 @@ impl Running {
         std::fs::write(folder.join("outside-secret"), "a credential").unwrap();
         std::os::unix::fs::symlink(folder.join("outside-secret"), home.join(".linked-secret"))
             .unwrap();
-        running
+        Running::started_in(
+            folder,
+            &scripts,
+            &[
+                ("XDG_RUNTIME_DIR", runtime.to_str().unwrap()),
+                ("HOME", home.to_str().unwrap()),
+                ("RELEASED_VALUE", RELEASED_VALUE),
+            ],
+            &words,
+            &also,
+        )
     }
 
     /// Where a releasing daemon reads the fence's list from.
@@ -394,6 +415,15 @@ impl Running {
         std::env::temp_dir().join(format!("passwords-{test}-{}", std::process::id()))
     }
 
+    /// That folder, made anew and empty.
+    fn made(test: &str) -> PathBuf {
+        let folder = Running::folder_of(test);
+        // None is there on a first run, which is no fault.
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
     /// The daemon as `started` makes it, with `also`'s fields beside
     /// the managers in its file, its `references` given each manager
     /// by name.
@@ -404,9 +434,18 @@ impl Running {
         words: &str,
         also: &Value,
     ) -> Running {
-        let folder = Running::folder_of(test);
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
+        Running::started_in(Running::made(test), managers, set, words, also)
+    }
+
+    /// The daemon as `started_with` makes it, in a folder already made,
+    /// so what the daemon reads as it starts can be laid there first.
+    fn started_in(
+        folder: PathBuf,
+        managers: &[(&str, &str)],
+        set: &[(&str, &str)],
+        words: &str,
+        also: &Value,
+    ) -> Running {
         let shell = std::env::var("BASH").unwrap_or_else(|_| "bash".to_owned());
         let listed: Vec<Value> = managers
             .iter()

@@ -1,6 +1,7 @@
 //! A cell's footer: the status line a session's presence says a window
 //! may draw for it, which its cell says whole where it holds its shape
-//! and not at all where it doesn't.
+//! and not at all where it doesn't. And, last, its mission, which its
+//! cell says whole as its session's record does.
 //!
 //! Most cases read the footer by [`said_of`], which answers null for a
 //! cell that says none, so they would pass a cell saying `footer` as
@@ -317,5 +318,62 @@ fn the_networks_read_a_footer_that_changed() {
         networks::kept_presence(&presence),
         json!({"footer": one}),
         "what the networks keep of a presence holds its footer whole"
+    );
+}
+
+/// The session at REEF01 whose record says `mission`.
+fn with_mission(mission: &Value) -> Session {
+    serde_json::from_value(json!({
+        "id": "019a0000-0000-7000-8000-000000000001",
+        "address": "REEF01",
+        "machine": "kestrel",
+        "groups": ["reef"],
+        "state": "busy",
+        "at": "2026-12-12T15:58:00Z",
+        "mission": mission,
+    }))
+    .expect("a session")
+}
+
+// The networks pass a session's mission beside what it is doing.
+// The node's cells are made of
+// sessions read lean for the networks, so a word that reading leaves
+// out reaches no cell a watch is sent, whatever the command prints.
+#[test]
+fn a_cell_says_its_sessions_mission_whole_and_is_made_again_when_it_moves() {
+    let mission = |changes: u64| {
+        json!({
+            "purpose": "Read the reef",
+            "end": {"when": "the reef is charted"},
+            "by": "starter",
+            "at": "2026-12-12T15:56:00.000Z",
+            "changes": changes,
+        })
+    };
+    let said = cell_of(with_mission(&mission(0)));
+    assert_eq!(
+        said.get("mission"),
+        Some(&mission(0)),
+        "whole, as its session's record says it: {said}"
+    );
+    assert!(
+        LIVE.contains(&"mission"),
+        "among the fields that change while a cell lives"
+    );
+    assert!(
+        !network::reads_the_same(&with_mission(&mission(0)), &with_mission(&mission(1))),
+        "a mission that changed is another reading, so its cell is made again"
+    );
+    assert!(
+        network::reads_the_same(&with_mission(&mission(1)), &with_mission(&mission(1))),
+        "and the same mission said again is the same"
+    );
+    let mut sixth = mission(0);
+    sixth["owner"] = json!("REEF01");
+    let other = cell_of(with_mission(&sixth));
+    assert_eq!(
+        other.get("mission"),
+        None,
+        "a record that says one in any other shape makes a cell that says none: {other}"
     );
 }

@@ -29,6 +29,11 @@
 //! one says so on the row under the line, and is without the focus
 //! as this one was.
 //!
+//! The journal says of such a start what the window knows, that
+//! its terminal was out of focus five minutes, and nothing of
+//! him: one of 2026-12-13 was written down as begun with him
+//! away while he sat at the desk, in another window.
+//!
 //! A terminal left in front keeps the focus however long he is
 //! gone from the desk: an update of 2026-12-12 stood an hour
 //! behind a window he had left so, until he came back and typed
@@ -195,7 +200,7 @@ impl<Out: Write> Window<Out> {
             self.modes.mode = Mode::Cell;
             self.says_who_he_types_to(false, "the portal before it");
         }
-        let began = "the portal began again on a newer build".to_owned();
+        let began = "the ostiole began again on a newer build".to_owned();
         let lost = "marks, registers and jumps are new".to_owned();
         let said = [Some(began), build, Some(lost)];
         self.modes.note = Some(said.into_iter().flatten().collect());

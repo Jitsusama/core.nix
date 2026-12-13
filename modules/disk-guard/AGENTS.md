@@ -1383,10 +1383,17 @@ or launchd, and [`home.nix`][2] the account's.
   neither guard serves it. The daemon's record tells no path and no
   folder's name, which the command says to whoever runs it. It tells a
   class's name, a store kind's name and each `made_by` and `for` as the
-  words they are, so none may come to hold a path or a folder's name,
-  and each field the answer says is named in
+  words they are, so none may come to hold a path or a folder's name:
+  the guard's check of its config refuses one that holds a `/`, as a
+  machine is built (`accounting::told_whole`), since a record tells
+  such a word as nothing and a page would draw a row with no name.
+  Each field the answer says is named in
   `tests/guard/account_fields.txt`, which a case holds the answer to:
-  add a field there too, or no record tells it.
+  add a field there too, or no record tells it. A line's second word
+  there is how a record tells the field, and the case holds what the
+  answer says to it: a size said as text, or a word that holds a `/`,
+  fails here, where the daemon's suite would tell it as nothing and
+  stay green.
 - **The page.** The same account is one page Joel opens, at
   `http://sites.localhost:8484/disk/` (`site/`): under a head of a crest
   line, its title and one fixed sentence of purpose, one outline whose
@@ -2918,9 +2925,17 @@ On any other system, a Mac and an ARM Linux machine among them, no check
 runs, and the package runs them as it builds. A guard built where its code
 can't be run, an ARM machine's on an x86 builder, holds none, since nothing
 would run them: that machine is warned that nothing ran them, until
-`jitsusama.disk-guard.scenariosVouchedSource` names the source that passed
-them on its own system. A warning fails `core.lib.evaluates`, so a machine
-built that way names the source to pass it. Its config files are refused by
+`jitsusama.disk-guard.scenariosVouchedSource` names the source its guard is
+built from, which the warning says. That source holds no scenario: what
+passes them is the machine built on its own system, whose guard is of the
+same source with the scenarios beside it. A warning fails
+`core.lib.evaluates`; a machine built that way names the source, as the
+text its warning gives, once it has been built on its own system and not
+before, since its naming it is all that says the scenarios ran. Once the
+guard's source moves it is warned again, of both paths. The option is the
+machine's word, which nothing checks, and a move of the compiler, of how the
+guard is built, or of a scenario alone moves no source.
+Its config files are refused by
 a guard made for its builder, which holds no scenario whatever that
 builder's system, so a scenario's change makes no new config file either.
 `nix fmt` from the repository root formats the Rust as it formats everything
@@ -2947,21 +2962,33 @@ else.
   time sized to the machine: a thread at idle priority has waited past
   thirty seconds for a turn on a busy builder. A wait is taken as hung by
   the processor an idle thread was given: while any wait is under way a
-  thread of the suite's own works without rest, at idle priority too, and
-  a wait fails once that thread has been given two minutes of processor
-  time since the wait began, saying what never came. That is two minutes
-  on a quiet machine, up to a look's pause more, and as long as the same
-  work takes on a busy one. The thread has to work: one that slept
-  between its turns kept its pace while working threads starved, and
-  failed a healthy wait on a loaded builder on 2026-12-11. A wait the
-  disk holds up is measured by none of that and names a longer patience
-  through `Waited::outlasting`. From a ten-second pause a wait says in
-  the build's log what it still waits for, so a build ended from outside
-  leaves word of it. A wait that tells a kill from a child ending by
-  itself keeps its time, since there the time is what is told, and where
-  a signal can tell the two apart the case reads the signal: what a
-  stopped shell's trap wrote says it was let end, and a ten-minute grace
-  half unused says the guard didn't wait it out. Still giving up by a
+  thread of the suite's own works without rest, at idle priority on
+  Linux, and a wait fails once that thread has been given two minutes of
+  processor time since the wait began, saying what never came. That is
+  two minutes on a quiet machine, up to a look's pause more, and as long
+  as the same work takes on a busy one. Once one wait of a run is taken
+  as hung, every other is at a tenth of that from its next look, one
+  under way then as one begun after: a fault that hangs one wait most
+  often hangs every case that waits on the same. The thread
+  has to work: one that slept between its turns kept its pace while
+  working threads starved, and failed a healthy wait on a loaded builder
+  on 2026-12-11. Beside work at ordinary priority the thread is given
+  nearly nothing, so there the suite never fails a hung wait: from a
+  ten-second pause a wait says in the build's log what it still waits
+  for, which case waits and where, at gaps that double, and once a gap
+  passes the hour that `changed-checks` and `nix-offload` let a build
+  be silent, the build is ended with that word in its log; a build
+  run by hand with no such limit goes on. A wait the disk holds up is
+  measured by
+  none of that; the scenarios' check runs on a disk in memory. A wait
+  that tells a kill from a child ending by itself keeps its time, since
+  there the time is what is told, and where a signal can tell the two
+  apart the case reads the signal: what a stopped shell's trap wrote
+  says it was let end, and the guard that stopped it runs on a thread no
+  case joins and is waited for through `heard`, so one that waits its
+  grace out is a wait taken as hung. Two sides that wait on each other
+  run through `beside`, which tells each that the other left, by a
+  failure too. Still giving up by a
   time, each to become a wait on its event: the waits of
   `tests/guard/collecting.rs`, each `recv_timeout` of the suite, `seen`
   of `tests/guard/opens.rs` and `status_until` of `tests/guard/serve.rs`.
@@ -2969,6 +2996,14 @@ else.
   Nix's sandbox, at the idle scheduling policy and on a disk other builds
   are filling, so a scenario expects the policy it runs under and never the
   real disk's trend.
+- The [disk-account daemon][5] links this crate and resolves it in a lock
+  of its own. A crate this crate's own code links, moved in this lock,
+  fails that daemon's check
+  (`disk-account-resolves-the-guards-crates-as-the-guard-does`) until its
+  lock holds the same, so move it there in the same change, as its guide
+  says how. A crate only the scenarios link isn't in that lock. A feature
+  asked of `serde_json` under `[dependencies]` here is built into the
+  daemon too, and shapes the numbers of its records with it.
 
 [1]: nixos.nix
 [2]: home.nix

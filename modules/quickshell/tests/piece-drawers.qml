@@ -2,9 +2,13 @@
 // engine, the one the shell runs it in. The `a-piece-says-all-it-knows`
 // check copies pieces/Drawers.js, with the launcher/Program.js it reads,
 // beside this file and runs `qml -platform offscreen piece-drawers.qml`
-// over what the disk guards, Notices, lag-watch, niri, the recorder and
-// Quiet say, shaped as each piece hands it over.
+// over what the disk guards, Notices, lag-watch, niri, the recorder,
+// Quiet and the mark of away say, shaped as each piece hands it over,
+// the mark's drawer through a press on its row among them. What the
+// Marked Away piece works out before its drawer is drawn, its side and
+// what a press became (pieces/AwayMark.js), is tests/away-mark.qml's.
 import QtQuick
+import "pieces/AwayMark.js" as AwayMark
 import "pieces/Drawers.js" as Drawers
 
 QtObject {
@@ -250,24 +254,69 @@ QtObject {
             said(unshared), ["[session:quiet:60] until 14:05", "[on:quiet:sharing] stays off"]);
     }
 
-    // Marked away holds the bell and the knock, so its drawer says since
-    // when and what it holds, which its line has no room for: a line in
-    // Now gives more than itself (Joel, 2026-11-15).
+    // Marked away holds the bell and the knock, which its row's note
+    // says, so its drawer says the whole day it has stood since, which
+    // its line has no room for, and how the mark comes off: a line in
+    // Now gives more than itself (Joel, 2026-11-15). Where the node that
+    // says the mark isn't answering, that comes first, since the mark
+    // may have come off since it was read.
     function markedAway() {
         const told = {
             named,
             said: { eyebrow: "on this desktop \u00b7 marked away" },
-            tells: { silent: "Nothing rings or knocks until you're back." }
+            tells: { off: "Say you're back to take it off.", unheard: "The node is quiet." }
         };
-        const marked = Drawers.away({ since: "Fri 22:10" }, told);
-        expect("marked away says since when, then what it holds",
+        const marked = Drawers.away({ since: "Friday 11 December, 22:10", unheard: false }, told);
+        expect("marked away says the day it has stood since, then how it comes off",
             [marked.eyebrow].concat(said(marked), marked.body), [
-                "on this desktop \u00b7 marked away", "[on:away:since] Fri 22:10",
-                "Nothing rings or knocks until you're back."
+                "on this desktop \u00b7 marked away",
+                "[on:away:since] Friday 11 December, 22:10", "Say you're back to take it off."
             ]);
-        const undated = Drawers.away({ since: "" }, told);
-        expect("marked away by a mark that bears no time says what it holds alone",
-            said(undated).concat(undated.body), ["Nothing rings or knocks until you're back."]);
+        const undated = Drawers.away({ since: "", unheard: true }, told);
+        expect("a mark with no time, its node not answering, says that and how it comes off",
+            said(undated).concat(undated.body),
+            ["The node is quiet. Say you're back to take it off."]);
+        // With no sentence of its own the drawer of a mark whose node
+        // hadn't answered said nothing, and so vouched for a mark that
+        // may have come off (a council, 2026-12-12).
+        const wordless = Drawers.away({ since: "", unheard: true },
+            { named, said: {}, tells: AwayMark.tells(undefined) });
+        expect("over a vocabulary with no sentence for it the drawer says the piece's own, "
+            + "first that the node hasn't answered", said(wordless).concat(wordless.body),
+            ["This machine's node hasn't answered, so the mark is as it was last read and "
+                + "may have come off since. The usual way to take the mark off is to tell a "
+                + "session on this machine you're back."]);
+    }
+
+    function awayPressDrawn() {
+        const told = {
+            named,
+            said: { eyebrow: "on this desktop \u00b7 marked away" },
+            tells: {
+                off: "Tell a session.", unheard: "The node is quiet.",
+                press: "Say You're Back takes it off.", fault: "The launcher asked wrongly."
+            }
+        };
+        const body = state => Drawers.away(Object.assign({ since: "", unheard: false }, state),
+            told).body;
+        expect("a mark whose press is offered says the press takes it off, and one with none "
+            + "the usual way",
+            [body({ offered: true }), body({ offered: false }), body({})],
+            ["Say You're Back takes it off.", "Tell a session.", "Tell a session."]);
+        const refused = { kind: "refused", line: "nothing was marked: nobody is there" };
+        expect("a press refused says the door's line as a sentence where how it comes off "
+            + "stood, after the node's; a door that said nothing leaves the usual way; a "
+            + "fault says it is the launcher's, then the usual way; and a press that said he "
+            + "is back says no way more",
+            [body({ offered: true, press: refused }),
+                body({ unheard: true, press: { kind: "never", line: "this is a cloud machine." } }),
+                body({ offered: true, press: { kind: "refused", line: "" } }),
+                body({ offered: true, press: { kind: "fault", line: "Node.js v22" } }),
+                body({ offered: false, press: { kind: "back", line: "marked here" } })], [
+                "Nothing was marked: nobody is there.",
+                "The node is quiet. This is a cloud machine.", "Tell a session.",
+                "The launcher asked wrongly. Tell a session.", ""
+            ]);
     }
 
     function run() {
@@ -278,6 +327,7 @@ QtObject {
         recorded();
         quieted();
         markedAway();
+        awayPressDrawn();
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures)

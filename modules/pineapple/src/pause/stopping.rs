@@ -87,21 +87,8 @@ pub fn stop_told(
         }
         unsynced
     };
-    let mut paused = json!({
-        "id": id,
-        "at": at,
-        "timers": [],
-        "froze": [],
-        "machines": [],
-        "starts": [],
-        "starts_asked": at,
-        "undone": Value::Null,
-        "retry_at": Value::Null,
-    });
-    // Written at once, so a second stop finds this one standing, and as
-    // having listed neither agents' work nor their timers yet, so a stop
-    // cut off here leaves a record that doesn't read as having.
-    paused[standing::UNLISTED] = json!(["timers", "work"]);
+    // Written at once, so a second stop finds this one standing.
+    let mut paused = first(id, at);
     place_unsynced(state, id, &paused).map_err(|error| {
         warned(id, sync(false));
         stood(&error, false)
@@ -151,6 +138,29 @@ pub fn stop_told(
     }];
     took.extend(others);
     Ok(took)
+}
+
+/// What the stop `id`, said at `at`, notes first of what it pauses,
+/// with nothing paused yet: as having listed neither agents' work nor
+/// their timers, so a stop cut off there leaves a record that doesn't
+/// read as having, and as having asked agents' starts at `at`, which
+/// it does once what is here is held. A look keeps the same for a
+/// stop it finds with none, but for that ask, which it notes as not
+/// made (src/pause/afresh.rs).
+pub(super) fn first(id: &str, at: u64) -> Value {
+    let mut paused = json!({
+        "id": id,
+        "at": at,
+        "timers": [],
+        "froze": [],
+        "machines": [],
+        "starts": [],
+        "starts_asked": at,
+        "undone": Value::Null,
+        "retry_at": Value::Null,
+    });
+    paused[standing::UNLISTED] = json!(["timers", "work"]);
+    paused
 }
 
 /// Says each of `unsynced`, the syncs the stop `id` couldn't make as

@@ -94,10 +94,11 @@
 //! its own reading of the store, so one follows each change the node
 //! itself saw. A presence is read from a file of at most 8 MiB
 //! (`store::folder`), parsed once each time it changes, and gathering
-//! walks its `wanting` list whole but reads only the first 32 wants of
+//! walks its `wanting` list whole but reads only the first 128 wants of
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
+mod moved;
 mod parked;
 mod rousing;
 
@@ -118,6 +119,7 @@ use crate::receptor;
 use crate::record::{Session, State};
 use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes};
 use crate::store::{self, Store};
+use moved::{Moved, Waited, lowered_unsaid, moved};
 use rousing::Rousings;
 
 /// The kind of record that is one unit of the cover: what a receptor of
@@ -129,13 +131,13 @@ pub(super) const KIND: &str = sense::WANTED;
 const GATHERED_EVERY: Duration = Duration::from_secs(1);
 
 /// The most lines one cell's senses may add to the node's log in any
-/// [`SAID_WITHIN`]: all a cell may say, taken and lowered, three times
-/// over.
-const MOST_SAID: usize = 96;
+/// [`SAID_WITHIN`]: all a cell may newly say in one gathering, taken and
+/// refused, and half that again.
+const MOST_SAID: usize = 192;
 
 /// The most lines all cells' senses together may add to the node's log
-/// in any [`SAID_WITHIN`]: ten cells' worth, whatever number of cells
-/// say them.
+/// in any [`SAID_WITHIN`]: five cells' worth, whatever number of cells
+/// say them, so a cell may hold more senses without the log taking more.
 const MOST_SAID_ALL: usize = 960;
 
 /// How long the lines senses say are counted over, in milliseconds.
@@ -680,6 +682,8 @@ struct Held {
     /// Each session some of whose senses wait on a look that tells
     /// its fence.
     looks: BTreeMap<String, Look>,
+    /// Those of them taken before they waited ([`moved::Waited`]).
+    waited: Waited,
     /// Whether a cell waits on all cells' room for its senses' lines.
     crowded: bool,
     /// Whether a cell's change of senses waits to be taken, or a sense
@@ -790,11 +794,12 @@ impl Held {
             if let Some(look) = self.looks.get_mut(&waits.session) {
                 look.said = true;
             }
+            self.waited.said(&waits.session);
             lines.push(format!(
                 "mycelium: the look at this machine's processes didn't tell the fence of {}, \
                  with {} waiting on it, refused in {} unless a look tells it first",
                 named(&waits.address),
-                counted(waits.senses, "sense"),
+                counted(waits.ids.len(), "sense"),
                 counted(seconds_left(waits.left), "second")
             ));
         }
@@ -808,8 +813,8 @@ struct LookedFor {
     session: String,
     /// Its cell's address, its own word.
     address: String,
-    /// How many of its senses wait.
-    senses: usize,
+    /// Its senses that wait, by their want's ids.
+    ids: BTreeSet<String>,
     /// How long they still have to wait, in milliseconds.
     left: i64,
     /// Whether the log has yet to say that they wait.
@@ -869,7 +874,7 @@ fn look_waited(
         waiting.push(LookedFor {
             session: session.clone(),
             address: cell.address.clone(),
-            senses: unshown.len(),
+            ids: unshown.iter().map(|refused| refused.id.clone()).collect(),
             left: UNSHOWN_AT_MOST - now.saturating_sub(look.since),
             unsaid: !look.said,
         });
@@ -891,15 +896,6 @@ fn judged_wanted(cells: &BTreeMap<String, Cell>) -> BTreeSet<(String, String)> {
         taken.chain(unshown).map(keyed).collect::<Vec<_>>()
     };
     cells.iter().flat_map(wanted).collect()
-}
-
-/// The lines saying what moved of one cell's senses.
-#[derive(Default)]
-struct Moved {
-    /// Each sense no longer taken as it was.
-    lowered: Vec<String>,
-    /// Each sense newly taken, then each newly refused.
-    raised: Vec<String>,
 }
 
 impl Sensing {
@@ -1345,7 +1341,8 @@ impl Sensing {
         let mut held = self.lock();
         let asked = judged_wanted(&cells);
         let on_look = look_waited(&mut cells, &mut held.looks, now);
-        let (mut lines, changed, counted) = self.keep_settled(&mut held, cells, &asked, now);
+        let (mut lines, changed, counted) =
+            self.keep_settled(&mut held, cells, (&asked, &on_look), now);
         let roomed = held.rooms_ask(self.tray.asked_by_rooms(), now);
         held.behind |= !on_look.is_empty();
         lines.extend(held.look_said(&on_look, self.pace, now));
@@ -1362,7 +1359,7 @@ impl Sensing {
         &self,
         held: &mut Held,
         mut cells: BTreeMap<String, Cell>,
-        asked: &BTreeSet<(String, String)>,
+        (asked, on_look): (&BTreeSet<(String, String)>, &[LookedFor]),
         now: i64,
     ) -> (Vec<String>, bool, bool) {
         let pace = self.pace;
@@ -1376,6 +1373,7 @@ impl Sensing {
             stopped,
             gathered,
             crowded,
+            waited,
             ..
         } = held;
         *stopped = None;
@@ -1384,14 +1382,17 @@ impl Sensing {
         for said in paced.values_mut() {
             said.turn(now, pace.within);
         }
-        let sessions: BTreeSet<String> = was.keys().chain(cells.keys()).cloned().collect();
+        let sessions = was.keys().chain(cells.keys()).chain(waited.sessions());
+        let sessions: BTreeSet<String> = sessions.cloned().collect();
         let mut lines = Vec::new();
         // Every lowering first, since none is held: what it says takes
         // room ahead of anything newly taken.
-        let (mut unsaid, mut unsaid_of) = (0, 0);
-        let mut raising = Vec::new();
+        let (mut unsaid, mut unsaid_of, mut raising) = (0, 0, Vec::new());
+        let waiting = |session: &str| on_look.iter().find(|look| look.session == session);
         for session in sessions {
-            let Moved { lowered, raised } = moved(was.get(&session), cells.get(&session));
+            let unshown = waiting(&session).map_or_else(BTreeSet::new, |look| look.ids.clone());
+            let (before, after) = (was.get(&session), cells.get(&session));
+            let Moved { lowered, raised } = moved(&session, before, after, &unshown, waited);
             if !lowered.is_empty() {
                 let said = paced.entry(counted_by(&session).to_owned()).or_default();
                 if lowered.len() <= said.room(pace.most).min(all.room(pace.all)) {
@@ -1410,13 +1411,9 @@ impl Sensing {
                 raising.push((since, session, raised));
             }
         }
+        waited.keep_only(|session| cells.contains_key(session) || waiting(session).is_some());
         if unsaid > 0 {
-            lines.push(format!(
-                "mycelium: {} of {} lowered with no line each, since senses have said all they \
-                 may in a minute",
-                counted(unsaid, "sense"),
-                counted(unsaid_of, "cell")
-            ));
+            lines.push(lowered_unsaid(unsaid, unsaid_of));
         }
         // Then what is newly said, longest waiting first.
         raising.sort();
@@ -1652,46 +1649,6 @@ fn stood(before: Option<&Cell>, after: Option<&Cell>) -> Option<Cell> {
     (!stands.taken.is_empty() || !stands.refused.is_empty()).then_some(stands)
 }
 
-/// The lines saying what moved of one cell's senses from `before` to
-/// `after`, either none where its session wasn't or isn't sensing: each
-/// sense no longer taken as it was, each newly taken, and each newly
-/// refused, with its cell's address and its want's id. A sense said
-/// anew under an id is one lowered and one taken.
-fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Moved {
-    let none = Cell::default();
-    let who = named(&after.or(before).unwrap_or(&none).address);
-    let (before, after) = (before.unwrap_or(&none), after.unwrap_or(&none));
-    let mut lines = Moved::default();
-    for wanted in &before.taken {
-        if !after.taken.contains(wanted) {
-            lines.lowered.push(format!(
-                "mycelium: {who} no longer senses {} ({})",
-                wanted.sense.unit(),
-                escaped(&wanted.id)
-            ));
-        }
-    }
-    for wanted in &after.taken {
-        if !before.taken.contains(wanted) {
-            lines.raised.push(format!(
-                "mycelium: {who} senses {} ({})",
-                wanted.sense.unit(),
-                escaped(&wanted.id)
-            ));
-        }
-    }
-    for refused in &after.refused {
-        if !before.refused.contains(refused) {
-            lines.raised.push(format!(
-                "mycelium: a sense of {who} ({}) isn't taken: {}",
-                escaped(&refused.id),
-                escaped(&refused.why)
-            ));
-        }
-    }
-    lines
-}
-
 /// The sessions two or more of `standing` name, each by the session
 /// its own words say, as a cell is kept by ([`standing_here`]),
 /// whatever name the store keeps it under and whether or not it says
@@ -1881,7 +1838,9 @@ mod tests {
     use crate::node::asker::Proof;
     use crate::store::memory::Memory;
 
+    mod marked;
     mod parked;
+    mod waited;
     mod waits;
 
     const TERN: &str = "changes/git.example/jsama/tern";
@@ -2686,11 +2645,8 @@ mod tests {
         assert!(!sensing.behind(), "and nothing waits any longer");
         assert_eq!(
             sensing.keep(judged(&untold), 32_000),
-            [
-                format!("mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"),
-                waits.to_owned(),
-            ],
-            "a look that stops telling lowers it at once, and it waits anew"
+            [waits.to_owned(),],
+            "a look that stops telling lowers it at once, said as one that waits anew"
         );
 
         let sensing = Sensing::at(None);
@@ -2785,8 +2741,8 @@ mod tests {
     // leaves a cell out is kept from that cell by nothing: where
     // only its own sense held the unit the line is kept by none, and
     // is told as the receptor next says it; where another cell's
-    // sense held it, the sense is newly taken and told how the unit
-    // stands now. And a sense refused at the half minute is newly
+    // sense held it, the sense is newly taken, told with the field
+    // that moved. And a sense refused at the half minute is newly
     // taken when a look tells after.
     #[test]
     fn a_move_said_while_a_look_leaves_its_cell_out_is_told_as_it_is_next_said() {
@@ -2835,8 +2791,8 @@ mod tests {
         let told = &record["told"][0];
         assert_eq!(
             (&told["fields"]["draft"], &told["changed"]),
-            (&json!("yes"), &json!([])),
-            "it is told how the unit stands now, with nothing marked as moved"
+            (&json!("yes"), &json!(["draft"])),
+            "it is told how the unit stands now, with the field that moved marked"
         );
         assert!(
             record["seq"].as_u64() > stood,
@@ -3165,7 +3121,7 @@ mod tests {
             "open": [TERN],
             "unfenced": [SKIFF, "threads/harbour"],
             "sources": {"threads": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp", "replies": "count"},
             }},
         });
@@ -3174,8 +3130,8 @@ mod tests {
         assert_eq!(why, None, "a table saying a source is taken");
         let said = [
             &format!("{SKIFF}/3")[..],
-            "threads/harbour/rooms/C0123ABCD on=latest",
-            "threads/harbour/rooms/C0123ABCD on=title",
+            "threads/harbour/channels/C0123ABCD on=latest",
+            "threads/harbour/channels/C0123ABCD on=title",
         ];
         let session = cell("AAAAAA", "skiff", "idle", &said);
         let judged = |fence| taken_by(sense::asked(&session.presence), "AAAAAA", &open, fence);
@@ -3729,45 +3685,45 @@ mod tests {
         let sensing = Sensing::at(None);
         let change = |at: i64| one("aaaaaa", &[format!("{TERN}/{at}")]);
         let began = 1_000_000;
-        // A change a second: a sense taken, then each second one lowered
-        // and one taken, 95 lines by the 48th second.
+        // A change each half second: a sense taken, then at each one
+        // lowered and one taken, 191 lines by the 96th, 47.5 s in.
         let mut said = Vec::new();
-        for second in 0..48 {
-            let lines = sensing.keep(change(second), began + second * 1_000);
-            said.extend(lines.iter().map(|_| second));
+        for step in 0..96 {
+            let lines = sensing.keep(change(step), began + step * 500);
+            said.extend(lines.iter().map(|_| step));
             assert!(!sensing.behind(), "nothing waits while there is room");
         }
-        assert_eq!(said.len(), 95, "each change said in full: {said:?}");
+        assert_eq!(said.len(), 191, "each change said in full: {said:?}");
         assert_eq!(
-            sensing.keep(change(48), began + 48_000),
+            sensing.keep(change(96), began + 48_000),
             [
-                format!("mycelium: AAAAAA no longer senses {TERN}/47 (sense@0)"),
+                format!("mycelium: AAAAAA no longer senses {TERN}/95 (sense@0)"),
                 NO_MORE.to_owned(),
             ],
-            "the 96th line is said, and the sense that would be the 97th isn't taken"
+            "the 192nd line is said, and the sense that would be the 193rd isn't taken"
         );
         assert_eq!(covered(&sensing), [""; 0], "so the cell holds neither");
         assert!(sensing.behind(), "and its change waits to be taken");
         assert_eq!(
-            sensing.keep(change(48), began + 59_999),
+            sensing.keep(change(96), began + 59_999),
             [""; 0],
             "which is said once, and nothing more while no line leaves the minute"
         );
         assert_eq!(
-            sensing.keep(change(48), began + 60_000),
-            [format!("mycelium: AAAAAA senses {TERN}/48 (sense@0)")],
+            sensing.keep(change(96), began + 60_000),
+            [format!("mycelium: AAAAAA senses {TERN}/96 (sense@0)")],
             "the first line a minute old, there is room for one"
         );
         assert!(!sensing.behind(), "after which nothing waits");
         assert_eq!(
-            sensing.keep(change(49), began + 60_001),
+            sensing.keep(change(97), began + 60_001),
             [lowered_unsaid("1 sense of 1 cell")],
             "and no more: the minute is any minute, not one that starts over at its turn"
         );
         // Another cell's senses are its own to say.
         assert_eq!(
             sensing.keep(
-                [change(49), one("bbbbbb", &[SKIFF.to_owned()])]
+                [change(97), one("bbbbbb", &[SKIFF.to_owned()])]
                     .into_iter()
                     .flatten()
                     .collect(),
@@ -4232,7 +4188,7 @@ mod tests {
         let text = json!({
             "open": [TERN, "threads/harbour", "vault/pages"],
             "sources": {"threads": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp", "replies": "count"},
             }},
         });
@@ -4240,10 +4196,10 @@ mod tests {
         let (open, why) = Open::read(Some(&file), &declarers());
         assert_eq!(why, None, "a table saying a source is taken");
         let said = [
-            "threads/harbour/rooms/C0123ABCD on=latest",
-            "threads/harbour/rooms/general",
-            "threads/harbour/rooms/C0123ABCD on=title",
-            "threads/harbour/rooms/C0123ABCD replies=many",
+            "threads/harbour/channels/C0123ABCD on=latest",
+            "threads/harbour/channels/general",
+            "threads/harbour/channels/C0123ABCD on=title",
+            "threads/harbour/channels/C0123ABCD replies=many",
             "threads/harbour",
             "vault/pages/12 on=title",
         ];
@@ -4253,7 +4209,7 @@ mod tests {
         assert_eq!(
             units(&cell),
             [
-                "threads/harbour/rooms/C0123ABCD",
+                "threads/harbour/channels/C0123ABCD",
                 "threads/harbour",
                 "vault/pages/12"
             ],
@@ -4864,7 +4820,7 @@ mod tests {
         let shared = sensing_node(dir.path());
         let file = shared.sensing.file.clone().expect("the node's table");
         let text = json!({"sources": {"threads": {
-            "units": [[["harbour"], ["rooms"], "id"]],
+            "units": [[["harbour"], ["channels"], "id"]],
             "fields": {"latest": "stamp"},
         }}});
         fs::write(&file, text.to_string()).expect("written");
@@ -4876,18 +4832,18 @@ mod tests {
         assert!(open.sources().says("threads"), "and says its source");
         let owner = (58, 500);
         runs_pi(dir.path(), owner, "aaaaaa", "PI_SANDBOX=fence\0");
-        let room = "threads/harbour/rooms/C0123ABCD";
-        let body = presence("AAAAAA", Some(owner), &[room]);
+        let channel = "threads/harbour/channels/C0123ABCD";
+        let body = presence("AAAAAA", Some(owner), &[channel]);
         shared.store.start_here("aaaaaa", body, true);
         shared.gather_senses_once(&open).await;
         assert_eq!(covered(&shared.sensing), [""; 0], "nothing is taken");
         assert_eq!(
             crate::lines::said(),
             [format!(
-                "mycelium: a sense of AAAAAA (sense@0) isn't taken: {room} isn't open on this \
+                "mycelium: a sense of AAAAAA (sense@0) isn't taken: {channel} isn't open on this \
                  machine, where no unit is open: no ask of a cell opens it; a unit is opened in \
                  this node's table of senses, a file it is started with, and that isn't the \
-                 person's to do by hand: tell your orchestrator, as a finding, naming {room}"
+                 person's to do by hand: tell your orchestrator, as a finding, naming {channel}"
             )],
             "each sense is refused as under a table that says nothing"
         );
@@ -5094,7 +5050,7 @@ mod tests {
         let text = json!({
             "open": [TERN, "slack/harbour"],
             "sources": {"slack": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp"},
             }},
         });
@@ -5103,11 +5059,11 @@ mod tests {
         assert_eq!(why, None, "a table may say a source one of the seven is of");
         shared.sensing.tray.opened(&open);
         receptors_of(&shared, &["mail", "slack"]);
-        let room = "slack/harbour/rooms/C0123ABCD";
-        let body = presence("AAAAAA", None, &[room]);
+        let channel = "slack/harbour/channels/C0123ABCD";
+        let body = presence("AAAAAA", None, &[channel]);
         shared.store.start_here("aaaaaa", body, true);
         shared.gather_senses_once(&open).await;
-        assert_eq!(covered(&shared.sensing), [format!("wanted:{room}")]);
+        assert_eq!(covered(&shared.sensing), [format!("wanted:{channel}")]);
         assert_eq!(
             wanted_of_each(&shared),
             [
@@ -5193,7 +5149,7 @@ mod tests {
         let text = json!({
             "open": [TERN, "threads/harbour"],
             "sources": {"threads": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp"},
             }},
         });
@@ -5300,7 +5256,7 @@ mod tests {
         let shared = sensing_node(dir.path());
         let file = shared.sensing.file.clone().expect("the node's table");
         let text = json!({"sources": {"threads": {
-            "units": [[["harbour"], ["rooms"], "id"]],
+            "units": [[["harbour"], ["channels"], "id"]],
             "fields": {"latest": "stamp"},
         }}});
         fs::write(&file, text.to_string()).expect("written");
@@ -5333,7 +5289,7 @@ mod tests {
         let shared = sensing_node(dir.path());
         let file = shared.sensing.file.clone().expect("the node's table");
         let text = json!({"sources": {"threads": {
-            "units": [[["harbour"], ["rooms"], "id"]],
+            "units": [[["harbour"], ["channels"], "id"]],
             "fields": {"latest": "stamp"},
         }}});
         fs::write(&file, text.to_string()).expect("written");
@@ -5699,17 +5655,22 @@ mod tests {
              cell and no more"
         );
         let said = crate::lines::said();
-        for line in [
-            format!("mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"),
-            format!("mycelium: EVIL senses {TERN}/7 (sense@0)"),
-        ] {
-            assert!(said.contains(&line), "{line} is said: {said:?}");
-        }
-        let kept = format!("no longer senses {TERN}/12");
+        let line = format!("mycelium: EVIL senses {TERN}/7 (sense@0)");
+        assert!(said.contains(&line), "{line} is said: {said:?}");
+        let waits = "didn't tell the fence of AAAAAA, with 1 sense waiting on it";
         assert!(
-            !said.iter().any(|line| line.contains(&kept)),
-            "and neither takes the other's place: {said:?}"
+            said.iter().any(|line| line.contains(waits)),
+            "its own sense the twin's fence shuts waits on a look: {said:?}"
         );
+        for kept in [
+            format!("no longer senses {TERN}/12"),
+            format!("no longer senses {SKIFF}/3"),
+        ] {
+            assert!(
+                !said.iter().any(|line| line.contains(&kept)),
+                "and neither takes the other's place, nor is a wait said as a lowering: {said:?}"
+            );
+        }
     }
 
     #[tokio::test]

@@ -34,7 +34,10 @@ impl<S: Store> Shared<S> {
         who: Option<&Asker>,
     ) -> Reply {
         if let Some(why) = self.demand.makes_nothing() {
-            return Err(format!("nowhere: {}, and {why}", placement::said(misses)));
+            return Err(format!(
+                "nowhere: {}, and {why}",
+                placement::reasons_to(&asked.work, misses)
+            ));
         }
         let who = self.asker_held_or_read(who).await;
         let offer = self
@@ -63,15 +66,26 @@ impl<S: Store> Shared<S> {
         // doesn't read a provider's lack as the whole reason.
         offers.offers = self
             .offered_on_ground(offers.offers, fence)
-            .map_err(|why| format!("nowhere: {}, and {why}", placement::said(misses)))?;
+            .map_err(|why| {
+                format!(
+                    "nowhere: {}, and {why}",
+                    placement::reasons_to(work, misses)
+                )
+            })?;
         placement::to_make(
             work,
             rather_cuts,
             &offers.offers,
             &self.machines(),
-            &self.guarded,
+            self.guarded.word(),
         )
-        .map_err(|offered| nothing_offered(misses, &offered, &offers.unanswered))
+        .map_err(|offered| {
+            nothing_offered(
+                &placement::reasons_to(work, misses),
+                &offered,
+                &offers.unanswered,
+            )
+        })
         .cloned()
     }
 
@@ -264,7 +278,7 @@ impl<S: Store> Shared<S> {
             .collect();
         let machines = self.machines();
         let rather_cuts = rather_a_cutter(&asked);
-        let guarded = &self.guarded;
+        let guarded = self.guarded.word();
         if let Ok(offer) = placement::to_make(&asked.work, rather_cuts, &free, &machines, guarded) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;

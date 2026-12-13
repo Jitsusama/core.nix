@@ -9,65 +9,21 @@
 //! Long because those tests sit here beside the list they read, a
 //! place a key can be pressed at a time.
 
-use std::sync::OnceLock;
-
 /// The portal's keys, as the portal is built with them.
-const KEYS: &str = include_str!("../keys.toml");
-
-/// A key the leader takes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Verb {
-    /// The letter pressed after the leader.
-    pub key: char,
-    /// The verb it's named by.
-    pub verb: String,
-    /// What the float says the verb does.
-    pub says: String,
-}
+pub(crate) const KEYS: &str = include_str!("../keys.toml");
 
 /// One key of the file, and a field of it by name where it says one.
-fn said<'a>(key: &'a toml::Value, field: &str) -> Option<&'a str> {
+pub(crate) fn said<'a>(key: &'a toml::Value, field: &str) -> Option<&'a str> {
     key.get(field).and_then(toml::Value::as_str)
 }
 
 /// Every key the file lists.
-fn listed(keys: &str) -> Vec<toml::Value> {
+pub(crate) fn listed(keys: &str) -> Vec<toml::Value> {
     let keys: toml::Table = keys.parse().expect("the portal's keys are TOML");
     keys.get("key")
         .and_then(toml::Value::as_array)
         .cloned()
         .expect("the portal's keys list each as a key")
-}
-
-/// The keys the leader takes, in the file's order. A verb whose chord
-/// isn't the leader and one letter, or that doesn't say what it does,
-/// is a fault of the build, which the tests find before it ships.
-fn read(keys: &str) -> Vec<Verb> {
-    listed(keys)
-        .iter()
-        .filter_map(|key| {
-            let verb = said(key, "verb")?;
-            let chord = said(key, "chord").unwrap_or_default();
-            let mut led = chord.strip_prefix("Space ").unwrap_or_default().chars();
-            let (Some(letter), None) = (led.next(), led.next()) else {
-                panic!("the verb {verb} isn't the leader and a letter: {chord}");
-            };
-            let says = said(key, "says")
-                .unwrap_or_else(|| panic!("the verb {verb} doesn't say what it does"));
-            Some(Verb {
-                key: letter,
-                verb: verb.to_owned(),
-                says: says.to_owned(),
-            })
-        })
-        .collect()
-}
-
-/// The keys the leader takes, each with its verb and what the float
-/// says the verb does, in the order the float lists them.
-pub fn verbs() -> &'static [Verb] {
-    static VERBS: OnceLock<Vec<Verb>> = OnceLock::new();
-    VERBS.get_or_init(|| read(KEYS))
 }
 
 /// Every key the file lists, in its order: its chord, what it does
@@ -118,6 +74,7 @@ mod tests {
         Taken,
     };
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
+    use crate::verbs::{Lead, after};
     use crate::words::Word;
 
     /// Where a key works, as the file says it.
@@ -782,6 +739,13 @@ mod tests {
             "find" => (vec![Does::Choose(Step::First)], Mode::Find(String::new())),
             "close" => (vec![Does::Leave], Mode::Normal),
             "keys" => (vec![Does::Keys], Mode::Listed(String::new())),
+            "notes" => (
+                vec![Does::Messages {
+                    clear: false,
+                    newest: None,
+                }],
+                Mode::Normal,
+            ),
             other => panic!("the file names the verb {other}, which the tests can't judge"),
         }
     }
@@ -793,7 +757,12 @@ mod tests {
             .filter(|listed| listed.verb.is_some())
             .collect();
         // The float and the line name the verbs as the file lists them,
-        // each by the letter after the leader, in the file's order.
+        // each by the letter after the leader or after its `i`, in the
+        // file's order, the leader's first.
+        let named: Vec<String> = [Lead::Leader, Lead::Inside]
+            .into_iter()
+            .flat_map(|lead| crate::verbs::on_a_line(after(lead)))
+            .collect();
         let listed: Vec<String> = verbs
             .iter()
             .map(|Listed { chord, verb, .. }| {
@@ -801,11 +770,7 @@ mod tests {
                 format!("{letter} {}", verb.as_deref().unwrap_or_default())
             })
             .collect();
-        assert_eq!(
-            crate::verbs::on_a_line(),
-            listed,
-            "the line names other verbs"
-        );
+        assert_eq!(named, listed, "the line names other verbs");
         for Listed {
             chord, keys, verb, ..
         } in &verbs
@@ -948,8 +913,9 @@ mod tests {
         // keys as normal's, is refused, and so is Insert, which
         // begins nothing over his editor's selection. I and A give
         // them, as his editor's end a selection and type. A put
-        // over a selection is a change, and said to be none.
-        let not = ["Return", "Insert", "p", "P"].map(one);
+        // over a selection is a change, and said to be none, by
+        // each of its three keys.
+        let not = ["Return", "Insert", "p", "P", "Ctrl+V"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
@@ -967,15 +933,15 @@ mod tests {
 
     #[test]
     fn the_leader_takes_exactly_the_letters_the_key_map_lists_after_it() {
-        let led: Vec<Event> = verbs()
+        let led: Vec<Event> = after(Lead::Leader)
             .iter()
             .map(|verb| key(KeyCode::Char(verb.key), NONE))
             .collect();
         assert!(!led.is_empty(), "the leader has no verbs");
-        // The leader again is the leader waiting still, and Escape
-        // cancels it as it cancels any waiting key: neither is a verb,
-        // and neither is said not to be here.
-        let waits = [one("Space"), one("Escape")];
+        // The leader again is the leader waiting still, Escape cancels
+        // it as it cancels any waiting key, and its `i` waits for one
+        // key more (modes/led.rs): none is a verb or said not here.
+        let waits = [one("Space"), one("Escape"), one("i")];
         for second in every_key() {
             let mut modes = normal();
             let did = pressed(&mut modes, &[one("Space"), second.clone()]);
@@ -1232,26 +1198,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_verb_is_read_with_its_letter_and_what_the_float_says_of_it() {
-        let read = read(
-            "[[key]]\nchord = \"Space x\"\ndoes = \"Try it\"\nverb = \"try\"\nsays = \"it\"\n\
-             [[key]]\nchord = \"x\"\ndoes = \"No verb\"\n",
-        );
-        let tried = Verb {
-            key: 'x',
-            verb: "try".to_owned(),
-            says: "it".to_owned(),
-        };
-        assert_eq!(read, [tried]);
-    }
-
-    #[test]
-    #[should_panic(expected = "the verb try isn't the leader and a letter: g x")]
-    fn a_verb_the_leader_doesn_t_take_is_a_fault_of_the_build() {
-        read("[[key]]\nchord = \"g x\"\ndoes = \"Try it\"\nverb = \"try\"\nsays = \"it\"\n");
-    }
-
     /// Neovim's own word on which runs of keys with an arrow it takes
     /// as the same run with the arrow's letter, each from the same
     /// place of the same lines, by where the cursor rests, what was
@@ -1295,16 +1241,43 @@ mod tests {
     /// has it of the arrows: a line is the run with Backspace, Home
     /// or End, alone or with Ctrl, with Insert, or with a Delete
     /// that takes a count's figure back, the run with the letters
-    /// it stands for, and `same`. Left out are the runs Neovim
-    /// takes as one and the portal doesn't: a Backspace that goes
-    /// on to the line before, `y` before Ctrl+Home or Ctrl+End,
-    /// and a Delete in a count typed after `y`.
+    /// it stands for, and `same`. Left out are `y` before Ctrl+End,
+    /// which no letters say (moved.rs), and the runs Neovim takes
+    /// as one and the portal doesn't: a Backspace that goes on to
+    /// the line before, and a Delete in a count typed after `y`.
     const BESIDE: &str = include_str!("modes/beside.neovim.txt");
 
     #[test]
     fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
         let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
-        assert_eq!(as_one, 28, "the runs Neovim takes as one");
+        assert_eq!(as_one, 31, "the runs Neovim takes as one");
+    }
+
+    #[test]
+    fn a_key_neovim_takes_as_letters_is_listed_as_its_letters_are() {
+        // A count's figure is no key of a chord, and a Delete only
+        // takes one back.
+        let chord = |run: &str| {
+            let keys = run.split(' ');
+            let keys = keys.filter(|key| !matches!(key.parse::<u32>(), Ok(1..)));
+            keys.collect::<Vec<_>>().join(" ")
+        };
+        let listed = chords();
+        let does = |chord: &str| {
+            let said = |key: &&Listed| key.chord == chord && key.when.is_empty();
+            listed.iter().find(said).map(|key| key.does.clone())
+        };
+        let mut held = 0;
+        for line in BESIDE.lines().filter(|line| !line.contains("Delete")) {
+            let said: Vec<&str> = line.split('\t').collect();
+            // Only where the key map lists the letters is the key
+            // held to their sentence.
+            if let Some(as_letters) = does(&chord(said[1])) {
+                assert_eq!(does(&chord(said[0])), Some(as_letters), "{line}");
+                held += 1;
+            }
+        }
+        assert_eq!(held, 17, "the runs whose letters the key map lists");
     }
 
     /// Neovim's own word on a key that would change a buffer it
@@ -1371,6 +1344,7 @@ mod tests {
         }
         assert_eq!(PUTS.lines().count(), 3, "the runs read");
         // Over a selection it is a change as any other is.
+        let unchanged = "E21: Cannot make changes, 'modifiable' is off";
         for run in ["v p", "V P", "v 3 p", "v w P"] {
             let mut modes = normal();
             let keys: Vec<Event> = run.split(' ').map(one).collect();
@@ -1378,8 +1352,24 @@ mod tests {
             let put: Vec<String> = did.iter().filter_map(put_times).collect();
             assert_eq!(put, [""; 0], "{run} put");
             let noted: Vec<&str> = modes.note.iter().flatten().map(String::as_str).collect();
-            let unchanged = "E21: Cannot make changes, 'modifiable' is off";
             assert_eq!(noted, [unchanged], "{run}");
+            assert_eq!(modes.selects(), None, "{run} left a selection");
+        }
+        // The chord he pastes by with the keys the cell's puts as
+        // `p` does with the keys the window's, which his editor's
+        // doesn't: over a selection it says what `p` says there.
+        for (run, times, said) in [
+            ("Ctrl+V", &["1"][..], None),
+            ("3 Ctrl+V", &["3"][..], None),
+            ("v Ctrl+V", &[][..], Some(unchanged)),
+        ] {
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            let did = pressed(&mut modes, &keys);
+            let put: Vec<String> = did.iter().filter_map(put_times).collect();
+            assert_eq!(put, times, "how often {run} puts");
+            let noted = modes.note.as_ref().map(|note| note[0].as_str());
+            assert_eq!(noted, said, "what {run} said");
             assert_eq!(modes.selects(), None, "{run} left a selection");
         }
     }

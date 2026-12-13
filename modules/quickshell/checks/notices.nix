@@ -69,12 +69,20 @@
   # held notices, his away mark, his locked screen and his keys an hour
   # still, where held notices alone held it; his safe word knocks whatever
   # holds, a knock held or one just made spending no burst of its; a
-  # message behind his safe word's knock makes no second; a clock set
-  # back mutes nothing; and each knock, and each one held, is said once
-  # in the journal with why
-  # (modules/quickshell/tests/knocks-said.sh reads the lines in order), as
-  # modules/quickshell/tests/knocks.qml drives Knocks.qml through
-  # Quickshell itself, at a time the cases say, with niri, the shell's
+  # message behind his safe word's knock makes no second; a burst is what
+  # the shell's monotonic clock and the wall's both call one, where the
+  # wall's alone coming round to a stamp left ahead of it took his safe
+  # word's sound and the monotonic alone stood still through a sleep, so
+  # a sleep, either clock gone back, the monotonic one stood still, a
+  # clock that answers nothing and one whose read throws each knock,
+  # each behind a line that says so, and leave the burst that stood, so
+  # a good read behind either is held as before, and a message held
+  # while the read throws is still held; and each knock, and each one
+  # held, is said once in the journal with why
+  # (modules/quickshell/tests/knocks-said.sh reads the lines in order),
+  # as modules/quickshell/tests/knocks.qml drives Knocks.qml
+  # through Quickshell itself, its first knock on the clocks a desktop
+  # runs and the rest at a time the cases say, with niri, the shell's
   # options, held notices and what the sessions say of him stood in for.
   the-knock-is-held-as-the-bell-is =
     let
@@ -268,8 +276,11 @@
   # launcher shows them, and counts the rest; what's playing takes it for
   # its moment over one that can wait, and a notice stays as long as its
   # sender asked, else five seconds, ten with something to do; and a line
-  # waiting on its frame stops asking for one niri dropped ten seconds on
-  # (modules/quickshell/tests/notice-line.qml).
+  # waiting on its frame stops asking for one niri dropped ten seconds on;
+  # and the journal's line for a knock whose clock went unread says why
+  # on one line of a bounded length, whatever was thrown, and which
+  # clock answered no time, a moment being one only with a number on
+  # both clocks (modules/quickshell/tests/notice-line.qml).
   the-arrival-line-shows-what-still-waits =
     let
       qt = pkgs.qt6.qtdeclarative;

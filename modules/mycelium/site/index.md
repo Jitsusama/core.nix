@@ -31,8 +31,21 @@ on it acts on the network.
   cell the keys are on.
 - **Names stand beside few marks:** the cell the keys are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
-  three. Every other cell is a mark until the keys or the pointer are on
-  it.
+  three. A long name is cut short at rest, and whole on the cell the keys
+  or the pointer are on. A name stands only where it hides nothing of the
+  web: one of the busiest with no clear spot is not said, and one that
+  needs him stands off the web's dense middle, on a hair back to its
+  mark. Every other cell is a mark until the keys or the pointer are on
+  it, or the view goes closer.
+- **The map goes closer** as any map does: the wheel or a pinch where the
+  pointer is, a drag to move the web, a double press on open ground, and
+  plus, minus and 0 by key. Closer, a mark is a little larger, lines and
+  names keep their size, and more cells in sight say their names, every
+  one from three times in, each where it stands clear. The view goes
+  from the whole web to six times in; it is not kept in the address.
+  Closer, the view follows the keys: where they land on a cell out of
+  sight, by an arrow past the window's edge, a find or stepping out of
+  a cell, it moves just far enough to show that cell and its name.
 - **A cell opens where it lies.** The map goes in to it and the cells it
   talks with, the rest falls back, and its outline hangs beside it: its
   name, what it says and when; what it is for; each plan it keeps; who
@@ -58,14 +71,19 @@ on it acts on the network.
   that needs him or is stuck, a row for a machine or builder in trouble,
   the rest folded by how they stand, and last two closed rows, the
   realm's balance and what the cells spent today, each opened in place.
+  A row is one line: a name or a phrase too long for it is cut at its
+  end, and whole once the row is open. A machine's row says how many
+  cells it holds and why it wants tending, and its figures once open.
 
 ## Keys
 
 | Key              | Does                                                         |
 | ---------------- | ------------------------------------------------------------ |
-| Arrows, h j k l  | Walk to the nearest cell in sight that way                   |
+| Arrows, h j k l  | Walk to the nearest cell that way; closer, the view follows  |
 | Return           | Go in to the cell the keys are on, or back out of it         |
-| -                | Step back out of what is open                                |
+| +                | Go closer to the web, about the cell the keys are on         |
+| 0                | Show the whole web again                                     |
+| -                | Step back out of what is open, then out of a closer view     |
 | n                | Go in to the next cell that needs him                        |
 | /                | Find a cell by its name; Return goes to the first found      |
 | Esc              | Let go of the name being found                               |
@@ -76,8 +94,11 @@ on it acts on the network.
 | s                | Start new work, from the open cell unless its tick is cleared |
 | ?, F1            | The list of keys                                             |
 
-An arrow lands on the nearest cell within 45 degrees of it, or stays and
-says so at the foot, and the opposite arrow comes straight back. With a
+An arrow lands on the nearest cell in sight within 45 degrees of it, and
+the opposite arrow comes straight back. In a closer view, where none in
+sight lies that way, it steps on to the nearest past the window's edge
+and the view follows; it stays, and says so at the foot, only where the
+web ends. Plus at the closest view says so too. With a
 cell open the arrows walk it and the cells it talks with that can be
 seen; one off the window or under its outline is reached by a find or by
 its address. As an outline the page answers the keys every outline of

@@ -13,7 +13,7 @@ use std::ffi::OsString;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
-use super::{is_file, is_folder, real};
+use super::{is_folder, real};
 
 /// The folder, in the daemon's own of the runtime folder, holding each
 /// such ask's folder, named by the ask's id.
@@ -55,21 +55,32 @@ pub(super) fn removed(runtime: &Path, id: &str) {
     }
 }
 
-/// bubblewrap's arguments emptying what the fence's list names from
-/// `home` that lies outside it, a link's target that leads there: all
-/// that still needs hiding once the home is emptied whole.
+/// bubblewrap's arguments emptying what the fence's list and the
+/// machine's own rows name from `home` that lies outside it, a link's
+/// target that leads there: all that still needs hiding once the home is
+/// emptied whole. A folder is made empty and anything else read as
+/// empty, and a row under a folder already made empty is passed by,
+/// since bubblewrap can't make a place to mount on inside it.
 pub(super) fn hiding_outside(home: &Path, listed: &[String]) -> Vec<OsString> {
     let within = real(home).unwrap_or_else(|| home.to_owned());
     let mut args: Vec<OsString> = Vec::new();
+    let mut emptied: Vec<PathBuf> = Vec::new();
     for listed in listed {
         let named = listed.strip_suffix('/').unwrap_or(listed);
         let Some(over) = real(&home.join(named)).filter(|over| !over.starts_with(&within)) else {
             continue;
         };
+        if emptied
+            .iter()
+            .any(|folder| over != *folder && over.starts_with(folder))
+        {
+            continue;
+        }
         if is_folder(&over) {
             args.extend(["--tmpfs".into(), over.clone().into()]);
-            args.extend(["--remount-ro".into(), over.into()]);
-        } else if is_file(&over) {
+            args.extend(["--remount-ro".into(), over.clone().into()]);
+            emptied.push(over);
+        } else {
             args.extend(["--ro-bind".into(), "/dev/null".into(), over.into()]);
         }
     }

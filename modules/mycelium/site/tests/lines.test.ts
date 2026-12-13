@@ -4,8 +4,9 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import {
-  type Box,
   bowed,
+  type Box,
+  coarse,
   holeClips,
   KNOCK_PX,
   knockedOut,
@@ -14,8 +15,10 @@ import {
   lineSteps,
   overlap,
   quadAt,
+  type Run,
   saidLines,
   straight,
+  stretchIn,
 } from "../lines.ts";
 
 /** A straight line along y = `y` from x = 0 to x = `to`. */
@@ -82,4 +85,36 @@ it("says each line on the canvas, split where a name knocks it out", () => {
   const [left, right] = split;
   const ends = [left?.at(-1)?.[0] ?? 0, right?.[0]?.[0] ?? 0];
   assert.ok(ends[0] < 40 - KNOCK_PX && ends[1] > 60 + KNOCK_PX, `the halves end at ${ends}`);
+});
+
+it("says the stretch of a straight run inside a box, and none where it passes it by", () => {
+  const box: Run = [100, 100, 200, 120];
+  assert.deepEqual(stretchIn([0, 110, 400, 110], box), [0.25, 0.5], "a quarter to a half along");
+  assert.deepEqual(stretchIn([150, 105, 160, 115], box), [0, 1], "one wholly inside is all in it");
+  assert.equal(stretchIn([0, 0, 400, 90], box), undefined, "one that runs over it is not");
+  assert.equal(
+    stretchIn([0, 130, 90, 0], box),
+    undefined,
+    "nor one that cuts a corner off outside",
+  );
+  const clipped = stretchIn([90, 112, 108, 124], box);
+  assert.ok(clipped && clipped[1] - clipped[0] < 0.3, "one that clips its corner is in it briefly");
+  assert.deepEqual(
+    stretchIn([150, 0, 150, 400], box),
+    [0.25, 0.3],
+    "one straight down, where it crosses",
+  );
+});
+
+it("reads a ground coarsely: a box over a cell a run touches is taken, one well off it is not", () => {
+  const taken = coarse({ width: 400, height: 300 }, [[0, 150, 400, 150]], 2);
+  assert.equal(taken(100, 140, 200, 160), true, "across the run");
+  assert.equal(taken(100, 100, 200, 119), false, "well over it");
+  assert.equal(taken(100, 160, 200, 180), false, "well under it");
+  assert.equal(taken(100, 100, 200, 149), true, "within the run's room: refused, and not judged");
+  assert.equal(taken(-500, -500, 900, 900), true, "one past the ground's edges is read to them");
+  const none = coarse({ width: 400, height: 300 }, [], 2);
+  assert.equal(none(0, 0, 400, 300), false, "a ground of no runs has nothing taken");
+  const off = coarse({ width: 400, height: 300 }, [[-900, -50, -100, -20]], 2);
+  assert.equal(off(0, 0, 400, 300), false, "nor has one whose runs lie off it");
 });

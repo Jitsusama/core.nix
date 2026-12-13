@@ -100,7 +100,8 @@ function dayAt(now: number): string {
 /**
  * The days up to today's. The guard keeps a day dated after today, which a clock
  * that ran ahead left, and its command says none until the calendar reaches it;
- * neither does the page. A day that is no date is kept, and said as written.
+ * neither does the page. A day that is no date is kept, and said as written: an
+ * older daemon told one, where today's tells it as nothing and its day is left off.
  */
 function upTo(days: readonly Day[], now: number): readonly Day[] {
   const today = dayAt(now);

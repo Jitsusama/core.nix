@@ -8,7 +8,7 @@
 // whoever checks from outside (lines.ts).
 
 import type { Box as Room } from "./layout.ts";
-import { type Box, holeClips, type Line, type Point, quadAt, saidLines } from "./lines.ts";
+import { type Box, holeClips, type Line, saidLines } from "./lines.ts";
 
 /** Which ink a line is drawn in: talk's green, the page's tint for the cursor's, or gold. */
 type Ink = "talk" | "tint" | "gold";
@@ -123,16 +123,5 @@ function said(
   );
 }
 
-/** Points along `line`, about every `apart` px, its two ends left out: what a name avoids. */
-function samples(line: Line, apart: number): Point[] {
-  const [p, , q] = line;
-  const count = Math.max(2, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / apart));
-  const points: Point[] = [];
-  for (let at = 1; at < count; at += 1) {
-    points.push(quadAt(line, at / count));
-  }
-  return points;
-}
-
 export type { Ink, Inks, Painting, Stroke };
-export { paint, said, samples };
+export { paint, said };

@@ -1,8 +1,8 @@
-//! A run fed its asker's input at a node's socket: the person, 12
-//! December 2026, of a picture pasted into a cell on another machine,
-//! "we need this to work regardless of where the cell is". A run's
-//! ask says how many bytes follow it and names its command beside
-//! them; the lines after carry the bytes and then say they ended.
+//! A run fed its asker's input at a node's socket, so what is
+//! pasted into a cell on another machine reaches it wherever the
+//! cell is. A run's ask says how many bytes follow it and names its
+//! command beside them; the lines after carry the bytes and then say
+//! they ended.
 //! The node holds what comes to that count, feeds the command while
 //! it hands on what the command says, closes the command's input
 //! only on the end said at the count, and keeps the count, never the
@@ -13,7 +13,9 @@
 //! A fed run placed on a machine this node dialled is fed across the
 //! link: the same bytes reach the command there, both nodes keep the
 //! count, and an asker or a link that goes before the input's end
-//! stops the command there, which reads no end.
+//! stops the command there, which reads no end. One placed on a
+//! machine that dialled this node, whose link here carries no input,
+//! is refused in words that name which machine dialled which.
 
 use std::io::{BufRead as _, Write as _};
 use std::os::unix::net::UnixStream;
@@ -21,6 +23,7 @@ use std::os::unix::net::UnixStream;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
+use super::carried::{carried, heard, node};
 use super::*;
 use crate::run::fed;
 
@@ -87,14 +90,14 @@ async fn kept(socket: &Path, lines: usize) -> (String, Vec<Value>) {
     .expect("the record is kept in time")
 }
 
-// A lead's ruling of 12 December 2026, its fourth term: 4 MiB and
+// No end waits to write while it has something to read: 4 MiB and
 // more go through `cat` and come back the same, on one machine. `cat`
 // says each byte back as it reads it, so a node that read its asker's
 // whole input before it wrote what the command said would stand
 // still, and so would a client that wrote it all before it read. The
-// second term: the record's first line says how many bytes the ask
-// said and its last how many reached the command's step, and the
-// record holds none of them.
+// record's first line says how many bytes the ask said and its last
+// how many reached the command's step, and the record holds none of
+// them.
 #[tokio::test]
 async fn a_run_fed_at_a_nodes_socket_reads_its_askers_input_whole_and_is_kept_by_its_count() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -243,10 +246,8 @@ async fn said_of(
 
 /// The one line `said` holds, a run stopped for `why`.
 fn stopped_for(why: &str) -> Vec<Value> {
-    vec![json!({"Failed": format!(
-        "the run was stopped: {why}: a session that meets this tells its orchestrator, as a \
-         finding"
-    )})]
+    let tells = crate::acts::TELLS;
+    vec![json!({"Failed": format!("the run was stopped: {why}: {tells}")})]
 }
 
 // The second term: an end said before the count, bytes past it, and
@@ -378,31 +379,33 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
     let socket = dir.path().join("skiff").join("work.sock");
     let _running = alone(&Memory::default(), "skiff", &socket);
     asks_as_person(&socket);
+    let tells = crate::acts::TELLS;
     let fed = json!(fed_run_of("skiff", "cat", 4));
     let mut acts = fed.clone();
     acts["act"] = json!({"name": "says-so"});
     assert_eq!(
         refused(&socket, json!({"Run": acts})).await,
-        json!({"Err": "an act takes no input, so nothing was started: a session that meets this \
-                       tells its orchestrator, as a finding"}),
+        json!({"Err": format!("an act takes no input, so nothing was started: {tells}")}),
         "an act is fed nothing"
     );
     let mut two = fed.clone();
     two["command"] = json!(["true"]);
     assert_eq!(
         refused(&socket, json!({"Run": two})).await,
-        json!({"Err": "a run that is fed names one command, beside its input, and this names \
-                       another of its own too, so nothing was started: a session that meets \
-                       this tells its orchestrator, as a finding"}),
+        json!({"Err": format!(
+            "a run that is fed names one command, beside its input, and this names another \
+             of its own too, so nothing was started: {tells}"
+        )}),
         "a command beside the one it is fed for"
     );
     let mut many = fed.clone();
     many["fed"]["bytes"] = json!(16_777_217);
     assert_eq!(
         refused(&socket, json!({"Run": many})).await,
-        json!({"Err": "its input is 16777217 bytes, and a run is fed 16777216 at most, so \
-                       nothing was started: a session that meets this tells its \
-                       orchestrator, as a finding"}),
+        json!({"Err": format!(
+            "its input is 16777217 bytes, and a run is fed 16777216 at most, so nothing was \
+             started: {tells}"
+        )}),
         "more bytes than a run is fed"
     );
     let mut none = fed;
@@ -452,12 +455,12 @@ fn socket_of(dir: &Path, machine: &str) -> PathBuf {
     dir.join(machine).join("work.sock")
 }
 
-// The person's words above, met where the cell is on a machine this
-// node dialled: the input crosses the link a piece at a time. The
-// ruling's fourth term across a link: 4 MiB and more through `cat`
-// on kestrel, asked of skiff, come back the same, so no end of the
-// link and neither node waits to write while it has something to
-// read. Each node keeps the count in its own record, and no byte.
+// The same where the cell is on a machine this node dialled: the
+// input crosses the link a piece at a time, and 4 MiB and more
+// through `cat` on kestrel, asked of skiff, come back the same, so
+// no end of the link and neither node waits to write while it has
+// something to read. Each node keeps the count in its own record,
+// and no byte.
 #[tokio::test]
 async fn a_fed_run_placed_on_a_machine_this_node_dialled_is_fed_across_the_link_and_kept_by_both() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -552,10 +555,9 @@ async fn an_asker_that_hangs_up_before_its_input_ended_stops_the_command_on_the_
     stop(nodes).await;
 }
 
-// The ruling's first term: a link that drops while a run is fed
-// stops the command on the other machine, which reads no end. The
-// link drops here as skiff's node stops, once the command said it
-// read what had crossed.
+// A link that drops while a run is fed stops the command on the
+// other machine, which reads no end. The link drops here as skiff's
+// node stops, once the command said it read what had crossed.
 #[tokio::test]
 async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -606,5 +608,46 @@ async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_e
     assert!(
         matches!(stopped, Ok(Ok(Ok(())))),
         "kestrel's node stops cleanly: {stopped:?}"
+    );
+}
+
+// The node's end of a link another machine dialled answers a fed run
+// itself where that link's process didn't say it carries a run's
+// input, in words that name neither machine. What the node makes of
+// them for the run's asker names both: the one that dialled, and
+// this one as where the link's process runs. Whoever keeps each goes
+// by which is which, and the link is handed nothing of the run. The
+// run is asked as the node asks one it placed on tern, by no socket:
+// no case here has a realm that places a run on a machine that
+// dialled in.
+#[tokio::test]
+async fn a_fed_run_for_a_machine_whose_link_here_carries_no_input_names_who_dialled_whom() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let older = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let run = fed_run_of("tern", "cat", 3);
+    let (_feeder, pieces) = fed::pieces();
+    let asking = run_asked::afar(&shared.asks, ("tern", "skiff"), run, Some(pieces));
+    let answered = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link that carries no input was handed {handed}"),
+        answered = asking => answered.map(drop),
+    };
+    assert_eq!(
+        answered,
+        Err(format!(
+            "the link tern dialled to skiff is run on skiff by a build from before one fed a \
+             run over a link another machine dialled, so nothing was started and none of its \
+             input was sent: the line of skiff's authorized keys that lets tern in names the \
+             program that runs that link; where that program now runs a build that feeds such \
+             a run, tern dialling skiff again mends it, which is for whoever keeps tern to \
+             bring about; where it doesn't, it running one that does comes first, which is \
+             for whoever keeps skiff; no call of mycelium's does either: {}",
+            crate::acts::TELLS
+        )),
+        "the asker reads tern as the machine that dialled and skiff as where its link runs"
     );
 }

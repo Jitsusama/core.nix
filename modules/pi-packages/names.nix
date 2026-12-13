@@ -30,4 +30,12 @@ rec {
   # settings, and one not names alone is fetched from somewhere other
   # than it reads.
   placed = path: named path && hostAndPath path;
+
+  # Whether `ref` is a ref said whole, as the program asks of one a
+  # package follows (`names_a_ref`): `refs`, then two names or more of
+  # letters, digits, `-`, `_` and `.`, none of them `.` or `..`.
+  followed =
+    ref:
+    builtins.match "refs(/[A-Za-z0-9_.-]+)(/[A-Za-z0-9_.-]+)+" ref != null
+    && lib.all isName (lib.splitString "/" ref);
 }

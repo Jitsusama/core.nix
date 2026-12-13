@@ -22,6 +22,7 @@ use mycelium::node::recall_bounds::{
     WORD_LONGEST, WORDS_MOST,
 };
 use mycelium::receptor::Source;
+use mycelium::run::fed;
 use mycelium::share::exchange::{
     LARGEST_FILE, MOST_BYTES, MOST_FILES, WORKER_LARGEST, kept_from_a_keeper,
 };
@@ -32,9 +33,11 @@ const PAGES_FOLLOW: &str = "Its pages, one for each subject, read in this order:
 
 /// PROTOCOL.md as it reads: its opening, then each page under
 /// protocol/ in the order its list names them, read when the test runs
-/// so a page added to the list is read without a word here. The
-/// document wraps its lines, so a run of spaces of any kind counts as
-/// one.
+/// so a page added to the list is read without a word here. A line of
+/// the list that names no page would leave its page unread and every
+/// case that looks for its words red for another reason, so it fails
+/// here, naming the line. The document wraps its lines, so a run of
+/// spaces of any kind counts as one.
 fn protocol() -> String {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let read = |name: &str| {
@@ -47,8 +50,14 @@ fn protocol() -> String {
         .unwrap_or_else(|| panic!("PROTOCOL.md has no line «{PAGES_FOLLOW}»"));
     let pages: Vec<&str> = list
         .lines()
-        .filter_map(|line| line.trim_start().strip_prefix("- [")?.split_once("]("))
-        .filter_map(|(_, rest)| rest.strip_suffix(')'))
+        .filter_map(|line| Some((line, line.trim_start().strip_prefix("- [")?)))
+        .map(|(line, named)| {
+            (named.split_once("]("))
+                .and_then(|(_, rest)| rest.trim_end().strip_suffix(')'))
+                .unwrap_or_else(|| {
+                    panic!("PROTOCOL.md's list names a page, `- [Title](PAGE)`, on: {line}")
+                })
+        })
         .collect();
     assert!(
         pages.len() > 1,
@@ -493,7 +502,7 @@ fn what_is_written_of_a_room_says_the_flag_would_tell_one_and_what_weighs_a_rela
     for written in [
         "This flag is the first of them, and tells no room while none is started with it;",
         "every relay but its maker's is taken as an agent's ([A Link](a-link.md#a-link)).",
-        "on a room as it runs that end is believed no more than a session.",
+        "on a worker machine as it runs that end is believed no more than a session.",
         "A node that does hold them so writes each hand it takes whole to",
         "where another machine than its maker relays it.",
     ] {
@@ -712,4 +721,51 @@ fn what_is_written_of_a_viewers_name_said_twice_is_what_an_attach_refuses_it_by(
     ] {
         assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
     }
+}
+
+// A program that reads a session's share reads the word beside its
+// sentence, and is written from the page. So the page names each of
+// the three words a node says (src/node/tests/shares_quest/how.rs
+// holds a node to them) where it tells the answer, before it tells
+// the sentence, and the letters a reader that knows no word falls
+// back to (tests/share_read.rs holds each sentence to them, with
+// the space before them that follows the id).
+#[test]
+fn what_is_written_of_a_sessions_share_names_each_word_its_answer_says() {
+    let protocol = protocol();
+    let answer = r#"`{"Ok": {"Shared": {"quest", "said", "how"}}}`"#;
+    let (_, after) = protocol
+        .split_once(answer)
+        .unwrap_or_else(|| panic!("no page tells a session's share's answer as {answer}"));
+    let sentence = "Of one shared by the ask the sentence says";
+    let (tells, _) = after
+        .split_once(sentence)
+        .unwrap_or_else(|| panic!("no page goes on, after that answer: {sentence}"));
+    for said in [
+        "`now` says the quest was shared by this ask",
+        "`already`, that it was shared here before the ask in its own right",
+        "`above`, that it was shared here before the ask only as a quest above another",
+        "which beside any word holds `is shared here` after the quest's id",
+    ] {
+        assert!(
+            tells.contains(said),
+            "PROTOCOL.md says, where it tells the answer: {said}"
+        );
+    }
+}
+
+// What a fed run's asker reads of a link another machine dialled that
+// an older build runs says whose act mends it, and whoever keeps a
+// machine goes by the page's copy: the two are laid by hand apart.
+#[test]
+fn what_is_written_of_a_fed_run_for_a_link_an_older_build_runs_is_what_the_node_says() {
+    let said = fed::afar(fed::FROM_AN_OLDER_LINK.to_owned(), ("<machine>", "<here>"));
+    let quoted = said
+        .strip_suffix(mycelium::acts::TELLS)
+        .map(str::trim_end)
+        .expect("it ends with who to tell");
+    assert!(
+        protocol().contains(&format!("`{quoted}` and who to tell")),
+        "PROTOCOL.md quotes, and then says who is told: {quoted}"
+    );
 }

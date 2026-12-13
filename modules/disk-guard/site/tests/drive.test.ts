@@ -1,13 +1,14 @@
 // The drives' log reckoned for the drive's row: one drive over the days
 // kept, two by their names, a drive there on only some days, one whose
 // only day is still being written, its wear from one day, what the machine
-// swapped out said once, and a day after today left unsaid.
+// swapped out said once, a day after today left unsaid, and a day the
+// daemon told as nothing left off.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { logOf } from "../drive.ts";
 import { size } from "../words.ts";
-import { at, GIB, read, told } from "./day.ts";
+import { at, GIB, read, theDay, told } from "./day.ts";
 import { NOW, withDrive, written } from "./drawn.ts";
 
 it("one drive is written a day the mean of the days before its newest, which is still open", () => {
@@ -121,5 +122,21 @@ it("a day after today is left unsaid, and no day kept is no log", () => {
     logOf(read(told({ written: months })).days, NOW)?.span,
     "28 Nov to 10 Dec",
     "a span across two months names both",
+  );
+});
+
+it("a day the daemon told as nothing is left off with its sizes, and the others stay", () => {
+  // The daemon tells a day that isn't written as one as nothing, and leaves its sizes.
+  const days = written().map((each, nth) => (nth === 3 ? { ...each, day: null } : each));
+  const peaks = (theDay()["swap_peaks"] as object[]).map((peak) => ({ ...peak, day: null }));
+  const account = read(told({ written: days, swap_peaks: peaks }));
+  assert.deepEqual(
+    [account.days.length, account.peaks.length],
+    [written().length - 1, 0],
+    "a day or a peak with no day to say it under was kept",
+  );
+  assert.ok(
+    !account.days.some((day) => day.day === written()[3]?.day),
+    "the day told as nothing should be the one left off",
   );
 });

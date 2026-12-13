@@ -1,0 +1,337 @@
+//! What an end takes a machine held by its reach for, asked of what
+//! it keeps of the two machines by hand, past the room of the file
+//! that holds the rest of such cases (`../../declared_heard.rs`):
+//! when its leaving is spread, and what the words it keeps are said
+//! to wait on.
+
+use super::*;
+use crate::link::{Here, Homed, Reached, Rehomed, There};
+
+/// What skiff's end of a link with tern keeps of the two machines
+/// once skiff has said what it declares, `own`, and tern what it
+/// does, `other`, each judged by `guarded`; tern `made` skiff or
+/// didn't.
+fn taken(
+    own: Option<&crate::declared::Declared>,
+    other: Option<&crate::declared::Declared>,
+    guarded: &Guarded,
+    made: bool,
+) -> Homed {
+    let mut homed = Homed::new(
+        true,
+        Here::Asking,
+        There::Unheard,
+        made,
+        Reached::AsItDeclares,
+    );
+    says_itself(&mut homed, own, guarded);
+    homed.heard(other, other.is_none(), guarded);
+    homed.settle();
+    homed
+}
+
+/// Has skiff say to `homed` what it declares, `own`, or that it
+/// declares nothing, judged by `guarded`.
+fn says_itself(homed: &mut Homed, own: Option<&crate::declared::Declared>, guarded: &Guarded) {
+    let mut skiff = crate::placement::tests::machine("skiff", "linux", 60, &[]);
+    skiff.declared = own.cloned();
+    skiff.declares_nothing = own.is_none();
+    homed.said(&skiff, guarded);
+}
+
+/// Whether `homed`'s link, ending now, leaves after its part of
+/// ten seconds and not at once.
+fn leaves_spread(homed: &Homed) -> bool {
+    homed.leaves == crate::link::node_away::Leaves::Spread
+}
+
+/// What the words skiff keeps from tern are said to wait on, as
+/// `homed` takes the two machines.
+fn waits_because(homed: &Homed) -> String {
+    messages::sent::held_back::waited_on(homed, "skiff", "tern")
+}
+
+/// What skiff's log is told at a keep of the words it keeps from
+/// tern, where `counts` of them wait and are set aside, as `homed`
+/// takes the two machines.
+fn waits_told(homed: &Homed, counts: (usize, usize)) -> String {
+    let why = waits_because(homed);
+    messages::sent::held_back::waits_said(("skiff", "tern"), counts, &why)
+}
+
+/// What skiff's log is told as its link to tern ends having
+/// `let_go` of words that waited.
+fn ends_told(let_go: usize) -> String {
+    messages::sent::held_back::let_go_said("skiff", "tern", let_go)
+}
+
+/// Why skiff answers tern no quest as a machine beside it, over a
+/// link `proven` or not, as `homed` takes the two machines.
+fn beside_told(homed: &Homed, proven: bool) -> Option<String> {
+    let stands = stands_beside((homed.here, homed.there), false, proven);
+    let held = matches!(homed.here, Here::Held);
+    asks::quests::no_quest_beside(stands, held, "skiff", "tern")
+}
+
+/// A machine that costs money, which makes it a worker under any
+/// answer.
+fn paid() -> crate::declared::Declared {
+    serde_json::from_value(json!({
+        "reach": ["cove"], "outlives": [], "costs_money": true, "taints": []
+    }))
+    .expect("a declaration")
+}
+
+// Our council 000018, four of its reviewers: the mark that spreads
+// a leaving was set by any step out of the hold and never taken
+// back, so a link that left its hold and went on slept at an
+// ending days later, and told its log of an answer that moved
+// nothing. A link leaves spread only where a machine left its hold
+// as the end came to hold an answer, and the judging that follows
+// ends the link: the end's own machine, with something of a quest
+// let go meanwhile, or the other end's. One that left its hold
+// with the link going on leaves at once whenever it ends after,
+// and so does one whose machine left its hold by what it declares
+// under the same silence.
+#[test]
+fn a_link_leaves_spread_only_where_an_answer_ends_it_by_taking_a_machine_out_of_its_hold() {
+    let (unanswered, none) = (Guarded::of_no_node(), Guarded::of(&[]));
+    let (cove, plain) = (reaches("cove"), crate::declared::Declared::default());
+
+    let mut own = taken(Some(&cove), Some(&cove), &unanswered, false);
+    assert!(
+        own.now().is_none() && !own.over(),
+        "two held ends share nothing"
+    );
+    own.lets_go();
+    says_itself(&mut own, Some(&cove), &none);
+    assert_eq!(
+        own.settle(),
+        Some(Rehomed::Again),
+        "an answer, and it would begin"
+    );
+    assert!(
+        own.over() && leaves_spread(&own),
+        "the end's own machine left its hold by an answer, which ends the link: spread"
+    );
+
+    let mut other = taken(Some(&plain), Some(&cove), &unanswered, false);
+    other.heard(Some(&cove), false, &none);
+    assert!(
+        other.settle().is_some() && other.over(),
+        "it moves how they share"
+    );
+    assert!(
+        leaves_spread(&other),
+        "the other end's machine left its hold by an answer, which ends the link: spread"
+    );
+
+    let mut goes_on = taken(Some(&cove), Some(&plain), &unanswered, false);
+    assert!(
+        goes_on.now().is_some(),
+        "a held end shares with a lasting one"
+    );
+    says_itself(&mut goes_on, Some(&cove), &none);
+    assert!(
+        goes_on.settle().is_none() && !goes_on.over() && !leaves_spread(&goes_on),
+        "it left its hold by an answer and the link goes on, so the mark is taken back"
+    );
+    goes_on.heard(Some(&paid()), false, &none);
+    assert!(
+        goes_on.settle().is_some() && goes_on.over(),
+        "tern costs money now"
+    );
+    assert!(
+        !leaves_spread(&goes_on),
+        "an ending for another cause, long after, leaves at once"
+    );
+
+    let mut begins = taken(Some(&cove), Some(&cove), &unanswered, false);
+    says_itself(&mut begins, Some(&cove), &none);
+    assert!(
+        matches!(begins.settle(), Some(Rehomed::Began(_))) && !leaves_spread(&begins),
+        "it left its hold by an answer and the link begins, so the mark is taken back"
+    );
+
+    let mut own_declared = taken(Some(&cove), Some(&paid()), &unanswered, false);
+    own_declared.lets_go();
+    says_itself(&mut own_declared, Some(&paid()), &unanswered);
+    assert_eq!(
+        own_declared.settle(),
+        Some(Rehomed::Again),
+        "skiff costs money now"
+    );
+    assert!(
+        own_declared.over() && !leaves_spread(&own_declared),
+        "its own machine left its hold by what it declares, under the same silence: at once"
+    );
+
+    let mut declared = taken(Some(&plain), Some(&cove), &unanswered, false);
+    declared.heard(Some(&paid()), false, &unanswered);
+    assert!(
+        declared.settle().is_some() && declared.over(),
+        "tern costs money now"
+    );
+    assert!(
+        !leaves_spread(&declared),
+        "it left its hold by what it declares, under the same silence: at once"
+    );
+}
+
+// The same council: nothing read what the words an end keeps are
+// said to wait on, where an arm moved would tell of a held machine
+// that it has yet to say what it declares, which it has said. A
+// held end waits on its own node's answer, and says who to ask; so
+// does a worker's end of a held machine; an end whose node has yet
+// to say what its machine declares waits on that; and any other on
+// what the other end has yet to declare.
+#[test]
+fn the_words_an_end_keeps_are_said_to_wait_on_the_answer_that_holds_a_machine_by_its_reach() {
+    let (unanswered, none) = (Guarded::of_no_node(), Guarded::of(&[]));
+    let cove = reaches("cove");
+    let asks = "skiff's node has given no answer of the networks it guards, which this end \
+                asks of it at each keep; where none comes, ask whoever started skiff's node";
+
+    let own = taken(Some(&cove), None, &unanswered, false);
+    assert_eq!(
+        waits_because(&own),
+        format!("skiff says it always reaches a network and {asks}"),
+        "a held end"
+    );
+    let other = taken(Some(&paid()), Some(&cove), &unanswered, false);
+    assert_eq!(
+        waits_because(&other),
+        format!("tern says it always reaches a network and {asks}"),
+        "a worker's end, of a held machine"
+    );
+    let mut silent = Homed::new(
+        true,
+        Here::Asking,
+        There::Unheard,
+        false,
+        Reached::AsItDeclares,
+    );
+    assert_eq!(
+        waits_because(&silent),
+        "skiff's node has yet to say whether skiff is a worker",
+        "an end whose node has yet to say what its machine declares"
+    );
+    silent.heard(Some(&cove), false, &unanswered);
+    assert_eq!(
+        waits_because(&silent),
+        "skiff's node has yet to say whether skiff is a worker",
+        "which is what waits there, whatever the other end is"
+    );
+    let mut awaited = Homed::new(
+        true,
+        Here::Asking,
+        There::Unheard,
+        false,
+        Reached::AsItDeclares,
+    );
+    says_itself(&mut awaited, Some(&paid()), &none);
+    awaited.heard(None, false, &none);
+    assert_eq!(
+        waits_because(&awaited),
+        "tern has yet to say what it declares",
+        "a worker's end of one yet to declare itself"
+    );
+}
+
+// The same council, and a hand fault that lived: no case read the
+// line a keep says of the words that wait, or the one a link's end
+// says of those it lets go. Each whole, of a held end with three
+// that wait and two set aside, and of an end that let five go.
+#[test]
+fn the_log_is_told_how_many_words_wait_and_are_set_aside_and_how_many_a_links_end_lets_go() {
+    let own = taken(Some(&reaches("cove")), None, &Guarded::of_no_node(), false);
+    assert_eq!(
+        waits_told(&own, (3, 2)),
+        "skiff passes tern none of the words it keeps that its own sessions didn't say: 3 \
+         wait, each read again once a minute for an hour from when it was sent, and 2 more \
+         that waited are set aside and read no more for now, as no more than 4096 are read \
+         again once a minute; all are judged again once the wait ends on this link, and \
+         where the link ends first, its end leaving in order, it keeps for the next link to \
+         judge no more than 4096 of them, those that wait and then those set aside last, \
+         and lets the others go. They wait because skiff says it always reaches a network \
+         and skiff's node has given no answer of the networks it guards, which this end \
+         asks of it at each keep; where none comes, ask whoever started skiff's node"
+    );
+    assert_eq!(
+        ends_told(5),
+        "skiff's link to tern ends with 5 words that waited let go, past the 4096 it keeps \
+         for the next link to judge"
+    );
+}
+
+// Our council 000019: no row held that a held end refuses an end
+// yet to say what it declares, and one yet to say its machine was
+// refused nothing, where a worker's end weighs its every word as a
+// worker's. A held end refuses what each end asks that didn't make
+// it and isn't known to be one of the person's lasting machines:
+// one yet to say its machine, one waited on, one yet to declare,
+// one held by its reach and a worker, and nothing of an end that
+// made it, of a lasting one or of one that declares nothing.
+#[test]
+fn a_held_end_refuses_the_asks_of_each_end_not_known_to_be_lasting_that_didnt_make_it() {
+    let (unanswered, cove) = (Guarded::of_no_node(), reaches("cove"));
+    let plain = crate::declared::Declared::default();
+    let before = |there: There, made: bool| {
+        let mut homed = Homed::new(true, Here::Asking, there, made, Reached::AsItDeclares);
+        says_itself(&mut homed, Some(&cove), &unanswered);
+        homed
+    };
+    let refused = |homed: &Homed| homed.refuses_asks() || homed.hears_a_worker();
+    for made in [false, true] {
+        for there in [There::Unheard, There::Awaited, There::Unsaid] {
+            assert_eq!(
+                refused(&before(there, made)),
+                !made,
+                "{there:?}, which made it: {made}"
+            );
+        }
+        let after = |other: Option<&crate::declared::Declared>| {
+            let mut homed = taken(Some(&cove), other, &unanswered, false);
+            homed.made = made;
+            refused(&homed)
+        };
+        assert_eq!(after(Some(&cove)), !made, "one held by its reach, {made}");
+        assert_eq!(after(Some(&paid())), !made, "a worker, {made}");
+        assert!(!after(Some(&plain)), "a lasting machine, {made}");
+        assert!(!after(None), "one that declares nothing, {made}");
+    }
+}
+
+// The same council: a held end that asks no quest over a link
+// nothing proves, and one that answers none to a machine beside
+// it, each said only «ask again», which works only once its node
+// answers what it guards. Each says whose answer is waited on,
+// that the end asks it at each keep and who to ask where none
+// comes, before the words a node reads such a refusal by.
+#[test]
+fn a_held_end_that_asks_or_answers_no_quest_says_whose_answer_it_waits_on_and_who_to_ask() {
+    let (unanswered, cove) = (Guarded::of_no_node(), reaches("cove"));
+    let held = taken(Some(&cove), Some(&paid()), &unanswered, false);
+    let asks = sends_a_quest(held.here, false).refusal("skiff", "tern");
+    assert_eq!(
+        asks.as_deref(),
+        Some(
+            "skiff is held by its reach until skiff's node answers what networks it guards, \
+             which skiff's end asks of it at each keep of the link, and where none comes ask \
+             whoever started skiff's node; and neither a key nor a line of skiff's SSH file \
+             proves this link is tern's, so no quest is asked of it yet; ask again"
+        )
+    );
+    for proven in [false, true] {
+        assert_eq!(
+            beside_told(&held, proven).as_deref(),
+            Some(
+                "skiff answers tern, a machine beside it, once skiff's node has answered what \
+                 networks it guards, which skiff's end asks of it at each keep of the link \
+                 until an answer comes, and where none comes ask whoever started skiff's \
+                 node; ask again"
+            ),
+            "proven {proven}"
+        );
+    }
+}

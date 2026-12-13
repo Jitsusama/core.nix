@@ -23,7 +23,7 @@ use crate::group::Group;
 use crate::networks::woven::Woven;
 use crate::networks::{self, Mycelium, Shape};
 use crate::receptor::Source;
-use crate::record::{Doing, Session, State, Want};
+use crate::record::{Doing, Mission, Session, State, Want};
 use crate::swarm;
 use crate::wire::Maker;
 
@@ -282,6 +282,7 @@ pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> 
         orchestrated_by,
         wants,
         doing,
+        mission,
         presence: Presence(presence),
     } = Read::of(session);
     let mut fields = Map::new();
@@ -307,6 +308,7 @@ pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> 
     put("orchestrated_by", orchestrated_by.into());
     put("wants", json_of(wants));
     put("doing", json_of(doing));
+    put("mission", json_of(mission));
     put("presence", networks::kept_presence(presence));
     put("standing", standing.into());
     put("here", (on == machine).into());
@@ -361,6 +363,8 @@ struct Read<'a> {
     wants: &'a Option<Want>,
     /// What its plan does next.
     doing: &'a Option<Doing>,
+    /// Why it exists and what ends it.
+    mission: &'a Option<Box<Mission>>,
     /// Its presence, as the networks read it.
     presence: Presence<'a>,
 }
@@ -386,6 +390,7 @@ impl<'a> Read<'a> {
             orchestrated_by: session.orchestrated_by.as_deref(),
             wants: &session.wants,
             doing: &session.doing,
+            mission: &session.mission,
             presence: Presence(&session.presence),
         }
     }

@@ -4,11 +4,11 @@
 //! judges a machine by them, and has no other socket to ask.
 
 use super::*;
-use crate::guarded::Guarded;
+use crate::guarded::Guards;
 
 /// `room`, its node started to guard `moorage` and `basin`.
 fn guarding(mut room: Shared<Memory>) -> Shared<Memory> {
-    room.guarded = Arc::new(Guarded::of(&["moorage", "basin"]));
+    room.guarded = Arc::new(Guards::of(&["moorage", "basin"]));
     room
 }
 

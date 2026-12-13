@@ -104,7 +104,9 @@ in
       # one of these folders elsewhere, or has named it as a class of
       # its own, replaces the class here by its name or sets it to null:
       # of two classes on one root one would count nothing, so the
-      # guard refuses the pair at build.
+      # guard refuses the pair at build. It refuses a `/` in a class's
+      # name, its `made_by` or its `for` too: the disk daemon tells no
+      # path, so a page would be told such a word as nothing.
       account.classes = {
         "agents' work trees" = inHome {
           roots = inHomes [ ".local/state/pi/agentic-harness.pi/work/trees" ];
@@ -274,7 +276,8 @@ in
       # A root no kind names is said by its own link. A machine adds its
       # own kinds beside these, and sets `account.store.holders` to
       # `lib.mkForce { }` to read no store. A kind bound to a place is
-      # asked before one that names a link `anywhere`.
+      # asked before one that names a link `anywhere`. A kind's name,
+      # `made_by` and `for` hold no `/`, as a class's hold none.
       account.store.holders = lib.mapAttrs (_: lib.mkDefault) {
         "the system running and booted" = {
           links = [ "^(/run|/nix/var/nix/gcroots)/(current|booted)-system$" ];

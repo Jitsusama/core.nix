@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { nameOf } from "../names.ts";
+import { brief, nameOf } from "../names.ts";
 
 /** A World lane as the node lists one today: pi's window, and nothing else of its own. */
 const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
@@ -196,4 +196,47 @@ it("names a cell nothing is known of by where it runs, never as unnamed", () => 
       { short: "tester on no machine", from: "place" },
     ],
   );
+});
+
+// Joel, 12 Dec, of his fleet's map: "text hides most of the network". Its names ran to 75
+// characters and lay whole across the web, so a name at rest is cut to a few words.
+it("cuts a long name at a word's end, with three full stops, and leaves a short one whole", () => {
+  assert.equal(brief("Rig The Skiff", 28), "Rig The Skiff");
+  assert.equal(
+    brief("Chart The Harbour Before The Spring Tides Turn", 28),
+    "Chart The Harbour Before...",
+  );
+  assert.equal(brief("Mend The Sails Of The Kestrel And The Tern", 28), "Mend The Sails...");
+  assert.equal(brief("Heron: Sound The Channel Past The Bar", 12), "Heron...", "no stop before");
+  const whole = "Sound And Raise The Osprey Charts While The Weather Holds";
+  assert.equal(brief(whole, 64), whole, "one that fits its room is whole");
+  assert.ok(brief(`${whole} ${whole}`, 64).length <= 64, "and the stops are inside its room");
+});
+
+it("cuts inside a word longer than the room, sooner than say more than the room holds", () => {
+  assert.equal(brief("harbour-master-of-the-northern-quay", 12), "harbour-m...");
+  assert.equal(brief("Wren harbour-master-of-the-northern-quay", 12), "Wren...");
+});
+
+// A cell's name is its window's title, which whatever runs in the cell writes: a character
+// there may be two of a string's units, or several joined as one. Cut by units, a name
+// ended on half of one, which is drawn as a box.
+it("cuts a word between characters as a reader sees them, never inside one", () => {
+  const boats = "\u{1F6F6}".repeat(30);
+  assert.equal(brief(boats, 12), `${"\u{1F6F6}".repeat(9)}...`, "a character of two units");
+  const crew = "\u{1F469}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+  assert.equal(brief(crew.repeat(20), 12), `${crew.repeat(9)}...`, "four joined as one");
+  const accented = "e\u0301".repeat(30);
+  assert.equal(brief(accented, 12), `${"e\u0301".repeat(9)}...`, "a letter and its accent");
+  for (const cut of [brief(boats, 12), brief(crew.repeat(20), 12), brief(`Wren ${boats}`, 8)]) {
+    assert.ok(cut.isWellFormed(), `${JSON.stringify(cut)} ends on half a character`);
+  }
+  assert.equal(brief(`Wren ${boats}`, 12), "Wren...", "and still at a word's end where it can");
+});
+
+it("counts a name's room in characters as a reader sees them", () => {
+  const boats = "\u{1F6F6}".repeat(12);
+  assert.equal(brief(boats, 12), boats, "twelve characters of two units each fit a room of 12");
+  const crew = "\u{1F469}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}".repeat(3);
+  assert.equal(brief(`Rig ${crew}`, 12), `Rig ${crew}`, "seven characters, though 37 units");
 });

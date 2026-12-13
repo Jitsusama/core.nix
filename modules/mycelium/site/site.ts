@@ -7,28 +7,31 @@
 // kit's walk. Nothing under the reader moves unless they moved it: the
 // cursor, what is open and every mark stay put through each reading.
 
-import { type Actions, listen } from "../../local-sites/kit/keys.ts";
+import { type Action, type Actions, listen, type Pressed } from "../../local-sites/kit/keys.ts";
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
+import { minus } from "../../local-sites/kit/walk.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { addressed, landing, told } from "./address.ts";
 import { type Watches, watch } from "./feeds.ts";
 import { footOf } from "./foot.ts";
 import { Finder } from "./finder.ts";
-import { writeFoot } from "./footing.ts";
+import { atClosest, stayed, walkedOn } from "./follow.ts";
+import { writeFoot, writeNear } from "./footing.ts";
+import { Gestures } from "./gestures.ts";
 import { Glide } from "./glide.ts";
 import type { Now } from "./model.ts";
-import { found } from "./outline.ts";
 import { Outlining } from "./outlining.ts";
-import { element, frameOf } from "./page.ts";
+import { element, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
 import { asked, reachOf } from "./reach.ts";
+import { busiest } from "./said.ts";
 import { Stage } from "./stage.ts";
 import { lineOf } from "./tree.ts";
-import { type View, viewOf, WHOLE } from "./view.ts";
-import { type Step, walked, wayOf, wayWords } from "./walk.ts";
+import { type View, viewOf } from "./view.ts";
+import { type Reached, type Step, walked, wayOf } from "./walk.ts";
 import { needing, restOf, type Web, webOf } from "./web.ts";
-import { NUMBER } from "./words.ts";
 import { Work } from "./work.ts";
+import { STEP } from "./zoom.ts";
 
 const root = document.documentElement;
 const map = element("#web", HTMLDivElement);
@@ -36,23 +39,11 @@ const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
 const keys = element("#keys", HTMLDialogElement);
 const outlineWay = element("#outline-way", HTMLButtonElement);
+const nearWay = element("#near-way", HTMLButtonElement);
 
 const hung = element("#opened", HTMLElement);
 
-const stage = new Stage({
-  map,
-  canvas: element("#lines", HTMLCanvasElement),
-  cells: element("#cells", SVGGElement),
-  names: element("#names", SVGGElement),
-  measure: element("#measure", SVGGElement),
-  mask: element("#clear", SVGMaskElement),
-  hung,
-  inks: {
-    talk: element(".ink-talk", HTMLElement),
-    tint: element(".ink-tint", HTMLElement),
-    gold: element(".ink-gold", HTMLElement),
-  },
-});
+const stage = new Stage(mapParts(map, hung));
 
 let now: Now | undefined;
 let web: Web | undefined;
@@ -72,13 +63,14 @@ const outlined = (): boolean => root.dataset["view"] === "outline";
 
 const placing = new Placing(() => draw());
 const glide = new Glide((settled) => drawWeb(settled));
+// The view he has of the web with nothing open: the whole of it until his hands go closer.
+const hands = new Gestures(map, () => (open === null ? placing : undefined), show);
 
 /** Says how the page stands at its foot, and in the tab's title how many need him. */
 function sayFoot(): void {
-  const drawn = placing.places === undefined ? undefined : web;
   const foot = footOf({
     now,
-    web: drawn,
+    web: placing.places === undefined ? undefined : web,
     standing: watches?.standing(),
     home: root.dataset["home"],
     unread: watches?.unread() ?? [],
@@ -86,10 +78,6 @@ function sayFoot(): void {
     note,
   });
   writeFoot(asof, foot);
-  document.title =
-    foot.needs > 0
-      ? `Your Mycelium: ${NUMBER.format(foot.needs)} ${foot.needs === 1 ? "needs" : "need"} you`
-      : "Your Mycelium, Now";
 }
 
 /** Says `words` at the foot until the next act. */
@@ -99,16 +87,11 @@ function say(words: string): void {
 }
 
 /** The marks a find has found, or none while nothing is being found. */
-function foundOf(): Set<string> | null {
-  const { query } = finder;
-  if (web === undefined || query.trim() === "") {
-    return null;
-  }
-  const ids = [...web.marks.values()]
-    .filter((mark) => mark.cell !== null && found(mark.cell, query))
-    .map((mark) => mark.id);
-  return new Set(ids);
-}
+const foundOf = (): Set<string> | null => (web === undefined ? null : finder.found(web));
+
+/** The mark the keys are on as last drawn, where a person can see it there. */
+const inSight = (): Reached | undefined =>
+  stage.walked.find((each) => each.id === cursor && each.unseen !== true);
 
 /** Draws the map as it stands, `settled` once the view has come to rest. */
 function drawWeb(settled: boolean): void {
@@ -119,6 +102,8 @@ function drawWeb(settled: boolean): void {
   stage.draw({ web, places, frame, view: glide.view, open, cursor, found: foundOf(), settled });
   map.dataset["state"] = settled ? "settled" : "gliding";
   map.dataset["marks"] = String(stage.shown.size);
+  // The foot's word for the view: closer, or the way back out once it is in on anything.
+  writeNear(nearWay, open !== null || hands.closer);
   if (asked(location.search) && now !== undefined) {
     root.dataset["reach"] = JSON.stringify(
       reachOf(now, { web, placed: new Set(stage.shown.keys()) }),
@@ -127,7 +112,7 @@ function drawWeb(settled: boolean): void {
 }
 
 /** Draws the page as it stands: its foot, and the map or the outline in its place. */
-function draw(): void {
+function draw(arrived = false): void {
   sayFoot();
   const { places, frame } = placing;
   if (now === undefined || web === undefined || places === undefined || frame === undefined) {
@@ -145,18 +130,30 @@ function draw(): void {
     outlining.draw({ now, web, query: finder.query });
     return;
   }
-  if (!glide.moving) {
-    glide.set(viewNow());
-    drawWeb(true);
+  // The view follows the keys (follow.ts) where they have just `arrived` out of sight, and
+  // where a reading or a resized window took their mark out of it: never where his hands did.
+  const followed = (arrived || inSight() !== undefined) && hands.hold(cursor);
+  if (!(followed || glide.moving)) {
+    show(false);
   }
   land();
 }
 
-/** The view of what is open now: in on the open cell, or the whole map. */
+/** The view of what is open now: in on the open cell, or the view he has of the web. */
 function viewNow(): View {
   const { places, frame } = placing;
   const at = open === null ? undefined : places?.get(open);
-  return at === undefined || frame === undefined ? WHOLE : viewOf(frame, at);
+  return at === undefined || frame === undefined ? hands.view : viewOf(frame, at);
+}
+
+/** Draws the map in the view it now has: glided there where `glided`, else at once. */
+function show(glided: boolean): void {
+  if (glided) {
+    glide.to(viewNow());
+  } else {
+    glide.set(viewNow());
+    drawWeb(true);
+  }
 }
 
 /** Says what is open in the address, so a link or a reload opens it again; bare at rest. */
@@ -180,7 +177,9 @@ function openCell(id: string | null): void {
   open = id;
   last = undefined;
   follows();
-  glide.to(viewNow());
+  // Stepping out comes back to the view he had, moved to hold the cell where it is out of it.
+  hands.hold(cursor);
+  show(true);
 }
 
 let landed = "";
@@ -222,33 +221,30 @@ function showOutline(shown: boolean): void {
   // An opened cell's outline hangs from the map, so it goes with it, and is drawn again with it.
   hung.hidden = true;
   outlineWay.firstChild?.replaceWith(shown ? "As a map " : "As an outline ");
+  nearWay.hidden = shown;
   draw();
   (shown ? tree : map).focus({ preventScroll: true });
 }
 
 /**
- * Walks the cursor one step `key`'s way among the marks the keys reach, those in sight,
- * or says none lies there.
+ * Walks the cursor one step `key`'s way among the marks the keys reach, or says none lies
+ * there: with a cell open those of its own in sight, and else every mark, the view following.
  */
 function walk(key: string): void {
   const heading = wayOf(key);
   if (heading === undefined || cursor === null || web === undefined) {
     return;
   }
-  const to = walked(key, cursor, stage.walked, last);
-  const name = web.marks.get(cursor)?.cell?.short ?? "a cell that has ended";
+  const to = (open === null ? walkedOn : walked)(key, cursor, stage.walked, last);
   if (to === null) {
-    const again = note.startsWith("Nothing");
-    say(
-      `${again ? "Still nothing" : "Nothing"} ${wayWords(heading)} ${name}; the keys stay on it.`,
-    );
+    say(stayed(heading, web.marks.get(cursor)?.cell?.short ?? "a cell that has ended", note));
     return;
   }
   last = { key, from: cursor, to };
   cursor = to;
   put = true;
   note = "";
-  draw();
+  draw(true);
 }
 
 /** Opens the cell the cursor is on, or shuts it when it is the one open. */
@@ -261,6 +257,20 @@ function press(): void {
 function stepOut(): void {
   note = "";
   openCell(null);
+}
+
+/** Goes a step closer about the keys' mark, where in sight, or `by` back out, or says why not. */
+function nearer(by = STEP): void {
+  // A step lets go of what the foot last said; one the closest view refuses is said instead.
+  say(hands.step(by, inSight()) || !hands.closest ? "" : atClosest(note));
+  map.focus({ preventScroll: true });
+}
+
+/** Shows the whole web again, stepping out of the cell that is open. */
+function whole(): void {
+  stepOut();
+  hands.whole();
+  map.focus({ preventScroll: true });
 }
 
 /** Opens the next cell that needs him after the one open, round and round. */
@@ -296,9 +306,7 @@ const finder = new Finder(
     changed: () => draw(),
     // Return goes to the first cell found, the busiest, which the keys then open.
     first: () => {
-      const [first] = [...(foundOf() ?? [])].sort(
-        (one, other) => (web?.marks.get(other)?.degree ?? 0) - (web?.marks.get(one)?.degree ?? 0),
-      );
+      const [first] = web === undefined ? [] : busiest(web, foundOf() ?? []);
       if (outlined()) {
         outlining.toFirst();
         return;
@@ -307,14 +315,14 @@ const finder = new Finder(
         cursor = first;
         put = true;
       }
-      draw();
+      draw(first !== undefined);
     },
     back: () => (outlined() ? tree : map).focus({ preventScroll: true }),
   },
 );
 
 // In the outline, stepping out with nothing open lets go of a name being found, as on Code.
-const outlining = new Outlining(tree, () => finder.letGo());
+const outlining = new Outlining(tree, finder.layer);
 
 const work = new Work(
   {
@@ -342,23 +350,32 @@ const onMap: Actions = {
     ]),
   ),
   Enter: press,
-  "-": stepOut,
+  "+": () => nearer(),
+  "=": () => nearer(),
+  "0": whole,
+  // Being closer than the whole web is the last layer minus steps out of before it goes up.
+  "-": minus(work.layer, [() => open !== null, stepOut], finder.layer, [
+    () => hands.closer,
+    () => nearer(1 / STEP),
+  ]),
   // Escape closes only what a mode opened: here, a name being found. It never moves the map.
   Escape: () => finder.letGo(),
 };
 /** What `key` does among `held`, and nothing where they hold none, which leaves it to the browser. */
-const keyOf = (held: Actions, key: string) => (): unknown =>
-  Object.hasOwn(held, key) ? held[key]?.() : false;
-// The keys that walk the outline are every outline's, the kit's. On the map h and l are its
-// left and right arrows, so they are in the outline too.
-const rowKeys = outlining.walk.keys();
+const keyOf = (held: Actions, key: string, pressed?: Pressed): unknown =>
+  Object.hasOwn(held, key) ? held[key]?.(pressed) : false;
+// The keys that walk the outline are every outline's, the kit's, but minus, which shuts new
+// work's line first. On the map h and l are its left and right arrows, so they are here too.
+const rowKeys = outlining.keys(work.layer);
 const inOutline: Actions = {
   ...rowKeys,
-  h: keyOf(rowKeys, "ArrowLeft"),
-  l: keyOf(rowKeys, "ArrowRight"),
+  h: (pressed) => keyOf(rowKeys, "ArrowLeft", pressed),
+  l: (pressed) => keyOf(rowKeys, "ArrowRight", pressed),
 };
 /** What `key` does where the reader is: on the map, or in the outline standing in its place. */
-const where = (key: string) => (): unknown => keyOf(outlined() ? inOutline : onMap, key)();
+function where(key: string): Action {
+  return (pressed) => keyOf(outlined() ? inOutline : onMap, key, pressed);
+}
 const enter = where("Enter");
 const actions: Actions = {
   ...Object.fromEntries(
@@ -385,12 +402,6 @@ listen({
     return control === null || control.matches("#outline .line, #outline .kid");
   },
 });
-
-/** The cell whose mark `target` is on, by its id. */
-function markAt(target: EventTarget | null): string | undefined {
-  const mark = target instanceof Element ? target.closest<SVGElement>("[data-key]") : null;
-  return mark?.dataset["key"]?.slice(2);
-}
 
 map.addEventListener("click", (event) => {
   const id = markAt(event.target);
@@ -441,6 +452,7 @@ asof.addEventListener("click", (event) => {
 });
 element("#sprout-way", HTMLButtonElement).addEventListener("click", () => work.show());
 outlineWay.addEventListener("click", () => showOutline(!outlined()));
+nearWay.addEventListener("click", () => (open !== null || hands.closer ? whole : nearer)());
 
 // A key tapped in the list of keys acts as pressed, once the list is closed. The keys then
 // go to the map where they were nowhere: on the page itself, on the word that opened the
@@ -461,24 +473,15 @@ function place(): void {
 
 // A window resized keeps the picture; the faces arriving change how wide a name draws and
 // where the head's words end; the look changing changes the lines' inks.
-let resized: number | undefined;
-globalThis.addEventListener("resize", () => {
-  if (resized === undefined) {
-    resized = requestAnimationFrame(() => {
-      resized = undefined;
-      place();
-    });
-  }
-});
-document.fonts.ready
-  .then(() => {
+windowChanges({
+  resized: place,
+  faces: () => {
     stage.forgetWidths();
     place();
-  })
-  .catch(() => undefined);
-globalThis.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => draw());
-// Once the switch has set the look, which it does as this is heard.
-keys.addEventListener("change", () => globalThis.setTimeout(draw, 0));
+  },
+  look: () => draw(),
+  keys,
+});
 globalThis.addEventListener("hashchange", land);
 
 watches = watch({

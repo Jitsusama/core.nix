@@ -145,8 +145,12 @@ function age(at: number, now: number, form: "ago" | "for" = "ago"): string {
   return `<span class="age" data-at="${at}"${how}>${ageSaid(at, now, form)}</span>`;
 }
 
-/** An age in a drawing: its element, the moment it holds, how it is said, then what it says. */
-const AGES = /(?<held><span class="age") data-at="(?<at>\d+)"(?<how>(?: data-for)?>)[^<]*/gu;
+/**
+ * An age in a drawing: its element, the moment it holds, how it is said, then what it says.
+ * The moment is whatever `age` wrote, one below zero or between seconds too, so every age a
+ * drawing holds is one of these, in the order the page finds them drawn.
+ */
+const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-for)?>)[^<]*/gu;
 
 /**
  * `drawing` with each age's moment and what it says taken out: two drawings alike but for the

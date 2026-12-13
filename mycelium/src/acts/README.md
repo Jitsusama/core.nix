@@ -1,0 +1,23 @@
+# An Act's Parts
+
+What `../acts.rs` keeps apart from itself:
+
+- `apart.rs`: how far apart the runs of an act are held where its
+  machine declares that (`apart_s`). The seconds a row may name and
+  what one in no shape held, for the node's log, when
+  the node started and when each act last ended, and the refusal of
+  an ask made sooner, which says what it counts from, when that was
+  and the second to ask it again at. Its cases are in the file.
+- `left_out.rs`: the cases of a row left out for a cause its node
+  says, its seconds apart in no shape or a key no row holds: the line
+  the log keeps of it, once for what the row holds, what whoever
+  asks that act is told, and what an ask for a name not declared is
+  told of the rows left out.
+- `unread.rs`: the rows of a declaration as the node reads them, the
+  acts and each row left out for its seconds apart or for a key no
+  row holds: the cause, the line the log keeps of it once for what
+  the row holds, and what refuses its asker.
+- `refused.rs`: what refuses an act for what its machine's declaration
+  is, one that isn't taken and one that names no act of the name
+  asked, with the rows of it the node leaves out. Its cases are among
+  `../acts.rs`'s and in `left_out.rs`.

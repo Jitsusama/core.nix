@@ -142,7 +142,14 @@ impl<S: Store> Shared<S> {
                         carry.id.escape_debug()
                     ),
                 }
-                self.keep_held(std::slice::from_ref(&carry.id), &here);
+                // One whose line says the limits paced it gains no
+                // line as they pace it again: one a minute, for the
+                // week a carry is looked for, would grow a record
+                // every look reads whole.
+                match (one.paced, until) {
+                    (Some(_), Some(room)) => self.pace_again(&carry.id, *room),
+                    _ => self.keep_held(std::slice::from_ref(&carry.id), &here),
+                }
                 continue;
             }
             self.tell_stopped_kept(&one, &here);

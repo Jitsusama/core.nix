@@ -239,6 +239,45 @@ pub fn short_folder() -> tempfile::TempDir {
         .unwrap_or_else(|error| panic!("no temporary folder in {}: {error}", within.display()))
 }
 
+/// Says, in `fds`, a stand-in for a process's `fd` folder, that the
+/// process holds `file` open as its descriptor `nth`: a link to the
+/// file's real path, which is how the kernel names each open file. A
+/// stand-in that named a file through a link in the way would say what
+/// no kernel does, and a reader of the name alone would rightly miss
+/// it.
+///
+/// # Panics
+///
+/// When the file isn't there or the link can't be laid.
+pub fn holds_open(fds: &Path, nth: &str, file: &Path) {
+    std::fs::create_dir_all(fds).expect("its folder of open files is made");
+    let real = std::fs::canonicalize(file).expect("the file's real path");
+    std::os::unix::fs::symlink(real, fds.join(nth)).expect("it is held open");
+}
+
+/// Says, in `process`, a stand-in for a process's folder, that the
+/// process holds `file` open as its descriptor `nth` and locked whole
+/// through that opening, as `flock` locks one: the link [`holds_open`]
+/// lays, in place of any that stood there, and the kernel's word of
+/// the opening, which names the lock by the file's number.
+///
+/// # Panics
+///
+/// When the file isn't there or either can't be laid.
+pub fn holds_locked(process: &Path, nth: &str, file: &Path) {
+    use std::os::unix::fs::MetadataExt;
+    let (fds, said) = (process.join("fd"), process.join("fdinfo"));
+    let _ = std::fs::remove_file(fds.join(nth));
+    holds_open(&fds, nth, file);
+    let numbered = std::fs::metadata(file).expect("the file is read").ino();
+    std::fs::create_dir_all(&said).expect("its folder of openings is made");
+    let lock = format!(
+        "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
+         lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
+    );
+    std::fs::write(said.join(nth), lock).expect("its lock is written");
+}
+
 /// A pipe laid in a file's place and a read of it made apart, for the
 /// cases of each reader that must wait on none.
 pub mod piped {

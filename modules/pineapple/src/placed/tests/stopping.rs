@@ -374,7 +374,7 @@ fn a_stop_on_everything_that_cant_write_what_it_pauses_syncs_what_it_did_place()
     assert!(
         stop.ended
             .as_ref()
-            .is_err_and(|why| why.contains("no look freezes agents' work"))
+            .is_err_and(|why| why.contains("each look tries to write that down"))
             && stop.synced == said(&state)
             && stop.asked.is_empty()
             && stop.told.is_none()

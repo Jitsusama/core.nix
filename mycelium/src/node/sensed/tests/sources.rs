@@ -6,8 +6,8 @@
 
 use super::*;
 
-const ROOM: &str = "threads/harbour/rooms/C0123ABCD";
-const THREAD: &str = "threads/harbour/rooms/C0123ABCD/1796497200.000200";
+const CHANNEL: &str = "threads/harbour/channels/C0123ABCD";
+const THREAD: &str = "threads/harbour/channels/C0123ABCD/1796497200.000200";
 
 /// What a node built before a table said sources answers a saying of
 /// any source but `changes` with, word for word, and what a node now
@@ -32,7 +32,10 @@ fn table(fields: Option<Value>) -> Open {
     let mut text = json!({"open": [TERN, "threads/harbour"]});
     if let Some(fields) = fields {
         text["sources"] = json!({"threads": {
-            "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+            "units": [
+                [["harbour"], ["channels"], "id"],
+                [["harbour"], ["channels"], "id", "stamp"]
+            ],
             "fields": fields,
         }});
     }
@@ -70,7 +73,7 @@ fn found_threads(tray: &Tray, lines: &[Value], at: i64) -> Found {
 #[test]
 fn a_sense_of_a_said_source_is_told_what_its_reader_found() {
     let tray = tray_of(&table(Some(threads())));
-    tray.stand(&one(&[ROOM]), 1_000);
+    tray.stand(&one(&[CHANNEL]), 1_000);
     let reply = said(
         THREAD,
         json!({"latest": "1796497260.000300", "replies": 2, "failed": 3}),
@@ -105,7 +108,7 @@ fn a_sense_of_a_said_source_is_told_what_its_reader_found() {
         }]),
         "told with what moved, a field left out standing as it was"
     );
-    let other = said("threads/harbour/rooms/C9", json!({"replies": 1}));
+    let other = said("threads/harbour/channels/C9", json!({"replies": 1}));
     assert_eq!(
         found_threads(&tray, &[other], 241).unwanted,
         1,
@@ -121,7 +124,7 @@ fn a_sense_of_a_said_source_is_told_what_its_reader_found() {
 #[test]
 fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
     let tray = tray_of(&table(Some(threads())));
-    tray.stand(&one(&[ROOM]), 1_000);
+    tray.stand(&one(&[CHANNEL]), 1_000);
     let mut lines: Vec<Value> = (0..100)
         .map(|at| {
             let fields = json!({"latest": "1.2", "text": format!("words a person wrote {at}")});
@@ -129,8 +132,11 @@ fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
         })
         .collect();
     lines.push(said(THREAD, json!({"replies": 3})));
-    lines.push(said(ROOM, json!({"replies": "a-secret-nobody-says-back"})));
-    lines.push(said(ROOM, json!({"replies": "another"})));
+    lines.push(said(
+        CHANNEL,
+        json!({"replies": "a-secret-nobody-says-back"}),
+    ));
+    lines.push(said(CHANNEL, json!({"replies": "another"})));
     let found = found_threads(&tray, &lines, 61);
     assert_eq!(
         (found.moved, found.refused),
@@ -156,7 +162,7 @@ fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
 #[test]
 fn a_reader_is_told_eight_reasons_at_most_however_many_ways_its_lines_are_wrong() {
     let tray = tray_of(&table(Some(threads())));
-    tray.stand(&one(&[ROOM]), 1_000);
+    tray.stand(&one(&[CHANNEL]), 1_000);
     let lines: Vec<Value> = (b'a'..=b'l')
         .map(|field| said(THREAD, json!({char::from(field).to_string(): 1})))
         .collect();
@@ -176,8 +182,13 @@ fn a_reader_is_told_eight_reasons_at_most_however_many_ways_its_lines_are_wrong(
 #[test]
 fn the_sources_a_table_says_hold_half_the_tray_at_most_so_changes_keep_their_room() {
     let tray = tray_of(&table(Some(threads())));
-    tray.stand(&one(&[ROOM, TERN]), 1_000);
-    let thread = |at: usize| said(&format!("{ROOM}/1796497200.{at:06}"), json!({"replies": 1}));
+    tray.stand(&one(&[CHANNEL, TERN]), 1_000);
+    let thread = |at: usize| {
+        said(
+            &format!("{CHANNEL}/1796497200.{at:06}"),
+            json!({"replies": 1}),
+        )
+    };
     let lines: Vec<Value> = (0..2049).map(thread).collect();
     let first = found_threads(&tray, &lines[..1024], 61);
     let second = found_threads(&tray, &lines[1024..2048], 62);
@@ -264,7 +275,7 @@ fn a_node_whose_table_says_no_source_keeps_changes_alone_as_one_built_before_did
             format!("{BEFORE}: {SAID_BY}"),
         ),
     ] {
-        tray.stand(&one(&[ROOM, TERN]), 1_000);
+        tray.stand(&one(&[CHANNEL, TERN]), 1_000);
         let reply = said(THREAD, json!({"replies": 2}));
         assert_eq!(
             tray.found("threads", &[reply], 2_000),
@@ -299,7 +310,7 @@ fn what_rested_of_a_said_source_is_taken_up_again_only_under_a_table_that_still_
     let reply = said(THREAD, json!({"latest": "1796497260.000300", "replies": 2}));
     let (tray, _) = Tray::at(Some(&folder));
     tray.opened(&table(Some(threads())));
-    tray.stand(&one(&[ROOM, TERN]), 1_000);
+    tray.stand(&one(&[CHANNEL, TERN]), 1_000);
     found_threads(&tray, std::slice::from_ref(&reply), 2);
     found(&tray, &[line(12, json!({"draft": "no"}))], 3);
     tray.rest().expect("it rests");
@@ -309,7 +320,7 @@ fn what_rested_of_a_said_source_is_taken_up_again_only_under_a_table_that_still_
         let (tray, why) = Tray::at(Some(&folder));
         assert_eq!(why, None, "what rested is read");
         tray.opened(open);
-        tray.stand(&one(&[ROOM, TERN]), 4_000);
+        tray.stand(&one(&[CHANNEL, TERN]), 4_000);
         let told = |at: usize| tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone)[at]["told"].clone();
         (told(0), told(1), tray)
     };
@@ -355,7 +366,7 @@ fn what_rested_of_a_said_source_is_taken_up_again_only_under_a_table_that_still_
     // Before its table is read a node tells nothing of another
     // source, and loses nothing of it by resting meanwhile.
     let (unread, _) = Tray::at(Some(&folder));
-    unread.stand(&one(&[ROOM, TERN]), 4_000);
+    unread.stand(&one(&[CHANNEL, TERN]), 4_000);
     let told = read(&unread, 0);
     assert_eq!(
         (&told[0]["told"], &told[1]["told"][0]["unit"]),
@@ -405,7 +416,7 @@ fn a_unit_of_a_said_source_keeps_the_count_it_moved_at_while_it_rests_unjudged()
     let change = format!("{TERN}/12");
     let (tray, _) = Tray::at(Some(&folder));
     tray.opened(&table(Some(threads())));
-    tray.stand(&one(&[ROOM, TERN]), 1_000);
+    tray.stand(&one(&[CHANNEL, TERN]), 1_000);
     found_threads(&tray, &[said(THREAD, json!({"replies": 2}))], 2);
     found(&tray, &[line(12, json!({"draft": "no"}))], 3);
     assert_eq!(
@@ -451,7 +462,7 @@ fn a_sense_that_may_hold_a_unit_yet_to_be_judged_is_newly_taken() {
     let reply = said(THREAD, json!({"latest": "1796497260.000300", "replies": 2}));
     let (tray, _) = Tray::at(Some(&folder));
     tray.opened(&table(Some(threads())));
-    tray.stand(&one(&[ROOM, TERN]), 1_000);
+    tray.stand(&one(&[CHANNEL, TERN]), 1_000);
     found_threads(&tray, std::slice::from_ref(&reply), 2);
     tray.rest().expect("it rests");
     let count = tray.seq();
@@ -461,7 +472,7 @@ fn a_sense_that_may_hold_a_unit_yet_to_be_judged_is_newly_taken() {
     // still stands.
     let (unread, why) = Tray::at(Some(&folder));
     assert_eq!(why, None, "what rested is read");
-    unread.stand(&one(&[ROOM, TERN]), 4_000);
+    unread.stand(&one(&[CHANNEL, TERN]), 4_000);
     let told = read(&unread, 0);
     assert_eq!(told[0]["told"], json!([]), "the room's, told nothing");
     assert!(

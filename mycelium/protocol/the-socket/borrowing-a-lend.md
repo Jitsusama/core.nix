@@ -514,7 +514,8 @@ what its last sayings hold; and `answering`
 otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so
 a pipe or a device at one's name never holds the lender, and of 16
-MiB at most: a longer file is refused as what is no plain file is. A key that
+MiB at most: a longer file is refused as what is no plain file is,
+unread where it says it is longer. A feeds file is read so too. A key that
 can't be had is 502. An interim head the upstream sends, 1xx but 101,
 is passed over for the one after it, and a 204 or 304 has no body.
 An upstream that answers 421, its connection misdirected, is asked
@@ -728,6 +729,9 @@ stands to, never its token. Each folder keeps a hidden record,
 `.mycelium-feeds.json`, of each feed the node wrote there and when
 it stands to, written with mode 0600 and renamed into place before
 any token is, so a token is never put where it can't be recorded.
+The record is read only as a plain file of 16 MiB at most, opened
+without waiting: where it can't be read, nothing is written into
+its folder or taken from it, and the log says why.
 Only what a record names is ever taken away, with the `.NAME.new` a
 write left beside it, so another's files in a folder, or one there
 before the node, are left as they are; a folder or a link never is.

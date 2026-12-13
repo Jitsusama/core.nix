@@ -81,7 +81,7 @@ then the first of the rest by name. So files put in the folder under
 other names hold it to no more, and never crowd out one it serves.
 One it comes to serve as it reads its table is so held as it reads
 it: the reading has its receptors judged again at once. One it
-doesn't serve is held only in the room those it serves leave, and
+doesn't serve is held only in the places those it serves leave, and
 said left out only while it is held, so one past the 17 is in no
 record and, once so judged, no line of its own: one the judging the
 table's reading asks for is about to drop may be said first. That
@@ -237,7 +237,7 @@ The node's own name, `mycelium@<machine>`, is held the same way on its
 own machine, read as a receptor's is: `mycelium` before the `@` once
 case, digits and punctuation are set aside, and this machine after it
 whatever its case. The node takes a message under that name, to serve
-it on a watch or to wake a parked seat, only when it said it since
+it on a watch or to wake a parked session, only when it said it since
 it started and the message still says all the node said: to whom, with
 what intent, in answer to what and in what words. A file rewritten
 under an id the node said is refused as one it never said is, and so
@@ -250,12 +250,12 @@ so. A link handed a line under the name of the node it reaches
 refuses it, as it refuses a receptor's, unless its machine holds a
 line of that id already, as it does one its node said that a far end
 carries back, which it leaves as held and puts nothing of: so no link
-lays in the messages folder, where a seat reads at its next turn, a
+lays in the messages folder, where a session reads at its next turn, a
 line a far end handed it under its own node's name. One kind is
 taken unsaid, since a link and a share tell a sender of a refusal so by
 paths of their own: a finding that answers nothing, replaces nothing,
 ends no hold, crosses no realm and invites nobody, which wakes no
-parked seat. After a restart the node's earlier questions and answers
+parked session. After a restart the node's earlier questions and answers
 drop out of what it serves, as its signals do, and a desk's standing
 change is asked of its cell again at the next pass. The node's log
 says each line it refuses under its own name, by the first 80
@@ -724,10 +724,10 @@ by leaving it out of the presence and ends with its session. It is no
 wait on the person, which a presence says as `wants`.
 
 A presence is its session's own writing, so a reader holds it to
-bounds: at most 16 senses a cell, in the order said, and only the
-first 32 wants of the kind read at all, whatever becomes of each. One
-of those that is malformed, or sound but past the 16, is refused by its
-id with why, and never taken in part, so as many as 32 may be refused;
+bounds: at most 64 senses a cell, in the order said, and only the
+first 128 wants of the kind read at all, whatever becomes of each. One
+of those that is malformed, or sound but past the 64, is refused by its
+id with why, and never taken in part, so as many as 128 may be refused;
 a second of one id, and one whose id isn't of the kind, is dropped,
 having no id of its own to be refused by. A sense is taken by its shape
 alone: whether its source has the fields it names is judged where
@@ -836,14 +836,14 @@ between looks. So it weighs a bubblewrap below a pi host only where
 the host's record names that session alone; a carry's own look weighs
 it always. Either look reads what stands on and above a cell's
 process too, as the judgement of an asker does, since a pi that is
-itself fenced, as one a fenced session's command started or a room's
-lane is, may name no fence in its environment. A bubblewrap among its
+itself fenced, as one a fenced session's command started or a worker
+machine's lane is, may name no fence in its environment. A bubblewrap among its
 forebears, being barred from gaining privileges where the node isn't,
 and seeing other mounts than the node each show a fence on it, and it
 is held to the fence of the session proved on its forebear. A
 bubblewrap below such a session is at least the agent fence; any
 other mark, or a bubblewrap no session stands above, is the
-strictest: so a look that reads a room's lane tells it as strictly
+strictest: so a look that reads a worker machine's lane tells it as strictly
 fenced whatever level the lane names. Below a pi host that holds
 several sessions, this look holds a cell to the loosest that could
 have started it, since a sibling must never raise what is kept for
@@ -851,14 +851,14 @@ good, and a carry's to the strictest (Carrying a Session). Where a
 forebear or a mark can't be
 read, the fence can't be told, and nothing of it is kept. So it is on
 a machine whose sessions run as another account than the node, as a
-room's do: the kernel gives the node neither their environment nor
+worker machine's do: the kernel gives the node neither their environment nor
 their mounts, by the one check, so the look tells nothing of them and
 keeps nothing. There, for a cell the look tells nothing of, what
 stands in the look's place is the fence its node said it started the
 cell's hold in, or strict where the node has said so of that hold
 since; what its presence names and what was kept of fences seen weigh
 as they do for any cell. The hold is the one the
-node's own record names, as for a seat that asks its own carry: the
+node's own record names, as for a session that asks its own carry: the
 worker socket took the session's presence from a process the kernel
 named in that hold, whatever hold the presence names, or the node took
 up again by its own mark the presence it kept for that hold while it
@@ -914,7 +914,12 @@ so a look's silence is no word to a cell that read it, and at the
 node's next count, told as it was, where it did not, since a cell
 that read on meanwhile, by another of its senses, goes on from the
 highest count it was shown and would never read a record that stood
-again under it. One that waits is woken to look, as by a node's
+again under it. Where a unit beneath it moved meanwhile, as a unit
+that another cell's sense holds may, the sense is newly taken, and
+each unit it was told of is told with the fields it is shown that
+differ from what it was told then, so the move it waited through is
+told as one; where its cell hadn't read what it was told, the fields
+marked then are marked too. One that waits is woken to look, as by a node's
 start. A cell whose senses come to be kept under another session from
 one gathering to the next, as where two presences name its session
 and their order turns, or its session is named anew, with its address,
@@ -966,16 +971,16 @@ on by it until the record moves or stands again, or the reader,
 proved as its cell, reads from nought.
 The person's read of a cell marks nothing. Where a change
 beneath the sense moved meanwhile, held by another cell's sense or by
-a room, or the sense was refused first, said no longer or said in
+a worker machine, or the sense was refused first, said no longer or said in
 other words, or the gatherings stopped for a minute, it is newly
 taken and told afresh how things stand. The log says once whose fence
 the look didn't
 tell, how many of its senses wait and how many seconds of the wait are
 left as it says so, counted up to a whole one: as the wait begins or,
-where a line has no room then or a cell waits on that room, once one
+where a line has no place then or a cell waits on that place, once one
 has and none does, if the wait lasts so long. Those seconds are to
 when the senses are refused, which the log says in lines that wait on
-room as any do. Each of two presences that
+a place as any do. Each of two presences that
 name one session is
 still a cell of its own, so each senses what is open to every cell and
 neither takes the other's place. No look is made where no cell says a
@@ -987,36 +992,42 @@ unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
 `heard` being when the unit first stood in the cover. A record names
 no cell, and goes once no taken sense is of its unit. The kind is
 the node's own socket's alone: the worker socket doesn't list it, so no
-agent in a fence reads the cover there, and a room's lane reads only
+agent in a fence reads the cover there, and a worker machine's lane reads only
 the units, where its node was started to say them (The Worker
-Socket). A session's record handed to a fenced hold on a room says
+Socket). A session's record handed to a fenced hold on a worker machine says
 the units its cell wants all the same, in its `wanting` list.
 Each sense taken, lowered or refused is said once in the node's log
-with its cell's address and its id. The address is the cell's own
-word, so it is said escaped and cut to 16 bytes.
+with its cell's address and its id. A sense taken that a look then
+leaves out waits and is no word of its own: the look's line counts it.
+Taken again once a look tells, it is said with the others of its cell
+in one line that says how many are, where the look's line was said,
+and in none where it wasn't. Let go while it waits, neither taken nor
+refused, as where its session goes, it is said with the others of its
+cell in one line that says how many are let go. The address is the
+cell's own word, so it is said escaped and cut to 16 bytes.
 
-What senses say is bounded. One cell's add at most 96 such lines to
+What senses say is bounded. One cell's add at most 192 such lines to
 the log in any minute, and all cells' together at most 960, however
 many presences are laid. What a cell newly senses or is newly refused
-is taken whole or not at all: where there is no room to say it, it
+is taken whole or not at all: where there is no place to say it, it
 isn't taken until there is, so nothing is taken that isn't said, and
 the node gathers again each second while any waits, though no presence
 moves. That is said once a minute: of the cell where its own bound is
 what lacks, and otherwise of the machine, naming no cell and saying how
 many senses of how many cells wait. A lowering is never held, since it
 may be the fence's doing and not the cell's: it is made at once, its
-going among them, and where there is no room to say each sense lowered,
+going among them, and where there is no place to say each sense lowered,
 one line a gathering says how many went and of how many cells, so the
 log then names neither the cell nor the sense. With those lines and the
 ones saying what waits, senses add at most about 1,050 lines to the log
 in any minute.
 
-Room under the machine's bound goes to the cell that has waited
+A place under the machine's bound goes to the cell that has waited
 longest, whatever its session is named, and to none after it until it
 is taken. So a cell waits for no more than a turn of each cell that
 waited before it, and small changes never pass a large one. A cell
 that changes the terms of a sense it holds lowers it at once and waits
-for room as any other, its unit out of the cover meanwhile. A node
+for a place as any other, its unit out of the cover meanwhile. A node
 that starts takes what stands as new, by the same bounds: a machine
 whose cells stand more than 960 senses and refusals takes the rest a
 minute on.
@@ -1032,7 +1043,7 @@ set back, is counted as said now, so the bounds hold across the step
 and nothing waits longer than a minute for it.
 
 A receptor asks the cover of its source with `mycelium receptors wants
-SOURCE`, which asks the node's own socket for the kind, or on a room
+SOURCE`, which asks the node's own socket for the kind, or on a worker machine
 the worker socket it is told for the cover, and prints the cover of
 that source's units, each on a line, and nothing of which cell wants
 it. They come in the order units sort by, which is by their parts
@@ -1065,8 +1076,17 @@ node put back to an earlier build is started without it.
 
 What a cell can cost a gathering is bounded by its presence, a file
 read to at most 8 MiB and parsed once each time it changes: its
-`wanting` list is walked whole, and only the first 32 wants of the
+`wanting` list is walked whole, and only the first 128 wants of the
 kind are read.
+
+What a cell can cost the other cells' senses at a source is not
+bounded by the node. A receptor paces its own asks of its source, so
+each unit a cell adds to the cover lengthens the wait between every
+wanted unit's readings, its own and the other cells' alike, for as
+long as it stands. How long is its reader's to say: Slack's receptor
+reads six units a round, a round each 30 seconds, so a unit of a cover
+of N waits about 5N seconds between its readings, some five minutes
+where one cell holds 64.
 
 A receptor says each field of its source by a name a term's key can
 be, 1 to 16 lowercase letters, so a source whose own names hold a
@@ -1137,8 +1157,8 @@ Any other source is said by the machine's table of senses, under
 ```json
 {"fenced": ["threads/harbour"],
  "sources": {"threads": {
-   "units": [[["harbour"], ["rooms"], "id"],
-             [["harbour"], ["rooms"], "id", "stamp"]],
+   "units": [[["harbour"], ["channels"], "id"],
+             [["harbour"], ["channels"], "id", "stamp"]],
    "fields": {"latest": "stamp", "replies": "count"}}}}
 ```
 
@@ -1213,7 +1233,7 @@ out stands as it was, a unit its reader couldn't read is said as
 
 The units kept of every source a table says are at most 2,048
 together, counted apart from the 4,096 changes a node keeps, so a
-reader that says much takes no room a change is kept in, nor a busy
+reader that says much takes no place a change is kept in, nor a busy
 day of changes a reader's. Past it a new unit is refused, saying which
 is full, once those no sense is of any longer have gone.
 
@@ -1245,11 +1265,11 @@ too. So a table gains `sources` only once every node named it is of
 this build or a later one, and a node put back to an earlier build is
 named a table without them. A cell's senses cross a link only within
 its presence, which no node but its own machine's gathers, and each
-node answers its own machine's cells from its own tray. What a room
+node answers its own machine's cells from its own tray. What a worker machine
 is told over its link (`Senses`, above) is the one word of a source
 that crosses: lines of a source by its name, as the answering node's
 table says them. The ask crosses the other way, with the units the
-room's cells sense though none of their terms, and the answering
+machine's cells sense though none of their terms, and the answering
 node keeps those units as said there, refusing a source its table
 doesn't say. So a node that asks another of a source is to take
 its lines only as its own table says that source, and the two tables
@@ -1263,7 +1283,7 @@ process that asks: a service of the person's account that is no
 agent's unit is one. A cell's word of what a change holds is never
 taken, since it would be told to other cells as the source's; on a
 machine no person works on every process is an agent's, so nothing is
-taken there on the node's own socket. A room's node, started with
+taken there on the node's own socket. A worker machine's node, started with
 `--worker-senses`, takes them of its worker's account on the worker
 socket in its place, each unit so told marked as that account's word
 ([The Worker Socket](the-worker-socket.md#the-worker-socket)). `changes` and the sources
@@ -1353,7 +1373,7 @@ one proves nothing, and any other session, and any agent's process
 that is none, is told why it holds none and nothing of the cell; the
 command then ends 77. It ends 69 where no node answers, or one hangs
 up on the ask or says nothing to it in time, or one of a build before
-this does, or on a room one not started with `--worker-senses`.
+this does, or on a worker machine one not started with `--worker-senses`.
 
 The person's own login reads any cell's tray on its machine, as it
 alone says what a receptor found: run from a terminal, `mycelium
@@ -1422,7 +1442,7 @@ taken, so a start gives no count sooner than it did before records
 rested. A record whose digest is
 another's, that counts past the node, that says of a unit what no
 record is told, or whose sense holds a unit that moved after the
-count its node had reached, as one may that another sense or a room
+count its node had reached, as one may that another sense or a worker machine
 held while this sense waited its turn, is believed in nothing: its
 sense is newly taken and told afresh how things stand, as is one
 whose record didn't rest and every sense under a node built before
@@ -1456,7 +1476,7 @@ stopped before it rests counts on from the count that last rested, so
 it may count other moves by counts it gave before, and one that reads
 by count past a node's own run reads from nought once that node began
 again. What a count doesn't cover past a node's start is the
-reader's to know, as it is a room's once its link opens anew (a
+reader's to know, as it is a worker machine's once its link opens anew (a
 link's `Senses`). No answer says which run of a node gave a count,
 and a reader between two asks as its node stops is told of no
 start. So one that is to miss no move reads on by no count. It
@@ -1494,10 +1514,10 @@ no move senses no wider than that, which is not always its own to
 keep: how wide a sense is told is how many units are said beneath
 it, by whoever may say them. No answer says how many that is, and
 a record that shows fifty units is the one sign it may be more.
-Nor is the rule whole of a unit its node had no room for: one
+Nor is the rule whole of a unit its node had no place for: one
 first said to a node that holds as many changes as it may is
-refused, and no record tells of it until it is said again with
-room. One that reads on by `--after`
+refused, and no record tells of it until it is said again where
+there is a place. One that reads on by `--after`
 alone may miss three things. One is a record newly held at a count
 it read before: where it is a refusal it tells no unit, so no
 later move tells of it. The other two are moves, missed until

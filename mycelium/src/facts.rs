@@ -659,18 +659,18 @@ pub struct RunsBeside {
 }
 
 impl RunsBeside {
-    /// The most rooms another machine's word of them is kept for,
-    /// more than a node of this build runs for at once.
-    const MOST_ROOMS: usize = 16;
+    /// The most machines that asked which another machine's word is
+    /// kept for, more than a node of this build runs for at once.
+    const MOST_MACHINES: usize = 16;
 
-    /// The longest name a room in another machine's word is kept by.
-    const LONGEST_ROOM: usize = 64;
+    /// The longest name another machine's word keeps such a machine by.
+    const LONGEST_MACHINE: usize = 64;
 
     /// The word as another machine's node said it, bounded where it
-    /// is read: a room with none going, one not named as a machine is
-    /// (letters, digits, `-`, `_` and `@`) and any past
-    /// [`Self::MOST_ROOMS`] are left out, and a word that doesn't read
-    /// as this build's is none, so that a newer node's word costs its
+    /// is read: a machine with none going, one not named as a machine
+    /// is (letters, digits, `-`, `_` and `@`) and any past
+    /// [`Self::MOST_MACHINES`] are left out, and a word that doesn't
+    /// read as this build's is none, so that a newer node's word costs its
     /// record only this, never the whole machine.
     ///
     /// # Errors
@@ -681,14 +681,14 @@ impl RunsBeside {
         let Ok(Some(mut heard)) = serde_json::from_value::<Option<Self>>(said) else {
             return Ok(None);
         };
-        let named = |room: &str| {
-            !room.is_empty()
-                && room.len() <= Self::LONGEST_ROOM
-                && (room.bytes())
+        let named = |machine: &str| {
+            !machine.is_empty()
+                && machine.len() <= Self::LONGEST_MACHINE
+                && (machine.bytes())
                     .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'@'))
         };
-        (heard.going).retain(|room, going| *going > 0 && named(room));
-        while heard.going.len() > Self::MOST_ROOMS {
+        (heard.going).retain(|machine, going| *going > 0 && named(machine));
+        while heard.going.len() > Self::MOST_MACHINES {
             heard.going.pop_last();
         }
         Ok(Some(heard))
@@ -2330,76 +2330,9 @@ mod tests {
     // one nobody attends.
     mod keeps_the_word;
 
-    /// When `file` was last written, in milliseconds since 1970, as
-    /// the reading of a mark has it.
-    fn written(file: &Path) -> i64 {
-        let facts = std::fs::metadata(file).expect("the file's facts");
-        let written = facts.modified().expect("when it was written");
-        jiff::Timestamp::try_from(written)
-            .expect("a time it can say")
-            .as_millisecond()
-    }
-
-    // The owner's seat, 10 December 2026 (eb50ded9): a desktop that
-    // empties the file and then writes its word leaves it empty for
-    // a moment, and a node that read it then said no mark, which a
-    // room reads as «here». The desktop's write is what the reading
-    // is handed to do while it waits, and the clock it reads is the
-    // case's own, a hundred milliseconds after the file was emptied,
-    // so nothing here turns on how busy its machine is.
-    #[test]
-    fn a_mark_met_empty_as_it_is_written_is_read_once_more() {
-        let dir = tempfile::tempdir().expect("a folder");
-        let file = dir.path().join("here-or-away");
-        std::fs::write(&file, "").expect("the desktop empties its file");
-        let emptied = written(&file);
-        let read = HereMark::read_by(
-            &file,
-            || emptied + 100,
-            || std::fs::write(&file, "away\n").expect("and writes its word"),
-        );
-        assert_eq!(
-            read.map(|mark| mark.mark),
-            Some(Here::Away),
-            "the word written a moment after the file was met empty"
-        );
-    }
-
-    // A file left empty longer than that holds no word. It is read
-    // once and nothing is waited for, so a machine whose desktop
-    // marks nothing costs its node no wait each time it says itself.
-    #[test]
-    fn a_mark_left_empty_longer_than_that_is_read_once_with_nothing_waited() {
-        let dir = tempfile::tempdir().expect("a folder");
-        let file = dir.path().join("here-or-away");
-        std::fs::write(&file, "").expect("a file left empty");
-        let emptied = written(&file);
-        let mut waited = false;
-        let read = HereMark::read_by(&file, || emptied + 101, || waited = true);
-        assert!(read.is_none(), "a file left empty holds no word");
-        assert!(
-            !waited,
-            "nothing is waited for a millisecond past the hundred"
-        );
-    }
-
-    // A pipe laid where the mark is read would hold whoever opens
-    // it to read, which is the node as it says its machine: it is
-    // no plain file, so it is no mark and nobody waits on it.
-    #[test]
-    fn a_pipe_laid_where_the_mark_is_read_is_no_mark_and_holds_nobody() {
-        let dir = tempfile::tempdir().expect("a folder");
-        let file = dir.path().join("here-or-away");
-        let made = std::process::Command::new("mkfifo")
-            .arg(&file)
-            .status()
-            .expect("mkfifo runs");
-        assert!(made.success(), "a pipe is laid at {}", file.display());
-        assert!(
-            HereMark::read(&file).is_none(),
-            "a pipe holds no word, and the read of it comes back"
-        );
-    }
+    // How the mark of the person, here or away, is read off its
+    // file.
+    mod reads_the_mark;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {

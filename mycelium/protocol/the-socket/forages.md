@@ -51,8 +51,8 @@ every double in it. The quest's `purpose` is said on one forage alone,
 its holder's: of the living sessions, one that declares a subject,
 else any, and of several the least by its machine and then its id.
 Each other forage says the holder's cell as `borrows` in its place.
-Each node judges by the sessions it holds, so a room that hears no
-room beside it says fewer doubles than home, and two nodes may name
+Each node judges by the sessions it holds, so a worker machine that hears no
+worker machine beside it says fewer doubles than home, and two nodes may name
 different holders: home's reading is the whole one. Both fields move
 as presences do, with nothing asked of anyone. A reader from before
 them passes them over, as it does any field it doesn't know, and draws

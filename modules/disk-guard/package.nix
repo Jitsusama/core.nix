@@ -14,7 +14,7 @@
 # the guard. A guard built where its code can't be run, as an ARM
 # machine's is on an x86 builder, would hold them and run none, so it
 # holds none either: system.nix warns that machine until it names the
-# source that passed them, and has its config refused by a guard made
+# source its guard is built from, and has its config refused by a guard made
 # for its builder, which holds none whatever that builder's system.
 #
 # A test's change still makes a new guard where it is to what the guard
@@ -68,7 +68,9 @@ rustPlatform.buildRustPackage (
   # without scenarios that says anything a plain build of the crate
   # doesn't, under any name, and one with them that differs from that
   # build under a name the check doesn't list as saying how they run. A
-  # new name is listed there as it is written here.
+  # new name is listed there as the derivation says it, which for an
+  # input is the list it is folded into: `nativeCheckInputs` is said
+  # under `nativeBuildInputs`.
   // lib.optionalAttrs scenarios {
     # The predicate scenarios read a real checkout, through git as the guard does.
     nativeCheckInputs = [ git ];

@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { laidOut } from "../layout.ts";
+import { keepOf, laidOut } from "../layout.ts";
 import type { Frame } from "../layout.ts";
 import {
   askedOf,
@@ -13,11 +13,13 @@ import {
   described,
   linesOf,
   type Scene,
+  saidOf,
   shownOf,
   walkedOf,
 } from "../scene.ts";
-import { clearings, hangOf, viewOf, WHOLE } from "../view.ts";
+import { clearings, hangOf, roomOf, viewOf, WHOLE } from "../view.ts";
 import { bodiesOf, nearOf, radiusOf, springsOf, webOf, widthOf } from "../web.ts";
+import { fleet } from "./fleet-read.ts";
 import { realm } from "./realm.ts";
 
 const DESK: Frame = {
@@ -159,8 +161,44 @@ it("with a cell open, draws its ties half as wide again and recedes every other 
 
 it("keeps a name off the heavy lines and the makings, and the cursor's off its own ties too", () => {
   const lines = linesOf(scene(), shownOf(scene()));
-  assert.ok(lines.heavy.length > web.makings.length * 9 - 1, "nine points a making, and more");
-  assert.ok(lines.lit.length > 46, "points along each of the cursor's ties");
+  assert.ok(lines.heavy.length >= web.makings.length * 10, "ten runs a making, and more");
+  assert.equal(lines.lit.length, 46, "a run along each of the cursor's ties");
+});
+
+// A name that stands may not move as the keys walk, so what it keeps off is the same lines
+// wherever they are: a tie of the cell they are on was left out of them while it was lit.
+it("keeps the standing names off the same lines wherever the keys are", () => {
+  const here = linesOf(scene(), shownOf(scene()));
+  const nowhere = linesOf(scene({ cursor: null }), shownOf(scene({ cursor: null })));
+  assert.deepEqual(here.heavy, nowhere.heavy);
+  const heavy = web.pairs.filter((pair) => widthOf(pair.share, false) * pair.fresh >= 0.5);
+  assert.equal(
+    here.heavy.length,
+    heavy.length + web.makings.length * 10,
+    "each pair plain to see, however strong, and each making",
+  );
+});
+
+// At five times in a fleet's middle showed nine marks and named three: thirty ties leave a
+// busy mark every way, so no spot by it was clear of them all.
+it("keeps a name off fewer lines the closer the view: only those as many times plainer", () => {
+  const twice = scene({ view: { z: 2, dx: -720, dy: -450 } });
+  const { heavy } = linesOf(twice, shownOf(twice));
+  const plain = web.pairs.filter((pair) => widthOf(pair.share, false) * pair.fresh >= 1);
+  assert.equal(heavy.length, plain.length + web.makings.length * 10);
+  const rest = linesOf(scene(), shownOf(scene())).heavy.length;
+  assert.ok(heavy.length < rest, `${heavy.length} lines twice in, ${rest} at the whole web`);
+  const close = scene({ view: { z: 6, dx: -3600, dy: -2250 } });
+  const still = linesOf(close, shownOf(close)).heavy.length;
+  assert.ok(still > 0 && still < heavy.length, "six times in, the heaviest are still kept off");
+});
+
+it("keeps an opened cell's neighbours' names off its lit ties, and off little that receded", () => {
+  const { heavy, strokes } = linesOf(opened(), shownOf(opened()));
+  const lit = strokes.filter((stroke) => stroke.ink === "tint").length;
+  assert.ok(heavy.length >= lit, "each lit tie is a line to keep off");
+  const rest = linesOf(scene(), shownOf(scene())).heavy.length;
+  assert.ok(heavy.length < rest, `${heavy.length} of the ${rest} at rest: what receded is faint`);
 });
 
 it("asks for the names of each cell that needs him or is stuck, then the eight busiest", () => {
@@ -179,6 +217,63 @@ it("asks for the names of each cell that needs him or is stuck, then the eight b
   assert.ok(asked.slice(5).every((each) => each.minor && each.note === ""));
 });
 
+const made = fleet();
+const fleetWeb = webOf(made.now);
+assert.ok(fleetWeb);
+const fleetPlaces = laidOut(bodiesOf(fleetWeb, false), springsOf(fleetWeb), DESK);
+const fleetScene = (more: Partial<Scene> = {}): Scene =>
+  scene({ web: fleetWeb, places: fleetPlaces, cursor: made.cursor, ...more });
+
+// Joel, 12 Dec, of his fleet: "text hides most of the network". Its names ran to 75
+// characters, whole, across the web.
+it("asks for a long name short at rest, and whole on the cell the keys are on", () => {
+  const asked = askedOf(fleetScene());
+  assert.equal(asked.length, 9 + 8);
+  for (const each of asked) {
+    const whole = fleetWeb.marks.get(each.id)?.cell?.short ?? "";
+    assert.ok(each.words.length <= 28, `${each.words} is ${each.words.length} characters`);
+    assert.ok(whole.length <= 28 || each.words.endsWith("..."), `${each.words} hides its cut`);
+    assert.ok(whole.startsWith(each.words.replace("...", "")), `${each.words} is not ${whole}`);
+  }
+  const lengths = (least: number, most: number) =>
+    [...fleetWeb.marks.values()].find(({ cell }) => {
+      const { length } = cell?.short ?? "";
+      return length >= least && length <= most;
+    });
+  const [fits, over] = [lengths(41, 64), lengths(65, 75)];
+  assert.ok(fits && over, "the fleet has a name a line holds and one it doesn't");
+  assert.equal(cursorAsked(fleetScene({ cursor: fits.id }))?.words, fits.cell?.short, "whole");
+  const cut = cursorAsked(fleetScene({ cursor: over.id }))?.words ?? "";
+  assert.ok(cut.length <= 64 && cut.endsWith("..."), `one past 64 characters reads ${cut}`);
+  assert.ok(cut.length > 50, "and is cut only as far as a line holds");
+});
+
+it("asks, once closer, for the names of cells in view alone, more of them the closer", () => {
+  const middle = { x: 720, y: 480 };
+  const at = (z: number): Scene =>
+    fleetScene({ view: { z, dx: middle.x * (1 - z), dy: middle.y * (1 - z) } });
+  // In the window, above where the ground thins out at its foot, and not under the head.
+  const inView = (each: { id: string }, view: Scene): boolean => {
+    const mark = shownOf(view).get(each.id);
+    const inside =
+      mark !== undefined && mark.x >= 0 && mark.x <= 1440 && mark.y >= 0 && mark.y <= 866;
+    return inside && !(mark.x < keepOf(DESK).x1 && mark.y < keepOf(DESK).y1);
+  };
+  const two = askedOf(at(2), shownOf(at(2)));
+  assert.ok(
+    two.every((each) => inView(each, at(2))),
+    "none out of view is asked for",
+  );
+  assert.ok(two.filter((each) => each.minor).length > 8, "more than the whole web's eight");
+  const four = askedOf(at(4), shownOf(at(4)));
+  const cells = [...shownOf(at(4)).values()].filter(
+    (each) => each.mark.cell !== null && inView({ id: each.mark.id }, at(4)),
+  );
+  assert.ok(four.every((each) => inView(each, at(4))));
+  assert.equal(four.length, cells.length, "four times in, every cell in view is asked for");
+  assert.deepEqual(askedOf(fleetScene(), shownOf(fleetScene())), askedOf(fleetScene()));
+});
+
 it("asks, with a cell open, for its neighbours' names, quietly, and for the found while finding", () => {
   const asked = askedOf(opened());
   assert.equal(asked.length, 12);
@@ -187,6 +282,38 @@ it("asks, with a cell open, for its neighbours' names, quietly, and for the foun
   assert.deepEqual(
     found.map((each) => each.minor),
     [true, true],
+  );
+});
+
+// With a cell open the ground clears under the whole of the head's band, the title's line
+// being the page wide, so a neighbour the view lifts into it is not drawn. Its name stood
+// there all the same, right of the head's ink, beside a mark nobody could see.
+it("says no name in the head's band while a cell is open, where the ground is cleared", () => {
+  const frame: Frame = { ...DESK, words: { ...DESK.words, inked: 560 } };
+  const hub = "C00155";
+  const at = places.get(hub);
+  assert.ok(at, "the day's realm has no such cell");
+  const open = scene({ frame, open: hub, cursor: hub, view: viewOf(frame, at) });
+  const shown = shownOf(open);
+  const band = keepOf(frame).y1;
+  const lifted = [...nearOf(web, hub)].filter((id) => {
+    const each = shown.get(id);
+    return each !== undefined && each.x > 590 && each.x < frame.width && each.y < band;
+  });
+  assert.ok(lifted.length > 0, "none of its own is lifted into the band, proving nothing");
+  const { said } = saidOf(open, {
+    shown,
+    lines: linesOf(open, shown),
+    room: roomOf(frame, hangOf(frame, 288)),
+    kept: new Map(),
+    wide: (asked) => 7.2 * asked.words.length,
+  });
+  assert.ok(said.length > 0, "no neighbour is named, proving nothing");
+  const under = said.filter((each) => each.named.box.y0 < band);
+  assert.deepEqual(
+    under.map((each) => each.asked.words),
+    [],
+    `names stand in the head's band, above ${band} px, where the ground is cleared`,
   );
 });
 

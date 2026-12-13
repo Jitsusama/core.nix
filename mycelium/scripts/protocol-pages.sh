@@ -3,7 +3,9 @@
 # which nearly every change here touched, so main moved it under nearly
 # every head. It is cut into a page for each of its `##` parts under
 # protocol/, and The Socket, half the whole, into a page for its opening
-# and one for each of its `###` parts under protocol/the-socket/.
+# and one for each of its `###` parts under protocol/the-socket/. Coming
+# Next is cut the same way, under protocol/coming-next/, so what is not
+# built is listed under it and never among the pages of what stands.
 # PROTOCOL.md keeps its title, its opening words and the list of the
 # pages in the order they read. No word moved in the cut: the pages,
 # joined in that order with their links written back, are the one page
@@ -13,8 +15,10 @@
 #   protocol-pages.sh cut PAGE FOLDER
 #
 # Cuts PAGE, the protocol as one page, into FOLDER/PROTOCOL.md and
-# FOLDER/protocol/, refusing a FOLDER that holds either. The README.md
-# of each folder under protocol/ is written by hand, and no page. Each page is
+# FOLDER/protocol/, refusing a FOLDER that holds either, and a PAGE two
+# of whose headings name one page, which one file can't hold apart: a
+# cut so refused lays no file. The README.md of each folder under
+# protocol/ is written by hand, and no page. Each page is
 # named by its heading as its anchor is, so a page laid between two
 # others renames neither. The blank line before each page's heading is
 # the join's to lay, so no page ends on one. A link to an anchor on another page names
@@ -44,8 +48,9 @@ usage="protocol-pages.sh cut PAGE FOLDER | join FOLDER | links FOLDER"
 # The line of PROTOCOL.md that opens the list of its pages, after which
 # it holds nothing else.
 lead="Its pages, one for each subject, read in this order:"
-# The part cut again by its `###` parts.
-split_part="The Socket"
+# The parts cut again by their `###` parts, a `|` between them, which
+# no heading here holds.
+split_parts="The Socket|Coming Next"
 
 # What each program below shares: a heading's words and its anchor, as
 # GitHub makes one; a path's folder; the way from one folder to a file
@@ -173,19 +178,39 @@ cut() {
     exit 2
   fi
   mkdir -p "${folder}/protocol"
-  awk -v folder="${folder}" -v lead="${lead}" -v split_part="${split_part}" "${common}"'
+  awk -v folder="${folder}" -v lead="${lead}" -v split_parts="${split_parts}" "${common}"'
+    BEGIN {
+      count = split(split_parts, names, "|")
+      for (n = 1; n <= count; n++) split_again[names[n]] = 1
+    }
+    # Notes the line that first opens `page`, and the last line to open
+    # a page an earlier line opened: a page is named by its heading as
+    # `slug` writes it, so two headings that differ in what it drops
+    # name one.
+    function opens(page) {
+      if (page in opened) twice = NR
+      else opened[page] = NR
+    }
+    # A line as a refusal says it: a control byte in it as «?», or a
+    # page would choose bytes for the terminal of whoever cuts it.
+    function plain(said) {
+      gsub(/[[:cntrl:]]/, "?", said)
+      return said
+    }
     {
       line[NR] = $0
       if (fence($0)) shut_now = !shut_now
       if (!shut_now && $0 ~ /^## /) {
         part = slug(words($0))
         page = "protocol/" part ".md"
-        cutting = (words($0) == split_part)
+        cutting = (words($0) in split_again)
+        opens(page)
         order[++pages] = page
         title[page] = words($0)
         under[page] = 0
       } else if (!shut_now && cutting && $0 ~ /^### /) {
         page = "protocol/" part "/" slug(words($0)) ".md"
+        opens(page)
         order[++pages] = page
         title[page] = words($0)
         under[page] = 1
@@ -194,6 +219,13 @@ cut() {
       if (page != "") anchors_of(page, $0)
     }
     END {
+      if (twice) {
+        page = page_at[twice]
+        print "protocol-pages.sh: line " twice ", \"" plain(line[twice]) "\", opens " page \
+          ", which line " opened[page] ", \"" plain(line[opened[page]]) "\", opened: one file" \
+          " cannot hold both, so name one otherwise" > "/dev/stderr"
+        exit 2
+      }
       list = folder "/PROTOCOL.md"
       written = ""
       for (n = 1; n <= NR; n++) {
@@ -224,7 +256,13 @@ cut() {
         print (under[order[n]] ? "  " : "") "- [" title[order[n]] "](" order[n] ")" > list
       }
     }
-  ' "${page}"
+  ' "${page}" || {
+    local refused=$?
+    # A cut refused before it laid a page takes back the protocol/ it
+    # made, or the same cut asked again would be refused for holding it.
+    rmdir "${folder}/protocol" 2> /dev/null || true
+    exit "${refused}"
+  }
 }
 
 join_pages() {

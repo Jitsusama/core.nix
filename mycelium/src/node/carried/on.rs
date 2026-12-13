@@ -69,12 +69,18 @@ impl<S: Store> Shared<S> {
     /// carry noted between the look and an order is seen by that
     /// order alone. The person's look is asked nothing, as the
     /// person's carry is, and who asks is judged only where a
-    /// session is at its count.
+    /// session is at its count. A look said `told`
+    /// ([`Taking::told`]) is asked nothing either: its asker
+    /// says it told each session the look names, and an agent's
+    /// tell is asked the count as it is made. The node checks that
+    /// word against nothing: a look starts nothing, so an asker
+    /// that says it of sessions it never told is asked no count by
+    /// the look and still held by each order it makes.
     pub(in crate::node) async fn none_came_back_its_most(
         &self,
         asked: &Taking,
     ) -> Result<(), String> {
-        if !asked.ordered {
+        if !asked.ordered || asked.told {
             return Ok(());
         }
         let now = jiff::Timestamp::now();
@@ -209,7 +215,7 @@ impl<S: Store> Shared<S> {
         // What a failed carry starts again here it asks as the carry's
         // own asks are answered: as who asked it.
         let (starting, again) = (node.clone(), runtime.clone());
-        let guarded = (*self.guarded).clone();
+        let guarded = self.guarded.word().clone();
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err("this machine's node stopped".to_owned());

@@ -6872,8 +6872,8 @@ Singleton {
         return SessionLines.markedAway(Object.values(PiSource.markKind?.held ?? {}), machine);
     }
     // Since when, in milliseconds, or 0 while he isn't: the mark holds the bell and the
-    // knock, and a mode never holds unseen, so the margin says it stands and since when
-    // (pieces/MarkedAway.qml).
+    // knock, and a mode never holds unseen, so the margin's mark says it stands and Now's
+    // row since when (pieces/MarkedAway.qml).
     readonly property real markedSince: {
         void PiSource.markKind?.revision;
         return SessionLines.markedSince(Object.values(PiSource.markKind?.held ?? {}), machine);

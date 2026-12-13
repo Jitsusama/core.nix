@@ -53,6 +53,7 @@ mod apart;
 mod emptied;
 mod history;
 mod npmrc;
+mod own;
 mod sweep;
 mod words;
 
@@ -203,6 +204,10 @@ pub struct Passwords {
     /// The agent fence's list of what it hides; none hides by nothing,
     /// so every ask is refused.
     pub hidden: Option<PathBuf>,
+    /// The rows this machine hides of its own beside the list's.
+    pub also_hidden: Vec<String>,
+    /// Those of them the journal last said name nothing that is there.
+    pub unhidden: Mutex<Vec<String>>,
     /// Whether bubblewrap can lay a throwaway layer over a folder.
     pub overlays: bool,
     /// What of each `.git` in an ask's tree later git runs read, by the
@@ -254,18 +259,27 @@ impl Passwords {
         }
     }
 
-    /// The fence's list as it stands now, or why an ask is refused.
-    fn fence(&self) -> Result<Fence, &'static str> {
-        Fence::read(self.hidden.as_deref().ok_or(UNFENCED)?)
+    /// The fence's list as it stands now, or why an ask is refused: the
+    /// list's own reasons, or a row of the machine's own that is no path.
+    fn fence(&self) -> Result<Fence, String> {
+        let fence = Fence::read(self.hidden.as_deref().ok_or(UNFENCED)?)?;
+        own::rows(&self.also_hidden)?;
+        Ok(fence)
     }
 
     /// bubblewrap's arguments for what the command may write: its tree,
     /// its repository's history, ~/.cache but Nix's, and the tools'
     /// caches beside it.
     fn writable(&self, tree: &Path) -> Vec<OsString> {
+        let mut args = of_the_tree(tree);
+        args.extend(self.caches());
+        args
+    }
+
+    /// bubblewrap's arguments for the caches every command may write,
+    /// whatever tree it was asked from.
+    fn caches(&self) -> Vec<OsString> {
         let mut args = Vec::new();
-        bound(&mut args, "--bind", tree);
-        args.extend(history(tree));
         let cache = self.home.join(".cache");
         if is_folder(&cache) {
             bound(&mut args, "--bind", &cache);
@@ -314,8 +328,11 @@ impl Passwords {
     /// there, as `fence.ts` does: a file bound over with /dev/null, a
     /// folder with an empty one made read-only, and a link's target
     /// rather than the link, since bubblewrap won't mount on a link and
-    /// the link would still lead to it.
-    fn hiding(&self, fence: &Fence) -> Vec<OsString> {
+    /// the link would still lead to it. The machine's own rows are judged
+    /// again first, against the tree the ask is made from, since what
+    /// they come to may have changed since the ask was drawn.
+    fn hiding(&self, fence: &Fence, tree: &Path) -> Result<Vec<OsString>, String> {
+        let places = self.kept(tree)?;
         let mut args: Vec<OsString> = Vec::new();
         for listed in &fence.home {
             let (named, folder) = match listed.strip_suffix('/') {
@@ -336,8 +353,11 @@ impl Passwords {
         let ssh = self.ssh_kept(fence);
         args.extend(Self::ssh(ssh.as_ref()));
         args.extend(self.npmrc(fence));
-        args.extend(self.emptied(fence, ssh.as_ref()));
-        args
+        let laid = self.laid(fence, ssh.as_ref());
+        args.extend(self.emptied(fence, &laid));
+        // The machine's own rows come last, over all the list binds back.
+        args.extend(self.hides(places, laid));
+        Ok(args)
     }
 
     /// bubblewrap's arguments emptying each file the list empties, where
@@ -354,19 +374,8 @@ impl Passwords {
     /// hides it, and bubblewrap can't make a file to bind over inside it.
     /// ~/.ssh is made empty again after the list's folders, so only its
     /// own emptying says what it hides, the list naming it or not.
-    fn emptied(&self, fence: &Fence, ssh: Option<&(PathBuf, Vec<PathBuf>)>) -> Vec<OsString> {
-        let ssh = ssh.and_then(|(ssh, kept)| {
-            let kept: Vec<PathBuf> = kept.iter().filter_map(|path| real(path)).collect();
-            Some((real(ssh)?, kept))
-        });
-        let hidden: Vec<PathBuf> = fence
-            .home
-            .iter()
-            .filter_map(|listed| listed.strip_suffix('/'))
-            .filter_map(|named| real(&self.home.join(named)))
-            .filter(|folder| is_folder(folder))
-            .filter(|folder| ssh.as_ref().is_none_or(|(ssh, _)| folder != ssh))
-            .collect();
+    fn emptied(&self, fence: &Fence, laid: &own::Laid) -> Vec<OsString> {
+        let (hidden, ssh) = (&laid.folders, &laid.ssh);
         let mut args: Vec<OsString> = Vec::new();
         let mut empty: Option<Result<PathBuf, String>> = None;
         for listed in &fence.emptied {
@@ -496,6 +505,26 @@ impl Passwords {
     }
 }
 
+/// bubblewrap's arguments for what a command may write of the tree it
+/// was asked from: the tree and its repository's history.
+fn of_the_tree(tree: &Path) -> Vec<OsString> {
+    let mut args = Vec::new();
+    bound(&mut args, "--bind", tree);
+    args.extend(history(tree));
+    args
+}
+
+/// Adds to `steps` a path's parts still to take, the next one last.
+fn stepped(steps: &mut Vec<OsString>, path: &Path) {
+    for part in path.components().rev() {
+        match part {
+            Component::Normal(name) => steps.push(name.to_owned()),
+            Component::ParentDir => steps.push(OsString::from("..")),
+            Component::RootDir | Component::CurDir | Component::Prefix(_) => {}
+        }
+    }
+}
+
 /// Adds bubblewrap's argument `how` binding a path where it is.
 fn bound(args: &mut Vec<OsString>, how: &str, path: &Path) {
     args.extend([how.into(), path.into(), path.into()]);
@@ -532,16 +561,7 @@ fn chosen_by_root(path: &Path) -> Option<PathBuf> {
     let store = Path::new("/nix/store");
     // The steps still to take, the next one last.
     let mut steps: Vec<OsString> = Vec::new();
-    let push = |steps: &mut Vec<OsString>, path: &Path| {
-        for part in path.components().rev() {
-            match part {
-                Component::Normal(name) => steps.push(name.to_owned()),
-                Component::ParentDir => steps.push(OsString::from("..")),
-                Component::RootDir | Component::CurDir | Component::Prefix(_) => {}
-            }
-        }
-    };
-    push(&mut steps, path);
+    stepped(&mut steps, path);
     let mut at = PathBuf::from("/");
     let mut links = 0;
     while let Some(step) = steps.pop() {
@@ -561,7 +581,7 @@ fn chosen_by_root(path: &Path) -> Option<PathBuf> {
             if target.is_absolute() {
                 at = PathBuf::from("/");
             }
-            push(&mut steps, &target);
+            stepped(&mut steps, &target);
             continue;
         }
         let sticky = meta.is_dir() && meta.mode() & 0o1000 != 0;
@@ -590,7 +610,14 @@ impl Releaser for Passwords {
             return Some(why.to_owned());
         }
         if let Err(why) = self.fence() {
-            return Some(why.to_owned());
+            return Some(why);
+        }
+        // An ask from another machine has no tree, and its command is
+        // given nothing of the home to write.
+        if ask.from.is_none()
+            && let Err(why) = self.kept(Path::new(&ask.tree))
+        {
+            return Some(why);
         }
         None
     }
@@ -679,7 +706,8 @@ impl Releaser for Passwords {
             let mut args = Vec::new();
             bound(&mut args, "--bind", folder);
             command.args(args);
-            command.args(apart::hiding_outside(&self.home, &fence.home));
+            let rows = [fence.home.as_slice(), self.also_hidden.as_slice()].concat();
+            command.args(apart::hiding_outside(&self.home, &rows));
             folder.clone()
         } else {
             // What it may write comes after what's emptied, so a tree in
@@ -687,7 +715,7 @@ impl Releaser for Passwords {
             // tree or cache binds it back.
             let tree = Path::new(&ask.tree);
             command.args(self.writable(tree));
-            command.args(self.hiding(&fence));
+            command.args(self.hiding(&fence, tree)?);
             // Taken last, as the command is about to start, so what's
             // swept after is what it made.
             self.seen

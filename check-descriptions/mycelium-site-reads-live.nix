@@ -1,11 +1,17 @@
 ''
   the mycelium map, served by the local sites' server beside a stand-in node through the node feed
   as home.nix declares it for a machine in a realm, reads live in headless Chromium: its head, its
-  sentence and its foot saying it is reaching until the node says who talks with whom, then the
+  sentence and its foot saying it is reaching until the node says who talks with whom, the
+  sentence broken at its colon so its second line is the key to the lines whole, then the
   whole web at once, a mark for each cell as it stands and as large as its talk, a receptor and
   an ended maker drawn and not counted, and a line for each pair that talks, each making and
   each feeding, which its canvas says and is seen to have painted; on a day's realm no name over
-  another and no ink under one; a reading that moves no shape leaving every mark and name where
+  another and no ink under one; on the made-up fleet's realm of 131 cells with names of 40 to
+  75 characters and a dense middle, at his desk's two windows and a phone's, each name at rest cut
+  to 28 characters, the one the keys or the pointer are on whole where that stands clear, none
+  but that one across a heavy line or over a mark, no two meeting, none past the ground the map
+  keeps or under the head's words, each cell that needs him named at a desk, one of the dense
+  middle stood off it on a hair; a reading that moves no shape leaving every mark and name where
   it was, a tie heard again changing only its line, a cell that comes settled with no other mark
   moved, one that goes taken out, and shut where it was open, a window resized keeping the
   picture, and the same picture on a reload; the arrows and h, j, k and l walking to the nearest
@@ -13,7 +19,24 @@
   only to those of its own in sight, none off the window or under its outline, a find still
   going to the rest; a cell opened
   where it lies by Return, by a press and by its address, and shut by minus, Return or a press on
-  open ground, Escape moving nothing and only letting go of a name being found; a name found; n
+  open ground, Escape moving nothing and only letting go of a name being found, minus shutting
+  new work's line, coming out of a cell, letting go of a name, then going up to the sites' home
+  by a press of its own and never as a key held, in the outline as on the map; the wheel going
+  closer about the pointer with the mark under it left there, every mark where the view alone
+  puts it and none made again, a mark grown by the view's root, each turn drawn in its frame
+  with its cost said, and stopping at the whole web; a trackpad's pinch going closer and the
+  browser's own zoom left alone; two fingers on a touch screen pinching about their middle and
+  one dragging the web; plus and its unshifted key going closer by one and a half times about
+  the keys' mark, as many minus showing the whole web with the page not left, the view kept
+  out of the address and gone at a reload; minus stepping out of a closer view a step at a
+  press, held stopping at the whole web, and going up only by a press of its own; 0 showing the
+  whole web from a closer view and from a cell opened there; a cell opened from a closer view
+  stepping out to that view; a drag moving the web and opening nothing, none at the whole web,
+  and a press that wanders a px still a press; a double press on open ground going closer
+  there; closer, more of the busiest named, each still clear, and the ground cleared under the
+  head's words; a step closer at once where less motion is asked for; the foot's one word
+  going closer, then showing the whole web, on the map only, and both keys tapped in the list
+  of keys; the wheel still scrolling the outline; a name found; n
   stepping through the cells that need him; new work's line handing his words to the launcher,
   from the open cell until its tick is cleared; Tab reaching each control once; a pointer taking
   the cursor; an opened cell saying who made it, its strongest tie, how many more it talks with,
@@ -45,5 +68,18 @@
   rest, with a cell open and as an outline, with nothing at rest a redrawn page may not show; the
   page opened as mycelium-map-check opens it saying it reaches every cell; a first visit within
   its budget of files, bytes and elements, both visits reaching only the sites' server and the
-  second answered unchanged, and nothing logged
+  second answered unchanged, and nothing logged; and the same page beside that fleet, its 131
+  cells named in a long line and fifty machines named in 37 characters, measured as it is
+  laid out: at 1728, 1280 and 1024 px each row of the list one line a target tall, its mark on
+  the line's middle and its age on one edge, the list the window wide to 72 rem from the
+  title's edge, a name or a phrase too long cut by the layout and whole once its row is open,
+  no row moving as the keys walk, a fold set apart from the rows above it, a machine's row its
+  name whole and only its trouble, its figures its facts once open, a phone's row its name
+  over its phrase, each one line, and a cell opened there one-line rows inside the list; and
+  an opened cell's outline with no part through another, nothing past its sides, its name on
+  two lines at the most, what it asks whole, a plan's bars and count whole beside a title cut
+  at its end, a folder cut at its start, each fact whole on its line, its ways out under them,
+  and it clear of the head, of the foot's line, two lines tall at 1024 px, of every name on the
+  map and of the hair to one, on a phone too; and the foot's line, at every width from 1280 px
+  down to a phone's, broken before a part's dot and never after it, so no line ends on a dot
 ''

@@ -79,6 +79,9 @@ pub fn operated<T>(screen: &Term<T>, cursor: Point, taken: Taken, times: u32) ->
         }
         Taken::End { back } => return moved::ended(screen, cursor, back),
         Taken::Line => return moved::to_line(screen, cursor, times),
+        Taken::Last { counted } => {
+            return moved::to_last(screen, cursor, counted.then_some(times));
+        }
         Taken::To { to, lines } => return moved::to_square(screen, cursor, to, lines),
         Taken::Percent => {
             let line = view::hundredths(screen, times);

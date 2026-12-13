@@ -28,10 +28,18 @@ each a module of it:
   start of the session's hold as one nobody attends, and says
   nothing where somebody attends it.
   One whose process a look could never be told of is carried all
-  the same, its line read as its presence names it, which the log
-  says once.
+  the same, its proof failed: its line keeps no word and no
+  starter, and the log says once why.
+  That look reads no fence, so one whose environment is never told
+  leaves by what its process proves.
   A session whose pi runs below another session's, in that one's
   hold, keeps the word by the hold its presence names.
   One that says a pi host holds it, or that the wake file of the
   hold beside its own parked it, leaves with the word, and the
   starter, of the hold its own process runs in.
+  One whose process holds no log of it is not proved to own it,
+  and is read as its presence names it.
+  One whose pi runs below a pi that only claims another session,
+  holding no log of it, is read as its presence names it: the
+  price of a look that reads no file another session's process
+  holds.

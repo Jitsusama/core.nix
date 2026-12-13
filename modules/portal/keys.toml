@@ -145,6 +145,16 @@ chord = "P"
 does = "Put what is copied here into the cell; after a count, that often"
 group = "cells"
 
+# The chord he pastes by while the cell has the keys puts as `p`
+# does while the window has them, so a paste goes whoever has the
+# keys (Joel, 2026-12-12: "ctrl-v does nothing. we need this to work
+# regardless of where the cell is"). His editor's begins a selection
+# by columns, which isn't here; over a selection it says what `p` does.
+[[key]]
+chord = "Ctrl+V"
+does = "Put what is copied here into the cell; after a count, that often"
+group = "cells"
+
 [[key]]
 chord = "Space b"
 does = "Open the cell shown before, as Ctrl+^ does"
@@ -1212,9 +1222,10 @@ group = "copying"
 # `y G` and `y g g` take whole lines to the last line and the first,
 # and after `y g g` the cursor rests on the first; after a count
 # either takes them to the line it names, the one the cursor's own
-# `G` goes to after that count. `y g e` and `y g E` take from the end
-# of the word before to the cursor's square, that square too. A search
-# isn't here yet.
+# `G` goes to after that count. `y Ctrl+Home` is `y g g`, as his editor's
+# is, and `y Ctrl+End` takes by letters to the last line's last letter,
+# or a count's line's. `y g e` and `y g E` take from the end of the word
+# before to the cursor's square, that square too. A search isn't here yet.
 [[key]]
 chord = "y w"
 does = "Copy to the next word's start"
@@ -1283,6 +1294,16 @@ group = "copying/motions"
 [[key]]
 chord = "y g g"
 does = "Copy the cursor's line and every line above"
+group = "copying/motions"
+
+[[key]]
+chord = "y Ctrl+Home"
+does = "Copy the cursor's line and every line above"
+group = "copying/motions"
+
+[[key]]
+chord = "y Ctrl+End"
+does = "Copy from the cursor to the last line's last letter"
 group = "copying/motions"
 
 [[key]]
@@ -1359,6 +1380,26 @@ group = "copying/lines"
 [[key]]
 chord = "y _"
 does = "Copy the cursor's line; a count is of lines, as y y's"
+group = "copying/lines"
+
+# After `y` his editor's H, M and L take whole lines to a row of the
+# view and keep no margin from its edges, as they do where no `y`
+# waits: `y H` takes from the first row shown. A count names a row from
+# the first or the last, and may name one past the view. They are
+# listed with the keys that copy lines, which is what they copy.
+[[key]]
+chord = "y H"
+does = "Copy the lines from the view's first row to the cursor's"
+group = "copying/lines"
+
+[[key]]
+chord = "y M"
+does = "Copy the lines between the cursor's and the view's middle row"
+group = "copying/lines"
+
+[[key]]
+chord = "y L"
+does = "Copy the lines from the cursor's to the view's last row"
 group = "copying/lines"
 
 # Between the cursor and the square a count names, from either side of
@@ -2007,6 +2048,40 @@ act = "show-keys"
 group = "commands"
 verb = "keys"
 says = "every key here"
+
+# His editor's Space i is its group of keys for its own insides, and
+# two of them have something to show here: n what the line said
+# before, where his shows its notifications so far, and k every key,
+# where his finds one (his portal's journal of 11 and 12 December 2026
+# holds "Space i not here" five times). Any other key after Space i
+# says it isn't here and names the two. Each says its verb and what
+# the float says of it, as the leader's own do: once Space i has
+# waited the float names these two, as his editor's list of keys goes
+# on to a group's.
+[[key]]
+chord = "Space i n"
+does = "Show what the line said before, as :messages does"
+group = "commands"
+verb = "notes"
+says = "what the line said before"
+
+[[key]]
+chord = "Space i k"
+does = "Show every key here"
+group = "commands"
+verb = "keys"
+says = "every key here"
+
+# The leader's i does nothing by itself: it waits for one of the two
+# above. So it is no key of this file, and the launcher lists none
+# for it; it is a lead, which the leader's float names under its
+# verbs, as his editor's list of keys names a group by its key
+# (which-key's "Neovim's insides" for his Space i), and which a
+# wrong key after the leader is told of with them.
+[[lead]]
+chord = "Space i"
+verb = "insides"
+says = "notes and keys"
 
 [[key]]
 chord = "F1"

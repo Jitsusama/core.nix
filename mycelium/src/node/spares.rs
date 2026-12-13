@@ -9,7 +9,10 @@
 //! opened itself and found in a tree, wherever the broker cut it, whose
 //! every holding session works, as this machine's own record of that
 //! session says, a quest whose ledger names the machine that asks,
-//! shared in its own right rather than only as a quest above another. The run then enters the folder it opened, not
+//! shared in its own right rather than only as a quest above another. A
+//! ledger that is there and can't be read shows nothing of its quest,
+//! and is said as that where no ledger that reads refuses the run. The
+//! run then enters the folder it opened, not
 //! its path again, so a link swapped meanwhile moves nothing. What the
 //! ask says never spares it, nor anything a share carries in.
 
@@ -23,6 +26,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 
 use crate::share::exchange::Places;
+use crate::share::ledger::is_quest;
 
 /// Where a far agent's run stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,25 +75,35 @@ pub struct Trees {
     pub sessions: PathBuf,
 }
 
-/// Where a run asked by `asker`, another machine, in `folder` stands: in
-/// no work tree of `trees`, or in one of a quest `shares` holds with
-/// `asker`.
+/// Where a run asked by `asker`, another machine, in `folder` on
+/// `machine`, this one, stands: in no work tree of `trees`, or in one
+/// of a quest `shares` holds with `asker`.
 ///
 /// # Errors
 ///
 /// When it stands in a work tree held for any quest not shared with
 /// `asker`, or its folder can't be opened and named, so it can't be
-/// judged, which the run is refused, so nothing runs there.
+/// judged, or may not be entered, which the run is refused, so nothing
+/// runs there. Either of the last two ends on what its asker does
+/// next, and on who is told where that fails ([`crate::acts::TELLS`]).
 pub fn ground(
+    machine: &str,
     folder: &Path,
     asker: &str,
     trees: &Trees,
     shares: Option<&Places>,
 ) -> Result<Footing, String> {
-    let (opened, real) = opened(folder).map_err(|error| {
+    let (opened, real) = opened(folder).map_err(|unjudged| {
+        let (which, error) = match unjudged {
+            Unjudged::Shut(error) => ("can't be opened to be judged".to_owned(), error),
+            Unjudged::Barred(error) => (format!("{machine}'s node may not enter"), error),
+        };
         format!(
-            "{asker} asked to run in {}, which can't be opened to be judged: {error}",
-            folder.display()
+            "{asker} asked to run in {}, which {which}: {error}. Asked again it is opened \
+             anew; a run that may name its folder may name one {machine}'s node can \
+             enter, and --folder /var/empty names one. Where neither mends it, {}",
+            folder.display(),
+            crate::acts::TELLS
         )
     })?;
     Ok(Footing {
@@ -144,9 +158,19 @@ fn judged(
     // Every quest the tree is held for must be shared, since a session
     // of any other works in it too.
     let ledgers = places.ledgers();
-    let (mut unshared, mut above) = (Vec::new(), Vec::new());
+    let (mut unshared, mut above, mut unread) = (Vec::new(), Vec::new(), None);
     for quest in &quests {
         match ledgers.read(quest) {
+            // One that is there and can't be read shows nothing of
+            // whom its quest is shared with. The first such in the
+            // order of their ids is kept, to say where no ledger
+            // that reads refuses the run: one that does is the
+            // reason, and sends its asker nowhere.
+            Err(error) if is_quest(quest) && error.kind() != io::ErrorKind::NotFound => {
+                if unread.is_none() {
+                    unread = Some((quest.as_str(), error));
+                }
+            }
             // A record waiting for another machine's copy is still this
             // one's alone, so no far machine's run is let in for it.
             Ok(ledger) if !ledger.aside && ledger.theirs.contains_key(asker) => {
@@ -173,6 +197,8 @@ fn judged(
             "{refused} of {named}, shared with {asker} only as above another: {}",
             above.join(", ")
         ))
+    } else if let Some((quest, error)) = unread {
+        Err(unknown(asker, &tree, &named, quest, &error))
     } else {
         Ok(Ground::Shared {
             folder: real.to_owned(),
@@ -181,16 +207,63 @@ fn judged(
     }
 }
 
+/// What refuses a run `asker` asked in `tree`, a work tree of the
+/// quests `named`, where the ledger of `quest`, one of them, is there
+/// and can't be read for `error`, which the log is told, and every
+/// ledger of theirs that reads shares its quest with `asker` in its
+/// own right: the refusal says what mends it and whose that is to
+/// bring about, as an act's does ([`crate::acts::TELLS`]), and names
+/// no path of the ledger's.
+fn unknown(asker: &str, tree: &Path, named: &str, quest: &str, error: &io::Error) -> String {
+    let tree = tree.display();
+    said!(
+        "a run {asker} asked in {tree} is refused, the ledger of {quest} being there and \
+         unread: {error}"
+    );
+    format!(
+        "{asker} asked to run in {tree}, a work tree of {named}, of which the ledger of \
+         {quest} is there and can't be read, so whether {quest} is shared with {asker} \
+         isn't known. What mends it is that ledger read again, which is for whoever keeps \
+         the machine asked to bring about. No run {asker} asks is let into {tree} until \
+         then: {}",
+        crate::acts::TELLS
+    )
+}
+
+/// Why a folder asked for isn't judged, with what the kernel said.
+enum Unjudged {
+    /// It didn't open, or once open the kernel named no path for it.
+    Shut(io::Error),
+    /// It opened, and the node's account may not enter it.
+    Barred(io::Error),
+}
+
+/// How a folder is opened to be judged and entered: by its path alone,
+/// which asks nothing of the folder itself. A worker machine's node
+/// may enter its worker's home and may not read it, and judging reads
+/// nothing in the folder; whether it may enter is asked once open.
+#[cfg(not(target_os = "macos"))]
+const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::PATH;
+
+/// How a folder is opened to be judged and entered on a Mac: to read,
+/// its kernel having no `O_PATH`. Its node runs as the person, so the
+/// home a run that names no folder begins in is its own.
+#[cfg(target_os = "macos")]
+const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY;
+
 /// `folder`, opened, and the path the opened folder has: what the run
-/// enters and what it is judged by, one and the same.
-fn opened(folder: &Path) -> io::Result<(OwnedFd, PathBuf)> {
-    use rustix::fs::{Mode, OFlags};
-    let opened = rustix::fs::open(
-        folder,
-        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?;
-    let real = path_of(&opened)?;
+/// enters and what it is judged by, one and the same. The opened
+/// folder is asked whether the node's account, by the ids it acts
+/// with, may enter it: the run's process enters it as that account,
+/// before any launcher runs it as another.
+fn opened(folder: &Path) -> Result<(OwnedFd, PathBuf), Unjudged> {
+    use rustix::fs::{Access, AtFlags, Mode, OFlags};
+    let flags = OPENED_AS | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let opened = rustix::fs::open(folder, flags, Mode::empty())
+        .map_err(|error| Unjudged::Shut(error.into()))?;
+    rustix::fs::accessat(&opened, ".", Access::EXEC_OK, AtFlags::EACCESS)
+        .map_err(|error| Unjudged::Barred(error.into()))?;
+    let real = path_of(&opened).map_err(Unjudged::Shut)?;
     Ok((opened, real))
 }
 
@@ -302,6 +375,9 @@ mod tests {
 
     use super::*;
 
+    mod passed;
+    mod unread;
+
     const SHARED: &str = "QEST-20261117-HARBOR";
     const OTHER: &str = "QEST-20261117-OTHERS";
     const ABOVE: &str = "QEST-20261117-ABOVES";
@@ -396,8 +472,12 @@ mod tests {
             self.trees.root.join(name)
         }
 
+        fn footing(&self, folder: &Path, asker: &str) -> Result<Footing, String> {
+            ground("skiff", folder, asker, &self.trees, Some(&self.places))
+        }
+
         fn ground(&self, folder: &Path, asker: &str) -> Result<Ground, String> {
-            ground(folder, asker, &self.trees, Some(&self.places)).map(|footing| footing.ground)
+            self.footing(folder, asker).map(|footing| footing.ground)
         }
     }
 
@@ -645,7 +725,8 @@ mod tests {
         let machine = Machine::new();
         let link = machine.outside.join("swapped");
         symlink(machine.tree("harbor"), &link).expect("linked");
-        let footing = ground(&link, "tern", &machine.trees, Some(&machine.places))
+        let footing = machine
+            .footing(&link, "tern")
             .expect("the shared tree is spared");
         // The shared tree moves aside and its path now leads to another
         // quest's, as an asker swapping them between the check and the
@@ -705,9 +786,9 @@ mod tests {
             )),
             "a session pi keeps no record of, or an id that is a path, works nothing"
         );
+        let tree = machine.tree("harbor");
         assert_eq!(
-            ground(&machine.tree("harbor"), "tern", &machine.trees, None)
-                .map(|footing| footing.ground),
+            ground("skiff", &tree, "tern", &machine.trees, None).map(|footing| footing.ground),
             Err(format!(
                 "tern asked to run in {}, a work tree of {SHARED}, and this machine shares \
                  no quest",

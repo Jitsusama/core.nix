@@ -106,11 +106,11 @@ pub fn beside(judged: Result<(), Unread>) -> Result<Option<String>, String> {
 /// outside code only through a locked input or a fixed-output hash, so a
 /// head bringing any in adds one of these: a flake's `url`, a lock's `rev`
 /// and `narHash`, a fetcher's `url`, `rev`, `tag` and `hash`, a crate's
-/// `checksum` or a package lock's `integrity` and `resolved`. On 2
+/// `checksum` or a package lock's `integrity`. On 2
 /// December a council found that matching only flake.lock, flake.nix and
 /// Cargo.lock by name let an inline pin in any other .nix file (the
 /// kernel's tarball, the microcode, a `fetchFromGitHub`) merge unread.
-const PIN_NAMES: [&str; 10] = [
+const PIN_NAMES: [&str; 9] = [
     "hash",
     "sha256",
     "sha512",
@@ -120,11 +120,15 @@ const PIN_NAMES: [&str; 10] = [
     "urls",
     "checksum",
     "integrity",
-    "resolved",
 ];
 
-/// Whether `line` sets a pin: a [`PIN_NAMES`] name, or one ending in
-/// `Hash`, as the last part of a key given a value with `=`, or quoted and
+/// A package lock's `resolved`, a pin only quoted, as JSON writes it, or with a
+/// string opening its value, as a lock written out in Nix has: on 12 December a
+/// Nix binding of that name, a function of two lock files, held its head.
+const LOCK_PIN: &str = "resolved";
+
+/// Whether `line` sets a pin: a [`PIN_NAMES`] name, [`LOCK_PIN`] or one ending
+/// in `Hash`, as the last part of a key given a value with `=`, or quoted and
 /// given one with `:`, as JSON does. A key is read at the line's start and
 /// after each `{`, `;` or `,`, so `src = fetchurl { url = …; }` on one
 /// line and a lock written on one line are read, but Rust's `let url =`
@@ -152,7 +156,10 @@ pub(super) fn sets_a_pin(line: &str) -> bool {
             let given = (rest.starts_with('=') && !rest.starts_with("=="))
                 || (quoted && rest.starts_with(':'));
             let name = key.rsplit('.').next().unwrap_or(key);
-            given && !name.is_empty() && (PIN_NAMES.contains(&name) || name.ends_with("Hash"))
+            let named = PIN_NAMES.contains(&name) || name.ends_with("Hash");
+            let value = rest.trim_start_matches('=').trim_start();
+            let text = quoted || value.starts_with(['"', '\'']);
+            given && !name.is_empty() && (named || (text && name == LOCK_PIN))
         })
 }
 
@@ -309,6 +316,16 @@ fn judged_in_repo(
             short(commit)
         ))),
         None => Err(match unvouched(repo, (commit, main, files), &unread) {
+            // Told, not held, so a round under it stands in for nothing:
+            // it is named so that its writer isn't told only that none
+            // read its change.
+            Unread::Told(told) => {
+                let rounds = asked.take().unwrap_or_default();
+                Unread::Told(match under::told_below(repo, commit, main, &rounds) {
+                    Some(below) => format!("{told}; {below}"),
+                    None => told,
+                })
+            }
             Unread::Held(held) => {
                 match under::read_under(repo, commit, main, &asked.take().unwrap_or_default()) {
                     Some(read) => Unread::Under {
@@ -325,7 +342,7 @@ fn judged_in_repo(
                     None => Unread::Held(held),
                 }
             }
-            other => other,
+            under @ Unread::Under { .. } => under,
         }),
     }
 }

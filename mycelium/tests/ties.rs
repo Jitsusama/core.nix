@@ -11,9 +11,11 @@
 //! ```
 //!
 //! The time is the processor's own for this thread, not the clock's, so a
-//! builder busy with other work can't fail it, and the memory is counted
-//! by an allocator of the test's own, which only a program of its own may
-//! hold.
+//! builder busy with other work adds far less to it than to the clock's.
+//! It still adds some, as caches are shared: a machine loaded through
+//! every turn can slow each past the bar, and the failure says how many
+//! turns it took. The memory is counted by an allocator of the test's
+//! own, which only a program of its own may hold.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::Ordering;
@@ -56,8 +58,7 @@ const TIME_GROWS_AT_MOST: f64 = 5.0;
 /// a stop for the worst; the target, 100 ms on the machine the bar is set
 /// for, is said, not held. It is a release build's, held as tests/cells.rs
 /// says of its own: a debug build is held by growth alone, since its
-/// unoptimised code took 1.4 s for the same records on a cloud builder on
-/// 25 November 2026.
+/// unoptimised code took 1.4 s for the same records on a cloud builder.
 const WITHIN: Option<Duration> = if cfg!(debug_assertions) {
     None
 } else {
@@ -69,10 +70,14 @@ const WITHIN: Option<Duration> = if cfg!(debug_assertions) {
 const TIMINGS: usize = 5;
 
 /// How many times each build is timed at most, while the growth isn't
-/// yet within its bar. A machine as loaded as a Mac at a load of 45
-/// slows the cells past any cache more than those within it, so more
-/// turns find it a quieter moment for each (04TNWT, 2026-11-16: 3.34
-/// times against 3, of the growth).
+/// yet within its bar or the largest still took longer than
+/// [`WITHIN`]. The largest's time is its fastest turn's, which one more
+/// turn can only bring nearer; the growth is read of two fastest turns,
+/// so one more turn may move it either way, and nearer where the
+/// largest finds a quieter moment. A machine as loaded as a Mac at a
+/// load of 45 slows the cells past any cache more than those within it
+/// (3.34 times against 3 was measured so, of the growth), so more turns
+/// find it a quieter moment for each.
 const MOST_TIMINGS: usize = 25;
 
 /// When the realm stands, in milliseconds since the epoch.
@@ -88,8 +93,12 @@ fn ten_thousand_cells_make_their_tie_records_within_the_bar() {
     let mut most_held = [0; SIZES.len()];
     let per_cell = |at: usize, of: f64| of / f64::from(u32::try_from(SIZES[at]).expect("cells"));
     let grew = |of: &dyn Fn(usize) -> f64| per_cell(2, of(2)) / per_cell(1, of(1));
+    let mut turns = 0;
     for turn in 0..MOST_TIMINGS {
-        if turn >= TIMINGS && grew(&|at| least[at].as_secs_f64()) < TIME_GROWS_AT_MOST {
+        if turn >= TIMINGS
+            && grew(&|at| least[at].as_secs_f64()) < TIME_GROWS_AT_MOST
+            && WITHIN.is_none_or(|within| least[2] < within)
+        {
             break;
         }
         for (at, realm) in realms.iter().enumerate() {
@@ -97,6 +106,7 @@ fn ten_thousand_cells_make_their_tie_records_within_the_bar() {
             least[at] = least[at].min(took);
             most_held[at] = held;
         }
+        turns = turn + 1;
     }
     for (at, cells) in SIZES.iter().enumerate() {
         eprintln!(
@@ -116,7 +126,10 @@ fn ten_thousand_cells_make_their_tie_records_within_the_bar() {
     let held = most_held[2];
     assert!(held < AT_MOST, "ten thousand cells' ties held {held} bytes");
     match WITHIN {
-        Some(within) => assert!(all < within, "ten thousand cells' ties took {all:?}"),
+        Some(within) => assert!(
+            all < within,
+            "ten thousand cells' ties took {all:?}, the fastest of {turns} turns"
+        ),
         None => eprintln!("a debug build: {all:?} is held by growth alone, not to a second"),
     }
     let time = grew(&|at| least[at].as_secs_f64());
@@ -124,7 +137,8 @@ fn ten_thousand_cells_make_their_tie_records_within_the_bar() {
     eprintln!("from a thousand cells, time a cell grew {time:.2} times, memory {memory:.2}");
     assert!(
         time < TIME_GROWS_AT_MOST,
-        "the time a cell grew {time:.2} times from a thousand to ten thousand"
+        "the time a cell grew {time:.2} times from a thousand to ten thousand, by the \
+         fastest of {turns} turns"
     );
     assert!(
         memory < GROWS_AT_MOST,

@@ -7,9 +7,11 @@
 //! its own road, which tells how that went in a line of its own
 //! (src/pause/later.rs), and the line says so. Of any other, as a
 //! stop pressed elsewhere or one whose press couldn't keep its
-//! record, nothing here asks the machine the stop: the line says
-//! that, and is the only word anywhere that the machine was passed
-//! over. It is a warning in the two cases where
+//! record, nothing here asks the machine the stop until such a
+//! record is kept, as a look keeps one afresh for a stop said here
+//! (src/pause/afresh.rs): the line says that, and is the only word
+//! anywhere that the machine was passed over. It is a warning in the
+//! two cases where
 //! the answer or the note itself tells that agents' work may then run
 //! on or stay stopped with nothing the carrier does to change that.
 //! An answer with no words is told plainly, though it is what a room another
@@ -74,8 +76,10 @@ impl LeftOut {
     /// mycelium's own. A machine's name or a stop's that isn't whole
     /// is marked ahead of where it is said, whether or not a copy is
     /// held, so the head of a line cut short still says it and
-    /// nothing the name holds stands before its mark; a realm that
-    /// isn't whole is marked so where the drop names it. Any other
+    /// nothing the name holds stands before its mark; the realm it
+    /// was asked in stands after the machine in brackets, said as a
+    /// name is ([`named_in`]), and one that isn't whole is marked
+    /// there and where the drop names it. Any other
     /// is told plainly: one of Joel's own machines answers so each
     /// time it is asked. Of a stop the line says whether the press's
     /// own road asks the machine, or nothing here does. Of the road
@@ -84,7 +88,7 @@ impl LeftOut {
     /// carrier, which gives to none the press's record names.
     pub(super) fn line(&self) -> String {
         let what = self.gift.said();
-        let machine = near(&self.machine);
+        let machine = named_in(near(&self.machine), self.realm.as_deref(), near);
         let name = near(&self.name);
         let said = self.said.as_deref().map_or_else(
             || "its node takes no word of this machine's".to_owned(),
@@ -97,8 +101,9 @@ impl LeftOut {
             }
             Gift::Stop => {
                 "so no copy is given it from here, and nothing here asks it the stop, no \
-                 press's record that stands being kept here to ask it by: its node is \
-                 asked again in an hour while the stop stands"
+                 press's record that stands being kept here to ask it by: once one is \
+                 kept the press's own road asks it, and until then its node is asked \
+                 again in an hour while the stop stands"
             }
             Gift::Resume | Gift::Removal => "so it is asked nothing more of it",
         };
@@ -118,6 +123,21 @@ impl LeftOut {
         let asked = self.realm.as_deref();
         let drop = dropped(stands, asked, &self.machine, &self.name);
         format!("<4>{left}, {drop}")
+    }
+}
+
+/// `machine`, as a line says it, with the realm it was asked in in
+/// brackets after it, as `said` says a name on that line, where it
+/// was asked in one: the same machine in two realms reads as two,
+/// and a name may be another machine's in each.
+pub(super) fn named_in(
+    machine: String,
+    realm: Option<&str>,
+    said: impl Fn(&str) -> String,
+) -> String {
+    match realm {
+        Some(realm) => format!("{machine} (in {})", said(realm)),
+        None => machine,
     }
 }
 

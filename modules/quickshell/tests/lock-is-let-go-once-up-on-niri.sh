@@ -49,9 +49,12 @@ down="lock: lifted"
 # `written <true|false> <when>`.
 line=${XDG_RUNTIME_DIR:?}/quickshell-still
 written() {
-  if ! grep -qE "^\{.*,\"locked\":$1\}\$" "$line"; then
-    echo "quickshell-still doesn't say locked $1 $2:" >&2
-    cat "$line" >&2 || true
+  local got
+  # Read once: the line judged is the line shown.
+  got=$(cat "$line" 2>&1 || true)
+  if ! grep -qE "^\{.*,\"locked\":$1\}\$" <<< "$got"; then
+    echo "quickshell-still doesn't say locked $1 $2, but:" >&2
+    printf '%s\n' "$got" >&2
     exit 1
   fi
 }

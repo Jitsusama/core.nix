@@ -29,9 +29,8 @@ pub(super) fn looks(quest: &str, sessions: &[&str], ordered: bool) -> Request {
         .map(|one| crate::carry::arriving(quest, "skiff", "tern", &one, None))
         .collect();
     Request::Takes(Taking {
-        starts,
         ordered,
-        proven: false,
+        ..Taking::of(starts)
     })
 }
 

@@ -31,6 +31,29 @@ says what crosses between machines and how clients speak to a node.
 - Words are core.nix's glossary's: machine, not host; session, peer,
   group and address as the mesh means them; node, link and realm as
   PROTOCOL.md says.
+- «Room» and «seat» are no words of ours for a machine or a session:
+  a machine is a machine, a worker machine or a made machine, and a
+  session is a session. «Room» stays only where it is how much more
+  a machine can take, where it takes no plural, no article that names
+  a machine, and «capacity» could stand in its place. The names that
+  still hold either word leave by their owners' heads, in steps that
+  lose no line a build or a kept file reads, and meanwhile they only
+  fall: `tests/sources/old.rs` counts, in each Rust file under `src`,
+  `tests` and `benches`, the words of its names, of its strings that
+  hold no space and of its path that hold either, and
+  `tests/old-words.txt` says how many each file may hold. A file with
+  more than its line is refused, and so is a file with no line; a
+  file with fewer passes, and the names' cell lowers its line. What
+  only falls is the lines' sum, which main's copy of `nix/counts.sh`
+  holds to main's: a head that moves such a name from one file to
+  another, as a split of a long file does with a word it may not yet
+  change, lowers the one line and raises or adds the other, and a
+  head that adds one anywhere is refused. A word that stays is a line
+  of `tests/old-words-kept.txt`, a file, the word and why, and a new
+  line there waits on the lead's yes by sha: so does the line of a
+  head that must write the old word anew to hold that it is still
+  read, which goes when the reading does. Not counted: prose, which
+  is each file's owner's to mend, and what is no Rust.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
@@ -89,12 +112,15 @@ How this repository keeps Joel's repository standard:
   Asked `--lists SHA`, the script says whether a commit that holds
   main keeps the counts that only fall, by main's copy of
   `nix/counts.sh`: no list of what waits gains a line, and no code
-  file past 800 lines grows or arrives. No program asks that of a
-  head yet. Until `merge-net ready` does, a head that touches
-  `nix/counts.sh` or a list of what waits lands only with the yes, by
-  sha, of whoever builds the checks left for main, and its landing
-  line says, of each code file past 800 lines it touches, the lines
-  before and after.
+  file past 800 lines grows or arrives. `merge-net ready` asks that
+  of every head that moves a path under this folder, on the commit
+  the head lands as, and refuses, in the script's words, one that
+  doesn't keep them where main itself does (`docs/net.md`). Its yes
+  reads nothing of a move of `nix/counts.sh` or of the script itself,
+  and says so: a head that touches either lands only with the yes, by
+  sha, of whoever builds the checks left for main. Every head's
+  landing line says, of each code file past 800 lines it touches, the
+  lines before and after.
   Among the checks a merge does wait for, `mycelium-passes-clippy` also
   runs the command's own tests, those in `src/main.rs` and under
   `src/main/`, those of
@@ -225,6 +251,32 @@ How this repository keeps Joel's repository standard:
   rumdl, on the newest merge's tree; the landing line then says both
   trees' ids, both mains and that the library's tests ran on the
   older.
+  Where the only files of the head main moved are folders' notes, a
+  `README.md` under the folder's `src` or `tests` whose name no Rust
+  under `mycelium/` holds beside an `include` macro, the writer runs
+  nothing again but rumdl and `nix/tree.sh` on the newest merge's
+  tree: such a note moves no test's result, and `nix/counts.sh`,
+  which reads a note for its many-entries sentence, is run over that
+  merge by `merge-net ready` itself. Where main moved such a note and
+  another file of the head, the other file says the runs as above and
+  those two go with them. Where such a note's id moves, `ready` reads
+  it once more with no lines around its change (`--unified=0`), which
+  it does only where main took no line out of the note: the same both
+  ways then, the head keeps its road, and otherwise it is remade. The
+  landing line says the trees' ids, the mains and what `ready` said
+  of the note.
+  Where a code file's id moves over the merge with no conflict and
+  its id made with `--unified=0` is the same both ways, lines around
+  the change moved and none of the change's own. The gate and step
+  two then stand where each owner of that file has read the merge's
+  hunk and says yes again by the merge's tree, the writer's own read
+  where the file is its own, and the run on that tree is as above
+  for a code file main moved. It is a remake where a moved line is
+  one the change's own lines read or are read by, as a condition, a
+  signature, a `match` head or a type the added lines name, and a
+  doubt is a remake. `merge-net ready` reads no hunk and hears no
+  yes: those are people's. The landing line says both ids both ways
+  and quotes the lines that moved.
   Each commit of a head bears the one address main's commits do,
   author's and committer's alike. The writers' gate holds a head to
   that before its first step, and the landing line says what
@@ -329,7 +381,10 @@ How this repository keeps Joel's repository standard:
   judged of none: the script ends 0 on a line that opens `HEAD only
   takes back`, which its landing line quotes.
   `scripts/writers-gate.sh HEAD`, main's copy, holds each commit of
-  the head to main's one address, then runs `scripts/red-first.sh`,
+  the head to main's one address, asks `scripts/red-first.sh --pins`,
+  where the head's copy has the word, what its whole run would refuse
+  ahead of a build, ending there on a no, then runs
+  `scripts/red-first.sh`,
   the library's tests, the rest of the tests and the doc tests at
   the head on a lent machine, and says each step's end in one log. It
   tests the head alone, not what main gained since it was cut, and

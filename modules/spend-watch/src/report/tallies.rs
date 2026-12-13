@@ -74,7 +74,9 @@ fn sessions_spent(picture: &Picture, period: Period) -> HashMap<String, (f64, bo
         if piece.session.is_empty() || piece.session == "elsewhere" {
             continue;
         }
-        let entry = spent.entry(piece.session.clone()).or_insert((0.0, false));
+        let entry = spent
+            .entry(piece.session.to_string())
+            .or_insert((0.0, false));
         entry.0 += piece.dollars;
         entry.1 |= piece.source.estimated() && piece.dollars > 0.005;
     }

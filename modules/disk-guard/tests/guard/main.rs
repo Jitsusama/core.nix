@@ -1,6 +1,8 @@
 //! The guard's scenarios, one binary so they build once.
 
 #[cfg(target_os = "linux")]
+mod account_kept;
+#[cfg(target_os = "linux")]
 mod account_kept_files;
 mod accounting;
 mod activity;
@@ -21,6 +23,7 @@ mod clock;
 mod collecting;
 mod commands;
 mod config;
+mod config_words;
 mod coredumps;
 mod counting;
 #[cfg(target_os = "linux")]

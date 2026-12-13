@@ -8,7 +8,7 @@ use std::time::Duration;
 use base64::engine::general_purpose::STANDARD;
 
 use super::*;
-use crate::run::{BACKLOG, bytes};
+use crate::run::{BACKLOG, GRACE, bytes};
 
 /// How long a case waits on a run that says nothing.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -66,11 +66,11 @@ async fn fed_all(words: Vec<String>, input: Vec<u8>, ended: bool) -> (Vec<u8>, V
     }
 }
 
-// A lead's ruling of 12 December 2026, its fourth term: no end waits
-// to write while it has something to read. `cat` says each byte back
-// as it reads it, so a step that fed the whole input before it handed
-// on what the command said would stand still once the command's pipe
-// and its own backlog were full, well short of this much.
+// No end waits to write while it has something to read. `cat` says
+// each byte back as it reads it, so a step that fed the whole input
+// before it handed on what the command said would stand still once
+// the command's pipe and its own backlog were full, well short of
+// this much.
 #[tokio::test]
 async fn a_command_that_answers_as_it_reads_is_fed_its_whole_input_and_then_its_end() {
     let input = input_of(4 * 1024 * 1024 + 3);
@@ -87,11 +87,11 @@ async fn a_run_fed_nothing_reads_its_end_at_once() {
     assert_eq!(ended, Ran::Exited(0), "and the command ended well");
 }
 
-// The second term: a run whose input came short is stopped, never
-// left to read an end its asker didn't say. The command ignores the
-// signal that stops it, so it stands until it is killed, a grace on:
-// had its input been closed first, it would have read that end
-// meanwhile and left the file that says so.
+// A run whose input came short is stopped and says why, never left
+// to read an end its asker didn't say. Its pieces stop the moment it
+// starts, so the stop most often reaches the shell before its trap
+// is set and ends it there: what holds the input open against a
+// command that outlasts its stop is the next case's to show.
 #[tokio::test]
 async fn input_that_stops_coming_before_its_end_is_said_stops_the_command_which_reads_no_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -112,6 +112,104 @@ async fn input_that_stops_coming_before_its_end_is_said_stops_the_command_which_
     );
 }
 
+// `follow` keeps the input `feed` handed back until the command is
+// gone. The command says a word once it ignores the signal that
+// stops it, and its pieces stop only then, so it stands a whole
+// grace with its input open: had that input been let go before the
+// stop, `cat` would have read its end meanwhile and left the file
+// that says so.
+#[tokio::test]
+async fn a_command_that_stands_a_grace_past_its_stop_reads_no_end_before_it_is_killed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let read_its_end = dir.path().join("read-its-end");
+    let mut words = sh(r#"trap "" TERM; echo ready; cat > /dev/null; : > "$0""#);
+    words.push(read_its_end.display().to_string());
+    let (ran, mut said) = mpsc::channel(BACKLOG);
+    let (feeder, pieces) = pieces();
+    let folder = std::env::temp_dir();
+    let told = (None, None);
+    let run = here(
+        words,
+        folder,
+        told,
+        By::Person,
+        (&[], true),
+        Some(pieces),
+        ran,
+    );
+    tokio::spawn(run);
+    let some = feeder.send(Some(b"some of it".to_vec())).await;
+    assert!(some.is_ok(), "a piece is taken while the run stands");
+    let first = tokio::time::timeout(PATIENCE, said.recv()).await;
+    let ready = match &first {
+        Ok(Some(Ran::Out(piece))) => bytes(piece).ok(),
+        _ => None,
+    };
+    assert_eq!(
+        ready.as_deref(),
+        Some(&b"ready\n"[..]),
+        "it says it ignores the signal that stops it: {first:?}"
+    );
+    let stopped = tokio::time::Instant::now();
+    drop(feeder);
+    let ended = tokio::time::timeout(GRACE + PATIENCE, said.recv()).await;
+    assert_eq!(
+        ended,
+        Ok(Some(Ran::Failed(UNSAID.to_owned()))),
+        "it is said stopped, and why, once it is killed"
+    );
+    let stood = stopped.elapsed();
+    assert!(
+        stood >= GRACE.saturating_sub(Duration::from_secs(1)),
+        "its stop alone didn't end it, so it stood a grace with its input open: {stood:?}"
+    );
+    assert!(
+        !read_its_end.exists(),
+        "the command read an end while it stood through its stop"
+    );
+}
+
+// A `feed` that let go of the command's input as its pieces stopped
+// coming would pass every other case, since each of them stops the
+// command in the same breath as that input would close. Nothing
+// stops this command: what `feed` hands back is all that keeps it
+// from reading an end, and holding it is holding the writing end of
+// the command's input, so no look for the file is made while it is
+// held; the last look shows the command does leave the file once it
+// is let go.
+#[tokio::test]
+async fn pieces_that_stop_short_hand_the_commands_input_back_open_so_it_reads_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let read_its_end = dir.path().join("read-its-end");
+    let mut child = tokio::process::Command::new("/bin/sh")
+        .args(["-c", r#"cat > /dev/null; : > "$0""#])
+        .arg(&read_its_end)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("the command starts");
+    let (feeder, pieces) = pieces();
+    let feeding = tokio::spawn(feed(child.stdin.take(), pieces));
+    let some = feeder.send(Some(b"some of it".to_vec())).await;
+    assert!(some.is_ok(), "a piece is taken while the feeding stands");
+    drop(feeder);
+    let short = tokio::time::timeout(PATIENCE, feeding)
+        .await
+        .expect("the feeding ends once its pieces stop coming")
+        .expect("the feeding ran to its end");
+    assert!(
+        matches!(short, Err(Some(_))),
+        "the command's input is handed back open: {short:?}"
+    );
+    drop(short);
+    let ended = tokio::time::timeout(PATIENCE, child.wait())
+        .await
+        .expect("the command ends once its input is let go");
+    assert!(
+        read_its_end.exists(),
+        "the command read its end only as what was handed back was let go: {ended:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     let input = input_of(1024 * 1024);
@@ -120,19 +218,31 @@ async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     assert_eq!(ended, Ran::Exited(3), "and its own end");
 }
 
-// A link the other machine dialled answers a fed run in a few words
-// of its own, knowing neither machine's name as its asker would say
-// it; the node says them to the asker naming both, and what works.
-// Any other refusal of a link's is the asker's as it came.
+// The node's end of a link the other machine dialled answers a fed
+// run that link's process can't carry in a few words of its own,
+// knowing neither machine's name as its asker would say it; the
+// node says them to the asker naming both. That process is run by
+// the program the dialled machine's key line names, which may run
+// an older build than its node's: dialling again mends it only
+// where that program now runs a build that feeds such a run, so the
+// words say which act is whose. Any other refusal of a link's is
+// the asker's as it came.
 #[test]
-fn a_fed_run_for_a_machine_that_dialled_in_is_refused_naming_both_machines() {
+fn a_fed_run_for_a_link_an_older_build_runs_is_refused_saying_whose_act_mends_it() {
     assert_eq!(
-        afar(DIALLED_IN.to_owned(), ("kestrel", "skiff")),
-        "kestrel is reached from skiff only by a link kestrel dialled, and such a link carries \
-         no run's input yet, so nothing was started and none of its input was sent: no call \
-         of mycelium's feeds a run there yet: a session that meets this tells its \
-         orchestrator, as a finding",
-        "the words of a link the other machine dialled"
+        afar(FROM_AN_OLDER_LINK.to_owned(), ("kestrel", "skiff")),
+        format!(
+            "the link kestrel dialled to skiff is run on skiff by a build from before one fed \
+             a run over a link another machine dialled, so nothing was started and none of \
+             its input was sent: the line of skiff's authorized keys that lets kestrel in \
+             names the program that runs that link; where that program now runs a build \
+             that feeds such a run, kestrel dialling skiff again mends it, which is for \
+             whoever keeps kestrel to bring about; where it doesn't, it running one that \
+             does comes first, which is for whoever keeps skiff; no call of mycelium's does \
+             either: {}",
+            crate::acts::TELLS
+        ),
+        "the words of a link an older build runs, each machine in its place"
     );
     assert_eq!(
         afar(
@@ -203,11 +313,11 @@ fn an_end_said_short_of_the_count_stops_the_run() {
     assert_eq!(first, Ok(Some(b"abc".to_vec())), "a piece short of it");
     assert_eq!(
         count.takes(Feed::End),
-        Err(
+        Err(format!(
             "the run was stopped: its input was said to end at 3 bytes, short of the 5 its ask \
-             said: a session that meets this tells its orchestrator, as a finding"
-                .to_owned()
-        ),
+             said: {}",
+            crate::acts::TELLS
+        )),
         "an end said at three of five"
     );
 }
@@ -219,11 +329,10 @@ fn input_past_the_count_stops_the_run() {
     assert_eq!(first, Ok(Some(b"abc".to_vec())), "a piece short of it");
     assert_eq!(
         count.takes(piece(b"def")),
-        Err(
-            "the run was stopped: its input ran past the 5 bytes its ask said: a session that \
-             meets this tells its orchestrator, as a finding"
-                .to_owned()
-        ),
+        Err(format!(
+            "the run was stopped: its input ran past the 5 bytes its ask said: {}",
+            crate::acts::TELLS
+        )),
         "a sixth byte of five"
     );
 }
@@ -233,20 +342,20 @@ fn a_piece_that_is_empty_too_long_or_no_base64_stops_the_run() {
     let most = u64::try_from(PIECE).expect("a piece's most") * 2;
     assert_eq!(
         counted(most).takes(piece(b"")),
-        Err(
+        Err(format!(
             "the run was stopped: a piece of its input is 0 bytes, and one carries from 1 to \
-             65536: a session that meets this tells its orchestrator, as a finding"
-                .to_owned()
-        ),
+             65536: {}",
+            crate::acts::TELLS
+        )),
         "a piece of nothing"
     );
     assert_eq!(
         counted(most).takes(piece(&vec![7; PIECE + 1])),
-        Err(
+        Err(format!(
             "the run was stopped: a piece of its input is 65537 bytes, and one carries from 1 \
-             to 65536: a session that meets this tells its orchestrator, as a finding"
-                .to_owned()
-        ),
+             to 65536: {}",
+            crate::acts::TELLS
+        )),
         "a piece one byte past the most"
     );
     assert_eq!(
@@ -256,11 +365,10 @@ fn a_piece_that_is_empty_too_long_or_no_base64_stops_the_run() {
     );
     assert_eq!(
         counted(most).takes(Feed::Piece("not base64!".to_owned())),
-        Err(
-            "the run was stopped: a piece of its input isn't base64: a session that meets \
-             this tells its orchestrator, as a finding"
-                .to_owned()
-        ),
+        Err(format!(
+            "the run was stopped: a piece of its input isn't base64: {}",
+            crate::acts::TELLS
+        )),
         "a piece that is no base64"
     );
 }
@@ -278,11 +386,11 @@ fn a_count_past_the_most_a_run_is_fed_is_refused_saying_the_most_in_bytes() {
     );
     assert_eq!(
         Counted::of(&fed(20_000_000)).map(|count| count.said()),
-        Err(
+        Err(format!(
             "its input is 20000000 bytes, and a run is fed 16777216 at most, so nothing was \
-             started: a session that meets this tells its orchestrator, as a finding"
-                .to_owned()
-        ),
+             started: {}",
+            crate::acts::TELLS
+        )),
         "a count past the most"
     );
 }
@@ -304,8 +412,8 @@ impl io::Read for Read<'_> {
     }
 }
 
-// The first term: the asker reads its whole input first, and stops a
-// byte past the most, so an input without end is never read on.
+// The asker reads its whole input before it asks, and stops a byte
+// past the most, so an input without end is never read on.
 #[test]
 fn an_input_past_the_most_is_read_one_byte_past_it_and_refused() {
     let mut read = 0;
@@ -436,7 +544,7 @@ fn a_fed_run_through_the_login_shell_keeps_its_input_aside_while_the_profile_is_
     );
 }
 
-// The third term: the profile never sees the bytes. Each file a login
+// The profile never sees the bytes. Each file a login
 // shell may read as its profile takes all of its standard input, as
 // one that asks a question would: with the input left there, the
 // profile would have it and the command nothing.

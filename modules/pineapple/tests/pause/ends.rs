@@ -13,6 +13,7 @@ use super::reach::joining;
 use super::standing::{Blocked, tended};
 use super::{FORKS, Machine, asked_with, json, machine, plan, running, scratch};
 
+mod lost;
 mod unpaused;
 mod unread;
 

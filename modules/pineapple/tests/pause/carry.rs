@@ -59,9 +59,18 @@ pub(super) fn gave(name: &str, machine: &str, gift: Gift) -> Carried {
     Carried {
         name: name.to_owned(),
         machine: machine.to_owned(),
+        realm: None,
         gift,
         failed: None,
         by_hand: None,
+    }
+}
+
+/// A give that `machine` took, asked in `realm`.
+pub(super) fn gave_in(name: &str, machine: &str, realm: &str, gift: Gift) -> Carried {
+    Carried {
+        realm: Some(realm.to_owned()),
+        ..gave(name, machine, gift)
     }
 }
 

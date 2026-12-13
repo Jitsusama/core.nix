@@ -42,8 +42,8 @@ pub(super) fn stopped_for_an_agent(why: &str) -> bool {
 
 /// Whether `why`, this node's own refusal of an agent's start, was
 /// raised by the limits pacing agents: the start is good again once
-/// they have room, which the book of starts says when asked
-/// ([`starts::Starts::room`]).
+/// they have room, which the book of starts says as it refuses
+/// ([`starts::Starts::admit_or_when`]).
 pub(super) fn paced_for_an_agent(why: &str) -> bool {
     why.ends_with(starts::PACED_FOR_AN_AGENT)
 }

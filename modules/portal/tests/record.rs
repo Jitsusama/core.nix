@@ -187,15 +187,21 @@ fn logged(folder: &Folder, entries: &[Value]) -> PathBuf {
     log
 }
 
-/// The program running on a log of s1 that holds his first words,
-/// «Run the gate», once it has written them; and the log.
-fn begun(folder: &Folder) -> (Running, PathBuf) {
+/// A log of s1 under `folder` that holds his first words, «Run the
+/// gate».
+fn first_words(folder: &Folder) -> PathBuf {
     let entries = [
         json!({"type": "session", "version": 3, "cwd": "/src"}),
         json!({"type": "message", "id": "e1",
             "message": {"role": "user", "content": "Run the gate"}}),
     ];
-    let log = logged(folder, &entries);
+    logged(folder, &entries)
+}
+
+/// The program running on a log of s1 that holds his first words,
+/// once it has written them; and the log.
+fn begun(folder: &Folder) -> (Running, PathBuf) {
+    let log = first_words(folder);
     let mut running = Running::start(asked(folder, "s1"));
     running.until("Run the gate");
     (running, log)
@@ -206,11 +212,16 @@ fn begun(folder: &Folder) -> (Running, PathBuf) {
 fn answers(log: &Path) {
     let replied = json!({"type": "message", "id": "e2", "parentId": "e1",
         "message": {"role": "assistant", "content": [{"type": "text", "text": "It passed."}]}});
+    added(log, &replied);
+}
+
+/// Adds `entry` to the log, a line.
+fn added(log: &Path, entry: &Value) {
     let mut held = fs::OpenOptions::new()
         .append(true)
         .open(log)
         .expect("a log");
-    writeln!(held, "{replied}").expect("a line is added");
+    writeln!(held, "{entry}").expect("a line is added");
 }
 
 #[test]
@@ -219,6 +230,75 @@ fn a_session_s_log_is_written_as_a_page_and_written_on_as_it_grows() {
     let (mut running, log) = begun(&folder);
     answers(&log);
     running.until("It passed.");
+}
+
+/// What begins an update a terminal draws only once it has ended,
+/// and what ends it.
+const BEGUN: &str = "\u{1b}[?2026h";
+const ENDED: &str = "\u{1b}[?2026l";
+
+#[test]
+fn a_page_s_first_rows_are_one_update_of_a_terminal_s_and_a_pipe_s_as_they_are() {
+    let folder = Folder::of("at-once");
+    let log = first_words(&folder);
+    let mut running = Running::on_a_terminal(asked(&folder, "s1"), 139);
+    running.until("Run the gate");
+    answers(&log);
+    running.until("It passed.");
+    let written = running.written.join("\n");
+    let at = |words: &str| written.find(words).unwrap_or(usize::MAX);
+    assert!(
+        at(BEGUN) < at("Run the gate") && at("Run the gate") < at(ENDED),
+        "his first words came outside the update: {written:?}"
+    );
+    assert!(
+        at(ENDED) < at("It passed."),
+        "the update never ended before the page grew: {written:?}"
+    );
+    // A row the page gains is written as it comes: the terminal
+    // holds the page by then, and is drawn at its end.
+    let updates = written.matches(BEGUN).count();
+    assert_eq!(updates, 1, "a row gained was an update too: {written:?}");
+    // A pipe draws nothing, and is written no word of an update.
+    let piped = Folder::of("at-once-piped");
+    let (running, _) = begun(&piped);
+    let held = running.written.iter().any(|row| row.contains(BEGUN));
+    assert!(!held, "a pipe was written an update: {:?}", running.written);
+}
+
+#[test]
+fn a_log_s_newest_entries_are_a_terminal_s_page_before_the_whole_and_no_pipe_s() {
+    let folder = Folder::of("newest-here");
+    // The talk began in a log this one rolled over from, which is
+    // read after this one's end.
+    let log = first_words(&folder);
+    let older = log.with_file_name("2026-12-09T21-36-00-000Z_s0.jsonl");
+    let began = json!({"type": "message", "id": "e0",
+        "message": {"role": "user", "content": "Start the day"}});
+    fs::write(&older, format!("{began}\n")).expect("the log before is written");
+    let rolled = json!({"type": "custom", "id": "r1", "customType": "session-rollover",
+        "data": {"parentSession": older}});
+    added(&log, &rolled);
+    let mut running = Running::on_a_terminal(asked(&folder, "s1"), 139);
+    running.until("Start the day");
+    let written = running.written.join("\n");
+    let at = |words: &str| written.find(words).unwrap_or(usize::MAX);
+    let (owed, newest) = (at("still being read"), at("Run the gate"));
+    assert!(
+        owed < newest && newest < at("Start the day"),
+        "its newest first, under what is owed: {written:?}"
+    );
+    // The whole takes that page's place, and owes nothing.
+    let owed = written.matches("still being read").count();
+    assert_eq!(owed, 1, "the whole says more is owed: {written:?}");
+    running.written.clear();
+    running.until("Run the gate");
+    // A pipe keeps what it is written, and is written the whole.
+    let mut piped = Running::start(asked(&folder, "s1"));
+    piped.until("Run the gate");
+    let owed = |row: &String| row.contains("still being read");
+    let any = piped.written.iter().any(owed);
+    assert!(!any, "a pipe was told more is owed: {:?}", piped.written);
 }
 
 #[test]
@@ -435,6 +515,10 @@ fn a_record_the_node_refused_is_asked_for_again_and_written_once_the_node_says_i
         "the refusal, once: {:?}",
         running.written
     );
+    // The page takes the refusal's place as the one update that
+    // clears it, and is begun as no second inside that.
+    let updates = running.written.join("\n").matches(BEGUN).count();
+    assert_eq!(updates, 1, "the page, once: {:?}", running.written);
 }
 
 #[test]

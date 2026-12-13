@@ -531,8 +531,8 @@ pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
         ..Measure::unjudged(
             UNSAID,
             Class::Ship,
-            "landings in the last day that didn't say what they gave Joel, which his rule \
-             passes over"
+            "landings in the last day that didn't say what they gave Joel, left out of the \
+             count of landings in a row"
                 .to_owned(),
             owner,
         )

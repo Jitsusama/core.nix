@@ -66,6 +66,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import live_page
 import pytest
 from live_page import (
     CAP_HELD,
@@ -105,13 +106,16 @@ RETRY_MS = 35000
 # A clock time, which moves each minute, and so never in a live region a reader hears.
 CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json's two machines at hand and
-# the parts across them, as measured on 12 December 2026 once a row going moved no row that
-# stays: 31 files, 485.0 KB (496,610 bytes) and 195 elements, where the page that first set
-# a reading in place was held to the same 31 files, 485 KB and 195 elements and cost 484.8 KB
+# the parts across them, as measured on 12 December 2026 once minus went up to his sites:
+# 31 files, 485.9 KB (497,578 bytes) and 195 elements, where the page whose row going moved
+# no row that stays was held to 31 files, 485 KB and 195 elements and cost 485.0 KB (496,610
+# bytes), the page that first set a reading in place to the same and cost 484.8 KB
 # (496,486 bytes), the page that first said and drew the room a machine has left to
 # 31 files, 481 KB and 195 elements and cost 480.4 KB (491,938 bytes), the outline that said
 # what it read to 30 files, 475 KB and 182 elements, and the page before it, of bridges and
-# boxes, to 26 files, 462 KB and 420 elements. The 124 bytes more are page.js: what is drawn
+# boxes, to 26 files, 462 KB and 420 elements. The 968 bytes more are what minus costs: the
+# kit's step out of what is open, or up the way home, and the page's asking of it. The 124
+# before them are page.js: what is drawn
 # no more taken out before anything moves, a row and a way out known again by name and
 # anything else by its kind and class, and a reorder moving the fewest, less the lines that
 # found a way out again to give it back its focus, which it now keeps. The 4,548 before them
@@ -126,12 +130,12 @@ CLOCK = re.compile(r"\d\d:\d\d")
 # the sprig. Four of them are what every outline reads of the kit: its outline.ts and
 # walk.ts, the steps.ts the walk steps by, and the sprig the head and the cursor are masked
 # with, a file since a site carried off as a folder loads no data: address. The kilobytes
-# are those files' bodies, 332 of them the three faces, with 30 bytes of room. The elements
+# are those files' bodies, 332 of them the three faces, with 86 bytes of room. The elements
 # are the list of keys and its switch, the document's head, the page's head, the outline's
 # three rows with their drawings, each of a machine's three bars in a group with its words
 # and what is heard of them, and the foot's two parts, the one seen and the one heard, with
 # none of room.
-BUDGET = Budget(files=31, kilobytes=485, elements=195)
+BUDGET = Budget(files=31, kilobytes=486, elements=195)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a row arriving doesn't.
 STILL = 0.01
@@ -648,6 +652,12 @@ def test_a_press_opens_a_row_in_place_and_a_second_shuts_it(system_page: Page) -
     line(osprey).click()
     expect(osprey, "a second press didn't shut osprey").not_to_have_class(OPEN)
     expect(system_page.locator("#outline"), "a press took focus off the outline").to_be_focused()
+
+
+def test_minus_steps_out_and_with_nothing_open_goes_up_to_your_sites(system_page: Page) -> None:
+    """Minus shuts the open row and stays; pressed again it follows the way home."""
+    pressed_open(machine(system_page, "kestrel"), "kestrel")
+    live_page.goes_up_on_minus(system_page, ['[role="treeitem"][aria-expanded="true"]'])
 
 
 def test_the_keys_step_the_cursor_and_open_what_it_is_on(system_page: Page) -> None:

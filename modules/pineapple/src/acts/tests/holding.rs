@@ -196,26 +196,30 @@ fn a_scoped_resume_leaves_a_stop_the_widening_itself_made_reach_everything_since
 fn a_widening_that_reads_no_record_once_it_holds_the_folder_says_the_stop_stands_no_longer() {
     let dir = state("widen-no-object");
     let stops = dir.join("stops");
-    stop(&dir, "s1", &["pr:example/shop#12"], false);
-    // Written over while another held the folder, between the
-    // widening's listing and its read of the record.
-    let (other, file) = (placed::alone(&stops), stops.join("s1.json"));
-    placed::waiting(move || {
-        fs::write(file, "[]").expect("JSON that is no record");
-        drop(other.sure());
-    });
-    let widened = widen(&stops, "pineapple:s1", "s1", 20);
-    let left = fs::read_to_string(stops.join("s1.json")).expect("it is kept");
-    assert_eq!(
-        (widened, left.as_str()),
-        (
-            Err(Refused::new("failed", "that stop no longer stands")),
-            "[]"
-        ),
-        "a widening whose stop was listed, and whose record is JSON and no object \
-         once it holds the folder, widens nothing and says the stop stands no \
-         longer, what is there left as it is"
-    );
+    // A list would fail a mark made of it; null would take one, and
+    // stand as a stop on everything made of nothing.
+    for none in ["[]", "null"] {
+        stop(&dir, "s1", &["pr:example/shop#12"], false);
+        // Written over while another held the folder, between the
+        // widening's listing and its read of the record.
+        let (other, file) = (placed::alone(&stops), stops.join("s1.json"));
+        placed::waiting(move || {
+            fs::write(file, none).expect("JSON that is no record");
+            drop(other.sure());
+        });
+        let widened = widen(&stops, "pineapple:s1", "s1", 20);
+        let left = fs::read_to_string(stops.join("s1.json")).expect("it is kept");
+        assert_eq!(
+            (widened, left.as_str()),
+            (
+                Err(Refused::new("failed", "that stop no longer stands")),
+                none
+            ),
+            "a widening whose stop was listed, and whose record is JSON and no \
+             object once it holds the folder, {none}, widens nothing and says the \
+             stop stands no longer, what is there left as it is"
+        );
+    }
 }
 
 #[test]

@@ -550,6 +550,7 @@ impl<Out: Write> Window<Out> {
             journal: Journal::default(),
             join: 0,
             clipboard: pasting::Clipboard::telling(&tell, &opens.reach),
+            beheld: Beheld::telling(&tell, &opens.reach.node),
             tell,
             asks,
             looks,
@@ -574,7 +575,6 @@ impl<Out: Write> Window<Out> {
             by: By::Back,
             before: None,
             passed: Vec::new(),
-            beheld: Beheld::default(),
             buffers: Buffers::default(),
             shut: opens.shut,
             unread: matches!(opens.came, Came::Needing | Came::Back),
@@ -811,7 +811,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
-                        Does::YanksTo(to) => self.yanks_to(to)?,
+                        Does::YanksTo(_) | Does::YanksOnto(..) => self.yanks_to(&does)?,
                         Does::OtherEnd | Does::Reselect | Does::Object(..) => self.reselects(&does),
                         Does::Opens => self.opens_what_it_beheld(),
                         Does::Pick => self.picks(),
@@ -875,10 +875,7 @@ impl<Out: Write> Window<Out> {
                 self.order.turns = cells::turns(&self.held);
                 self.cells_moved();
             }
-            Told::Node(Heard::Said(answer)) => {
-                self.said.took(&answer);
-                self.found_again();
-            }
+            Told::Node(Heard::Said(answer)) => self.hears_said(&answer),
             Told::Node(Heard::Silent) => {
                 // No count is known now, which the line says in a
                 // note's place once the note speaks of them.
@@ -1109,13 +1106,10 @@ impl<Out: Write> Window<Out> {
             Mode::Search { typed, back } => line::Mode::Search { typed, back: *back },
         };
         let row = self.rows - UNDER;
-        // The leader's verbs are named in a float once it has waited,
-        // and on the line where the window has no room for one.
-        // There they're one part, said whole or not at all as no other
-        // note is: half of them would name a verb as though it were
-        // the only one.
-        let unfloated = self.modes.lists() && !verbs::draw(&mut frame, row, &self.theme);
-        let verbs = unfloated.then(|| [verbs::on_a_line().join(&line::separator(&self.theme))]);
+        // The leader's verbs, or its i's, are named in a float once
+        // either has waited, and on the line where the window has no
+        // room for one (verbs.rs).
+        let verbs = verbs::named(&mut frame, row, &self.theme, self.modes.naming());
         // At a cell he didn't name that has yet to draw the keys are
         // his in name only: the line says what the empty screen is
         // and that nothing typed does anything, which nothing else
@@ -1448,12 +1442,12 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
         Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
         Ok(Ended::Again) => (Weight::Said, "he started it again".to_owned()),
         Ok(Ended::Renewed { front, .. }) => {
-            let away = if *front {
+            let left = if *front {
                 "nothing of his in fifteen minutes"
             } else {
-                "he away"
+                "its terminal out of focus five minutes"
             };
-            let how = format!("it started again by itself, a newer one installed and {away}");
+            let how = format!("it started again by itself, a newer one installed and {left}");
             (Weight::Said, how)
         }
         Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
@@ -1462,7 +1456,7 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
             (Weight::Failed, how.to_owned())
         }
         Ok(Ended::Broke) => {
-            let how = "one of the portal's own threads broke";
+            let how = "one of the ostiole's own threads broke";
             (Weight::Failed, how.to_owned())
         }
         Ok(Ended::Went { code, said }) => {
@@ -1657,8 +1651,8 @@ impl Frames {
 
     /// Hears what the window is told next and what follows it close
     /// behind, keeping `shown` the address of the cell it shows, and
-    /// draws a frame of it where the terminal has taken the last. It
-    /// says how the window ended, where that ended it.
+    /// draws a frame where the terminal took the last and no record's
+    /// page is still coming. It says how the window ended, if it did.
     fn turn<Out: Write>(
         &mut self,
         window: &mut Window<Out>,
@@ -1697,7 +1691,7 @@ impl Frames {
                 .recv_timeout(PACE.saturating_sub(self.drawn.elapsed()))
                 .ok();
         }
-        if self.owed && !self.untaken {
+        if self.owed && !self.untaken && window.record_came() {
             window.draw()?;
             (self.owed, self.untaken) = (false, true);
             self.drawn = Instant::now();

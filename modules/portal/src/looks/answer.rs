@@ -30,6 +30,7 @@ use serde_json::Value;
 
 use super::Look;
 use crate::cells;
+use crate::looks::whole::told::Steered;
 use crate::node::{self, Node};
 use crate::opener::Opened;
 
@@ -243,17 +244,22 @@ pub struct Tell {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Lowered {
     pub by: String,
-    pub went: Result<(), String>,
+    /// The talk the answer went with, where the node handed it on:
+    /// the node's record of that talk says what its session made
+    /// of it.
+    pub went: Result<String, String>,
     /// What the choice he picked read as, where he picked one.
     pub picked: Option<String>,
 }
 
 /// What comes back of a look he opened: how opening its page went,
-/// and after it how telling its session he saw it did.
+/// and after it how telling its session he saw it did, or that
+/// his press opened nothing of its file.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Pointed {
     Page(Opened),
     Seen(Lowered),
+    Unopened(Steered),
 }
 
 /// Starts the thread that tells each session sent it that he saw

@@ -571,7 +571,7 @@ fn check_copies(
     let name = found.path.to_string_lossy().into_owned();
     let header = header(&found.path);
     let brought = found.brought.as_deref();
-    let held = counted_under(history, header.as_ref()).is_some();
+    let held = counted_under(history, header.as_ref())?.is_some();
     if let Some(header) = header
         .as_ref()
         .filter(|header| crate::logs::copies::carried(header, brought, held))
@@ -596,10 +596,11 @@ fn check_copies(
         history.forget_file(&name)?;
         return Ok(true);
     }
-    if header
+    let waits = header
         .as_ref()
-        .is_some_and(|header| crate::logs::copies::awaits_parent(header, brought, held))
-    {
+        .filter(|header| crate::logs::copies::awaits_parent(header, brought, held));
+    let nothing = waits.is_some_and(|header| copied_nothing(history, header));
+    if waits.is_some() && !nothing {
         // Still waiting: none of its turns is let go (`aged`). Every
         // scan looks again at each log that waits before it ends, so
         // this is said before the pass that read the copy lets any go,
@@ -608,6 +609,10 @@ fn check_copies(
             crate::aged::awaits(history, session)?;
         }
     } else {
+        // One that copied nothing owes nothing it was said to (`aged`).
+        if let Some(session) = carry.session.as_deref().filter(|_| nothing) {
+            crate::aged::parent_landed(history, session)?;
+        }
         carry.copies_known = true;
         let carried = serde_json::to_string(&*carry).map_err(|error| error.to_string())?;
         history.set_file(&name, identity, offset, &carried, carry.session.as_deref())?;
@@ -630,11 +635,44 @@ fn held_parent(history: &History, header: Option<&serde_json::Value>) -> Option<
         .filter(|id| history.holds_turns(id, until) || crate::aged::went(history, id))
 }
 
+/// Whether a fork of a snapshot taken for it copied nothing the history
+/// holds, though it has gone on: it holds a turn of its own, made from
+/// when its header says it began, and none from before. What a fork
+/// copied comes before its own turns in its log, so every copy was read
+/// by then, and none was kept: it was taken before its source's first
+/// turn, or of turns older than any the history takes. No twin can ever
+/// be found for it, and nothing is counted twice, so it waits on
+/// nothing. One with no turn of its own yet may still be being written,
+/// and waits.
+fn copied_nothing(history: &History, header: &serde_json::Value) -> bool {
+    let text = |key: &str| header.get(key).and_then(serde_json::Value::as_str);
+    let began = text("timestamp").and_then(crate::time::parse);
+    let (Some(session), Some(until)) = (text("id"), began) else {
+        return false;
+    };
+    crate::logs::copies::for_itself(header)
+        && history
+            .db
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM turns WHERE session = ?1 AND at >= ?2)
+                     AND NOT EXISTS (SELECT 1 FROM turns WHERE session = ?1 AND at < ?2)",
+                rusqlite::params![session, until],
+                |row| row.get(0),
+            )
+            .unwrap_or(false)
+}
+
 /// What says the turns a log copied are counted already, if anything
 /// does: the parent the history holds, or, for a fork of a snapshot
 /// taken for it, another session that holds what it copied.
-fn counted_under(history: &History, header: Option<&serde_json::Value>) -> Option<String> {
-    held_parent(history, header).or_else(|| counted_elsewhere(history, header?))
+fn counted_under(
+    history: &History,
+    header: Option<&serde_json::Value>,
+) -> Result<Option<String>, String> {
+    match (held_parent(history, header), header) {
+        (None, Some(header)) => counted_elsewhere(history, header),
+        (held, _) => Ok(held),
+    }
 }
 
 /// What marks a session as a fork of a snapshot whose copies are counted
@@ -650,19 +688,34 @@ const COUNTED: &str = "copies_counted:";
 /// its header is held under another session as that one's own
 /// (`twins`), and it is marked then. Nothing on the disk is asked, so no
 /// folder made, gone or moved since changes the answer.
-fn counted_elsewhere(history: &History, header: &serde_json::Value) -> Option<String> {
+///
+/// The mark is kept for the session, whichever log of it asked, and is
+/// never taken away: what was found counted stays counted once its
+/// twins are let go. Its value, the time the asking header said, is for
+/// whoever reads the table and is compared with nothing. A log's first
+/// read from its start can find no twin, since none of its turns is
+/// held yet, so a fork not marked is read whole as waiting and found
+/// when it is looked at again as the same scan ends.
+fn counted_elsewhere(
+    history: &History,
+    header: &serde_json::Value,
+) -> Result<Option<String>, String> {
     let text = |key: &str| header.get(key).and_then(serde_json::Value::as_str);
-    let session = text("id").filter(|_| crate::logs::copies::for_itself(header))?;
+    let Some(session) = text("id").filter(|_| crate::logs::copies::for_itself(header)) else {
+        return Ok(None);
+    };
     let mark = format!("{COUNTED}{session}");
     let began = text("timestamp").unwrap_or("");
-    let counted = history.meta(&mark).is_some()
-        || crate::time::parse(began).is_some_and(|until| {
-            crate::twins::held_elsewhere(history, session, until)
-                && history.set_meta(&mark, began).is_ok()
-        });
-    counted
+    let mut counted = history.meta(&mark).is_some();
+    if let Some(until) = crate::time::parse(began).filter(|_| !counted) {
+        counted = crate::twins::held_elsewhere(history, session, until)?;
+        if counted {
+            history.set_meta(&mark, began)?;
+        }
+    }
+    Ok(counted
         .then(|| text("parentSession").map(str::to_owned))
-        .flatten()
+        .flatten())
 }
 
 /// What a log read from its start carries: nothing yet, and that its
@@ -685,8 +738,11 @@ fn looked_again(
     carry: &mut Carry,
     offset: u64,
 ) -> Result<bool, String> {
-    if carry.copies == Copies::Earlier && (carry.copied_until.is_some() || !carry.copies_known) {
-        settle_earlier(history, found, identity, carry, offset)?;
+    if carry.copies == Copies::Earlier
+        && (carry.copied_until.is_some() || !carry.copies_known)
+        && !settle_earlier(history, found, identity, carry, offset)?
+    {
+        return Ok(false);
     }
     Ok(!carry.copies_known && check_copies(history, found, identity, carry, offset)?)
 }
@@ -699,13 +755,19 @@ fn looked_again(
 /// twins the history would be asked for may have been let go while it
 /// waited, turns being kept fewer days than a fork can wait. Either way the log is
 /// kept as asked of the history from here on, and the disk never again.
+/// A log that can't be opened is left as it was, to be settled once it
+/// can, and says so by `false`: the rule is asked once, so asking it of
+/// no header would spend it.
 fn settle_earlier(
     history: &History,
     found: &Found,
     identity: &str,
     carry: &mut Carry,
     offset: u64,
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    if std::fs::File::open(&found.path).is_err() {
+        return Ok(false);
+    }
     let header = header(&found.path).filter(crate::logs::copies::for_itself);
     let text = |key: &str| {
         let said = header.as_ref()?.get(key);
@@ -721,7 +783,8 @@ fn settle_earlier(
     carry.copies = Copies::History;
     let name = found.path.to_string_lossy();
     let carried = serde_json::to_string(&*carry).map_err(|error| error.to_string())?;
-    history.set_file(&name, identity, offset, &carried, carry.session.as_deref())
+    history.set_file(&name, identity, offset, &carried, carry.session.as_deref())?;
+    Ok(true)
 }
 
 fn scan_slice(
@@ -772,7 +835,7 @@ fn scan_slice(
     carry.machine.clone_from(&found.machine);
     // Only a read from its start meets the header.
     let first = (offset == 0).then(|| header(path)).flatten();
-    carry.counted_under = counted_under(history, first.as_ref());
+    carry.counted_under = counted_under(history, first.as_ref())?;
     carry.brought = found
         .brought
         .as_ref()

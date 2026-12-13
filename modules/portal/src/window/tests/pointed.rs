@@ -1,5 +1,6 @@
 //! The list of looks: what cells point him at, opened, answered and told seen.
 
+use super::pages::page_ended;
 use super::*;
 use crate::looks::whole::{Carried, Kept, Whole};
 
@@ -13,6 +14,7 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
     // look has come until the node has listed them.
     runs(&mut opened, "Looks");
     assert_eq!(opened.gathers(), 1, ":Looks asked the node for none");
+    assert_eq!(opened.recalls(), [""; 0], ":Looks had logs read");
     let said = |opened: &Opened, words: &str| {
         let rows = opened.rows();
         rows.iter().any(|row| row.trim() == words)
@@ -84,10 +86,7 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
     assert_eq!(opened.asked(), [""; 0], "opening a page asked the node");
     // An opener that fails is said, with the address after it,
     // and one that went well leaves the line as it was.
-    let ended = |went| {
-        let target = pull.to_owned();
-        Told::Opened(Pointed::Page(opener::Opened { target, went }))
-    };
+    let ended = |went| page_ended(pull, went, None, None);
     opened.window.hear(ended(Ok(()))).expect("it hears");
     assert_eq!(under(&opened).trim(), format!("opening {pull}"));
     let failed = Err("opens-it ended with 3".to_owned());
@@ -159,11 +158,8 @@ fn a_file_s_words_carried_to_their_end_are_handed_over_to_be_written_out() {
     // Words that couldn't be opened are said with why, and with
     // where they are read all the same.
     let why = "its words wouldn't open as words to read: they are whole beside the list";
-    let ended = Pointed::Page(opener::Opened {
-        target: far.to_owned(),
-        went: Err(why.to_owned()),
-    });
-    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    let ended = page_ended(far, Err(why.to_owned()), None, None);
+    opened.window.hear(ended).expect("it hears");
     let said = under(&opened);
     assert!(
         said.trim().starts_with(&format!("couldn't open it: {why}")),
@@ -280,8 +276,8 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     let names = rows.iter().any(|row| row.trim() == "The Mirror Builds");
     assert!(first.contains(" The plan  ") && names, "{first}: {rows:#?}");
     // Through ssh, or on no desk, the line says its path.
-    let went = Instant::now() + Duration::from_secs(2);
-    opened.returns(went);
+    let at = Instant::now() + Duration::from_secs(2);
+    opened.returns(at);
     assert_eq!(opened.browsed.try_iter().count(), 0, "a file was opened");
     // A path longer than the row is cut in its middle.
     let said = under(&opened);
@@ -292,7 +288,7 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     // session is told he saw it, by the look's id and raising:
     // no want stands behind a look only a presence says.
     opened.window.opener = Some("opens-it");
-    opened.returns(went + Duration::from_secs(2));
+    opened.returns(at + Duration::from_secs(2));
     let sent: Vec<Open> = opened.browsed.try_iter().collect();
     let (with, target, whole) = ("opens-it", plan.clone(), None);
     let asked = Open {
@@ -302,17 +298,13 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     };
     assert_eq!(sent, [asked]);
     assert_eq!(under(&opened).trim(), "opening plan.md");
-    let target = plan.clone();
-    let ended = Pointed::Page(opener::Opened {
-        target,
-        went: Ok(()),
-    });
+    let ended = page_ended(&plan, Ok(()), None, None);
     assert_eq!(
         opened.lowered.try_iter().count(),
         0,
         "told before it opened"
     );
-    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    opened.window.hear(ended).expect("it hears");
     let answer = answer::Answer {
         address: "MIRROR".to_owned(),
         names: answer::Names::Look("L30".to_owned()),
@@ -326,7 +318,7 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     // The same file of a session on another machine is none of
     // this machine's: nothing is handed over.
     opened.type_in("j");
-    opened.returns(went + Duration::from_secs(4));
+    opened.returns(at + Duration::from_secs(4));
     assert_eq!(
         opened.browsed.try_iter().count(),
         0,
@@ -452,6 +444,7 @@ fn return_on_a_look_that_offers_choices_lists_them_and_a_pick_tells_its_session(
     let titled = opened.starting("The plan L30");
     assert!(titled.ends_with("  3 of 3"), "titled by the look: {titled}");
     assert_eq!(opened.rested_on(), "Open it");
+    assert_eq!(opened.recalls(), [""; 0], "a look gone in to had logs read");
     opened.returns(went + Duration::from_secs(2));
     assert_eq!(opened.browsed.try_iter().count(), 1, "it wasn't opened");
     assert_eq!(told(&opened), [], "opening it answered it");
@@ -471,7 +464,10 @@ fn return_on_a_look_that_offers_choices_lists_them_and_a_pick_tells_its_session(
         let picked = Some("Roll It Back".to_owned());
         Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
     };
-    opened.window.hear(lowered(Ok(()))).expect("it hears");
+    opened
+        .window
+        .hear(lowered(Ok(String::new())))
+        .expect("it hears");
     let is_told = "The Mirror Builds is told you picked \"Roll It Back\"";
     notes(&opened, &[is_told]);
     let refused = Err("MIRROR asks something else now".to_owned());
@@ -643,9 +639,9 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     opened.asked();
     // On a desk the opener's thread is handed what the look
     // names, by its path there and the three parts of its copy.
-    let went = Instant::now() + Duration::from_secs(2);
+    let at = Instant::now() + Duration::from_secs(2);
     opened.window.opener = Some("opens-it");
-    opened.returns(went);
+    opened.returns(at);
     let sent: Vec<Open> = opened.browsed.try_iter().collect();
     let whole = Some(Whole::Copy(Kept {
         quest: "U30BT9".to_owned(),
@@ -662,13 +658,9 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     assert_eq!(under(&opened).trim(), "opening plan.md");
     // A copy that couldn't be made is said with why, and its
     // session is told nothing: he hasn't seen it.
-    let unmade = Err("it isn't in the quest's folder here yet".to_owned());
-    let target = far.to_owned();
-    let ended = Pointed::Page(opener::Opened {
-        target,
-        went: unmade,
-    });
-    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    let went = Err("it isn't in the quest's folder here yet".to_owned());
+    let ended = page_ended(far, went, None, None);
+    opened.window.hear(ended).expect("it hears");
     let said = under(&opened);
     let why = "couldn't open it: it isn't in the quest's folder here yet";
     assert!(said.trim().starts_with(why), "{said}");
@@ -677,7 +669,7 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     // On no desk nothing copies it: Return shows the cell of
     // the session that names it, where the file is read.
     opened.window.opener = None;
-    opened.returns(went + Duration::from_secs(2));
+    opened.returns(at + Duration::from_secs(2));
     assert_eq!(opened.browsed.try_iter().count(), 0, "a copy was asked for");
     assert_eq!(opened.asked(), ["join MIRROR"]);
 }
@@ -707,10 +699,7 @@ fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
     let heard = Told::Reach(Answered::Lines(Some(sessions)));
     opened.window.hear(heard).expect("it hears");
     opened.window.opener = Some("opens-it");
-    let ended = |target: &str, went| {
-        let target = target.to_owned();
-        Told::Opened(Pointed::Page(opener::Opened { target, went }))
-    };
+    let ended = |target: &str, went| page_ended(target, went, None, None);
     let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
     // Nothing is told while the opener runs, nor where it fails:
     // he saw nothing, and the look stays his. Each Return is a
@@ -748,7 +737,10 @@ fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
     // Told, the list is asked for again, so the row leaves once
     // the node no longer says it; refused, it stands as it was.
     let _ = opened.gathers();
-    opened.window.hear(lowered(Ok(()))).expect("it hears");
+    opened
+        .window
+        .hear(lowered(Ok(String::new())))
+        .expect("it hears");
     notes(&opened, &["The Mirror Builds is told you saw it"]);
     assert_eq!(opened.gathers(), 1, "the list wasn't asked for again");
     let refused = Err("MIRROR asks something else now".to_owned());

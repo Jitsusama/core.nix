@@ -18,8 +18,10 @@ use std::path::Path;
 
 use serde_json::Value;
 
+mod found;
 mod hold;
 
+pub(crate) use found::{There, there};
 pub(crate) use hold::alone;
 #[cfg(test)]
 pub(crate) use hold::tests::{brief_asks, held, refusing_asks, spent, waiting};
@@ -205,8 +207,8 @@ fn folder_of(path: &Path) -> &Path {
 /// there that doesn't stay, the folder is held from a second read of
 /// it to the place (src/placed/hold.rs), so one another resumed,
 /// pressed or widened since the first is weighed as it then stands.
-/// What is no object is no record at either read; with none at the
-/// first, no hold is taken. Answers whether it was placed.
+/// What is no record reads as none at either ([`there`]); with none
+/// at the first, no hold is taken. Answers whether it was placed.
 ///
 /// # Errors
 ///
@@ -217,42 +219,17 @@ pub(crate) fn unless(
     unsynced: Unsynced,
     stays: impl Fn(&Value) -> bool,
 ) -> io::Result<bool> {
-    let read = || Ok::<_, io::Error>(there(path)?.filter(Value::is_object));
-    let Some(first) = read()? else {
+    let Some(first) = there(path)? else {
         return place(path, record, unsynced).map(|()| true);
     };
     if stays(&first) {
         return Ok(false);
     }
     let _alone = alone(folder_of(path));
-    if read()?.is_some_and(|now| stays(&now)) {
+    if there(path)?.is_some_and(|now| stays(&now)) {
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)
-}
-
-/// What reads at `path` as JSON, a record where it is an object and
-/// else taken for no stop. Nothing there answers none, as does what
-/// is no JSON, which a power loss may leave of a record unsynced.
-///
-/// # Errors
-///
-/// Why what is there couldn't be read, naming it. It may be whole, a
-/// stop since resumed or widened, so it is never taken for one to
-/// write over.
-pub(crate) fn there(path: &Path) -> io::Result<Option<Value>> {
-    match fs::read(path) {
-        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
-        // No record is kept under this name yet.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(io::Error::new(
-            error.kind(),
-            format!(
-                "what is kept at {} can't be read, so it is left as it is: {error}",
-                path.display()
-            ),
-        )),
-    }
 }
 
 #[cfg(test)]

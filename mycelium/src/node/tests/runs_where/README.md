@@ -1,0 +1,25 @@
+# Where a Run Goes, by What It Names
+
+The tests of `../runs_where.rs` that are of the machine a run names,
+where that file's own are of the folder, each a module of it:
+
+- `named.rs`: what a run that names its machine is told where no
+  machine takes it. It is told that machine's reasons and no other
+  machine's, as is one that may wait for its machine while it is
+  out of reach; where what refuses is a taint the run could say it
+  tolerates, or two, the reasons end with the flags that ask again,
+  and the run asked again as they say is taken; they end with none
+  where another reason would refuse it still; and where no machine
+  is the one named, it is told that the realm knows none of that
+  name and the call that lists those it knows. A start that names
+  its machine asks no provider what it offers, and ends with its
+  flags whichever road refuses it: a reopening, one relayed to its
+  machine or falling back on it, and one weighed ahead. A refusal
+  no flag asks past ends saying so and what is taken meanwhile, as
+  one that may wait does on each road, though not after a start is
+  told to say it may cost; a battery too low and a disk critically
+  full end on what is taken meanwhile alone; a taint whose key
+  isn't one plain word, and what a machine says a session there
+  would lack, end on who mends it; and a taint a machine declares
+  under a key that opens as a lack's does is told as any taint is.
+  A run that names two machines is told every machine's reasons.

@@ -28,7 +28,9 @@
 //! rooms' looks at his home, 2026-12-12), so where a want's words
 //! are the whole file it writes them into the same folder, under
 //! their own sum and the file's ending, and holds that file to its
-//! ending as it holds a copy. A named copy still goes first.
+//! ending as it holds a copy. A named copy still goes first, and
+//! a look that has both opens by its words where no copy is made
+//! (either.rs).
 
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::Write;
@@ -44,6 +46,11 @@ use crate::crossing::sum::sha256;
 use crate::journal::unseen;
 use crate::shell::{self, Unanswered};
 
+mod either;
+pub mod told;
+
+pub use either::Made;
+
 /// A look's whole file, by how it is had on this machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Whole {
@@ -51,6 +58,8 @@ pub enum Whole {
     Copy(Kept),
     /// Its words, which its want carried to their end.
     Words(Carried),
+    /// A copy of it, or else those words where no copy is made.
+    Either(Kept, Carried),
 }
 
 /// The copy of a file a look names: the quest whose folder holds
@@ -75,22 +84,25 @@ pub struct Carried {
 /// are read all the same.
 const BESIDE: &str = "they are whole beside the list";
 
-/// How a look's whole file is had here: by the copy it names, or
-/// else by its want's words where those are the file to its end.
-/// None for a look that names no copy and carries only a start, or
-/// nothing.
+/// How a look's whole file is had here: by the copy it names, by
+/// its want's words where those are the file to its end, or by
+/// the one or else the other where it has both. None for a look
+/// that names no copy and carries only a start, or nothing.
 pub fn had(look: &Look) -> Option<Whole> {
-    let copy = look.whole.clone().map(Whole::Copy);
-    copy.or_else(|| {
-        let words = look.text.clone().filter(|_| !look.cut)?;
+    let carried = look.text.clone().filter(|_| !look.cut).map(|words| {
         // A name that ends as a picture's does says nothing of
         // words: they are written as plain text.
         let reads = here::marks(&look.target).is_some_and(<[_]>::is_empty);
         let said = Path::new(&look.target).extension();
         let said = said.and_then(|ending| ending.to_str()).filter(|_| reads);
         let ending = said.map_or_else(|| "txt".to_owned(), str::to_ascii_lowercase);
-        Some(Whole::Words(Carried { ending, words }))
-    })
+        Carried { ending, words }
+    });
+    match (look.whole.clone(), carried) {
+        (Some(kept), Some(carried)) => Some(Whole::Either(kept, carried)),
+        (Some(kept), None) => Some(Whole::Copy(kept)),
+        (None, carried) => carried.map(Whole::Words),
+    }
 }
 
 /// The longest path within a quest's folder the harness names.
@@ -224,22 +236,43 @@ fn uncopied(ended: Option<i32>, said: &[u8]) -> String {
     why.to_owned()
 }
 
+/// Why nothing was made of a look's whole file, in words for the
+/// line, and how the copier ended where it ran to an end of its
+/// own or was ended for taking too long, as `timeout` says that:
+/// what its session is told is chosen by that (told.rs).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Short {
+    pub why: String,
+    pub ended: Option<i32>,
+}
+
+impl From<String> for Short {
+    fn from(why: String) -> Self {
+        let ended = None;
+        Self { why, ended }
+    }
+}
+
 /// Copies the whole file a look names out of its quest's folder on
 /// this machine, or writes out the words its want carried, and
 /// gives the path of what it made, for the opener.
 ///
 /// # Errors
 ///
-/// Why nothing was made, in words for the line: no runtime folder
-/// here, `look-whole` not on the path, how it ended, words that
-/// couldn't be written, or a file that isn't what its name's end
-/// says.
-pub fn fetched(whole: &Whole) -> Result<String, String> {
+/// Why nothing was made: no runtime folder here, `look-whole` not
+/// on the path, how it ended, words that couldn't be written, or a
+/// file that isn't what its name's end says.
+pub fn fetched(whole: &Whole) -> Result<Made, Short> {
     let folders = Folders::of(|name| std::env::var(name).ok());
-    let folders = folders.ok_or("no runtime folder is named here to copy it into")?;
+    let unnamed = || "no runtime folder is named here to copy it into".to_owned();
+    let folders = folders.ok_or_else(unnamed)?;
     match whole {
-        Whole::Copy(kept) => copied(bounded(), &folders, kept, BACKSTOP),
-        Whole::Words(carried) => written(&folders, carried),
+        Whole::Copy(kept) => copied(bounded(), &folders, kept, BACKSTOP).map(Made::from),
+        Whole::Words(carried) => Ok(written(&folders, carried)?.into()),
+        Whole::Either(kept, carried) => {
+            let copied = copied(bounded(), &folders, kept, BACKSTOP);
+            either::or_words(copied, &folders, carried)
+        }
     }
 }
 
@@ -250,11 +283,12 @@ fn made(folders: &Folders) -> Result<&Path, String> {
     made.map_err(|why| format!("no folder to copy it into: {why}"))?;
     // A folder that stood there already is taken as made, and a
     // link laid in its place would have the copy written wherever
-    // it leads (HBZALA, 2026-12-11): each of the two the portal
-    // makes is looked at without being followed.
+    // it leads: each of the two the portal makes is looked at
+    // without being followed.
     let own = |folder: &Path| fs::symlink_metadata(folder).is_ok_and(|is| is.is_dir());
     if !(own(&folders.copies) && folders.copies.parent().is_some_and(own)) {
-        return Err("the folder to copy it into is a link, and none of the portal's".to_owned());
+        let linked = "the folder to copy it into is a link, and none of the ostiole's";
+        return Err(linked.to_owned());
     }
     Ok(&folders.copies)
 }
@@ -310,7 +344,7 @@ fn copied(
     folders: &Folders,
     whole: &Kept,
     within: Duration,
-) -> Result<String, String> {
+) -> Result<String, Short> {
     let into = made(folders)?;
     let ending = Path::new(&whole.path).extension();
     let ending = ending.and_then(|ending| ending.to_str()).unwrap_or("");
@@ -322,17 +356,23 @@ fn copied(
         .arg(&copy);
     let said = match shell::answered(copier, within) {
         Ok(said) => said,
-        Err(Unanswered::Late) => return Err(LATE.to_owned()),
-        Err(Unanswered::Unrun(why)) => return Err(format!("the copier couldn't be run: {why}")),
+        Err(Unanswered::Late) => {
+            let (why, ended) = (LATE.to_owned(), Some(told::LATE));
+            return Err(Short { why, ended });
+        }
+        Err(Unanswered::Unrun(why)) => {
+            return Err(format!("the copier couldn't be run: {why}").into());
+        }
     };
     let ended = said.status.code();
     if ended != Some(0) {
-        return Err(uncopied(ended, &said.stderr));
+        let why = uncopied(ended, &said.stderr);
+        return Err(Short { why, ended });
     }
     let copy = copy.to_string_lossy().into_owned();
     let held = here::holds(&copy);
-    held.then_some(copy)
-        .ok_or_else(|| "its copy is no words or picture, as its name says it is".to_owned())
+    let unheld = || "its copy is no words or picture, as its name says it is".to_owned();
+    Ok(held.then_some(copy).ok_or_else(unheld)?)
 }
 
 #[cfg(test)]
@@ -503,20 +543,37 @@ mod tests {
         // Only a start, or no words at all, is no whole file.
         let start = json!({"text": "# The plan\n", "cut": true});
         assert_eq!(of("/work/plan.md", &start), None, "cut at its end");
-        // A copy it names goes first, cut or whole.
+        // A copy it names goes first, and alone where its words
+        // are cut; whole words stand behind it.
         let copy = copy("U30BT9", "attachments/plan.md", SUM);
-        let kept = named(&copy).map(Whole::Copy);
-        assert!(kept.is_some(), "a copy in shape");
-        for given in [&all, &start] {
-            let look = wanted("/work/plan.md", given, &copy);
-            assert_eq!(had(&look), kept, "its copy, over {given}");
-        }
+        let kept = named(&copy).expect("a copy in shape");
+        let look = wanted("/work/plan.md", &start, &copy);
+        assert_eq!(had(&look), Some(Whole::Copy(kept.clone())), "its copy");
+        let look = wanted("/work/plan.md", &all, &copy);
+        let carried = Carried {
+            ending: "md".to_owned(),
+            words: "# The plan\n".to_owned(),
+        };
+        let both = Some(Whole::Either(kept, carried));
+        assert_eq!(had(&look), both, "both");
         // A presence's look carries no words: only a copy has it.
         let stood = json!({"id": "L1", "title": "The plan", "kind": "file",
             "target": "/work/plan.md"});
-        let alone = json!({"key": "session:s1", "presence": {"looks": [stood]}});
+        let alone = json!({"key": "session:s1", "presence": {"looks": [stood.clone()]}});
         let looks = super::super::among(&[alone], 1_796_731_200, |_| None);
         assert_eq!(had(&looks[0]), None, "a presence's, with no copy");
+        // As a session says its own look: the want carries every
+        // word and names no copy, and its presence names the copy.
+        let mut stood = stood;
+        stood["copy"] = copy;
+        let want = json!({"title": "The plan", "kind": "file",
+            "target": "/work/plan.md", "text": "# The plan\n"});
+        let said = json!({"key": "session:s1", "here": false,
+            "wants": {"since": "2026-12-08T11:00:00Z", "ask": {"look": want}},
+            "presence": {"looks": [stood]}});
+        let looks = super::super::among(&[said], 1_796_731_200, |_| None);
+        assert_eq!(looks.len(), 1, "one look: {looks:?}");
+        assert_eq!(had(&looks[0]), both, "a want's words, a presence's copy");
     }
 
     #[test]
@@ -577,7 +634,7 @@ mod tests {
             ending: "md".to_owned(),
             words: "hello".to_owned(),
         };
-        let linked = "the folder to copy it into is a link, and none of the portal's";
+        let linked = "the folder to copy it into is a link, and none of the ostiole's";
         assert_eq!(written(&at, &carried), Err(linked.to_owned()));
         let left = fs::read_dir(&elsewhere).map(Iterator::count);
         assert_eq!(left.ok(), Some(0), "words were written through a link");
@@ -607,14 +664,14 @@ mod tests {
         let runs = copier(&folder, "printf '#!/bin/sh\\n' > \"$5\"");
         let script = copied(runs, &at, &whole("plan.md"), minute);
         let no_words = "its copy is no words or picture, as its name says it is";
-        assert_eq!(script, Err(no_words.to_owned()));
+        assert_eq!(script, Err(no_words.to_owned().into()));
         let nothing = copied(
             copier(&folder, "rm -f \"$5\""),
             &at,
             &whole("plan.md"),
             minute,
         );
-        assert_eq!(nothing, Err(no_words.to_owned()));
+        assert_eq!(nothing, Err(no_words.to_owned().into()));
     }
 
     #[test]
@@ -624,21 +681,21 @@ mod tests {
         let minute = Duration::from_secs(60);
         let elsewhere = folder.0.join("elsewhere");
         fs::create_dir_all(&elsewhere).expect("a folder is made");
-        let linked = "the folder to copy it into is a link, and none of the portal's";
+        let linked = "the folder to copy it into is a link, and none of the ostiole's";
         let writes = "printf 'The plan, whole.\\n' > \"$5\"";
         // The folder of copies itself, laid as a link beforehand.
         let portal = folder.0.join("portal");
         fs::create_dir_all(&portal).expect("a folder is made");
         std::os::unix::fs::symlink(&elsewhere, &at.copies).expect("a link is laid");
         let through = copied(copier(&folder, writes), &at, &whole("plan.md"), minute);
-        assert_eq!(through, Err(linked.to_owned()), "the copies' folder");
+        assert_eq!(through, Err(linked.to_owned().into()), "the copies' folder");
         // And the one that holds it, the copies' folder real behind.
         fs::remove_file(&at.copies).expect("the link is taken away");
         fs::remove_dir(&portal).expect("the folder is taken away");
         fs::create_dir_all(elsewhere.join("looks")).expect("a folder is made");
         std::os::unix::fs::symlink(&elsewhere, &portal).expect("a link is laid");
         let through = copied(copier(&folder, writes), &at, &whole("plan.md"), minute);
-        assert_eq!(through, Err(linked.to_owned()), "the folder over it");
+        assert_eq!(through, Err(linked.to_owned().into()), "the folder over it");
         // Nothing was run either time, and nothing written.
         assert!(!folder.0.join("asked").exists(), "the copier was run");
         let left = fs::read_dir(elsewhere.join("looks")).map(Iterator::count);
@@ -689,8 +746,15 @@ mod tests {
             ("exit 127", "look-whole couldn't be run here"),
             ("kill -9 $$", "the copier was ended by a signal"),
         ];
+        // And how it ended is kept beside why, a signal's as none.
         for (does, why) in said {
-            assert_eq!(ended(does), Err(why.to_owned()), "{does}");
+            let short = ended(does).expect_err("a copier that failed made a copy");
+            assert_eq!(short.why, why, "{does}");
+            let code = does
+                .rsplit("exit ")
+                .next()
+                .and_then(|code| code.parse().ok());
+            assert_eq!(short.ended, code, "how it ended: {does}");
         }
         // The copier is the launcher's, under the launcher's bound.
         let run = bounded();
@@ -700,13 +764,18 @@ mod tests {
         // One that never ends is ended, and one that isn't there said.
         let brief = Duration::from_millis(200);
         let hangs = copied(copier(&folder, "sleep 60"), &at, &whole("plan.md"), brief);
-        assert_eq!(
-            hangs,
-            Err("its copy took too long and was ended".to_owned())
-        );
+        let late = Short {
+            why: "its copy took too long and was ended".to_owned(),
+            ended: Some(124),
+        };
+        assert_eq!(hangs, Err(late), "one ended for taking too long");
         let absent = Command::new("no-such-program-as-this");
         let unrun = copied(absent, &at, &whole("plan.md"), minute);
         let unrun = unrun.expect_err("a program that isn't there ran");
-        assert!(unrun.starts_with("the copier couldn't be run: "), "{unrun}");
+        let why = "the copier couldn't be run: ";
+        assert!(
+            unrun.why.starts_with(why) && unrun.ended.is_none(),
+            "{unrun:?}"
+        );
     }
 }

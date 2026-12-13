@@ -36,6 +36,11 @@ use crate::placement::DeclaredFence;
 use crate::steer::claims_the_person;
 use crate::wire::By;
 
+pub mod one;
+mod persons;
+
+pub use persons::{agents_own, persons_own, persons_own_or_agents, unnamed};
+
 /// How the names of the units the machine runs its agents in begin, below
 /// the person's service manager's own unit: pi's hosts, the scope each
 /// held session runs in, and the queues agents' commands wait their turn
@@ -736,25 +741,11 @@ pub fn proved(
             );
         }
     };
-    let unhosted = |pid: i32| {
-        claims
-            .iter()
-            .filter(|claim| claim.host.is_none() && claim.pid == Some(pid))
-            .count()
-    };
     Ok(claims
         .iter()
         .filter_map(|claim| {
-            let (pid, ticks) = (claim.pid?, claim.start_ticks?);
-            if started(procs, pid)? != ticks {
-                return None;
-            }
-            let held = match &claim.host {
-                Some(host) => hosts_session(hosts, host, pid, ticks, &claim.session),
-                None => named_pi(procs, pid) && unhosted(pid) == 1,
-            };
-            (held && holds_log(procs, pid, &logs, &claim.session))
-                .then(|| (claim.session.clone(), pid))
+            let pid = one::backed(claim, claims, procs, hosts)?;
+            holds_log(procs, pid, &logs, &claim.session).then(|| (claim.session.clone(), pid))
         })
         .collect())
 }
@@ -2546,28 +2537,25 @@ fn told_children(path: &Path, read: &mut [u8]) -> std::io::Result<String> {
 
 /// Whether process `pid` in `procs` holds open the log pi keeps of
 /// `session` in `logs`, `<folder>/<time>_<session>.jsonl`, as the kernel
-/// gives each open file's real path in its `fd` folder. Pi holds its
-/// session's log open as it owns it, and a host each it hosts, so this
-/// says the process means to own it, which a helper writing another's
-/// presence by habit doesn't.
+/// names each open file in its `fd` folder. Pi holds its session's log
+/// open as it owns it, and a host each it hosts, so this says the
+/// process means to own it, which a helper writing another's presence
+/// by habit doesn't. Only a name shaped as that log is looked at, so no
+/// other file's mount is asked, and it must lie where it is named as the
+/// node sees it: a process names a file from its own mount namespace.
 fn holds_log(procs: &Path, pid: i32, logs: &Path, session: &str) -> bool {
-    let Ok(open) = fs::read_dir(procs.join(pid.to_string()).join("fd")) else {
-        return false;
-    };
     let named = format!("_{session}.jsonl");
-    open.flatten()
-        .filter_map(|file| fs::canonicalize(file.path()).ok())
-        .any(|log| is_log(&log, logs, &named))
+    let lies = |log: &PathBuf| fs::canonicalize(log).is_ok_and(|real| real == *log);
+    let held = |log: PathBuf| is_log(&log, logs, &named) && lies(&log);
+    one::names_held(procs, pid).any(held)
 }
 
 /// Whether `log` is a file in a folder of `logs` whose name ends as
 /// `named` does, as the log pi keeps of a session is.
 fn is_log(log: &Path, logs: &Path, named: &str) -> bool {
+    let name = log.file_name().and_then(|name| name.to_str());
     log.parent().and_then(Path::parent) == Some(logs)
-        && log
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.ends_with(named))
+        && name.is_some_and(|name| name.ends_with(named))
 }
 
 /// The tool at `name` under `root`, the folder a machine's tools are
@@ -2788,34 +2776,12 @@ fn left_at_its_time(
 /// forger; the day a session there runs fenced, they are shut as
 /// the fence's readers are.
 fn proved_listed(claims: &[Claim], root: &Path, logs: &Path) -> Result<Vec<(String, i32)>, String> {
-    let listed = tool(root, PS)
-        .and_then(|mut ps| {
-            ps.args(["-axo", "pid=,lstart=,comm="])
-                .env("TZ", "UTC")
-                .env("LC_ALL", "C");
-            ran(ps)
-        })
-        .map(|listed| starts(&String::from_utf8_lossy(&listed)))
-        .ok_or_else(|| {
-            "this machine's processes can't be listed, so who owns a session can't be \
-             proved and no carry is ordered"
-                .to_owned()
-        })?;
-    let alone = |pid: i32| {
-        let its = |claim: &&Claim| claim.host.is_none() && claim.pid == Some(pid);
-        claims.iter().filter(its).count() == 1
-    };
+    let listed = one::listed(root)?;
     Ok(claims
         .iter()
         .filter_map(|claim| {
-            let (pid, at) = (claim.pid?, claim.started_at?);
-            let (second, name) = listed.get(&pid)?;
-            let backed = claim.host.is_none()
-                && *second == at.div_euclid(1000)
-                && name == PI
-                && alone(pid)
-                && lists_log(root, pid, logs, &claim.session);
-            backed.then(|| (claim.session.clone(), pid))
+            let pid = one::backed_as_listed(claim, claims, &listed)?;
+            lists_log(root, pid, logs, &claim.session).then(|| (claim.session.clone(), pid))
         })
         .collect())
 }
@@ -3381,72 +3347,6 @@ fn says_as(told: Told) -> Result<bool, String> {
                 .to_owned(),
         ),
     }
-}
-
-/// How a refusal of what only the person's own login `does` ends
-/// ([`persons_own`]).
-fn only_the_persons(does: &str) -> String {
-    format!("so it can't {does}: only the person's own login does")
-}
-
-/// What an ask of what only the person's own login `does` is refused
-/// with where the kernel names no process at its connection
-/// ([`persons_own`]), for an ask that names its process before it is
-/// judged.
-#[must_use]
-pub fn unnamed(does: &str) -> String {
-    format!(
-        "nothing names the process that asks, {}",
-        only_the_persons(does)
-    )
-}
-
-/// Whether process `asker` is the person's own login, as `processes` tell
-/// it, as only the person frees a quest an orchestrator holds or carries
-/// a quest in one act: what it may then `do`, as a person says it.
-///
-/// # Errors
-///
-/// When the asker is an agent's, or nothing can be told of it.
-pub fn persons_own(asker: Option<i32>, processes: &Processes, does: &str) -> Result<(), String> {
-    let only = only_the_persons(does);
-    let Some(pid) = asker else {
-        return Err(unnamed(does));
-    };
-    match processes.tell(pid) {
-        Told::Person => Ok(()),
-        Told::Agent(unit) => Err(an_agents(&unit, does)),
-        Told::Untold | Told::Unasked => Err(format!(
-            "nothing could be read of the process that asks, {only}"
-        )),
-    }
-}
-
-/// What an ask from the agents' unit `unit` of what only the person's
-/// own login `does` is refused with ([`persons_own`]).
-fn an_agents(unit: &str, does: &str) -> String {
-    format!(
-        "this asks from {unit}, an agent's, {}",
-        only_the_persons(does)
-    )
-}
-
-/// The agents' unit process `asker` runs in, as its control group
-/// names it ([`Processes::unit_of`]), with what its ask of what only
-/// the person's own login `does` is refused with ([`persons_own`]),
-/// for an ask a program in such a unit may make of some things and
-/// not of others. None of any other asker, an agent's told by its
-/// forebears or by its machine among them: [`persons_own`] judges
-/// those.
-#[must_use]
-pub fn agents_own(
-    asker: Option<i32>,
-    processes: &Processes,
-    does: &str,
-) -> Option<(String, String)> {
-    let unit = processes.unit_of(asker?)?;
-    let refused = an_agents(&unit, does);
-    Some((unit, refused))
 }
 
 /// Whether process `asker`, judged `by` as [`judge`] judges any asker,
@@ -5547,7 +5447,7 @@ mod tests {
         let fds = procs.join(pid.to_string()).join("fd");
         fs::create_dir_all(&fds).expect("made");
         let next = fs::read_dir(&fds).expect("read").count() + 3;
-        std::os::unix::fs::symlink(&log, fds.join(next.to_string())).expect("linked");
+        crate::stand_in::holds_open(&fds, &next.to_string(), &log);
     }
 
     fn owned(owners: &[(&str, i32)]) -> Vec<(String, i32)> {

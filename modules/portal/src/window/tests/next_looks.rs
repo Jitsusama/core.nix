@@ -1,6 +1,10 @@
-//! The look of the cell he comes to: told seen, said, and opened by its pair.
+//! The look of the cell he comes to: told seen, said, and opened by its pair;
+//! and a look whose file his press opened nothing of, its session told so.
 
+use super::pages::page_ended;
 use super::*;
+use crate::looks::whole::told::{self, Steer, Steered};
+use crate::looks::whole::{Carried, Kept, Whole};
 
 /// What was handed to the desktop's opener since last asked.
 fn opened_for_him(opened: &Opened) -> Vec<String> {
@@ -55,7 +59,7 @@ fn next_tells_the_look_it_comes_to_that_he_saw_it_and_g_x_opens_what_it_points_a
         "one coming, told twice"
     );
     // How telling it went is said, and the pair still.
-    let (by, went) = ("The Mirror Builds".to_owned(), Ok(()));
+    let (by, went) = ("The Mirror Builds".to_owned(), Ok(String::new()));
     let lowered = answer::Lowered {
         by,
         went,
@@ -71,11 +75,7 @@ fn next_tells_the_look_it_comes_to_that_he_saw_it_and_g_x_opens_what_it_points_a
     opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
     assert_eq!(opened_for_him(&opened), [PLAN], "g x opened something else");
     notes(&opened, &[&format!("opening {PLAN}")]);
-    let ended = opener::Opened {
-        target: PLAN.to_owned(),
-        went: Ok(()),
-    };
-    let heard = Told::Opened(Pointed::Page(ended));
+    let heard = page_ended(PLAN, Ok(()), None, None);
     opened.window.hear(heard).expect("it hears");
     assert_eq!(opened.lowered.try_iter().count(), 0, "told twice he saw it");
     // In a cell next came to for no look, the pair says so and
@@ -169,11 +169,8 @@ fn a_look_that_asks_is_said_as_he_comes_to_its_cell_and_g_x_opens_it_and_tells_n
     opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
     assert_eq!(opened_for_him(&opened), [PLAN], "g x opened nothing");
     // Opened, it still waits on his answer: nobody is told.
-    let ended = Pointed::Page(opener::Opened {
-        target: PLAN.to_owned(),
-        went: Ok(()),
-    });
-    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    let ended = page_ended(PLAN, Ok(()), None, None);
+    opened.window.hear(ended).expect("it hears");
     assert_eq!(
         told(&opened),
         0,
@@ -358,4 +355,277 @@ fn next_says_of_a_look_no_opener_serves_that_g_x_says_where_it_is() {
     opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
     notes(&opened, &[PLAN]);
     assert_eq!(opened_for_him(&opened), [""; 0], "with no opener");
+}
+
+/// The sum of the file the plan's look names.
+const SUM: &str = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+
+/// Where that file lies on its session's machine.
+const FAR: &str = "/work/quests/U30BT9/attachments/as-said.md";
+
+/// The plan's look as its session's presence says it stands,
+/// with where a copy of its file lies.
+fn stands() -> Value {
+    let copy = json!({"quest": "U30BT9", "path": "attachments/plan.md", "sha256": SUM});
+    json!({"id": "L30", "title": "The plan", "kind": "file", "target": FAR,
+        "state": "waiting", "raised": 3, "at": "2026-12-08T11:30:00Z", "copy": copy})
+}
+
+/// A window on a desk over the list of looks, the session of
+/// `key` pointing him at a plan whose copy its quest's folder
+/// holds, and what the window has sent to tell a session his
+/// press opened nothing.
+fn over_a_plan_of(key: &str) -> (Opened, Receiver<Steer>) {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(&mut opened, "Looks");
+    let began = opened.window.beheld.steers.is_some();
+    assert!(began, "the window began with no thread that tells one");
+    let (steers, steered) = mpsc::channel();
+    opened.window.beheld.steers = Some(steers);
+    let session = json!({"key": key, "here": false, "presence": {"looks": [stands()]}});
+    let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+    opened.window.hear(heard).expect("it hears");
+    opened.window.opener = Some("opens-it");
+    (opened, steered)
+}
+
+/// Return on the plan's row at `at`, and the copier of its file
+/// ended with `code`, or the opener itself failed where none.
+fn presses_and_nothing_opens(opened: &mut Opened, at: Instant, code: Option<i32>) {
+    opened.returns(at);
+    assert_eq!(opened.browsed.try_iter().count(), 1, "no copy asked for");
+    let ended = page_ended(FAR, Err("no copy".to_owned()), code, None);
+    opened.window.hear(ended).expect("it hears");
+}
+
+/// Return on the plan's row at `at`, and the opener ended well:
+/// handed the words its look carried, where `uncopied` says why
+/// no copy of its file was made.
+fn presses_and_it_opens(opened: &mut Opened, at: Instant, uncopied: Option<&str>) {
+    opened.returns(at);
+    let ended = page_ended(FAR, Ok(()), None, uncopied);
+    opened.window.hear(ended).expect("it hears");
+}
+
+// He pressed `g x` on a look whose file had been written again
+// (2026-12-12): the line told him why nothing opened, and the
+// session that laid the look heard nothing.
+#[test]
+fn a_press_that_opens_nothing_of_a_look_s_file_tells_its_session_once() {
+    let (mut opened, steered) = over_a_plan_of("session:s2");
+    let mut at = Instant::now() + Duration::from_secs(2);
+    let unopened = ["couldn't open it: no copy", FAR];
+    let with = |more: &'static str| [&unopened[..], &[more]].concat();
+    // Nothing is told at the press, only once the copier ended.
+    opened.returns(at);
+    assert_eq!(opened.browsed.try_iter().count(), 1, "no copy asked for");
+    assert_eq!(steered.try_iter().count(), 0, "told before it ended");
+    let ended = page_ended(FAR, Err("no copy".to_owned()), Some(65), None);
+    opened.window.hear(ended).expect("it hears");
+    let kept = Kept {
+        quest: "U30BT9".to_owned(),
+        path: "attachments/plan.md".to_owned(),
+        sum: SUM.to_owned(),
+    };
+    let sent: Vec<Steer> = steered.try_iter().collect();
+    let [steer] = &sent[..] else {
+        panic!("its session wasn't told once: {sent:?}");
+    };
+    assert_eq!(steer.address, "MIRROR", "the cell the node holds for it");
+    assert_eq!(steer.by, "The Mirror Builds", "what that cell is called");
+    assert_eq!(steer.text, told::said("The plan", &kept, 65), "its line");
+    assert_eq!((&*steer.of.1, steer.of.2), (SUM, 65), "what it is of");
+    notes(&opened, &with("The Mirror Builds is being told so"));
+    // The same ending at his next press tells it nothing more;
+    // another ending is another line; an opener that failed with
+    // the copy made tells nothing, and none says he saw it.
+    for (code, told, said) in [
+        (Some(65), 0, with("The Mirror Builds was told so before")),
+        (Some(66), 1, with("The Mirror Builds is being told so")),
+        (None, 0, unopened.to_vec()),
+    ] {
+        at += Duration::from_secs(2);
+        presses_and_nothing_opens(&mut opened, at, code);
+        assert_eq!(steered.try_iter().count(), told, "ended {code:?}");
+        notes(&opened, &said);
+    }
+    assert_eq!(opened.lowered.try_iter().count(), 0, "told he saw it");
+    // A line the node didn't take is said, and his next press
+    // tells it again.
+    let (by, of) = (steer.by.clone(), steer.of.clone());
+    let went = Err("no session is at MIRROR".to_owned());
+    let refused = Pointed::Unopened(Steered { by, of, went });
+    opened.window.hear(Told::Opened(refused)).expect("it hears");
+    let untold = "couldn't tell The Mirror Builds its look didn't open: no session is at MIRROR";
+    notes(&opened, &[untold]);
+    presses_and_nothing_opens(&mut opened, at + Duration::from_secs(2), Some(65));
+    assert_eq!(steered.try_iter().count(), 1, "one taken back stayed told");
+    // One the node took says nothing more.
+    let (by, of, went) = (steer.by.clone(), steer.of.clone(), Ok(()));
+    let taken = Pointed::Unopened(Steered { by, of, went });
+    opened.window.hear(Told::Opened(taken)).expect("it hears");
+    notes(&opened, &with("The Mirror Builds is being told so"));
+}
+
+// A session's own look, as the harness lays one of a short file:
+// its want carries every word and names no copy, and its presence
+// names the copy. A look of a file of 6,610 bytes read so on 12
+// December 2026, and his press opened nothing.
+#[test]
+fn a_look_with_its_whole_words_and_a_copy_is_handed_over_with_both() {
+    let (mut opened, steered) = over_a_plan_of("session:s2");
+    let says = "# The plan\n\nfirst the mirror\n";
+    let look = json!({"title": "The plan", "kind": "file", "target": FAR, "text": says});
+    let session = json!({"key": "session:s2", "here": false,
+        "wants": {"ask": {"look": look}, "since": "2026-12-08T11:00:00Z"},
+        "presence": {"looks": [stands()]}});
+    let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+    opened.window.hear(heard).expect("it hears");
+    // The opener's thread is handed the copy and the words behind
+    // it, and the line calls what opens by the copy's name.
+    opened.returns(Instant::now() + Duration::from_secs(2));
+    let sent: Vec<Open> = opened.browsed.try_iter().collect();
+    let kept = Kept {
+        quest: "U30BT9".to_owned(),
+        path: "attachments/plan.md".to_owned(),
+        sum: SUM.to_owned(),
+    };
+    let carried = Carried {
+        ending: "md".to_owned(),
+        words: says.to_owned(),
+    };
+    let asked = Open {
+        with: "opens-it",
+        target: FAR.to_owned(),
+        whole: Some(Whole::Either(kept.clone(), carried)),
+    };
+    assert_eq!(sent, [asked], "what the opener's thread was handed");
+    notes(&opened, &["opening plan.md"]);
+    // Where neither was made its session is told, as the session
+    // of a look with a copy alone is.
+    let ended = page_ended(FAR, Err("no copy".to_owned()), Some(66), None);
+    opened.window.hear(ended).expect("it hears");
+    let told: Vec<String> = steered.try_iter().map(|steer| steer.text).collect();
+    assert_eq!(told, [told::said("The plan", &kept, 66)], "its line");
+}
+
+// His launcher opens the words a look carried and says nothing:
+// the line says which he reads, and why, with how telling its
+// session he saw it went, which is said after it.
+#[test]
+fn a_look_opened_by_the_words_it_carried_says_so_with_why_no_copy_was_made() {
+    let (mut opened, _steered) = over_a_plan_of("session:s2");
+    let carried = "opened from the words its look carried, not from its file";
+    let why = "its bytes here aren't the look's: written again since, or not shared yet";
+    let seen_by = |by: &str, went| {
+        let (by, picked) = (by.to_owned(), None);
+        Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
+    };
+    let lowered = |went| seen_by("The Mirror Builds", went);
+    let taken = || Ok(String::new());
+    let told = "The Mirror Builds is told you saw it";
+    // Its session is being told he saw it, and how that went is
+    // said next: the line waits for it, and says the two as one.
+    let mut at = Instant::now() + Duration::from_secs(2);
+    presses_and_it_opens(&mut opened, at, Some(why));
+    assert_eq!(opened.lowered.try_iter().count(), 1, "told he saw it");
+    notes(&opened, &["opening plan.md"]);
+    // Another cell's telling isn't its own, and leaves it waiting.
+    let other = seen_by("The Gate Holds", taken());
+    opened.window.hear(other).expect("it hears");
+    notes(&opened, &["The Gate Holds is told you saw it"]);
+    opened.window.hear(lowered(taken())).expect("it hears");
+    notes(&opened, &[told, carried, why]);
+    // It is said once, and of no look opened by its copy.
+    opened.window.hear(lowered(taken())).expect("it hears");
+    notes(&opened, &[told]);
+    at += Duration::from_secs(2);
+    presses_and_it_opens(&mut opened, at, Some(why));
+    at += Duration::from_secs(2);
+    presses_and_it_opens(&mut opened, at, None);
+    opened.window.hear(lowered(taken())).expect("it hears");
+    notes(&opened, &[told]);
+    // A session that couldn't be told leaves it said all the same.
+    at += Duration::from_secs(2);
+    presses_and_it_opens(&mut opened, at, Some(why));
+    let refused = Err("no session is at MIRROR".to_owned());
+    opened.window.hear(lowered(refused)).expect("it hears");
+    let untold = "couldn't tell The Mirror Builds you saw it: no session is at MIRROR";
+    notes(&opened, &[untold, carried, why]);
+    // With no thread to tell its session by, nothing is said
+    // after it: the line says it as the opener ends.
+    let (gone, _) = mpsc::channel();
+    opened.window.lowers = gone;
+    presses_and_it_opens(&mut opened, at + Duration::from_secs(2), Some(why));
+    notes(&opened, &[carried, why]);
+}
+
+// The node says only that it handed his answer on. Its session may
+// still refuse it, and the look then stays with nothing to say why
+// unless the line does.
+#[test]
+fn an_answer_its_session_refused_is_said_with_why_whichever_word_comes_first() {
+    let (mut opened, _steered) = over_a_plan_of("session:s2");
+    let seen = |talk: &str| {
+        let (by, picked) = ("The Mirror Builds".to_owned(), None);
+        let went = Ok(talk.to_owned());
+        Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
+    };
+    let fails = |talk: &str, why: &str| {
+        let failed = json!({"at": "2026-12-08T11:00:01Z", "why": why});
+        let changed = json!({"key": format!("said:{talk}"), "kind": "said", "id": talk,
+            "address": "MIRROR", "act": "answer", "at": "2026-12-08T11:00:00Z",
+            "failed": failed});
+        Told::Node(Heard::Said(json!({"changed": [changed]})))
+    };
+    // The node hands it on, and then its session refuses it.
+    opened.window.hear(seen("t-1")).expect("it hears");
+    notes(&opened, &["The Mirror Builds is told you saw it"]);
+    let waits = fails("t-1", "it still waits");
+    opened.window.hear(waits).expect("it hears");
+    notes(
+        &opened,
+        &["The Mirror Builds didn't take that you saw it: it still waits"],
+    );
+    // A session's refusal that reaches the window ahead of the
+    // node's own word is said as that word comes, in its place.
+    let again = fails("t-2", "it was shown again");
+    opened.window.hear(again).expect("it hears");
+    opened.window.hear(seen("t-2")).expect("it hears");
+    notes(
+        &opened,
+        &["The Mirror Builds didn't take that you saw it: it was shown again"],
+    );
+    // A talk that is no answer of this window's says nothing here.
+    opened.window.modes.note = None;
+    let other = fails("t-3", "it still waits");
+    opened.window.hear(other).expect("it hears");
+    notes(&opened, &[]);
+}
+
+#[test]
+fn a_look_whose_session_nothing_here_can_tell_says_so_at_the_press() {
+    // The node holds no cell for the session: nothing is sent.
+    let (mut opened, steered) = over_a_plan_of("session:s7");
+    let at = Instant::now() + Duration::from_secs(2);
+    presses_and_nothing_opens(&mut opened, at, Some(65));
+    assert_eq!(steered.try_iter().count(), 0, "one with no cell was told");
+    let unheld = "its session isn't held here to be told";
+    notes(&opened, &["couldn't open it: no copy", FAR, unheld]);
+    // A thread that has gone tells nobody, and the press after
+    // one that stands again tells it. This window's own clock:
+    // a press timed by the first's may come too soon after the
+    // key that opened this one's list, and be taken as that key.
+    let (mut opened, steered) = over_a_plan_of("session:s2");
+    drop(steered);
+    let at = Instant::now() + Duration::from_secs(2);
+    presses_and_nothing_opens(&mut opened, at, Some(65));
+    let gone = "nothing here can tell The Mirror Builds so";
+    notes(&opened, &["couldn't open it: no copy", FAR, gone]);
+    let (steers, steered) = mpsc::channel();
+    opened.window.beheld.steers = Some(steers);
+    presses_and_nothing_opens(&mut opened, at + Duration::from_secs(2), Some(65));
+    assert_eq!(steered.try_iter().count(), 1, "one unsent stayed told");
 }

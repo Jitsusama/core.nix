@@ -9,15 +9,21 @@
 
 use std::collections::BTreeSet;
 use std::sync::Weak;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::RecvTimeoutError;
 
 use daemon_client::Client;
+use disk_guard::linux::Reached;
 use tempfile::TempDir;
 
 use super::*;
 
 mod asked;
+mod held;
 mod looks;
+mod reads;
+mod ready;
+mod real;
 mod tells;
 
 /// A day's swap peaks, as the account's guard keeps them.
@@ -58,6 +64,36 @@ struct Set {
     fails: bool,
     /// A kept file the next whole read finds written as it reads.
     writes: Option<PathBuf>,
+    /// The mounts the kernel lists.
+    mounts: Vec<PathBuf>,
+    /// Where a case keeps the kernel's own list, read as the daemon
+    /// reads it in place of `mounts`.
+    own_list: Option<Env>,
+    /// How many times the list of mounts was read.
+    listed: usize,
+    /// The disks whose path reaches another mount than the list names
+    /// there, and one that comes to as it's next read whole.
+    elsewhere: Vec<PathBuf>,
+    goes: Option<PathBuf>,
+    /// The disks mounted again since, each given its old number in the
+    /// list, and one that comes to be as it's next read whole.
+    again: Vec<PathBuf>,
+    returns: Option<PathBuf>,
+    /// How many times a path was asked which mount it reaches.
+    reached: usize,
+    /// What the daemon logged.
+    logged: Vec<String>,
+    /// The socket a case has health asked at as a disk is glanced at
+    /// and as it's read whole, and since when each said its disks were
+    /// being read.
+    asks_health: Option<PathBuf>,
+    mid: Vec<Value>,
+    /// For how many seconds each of those answers said, too.
+    mid_for: Vec<Option<f64>>,
+    /// Whether a whole read unwinds.
+    panics: bool,
+    /// The disks whose read doesn't, where one does.
+    spared: Vec<PathBuf>,
     /// How many disks were read whole.
     reads: usize,
     /// The daemon the case serves, once it does, and how often it read
@@ -77,6 +113,20 @@ impl Set {
             answer: None,
             fails: false,
             writes: None,
+            mounts: Vec::new(),
+            own_list: None,
+            listed: 0,
+            elsewhere: Vec::new(),
+            goes: None,
+            again: Vec::new(),
+            returns: None,
+            reached: 0,
+            logged: Vec::new(),
+            asks_health: None,
+            mid: Vec::new(),
+            mid_for: Vec::new(),
+            panics: false,
+            spared: Vec::new(),
             reads: 0,
             holder: Weak::new(),
             unheld: 0,
@@ -96,20 +146,49 @@ struct Served {
     said: String,
 }
 
+/// A mount's line as the kernel lists it: where it is comes fifth, a
+/// backslash and a space in it written as the kernel writes them.
+fn listing(disk: &Path) -> String {
+    let place = disk.display().to_string();
+    let place = place.replace('\\', "\\134").replace(' ', "\\040");
+    format!("1 1 0:1 / {place} rw - tmpfs tmpfs rw\n")
+}
+
+/// Asks health at the case's socket, where the case has that asked, and
+/// keeps since when it says the disks are being read.
+fn mid(set: &mut Set) {
+    if let Some(socket) = &set.asks_health {
+        let health = Client::connect(socket).ask(&json!({"id": 1, "ask": "health"}));
+        set.mid.push(health["reading_since"].clone());
+        set.mid_for.push(health["reading_for"].as_f64());
+    }
+}
+
 /// What a case's daemon reads by: `set`, and the guard's own code where
 /// it sets none.
 fn reads(set: &Arc<Mutex<Set>>) -> Reads {
     let (whole, used, clock) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
+    let (mounts, reaches, says) = (Arc::clone(set), Arc::clone(set), Arc::clone(set));
+    let ticks = AtomicU64::new(0);
     Reads {
         whole: Box::new(move |env, disk| {
             let answer = {
                 let mut set = locked(&whole);
                 set.reads += 1;
+                mid(&mut set);
+                let unwinds = set.panics && !set.spared.iter().any(|spared| spared == disk);
+                assert!(!unwinds, "the case has the read unwind");
                 if set.fails {
                     return Err(io::Error::other("/hidden/kept.json: the case has it fail"));
                 }
                 if let Some(kept) = set.writes.take() {
                     std::fs::write(kept, PEAKS)?;
+                }
+                if let Some(gone) = set.goes.take_if(|gone| gone == disk) {
+                    set.elsewhere.push(gone);
+                }
+                if let Some(back) = set.returns.take_if(|back| back == disk) {
+                    set.again.push(back);
                 }
                 set.answer.clone()
             };
@@ -118,10 +197,48 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
                 _ => cli::account_answer(env, disk),
             }
         }),
-        used: Box::new(move |disk| match locked(&used).used {
-            Some(held) if disk.exists() => Ok(held),
-            _ => cli::used_at_a_glance(disk),
+        used: Box::new(move |disk| {
+            let mut set = locked(&used);
+            mid(&mut set);
+            match set.used {
+                Some(held) if disk.exists() => Ok(held),
+                _ => cli::used_at_a_glance(disk),
+            }
         }),
+        mounts: Box::new(move || {
+            let mut set = locked(&mounts);
+            set.listed += 1;
+            match &set.own_list {
+                Some(env) => (Reads::own(env).mounts)(),
+                None => Ok(set
+                    .mounts
+                    .iter()
+                    .flat_map(|disk| listing(disk).into_bytes())
+                    .collect()),
+            }
+        }),
+        // Each line of a case's list is the mount numbered 1, and
+        // each mount is the first to bear its number until it's
+        // mounted again.
+        reaches: Box::new(move |disk| {
+            let mut set = locked(&reaches);
+            set.reached += 1;
+            let of = |those: &[PathBuf]| {
+                if those.iter().any(|one| one == disk) {
+                    2
+                } else {
+                    1
+                }
+            };
+            Ok(Reached {
+                listed: of(&set.elsewhere),
+                lasting: Some(of(&set.again)),
+            })
+        }),
+        // A quarter of a second on at each reading, and never by the
+        // set: health reads this while a read holds the set's lock.
+        awake: Box::new(move || Duration::from_millis(ticks.fetch_add(250, Ordering::SeqCst))),
+        says: Box::new(move |line| locked(&says).logged.push(line.to_owned())),
         clock: Box::new(move || {
             let mut set = locked(&clock);
             // Whoever reads the time holds the last whole read's lock,
@@ -150,6 +267,7 @@ impl Served {
         let mut disks = vec![root.path().to_owned()];
         disks.extend(more.iter().map(|name| root.path().join(name)));
         let set = Set::of_a_disk();
+        locked(&set).mounts.clone_from(&disks);
         let socket = root.path().join("daemons/disk-account.sock");
         let mut said = Vec::new();
         let (shared, holder, wakes) = serving(env.clone(), disks, reads(&set));
@@ -218,159 +336,22 @@ impl Served {
     fn health(&self) -> Value {
         self.client().ask(&json!({"id": 2, "ask": "health"}))
     }
-}
 
-/// A log that asks the daemon's socket for its list as its first words
-/// are written, and keeps how many records answered beside the words.
-struct Asking<'a> {
-    socket: &'a Path,
-    answered: Option<usize>,
-    said: Vec<u8>,
-}
-
-impl io::Write for Asking<'_> {
-    fn write(&mut self, words: &[u8]) -> io::Result<usize> {
-        if self.answered.is_none() {
-            let answer = Client::connect(self.socket).ask(&json!({"id": 1, "ask": "list"}));
-            self.answered = answer["records"].as_array().map(Vec::len);
-        }
-        self.said.extend_from_slice(words);
-        Ok(words.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-// Health times a restart to the line a daemon says once it's ready
-// (`ready`, then `in N ms`), and one that says none only to its start:
-// fifteen restarts in a day of switches were so timed. The line is its
-// only one, says how long the start took, and comes once an ask is
-// answered, with no disk read whole for it.
-#[test]
-fn it_says_it_is_ready_once_its_socket_answers_and_nothing_where_it_cant_listen() {
-    let daemon = Served::disks(&[]);
-    let ready = "disk-account: ready in 1037 ms\n";
-    assert_eq!(daemon.said, ready, "its one line as it started");
-    assert_eq!(daemon.reads(), 0, "it read a disk whole before an ask");
-    // A second one, whose log asks its socket as the line is written.
-    let serves = || {
-        let disks = vec![daemon.root.path().to_owned()];
-        let (shared, ..) = serving(daemon.env.clone(), disks, reads(&Set::of_a_disk()));
-        shared
-    };
-    let socket = daemon.root.path().join("daemons/another.sock");
-    let mut log = Asking {
-        socket: &socket,
-        answered: None,
-        said: Vec::new(),
-    };
-    // Its clock asks the socket too: the time is taken once asks are
-    // accepted, and not before.
-    let took = || {
-        Client::connect(&socket).ask(&json!({"id": 2, "ask": "health"}));
-        TOOK
-    };
-    let started = listening(serves(), &socket, took, &mut log);
-    assert_eq!(started, Ok(()), "a socket that can be bound starts");
-    let said = String::from_utf8_lossy(&log.said).into_owned();
-    assert_eq!(
-        (said.as_str(), log.answered),
-        (ready, Some(1)),
-        "the socket answered as the line was written"
-    );
-    // A socket under a file can't be listened on: no line says ready.
-    let under_a_file = daemon.root.path().join("config.json/disk-account.sock");
-    std::fs::write(daemon.root.path().join("config.json"), "{}").expect("a file is written");
-    let mut said = Vec::new();
-    let failure = listening(serves(), &under_a_file, || TOOK, &mut said).err();
-    assert_eq!(
-        failure.map(|failure| failure.exit),
-        Some(Exit::Failed),
-        "a socket that can't be listened on fails the start"
-    );
-    assert_eq!(String::from_utf8_lossy(&said), "", "it said ready unserved");
-}
-
-#[test]
-fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_was_read() {
-    let served = Served::disks(&[]);
-    served.set(|set| set.used = None);
-    let disk = served.root.path();
-    let before = cli::account_answer(&served.env, disk).expect("the command answers");
-    let records = served.listed();
-    let after = cli::account_answer(&served.env, disk).expect("the command answers again");
-    let [record] = records.as_slice() else {
-        panic!("one disk served is one record, not {records:?}");
-    };
-    let fields = |said: &Value| -> BTreeSet<String> {
-        said.as_object()
-            .expect("an account is an object")
-            .keys()
-            .cloned()
-            .collect()
-    };
-    // Of a disk nothing was counted on, the command names one place,
-    // the disk's own path, which the record's key says, and its schema,
-    // which a record of another shape doesn't claim. A field the
-    // command comes to answer fails here until `told` names how it's
-    // told, or this case names it as left out.
-    let mut wanted = fields(&before);
-    for untold in ["path", "schema"] {
-        assert!(
-            wanted.remove(untold),
-            "the command no longer says its {untold}"
+    /// A daemon of two disks that read, where the second is, and a
+    /// watch of the kind that was answered with both their records.
+    fn of_two_watched() -> (Served, PathBuf, Client) {
+        let served = Served::disks(&["more"]);
+        let more = served.root.path().join("more");
+        std::fs::create_dir(&more).expect("the second disk is there");
+        let mut watching = served.client();
+        let answer = watching.ask(&json!({"id": 7, "ask": "watch", "kind": "disk-account"}));
+        assert_eq!(
+            answer["records"].as_array().map(Vec::len),
+            Some(2),
+            "two disks that read are two records: {answer}"
         );
+        (served, more, watching)
     }
-    wanted.extend(["key", "kind", "read_at", "budgets_unread"].map(str::to_owned));
-    assert_eq!(
-        fields(record),
-        wanted,
-        "the record's fields aren't the command's less its path and schema, whether its \
-         budgets were read and the daemon's three"
-    );
-    // Every case of this binary makes and drops its folder on the one
-    // filesystem, so what the disk holds moves between any two reads,
-    // and a page written and a page dropped cancel out between the
-    // command's two while the record's, read between them, differs:
-    // on 11 December `divided_bytes` did. The sizes that follow the
-    // disk's use are held by the cases over a fixed answer; here each
-    // other field is held to the command's where the command said it
-    // the same before and after. A count's notes are told as how many
-    // they are.
-    let (before, after) = (
-        told::told(&before, &told::ACCOUNT),
-        told::told(&after, &told::ACCOUNT),
-    );
-    let moves = [
-        "free_bytes",
-        "used_bytes",
-        "divided_bytes",
-        "uncounted_bytes",
-        "lines",
-    ];
-    for (name, said) in before.as_object().expect("an account is an object") {
-        if after[name] == *said && !moves.contains(&name.as_str()) {
-            assert_eq!(&record[name], said, "{name} isn't as the command says it");
-        }
-    }
-    assert_eq!(
-        (&record["size_bytes"], &record["count_notes"]),
-        (&before["size_bytes"], &json!(0)),
-        "the disk's size isn't the command's, or the notes of no count aren't none"
-    );
-    assert_eq!(
-        (&record["key"], &record["kind"], &record["read_at"]),
-        (&json!(served.key()), &json!("disk-account"), &json!(100.0)),
-        "the record's own fields aren't its key, its kind and when it was read"
-    );
-    assert!(
-        DOMAIN
-            .kinds
-            .contains(&record["kind"].as_str().unwrap_or("")),
-        "the record's kind is none the domain declares"
-    );
 }
 
 #[test]
@@ -623,16 +604,7 @@ fn a_disk_that_isnt_there_has_no_record_and_health_says_why() {
 
 #[test]
 fn a_disk_that_stops_answering_goes_from_a_watch_and_health_says_so() {
-    let served = Served::disks(&["more"]);
-    let more = served.root.path().join("more");
-    std::fs::create_dir(&more).expect("the second disk is there");
-    let mut watching = served.client();
-    let answer = watching.ask(&json!({"id": 7, "ask": "watch", "kind": "disk-account"}));
-    assert_eq!(
-        answer["records"].as_array().map(Vec::len),
-        Some(2),
-        "two disks that read are two records: {answer}"
-    );
+    let (served, more, mut watching) = Served::of_two_watched();
     std::fs::remove_dir(&more).expect("the second disk goes");
     assert!(
         served.looked(160.0),
@@ -656,8 +628,10 @@ fn a_disk_that_stops_answering_goes_from_a_watch_and_health_says_so() {
     );
 }
 
-// A whole read that fails, as a guard's kept file half-written does it,
-// leaves a disk with no record. The disk still says what it holds at a
+// A whole read that fails, as a disk whose space or chunks won't read
+// does it, leaves a disk with no record. A kept file that won't load
+// fails none: the guard reads it as none kept, and so does the record.
+// The disk still says what it holds at a
 // glance, and nothing moves, so the next look reads it again rather
 // than leaving it unsaid until something does.
 #[test]

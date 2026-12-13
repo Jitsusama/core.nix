@@ -25,7 +25,7 @@ pub enum Became {
 impl Became {
     /// An answer stands whatever else its record says, and a failure
     /// over having been taken up, which every failed talk was.
-    fn of(record: &Value) -> Self {
+    pub fn of(record: &Value) -> Self {
         let says = |field: &str| record.get(field).is_some_and(|said| !said.is_null());
         if says("answered") {
             Self::Answered

@@ -15,8 +15,12 @@ What proves the map, each in the cheapest tier that can show it.
 | `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |
 | `layout.test.ts`           | places: the same for the same marks, kept, none touching   | `mycelium-site-holds`      |
 | `view.test.ts`             | going in to a cell, where its outline hangs, what is seen  | `mycelium-site-holds`      |
+| `zoom.test.ts`             | a view gone closer about a point, moved, held in bounds    | `mycelium-site-holds`      |
+| `follow.test.ts`           | a view moved to hold the keys' mark, steps past its edge   | `mycelium-site-holds`      |
+| `presses.test.ts`          | a press, a drag, a pinch and a double press told apart     | `mycelium-site-holds`      |
 | `scene.test.ts`            | what is drawn as the web stands, and what the keys walk    | `mycelium-site-holds`      |
 | `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
+| `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
 | `lines.test.ts`            | a line knocked out round a name, and the lines as said     | `mycelium-site-holds`      |
 | `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
 | `opened.test.ts`           | an opened cell's purpose, plans, rows, facts and ways out  | `mycelium-site-holds`      |
@@ -29,11 +33,23 @@ What proves the map, each in the cheapest tier that can show it.
 | `spend.test.ts`            | what each cell spent today, and what the rest spent        | `mycelium-site-holds`      |
 | `when.test.ts`             | a time said against the reading's own                      | `mycelium-site-holds`      |
 | `sprout.test.ts`           | the link new work hands the launcher, and what it offers   | `mycelium-site-holds`      |
+| `fleet.test.ts`            | the made-up fleet the size it says, read as an outline     | `mycelium-site-holds`      |
 | `map-reads-live-test.py`   | the built page live in Chromium, beside a stand-in node    | `mycelium-site-reads-live` |
-| `map_live.py`              | what stands the page up for that test: realms, server, tab | `mycelium-site-reads-live` |
+| `fleet-reads-live-test.py` | the list and an opened cell laid out right on a fleet      | `mycelium-site-reads-live` |
+| `map_live.py`              | what stands the page up for those: realms, server, tab     | `mycelium-site-reads-live` |
+| `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
+| `fleet.ts`                 | a made-up fleet of a real one's size, talk and long names  |                            |
+| `fleet-read.ts`            | that fleet as the page reads it, for the node tests        | `mycelium-site-holds`      |
+| `tell-fleet.ts`            | that fleet said as JSON, for the live test's stand-in node | `mycelium-site-reads-live` |
 | `node.json`                | the stand-in node's small realm, three forages in it       | `mycelium-site-reads-live` |
+
+Many entries because a module of the map that is tried alone has a test
+file of its own name, which the site's build finds as `tests/*.test.ts`;
+what only hears the page or writes it is held by the live tests. The two
+live tests, what they stand on and the realms both tiers read are beside them,
+so a module's test is found by its name with no folder to guess.
 
 The node tests run in Node's own runner, with no browser, as the site
 builds; the live test serves the page Nix builds through the real local
@@ -50,6 +66,34 @@ the record the map was drawn to, told as the node tells a reading, so the
 layout and the page's words are tried at a real day's size and at a
 thousand cells. `sprout.test.ts` judges addresses by `addresses.txt` and
 a link's machine names by `machines.txt`.
+
+`fleet.ts` is a second made-up realm, of the size and shape of a real
+fleet: 131 cells, 120 of them named by their windows in 44 to 70
+characters of Title Case, nine that need him and ask it in 62 to 153
+characters, fifty machines, all but the home's named in 37 characters, one
+of them unreachable with a cell on it, and plans titled in up to 93. Its
+talk is the shape Joel's own fleet had on 12 December 2026, when the map
+first met it and its names hid the web: 370 pairs, a dense middle of
+twenty cells that each talk with seventeen to forty, forty-one more that
+talk with it, seventy that have said nothing, four makings, and 31 pairs
+strong enough to draw a heavy line. The page is held to it, since every
+case before it read a realm of a few short names and passed while, on a
+real fleet, the list set each name on four lines, an opened cell's name
+ran out of its outline and seventeen names lay whole across the web. It
+is told as the node tells a reading, a record a kind, so one fleet serves
+both tiers: the node tests read it through the page's own model
+(`fleet-read.ts`: `fleet.test.ts` its shape and its outline,
+`fleet-names.test.ts` and `scene.test.ts` its names, at the whole web and
+closer), and the live check has Node run `tell-fleet.ts` once and hands
+the JSON to both live tests (`FLEET`), where `map_live.py`'s `fleet`
+moves every time in it to the moment a case starts.
+`fleet-reads-live-test.py` measures the list and an opened cell as they
+are laid out, at 1728, 1280 and 1024 px wide and a phone's 390, and
+`fleet_live.py` says each fault it finds in words;
+`map-reads-live-test.py` holds the names and going closer on it. The
+page fades each tie to the second it reads, so each run lays the web out
+a little otherwise: a case there holds what is true of every such
+picture. Every name in it is made up of boats, birds and plain words.
 
 ## The Address Cases
 

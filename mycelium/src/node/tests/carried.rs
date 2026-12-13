@@ -40,16 +40,14 @@ fn ends_folder(shared: &Shared<Memory>) -> PathBuf {
 /// that a node keeping its state in `state` reads, open and locked
 /// whole, as a link's end holds it while it runs.
 pub(in crate::node) fn stands_as_end(procs: &Path, state: &Path, machine: &str) {
-    use std::os::unix::fs::MetadataExt;
     let claims = state.join("claims");
     fs::create_dir_all(&claims).expect("the claims' folder is made");
     let claim = claims.join(format!("{machine}.lock"));
     fs::write(&claim, "").expect("the claim's file is made");
     let pid = std::process::id();
     let process = procs.join(pid.to_string());
-    for folder in ["fd", "fdinfo"] {
-        fs::create_dir_all(process.join(folder)).expect("its folder is made");
-    }
+    // Named by its machine, so the end of each link holds its own.
+    crate::stand_in::holds_locked(&process, machine, &claim);
     let before = "S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0";
     fs::write(
         process.join("stat"),
@@ -63,17 +61,6 @@ pub(in crate::node) fn stands_as_end(procs: &Path, state: &Path, machine: &str) 
     .expect("its status is written");
     fs::write(process.join("cgroup"), "0::/system.slice/sshd.service\n")
         .expect("its group is written");
-    let numbered = fs::metadata(&claim).expect("the claim is read").ino();
-    // Named by its machine, so the end of each link holds its own.
-    let _ = std::os::unix::fs::symlink(&claim, process.join("fd").join(machine));
-    fs::write(
-        process.join("fdinfo").join(machine),
-        format!(
-            "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
-             lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
-        ),
-    )
-    .expect("its lock is written");
 }
 
 /// Runs `asking` while this process stands in `procs` as the end of a
@@ -297,7 +284,7 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
 async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = node(dir.path());
-    let units = vec!["threads/harbour/rooms/1".to_owned()];
+    let units = vec!["threads/harbour/channels/1".to_owned()];
     let older = json!({"Carry": {"machine": "tern", "reopens": true, "hyphae": true}});
     let (mut lines, _writing) = carried(&shared, &older).await;
     let refused = tokio::select! {
@@ -340,7 +327,7 @@ async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
     assert_eq!(
         handed(&mut lines, &mut asking).await,
         json!({"ask": 0, "asked": {"Senses": {
-            "source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7,
+            "source": "threads", "units": ["threads/harbour/channels/1"], "after": 7,
         }}}),
         "a link that says it carries what a room senses is handed it"
     );

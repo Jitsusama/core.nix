@@ -4,39 +4,123 @@
 //! to.
 
 use super::*;
+use disk_guard::accounting::{NO_CLASS, SWAP};
+use disk_guard::budgets::{Held, What};
 
-/// An account with every field the command answers, each said but a
-/// second kind's `made_by` and `for`, which the guard leaves out where
-/// a kind declares none. Every path in it, every folder's name and
-/// every sentence that holds one has the word `hidden`; a field the
-/// guard hasn't yet, `later`, is at each depth.
+/// What the guard holds `account()` to, each as the guard's own type
+/// says one and in the order the guard says them: the disk's use
+/// against its two lines, each class as the account lists them, then
+/// what the classes share and what none has counted. There is one
+/// for each thing the guard can hold to one, the count's own two rows
+/// among the classes. The disk's use alone has days, of nine kept
+/// with one day between that no guard ran: one line last within on a
+/// day kept and one past on each, so neither count is the calendar's.
+/// No row within its line holds half of it, and no two figures here
+/// are alike but where one is the other, so what a page draws of a
+/// row can't be taken for another figure of it. What a budget is on
+/// is matched with no arm for the rest, so one the guard comes to
+/// hold doesn't compile here until its days are said, which is where
+/// to give it a row; the case that names each row holds that it has.
+fn budgets() -> Vec<Value> {
+    let item = What::Item {
+        class: "work trees".to_owned(),
+        name: "hidden-quest".to_owned(),
+    };
+    let held = [
+        (What::Healthy, 58, 47),
+        (What::Used, 58, 36),
+        (What::Class(NO_CLASS.to_owned()), 3, 2),
+        (What::Largest("caches".to_owned()), 5, 6),
+        (item, 12, 10),
+        (What::Class(SWAP.to_owned()), 8, 24),
+        (What::Between, 2, 19),
+        (What::Uncounted, 3, 1),
+    ];
+    let said = |(what, holds, may): (What, u64, u64)| {
+        let (within, after, days, each, oldest) = match &what {
+            What::Healthy => (Some("2026-12-07"), Some(2), None, None, Some("2026-12-01")),
+            What::Used => (None, None, Some(9), Some("2026-12-01"), Some("2026-12-01")),
+            What::Class(_)
+            | What::Largest(_)
+            | What::Item { .. }
+            | What::Between
+            | What::Uncounted => (None, None, None, None, None),
+        };
+        let mut said = Held { what, holds, may }.json();
+        said["last_within"] = json!(within);
+        said["days_past_since"] = json!(after);
+        said["days_past"] = json!(days);
+        said["past_each_day_since"] = json!(each);
+        said["oldest_day_kept"] = json!(oldest);
+        said["later"] = json!("/hidden/budget");
+        said
+    };
+    held.into_iter().map(said).collect()
+}
+
+/// An account with every field the command answers, each said
+/// somewhere but a second kind's `made_by` and `for`, which the guard
+/// leaves out where a kind declares none, and why the budgets weren't
+/// read, which no account that says its budgets says. Every path in
+/// it, every folder's name and every sentence that holds one has the
+/// word `hidden`; a field the guard hasn't yet, `later`, is at each
+/// depth. Its classes are in the count's order: what is in no class,
+/// those declared by name, then swap files, the count's own two with
+/// the empty words the guard says for a class nobody declared. Who
+/// made the two declared classes and the first kind are words a
+/// machine declares (../../../../disk-guard/nixos.nix), with their
+/// apostrophes, commas and backticks, so a rule on what a word may
+/// hold that told one of those as nothing fails here. Three
+/// of its figures are other than the guard would work out from the
+/// rest, so a reader that reckons one rather than reads it reads
+/// another account: what is in use isn't the size less what is free,
+/// what is divided isn't the data stored, and what no chunk holds
+/// isn't the devices less the chunks. Each kind of chunk has three
+/// figures of its own. The rest follow as the guard has them, and
+/// what the rows hold sums to what is in use, as the page's tests
+/// hold of any record.
 fn account() -> Value {
-    let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2, "later": "x"});
     json!({
         "schema": "disk-guard.account/2",
         "path": "/hidden",
-        "size_bytes": 100, "free_bytes": 40, "used_bytes": 60,
-        "lines": [{"name": "data stored", "bytes": 7, "later": "/hidden/line"}],
+        "size_bytes": 100, "free_bytes": 40, "used_bytes": 58,
+        "lines": [{"name": "data stored", "bytes": 44, "later": "/hidden/line"}],
         "btrfs": {
-            "devices_bytes": 100, "unallocated_bytes": 30,
-            "data": chunks, "metadata": chunks, "system": chunks,
+            "devices_bytes": 100, "unallocated_bytes": 37,
+            "data": {"chunks_bytes": 50, "stored_bytes": 44, "empty_bytes": 6, "later": "x"},
+            "metadata": {"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2, "later": "x"},
+            "system": {"chunks_bytes": 3, "stored_bytes": 2, "empty_bytes": 1, "later": "x"},
             "later": "/hidden/pool",
         },
-        "divided_bytes": 7,
+        "divided_bytes": 45,
         "classes": [{
-            "name": "work trees", "own_bytes": 5, "shared_bytes": 1,
-            "roots": ["/hidden/trees"],
-            "made_by": "the work broker", "for": "checkouts",
+            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
+            "roots": [], "made_by": "", "for": "", "items": [],
+        }, {
+            "name": "caches", "own_bytes": 9, "shared_bytes": 0,
+            "roots": ["/hidden/caches"],
+            "made_by": "go, npm and pnpm", "for": "what it fetched",
             "items": [
-                {"name": "hidden-quest", "own_bytes": 3, "shared_bytes": 1, "later": "hidden"},
-                {"name": "hidden-tree", "own_bytes": 2, "shared_bytes": 0},
+                {"name": "hidden-cache", "own_bytes": 5, "shared_bytes": 0},
+                {"name": "hidden-other", "own_bytes": 4, "shared_bytes": 0},
+            ],
+        }, {
+            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
+            "roots": ["/hidden/trees"],
+            "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
+            "items": [
+                {"name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1, "later": "hidden"},
+                {"name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0},
             ],
             "later": "/hidden/class",
+        }, {
+            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
+            "roots": ["/hidden/swapfile"], "made_by": "", "for": "", "items": [],
         }],
         "counted_at": 50.0,
         "count_notes": ["/hidden/trees/one wasn't counted", "/hidden/two neither"],
-        "shared_between_classes_bytes": 1,
-        "uncounted_bytes": 1,
+        "shared_between_classes_bytes": 2,
+        "uncounted_bytes": 3,
         "swap_files": [{"path": "/hidden/swapfile", "bytes": 8, "used_bytes": 4}],
         "swap_peaks": [{
             "day": "2026-12-10", "used_bytes": 4, "on_disk_bytes": 3,
@@ -54,7 +138,8 @@ fn account() -> Value {
             "at": 60.0, "store": "/hidden/store", "paths": 20, "bytes": 30,
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
-                "made_by": "a switch", "for": "rollbacks", "later": "/hidden/kind",
+                "made_by": "root's `nix profile` and `nix-env`",
+                "for": "rollbacks", "later": "/hidden/kind",
             }, {
                 "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],
@@ -81,13 +166,7 @@ fn account() -> Value {
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
-        "budgets": [{
-            "on": "item", "class": "work trees", "item": "hidden-quest",
-            "bytes": 3, "budget_bytes": 2, "over_bytes": 1,
-            "last_within": "2026-12-08", "days_past_since": 2, "days_past": null,
-            "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
-            "later": "/hidden/budget",
-        }],
+        "budgets": budgets(),
         "quests_unread_long": [
             "A quest has been unread since 2026-12-01T00:00:00Z, and until it reads no \
              tree's builds are cleared as nobody's or as idle: \
@@ -99,30 +178,67 @@ fn account() -> Value {
     })
 }
 
+/// The fields of a budget that a record tells, each by the name the
+/// guard gives it: all but the folder one is on.
+const TOLD_OF_A_BUDGET: [&str; 10] = [
+    "on",
+    "class",
+    "bytes",
+    "budget_bytes",
+    "over_bytes",
+    "last_within",
+    "days_past_since",
+    "days_past",
+    "past_each_day_since",
+    "oldest_day_kept",
+];
+
 /// What a record tells of `account()`, before the daemon adds what it
-/// serves a record with: its key, its kind and when it was read.
+/// serves a record with: its key, its kind and when it was read. Of
+/// each budget it is the fields named above as the guard says them
+/// and no other, so one the guard's type comes to say is told here
+/// only once it is named; the file says each by hand.
 fn tells() -> Value {
-    let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2});
+    let told = |held: Value| {
+        let named = TOLD_OF_A_BUDGET.map(|name| (name.to_owned(), held[name].clone()));
+        Value::Object(named.into_iter().collect())
+    };
+    let budgets: Vec<Value> = budgets().into_iter().map(told).collect();
     json!({
-        "size_bytes": 100, "free_bytes": 40, "used_bytes": 60,
-        "lines": [{"name": "data stored", "bytes": 7}],
+        "size_bytes": 100, "free_bytes": 40, "used_bytes": 58,
+        "lines": [{"name": "data stored", "bytes": 44}],
         "btrfs": {
-            "devices_bytes": 100, "unallocated_bytes": 30,
-            "data": chunks, "metadata": chunks, "system": chunks,
+            "devices_bytes": 100, "unallocated_bytes": 37,
+            "data": {"chunks_bytes": 50, "stored_bytes": 44, "empty_bytes": 6},
+            "metadata": {"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2},
+            "system": {"chunks_bytes": 3, "stored_bytes": 2, "empty_bytes": 1},
         },
-        "divided_bytes": 7,
+        "divided_bytes": 45,
         "classes": [{
-            "name": "work trees", "own_bytes": 5, "shared_bytes": 1,
-            "made_by": "the work broker", "for": "checkouts",
+            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
+            "made_by": "", "for": "", "items": [],
+        }, {
+            "name": "caches", "own_bytes": 9, "shared_bytes": 0,
+            "made_by": "go, npm and pnpm", "for": "what it fetched",
             "items": [
-                {"own_bytes": 3, "shared_bytes": 1},
-                {"own_bytes": 2, "shared_bytes": 0},
+                {"own_bytes": 5, "shared_bytes": 0},
+                {"own_bytes": 4, "shared_bytes": 0},
             ],
+        }, {
+            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
+            "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
+            "items": [
+                {"own_bytes": 12, "shared_bytes": 1},
+                {"own_bytes": 8, "shared_bytes": 0},
+            ],
+        }, {
+            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
+            "made_by": "", "for": "", "items": [],
         }],
         "counted_at": 50.0,
         "count_notes": 2,
-        "shared_between_classes_bytes": 1,
-        "uncounted_bytes": 1,
+        "shared_between_classes_bytes": 2,
+        "uncounted_bytes": 3,
         "swap_files": [{"bytes": 8, "used_bytes": 4}],
         "swap_peaks": [{
             "day": "2026-12-10", "used_bytes": 4, "on_disk_bytes": 3, "programs_bytes": 6,
@@ -138,7 +254,7 @@ fn tells() -> Value {
             "at": 60.0, "paths": 20, "bytes": 30,
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
-                "made_by": "a switch", "for": "rollbacks",
+                "made_by": "root's `nix profile` and `nix-env`", "for": "rollbacks",
             }, {
                 "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],
@@ -156,12 +272,7 @@ fn tells() -> Value {
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
-        "budgets": [{
-            "on": "item", "class": "work trees",
-            "bytes": 3, "budget_bytes": 2, "over_bytes": 1,
-            "last_within": "2026-12-08", "days_past_since": 2, "days_past": null,
-            "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
-        }],
+        "budgets": budgets,
         "budgets_unread": false,
         "quests_unread_long": true,
         "holders_measured_at": 70.0,
@@ -190,17 +301,8 @@ fn drawn() -> Value {
 /// under which names, is what `serve.rs` adds and nothing written here.
 fn served_of_the_root() -> Value {
     let folder = tempfile::tempdir().expect("the case has a folder");
-    let set = Arc::new(Mutex::new(Set {
-        now: 100.0,
-        step: 0.0,
-        used: Some(HELD),
-        answer: Some(account()),
-        fails: false,
-        writes: None,
-        reads: 0,
-        holder: Weak::new(),
-        unheld: 0,
-    }));
+    let set = Set::of_a_disk();
+    locked(&set).answer = Some(account());
     let root = vec![PathBuf::from("/")];
     let (_shared, holder, _wakes) = serving(places(folder.path()), root, reads(&set));
     holder.read();
@@ -260,9 +362,44 @@ fn the_record_the_pages_tests_draw_is_the_one_served_here() {
     );
 }
 
+// The match in `budgets()` asks only for the days of a thing the guard
+// comes to hold, and a row taken from there and from the file at once
+// would fail no other case: the page's tests would then draw no budget
+// of that kind with every case green. So the file's rows are held by
+// name, in the guard's order.
+#[test]
+fn the_record_has_a_budget_on_each_thing_the_guard_holds_to_one_in_its_order() {
+    let drawn = drawn();
+    let budgets = drawn["budgets"].as_array().expect("the file lists budgets");
+    let on: Vec<String> = budgets
+        .iter()
+        .map(|held| match (held["on"].as_str(), held["class"].as_str()) {
+            (Some(on), Some(class)) => format!("{on}: {class}"),
+            (on, _) => on.unwrap_or("nothing").to_owned(),
+        })
+        .collect();
+    assert_eq!(
+        on,
+        [
+            "healthy".to_owned(),
+            "used".to_owned(),
+            format!("class: {NO_CLASS}"),
+            "largest: caches".to_owned(),
+            "item: work trees".to_owned(),
+            format!("class: {SWAP}"),
+            "shared_between_classes".to_owned(),
+            "uncounted".to_owned(),
+        ],
+        "the record the page's tests draw no longer has a budget on each thing the guard \
+         holds to one, as the guard orders them"
+    );
+}
+
 /// Each field `said` holds, beneath `at`, as the guard's list spells
 /// one: a member of a list as `[]`, a field of an object after a dot.
-/// A field that says nothing is one all the same.
+/// One that says nothing where it stands isn't held there: a field
+/// said as nothing wherever it appears is one the page's tests never
+/// draw a value of.
 fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
     match said {
         Value::Object(fields) => {
@@ -276,18 +413,40 @@ fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
                 fields_of(member, &format!("{at}[]"), into);
             }
         }
+        Value::Null => {}
         _ => {
             into.insert(at.to_owned());
         }
     }
 }
 
+// A budget's days are said as nothing on every budget but the disk's
+// use, and were on every budget the file had: counted as said, a field
+// no record ever gave a value of passed the case below.
+#[test]
+fn a_field_said_only_as_nothing_is_none_the_file_says() {
+    let mut held = BTreeSet::new();
+    let said = json!({
+        "never": null,
+        "each": [{"once": null, "never": null, "always": 1}, {"once": "a day"}],
+    });
+    fields_of(&said, "", &mut held);
+    let held: Vec<&str> = held.iter().map(String::as_str).collect();
+    assert_eq!(
+        held,
+        ["each[].always", "each[].once"],
+        "a field said as nothing wherever it stands is held as said, or one said once isn't"
+    );
+}
+
 // The file is of an account that says every field, at every depth:
 // the page's tests draw no field the file lacks. `account()` is made
 // by hand and a field it leaves out is told of no record, so the
 // table's own case can pass while the file falls behind the guard's
-// list. Here each line of that list that stands unmarked is a field
-// of the file. That the file has no other field wants no case here:
+// list. Here each line of that list not marked as left out is a field
+// of the file, however a record tells it: a word, a count and a
+// whether are fields a page draws as a figure is. That the file has no
+// other field wants no case here:
 // it is the record served, which the case above holds, and the table
 // tells only what the list names, which
 // `each_field_the_command_answers_is_told_or_named_as_left_out` holds.
@@ -295,10 +454,9 @@ fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
 fn the_record_the_pages_tests_draw_says_each_field_the_guards_list_names_as_told() {
     let mut kept = BTreeSet::new();
     fields_of(&drawn(), "", &mut kept);
-    let missing: Vec<&str> = ANSWERED
-        .lines()
-        .filter(|line| !line.starts_with('#') && !line.is_empty() && !line.contains(' '))
-        .filter(|line| !kept.contains(*line))
+    let missing: Vec<&str> = marked()
+        .filter(|(field, mark)| *mark != "untold" && !kept.contains(*field))
+        .map(|(field, _)| field)
         .collect();
     assert!(
         missing.is_empty(),
@@ -389,42 +547,62 @@ fn a_read_that_failed_is_told_by_its_kind_and_not_in_the_guards_words() {
 /// depth, which its suite holds to what the command says.
 const ANSWERED: &str = include_str!("../../../../disk-guard/tests/guard/account_fields.txt");
 
-/// Each field `how` tells, beneath `at`, as the guard's list spells one.
-fn named(how: &told::Told, at: &str, into: &mut Vec<String>) {
-    match how {
+/// Each field the guard's list names, with the mark that says how a
+/// record tells it: none for a figure. Every case that reads the list
+/// reads it here, so a change to how a line is written moves them all.
+fn marked() -> impl Iterator<Item = (&'static str, &'static str)> {
+    ANSWERED
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .map(|line| line.split_once(' ').unwrap_or((line, "")))
+}
+
+/// Each field `how` tells, beneath `at`, as the guard's list spells
+/// one, with the mark the list gives how it's told.
+fn named(how: &told::Told, at: &str, into: &mut Vec<(String, &'static str)>) {
+    let mark = match how {
         told::Told::Fields(fields) => {
             for (name, how) in *fields {
                 let dot = if at.is_empty() { "" } else { "." };
                 named(how, &format!("{at}{dot}{name}"), into);
             }
+            return;
         }
-        told::Told::Each(how) => named(how, &format!("{at}[]"), into),
-        _ => into.push(at.to_owned()),
-    }
+        told::Told::Each(how) => return named(how, &format!("{at}[]"), into),
+        told::Told::Figure => "",
+        told::Told::Word => "word",
+        told::Told::Day => "day",
+        told::Told::Count => "count",
+        told::Told::Whether => "whether",
+    };
+    into.push((at.to_owned(), mark));
 }
 
 // The table follows the guard's answer through one list both suites
 // read: the guard's fails when its command answers a field the list
-// doesn't name, at any depth, and this one until the table tells each
-// field the list names and none it marks as left out.
+// doesn't name, at any depth, or says one in another shape than its
+// mark there allows, and this one until the table tells each field the
+// list names as the list marks it, and none it marks as left out.
 #[test]
 fn each_field_the_command_answers_is_told_or_named_as_left_out() {
     let mut tells = Vec::new();
     named(&told::ACCOUNT, "", &mut tells);
     tells.sort();
-    let lines = || {
-        ANSWERED
-            .lines()
-            .filter(|line| !line.starts_with('#') && !line.is_empty())
-    };
-    let mut listed: Vec<&str> = lines().filter(|line| !line.contains(' ')).collect();
+    // A mark the list misspells, or a word after one, is a mark the
+    // table gives no field, so the line fails here as one not told.
+    let mut listed: Vec<(String, &str)> = marked()
+        .filter(|(_, mark)| *mark != "untold")
+        .map(|(field, mark)| (field.to_owned(), mark))
+        .collect();
     listed.sort_unstable();
     assert_eq!(
         tells, listed,
-        "what the table tells isn't each field the guard's list names as told"
+        "what the table tells, and how, isn't each field the guard's list names as told \
+         with its mark"
     );
-    let untold: Vec<&str> = lines()
-        .filter_map(|line| line.strip_suffix(" untold"))
+    let untold: Vec<&str> = marked()
+        .filter(|(_, mark)| *mark == "untold")
+        .map(|(field, _)| field)
         .collect();
     assert_eq!(
         untold,
@@ -440,11 +618,6 @@ fn each_field_the_command_answers_is_told_or_named_as_left_out() {
             "budgets[].item",
         ],
         "what a record leaves out isn't the nine fields the guide names"
-    );
-    assert_eq!(
-        lines().count(),
-        listed.len() + untold.len(),
-        "a line of the guard's list is neither a field told nor one marked untold"
     );
 }
 
@@ -465,6 +638,24 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
     account["classes"] = json!({"name": "/hidden"});
     account["store"] = Value::Null;
     account["swap_files"] = json!(["/hidden/swapfile"]);
+    // The account's guard keeps its peaks where any of its programs
+    // may write, each under a key the command says as the day.
+    account["swap_peaks"] = json!([
+        {"day": "<b>hidden</b>", "used_bytes": 1},
+        {"day": "2026-12-1O", "used_bytes": 2},
+        {"day": 20_261_210, "used_bytes": 3},
+        {"day": "2026-12-09/hidden", "used_bytes": 4},
+        {"day": "2026/12/09", "used_bytes": 5},
+        // No place in it, so told as a word would be.
+        {"day": "hidden day", "used_bytes": 6},
+    ]);
+    // The account's other days, each a key of a kept file too: one
+    // marked a word again, in the guard's list and the table at once,
+    // would tell this.
+    account["written"][0]["day"] = json!("hidden day");
+    account["budgets"][0]["last_within"] = json!("hidden day");
+    account["budgets"][0]["oldest_day_kept"] = json!("hidden day");
+    account["budgets"][1]["past_each_day_since"] = json!("hidden day");
     let record = told::told(&account, &told::ACCOUNT);
     for name in [
         "size_bytes",
@@ -483,6 +674,29 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
         record["swap_files"],
         json!([null]),
         "a swap file said as a path was told"
+    );
+    assert_eq!(
+        record["swap_peaks"],
+        json!([
+            {"day": null, "used_bytes": 1},
+            {"day": null, "used_bytes": 2},
+            {"day": null, "used_bytes": 3},
+            {"day": null, "used_bytes": 4},
+            {"day": null, "used_bytes": 5},
+            {"day": null, "used_bytes": 6},
+        ]),
+        "text that is no day was told under a day's name"
+    );
+    let days = [
+        &record["written"][0]["day"],
+        &record["budgets"][0]["last_within"],
+        &record["budgets"][0]["oldest_day_kept"],
+        &record["budgets"][1]["past_each_day_since"],
+    ];
+    assert_eq!(
+        days,
+        [&Value::Null; 4],
+        "text that is no day was told as a day of writing or a day of a budget's"
     );
     assert_eq!(
         record["lines"],

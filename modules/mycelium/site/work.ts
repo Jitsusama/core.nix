@@ -5,6 +5,7 @@
 // Return there. What the line offers and what Return comes to are
 // sprout.ts's; this only writes them into the page.
 
+import type { Layer } from "../../local-sites/kit/walk.ts";
 import {
   FULL_WORDS,
   handedWords,
@@ -75,6 +76,11 @@ class Work {
   /** Whether the line is open. */
   get open(): boolean {
     return !this.#parts.line.hidden;
+  }
+
+  /** The line as a layer minus steps out of: closed, its words kept in it until the page is left. */
+  get layer(): Layer {
+    return [() => this.open, () => this.close()];
   }
 
   /** Opens the line, the words kept to send again brought back, and takes the keys. */

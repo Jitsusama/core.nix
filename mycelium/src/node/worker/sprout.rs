@@ -121,7 +121,7 @@ pub(super) async fn sprout<S: Store>(
         work: Work {
             needs: needs.chain(asked.needs.iter().cloned()).collect(),
             prefers: Vec::new(),
-            tolerates: Vec::new(),
+            tolerates: asked.tolerates.clone(),
             may_wait: false,
             lasts: None,
             fence: Some(DeclaredFence {
@@ -165,12 +165,7 @@ pub(super) async fn sprout<S: Store>(
     }));
     match node.started(start, 0).await {
         Ok(Response::Started(started)) => {
-            said!(
-                "{} in {hold} sprouted {} on {}",
-                session.address,
-                started.held,
-                started.machine
-            );
+            said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
             if started.machine == shared.machine {
                 keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
                 return Ok(below::present(shared, &session.address, started, taken_up).await);
@@ -179,9 +174,33 @@ pub(super) async fn sprout<S: Store>(
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
         Err(why) => {
-            said!("{} in {hold} sprouted nothing: {why}", session.address);
+            said_of(&session.address, &hold, &asked.tolerates, Err(&why));
             Err(why)
         }
+    }
+}
+
+/// Says in the log what came of the sprout the session at `address`
+/// asked from `hold`: the hold it began as and its machine, or that
+/// it began nowhere and why; and with either, the taints of `keys` it
+/// said its work tolerates, as a line says them
+/// ([`crate::sprout::keys_said`]), and no word of that for one that
+/// said none. A machine tainted to keep work off it takes a
+/// sprout that names the taint, so whoever keeps the machine reads in
+/// the log which session named which.
+fn said_of(address: &str, hold: &str, keys: &[String], came: Result<&Started, &str>) {
+    let tolerating = if keys.is_empty() {
+        String::new()
+    } else {
+        format!(", tolerating {}", crate::sprout::keys_said(keys))
+    };
+    match came {
+        Ok(started) => said!(
+            "{address} in {hold} sprouted {} on {}{tolerating}",
+            started.held,
+            started.machine
+        ),
+        Err(why) => said!("{address} in {hold} sprouted nothing{tolerating}: {why}"),
     }
 }
 

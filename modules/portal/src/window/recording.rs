@@ -46,6 +46,10 @@
 //! What the window told him is shown the same way, as a page the
 //! same program writes (`messages`): it is of no session, and
 //! nothing typed over it goes to the cell under it.
+//!
+//! No frame is drawn of a page while its screen still says it
+//! changes (`pouring`): a long one would come down the window
+//! from its first row before he could read where the talk is.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -60,6 +64,10 @@ use crate::cell::Joined;
 use crate::cells::{self, Standing};
 use crate::modes::{Does, Mode};
 use crate::record::Inks;
+
+mod pouring;
+
+use pouring::{Pouring, Reads};
 
 /// The program that writes a session's record, as it's named beside
 /// the portal's own.
@@ -119,6 +127,9 @@ pub(super) struct Recorded {
     /// What the row under the bar has told him, which is a page
     /// the same program writes (`messages`).
     pub(super) told: Messages,
+    /// The page the record's screen is taking, which no frame is
+    /// drawn of until it has come.
+    pub(super) pours: Pouring,
 }
 
 /// A record that stands in its cell's place.
@@ -140,6 +151,8 @@ struct Shown {
     /// What that session's cell is or was called.
     name: String,
     whose: Whose,
+    /// The reads its screen said, and those the window heard.
+    reads: Reads,
 }
 
 /// Whose words a page shown in a cell's place holds.
@@ -178,6 +191,7 @@ impl Recorded {
             owed: None,
             ends: ENDS,
             told: Messages::default(),
+            pours: Pouring::default(),
         }
     }
 
@@ -274,7 +288,7 @@ impl<Out: Write> Window<Out> {
                     Some(shown) => {
                         let kept = if cancels(&bytes) { "cancelled" } else { "sent" };
                         let why = match shown.whose {
-                            Whose::TheWindow => "these are the portal's messages",
+                            Whose::TheWindow => "these are the ostiole's messages",
                             _ => "the record is another session's",
                         };
                         let why = why.to_owned();
@@ -366,7 +380,8 @@ impl<Out: Write> Window<Out> {
     ) -> io::Result<()> {
         self.uncovers();
         let join = u64::MAX - self.recorded.count;
-        let heard = hears(&self.tell, join);
+        let reads = Reads::default();
+        let heard = reads.counted(hears(&self.tell, join));
         let mut joined = Joined::start_keeping(words, self.joined.size(), KEPT, heard)?;
         // A session's record is headed by what he typed, which its
         // page draws on a ground of its own: the list of its parts
@@ -388,6 +403,7 @@ impl<Out: Write> Window<Out> {
             session: session.to_owned(),
             name: name.to_owned(),
             whose,
+            reads,
         });
         self.last = None;
         Ok(())
@@ -448,6 +464,10 @@ impl<Out: Write> Window<Out> {
             return ended;
         }
         match said {
+            Said::Wakeup => {
+                shown.reads.heard();
+                self.recorded.pours.came(Instant::now());
+            }
             Said::ChildExit(status) => shown.ended = status.code(),
             Said::Exit => {
                 let ended = shown.ended;
@@ -471,6 +491,38 @@ impl<Out: Write> Window<Out> {
             _ => {}
         }
         Ok(None)
+    }
+
+    /// When a frame may next be drawn, while the record shown is
+    /// still taking a page at `now`: none where no record is shown
+    /// or its page has come.
+    pub(super) fn record_comes(&self, now: Instant) -> Option<Instant> {
+        self.recorded.shown.as_ref()?;
+        let pours = &self.recorded.pours;
+        if self.read_is_unheard() {
+            pours.until_heard(now)
+        } else {
+            pours.until(now)
+        }
+    }
+
+    /// Whether the screen of the record shown has said a read the
+    /// window is yet to hear.
+    pub(super) fn read_is_unheard(&self) -> bool {
+        let shown = self.recorded.shown.as_ref();
+        shown.is_some_and(|shown| shown.reads.waits())
+    }
+
+    /// Whether a frame may be drawn now: any where no record is
+    /// shown, and of a record only once its page has come.
+    pub(super) fn record_came(&self) -> bool {
+        if self.recorded.shown.is_some() {
+            // A screen says a read while it still holds itself, so
+            // once it was had here every read it took before has
+            // been said, heard or not, and none is half taken.
+            let _had = self.joined.mode();
+        }
+        self.record_comes(Instant::now()).is_none()
     }
 
     /// Puts the cell's own screen in the record's place, or back

@@ -62,6 +62,37 @@ const cut = (text: string, room: number): string => {
   return kept.join(" ").replace(TRAILING_STOP, "");
 };
 
+/** What a name cut short ends in: three full stops, as the map writes every cut. */
+const STOPS = "...";
+
+/**
+ * What tells a text's characters apart as a reader sees them: a letter
+ * with its accent is one, and so are pictures joined as one, though each
+ * is several of the units a string counts.
+ */
+const SEEN = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** The characters of `text`, as a reader sees them. */
+const lettersOf = (text: string): string[] =>
+  Array.from(SEEN.segment(text), (each) => each.segment);
+
+/**
+ * `text` in at most `room` characters: whole where it fits, else its words
+ * up to a whole one, its stops inside the room, and a first word longer
+ * than the room cut inside itself, between two characters as a reader sees
+ * them and never inside one, which would be drawn as a box. What the map
+ * says of a long name beside its mark, where the whole of it would lie
+ * across the web.
+ */
+const brief = (text: string, room: number): string => {
+  // A text has no more characters than it has units, so most names are whole unread.
+  if (text.length <= room || lettersOf(text).length <= room) {
+    return text;
+  }
+  const kept = room - STOPS.length;
+  return `${lettersOf(cut(text, kept)).slice(0, kept).join("")}${STOPS}`;
+};
+
 /**
  * Pi's own window title opens with its letter, and names the program and
  * the folder, never the work, so it is never a cell's name.
@@ -286,4 +317,4 @@ const nameOf = (cell: Nameable): Name => {
 };
 
 export type { Name, NamedFrom };
-export { branchOf, cut, nameOf, repoName, wholeRepositoryOf };
+export { branchOf, brief, cut, nameOf, repoName, wholeRepositoryOf };

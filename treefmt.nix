@@ -131,6 +131,23 @@ in
   # over the tree pass it by, and formatted as any Rust is.
   settings.formatter.rustfmt.includes = [ "tests/rules/every-fixed-wait-says-why-planted.rs.in" ];
 
+  # gawk reads each awk program for what it can't parse and for what its
+  # lint finds in it as written, a name a function shadows among it,
+  # without running it; nothing lays awk out.
+  settings.formatter.awk-lint = {
+    command = pkgs.lib.getExe pkgs.bash;
+    options = [
+      "-c"
+      ''
+        for file; do
+          ${pkgs.lib.getExe pkgs.gawk} --lint=fatal --pretty-print=/dev/null --file "$file" || exit
+        done
+      ''
+      "awk-lint"
+    ];
+    includes = [ "*.awk" ];
+  };
+
   # The libraries core's own Python imports.
   jitsusama.mypy.packages =
     python:
@@ -161,7 +178,8 @@ in
   # shell's niri cases import, and the tests folder's glossary reader and
   # its replaced names, which the shell's cases import as their checks copy
   # them in beside them. And what stands the mycelium map's page up for its
-  # live test, which imports it from beside it. And what the sites' VM tests
+  # live test, and what its fleet's cases read and hold, which each imports
+  # from beside it. And what the sites' VM tests
   # share, which each imports as its driver's plugin, and what the desktop
   # test's areas share, with how they wait on what's reported, which those
   # in its launcher and looks folders import from the folder above. And what
@@ -170,6 +188,7 @@ in
   # Each is named alone, so an edit to a file beside them rebuilds no mypy.
   jitsusama.mypy.paths = [
     ./modules/local-sites/tests
+    ./modules/mycelium/site/tests/fleet_live.py
     ./modules/mycelium/site/tests/map_live.py
     ./modules/mycelium/surfaces
     ./modules/niri/tests

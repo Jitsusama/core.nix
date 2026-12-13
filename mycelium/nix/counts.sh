@@ -21,12 +21,21 @@
 # was, as `PATH: N before, M after`, with 0 before where FOLDER has no
 # such file: whether it says why or waits in a list is not asked, so the
 # gate can keep every long file from growing and a new one from arriving.
-# With --name-raised it reads the two lists alone, against those of
-# FOLDER, main's tree as the gate writes it out: each line main's list
-# lacks or counts lower, as `LIST: PATH N, main has M` for the long
-# files and `rise PATH M N` for the suppressions, whose count the gate
-# may let rise, and each line the plain run would misread, as it stands,
-# so the gate can keep both lists from rising.
+# With --name-raised it reads the two lists alone, and a third, against
+# those of FOLDER, main's tree as the gate writes it out: each line
+# main's list lacks or counts lower, as `LIST: PATH N, main has M` for
+# the long files and `rise PATH M N` for the suppressions, whose count
+# the gate may let rise, and each line the plain run would misread, as
+# it stands, so the gate can keep the lists from rising. The third is
+# tests/old-words.txt, how many words each file may hold that the crate
+# is letting go: a case of tests/sources counts them, since only a
+# reader of Rust tells a name from a comment, and holds each file to
+# its line. This holds the lines' sum to main's and no line by itself,
+# since a head that moves such a word from one file to another raises
+# one line as it lowers another: where the sum is above main's it says
+# both, as `LIST: N in all, main has M`, and after it each line main's
+# list lacks or counts lower, as the long files' are said; where it is
+# not, it says nothing of them.
 set -euo pipefail
 
 naming=""
@@ -57,35 +66,53 @@ export LC_ALL=C
 
 long_list=nix/long-files-waiting.txt
 suppression_list=nix/suppressions-waiting.txt
+old_words_list=tests/old-words.txt
 
 # Each line of a list against the list as it was, read as the lists are
-# below: the long list's whole, as one path, and the suppressions' as
-# "path count". A suppression line that isn't a path and a count above 0
-# is said as it stands, as is a line with a space at either end, which
-# is read below as another path than the one it is keyed by here. A list
-# that is no file is read as empty, and each is given a last line, so
-# the first is never taken for the second.
+# below: the long list's whole, as one path, and the suppressions' and
+# the old words' as "path count". Such a line that isn't a path and a
+# count above 0 is said as it stands, as is a line with a space at either
+# end, which is read below as another path than the one it is keyed by
+# here, and neither is added to the old words' sum. A list that is no
+# file is read as empty, and each is given a last line, so the first is
+# never taken for the second.
 if [[ ${naming} == raised ]]; then
-  for list in "${long_list}" "${suppression_list}"; do
+  for list in "${long_list}" "${suppression_list}" "${old_words_list}"; do
     before=""
     if [[ -f ${was}/${list} ]]; then before=$(< "${was}/${list}"); fi
     after=""
     if [[ -f ${list} ]]; then after=$(< "${list}"); fi
     whole=0
     if [[ ${list} == "${long_list}" ]]; then whole=1; fi
-    awk -v list="${list}" -v whole="${whole}" '
+    rises=0
+    if [[ ${list} == "${suppression_list}" ]]; then rises=1; fi
+    summed=0
+    if [[ ${list} == "${old_words_list}" ]]; then summed=1; fi
+    awk -v list="${list}" -v whole="${whole}" -v rises="${rises}" -v summed="${summed}" '
       { line = $0; sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
       /^#/ || $0 == "" { next }
       whole { key = $0; n = 1 }
       !whole { key = $1; n = NF > 1 ? $2 : 1 }
-      FNR == NR { was[key] = n; next }
+      FNR == NR { was[key] = n; before += n; next }
       $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
       !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
         print list ": \"" $0 "\" is not a path and a count above 0"
         next
       }
-      n + 0 > was[key] + 0 && whole { print list ": " key " " n ", main has " was[key] + 0 }
-      n + 0 > was[key] + 0 && !whole { print "rise " key " " was[key] + 0 " " n }
+      { after += n }
+      n + 0 > was[key] + 0 && summed {
+        rose[++some] = list ": " key " " n ", main has " was[key] + 0
+      }
+      n + 0 > was[key] + 0 && !rises && !summed {
+        print list ": " key " " n ", main has " was[key] + 0
+      }
+      n + 0 > was[key] + 0 && rises { print "rise " key " " was[key] + 0 " " n }
+      END {
+        if (summed && after > before) {
+          print list ": " after " in all, main has " before + 0
+          for (one = 1; one <= some; one++) print rose[one]
+        }
+      }
     ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}")
   done
   exit 0

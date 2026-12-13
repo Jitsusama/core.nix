@@ -58,7 +58,7 @@ impl<S: Store> Shared<S> {
             Placement::Pending { misses } | Placement::Refused { misses } => Err(format!(
                 "{}{DECLINED_NOW}{}",
                 self.machine,
-                placement::said(&misses)
+                placement::said_to(&asked.work, &misses)
             )),
         };
         drop(begins);
@@ -208,7 +208,7 @@ impl<S: Store> Shared<S> {
     /// One said ordered that an agent asks is refused, before any
     /// start is weighed, where a session it would bring is at its
     /// count of failed carries
-    /// ([`Self::none_came_back_its_most`]).
+    /// ([`Self::none_came_back_its_most`]), unless it is said `told`.
     pub(in crate::node) async fn would_take(&self, asked: &Taking) -> Reply {
         if asked.starts.is_empty() {
             return Err("nothing to start: name a start".to_owned());
@@ -286,10 +286,13 @@ impl<S: Store> Shared<S> {
             let screen = held_or_run(unfenced.is_some(), *by);
             answer = match self.place(&placed_as(one), Counts::Never, fence, screen, &admits) {
                 placed @ Placement::Placed { .. } => Ok(Response::Placement(placed)),
-                Placement::Pending { misses } => return Err(nowhere_now(&misses)),
+                Placement::Pending { misses } => {
+                    return Err(nowhere_now(&placement::said_to(&one.work, &misses)));
+                }
                 Placement::Refused { misses } => {
-                    return Err(fenced_out(&one.work, &misses, fence)
-                        .unwrap_or_else(|| format!("nowhere: {}", placement::said(&misses))));
+                    return Err(fenced_out(&one.work, &misses, fence).unwrap_or_else(|| {
+                        format!("nowhere: {}", placement::said_to(&one.work, &misses))
+                    }));
                 }
             };
         }
@@ -399,7 +402,7 @@ impl<S: Store> Shared<S> {
             .iter()
             .find(|one| {
                 arriving.contains(&one.name.as_str())
-                    && ground::starts_no_carried(one, &self.guarded)
+                    && ground::starts_no_carried(one, self.guarded.word())
             })
             .map(|one| carried_starts_nowhere(&one.name))
     }
@@ -573,17 +576,21 @@ impl<S: Store> Shared<S> {
                     .await;
             }
             Placement::Pending { misses } => {
-                let nowhere = nowhere_now(&misses);
+                let nowhere = nowhere_now(&placement::reasons_to(&asked.work, &misses));
                 (misses, nowhere)
             }
             Placement::Refused { misses } => {
                 if let Some(why) = fenced_out(&asked.work, &misses, fence) {
                     return Err(why);
                 }
-                let nowhere = format!("nowhere: {}", placement::said(&misses));
+                let nowhere = format!("nowhere: {}", placement::reasons_to(&asked.work, &misses));
                 (misses, nowhere)
             }
         };
+        // Said last, where a road after this one refuses it for want
+        // of a machine; a machine started again that then fails to
+        // start it answers in its own words.
+        let ending = placement::ending_to(&asked.work, &misses);
         // Placement here gave it no machine: unless what follows
         // sends it on, nothing of it left this one.
         if let Some(starts) = &self.carry_starts {
@@ -595,14 +602,26 @@ impl<S: Store> Shared<S> {
         // December 2026 each ask of a return this machine didn't
         // take ran every provider's program for its offers.
         if reopens || self.brings_back.is_some() {
-            return Err(nowhere);
+            return Err(nowhere + &ending);
         }
         // A machine kept stopped is started again before another is made.
         let stopped = match self.start_on_stopped(&asked, &misses, fence, who).await {
             Ok(answered) => return answered,
             Err(stopped) => stopped,
         };
-        let made = if asked.may_cost {
+        // A start that never said it may cost is told to say so of
+        // a machine kept stopped, which is a flag, so nothing after
+        // it says that no flag asks past its machine's reasons.
+        let ending = match &stopped {
+            Some(_) if !asked.may_cost => String::new(),
+            _ => ending,
+        };
+        // No offer is of a machine by its name, one not yet made
+        // having none, so a start that names its machine asks no
+        // provider what it offers and is told no provider's words.
+        let made = if asked.work.needs.iter().any(names) {
+            Err(nowhere)
+        } else if asked.may_cost {
             self.start_on_made(asked, &misses, fence, who).await
         } else {
             self.start_on_free(asked, nowhere, fence, who).await
@@ -613,6 +632,6 @@ impl<S: Store> Shared<S> {
         };
         // Whatever road refused it, the machines only the word kept
         // it from are named last, with what mends that.
-        made.map_err(|why| word_alone::ended(why, &misses, &self.machine))
+        made.map_err(|why| word_alone::ended(why + &ending, &misses, &self.machine))
     }
 }

@@ -9,7 +9,8 @@ use crate::pause::SAID_MOST;
 
 const ASKED_AGAIN: &str = "so no copy is given it from here, and nothing here asks it the \
                            stop, no press's record that stands being kept here to ask it \
-                           by: its node is asked again in an hour while the stop stands";
+                           by: once one is kept the press's own road asks it, and until \
+                           then its node is asked again in an hour while the stop stands";
 const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder";
 
 fn left(machine: &str, gift: Gift, said: Option<&str>) -> LeftOut {
@@ -159,14 +160,14 @@ fn a_machine_left_out_while_noted_as_holding_a_copy_is_warned_of_with_its_drop()
     };
     assert_eq!(
         odd.line(),
-        "<4>left 'a room' out of the end of 'it'\\''s all': its node takes no word of \
-         this machine's, so it is asked nothing more of it, though it is noted as \
-         holding a copy it took from here, which may stand there with nothing here \
-         to end it; a person ends such a copy by mycelium --realm 'my realm' stops \
-         drop -- 'a room' 'it'\\''s all', typed on the machine that made it, whose \
-         word alone its node takes",
-        "the realm asked in is named, and each word is as a shell takes it, where \
-         the line opens as in its drop"
+        "<4>left 'a room' (in 'my realm') out of the end of 'it'\\''s all': its node \
+         takes no word of this machine's, so it is asked nothing more of it, though \
+         it is noted as holding a copy it took from here, which may stand there \
+         with nothing here to end it; a person ends such a copy by mycelium --realm \
+         'my realm' stops drop -- 'a room' 'it'\\''s all', typed on the machine that \
+         made it, whose word alone its node takes",
+        "the realm asked in is named after the machine and in the drop, and each \
+         word is as a shell takes it, where the line opens as in its drop"
     );
     assert_eq!(
         drop_of("room", "stop-all-1", Some("work")),
@@ -396,6 +397,33 @@ fn a_name_that_isnt_whole_is_marked_with_no_copy_held_and_of_a_stop_that_stands(
         "of a stop that stands the drop named without its words is for after the \
          resume too"
     );
+}
+
+#[test]
+fn a_realm_that_isnt_whole_is_marked_where_the_line_opens_whether_or_not_a_copy_is_held() {
+    for (realm, said) in [
+        ("work\u{200b}", "(not to the letter) 'work'"),
+        ("work\n<3>forged", "(not to the letter) 'work <3>forged'"),
+        ("b\u{fc}ro", "(perhaps not to the letter) 'b\u{fc}ro'"),
+    ] {
+        let unheld = LeftOut {
+            realm: Some(realm.to_owned()),
+            ..left("room", Gift::Stop, None)
+        };
+        let held = LeftOut {
+            held: true,
+            ..unheld.clone()
+        };
+        let opens = format!("left room (in {said}) out of the stop stop-all-1: ");
+        assert!(
+            unheld.line().starts_with(&opens) && held.line().starts_with(&format!("<4>{opens}")),
+            "a realm that isn't whole is made plain on the one line and marked after \
+             the machine, where the line opens, with a copy held and with none, for \
+             {realm:?}: {} / {}",
+            unheld.line(),
+            held.line()
+        );
+    }
 }
 
 #[test]

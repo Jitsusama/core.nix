@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Sees now-pieces-have-a-way-in.sh name each of fourteen pieces planted
-# with a miss and pass a fifteenth whose acts are right in shapes the pieces
+# Sees now-pieces-have-a-way-in.sh name each of sixteen pieces planted
+# with a miss and pass two whose acts are right, one in shapes the pieces
 # don't write yet. The misses: a piece that shows a line with no way in
 # at all (Bare), which is the rule's first half; an act that stays, said
 # above its run past a chord's braces (Stays), under it (Under), short
@@ -11,7 +11,12 @@
 # goes into another place, named in a function's body (Elsewhere), through
 # an optional chain in single quotes (Chained) or as the second of two it
 # names (Second); and one whose run is a function of the piece's own and
-# whose stays isn't written as true (Referred). The one planted right
+# whose stays isn't written as true (Referred); and one that stays and
+# hands the launcher on with no place said, in a piece that never asks
+# whose Return it was (Unasked), or in one that asks and whose run goes
+# to a place all the same (Wandered). Of the two planted right, one
+# stays and hands the launcher to a function that asks whose Return it
+# was, going nowhere (Asked), and the other
 # holds an act that takes nothing and calls another thing's `run`, which
 # is no run of its own, one with a field whose name ends in run, and one
 # that may stay, said short as its braces end. Each is named for the miss it was planted with,
@@ -187,6 +192,48 @@ Piece {
 }
 EOF
 
+cat > "$work/planted/Asked.qml" <<'EOF'
+Piece {
+    active: true
+    function say(launcher) {
+        if (!Sprouting.fromJoel(launcher))
+            return;
+        asking = true;
+    }
+    actions: [{
+        name: "Say You're Back",
+        stays: true,
+        run: shell => piece.say(shell?.launcher)
+    }]
+}
+EOF
+cat > "$work/planted/Unasked.qml" <<'EOF'
+Piece {
+    active: true
+    function say(launcher) {
+        asking = launcher !== undefined;
+    }
+    actions: [{
+        name: "Say You're Back",
+        stays: true,
+        run: shell => piece.say(shell?.launcher)
+    }]
+}
+EOF
+cat > "$work/planted/Wandered.qml" <<'EOF'
+Piece {
+    active: true
+    function say(launcher) {
+        return Sprouting.fromJoel(launcher);
+    }
+    actions: [{
+        name: "Say You're Back",
+        stays: true,
+        run: shell => piece.say(shell.launcher) && shell.launcher.into("notices")
+    }]
+}
+EOF
+
 if bash "$held" "$work/planted" 2> "$work/said"; then
   echo "the pieces planted with an act that says no place, or stays, passed" >&2
   exit 1
@@ -194,9 +241,9 @@ fi
 named=$(cut -d ' ' -f 1 "$work/said" | sort -u | tr '\n' ' ')
 wrong="Bare.qml Chained.qml Closing.qml Either.qml Elsewhere.qml Last.qml Method.qml "
 wrong+="Referred.qml Second.qml "
-wrong+="Short.qml Spaced.qml Stays.qml Under.qml Unsaid.qml "
+wrong+="Short.qml Spaced.qml Stays.qml Unasked.qml Under.qml Unsaid.qml Wandered.qml "
 if [[ $named != "$wrong" ]]; then
-  echo "of the planted pieces, these failed rather than the fourteen planted wrong: $named" >&2
+  echo "of the planted pieces, these failed rather than the sixteen planted wrong: $named" >&2
   cat "$work/said" >&2
   exit 1
 fi
@@ -216,8 +263,10 @@ declare -A miss=(
   [Short.qml]="says stays"
   [Spaced.qml]="says stays"
   [Stays.qml]="says stays"
+  [Unasked.qml]="says no into"
   [Under.qml]="says stays"
   [Unsaid.qml]="says no into"
+  [Wandered.qml]="says no into"
 )
 for piece in "${!miss[@]}"; do
   if ! grep -F "$piece" "$work/said" | grep -qF "${miss[$piece]}"; then

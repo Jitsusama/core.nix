@@ -3,6 +3,10 @@
 // holds nothing and focus has left it. Return goes to the first cell found,
 // and Escape lets go of the name.
 
+import type { Layer } from "../../local-sites/kit/walk.ts";
+import { found } from "./outline.ts";
+import type { Web } from "./web.ts";
+
 /** What the find asks of the page. */
 interface FinderAsks {
   /** The name being found changed. */
@@ -50,11 +54,27 @@ class Finder {
     return this.#query;
   }
 
+  /** The marks of `web` named like what is being found, or none while nothing is. */
+  found(web: Web): Set<string> | null {
+    if (this.#query.trim() === "") {
+      return null;
+    }
+    const marks = [...web.marks.values()].filter(
+      (mark) => mark.cell !== null && found(mark.cell, this.#query),
+    );
+    return new Set(marks.map((mark) => mark.id));
+  }
+
   /** Shows the line and takes the keys, what it holds selected. */
   open(): void {
     this.#line.hidden = false;
     this.#field.focus();
     this.#field.select();
+  }
+
+  /** The name being found as a layer minus steps out of: let go of. */
+  get layer(): Layer {
+    return [() => this.#query !== "", () => this.letGo()];
   }
 
   /** Lets go of the name being found, so the page shows what it did. */
