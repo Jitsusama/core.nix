@@ -1,0 +1,230 @@
+/**
+ * The quest tool's arguments: each one's name, type and what it means
+ * to each action. They change when an action takes a new argument or
+ * an old one comes to mean more.
+ */
+
+import { StringEnum } from "@earendil-works/pi-ai";
+import { Type } from "@sinclair/typebox";
+import { QUEST_ACTIONS } from "../actions.ts";
+
+/** The quest tool's arguments, which pi checks each call against. */
+export const QUEST_PARAMETERS = Type.Object({
+	action: StringEnum([...QUEST_ACTIONS], {
+		description:
+			"The action. `status` is `show`; a document's id answers its outline.",
+	}),
+	id: Type.Optional(
+		Type.String({
+			description:
+				"The quest or document, loaded or not (default: the focused document, else the README); comma-separated for reparent, conclude, retire and reopen-sessions. conclude/retire: the loaded quest's id seals it, trees pruned; another quest's id sweeps its status and removes its scratch folder (undo restores only status and priority); a document's id ends just that. locate: any id or alias. undo: reverses this session's newest change.",
+		}),
+	),
+	url: Type.Optional(
+		Type.String({
+			description:
+				"create: seed the quest from a Slack thread, GitHub PR or issue.",
+		}),
+	),
+	title: Type.Optional(
+		Type.String({
+			description:
+				"create: the quest's title (its H1). draft: the document's. section: the heading to replace or add, no emoji. retitle: `id`'s new H1. show: the section to read.",
+		}),
+	),
+	parent: Type.Optional(
+		Type.String({
+			description:
+				"create: the parent quest, for a subquest. reparent: the new parent, or `null` for top level.",
+		}),
+	),
+	kind: Type.Optional(
+		Type.String({
+			description:
+				"create, reclassify: quest, subquest or sidequest. think, or draft over think's choice: plan, research, brief or report.",
+		}),
+	),
+	note: Type.Optional(
+		Type.String({
+			description:
+				"think: what the document is about, or what sent it back. create: Summary prose. journal: the Journey entry, dated. spawn: what the new session is for.",
+		}),
+	),
+	body: Type.Optional(
+		Type.String({
+			description:
+				"section: the section's new text, without its heading or any `## ` heading.",
+		}),
+	),
+	reason: Type.Optional(
+		Type.String({
+			description: "retire: why the document is abandoned.",
+		}),
+	),
+	priority: Type.Optional(
+		Type.String({
+			description:
+				"create: driving, active (default), queued, bench or someday. find: filter by it.",
+		}),
+	),
+	status: Type.Optional(
+		Type.String({
+			description: "find: active, paused, blocked, concluded or retired.",
+		}),
+	),
+	target: Type.Optional(
+		Type.String({
+			description: "before/after: the quest id to position against.",
+		}),
+	),
+	ref: Type.Optional(
+		Type.String({
+			description:
+				"alias-add/remove: comma-separated `type:value` (`github-pr:o/r#1`). need-add/remove: comma-separated, as spawn's needs. budget: a provider, `none` or `inherit`; left out, it says which. tree-expand: the zone.",
+		}),
+	),
+	query: Type.Optional(
+		Type.String({
+			description:
+				"find: text in titles, ids, bodies, aliases. locate: what to resolve without `id`. tick/untick/show: an item by its number, text or start; show also takes words no item reads, listing the lines that hold them (`a|b` for either).",
+		}),
+	),
+	since: Type.Optional(
+		Type.String({
+			description: "find: on or after this date (YYYY-MM-DD or ISO).",
+		}),
+	),
+	until: Type.Optional(
+		Type.String({
+			description: "find: on or before this date.",
+		}),
+	),
+	role: Type.Optional(
+		Type.String({
+			description: "who: Cast bullets by role (e.g. owner, reviewer).",
+		}),
+	),
+	name: Type.Optional(
+		Type.String({
+			description:
+				"who: Cast bullets by name. session-attach/rename: the session's label.",
+		}),
+	),
+	layout: Type.Optional(
+		Type.String({
+			description:
+				"spawn, reopen-sessions: window, tab or pane (default: the person's setting, else tab).",
+		}),
+	),
+	terminal: Type.Optional(
+		Type.String({
+			description:
+				"spawn, reopen-sessions: the terminal, e.g. kitty or tmux, or one configured.",
+		}),
+	),
+	host: Type.Optional(
+		Type.String({
+			description:
+				"spawn: attended or background, in the shared pi host (default: spawnHost).",
+		}),
+	),
+	nesting: Type.Optional(
+		Type.String({
+			description:
+				"spawn, reopen-sessions: in nested terminals, innermost (default) or outermost.",
+		}),
+	),
+	machine: Type.Optional(
+		Type.String({
+			description:
+				"spawn: the machine to start on, by name; held there, its window joins here.",
+		}),
+	),
+	needs: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"spawn: what the machine must be, kind=value (e.g. reach=home), or cloud alone; the node picks one.",
+		}),
+	),
+	fence: Type.Optional(
+		Type.String({
+			description:
+				"spawn, need-add/remove: fence or strict. Fence only for work needing no credentials of the person's, reading no stranger's text.",
+		}),
+	),
+	model: Type.Optional(
+		Type.String({
+			description:
+				"spawn: the new session's model, provider/id[:level] (default: this session's).",
+		}),
+	),
+	thinking: Type.Optional(
+		Type.String({
+			description: "spawn: its thinking level, off to max.",
+		}),
+	),
+	command: Type.Optional(
+		Type.String({
+			description:
+				"spawn: the command (default `pi`). It runs past every guard, so spawn only what the user authorized.",
+		}),
+	),
+	cwd: Type.Optional(
+		Type.String({
+			description:
+				"Where spawn starts (default: a reopened session's folder, else the quest's newest tree), the repo tree-add cuts from, a path tree-adopt registers, or the tree tree-release and tree-expand act on.",
+		}),
+	),
+	sessionId: Type.Optional(
+		Type.String({
+			description: "session-*: another session than this one.",
+		}),
+	),
+	field: Type.Optional(
+		Type.String({
+			description:
+				"find: the date since/until read: started, updated (default), due or eta.",
+		}),
+	),
+	refType: Type.Optional(
+		Type.String({
+			description: "find: quests with an alias of this type (e.g. github-pr).",
+		}),
+	),
+	pattern: Type.Optional(
+		Type.String({
+			description: "links: text in the link's value or URL.",
+		}),
+	),
+	scope: Type.Optional(
+		Type.String({
+			description:
+				"conclude/retire: 'quest' or 'document', over what the id implies; with no id, the focused document.",
+		}),
+	),
+	force: Type.Optional(
+		Type.Boolean({
+			description:
+				"tree-release: override its refusals, losing uncommitted work: confirm with the person first. section: let a body drop most of a large section. reopen-sessions: reopen, not list, when the person asks.",
+		}),
+	),
+	dryRun: Type.Optional(
+		Type.Boolean({
+			description:
+				"Say what would change, doing nothing: reparent, spawn, reopen-sessions, budget-sweep, conclude/retire of quests not loaded here.",
+		}),
+	),
+	limit: Type.Optional(
+		Type.Integer({
+			description:
+				"list/find/who: most rows (default 25). necromass: most cells said (default 5).",
+			minimum: 1,
+		}),
+	),
+	offset: Type.Optional(
+		Type.Integer({
+			description: "list/find/who: rows to skip, to page with limit.",
+			minimum: 0,
+		}),
+	),
+});

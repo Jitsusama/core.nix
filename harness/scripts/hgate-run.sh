@@ -1,0 +1,470 @@
+#!/usr/bin/env bash
+# The harness's whole gate at one head, on a machine kept for it, with
+# what it found said in a file for whoever asked: the check (Biome and
+# the counts, the type check, knip, the tests the change reaches, the
+# load check), then test:host where the gate ran it.
+#
+#   HEAD_SHA=SHA BRANCH=NAME [NET=1] HGATE_FOLDER=FOLDER bash hgate-run.sh
+#
+# gate-there-run.sh answers a merge that is being asked, with a word
+# and an exit. This answers a writer before any merge is asked: each
+# head is judged on main alone the minute it is named, several at
+# once, and it lands by what this leaves in ./out/result.txt, whose
+# last line is `ended TIME rc=N`. It is laid on the kept machine as a
+# run folder's run.sh, its settings said before its text, and run
+# there with no words.
+#
+# With NET=1 the commit is a main already made, judged against the
+# main before it. A head lands on the main of that minute where git
+# merges it clean, so the tree that landed may be one no gate judged,
+# and this is the net under it. The gate asks origin for main and
+# judges a head against its merge-base with that, so origin becomes a
+# bare copy of the clone whose main is the commit's first parent: what
+# the landing brought is what is judged, on the main it made. A commit
+# origin's main doesn't hold is no landing, and ends 96.
+#
+# The gate that runs is main's, laid out apart from the checkout once
+# the install is done, never the head's own: a head that rewrote the
+# gate would otherwise pass itself (gate-there-run.sh). A net's main is
+# the commit it judges. Whether main holds a gate, and the folder its
+# word names, are read from the clone's objects before the install, so
+# a run that could judge nothing pays for none. Main is read from origin's branch by its whole
+# name, and no tag is brought, since a tag named origin/main would
+# answer for it. The install runs none of the head's own scripts,
+# loads no pnpmfile, which pnpm reads at an install whatever it is
+# told of scripts, from the folder or from a workspace above it, and
+# takes no pnpm but the machine's, where a head's pin would have pnpm
+# fetch and run another. That is as far as it holds: a head's tests
+# run as this account, beside ./gate and ./out, and may write what
+# the account may. A sum of ./gate is said before the check and taken
+# again after it, and a run whose gate differs then ends 97; a write
+# put back before the check ended is not caught, nor is a write to
+# ./out or to the account's state folder.
+#
+# Where main holds scripts/judged-main.sh, it is told: `move` once
+# main's gate is laid, and at an end of 0 `record TREE`, the tree
+# judged, then `move` again. Main's copy is run, in the clone, with
+# JUDGED_MAIN_REMOTE naming the origin the clone was taken from, since
+# a net's own origin is the bare copy. What it says goes to
+# ./out/judged.log and how it ended is said, and neither changes how
+# this ends: a run judges a commit, and a record that failed is said,
+# not counted.
+#
+# HGATE_PACKAGE names the folder of the repository that holds the
+# package, as a plain path down from its top, where the package isn't
+# the repository's top: `harness` once the harness is a folder of
+# another repository. The install then runs in that folder of the
+# clone, main's gate is laid from the folder's own scripts, as
+# ./gate/scripts all the same, and the tree said and recorded as judged
+# is the folder's, which is what judged-main.sh knows a main by there.
+# The check starts at the clone's top as ever: main's gate reads the
+# folder by its own word. It is the run's to be told, since this file
+# is laid alone and reads no word of the gates' beside it (GATE_FOLDER
+# in gate-objects.sh), so the gate laid is held to it: where main's
+# gate-objects.sh says another folder than the run was told, or main's
+# gate holds no such file where the run was told one, the run ends 96.
+# The folder is one only where the commit's own entry says so: a
+# submodule, a link or a file there is none, whatever its id names.
+#
+# A net of a landing that moved nothing under the folder has no
+# package of its own to judge, and installs nothing. It ends 0, with
+# nothing judged or recorded, only where the judged ref, once main's
+# judged-main.sh was told to move it, names a main on main's first
+# parents that holds the same tree in the folder: the package this
+# main holds is then one a run passed. Otherwise it ends 96 naming the
+# main that last moved the folder, whose net is the one to ask, or to
+# wait for where it is running still.
+#
+# Known wrongs with a folder told. The install runs in a folder of the
+# head's whole checkout, where pnpm reads upward for a workspace file
+# or an .npmrc: what a head keeps above the folder is in no tree
+# recorded here, and main's gate refuses only what its gate-objects.sh
+# names as reaching in. And a landing of the repository's own that
+# changes what lies beside the folder moves no tree this run reads.
+#
+# Settings beside those, each a machine's or a test's to say:
+# HGATE_FOLDER, where ./out is written and the clone made (this file's
+# own folder otherwise, as a run folder's run.sh); HGATE_ORIGIN, the
+# repository (the harness's otherwise); HGATE_RUNTIME, the store path
+# of the runtime pi's hosts are proven on, brought where the machine's
+# own link names none and the machine doesn't hold it.
+#
+# It ends as the check did; 90 where the check passed and either left
+# no log of what it ran, or neither ran test:host nor said none was
+# owed, so the run doesn't stand for the whole gate; 95 where the
+# dependencies didn't install; 96 where the commit or main's gate
+# couldn't be had; 97 where main's gate was written to while it ran;
+# 99 where it couldn't start, with no earlier run's result left.
+set -u
+unset GIT_DIR GIT_WORK_TREE
+HEAD_SHA=${HEAD_SHA:-}
+BRANCH=${BRANCH:-}
+NET=${NET:-}
+ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/agentic-harness.pi.git}
+RUNTIME=${HGATE_RUNTIME:-}
+PACKAGE=${HGATE_PACKAGE:-}
+here=${HGATE_FOLDER:-$(dirname "$(readlink -f "$0")")}
+# Run by its path in a checkout with no folder named, it would clone
+# into the repository's scripts and remove folders there.
+if [[ -e $here/merge-gate.sh ]]; then
+  echo "hgate-run: $here is the repository's own scripts folder, where a run would clone and remove folders, so nothing was judged. Name a run folder in HGATE_FOLDER." >&2
+  exit 99
+fi
+# Ends 99 saying `$*`, with no earlier run's result left to be read as
+# this one's.
+refused() {
+  rm -f "$here/out/result.txt"
+  echo "hgate-run: $*" >&2
+  exit 99
+}
+# Each digit named: a range takes capitals too in some locales.
+[[ ${#HEAD_SHA} == 40 && $HEAD_SHA != *[!0123456789abcdef]* ]] ||
+  refused "HEAD_SHA is '$HEAD_SHA', no full commit id, so nothing was judged."
+# Plain names only: it is written into a refspec, and read as no option.
+[[ $BRANCH =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*$ ]] ||
+  refused "BRANCH is '$BRANCH', no branch's name, so nothing judged $HEAD_SHA."
+# A net takes the commit's own gate, so a word that might have meant
+# no net is never read as one.
+[[ -z $NET || $NET == 1 ]] ||
+  refused "NET is '$NET', neither 1 nor nothing, so nothing judged $HEAD_SHA, as a head or as a net."
+[[ -z $RUNTIME || $RUNTIME == /* ]] ||
+  refused "HGATE_RUNTIME is '$RUNTIME', no path, so nothing judged $HEAD_SHA."
+# Plain names down from the top: it is gone to and written into a
+# pathspec, and read as no option and no way up.
+[[ -z $PACKAGE || $PACKAGE =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$ ]] ||
+  refused "HGATE_PACKAGE is '$PACKAGE', no folder's path down from a repository's top, so nothing judged $HEAD_SHA."
+cd "$here" || exit 99
+here=$(pwd)
+# The clone, and everything an earlier run said here.
+rm -rf out work before.git gate
+mkdir -p out
+# Short, and under /tmp: the hosts' sockets lie under it, and a
+# socket's path is bounded.
+T=$(mktemp -d /tmp/gr.XXXXXX) || exit 99
+R=$here/out/result.txt
+export TMPDIR=$T
+say() { echo "$*" >> "$R"; }
+clock() { date -u +%FT%TZ; }
+# Ends the run as `$1`, said last, with nothing of the clone left.
+ended() {
+  cd "$here" && rm -rf work before.git gate
+  say "ended $(clock) rc=$1"
+  rm -rf "$T"
+  exit "$1"
+}
+: > "$R"
+say "head $HEAD_SHA"
+say "branch $BRANCH"
+say "began $(clock) host $(hostname 2> /dev/null) cores $(nproc 2> /dev/null)"
+for tool in git node pnpm mycelium nix-store; do
+  say "tool $tool $(command -v "$tool" || echo MISSING)"
+done
+
+# The clone, whole, at exactly the head. No tag is brought: one named
+# origin/main would answer for main where main is asked by that name.
+git clone --quiet --no-checkout --no-tags -- "$ORIGIN" work > out/clone.log 2>&1
+rc=$?
+say "part clone rc=$rc"
+[[ $rc == 0 ]] || {
+  say "stopped: the clone failed, out/clone.log says why"
+  ended 96
+}
+cd work || ended 96
+git fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" >> ../out/clone.log 2>&1
+tip=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH")
+main=$(git rev-parse --verify --quiet refs/remotes/origin/main)
+say "branch-tip ${tip:-unread} main ${main:-unread}"
+[[ $tip == "$HEAD_SHA" ]] || say "note: the branch isn't at the head asked, which is judged all the same"
+git checkout -q -B gate-run "$HEAD_SHA" >> ../out/clone.log 2>&1 || {
+  say "stopped: the head isn't in the clone"
+  ended 96
+}
+say "checked-out $(git rev-parse HEAD) dirty $(git status --short | wc -l)"
+
+# The package's tree in the commit `$1`: the commit's own, or the tree
+# of the folder the run was told, and nothing where the commit holds no
+# such folder. The entry's own kind is read, never the kind of the
+# object its id names, as the gates read it (folder_of in
+# gate-objects.sh): a submodule's entry gives whatever id its writer
+# likes, a tree's among them.
+package_tree() {
+  local entry
+  if [[ -z $PACKAGE ]]; then
+    git rev-parse --verify --quiet "$1^{tree}"
+    return
+  fi
+  # From the commit's top wherever the run stands, and in the words
+  # every git says an entry in: MODE KIND ID, a tab, the path.
+  entry=$(git ls-tree --full-tree "$1" -- "$PACKAGE" 2>> "$here/out/clone.log") ||
+    return 1
+  [[ $entry =~ ^040000\ tree\ ([0-9a-f]+)$'\t' ]] || return 1
+  echo "${BASH_REMATCH[1]}"
+}
+judging=$(package_tree HEAD) || {
+  if [[ -n $NET ]]; then
+    say "stopped: main $HEAD_SHA holds no folder $PACKAGE, where the run was told the package is, so there is no package of it to net. Where git couldn't read it, out/clone.log says why"
+  else
+    say "stopped: the head holds no folder $PACKAGE, where the run was told the package is. A branch cut before the package came there is rebased on main. Where git couldn't read it, out/clone.log says why"
+  fi
+  ended 96
+}
+
+# A net is of a landing: a commit main holds, with a main before it.
+before=
+unmoved=
+if [[ -n $NET ]]; then
+  git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/main 2>> ../out/clone.log || {
+    say "stopped: a net is of a commit main holds, and origin's main ${main:-unread} doesn't hold this one"
+    ended 96
+  }
+  before=$(git rev-parse --verify --quiet "$HEAD_SHA^1")
+  [[ -n $before ]] || {
+    say "stopped: the head has no first parent to be judged against"
+    ended 96
+  }
+  was=$(package_tree "$before") || {
+    say "stopped: the main before it, $before, holds no folder $PACKAGE, so what the landing brought there can be judged against nothing"
+    ended 96
+  }
+  # Only a folder can stand unmoved: a commit's own tree is its change.
+  [[ -z $PACKAGE || $was != "$judging" ]] || unmoved=1
+fi
+
+# Main's gate, as the clone's objects hold it. A net's main is the
+# commit. From a folder it is the folder's own tree that is laid, so
+# ./gate holds main's scripts and nothing else, as from a top.
+from=$main
+[[ -z $NET ]] || from=$HEAD_SHA
+laying=$from
+[[ -z $PACKAGE || -z $from ]] || laying=$(package_tree "$from") || laying=
+has_gate=
+[[ -z $laying ]] || ! git cat-file -e "$laying:scripts/lent-check.sh" 2>> ../out/clone.log || has_gate=1
+[[ -n $has_gate ]] || {
+  say "stopped: main's ${from:-unread} holds no gate to judge with${PACKAGE:+ in its folder $PACKAGE}"
+  ended 96
+}
+# That gate reads the package where its own word says, so the run is
+# held to that word: one told another folder would install in one
+# package and record its tree while main's gate judged another. The
+# word is read as the text of its one line, which is how the gates'
+# own tests write it; a word bash would read otherwise ends the run
+# here, judging nothing.
+reads=
+if word=$(git cat-file blob "$laying:scripts/gate-objects.sh" 2>> ../out/clone.log); then
+  reads=$(sed -n 's/^GATE_FOLDER=//p' <<< "$word" | head -n 1)
+elif [[ -n $PACKAGE ]]; then
+  say "stopped: main's ${from} holds no gate-objects.sh among its gate's scripts, so its gate reads no folder, and the run was told the package is in $PACKAGE (HGATE_PACKAGE)"
+  ended 96
+fi
+[[ $reads == "$PACKAGE" ]] || {
+  say "stopped: main's gate reads the package from '$(tr -d '\000-\037\177' <<< "$reads" | cut -c1-80)' (GATE_FOLDER in its gate-objects.sh), and the run was told '$PACKAGE' (HGATE_PACKAGE)"
+  ended 96
+}
+
+# None of the head's own scripts run here, and main's gate isn't laid
+# yet for one to reach (gate-there-run.sh). Nor is its pnpmfile
+# loaded, or a pnpm its pin names fetched: either is the head's code,
+# run where a process it left could write the gate before its first
+# sum. The cost: a head that needs a pnpmfile to install, or pins
+# another pnpm than this machine's, ends 95 and can't be judged by a
+# kept run, so a head that moves the pin waits on the machine's pnpm;
+# the harness holds no pnpmfile. The install is the package's
+# install, so it runs where the package is, and not at all for a
+# landing that brought no package of its own.
+if [[ -n $unmoved ]]; then
+  say "part install skipped: the landing moved nothing under $PACKAGE"
+else
+  (cd "./$PACKAGE" && pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --pm-on-fail=error) > ../out/install.log 2>&1
+  rc=$?
+  say "part install rc=$rc"
+  [[ $rc == 0 ]] || {
+    say "stopped: the install failed, out/install.log's end says why. It loads no pnpmfile and takes no pnpm but this machine's, so a head that needs a pnpmfile or pins another pnpm can't install here"
+    ended 95
+  }
+fi
+# The gate judges whatever the checkout stands at, so it is read again.
+at=$(git rev-parse HEAD)
+[[ $at == "$HEAD_SHA" ]] || {
+  say "stopped: the install left the checkout at $at, which isn't the head"
+  ended 96
+}
+
+# Main's gate, laid apart from the checkout, where nothing lay: the
+# run removed any gate at its start, so one here now is the install's
+# doing, and what it held would be summed as main's.
+mkdir ../gate 2>> ../out/clone.log || {
+  if [[ -e ../gate || -L ../gate ]]; then
+    say "stopped: a gate lay beside the clone before main's was laid, which only the install could have made, so main's wasn't laid over it and nothing was judged"
+  else
+    say "stopped: main's ${from}'s gate couldn't be laid, out/clone.log says why"
+  fi
+  ended 96
+}
+git archive "$laying" scripts 2>> ../out/clone.log | tar -x -C ../gate 2>> ../out/clone.log
+gate=$here/gate/scripts
+[[ -f $gate/lent-check.sh ]] || {
+  say "stopped: main's ${from}'s gate couldn't be laid, out/clone.log says why"
+  ended 96
+}
+# One sum over every file laid, by its name and what it holds.
+gate_sum() {
+  (cd "$here/gate" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+}
+laid=$(gate_sum)
+say "gate ${from}'s own, laid apart from the checkout, sum $laid"
+
+# Tells main's judged-main.sh `$@`, where main holds one, and says how
+# that ended.
+judged() {
+  [[ -f $gate/judged-main.sh ]] || return 0
+  JUDGED_MAIN_REMOTE=$ORIGIN bash "$gate/judged-main.sh" "$@" >> "$here/out/judged.log" 2>&1
+  say "judged: $* rc=$?"
+}
+judged move
+
+# A landing that moved nothing under the folder brought no package of
+# its own. It is done with only where the judged ref, as it now
+# stands, names a main that holds the same tree in the folder: the
+# ref is moved only to a main whose tree a run recorded as passing,
+# so the package this main holds is then a judged one, whichever main
+# it was judged at. The ref is written by whoever may push to origin,
+# so what it names is held to main's first parents, as a follower
+# holds it, and main is read again where the ref names a landing made
+# since the clone.
+if [[ -n $unmoved ]]; then
+  on_main() {
+    git rev-list --first-parent refs/remotes/origin/main 2>> ../out/clone.log | grep -qxF -- "$1"
+  }
+  names=
+  [[ ! -f $gate/judged-main.sh ]] ||
+    names=$(JUDGED_MAIN_REMOTE=$ORIGIN bash "$gate/judged-main.sh" read 2>> "$here/out/judged.log" | tail -n 1)
+  [[ $names =~ ^[0-9a-f]{40}$ ]] || names=
+  holds=
+  if [[ -z $names ]]; then
+    said="no main, or couldn't be read (out/judged.log says which)"
+  else
+    on_main "$names" ||
+      git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
+    if on_main "$names"; then
+      holds=$(package_tree "$names")
+      said="$names, which holds ${holds:-no folder} there, not this main's $judging"
+    else
+      said="$names, which isn't among main's first parents"
+    fi
+  fi
+  if [[ -n $holds && $holds == "$judging" ]]; then
+    say "net: main $HEAD_SHA moved nothing under $PACKAGE, and the judged ref names $names, which holds the same tree there, $judging, so nothing new was judged"
+    ended 0
+  fi
+  last=$(git rev-list -1 --first-parent "$HEAD_SHA" -- "$PACKAGE" 2>> ../out/clone.log)
+  say "stopped: main $HEAD_SHA moved nothing under $PACKAGE, so it has no package of its own to judge, and the judged ref names $said. The main that last moved the folder is ${last:-unread}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask"
+  ended 96
+fi
+
+if [[ -n $NET ]]; then
+  git clone --quiet --bare . ../before.git >> ../out/clone.log 2>&1 || {
+    say "stopped: no bare copy of the clone could be made"
+    ended 96
+  }
+  git -C ../before.git update-ref refs/heads/main "$before"
+  git -C ../before.git config uploadpack.allowAnySHA1InWant true
+  git remote set-url origin "$here/before.git"
+  git update-ref refs/remotes/origin/main "$before"
+  say "net: main $HEAD_SHA judged against the main before it, $before"
+fi
+
+# The hosts' runtime: the machine's own link, else the one named,
+# brought where the machine doesn't hold it. One the run was handed
+# from outside is no word on what was found here.
+link=${XDG_STATE_HOME:-$HOME/.local/state}/pi-host/runtime
+rt=$(readlink -f "$link" 2> /dev/null)
+if [[ -z $rt || ! -e $rt ]] && [[ -n $RUNTIME ]]; then
+  [[ -e $RUNTIME ]] || nix-store -r "$RUNTIME" > ../out/runtime.log 2>&1
+  rt=$RUNTIME
+fi
+if [[ -n $rt && -e $rt ]]; then
+  export PI_HOST_RUNTIME=$rt
+  say "runtime $rt"
+else
+  unset PI_HOST_RUNTIME
+  why="this machine's link names none"
+  [[ -z $RUNTIME ]] || why="$why, and $RUNTIME couldn't be brought (out/runtime.log says why)"
+  say "runtime MISSING: $why, so the gate refuses a change pi hosts run"
+fi
+
+# The check: main's gate at this commit, against main. Its logs are
+# this run's own: what an earlier run left at the commit is no word on
+# this one. It is told it is judging, so a gate that finds itself on no
+# cloud machine refuses, where it would ask one that reads another
+# origin (gate-there.sh).
+unsaid=()
+G=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here/$HEAD_SHA
+rm -f "$G".lent-check.log "$G".test-host*.log
+began=$(clock)
+GATE_THERE_JUDGING=1 bash "$gate/lent-check.sh" > ../out/gate.log 2>&1
+check=$?
+say "part check rc=$check began $began ended $(clock)"
+after=$(gate_sum)
+# What the logs hold is the head's to print, so each read is bounded,
+# and no return or escape of its own reaches whoever reads the result.
+plain() { tr -d '\000-\010\013-\037\177'; }
+grep -E "^(merge-gate|lent-check-gate|host-gate|✕)" ../out/gate.log | tail -n 40 | plain | cut -c1-300 >> "$R"
+counts() { grep -E "$1" "$2" | tail -n 8 | plain | cut -c1-160 | tr -s ' ' | tr '\n' ';'; }
+if [[ -f $G.lent-check.log ]]; then
+  say "check counts: $(counts "Test Files|Tests  " "$G.lent-check.log")"
+  grep -nE "^ FAIL|^ +× " "$G.lent-check.log" | cut -c1-300 > ../out/check-failed.txt
+  tail -n 300 "$G.lent-check.log" > ../out/check-tail.log
+else
+  say "check counts: none, the check's own log wasn't written"
+  [[ $check != 0 ]] || unsaid+=("the check ended 0 and left no log of what it ran")
+fi
+
+# test:host: run by the gate where the change touches what hosts run,
+# and not owed where the gate's own line says no host runs what
+# changed. A gate that passed and said neither judged less than the
+# whole, which is said and ends 90.
+log=$G.test-host.log
+if [[ -f $log ]]; then
+  say "part test-host ran in the gate"
+  say "test-host counts: $(counts "Test Files|Tests  |Duration" "$log")"
+  grep -E "^ (✓|❯|×|↓) \|process\| tests/host/(parity|soak)" "$log" | tail -n 20 | plain | cut -c1-160 >> "$R"
+  grep -nE "^ FAIL|^ +× " "$log" | cut -c1-300 > ../out/test-host-failed.txt
+  tail -n 300 "$log" > ../out/test-host-tail.log
+elif grep -q "^host-gate: .* touches nothing pi hosts run, so test:host isn't needed" ../out/gate.log; then
+  say "part test-host not owed: the gate found no host runs what changed"
+elif [[ $check != 0 ]]; then
+  say "part test-host skipped: the check failed before it"
+else
+  say "part test-host unsaid: the gate neither ran it nor said none was owed"
+  unsaid+=("test:host, as said above")
+fi
+# What the gate asked twice, and what failed once: read, never judged here.
+logs=("$G".test-host*.log)
+[[ -e ${logs[0]} ]] || logs=()
+say "host logs ${#logs[@]} asked-twice-lines $(cat ${logs[@]+"${logs[@]}"} ../out/gate.log 2> /dev/null | grep -ci "asked twice")"
+say "asked-twice record lines $(wc -l < "${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/asked-twice.log" 2> /dev/null || echo none)"
+if [[ -f $G.lent-check.log ]]; then
+  say "failed-once $(grep -c "failed once" "$G.lent-check.log") running-again $(grep -c "running again" "$G.lent-check.log") $(counts "Duration" "$G.lent-check.log")"
+fi
+say "tree $judging main $(git rev-parse refs/remotes/origin/main) load $(cut -d' ' -f1-3 /proc/loadavg 2> /dev/null)"
+[[ -z $PACKAGE ]] || say "package $PACKAGE, whose tree that is, in the commit's whole tree $(git rev-parse 'HEAD^{tree}')"
+say "left $(git status --short | wc -l) changed files in the clone at $(git rev-parse HEAD)"
+
+worst=$check
+for what in ${unsaid[@]+"${unsaid[@]}"}; do
+  say "unsaid: $what, so this run alone doesn't stand for the whole gate"
+  worst=90
+done
+if [[ $after != "$laid" ]]; then
+  say "gate CHANGED while the check ran, from sum $laid to $after, so what judged wasn't main's alone"
+  worst=97
+fi
+if [[ $worst == 0 ]]; then
+  if [[ -f $gate/judged-main.sh ]]; then
+    judged record "$judging"
+    judged move
+  else
+    say "judged: unrecorded, main's $from holds no scripts/judged-main.sh"
+  fi
+fi
+ended "$worst"

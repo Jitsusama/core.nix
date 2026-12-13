@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# lent-check.sh, as hgate-run's tests stand it in on an origin's main:
+# it says that main's gate judged, the commit it stands at, the main
+# origin itself answers (as the gate asks it, never the checkout's own
+# record of it), the runtime and whether it was told it is judging,
+# leaves the logs the gate leaves under the state folder, and ends as
+# the commit says. The commit's `host` file says what became of
+# test:host (`ran`, `unowed`, or no file where the gate says neither);
+# its `ends` file, how the check ends; a `nolog` file, that the check
+# left no log of its own; a `spoils` file, what it wrote into the
+# folder it was run from (`file`, one more there; `line`, one more
+# line in this script as laid); a `says` file, lines of the commit's
+# own that the check printed.
+sha=$(git rev-parse HEAD)
+main=$(git ls-remote "$(git remote get-url origin)" refs/heads/main | cut -f1)
+echo "lent-check-gate: main's gate judged $sha against $main, runtime ${PI_HOST_RUNTIME-none}"
+echo "lent-check-gate: told it is judging: ${GATE_THERE_JUDGING-no}"
+state=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here
+mkdir -p "$state"
+[[ -f nolog ]] || printf ' Test Files  3 passed (3)\n      Tests  28 passed (28)\n' > "$state/$sha.lent-check.log"
+case $(cat spoils 2> /dev/null) in
+  file) touch "$(dirname "$0")/spoiled" ;;
+  line) echo "# a line more" >> "$0" ;;
+esac
+[[ ! -f says ]] || cat says
+case $(cat host 2> /dev/null) in
+  ran)
+    printf ' Test Files  56 passed (56)\n      Tests  248 passed (248)\n' > "$state/$sha.test-host.log"
+    echo "host-gate: test:host passed here at $sha"
+    ;;
+  unowed)
+    echo "host-gate: $sha touches nothing pi hosts run, so test:host isn't needed"
+    ;;
+esac
+exit "$(cat ends 2> /dev/null || echo 0)"
