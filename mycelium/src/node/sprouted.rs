@@ -35,6 +35,11 @@ impl<S: Store> Shared<S> {
         if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
             return Answer::Refused(refused);
         }
+        // Held to what a sprout may name before who asks is read, so
+        // one that names too much costs no reading and logs no key.
+        if let Some(why) = sprout::keys_refused(&asked.tolerates, &self.realm) {
+            return Answer::Err(why);
+        }
         let by = match self.judged().await {
             Ok((by, _)) => by,
             Err(why) => return Answer::Err(why),

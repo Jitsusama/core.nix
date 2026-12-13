@@ -27,7 +27,7 @@ mod quest;
 
 use asks::placed_by_needs;
 pub use asks::start;
-pub use left_out::{LeftOut, keys_said};
+pub use left_out::{LeftOut, keys_refused, keys_said};
 pub use quest::{QUEST_KEY, a_quests_id, came_from, quest_refused, works_in};
 use quest::{SEED_QUESTED, left_to_first_words, makes_first, told_first};
 
