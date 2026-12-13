@@ -662,6 +662,86 @@ fn two_kinds_of_finding_in_one_second_each_keep_a_file() {
 }
 
 #[test]
+fn two_kinds_of_finding_written_at_once_each_keep_a_file() {
+    // A round settles a folder's gate while its settler tells who broke
+    // the same check at the same head, each on a thread of its own: both
+    // saw no file under the name and wrote it, so one finding was lost.
+    let state = state("two-kinds-at-once");
+    for commit in 0..50 {
+        let commit = format!("n{commit}");
+        let finding =
+            |kind: &str| json!({ "kind": kind, "test": "gate-a", "commit": commit.as_str() });
+        // Both begin together, so the two writes meet at each try.
+        let together = std::sync::Barrier::new(2);
+        thread::scope(|scope| {
+            for kind in ["gate-unpassed", "failed"] {
+                let (state, together, finding) = (&state, &together, finding(kind));
+                scope.spawn(move || {
+                    together.wait();
+                    state.find_anew(&finding).expect("a finding is written")
+                });
+            }
+        });
+        for kind in ["gate-unpassed", "failed"] {
+            assert!(
+                state.found(kind, "gate-a", &commit),
+                "of two findings written at once at {commit}, {kind} was lost"
+            );
+        }
+    }
+}
+
+#[test]
+fn one_finding_found_by_many_at_once_is_written_once() {
+    // Finding looks for the finding and then writes it: two threads that
+    // both looked before either wrote would each write one.
+    let state = state("one-kind-at-once");
+    let finding = json!({ "kind": "failed", "test": "gate-a", "commit": "n" });
+    let together = std::sync::Barrier::new(8);
+    let mut written: Vec<PathBuf> = thread::scope(|scope| {
+        let finders: Vec<_> = (0..8)
+            .map(|_| {
+                let (state, together, finding) = (&state, &together, &finding);
+                scope.spawn(move || {
+                    together.wait();
+                    state.find(finding).expect("a finding is written or kept")
+                })
+            })
+            .collect();
+        finders
+            .into_iter()
+            .map(|finder| finder.join().expect("a finder"))
+            .collect()
+    });
+    written.dedup();
+    let kept = fs::read_dir(state.root.join("findings"))
+        .expect("the findings folder")
+        .count();
+    assert_eq!(
+        (written.len(), kept),
+        (1, 1),
+        "one finding found by eight at once was written under {written:?}, {kept} files kept"
+    );
+}
+
+#[test]
+fn a_writers_partial_beside_the_findings_is_no_finding() {
+    // A write goes through a partial beside the file, which holds the
+    // finding's words until it is taken away.
+    let state = state("partial-is-none");
+    let finding = json!({ "kind": "failed", "test": "gate-a", "commit": "n" });
+    fs::write(
+        state.root.join("findings/1-n-gate-a.7-0.partial"),
+        finding.to_string(),
+    )
+    .expect("the partial");
+    assert!(
+        !state.found("failed", "gate-a", "n"),
+        "a writer's partial was read as a finding written"
+    );
+}
+
+#[test]
 fn the_holds_that_stand_are_kept_as_one_with_what_stops_switches_first() {
     let state = state("holds");
     assert!(state.holds().is_empty(), "a state with no hold named one");
