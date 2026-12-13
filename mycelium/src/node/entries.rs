@@ -38,7 +38,7 @@
 //! bytes or more, or [`LONGEST`] has passed. The node asks no
 //! reader again and keeps nothing of an ask or of what was said.
 //! Its log says that a reader failed and how, the last line the
-//! reader wrote on its error stream with it ([`WHY_MOST`]), and
+//! reader wrote on its error stream with it ([`last_word`]), and
 //! never a line said; it names a session only by the id an asker
 //! it hung up on asked for ([`offered`]).
 //!
@@ -76,6 +76,8 @@ use super::{Shared, entries_shape, recall, write};
 use crate::run::{BACKLOG, PIECE};
 use crate::store::Store;
 use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
+
+mod last_word;
 
 /// How many asks for entries this node answers at once.
 pub const HERE_AT_ONCE: usize = 4;
@@ -164,10 +166,6 @@ pub const LONGEST: Duration = Duration::from_secs(5 * 60);
 /// stands it is how long its asker has to take each line
 /// ([`offered`]).
 pub const LAST_WITHIN: Duration = Duration::from_secs(30);
-
-/// The most bytes of what a reader wrote last on its error stream
-/// that the node keeps, to say why it ended badly ([`last_word`]).
-const WHY_MOST: usize = 256;
 
 /// The longest line of a reader's the node holds: the longest a
 /// log's line is read as an entry by the harness's reader, and the
@@ -336,23 +334,6 @@ impl Pace {
     }
 }
 
-/// Reads what a reader `wrote` on its error stream to that
-/// stream's end, as it comes, so a reader that writes there never
-/// waits on the node, and keeps the last [`WHY_MOST`] bytes. Answers
-/// the last line among them that holds anything, as the words a
-/// failure ends with: the reader's own of why it ended, which
-/// until the change after 12 December 2026 the node never read.
-async fn last_word(wrote: Option<tokio::process::ChildStderr>) -> Option<String> {
-    let (mut wrote, mut kept, mut piece) = (wrote?, Vec::new(), [0; 1024]);
-    while let Ok(read @ 1..) = wrote.read(&mut piece).await {
-        kept.extend_from_slice(&piece[..read]);
-        kept.drain(..kept.len().saturating_sub(WHY_MOST));
-    }
-    let kept = String::from_utf8_lossy(&kept);
-    let mut lines = kept.lines().rev().map(str::trim);
-    (lines.find(|line| !line.is_empty())).map(|last| format!(": {last}"))
-}
-
 /// Runs the reader, a program and its words, with `asked` on its
 /// input, and sends each line it prints to `said` as it comes, a
 /// piece at a time ([`follow`]). Answers how it ended, or nothing
@@ -380,7 +361,7 @@ async fn tell(
         Err(error) => return Some(Entered::Failed(format!("{program} didn't start: {error}"))),
     };
     let group = Group::of(&child);
-    let mut why = tokio::spawn(last_word(child.stderr.take()));
+    let mut why = tokio::spawn(last_word::last_word(child.stderr.take()));
     let (asked, said) = ((asked, realm, stands), (said, &mut why));
     let ended = follow(program, &mut child, asked, said).await;
     let _ = child.start_kill();
