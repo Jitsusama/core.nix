@@ -1,7 +1,7 @@
 //! The tests of what a head of ours that merges on its gate unread is
 //! told of a round under it: the newest of its own commits a round read
-//! in full is named, so the line says what no round read rather than
-//! that none read its change.
+//! in full is named, so its writer isn't told only that none read its
+//! change.
 
 use std::fs;
 
@@ -26,12 +26,11 @@ fn taken_by(repo: &Path, head: &str, rounds: &[seen::Read]) -> Result<Option<Str
 /// What a head is told of the round that read `read`, under it.
 fn told_below(read: &str, head: &str) -> String {
     format!(
-        "{}; a round did read {}, a commit under it, in full, so what no round read is \
-         what {} adds over that; it merges on its green gate all the same, and a council \
-         (review_ask) at this head runs beside it, its findings the next change",
+        "{}; a round did read {}, a commit under it, in full; it merges on its green gate \
+         all the same, and a council (review_ask) at this head runs beside it, its \
+         findings the next change",
         seen::unread(short(head)),
-        short(read),
-        short(head)
+        short(read)
     )
 }
 
@@ -56,8 +55,8 @@ fn an_unread_head_of_ours_is_told_the_newest_commit_under_it_a_round_read() {
     let partway = taken_by(&repo, &head, &[round(&second, Some(&first))]);
     let aside = taken_by(&repo, &head, &[round(&"0".repeat(40), None)]);
     let none = taken_by(&repo, &head, &[]);
-    // One that read the head itself from the second commit read what
-    // the head adds over the first, so that isn't said to be unread.
+    // One that read the head itself from the second commit is said by
+    // the line's opening, and the commit read in full beside it.
     let both = taken_by(
         &repo,
         &head,
@@ -73,8 +72,7 @@ fn an_unread_head_of_ours_is_told_the_newest_commit_under_it_a_round_read() {
             short(&first)
         ))),
         "a head a round read from partway up, over a commit read in full, wasn't told both, \
-         or was told that what it adds over the one read in full is what no round read: \
-         {both:?}"
+         or was told more of the commit read in full than that a round read it: {both:?}"
     );
     assert_eq!(
         oldest,

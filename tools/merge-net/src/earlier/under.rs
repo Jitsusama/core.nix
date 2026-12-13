@@ -67,12 +67,12 @@ fn read_below(
 }
 
 /// What a head that merges on its gate unread is told of the round
-/// [`read_below`] finds under it; nothing where there is none. Where a
-/// round read the head itself from partway up its branch, which the
-/// line before this says with its base, what the head adds over the
-/// commit read in full is not what no round read, so that isn't said:
-/// which commits the two leave unread between them is the writer's to
-/// see from the ids.
+/// [`read_below`] finds under it; nothing where there is none. It names
+/// the commit and concludes nothing from it. Its first wording went on
+/// to say that what no round read is what the head adds over that
+/// commit, which a round that read the head, or a commit between the
+/// two, from partway up its branch made false, as did one only a
+/// mirror holds: which commits stay unread is the writer's to see.
 pub(super) fn told_below(
     repo: &Path,
     commit: &str,
@@ -80,18 +80,10 @@ pub(super) fn told_below(
     rounds: &HashSet<seen::Read>,
 ) -> Option<String> {
     let read = read_below(repo, commit, main, rounds)?;
-    let below = format!(
+    Some(format!(
         "a round did read {}, a commit under it, in full",
         short(&read)
-    );
-    Some(if rounds.iter().any(|round| round.commit == commit) {
-        below
-    } else {
-        format!(
-            "{below}, so what no round read is what {} adds over that",
-            short(commit)
-        )
-    })
+    ))
 }
 
 /// The newest commit under `commit`, off `main`, in the repo at `repo`,
