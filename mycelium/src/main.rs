@@ -3445,15 +3445,15 @@ struct ReceptorWants {
 }
 
 /// Prints the cover of `source` that the node at `socket` holds, a unit
-/// a line, asked of the worker socket `roomed` where this process is
+/// a line, asked of the worker socket `worker` where this process is
 /// told one and has no node's socket, as a worker machine's reader hasn't. Only
 /// a word that can't be a source is asked wrongly; the node failing,
 /// whatever way, is the run's failure. Every unit is read before any
 /// is printed and they go in one write, so only a write that itself
 /// fails part way leaves lines behind a run that failed.
-fn receptor_wants(socket: &Path, roomed: Option<&Path>, source: &str) -> io::Result<()> {
+fn receptor_wants(socket: &Path, worker: Option<&Path>, source: &str) -> io::Result<()> {
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
-    let units = match roomed {
+    let units = match worker {
         Some(worker) => mycelium::sense::wanted_roomed(worker, source, SWARM_WITHIN)?,
         None => mycelium::sense::wanted(socket, source, SWARM_WITHIN)?,
     };
@@ -4241,8 +4241,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         );
     }
     let worker = own.or(past);
-    let roomed = worker.as_deref().filter(|_| held);
-    let reads = roomed.unwrap_or(&socket);
+    let in_hold = worker.as_deref().filter(|_| held);
+    let reads = in_hold.unwrap_or(&socket);
     // A run that fails on no node answering names a node's socket that
     // isn't there, and nothing of the socket this process was told.
     let unasked = worker
@@ -4261,11 +4261,11 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         // A session on a worker machine has no node socket, so the end it asks
         // of a hold goes to the worker socket its node named to it,
         // which ends only a lane its cell sprouted beside.
-        if let (Tree::End(id, tree), Some(_)) = (&asked, roomed) {
+        if let (Tree::End(id, tree), Some(_)) = (&asked, in_hold) {
             return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
         }
         // Nor, under another account's node, a socket that says what it keeps.
-        if let (Tree::HoldsKept, Some(_)) = (&asked, roomed.filter(|at| taken::anothers(at))) {
+        if let (Tree::HoldsKept, Some(_)) = (&asked, in_hold.filter(|at| taken::anothers(at))) {
             let machine = place::machine(None, &place::state())?;
             tell!("mycelium: {}", taken::holds_kept(&machine));
             return Ok(ExitCode::from(Exit::Refused.code()));
@@ -4273,7 +4273,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         // Nor may it read the folder of holds, its node's alone, so
         // the hold it runs in is read of that node, beside what it
         // holds itself.
-        if let (Tree::Holds | Tree::Held(_), Some(worker)) = (&asked, roomed) {
+        if let (Tree::Holds | Tree::Held(_), Some(worker)) = (&asked, in_hold) {
             let only = match &asked {
                 Tree::Held(id) => Some(id.as_str()),
                 _ => None,
@@ -4321,7 +4321,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         // A session on a worker machine may open none of its node's state, so
         // its share of a quest made there, to no machine by name,
         // is asked of the worker socket its node named to it.
-        Action::Share(sharing) => match roomed.filter(|_| sharing.to.is_none()) {
+        Action::Share(sharing) => match in_hold.filter(|_| sharing.to.is_none()) {
             Some(worker) => share_own(worker, &sharing),
             None => share(sharing, realm, &socket),
         },
@@ -4336,7 +4336,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
             // itself goes to the worker socket its node named to it.
-            if let (true, Some(why), Some(worker)) = (itself, why.as_deref(), roomed) {
+            if let (true, Some(why), Some(worker)) = (itself, why.as_deref(), in_hold) {
                 return carry_own(worker, (&quest, &to), why).map(|()| ExitCode::SUCCESS);
             }
             let timings = timings_kept(&here);
@@ -4380,7 +4380,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Rests(Lines) => print_rests(&socket),
         Action::Unanswered(output) => unanswered(reads, &output),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
-        Action::Health { here, lines: Lines } => health(reads, roomed.is_some(), here, realm),
+        Action::Health { here, lines: Lines } => health(reads, in_hold.is_some(), here, realm),
         Action::HoldOff {
             here, far, minutes, ..
         } => {
@@ -4398,10 +4398,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Networks(asked) => networks(&socket, worker.as_deref(), &realm, &asked),
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(reads, &asked),
-        Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, roomed, act),
+        Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, in_hold, act),
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Say(said) => receptor_said(said, realm),
-            ReceptorAct::Wants(asked) => receptor_wants(&socket, roomed, &asked.source),
+            ReceptorAct::Wants(asked) => receptor_wants(&socket, in_hold, &asked.source),
             ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
@@ -4412,7 +4412,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Stood {
             machine,
             lines: Lines,
-        } => print_stood(reads, roomed.is_some(), machine),
+        } => print_stood(reads, in_hold.is_some(), machine),
         Action::Stands { sessions, output } => print_stands(reads, &sessions, output.json()),
         Action::Claims {
             folder,
@@ -4484,7 +4484,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         ),
         Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
-        Action::Run(asked) => return run_there(&socket, roomed, asked),
+        Action::Run(asked) => return run_there(&socket, in_hold, asked),
         Action::Act(asked) => return Ok(act_there(&socket, asked)),
         Action::Lend {
             act: LendAct::Serve { listen, budget },
@@ -7158,13 +7158,13 @@ const HEALTH_WITHIN: std::time::Duration = std::time::Duration::from_secs(4);
 
 /// Prints how the realm's network stands, as [`mycelium::health`] says:
 /// with what this machine's store keeps of each link, or, where
-/// `roomed`, a session asking the worker socket its node named to it,
+/// `held`, a session asking the worker socket its node named to it,
 /// as that node alone answered. Such a session's account is another
 /// than its node's and keeps nothing of a link, so its store is neither
 /// read nor made, and this machine is named as `--machine` says, else
 /// as that account recorded it, else as the system does.
-fn health(socket: &Path, roomed: bool, here: Here, realm: String) -> io::Result<()> {
-    let (store, realm, machine) = if roomed {
+fn health(socket: &Path, held: bool, here: Here, realm: String) -> io::Result<()> {
+    let (store, realm, machine) = if held {
         let state = here.state.unwrap_or_else(place::state);
         let machine = place::machine(here.machine.as_deref(), &state)?;
         (None, realm, machine)
@@ -11950,17 +11950,17 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
 
 /// Lists the quests a node holds, or shows one quest or prints one
 /// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
-/// node at `socket`, or of the worker socket `roomed`, which a session
+/// node at `socket`, or of the worker socket `worker`, which a session
 /// on a worker machine was told and held in this realm asks instead. Asked for
 /// JSON, the node's answer is printed as it gave it. A document goes
 /// whole into a pipe, and to a terminal with what would steer it
 /// escaped; one a worker machine's node read from another machine is said on
 /// stderr to be that machine's copy, where no pipe of it takes the
 /// line.
-fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
+fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
     use mycelium::hyphae::{self, Through};
     use std::io::IsTerminal as _;
-    let through = roomed.map_or(Through::Node(socket), Through::Worker);
+    let through = worker.map_or(Through::Node(socket), Through::Worker);
     match act {
         HyphaeAct::List { after, output } => {
             let page = hyphae::list(through, after.as_deref())?;
@@ -12030,7 +12030,7 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 /// at `socket` answers it, its own socket or the worker socket a
 /// session on a worker machine was told: the answer alone, a line of JSON, or
 /// nothing where it is refused or unreached, which fails saying why.
-/// A worker socket, asked where `roomed`, whose node is from before
+/// A worker socket, asked where `held`, whose node is from before
 /// it answered this refuses in its words for a line that names no
 /// ask it knows, so what to do is said with them; a machine's own
 /// refusal never reads as that, since the node says one that begins
@@ -12040,14 +12040,14 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 /// came. A socket named with `--socket` is asked as a node's own,
 /// a worker socket named so among them, so its words are said as
 /// they came too.
-fn print_stood(socket: &Path, roomed: bool, machine: String) -> io::Result<()> {
+fn print_stood(socket: &Path, held: bool, machine: String) -> io::Result<()> {
     match Client::connect(socket)?.ask(&Request::Stood { machine })? {
         Ok(Response::Stood(stood)) => print_line(&stood),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than how a take went",
         )),
         Err(why)
-            if roomed
+            if held
                 && why
                     .strip_prefix(NO_SUCH_ASK)
                     .is_some_and(|rest| rest.starts_with(": unknown variant `Stood`")) =>
