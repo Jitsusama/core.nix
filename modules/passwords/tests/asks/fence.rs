@@ -278,8 +278,39 @@ fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
             "the journal names a row that is a path under home: {logged}"
         );
         assert!(
+            !logged.contains("hiding this machine's own rows"),
+            "the journal says rows are hidden by while {row:?} refuses every ask: {logged}"
+        );
+        assert!(
             !released(&running),
             "the manager was asked to release over {row:?}"
         );
     }
+}
+
+#[test]
+fn a_row_that_is_no_path_alone_is_named_with_no_count_of_others() {
+    // One mistyped row is what a machine most often has: its refusal
+    // counts no others.
+    let running =
+        Running::releasing_hiding("asks-own-single", &[LISTED], &[".own-file", "/etc/passwd"]);
+    let argv = saying(&stored_bash());
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let id = "6323456789abcdef0123456789abcdef";
+    put_up(&running, id, LISTED, &argv);
+    let answered = answer(&running, id);
+    assert_eq!(
+        (answered["state"].as_str(), answered["why"].as_str()),
+        (
+            Some("refused"),
+            Some(
+                format!(
+                    "this machine's own hidden row \"/etc/passwd\" ({SETTING}) is no path under \
+                     home, and no ask mends it; tell your orchestrator, as a finding"
+                )
+                .as_str()
+            )
+        ),
+        "the answer over the one row that is no path: {answered}"
+    );
 }

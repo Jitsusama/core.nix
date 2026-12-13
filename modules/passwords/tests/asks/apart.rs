@@ -251,3 +251,24 @@ fn no_yes_stands_for_an_ask_from_another_machine() {
         "a yes to another machine's ask stood for its next"
     );
 }
+
+#[test]
+fn an_ask_from_another_machine_is_not_refused_over_a_row_under_a_cache() {
+    // Its command is given no cache to write, so a row under one, which
+    // refuses every ask made on this machine, refuses none from another:
+    // judged all the same, a machine with such a row answered no machine
+    // but itself, and itself never.
+    let running = Running::releasing_hiding("asks-apart-cached", &[LISTED], &[".cache/gone/token"]);
+    let asked = saying(&stored_bash());
+    let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
+    let id = "a723456789abcdef0123456789abcdef";
+    put_up_from(&running, &running.folder, id, &asked);
+    let mut client = running.client();
+    let row = row_of(&mut client, id);
+    client.ask(&yes(&row, 812));
+    let answered = answer(&running, id);
+    assert_eq!(
+        answered["state"], "ran",
+        "the answer to an ask from another machine beside a row under a cache: {answered}"
+    );
+}

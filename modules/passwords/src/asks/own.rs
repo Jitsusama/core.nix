@@ -334,3 +334,51 @@ impl Passwords {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::TOOL_CACHES;
+    use super::under;
+
+    /// The rows the build's check judges too, which reads the same file
+    /// (checks.nix), by their kind: `fine`, `wrong` or `cached`.
+    fn judged(kind: &str) -> Vec<String> {
+        let rows: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/hidden-rows.json"))
+                .expect("the judged rows are no JSON");
+        rows[kind]
+            .as_array()
+            .unwrap_or_else(|| panic!("the judged rows hold no list of {kind} rows"))
+            .iter()
+            .map(|row| row.as_str().expect("a judged row is no text").to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_row_is_a_path_under_home_here_where_the_build_says_it_is() {
+        // The build growing looser than the daemon is the drift that
+        // costs: the switch passes and every ask is refused.
+        for row in judged("fine").iter().chain(&judged("cached")) {
+            assert!(under(row), "{row:?}, a path under home, was judged none");
+        }
+        for row in judged("wrong") {
+            assert!(!under(&row), "{row:?}, no path under home, was judged one");
+        }
+    }
+
+    #[test]
+    fn each_cache_a_command_writes_has_a_row_the_build_is_held_to_refuse() {
+        // A cache added here and not to the build's list would pass the
+        // build and refuse every ask: its row in the file fails the
+        // build's check until the build knows the cache too.
+        let cached = judged("cached");
+        for cache in [".cache"].iter().chain(&TOOL_CACHES) {
+            assert!(
+                cached
+                    .iter()
+                    .any(|row| row.starts_with(&format!("{cache}/"))),
+                "no row the build judges lies under the cache {cache:?}"
+            );
+        }
+    }
+}

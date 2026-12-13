@@ -1,0 +1,47 @@
+{
+  "fine": [
+    ".config/some-tool/",
+    ".config/some-tool/token",
+    "some-tool",
+    ".a/b.c/",
+    ".config/a~b",
+    ".config/a$b",
+    ".config/..data",
+    "...",
+    ".cache",
+    ".cache/",
+    ".cachet/token",
+    ".config/.cache/token",
+    ".npm/token",
+    ".npm/_cacache",
+    ".npm/_logs/",
+    ".npm/_cacache-old/token"
+  ],
+  "wrong": [
+    "/etc/thing",
+    "/",
+    "../up",
+    "a/../b",
+    "a/..",
+    ".local/../../outside/",
+    "./here",
+    ".",
+    "",
+    "a/./b",
+    "a//b",
+    "a/.",
+    "a//",
+    "~",
+    "~/a",
+    "$HOME/a",
+    "/.cache/tool"
+  ],
+  "cached": [
+    ".cache/tool/token",
+    ".cache/tool/",
+    ".cache/nix/fetched",
+    ".npm/_cacache/token",
+    ".npm/_logs/a.log",
+    ".npm/_logs/kept/"
+  ]
+}
