@@ -507,6 +507,7 @@ fn a_file_gone_or_no_file_as_a_yes_began_and_shut_by_its_second_reading_ends_not
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000))
                 .expect("the ask's file is shut");
         });
+        while stood.heard.try_recv().is_ok() {}
         let answer = stood.engine.release(&yes);
         assert_eq!(
             (
@@ -516,6 +517,11 @@ fn a_file_gone_or_no_file_as_a_yes_began_and_shut_by_its_second_reading_ends_not
             (Some("failed"), Some(UNREADABLE)),
             "a yes whose ask's file was no file as it began and shut after ({name}), by an \
              account a file's mode binds: {answer}"
+        );
+        // Inside its wait the ask owes the tidy nothing.
+        assert!(
+            stood.heard.try_recv().is_err(),
+            "a yes inside its ask's wait that ended nothing woke the daemon ({name})"
         );
         let row = stood.row();
         assert_eq!(
