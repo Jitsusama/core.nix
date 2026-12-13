@@ -1,6 +1,6 @@
 //! Where a pass says its seconds went beside its takes, and what it took
-//! and never measured: the batches it settled, how long settling took,
-//! and the listed size of a last batch it ended before measuring. Apart
+//! and never measured: the times it settled, how long settling took,
+//! and the listed size of what it took and ended before measuring. Apart
 //! from `pass`'s scenarios so neither file passes 800 lines.
 
 use crate::pass::{FakeDisk, temps};
@@ -125,6 +125,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         unmeasured: 12,
         batches: 3,
         settled: 4.5,
+        due: 5,
         actions: vec![acted("/tmp/one"), acted("/tmp/other")],
     };
     let spent = Spent {
@@ -158,11 +159,12 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         "rested",
         "judged",
         "offered",
+        "due",
     ];
     let said: Vec<_> = names.iter().map(|name| row[name].as_f64()).collect();
     assert_eq!(
         said,
-        [11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 2.0, 7.0].map(Some),
+        [11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 2.0, 7.0, 5.0].map(Some),
         "a pass's row said a figure of its report or its seconds as another's: {row}"
     );
     assert_eq!(

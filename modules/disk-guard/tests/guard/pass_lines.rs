@@ -22,6 +22,7 @@ fn report(freed: u64, outcomes: Vec<Outcome>) -> Report {
         unmeasured: 0,
         batches: 0,
         settled: 0.0,
+        due: 0,
         actions: outcomes
             .into_iter()
             .enumerate()
@@ -79,7 +80,7 @@ fn a_pass_says_where_its_seconds_went_and_what_it_took_unmeasured() {
         told(&report, &spent, "2026-12-11 16:55:03").as_deref(),
         Some(
             "disk-guard: at 2026-12-11 16:55:03 a pass while filling took 1 of the 1 it \
-             tried, freeing 0 B in 568.0 s: 480.0 s resting, 61.3 s settling 3 batches, and \
+             tried, freeing 0 B in 568.0 s: 480.0 s resting, 61.3 s settling 3 times, and \
              650.3 MiB as listed taken and never measured"
         )
     );
@@ -120,7 +121,7 @@ fn a_pass_in_a_hurry_says_nothing_of_rest_and_settling_under_a_second() {
         [
             Some(", and 1.0 GiB as listed taken and never measured".to_owned()),
             Some(
-                ": 0.5 s resting, 0.5 s settling 1 batch, and 1.0 GiB as listed taken and never \
+                ": 0.5 s resting, 0.5 s settling once, and 1.0 GiB as listed taken and never \
                  measured"
                     .to_owned()
             ),

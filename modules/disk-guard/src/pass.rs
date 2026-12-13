@@ -217,8 +217,8 @@ pub struct Report {
     pub band: Band,
     /// Free space gained, measured.
     pub freed: u64,
-    /// The listed size of what its last batch took, where the pass ended
-    /// before that batch was measured: stopped between two takes, or
+    /// The listed size of what it took since it last measured, where the
+    /// pass ended before measuring that: stopped between two takes, or
     /// failing as it settled or measured. On 11 December a pass took a
     /// 682 MB install and was stopped as it settled, and said it freed
     /// nothing, which was all its line gave. Only takes that finished
@@ -233,6 +233,10 @@ pub struct Report {
     /// waits out the filesystem's own commit for each, so one take can
     /// cost half a minute here that no row otherwise says.
     pub settled: f64,
+    /// How many of what it was offered its windows made due, as it last
+    /// planned: those it judged and those its plan still held, which a
+    /// pass its length cut leaves for the next.
+    pub due: usize,
     pub actions: Vec<Acted>,
 }
 
@@ -246,6 +250,7 @@ impl Report {
             unmeasured: 0,
             batches: 0,
             settled: 0.0,
+            due: 0,
             actions: Vec::new(),
         }
     }
@@ -457,6 +462,7 @@ pub fn pass(
         let left: Vec<usize> = (0..candidates.len()).filter(|&i| !taken[i]).collect();
         let offered: Vec<Candidate> = left.iter().map(|&i| candidates[i].clone()).collect();
         let mut steps = plan(&offered, windows, None, |class| learned.ratio(class));
+        report.due = report.actions.len() + steps.len();
         steps.retain(|step| !stalls.given_up.contains(&step.group));
         if steps.is_empty() {
             let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
@@ -468,8 +474,8 @@ pub fn pass(
             return ended(report, measured, end);
         }
 
-        let held = !unmeasured.is_empty();
-        let taking = take(&steps, &offered, reclaimer, disk, goal, remaining, held);
+        let room = (!unmeasured.is_empty()).then(|| floor.saturating_sub(unmeasured.predicted));
+        let taking = take(&steps, &offered, reclaimer, disk, goal, remaining, room);
         for &tried in &taking.tried {
             taken[left[tried]] = true;
         }
@@ -481,12 +487,14 @@ pub fn pass(
             report.end = End::Stopped;
             return report;
         }
+        // A batch that tried nothing met what is measured apart from
+        // the takes the pass holds, so they are measured first.
+        let apart_next = taking.tried.is_empty();
         let Taking {
             predicted,
             freeing: batch,
             groups,
             waiting,
-            command_next,
             ..
         } = taking;
         // A command's measure is its own: of nothing taken before it,
@@ -495,7 +503,7 @@ pub fn pass(
         if !batch.is_empty() {
             unmeasured.add(&before, predicted, &batch, groups);
         }
-        if waiting || alone || command_next || unmeasured.predicted >= floor {
+        if waiting || alone || apart_next || unmeasured.predicted >= floor {
             let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
             if let Err(error) = measured {
                 return failed(report, &error);
@@ -509,14 +517,17 @@ pub fn pass(
 }
 
 /// The `report` of a pass that ends at `end` once what it had still to
-/// measure was `measured`, or that failed measuring it.
+/// measure was `measured`, or that failed measuring it. A pass its
+/// length cut stays unfinished though that last measure failed: what it
+/// took is said unmeasured, and the rest it never came to stays due at
+/// the next step, where a failed upkeep's would wait for the next upkeep.
 fn ended(mut report: Report, measured: io::Result<()>, end: End) -> Report {
     match measured {
-        Ok(()) => {
+        Err(error) if end != End::Unfinished => failed(report, &error),
+        _ => {
             report.end = end;
             report
         }
-        Err(error) => failed(report, &error),
     }
 }
 
@@ -534,15 +545,17 @@ struct Taking<'a> {
     stopped: bool,
     /// Whether, reaching for room, the reclaimer kept garbage to wait for.
     waiting: bool,
-    /// Whether it ended at a command it left for a batch of its own.
-    command_next: bool,
 }
 
 /// Takes the plan's steps over `offered` into one batch, until it holds
 /// enough for `remaining`, a command is to be measured alone, its time is
 /// up, the guard is stopping or, reaching for room, the reclaimer kept
-/// garbage to wait for. `held` says the pass holds takes it has yet to
-/// measure, which a command isn't run beside either.
+/// garbage to wait for. `room` says, where the pass holds takes it has
+/// yet to measure, how much more they may predict before they are
+/// measured: the batch ends there, and beside them no command is run and
+/// no take begun that predicts `STALL_FLOOR` by itself, since each of
+/// those is measured apart. A batch that so tried nothing asks for what
+/// is held to be measured first.
 fn take<'a>(
     steps: &[Step],
     offered: &'a [Candidate],
@@ -550,7 +563,7 @@ fn take<'a>(
     disk: &impl Disk,
     goal: Goal,
     remaining: Option<u64>,
-    held: bool,
+    room: Option<u64>,
 ) -> Taking<'a> {
     let started = disk.now();
     let mut taking = Taking {
@@ -561,19 +574,23 @@ fn take<'a>(
         actions: Vec::new(),
         stopped: false,
         waiting: false,
-        command_next: false,
     };
     for step in steps {
         let candidate = &offered[step.index];
+        // Asked first: a stop can't wait for what is held to be measured.
+        if reclaimer.stopping() {
+            taking.stopped = true;
+            break;
+        }
         // A command is measured alone, so what it frees is credited to no
         // one else, and is measured before anything more goes, since it may
         // have been enough.
-        if candidate.class.command() && (held || !taking.freeing.is_empty()) {
-            taking.command_next = true;
+        if candidate.class.command() && (room.is_some() || !taking.freeing.is_empty()) {
             break;
         }
-        if reclaimer.stopping() {
-            taking.stopped = true;
+        // A take that could stall its group by itself is judged by its own
+        // measure, which small ones that freed before it would hide.
+        if room.is_some() && step.predicted >= STALL_FLOOR {
             break;
         }
         taking.tried.push(step.index);
@@ -596,8 +613,9 @@ fn take<'a>(
             break;
         }
         let enough = remaining.is_some_and(|remaining| taking.predicted >= remaining);
+        let full = room.is_some_and(|room| taking.predicted >= room);
         let measure = freeing && candidate.class.command();
-        if enough || measure || disk.now() - started >= BATCH_SECONDS {
+        if enough || full || measure || disk.now() - started >= BATCH_SECONDS {
             break;
         }
     }

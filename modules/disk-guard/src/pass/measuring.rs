@@ -37,7 +37,11 @@ impl Stalls {
 /// what it took predicts `STALL_FLOOR`, under which a measure is of
 /// whoever else writes, or as it ends. On 13 December a laptop's upkeep
 /// took 285 temp folders in 1,257 s, 569 s of it settling 21 batches of
-/// 6 MiB each, with 12,000 more folders due.
+/// 6 MiB each, with 12,000 more folders due. What it holds is taught as
+/// one, each kind by its share of the listed size, as the kinds of one
+/// batch always were: a routine pass teaches the more coarsely where
+/// two kinds meet under the floor, and a pass reaching for room, which
+/// plans by what is taught, still measures every batch.
 #[derive(Default)]
 pub(super) struct Unmeasured {
     /// The free space before the first of them was taken.
@@ -45,10 +49,11 @@ pub(super) struct Unmeasured {
     pub(super) predicted: u64,
     taken: Vec<Candidate>,
     groups: Vec<Group>,
-    /// The groups of a batch that predicted `STALL_FLOOR` by itself, the
-    /// only ones a measure that frees little counts as stalled: smaller
-    /// batches measured together are swamped by a writer as each was.
-    weighty: Vec<Group>,
+    /// How many batches it holds. Only one that predicted `STALL_FLOOR`
+    /// by itself counts as stalled where it frees little, and `take`
+    /// keeps such a one from joining others: smaller batches measured
+    /// together are swamped by a writer as each was.
+    batches: usize,
 }
 
 impl Unmeasured {
@@ -74,10 +79,8 @@ impl Unmeasured {
             self.before = before.free;
         }
         self.predicted += predicted;
+        self.batches += 1;
         self.taken.extend(batch.iter().map(|&taken| taken.clone()));
-        if predicted >= STALL_FLOOR {
-            self.weighty.extend(&groups);
-        }
         for group in groups {
             if !self.groups.contains(&group) {
                 self.groups.push(group);
@@ -117,7 +120,9 @@ impl Unmeasured {
         let stalling = float(freed) < float(whole.predicted) * STALL_SHARE;
         if stalling {
             // A stalled batch teaches nothing.
-            stalls.count(whole.weighty);
+            if whole.batches == 1 && whole.predicted >= STALL_FLOOR {
+                stalls.count(whole.groups);
+            }
             return Ok(());
         }
         for group in whole.groups {

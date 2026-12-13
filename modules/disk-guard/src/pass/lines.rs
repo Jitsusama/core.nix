@@ -35,12 +35,13 @@ pub fn told(report: &Report, spent: &Spent, when: &str) -> Option<String> {
     let waited = if rested + report.settled < 1.0 {
         String::new()
     } else {
-        let batches = match report.batches {
-            1 => "1 batch".to_owned(),
-            batches => format!("{batches} batches"),
+        // A routine pass settles once for many batches of takes.
+        let times = match report.batches {
+            1 => "once".to_owned(),
+            times => format!("{times} times"),
         };
         format!(
-            ": {rested:.1} s resting, {:.1} s settling {batches}",
+            ": {rested:.1} s resting, {:.1} s settling {times}",
             report.settled
         )
     };

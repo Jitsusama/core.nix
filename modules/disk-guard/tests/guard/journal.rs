@@ -47,6 +47,7 @@ fn passed(left_for_sessions: Option<SessionKept>) -> Line {
         why: "reach",
         offered: 3,
         judged: 2,
+        due: 2,
         surveyed: Some(7.25),
         read: Some(1 << 20),
         survey_read: Some(1 << 30),

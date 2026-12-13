@@ -575,7 +575,10 @@ or launchd, and [`home.nix`][2] the account's.
   a measure is of whoever else writes, or as it ends, and a command
   alone: on 13 December an upkeep took 285 temp folders in 1,257 seconds,
   632 of them resting and 569 settling 21 batches of 6 MiB each, with
-  12,000 more folders due. A
+  12,000 more folders due. Small batches measured together count no
+  stall and are taught as one batch is; a take or a batch that predicts
+  a gigabyte by itself never joins them, so it stalls or teaches by its
+  own measure. A
   disk becoming nearly full ends the resting. Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited
@@ -731,9 +734,9 @@ or launchd, and [`home.nix`][2] the account's.
   December three collects said they read 6 MB where their deletes read
   8 GB. A pass says where its seconds went beside its takes: how long
   its pacer rested (`rested`), after each batch of unlinks and on while
-  the disk was strained, and how long it waited for how many batches to
-  settle before measuring each (`settled`, `batches`), which for a pass
-  that can wait is the filesystem's own commit, half a minute a batch.
+  the disk was strained, and how long it waited to settle before
+  measuring and how many times (`settled`, `batches`), which for a pass
+  that can wait is the filesystem's own commit, half a minute a time.
   On 11 December a healthy laptop's pass took one install in 568
   seconds and nothing said which held them. What a pass freed is what
   it measured, so the listed size of what it took since it last
@@ -744,10 +747,11 @@ or launchd, and [`home.nix`][2] the account's.
   no size is listed for what it had taken. Its line in the log and its
   row in `disk-guard journal` say the same, the rest and the settling
   once the two come to a second, and the row what went unmeasured
-  first, since a terminal cuts a row at its end. The row of a pass its
-  length cut says how many of its offers are left, so what still waits
-  reads off the rows: on 13 December an upkeep offered 12,832 dead
-  folders judged 434, and only the JSON said either.
+  first, since a terminal cuts a row at its end. A pass says how many
+  of its offers its windows made due as it last planned (`due`), and
+  the row of one its length cut how many of those are left, so what
+  still waits reads off the rows: on 13 December an upkeep offered
+  12,832 dead folders judged 434, and nothing said how many were due.
   A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what

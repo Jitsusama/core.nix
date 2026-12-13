@@ -51,7 +51,7 @@ fn sized(entry: &Value) -> [String; 4] {
 }
 
 /// Where the seconds of the pass `entry` went beside its takes: how
-/// long it rested and how long it waited for its batches to settle,
+/// long it rested, and how long it waited to settle and how many times,
 /// once the two come to a second, since a row counts in seconds and a
 /// pass in a hurry would say nothing twice. A journal from before
 /// passes said so says nothing.
@@ -63,12 +63,13 @@ fn waited(entry: &Value) -> String {
     if rested + settled < 1.0 {
         return String::new();
     }
-    let batches = match entry["batches"].as_u64().unwrap_or(0) {
-        1 => "1 batch".to_owned(),
-        batches => format!("{batches} batches"),
+    // A routine pass settles once for many batches of takes.
+    let times = match entry["batches"].as_u64().unwrap_or(0) {
+        1 => "once".to_owned(),
+        times => format!("{times} times"),
     };
     format!(
-        ", {} resting and {} settling {batches}",
+        ", {} resting and {} settling {times}",
         span(rested),
         span(settled)
     )
@@ -95,18 +96,18 @@ fn left(entry: &Value) -> String {
     )
 }
 
-/// How many of what the pass `entry` was offered it never came to,
-/// where its length cut it: what is still due, so what waits reads off
-/// the rows. On 13 December a laptop's upkeep was offered 12,832 dead
-/// folders and judged 434 of them, and only the JSON said either. A
-/// journal from before passes said what they were offered says nothing.
+/// How many of what its windows made due the pass `entry` never came
+/// to, where its length cut it, so what waits reads off the rows. On 13
+/// December a laptop's upkeep was offered 12,832 dead folders and judged
+/// 434, and nothing said how many of the rest were due. What it was
+/// offered is no measure of that: its windows leave much of it be. A
+/// journal from before passes said what was due says nothing.
 fn undone(entry: &Value) -> String {
-    let counted = (entry["offered"].as_u64(), entry["judged"].as_u64());
+    let counted = (entry["due"].as_u64(), entry["judged"].as_u64());
     match counted {
-        (Some(offered), Some(judged)) if entry["end"] == "unfinished" => format!(
-            " with {} of the {offered} offered left",
-            offered.saturating_sub(judged)
-        ),
+        (Some(due), Some(judged)) if entry["end"] == "unfinished" => {
+            format!(" with {} of the {due} due left", due.saturating_sub(judged))
+        }
         _ => String::new(),
     }
 }

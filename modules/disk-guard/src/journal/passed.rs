@@ -21,11 +21,14 @@ use serde_json::{Value, json};
 /// leaves out: on 9 December three passes collecting Nix's garbage
 /// said they read 6 MB while their deletes read 8 GB. And where its
 /// seconds went beside its takes: how long its pacer `rested`, and
-/// how long it waited for how many `batches` to settle before each
-/// was measured, since a pass on 11 December took one install in 568
+/// how long it waited to settle before measuring and how many times
+/// (`batches`), since a pass on 11 December took one install in 568
 /// seconds and nothing said which held them. What it freed is what
-/// it measured: the listed size of a last batch it took and ended
-/// before measuring is `unmeasured`. And what it left only for a
+/// it measured: the listed size of what it took since it last
+/// measured and ended before measuring is `unmeasured`. How many its
+/// windows made `due` as it last planned stands beside how many it
+/// judged, so a pass its length cut says what it left. And what it
+/// left only for a
 /// session that lives, or none where it has nothing to say of that
 /// (`pass::left_for_sessions`): the log says so only as the count
 /// changes, so passes that left three and passes that left none read
@@ -44,6 +47,7 @@ pub struct Passed {
     pub why: &'static str,
     pub offered: usize,
     pub judged: usize,
+    pub due: usize,
     pub surveyed: Option<f64>,
     pub read: Option<u64>,
     pub survey_read: Option<u64>,
@@ -86,6 +90,7 @@ impl Passed {
             why: beside.why,
             offered: beside.offered,
             judged: report.actions.len(),
+            due: report.due,
             surveyed: beside.surveyed,
             read: beside.read,
             survey_read: beside.survey_read,
@@ -102,7 +107,7 @@ impl Passed {
             "event": "pass", "at": self.at, "band": self.band, "end": self.end,
             "freed": self.freed, "unmeasured": self.unmeasured, "seconds": self.seconds,
             "rested": self.rested, "settled": self.settled, "batches": self.batches,
-            "why": self.why, "offered": self.offered, "judged": self.judged,
+            "why": self.why, "offered": self.offered, "judged": self.judged, "due": self.due,
             "surveyed": self.surveyed, "read": self.read, "survey_read": self.survey_read,
             "whole_read": self.whole_read, "left_for_sessions": left,
         })

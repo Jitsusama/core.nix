@@ -69,6 +69,23 @@ fn a_take_a_second() -> FakeDisk {
     disk
 }
 
+/// `count` builds of `size` each, idle so many `days`: due on a healthy
+/// disk past a week, and judged after every temp file.
+fn builds(count: usize, size: u64, days: f64) -> Vec<Candidate> {
+    (0..count)
+        .map(|n| Candidate {
+            path: PathBuf::from(format!("/home/u/t{n:02}/target")),
+            class: Class::Target,
+            idle: days * 86_400.0,
+            size,
+            occupied: false,
+            session_keeps: None,
+            spent: false,
+            checkout: None,
+        })
+        .collect()
+}
+
 /// Every path of `candidates` freeing nothing.
 fn nothing(candidates: &[Candidate]) -> BTreeMap<PathBuf, u64> {
     candidates
@@ -116,19 +133,81 @@ fn a_routine_pass_measures_once_what_it_took_predicts_a_gigabyte() {
     let mut disk = a_take_a_second();
     // Three seconds a take ends a batch of five seconds at its second.
     disk.each = 3.0;
-    let ran = passed(
-        disk,
-        &temps(8, 256 * MIB),
-        Goal::Upkeep,
-        None,
-        BTreeMap::new(),
-    );
+    let candidates = temps(14, 256 * MIB);
+    let halves = candidates
+        .iter()
+        .map(|candidate| (candidate.path.clone(), candidate.size / 2))
+        .collect();
+    let ran = passed(disk, &candidates, Goal::Upkeep, None, halves);
+    // Two batches of 512 MiB reach a gigabyte and teach that a temp
+    // file frees half, so the next four do; the seventh is measured as
+    // the pass ends. Measured only past a gigabyte they'd settle twice.
     assert_eq!(
         (ran.settles, ran.report.freed, ran.report.unmeasured),
-        (2, 2 * GIB, 0),
-        "four batches of 512 MiB were measured other than two at a time"
+        (3, 7 * GIB / 4, 0),
+        "seven batches of two takes were measured other than two, then four, then the \
+         last as the pass ended"
     );
-    crate::assert_exactly(ran.learned.ratio(Class::Temp), 1.0);
+    // A kind never measured is taken as freeing its size.
+    crate::assert_exactly(ran.learned.ratio(Class::Temp), 0.5);
+}
+
+// A batch that could stall its group by itself is judged by its own
+// measure: pooled with small takes that freed before it, what those
+// freed would pass for its own, and its group would never stall.
+#[test]
+fn a_take_of_a_gigabyte_is_measured_apart_from_small_ones_held_before_it() {
+    let mut candidates = temps(5, 180 * MIB);
+    candidates.extend(builds(11, GIB, 60.0));
+    let ran = passed(
+        a_take_a_second(),
+        &candidates,
+        Goal::Upkeep,
+        None,
+        nothing(&candidates[5..]),
+    );
+    assert_eq!(
+        (ran.report.end, ran.taken.len(), ran.settles),
+        (End::Stalled, 16, 4),
+        "five temp files that freed whole and three batches of builds that freed nothing \
+         weren't measured each apart, the builds stalling"
+    );
+    assert_eq!(ran.report.freed, 900 * MIB, "the temp files' measure");
+    // Builds taught by the temp files' measure would be learned as
+    // freeing something, and the temp files as freeing less than whole.
+    for class in [Class::Temp, Class::Target] {
+        crate::assert_exactly(ran.learned.ratio(class), 1.0);
+    }
+}
+
+// What a routine pass holds is measured as it reaches a gigabyte, the
+// batch that brings it there ending at once: run on to its five
+// seconds, the batch would be one that could stall measured beside
+// what freed before it. The two kinds so measured together are taught
+// as one, as the kinds of one batch always were.
+#[test]
+fn a_routine_batch_ends_where_what_is_held_reaches_a_gigabyte() {
+    let mut disk = a_take_a_second();
+    // Eight takes to a batch.
+    disk.each = 0.625;
+    let mut candidates = temps(8, 64 * MIB);
+    candidates.extend(builds(25, 512 * MIB, 60.0));
+    let ran = passed(
+        disk,
+        &candidates,
+        Goal::Upkeep,
+        None,
+        nothing(&candidates[8..]),
+    );
+    assert_eq!(
+        (ran.report.end, ran.taken.len(), ran.settles),
+        (End::Stalled, 33, 4),
+        "eight temp files and one build weren't measured together, and three batches of \
+         eight builds that freed nothing each apart"
+    );
+    for class in [Class::Temp, Class::Target] {
+        crate::assert_exactly(ran.learned.ratio(class), 0.5);
+    }
 }
 
 // A pass reaching for room plans its next batch by what the last freed,
@@ -215,6 +294,32 @@ fn a_routine_pass_stopped_says_all_it_took_since_it_last_measured() {
 fn a_routine_pass_cut_at_twenty_minutes_measures_what_it_took_first() {
     let mut disk = a_take_a_second();
     disk.each = 100.0;
+    let mut candidates = temps(20, 16 * MIB);
+    // Builds a day idle are offered and not due on a healthy disk.
+    candidates.extend(builds(3, GIB, 1.0));
+    let ran = passed(disk, &candidates, Goal::Upkeep, None, BTreeMap::new());
+    assert_eq!(ran.report.end, End::Unfinished, "took {:?}", ran.taken);
+    assert_eq!(
+        (ran.report.freed, ran.report.unmeasured, ran.settles),
+        (192 * MIB, 0, 1),
+        "a pass cut with twelve takes unmeasured ended without measuring them once"
+    );
+    assert_eq!(
+        (ran.report.due, ran.report.actions.len()),
+        (20, 12),
+        "a pass cut having judged twelve of the twenty its windows made due, beside \
+         three they didn't, said otherwise"
+    );
+}
+
+// A pass its length cut leaves the rest due at the next step, and one
+// that failed leaves it for the next upkeep, six hours on: so a cut
+// pass stays unfinished though its closing measure fails.
+#[test]
+fn a_routine_pass_cut_at_twenty_minutes_stays_unfinished_though_its_settle_fails() {
+    let mut disk = a_take_a_second();
+    disk.each = 100.0;
+    disk.unsettled = Some((1, "it was stopped with the guard"));
     let ran = passed(
         disk,
         &temps(20, 16 * MIB),
@@ -222,11 +327,11 @@ fn a_routine_pass_cut_at_twenty_minutes_measures_what_it_took_first() {
         None,
         BTreeMap::new(),
     );
-    assert_eq!(ran.report.end, End::Unfinished, "took {:?}", ran.taken);
     assert_eq!(
-        (ran.report.freed, ran.report.unmeasured, ran.settles),
-        (192 * MIB, 0, 1),
-        "a pass cut with twelve takes unmeasured ended without measuring them once"
+        (ran.report.end, ran.report.freed, ran.report.unmeasured),
+        (End::Unfinished, 0, 192 * MIB),
+        "a pass cut whose closing settle failed didn't stay unfinished with its twelve \
+         takes unmeasured"
     );
 }
 
@@ -270,37 +375,65 @@ fn a_command_in_a_routine_pass_is_still_measured_alone() {
         spent: false,
         checkout: None,
     };
-    // Temp files go before a command, and builds long idle after it.
-    let mut candidates = temps(5, 16 * MIB);
-    candidates.extend((0..3).map(|n| Candidate {
-        path: PathBuf::from(format!("/home/u/t{n}/target")),
-        class: Class::Target,
-        idle: 60.0 * 86_400.0,
-        size: 16 * MIB,
-        ..producer.clone()
-    }));
-    let mut frees = nothing(&candidates);
-    frees.insert(producer.path.clone(), 4 * GIB);
-    candidates.push(producer.clone());
-    let ran = passed(a_take_a_second(), &candidates, Goal::Upkeep, None, frees);
-    let command = ran.taken.iter().position(|path| *path == producer.path);
-    assert_eq!(
-        (ran.taken.len(), command),
-        (9, Some(5)),
-        "the pass didn't take five temp files, the command, then three builds: {:?}",
-        ran.taken
-    );
-    assert_eq!(
-        (ran.settles, ran.report.freed),
-        (3, 4 * GIB),
-        "what went before the command, the command and what went after weren't each \
-         settled and measured"
-    );
-    // What freed nothing teaches nothing; credited the command's 4 GiB
-    // either kind would be learned as freeing twice its size.
-    for class in [Class::Temp, Class::Target] {
-        crate::assert_exactly(ran.learned.ratio(class), 1.0);
+    // Five temp files end their batch on its clock, so the command is
+    // met with them held; four leave it met in their own batch.
+    for before in [4, 5] {
+        // Temp files go before a command, and builds long idle after it.
+        let mut candidates = temps(before, 16 * MIB);
+        candidates.extend(builds(3, 16 * MIB, 60.0));
+        let mut frees = nothing(&candidates);
+        frees.insert(producer.path.clone(), 4 * GIB);
+        candidates.push(producer.clone());
+        let ran = passed(a_take_a_second(), &candidates, Goal::Upkeep, None, frees);
+        let command = ran.taken.iter().position(|path| *path == producer.path);
+        assert_eq!(
+            (ran.taken.len(), command),
+            (before + 4, Some(before)),
+            "the pass didn't take {before} temp files, the command, then three builds: {:?}",
+            ran.taken
+        );
+        assert_eq!(
+            (ran.settles, ran.report.freed),
+            (3, 4 * GIB),
+            "what went before the command after {before} temp files, the command and what \
+             went after weren't each settled and measured"
+        );
+        // What freed nothing teaches nothing; credited the command's 4
+        // GiB either kind would be learned as freeing twice its size.
+        for class in [Class::Temp, Class::Target] {
+            crate::assert_exactly(ran.learned.ratio(class), 1.0);
+        }
     }
+}
+
+// A stop can't wait for a commit, so one that comes with takes held
+// and a command next ends the pass stopped, the takes unmeasured, where
+// settling them for the command would wait and then fail on the stop.
+#[test]
+fn a_stop_before_a_command_ends_a_routine_pass_with_its_takes_unmeasured() {
+    let mut candidates = temps(5, 16 * MIB);
+    candidates.push(Candidate {
+        path: PathBuf::from("/home/u/src#gc"),
+        class: Class::Producer {
+            every: None,
+            from: Some(Band::Healthy),
+        },
+        idle: f64::INFINITY,
+        size: 0,
+        ..candidates[0].clone()
+    });
+    let ran = passed(
+        a_take_a_second(),
+        &candidates,
+        Goal::Upkeep,
+        Some(5),
+        BTreeMap::new(),
+    );
+    assert_eq!(
+        (ran.report.end, ran.settles, ran.report.unmeasured),
+        (End::Stopped, 0, 80 * MIB),
+        "a pass stopped with five takes held and a command next said otherwise"
+    );
 }
 
 // Batches too small to measure were never counted as stalled, since a

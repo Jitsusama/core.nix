@@ -446,14 +446,15 @@ fn a_pass_s_row_says_what_it_left_only_for_sessions_where_it_left_any() {
 }
 
 // On 13 December a laptop's upkeep was offered 12,832 dead folders and
-// ended unfinished having judged 434, and its row said neither: how many
-// were still due read off the JSON alone.
+// ended unfinished having judged 434, and nothing said how many of the
+// rest were due. What it was offered is no measure: a row from before
+// passes said what was due says nothing of what is left.
 #[test]
-fn a_pass_cut_by_its_length_says_in_its_row_how_many_of_its_offers_are_left() {
+fn a_pass_cut_by_its_length_says_in_its_row_how_many_due_are_left() {
     let offers = [
-        "",
         r#","offered":12832,"judged":434"#,
-        r#","offered":3,"judged":5"#,
+        r#","offered":12832,"judged":434,"due":9000"#,
+        r#","offered":7,"judged":5,"due":3"#,
     ];
     let (ends, said) = rows_of_passes(
         r#""band":"healthy","end":"unfinished","freed":0,"seconds":1244.0,"why":"upkeep""#,
@@ -465,23 +466,25 @@ fn a_pass_cut_by_its_length_says_in_its_row_how_many_of_its_offers_are_left() {
         ends,
         [
             "unfinished in 20 m 44 s",
-            "unfinished with 12398 of the 12832 offered left in 20 m 44 s",
-            "unfinished with 0 of the 3 offered left in 20 m 44 s",
+            "unfinished with 8566 of the 9000 due left in 20 m 44 s",
+            "unfinished with 0 of the 3 due left in 20 m 44 s",
         ],
-        "a row from before, one with offers left and one that judged more than it was \
-         offered read otherwise: {said}"
+        "a row from before, one with some due left and one that judged more than was \
+         due read otherwise: {said}"
     );
-    let (ends, said) = rows_of_passes(
-        r#""band":"healthy","end":"exhausted","freed":0,"seconds":2.0,"why":"upkeep""#,
-        &offers[1..2],
-        &["exhausted"],
-        Room::Unbounded,
-    );
-    assert_eq!(
-        ends,
-        ["exhausted in 2 s"],
-        "a pass that ran its course said offers were left: {said}"
-    );
+    for end in ["exhausted", "stalled", "stopped", "reached"] {
+        let (ends, said) = rows_of_passes(
+            &format!(r#""band":"healthy","end":"{end}","freed":0,"seconds":2.0,"why":"upkeep""#),
+            &offers[1..2],
+            &[end],
+            Room::Unbounded,
+        );
+        assert_eq!(
+            ends,
+            [format!("{end} in 2 s")],
+            "a pass that ended {end} said what its length left: {said}"
+        );
+    }
 }
 
 /// The row a pass stopped as it settles ends with, as the guard writes
@@ -515,8 +518,8 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
             failed.to_owned(),
             failed.to_owned(),
             format!("B taken unmeasured; {failed}"),
-            format!("{failed}, 2 s resting and 1 s settling 1 batch"),
-            format!("B taken unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 batches"),
+            format!("{failed}, 2 s resting and 1 s settling once"),
+            format!("B taken unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 times"),
         ],
         "a row from before, two of a pass in a hurry, one of one batch and one that waited \
          read otherwise: {said}"
