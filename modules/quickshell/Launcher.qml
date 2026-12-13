@@ -10759,16 +10759,17 @@ Scope {
         }
 
         // Hold the slice that finds what a kept opening's fill left to it
-        // (findHeld), or let it go, the waking going on from there; only
-        // a shell that reports takes it, and another says it didn't.
-        function holdFind(held: bool): void {
+        // (findHeld), or let it go; only a shell that reports takes it,
+        // and another says it didn't. It answers what it did, so a case
+        // knows the hold was taken before it leans on it.
+        function holdFind(held: bool): string {
             if (!Options.reports) {
                 console.info("launcher: holdFind refused, as this shell doesn't report");
-                return;
+                return "refused";
             }
             root.findHeld = held;
-            if (!held && root.open && root.waking)
-                root.wakeLater();
+            console.info(`launcher: the fill's find ${held ? "held" : "let go"}`);
+            return held ? "held" : "let go";
         }
 
         // Have three wait on one frame, each given a turn of its own
@@ -14927,7 +14928,10 @@ Scope {
     property bool wakeAlone: false
     // Whether the slice that finds what a fill left waits to be let go,
     // for a test to send a key, a share or a walk before it, which no
-    // builder's pace can be told to do (holdFind).
+    // builder's pace can be told to do (holdFind). Held, the wait for
+    // that slice goes on a turn at a time, so one that found meanwhile
+    // is followed by the sources' slices as ever, and let go, the slice
+    // finds in the turn after.
     property bool findHeld: false
     // Which wait for the next slice is the live one, so the frame and the
     // fallback after it (wakeFallback) wake it once between them.
@@ -14996,8 +15000,10 @@ Scope {
         // The fill's own finding is the first slice, alone, said apart
         // from the sources' (wokeSaid), whose first waits from its end.
         if (turn.finds) {
-            if (findHeld)
+            if (findHeld) {
+                wakeLater();
                 return;
+            }
             fillFoundAfter = after;
             fillFound("slice");
             wakeDrawing = true;
