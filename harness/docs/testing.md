@@ -393,9 +393,10 @@ A pass names one main, and a head whose main has since moved the
 package has none on the main it would merge into. A kept run told
 `MERGED=1` weighs what such a merge would make without running the
 gate again: where main and the head moved no path of the package
-both, it checks out the tree git makes of the two and runs main's
-copy of `scripts/merged-rules.sh` there, the rules that read the
-package whole (lint, the type check, knip, every test under
+both, and every path of it in the tree git makes of the two is as
+one of them left it, it checks that tree out and runs main's copy
+of `scripts/merged-rules.sh` there, the rules that read the package
+whole (lint, the type check, knip, every test under
 `tests/package`, the load check). At an end of 0 it leaves
 `out/merged-HEAD8.log`, whose first line is `head SHA main SHA
 merged TREE`, whose second, `rules ID`, is the id git gives main's
@@ -403,7 +404,11 @@ copy of those rules, and whose last is `rc=0`. That is no pass, and nothing
 that reads a pass reads it: it runs none of the tests a change on
 one side reaches through a file the other moved, and whether a
 repository's gate lets a head merge on it, beside the head's own
-pass, is that gate's to say.
+pass, is that gate's to say. A gate that does holds the line to the
+main it would merge into, since the run reads main once, and reads
+it from a folder apart from the pass's: the run empties its `out/`
+as it starts. The rules excuse nothing main already fails and run
+no failing test again, so a red there may be main's own.
 
 One ref on origin, `refs/judged/main`, is to name the newest
 main a gate or a net judged whole, and one script moves it
