@@ -39,6 +39,9 @@ struct Waits {
     ids: BTreeSet<String>,
     /// Whether the log said that its senses wait on a look.
     said: bool,
+    /// Its cell's address as they began to wait, for a cell no
+    /// gathering holds while they wait.
+    address: String,
 }
 
 impl Waited {
@@ -47,6 +50,11 @@ impl Waited {
         if let Some(waits) = self.0.get_mut(session) {
             waits.said = true;
         }
+    }
+
+    /// Each session whose senses wait on a look.
+    pub(super) fn sessions(&self) -> impl Iterator<Item = &String> {
+        self.0.keys()
     }
 
     /// Lets go of each session `stays` doesn't hold to.
@@ -73,9 +81,12 @@ pub(super) fn moved(
     waited: &mut Waited,
 ) -> Moved {
     let none = Cell::default();
-    let who = named(&after.or(before).unwrap_or(&none).address);
-    let (before, after) = (before.unwrap_or(&none), after.unwrap_or(&none));
     let waits = waited.0.entry(session.to_owned()).or_default();
+    let address = after
+        .or(before)
+        .map_or(&waits.address, |cell| &cell.address);
+    let who = named(address);
+    let (before, after) = (before.unwrap_or(&none), after.unwrap_or(&none));
     let mut lines = Moved::default();
     for wanted in &before.taken {
         if after.taken.contains(wanted) {
@@ -83,6 +94,7 @@ pub(super) fn moved(
         }
         if unshown.contains(&wanted.id) {
             waits.ids.insert(wanted.id.clone());
+            waits.address.clone_from(&before.address);
             continue;
         }
         lines.lowered.push(format!(

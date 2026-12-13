@@ -1382,12 +1382,12 @@ impl Sensing {
         for said in paced.values_mut() {
             said.turn(now, pace.within);
         }
-        let sessions: BTreeSet<String> = was.keys().chain(cells.keys()).cloned().collect();
+        let sessions = was.keys().chain(cells.keys()).chain(waited.sessions());
+        let sessions: BTreeSet<String> = sessions.cloned().collect();
         let mut lines = Vec::new();
         // Every lowering first, since none is held: what it says takes
         // room ahead of anything newly taken.
-        let (mut unsaid, mut unsaid_of) = (0, 0);
-        let mut raising = Vec::new();
+        let (mut unsaid, mut unsaid_of, mut raising) = (0, 0, Vec::new());
         let waiting = |session: &str| on_look.iter().find(|look| look.session == session);
         for session in sessions {
             let unshown = waiting(&session).map_or_else(BTreeSet::new, |look| look.ids.clone());
