@@ -275,10 +275,16 @@ QtObject {
         expect("a mark with no time, its node not answering, says that and how it comes off",
             said(undated).concat(undated.body),
             ["The node is quiet. Say you're back to take it off."]);
+        // With no sentence of its own the drawer of a mark whose node
+        // hadn't answered said nothing, and so vouched for a mark that
+        // may have come off (a council, 2026-12-12).
         const wordless = Drawers.away({ since: "", unheard: true },
-            { named, said: {}, tells: {} });
-        expect("a vocabulary with no sentence for it leaves the drawer no body",
-            said(wordless).concat(wordless.body), [""]);
+            { named, said: {}, tells: AwayMark.tells(undefined) });
+        expect("over a vocabulary with no sentence for it the drawer says the piece's own, "
+            + "first that the node hasn't answered", said(wordless).concat(wordless.body),
+            ["This machine's node hasn't answered, so the mark is as it was last read and "
+                + "may have come off since. The usual way to take the mark off is to tell a "
+                + "session on this machine you're back."]);
     }
 
     // The piece's side says since when as the launcher says a moment
@@ -363,6 +369,17 @@ QtObject {
                     + "minute ahead of this clock's",
                 "the mark's time, Infinity, is more than a minute ahead of this clock's",
                 "this shell's clock gave no time to read the mark's against"]);
+        // The side and its reason were worked out apart, and the clock's
+        // minute alone was what a mark was read against (two councils,
+        // 2026-12-12).
+        const read = (clock, made) => line(now + 90000, AwayMark.reading(clock, made), words);
+        const dated = "since 09:01 | Saturday 12 December, 09:01";
+        expect("a line bears why it says only on, and none where it says the day; and a "
+            + "mark is read against the later of the clock's minute and the time its line "
+            + "is made, or the second alone where the clock gave none",
+            [AwayMark.line(0, now, words).undated, AwayMark.line(night, now, words).undated,
+                read(now, now + 90000), read(now, now), read(NaN, now + 90000),
+                AwayMark.reading(now + 5, now)], [none, "", dated, "on | ", dated, now + 5]);
     }
 
     // A press on the row says he is back (pieces/MarkedAway.qml). What it

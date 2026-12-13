@@ -9,15 +9,14 @@
 // the node hasn't answered where it isn't answering, or hasn't yet
 // answered this watch whole, or is none. A mark just said, lighting the
 // piece anew, is dated, and the piece's clock then reads its minute's
-// start and runs while the piece is lit and only then; where the machine
-// sets no knock's sound, as the shell is given it or as none at all, the
-// note promises his safe word none; and a mark whose day can't be said
-// has why written in the journal once it has settled, never for a time
-// that only arrives a moment after the mark.
-//
-// Run again over a vocabulary whose mark bears no words (the check sets
-// MARKED_AWAY_WORDS to "bare"), it holds that the piece then says its
-// own: such a vocabulary is a machine's to set whole.
+// start and runs while the piece is lit and only then; a mark a moment
+// under a minute ahead of now is dated whatever that minute was; where
+// the machine sets no knock's sound, as the shell is given it or as none
+// at all, the note promises his safe word none; and each word the piece
+// keeps of its own, for a vocabulary that leaves one out, is the shipped
+// vocabulary's. What the piece does given less, a mark with no day to
+// say or a vocabulary with no words for the mark, is
+// tests/marked-away-unsaid.qml's.
 //
 // Its row offers a press that says he is back where the machine's door for
 // one is there, and only there: the cases press it over doors stood in,
@@ -30,15 +29,16 @@
 // why. A press is the press of the mark it was made over: one whose door
 // ends after the mark came off, one made over a mark since said again,
 // and one whose door ends after the mark was said again, are forgotten.
-// What the journal holds of each press, and of a
-// mark with no day to say, is read by tests/marked-away-said.sh. It
-// exits 0 once every case holds, and otherwise 1, saying which didn't.
+// What the journal holds of each press is read by
+// tests/marked-away-said.sh. It exits 0 once every case holds, and
+// otherwise 1, saying which didn't.
 import qs
 import Quickshell
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/Showing.js" as Showing
 import "pieces"
+import "pieces/AwayMark.js" as AwayMark
 import "When.js" as When
 
 ShellRoot {
@@ -102,6 +102,37 @@ ShellRoot {
             ["dated", "the minute's start", true, false, false]);
     }
 
+    // A mark stamped a moment under a minute ahead of now is inside the
+    // allowance of the time its line is made, and more than a minute
+    // ahead of the clock's minute once the run is a second into its
+    // minute: read against the minute alone it said only "on", with a
+    // reason for the journal, and no case failed (a council, 2026-12-12).
+    // No case can set the clock, and this one needs none set. That the
+    // line is made again at the tick is still read, not run.
+    function ahead(heard) {
+        const said = marked(true, Date.now() + 59000, heard);
+        Expect.same("a mark a moment under a minute ahead of now is dated, whatever the "
+            + "clock's minute last read, and bears no reason for the journal",
+            [said[1] === "on" ? "on" : "dated", piece.undated], ["dated", ""]);
+    }
+
+    // The piece's own words are said only where a machine's vocabulary
+    // leaves one out, so one that drifted from the shipped word, or a
+    // word shipped with none of the piece's own beside it, was seen by
+    // nobody (a council, 2026-12-13). The eyebrow has none: with no word
+    // for it the drawer bears no eyebrow.
+    function ownWords() {
+        const mark = Words.of("on:away");
+        const shipped = Object.assign({}, mark.said, mark.tells,
+            { outside: Words.of("verb:on:away:back").said.outside });
+        delete shipped.eyebrow;
+        const names = Object.keys(shipped).sort();
+        Expect.same("each word the vocabulary ships for the mark and its press, thirteen, "
+            + "has one of the piece's own, the same letter for letter",
+            [names.length, names.map(name => AwayMark.own({}, name))],
+            [13, names.map(name => shipped[name])]);
+    }
+
     // The node's link as the cases leave it, and what a council found
     // said nothing (2026-12-12): a hello before the watch's whole answer,
     // when what is held is still the mark as last read. The third, no
@@ -142,6 +173,8 @@ ShellRoot {
         Expect.same("a mark whose time is ten minutes ahead of the clock says only that it "
             + "is on", marked(true, Date.now() + 600000, heard).slice(0, 2), [true, "on"]);
         fresh(heard);
+        ahead(heard);
+        ownWords();
         // The knock's sound is the machine's to set, and with none set
         // his safe word knocks no more than a message does: the note
         // promised him a sound that was never made (a council,
@@ -160,54 +193,6 @@ ShellRoot {
         Expect.same("where the machine sets no knock's sound, as the shell is given it and "
             + "as none at all, the note says his safe word makes none either, at the row "
             + "and in the drawer", [unsounded(""), unsounded(null)], [noted, noted]);
-    }
-
-    // Over a vocabulary whose mark bears no words, as one a machine sets
-    // whole and wrote before the mark had any: the piece's own stand,
-    // through the piece itself and not a copy of its wiring (a council,
-    // 2026-12-12). Without them a mark with no time had no side, last
-    // night's read as tonight's, and the row said nothing of what the
-    // mark holds.
-    function bareCases() {
-        const night = new Date();
-        night.setDate(night.getDate() - 1);
-        night.setHours(22, 10, 0, 0);
-        const before = Date.now();
-        const said = [marked(true, 0, answers), marked(true, night.getTime(), answers)];
-        Options.sounds = { addressed: "" };
-        said.push(marked(true, 0, answers));
-        const side = sides(night.getTime(), before).includes(said[1][1]) ? "dated" : said[1][1];
-        Expect.same("over a vocabulary whose mark bears no words the piece says its own: on "
-            + "for a mark with no time, last night's as yesterday's, and what the mark "
-            + "holds, where a knock has a sound and where it has none",
-            [said[0][1], said[0][2], said[0][5], side, said[2][2], said[2][5]],
-            ["on", "no bell rings and no message knocks, but for your safe word", holding,
-                "dated", "no bell rings, and this machine has no knock sound set, so not "
-                    + "even your safe word knocks",
-                "No bell rings, and this machine has no knock sound set, so not even your "
-                    + "safe word knocks."]);
-    }
-
-    // Why a mark's day can't be said is written in the journal, once the
-    // event that changed the mark is over: what says the mark and what
-    // says its time are made again one after the other, so a mark whose
-    // time arrives a moment after it is told of no missing time. Here a
-    // mark with no time, then its time, then one ahead of the clock, are
-    // all one event, and only the last is written, which
-    // tests/marked-away-said.sh reads.
-    function undated() {
-        const ahead = Date.now() + 600000;
-        marked(false, 0, answers);
-        Sessions.markedAway = true;
-        Sessions.markedSince = new Date(2021, 2, 14, 22, 10).getTime();
-        marked(true, ahead, answers);
-        root.after(() => piece.undatedTold !== "", () => {
-            Expect.same("a mark whose time is ahead of the clock has that written, with "
-                + "the time it bears", piece.undatedTold,
-                `the mark's time, ${new Date(ahead).toISOString()}, is more than a minute `
-                    + "ahead of this clock's");
-            looks();
-        });
     }
 
     // What the cases wait on, a door's answer, and what follows it: a
@@ -242,9 +227,6 @@ ShellRoot {
             Qt.callLater(root.turn);
         }
         function onPressChanged() {
-            Qt.callLater(root.turn);
-        }
-        function onUndatedToldChanged() {
             Qt.callLater(root.turn);
         }
     }
@@ -433,28 +415,7 @@ ShellRoot {
                     + "didn't take it off."], false, true,
                     [[], "no bell rings and no message knocks, but for your safe word",
                         `${usual} ${holding}`]]);
-            settles();
-        });
-    }
-
-    // Once a mark's day can be said again, and once no mark stands, the
-    // journal is told nothing: the last cases left a mark with no time,
-    // which was written, and here a mark with a day follows it and then
-    // none at all. A line with no reason for the first, or the missing
-    // time of no mark for the second, passed every case (a hand fault,
-    // 2026-12-12). Each is read once the piece has settled, which it does
-    // by a call made after the event, as these are, and after its own.
-    function settles() {
-        marked(true, new Date(2021, 2, 14, 22, 10).getTime(), answers);
-        Qt.callLater(() => {
-            const dated = piece.undatedTold;
-            marked(false, 0, answers);
-            Qt.callLater(() => {
-                Expect.same("a mark whose day can be said, after one whose couldn't, and no "
-                    + "mark after that, each leave the piece with no reason told",
-                    [dated, piece.undatedTold], ["", ""]);
-                Qt.callLater(Qt.exit, 0);
-            });
+            Qt.callLater(Qt.exit, 0);
         });
     }
 
@@ -464,13 +425,8 @@ ShellRoot {
     // exit as the cases return, before Quickshell is ready to.
     Component.onCompleted: {
         try {
-            if (Quickshell.env("MARKED_AWAY_WORDS") === "bare") {
-                bareCases();
-                Qt.callLater(Qt.exit, 0);
-                return;
-            }
             cases();
-            undated();
+            looks();
         } catch (error) {
             Expect.fail(Expect.thrown(error));
         }

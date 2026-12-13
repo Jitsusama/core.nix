@@ -5,7 +5,7 @@
 
 // How far ahead of now a mark's time may read and still be one: a
 // minute. The piece reads its line against its clock's minute or the time
-// as the line is made, whichever is later (MarkedAway.qml), so a mark is
+// as the line is made, whichever is later (`reading` below), so a mark is
 // ahead only by two clocks read a moment apart, and the minute is slack
 // over that. Past it the time is a wrong clock's, and "since tomorrow" is
 // true of nothing.
@@ -15,7 +15,12 @@ const AHEAD = 60000;
 // mark holds among them, since a vocabulary a machine sets whole, written
 // before a word was, left the row saying nothing of it (a council,
 // 2026-12-12). `outside` is what a walk from outside is told of the
-// press it may not make (the mark's `tells`).
+// press it may not make (the press's `said`), and the last four are the
+// drawer's sentences (the mark's `tells`): with none of its own the
+// drawer of a mark whose node hadn't answered said nothing of that, and
+// so vouched for a mark that may have come off (a later council, that
+// day). Each is the shipped vocabulary's word, letter for letter, which a
+// case holds (tests/marked-away.qml).
 const OWN = {
     on: "on",
     since: "since {when}",
@@ -28,7 +33,13 @@ const OWN = {
     refused: "still on: the press didn't take it off",
     outside: "the launcher says you're back only at your own Return on Say You're Back \u00b7 "
         + "nothing asked from outside does: a session takes the mark off when you tell it "
-        + "you're back"
+        + "you're back",
+    unheard: "This machine's node hasn't answered, so the mark is as it was last read and "
+        + "may have come off since.",
+    off: "The usual way to take the mark off is to tell a session on this machine you're "
+        + "back.",
+    press: "Say You're Back takes the mark off for every session on this machine.",
+    fault: "The press went wrong by the launcher's own fault, which its journal names."
 };
 
 // What a press became, by what the door exited with (the harness's
@@ -64,6 +75,29 @@ function own(said, name) {
 // mark with no time had no side at all (a council, 2026-12-12).
 function words(said) {
     return { on: own(said, "on"), since: own(said, "since"), yesterday: own(said, "yesterday") };
+}
+
+// The sentences the drawer says (`given`, the mark's `tells` in
+// launcher/words/on.json), and the piece's own for each it leaves out.
+function tells(given) {
+    return {
+        unheard: own(given, "unheard"),
+        off: own(given, "off"),
+        press: own(given, "press"),
+        fault: own(given, "fault")
+    };
+}
+
+// The time a mark is read against: the clock's minute (`clockAt`) or
+// the time as the line is made (`madeAt`), whichever is later, and the
+// second alone where the clock gave no time. A mark said before a late
+// tick, or in the minute after the machine wakes, was further ahead of
+// the clock's old reading than a mark may be, and said only "on"; and
+// the later of a time and none is none, so a clock with no time to give
+// threw away the one in hand and was then blamed in the journal (two
+// councils, 2026-12-12).
+function reading(clockAt, madeAt) {
+    return Number.isFinite(clockAt) ? Math.max(clockAt, madeAt) : madeAt;
 }
 
 // What a press on the row became: its kind, read from the door's exit
@@ -110,7 +144,9 @@ function stamped(time) {
 // says only that the mark is on): for the journal, since "on" alone looks
 // the same whatever left it so and each has its own cure (a council,
 // 2026-12-12). A mark that bears no time is one the node sent none for,
-// or one the shell refused (SessionLines.js's markedSince).
+// or one the shell refused (SessionLines.js's markedSince). The piece
+// reads against a time that is always one (`reading` above), so the
+// first reason is said only to a caller that gives none.
 function undated(since, now) {
     if (!Number.isFinite(now)) {
         return "this shell's clock gave no time to read the mark's against";
@@ -133,11 +169,15 @@ function undated(since, now) {
 // A time inside the minute's allowance is said as now, so one a moment
 // ahead across midnight isn't read as tomorrow's weekday. A time that is
 // none, one further ahead, or any read against a now that is no number,
-// says only that the mark is on. `said` gives `on`, `since`, "since
-// {when}", and what When.js's day takes (`words` above, with a `date`).
+// says only that the mark is on, and why goes beside it (`undated`): the
+// two were once worked out apart, each from a reading of its own, so a
+// row could say "on" with no reason written (a council, 2026-12-12).
+// `said` gives `on`, `since`, "since {when}", and what When.js's day
+// takes (`words` above, with a `date`).
 function line(since, now, said) {
-    if (!(since > 0 && since <= now + AHEAD)) {
-        return { value: said.on, whole: "" };
+    const why = undated(since, now);
+    if (why !== "") {
+        return { value: said.on, whole: "", undated: why };
     }
     const stood = Math.min(since, now);
     const at = new Date(stood);
@@ -147,6 +187,7 @@ function line(since, now, said) {
         // Filled by a function, so a word with a pattern's marks in it,
         // "$&", is said as it is.
         value: String(said.since).replace("{when}", () => When.moment(stood, now, said)),
-        whole: `${said.date(at, day)}, ${When.clock(stood)}`
+        whole: `${said.date(at, day)}, ${When.clock(stood)}`,
+        undated: ""
     };
 }
