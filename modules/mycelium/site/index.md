@@ -31,17 +31,22 @@ on it acts on the network.
   cell the keys are on.
 - **Names stand beside few marks:** the cell the keys are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
-  three. A long name is cut short at rest, and whole on the cell the keys
-  or the pointer are on. A name stands only where it hides nothing of the
+  three. A name at rest is light and short, two words at the least, and
+  says no more than the name: the ring says which cell needs him, and the
+  foot counts them. Only the name of the cell the keys or the pointer are
+  on is strong and whole. A name stands only where it hides nothing of the
   web: one of the busiest with no clear spot is not said, and one that
-  needs him stands off the web's dense middle, on a hair back to its
-  mark. Every other cell is a mark until the keys or the pointer are on
+  needs him stands a short way off its mark, on a hair back to it that
+  crosses no other name, or is left to its ring where no such place is
+  clear. Every other cell is a mark until the keys or the pointer are on
   it, or the view goes closer.
 - **The map goes closer** as any map does: the wheel or a pinch where the
   pointer is, a drag to move the web, a double press on open ground, and
   plus, minus and 0 by key. Closer, a mark is a little larger, lines and
-  names keep their size, and more cells in sight say their names, every
-  one from three times in, each where it stands clear. The view goes
+  names keep their size, and more cells in sight say their names: one in
+  four a step in, every one from three times in, each where it stands
+  clear, which until twice in is open ground and never across the web's
+  lines. The view goes
   from the whole web to six times in; it is not kept in the address.
   Closer, the view follows the keys: where they land on a cell out of
   sight, by an arrow past the window's edge, a find or stepping out of

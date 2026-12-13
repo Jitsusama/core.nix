@@ -8,8 +8,9 @@
 # check runs for is given them still, a Mac and an ARM Linux machine
 # among them, and runs them as it builds; one built where its code
 # can't be run is given none, since nothing would run them, and is
-# warned of it until it names the source that passed them, unless it
-# is of the system these checks run them for. Its config files are
+# warned of it, in words that say the source its guard is built from,
+# until it names that source, unless it is of the system these checks
+# run them for. Its config files are
 # refused by a guard made for its builder, which holds no scenario
 # whatever that builder's system: a scenario's change alone would
 # otherwise make new config files, and restart both guards for them.
@@ -38,9 +39,9 @@ let
       ((account machine).systemd.user.services.disk-guard.Service.ExecStart or "")
     ];
   };
-  # The two ARM machines are given the guard's own modules and none
+  # Each bare machine is given the guard's own modules and none
   # of a role's beside them, so neither a role's every package is
-  # evaluated for ARM here nor one of them that can't be fails this.
+  # evaluated for it here nor one of them that can't be fails this.
   # Whether a machine is warned is read of these alone: a role's
   # warnings are every module's, and took four seconds.
   on =
@@ -60,15 +61,43 @@ let
     buildPlatform = "x86_64-linux";
     hostPlatform = "aarch64-linux";
   };
-  # What a machine says of the source that passed its guard's
-  # scenarios: its own guard's, or one with more in it.
+  # What a machine names as the source its guard is built from: its
+  # own guard's, or one with more in it, which is what a build that
+  # ran the scenarios was made from. It is written as text, as a
+  # path, or by the expression that gives it.
   vouching =
-    scenarios:
+    scenarios: written:
     { pkgs, ... }:
     {
       jitsusama.disk-guard.scenariosVouchedSource =
-        (pkgs.callPackage ./package.nix { inherit scenarios; }).src;
+        written
+          (pkgs.callPackage ./package.nix { inherit scenarios; }).src;
     };
+  copied = source: builtins.unsafeDiscardStringContext "${source}";
+  # The machine built across that names nothing, whose warning says
+  # the source to name.
+  unvouched = on armOnX86 { };
+  # That source as the warning's own words give it, which is what a
+  # machine copies: cut out of them, so what a row pastes is what was
+  # printed. A warning that says no path gives one that is nowhere,
+  # and the row that pastes it is warned.
+  printed =
+    let
+      cut = warning: builtins.match ".*built from, (/[^ ,]+), in .*" warning;
+      found = lib.concatMap (
+        warning: lib.optionals (cut warning != null) (cut warning)
+      ) unvouched.machine.config.warnings;
+    in
+    if found == [ ] then "/no-source-said-in-the-warning" else builtins.head found;
+  # A row that differs from another only in what it vouches for is
+  # read for its warning alone, which is all the option moves: the
+  # row beside it holds the same machine's guard and config files.
+  # It is held to be built as that row is, since a machine built
+  # where its code runs is quiet whatever it names.
+  spokenOnly = {
+    alone = true;
+    crossed = true;
+  };
   mac = {
     machine = macWorkstation;
     starts = map text [
@@ -97,6 +126,7 @@ let
       // {
         name = "an ARM machine";
         whole = true;
+        quiet = "which its build runs";
       }
     )
     # Its builder can't run its code, so its config files are
@@ -105,7 +135,7 @@ let
     # unproven: on 11 December building the two took 52
     # derivations, a Nix and a systemd made for ARM among them.
     (
-      on armOnX86 { }
+      unvouched
       // {
         name = "an ARM machine built on x86";
         crossed = true;
@@ -113,18 +143,53 @@ let
       }
     )
     (
-      on armOnX86 (vouching false)
+      on armOnX86 (vouching false (_: printed))
+      // spokenOnly
       // {
-        name = "an ARM machine built on x86 that names its guard's source";
-        crossed = true;
+        name = "an ARM machine built on x86 that names its guard's source as its warning says it";
+        quiet = "though it names the source its guard is built from";
+      }
+    )
+    # A path and not text: said as text it is the path as written,
+    # where one put into other text is copied to the store under
+    # another name, which no guard is built from.
+    (
+      on armOnX86 (vouching false (source: /. + copied source))
+      // spokenOnly
+      // {
+        name = "an ARM machine built on x86 that names its guard's source as a path";
+        quiet = "though it names the source its guard is built from";
       }
     )
     (
-      on armOnX86 (vouching true)
+      on armOnX86 (vouching false lib.id)
+      // spokenOnly
+      // {
+        name = "an ARM machine built on x86 that names its guard's source by its expression";
+        quiet = "though it names the source its guard is built from";
+      }
+    )
+    # The source of a build that ran the scenarios holds them, so it
+    # is another path than the one the machine's guard is built from.
+    (
+      on armOnX86 (vouching true copied)
+      // spokenOnly
       // {
         name = "an ARM machine built on x86 that names another source";
-        crossed = true;
         warned = true;
+      }
+    )
+    # Built where its code runs, it is warned of nothing whatever it
+    # names: a name gone stale there is of a guard its build tried.
+    # Its own guard's source holds the scenarios, so the one with
+    # none is another.
+    (
+      on { hostPlatform = "aarch64-linux"; } (vouching false copied)
+      // spokenOnly
+      // {
+        name = "an ARM machine that names another source";
+        crossed = false;
+        quiet = "which its build runs, whatever it names";
       }
     )
     # Its builder, left to its system's choice, would refuse with a
@@ -138,6 +203,7 @@ let
       // {
         name = "an x86 machine built on ARM";
         crossed = true;
+        quiet = "though these checks run its system's scenarios";
       }
     )
     (
@@ -152,6 +218,9 @@ let
   sorted = lib.sort (one: other: one < other);
   # The derivations a text names, read with nothing built.
   names = words: builtins.attrNames (builtins.getContext words);
+  # A derivation's path as text alone, which is how `names` says one
+  # and all a name of an attribute may be.
+  drv = one: builtins.unsafeDiscardStringContext one.drvPath;
   # What a guard is built from, said whole and folder by folder: a
   # path this named that the source never held would otherwise pass
   # as left out, and a folder it never listed could hold a scenario.
@@ -208,6 +277,7 @@ let
     {
       guard,
       refuser,
+      known,
       whose,
       start,
       file,
@@ -216,6 +286,14 @@ let
       # Only read as text here, so nothing is built to read it.
       exe = one: builtins.unsafeDiscardStringContext (lib.getExe one);
       command = file.buildCommand or "";
+      # A guard by its derivation's name and what this check knows of
+      # it: two guards of one system differ in their hash alone.
+      told = path: "${baseNameOf path}, ${known.${path} or "a guard this check knows nothing of"}";
+      # Whether the guard meant alone is named and isn't asked to
+      # check the file: where another is named, that is said as
+      # itself, and this would say a second fault of the one.
+      alone = names command == [ refuser.drvPath ];
+      unchecked = alone && !lib.hasInfix "${exe refuser} check-config " command;
     in
     if file == null then
       [ "${whose} daemon is given no config file" ]
@@ -228,24 +306,62 @@ let
             file.drvPath
           ]
       ) "${whose} daemon starts ${said start}, not the one guard with its own config file"
-      ++
-        lib.optional
-          (names command != [ refuser.drvPath ] || !lib.hasInfix "${exe refuser} check-config " command)
-          (
-            "${whose} config file isn't refused by ${baseNameOf refuser.drvPath}, as it is meant "
-            + "to be: its build names ${said (map baseNameOf (names command))}"
-          );
+      ++ lib.optional (names command != [ refuser.drvPath ]) (
+        "${whose} config file's build names ${said (map told (names command))}, where "
+        + "${told (drv refuser)} alone is meant to refuse it"
+      )
+      ++ lib.optional unchecked (
+        "${whose} config file's build doesn't have the guard meant to refuse it check-config "
+        + "it, so a config that guard refuses is built all the same"
+      );
+  # Whether a machine is warned as it is meant to be, and in words
+  # it can act on: the warning ends as system.nix composes it, with
+  # the source to name, whole, and the option to name it in, or with
+  # the one the machine did name and the one its guard is built from,
+  # each in its place. A machine meant to hear nothing is held to no
+  # warning at all, since a machine's own check refuses any.
+  spoken =
+    {
+      machine,
+      from,
+      warned ? false,
+      quiet ? "which nothing here says why",
+      ...
+    }:
+    let
+      every = machine.config.warnings or [ ];
+      ours = lib.filter (lib.hasPrefix "the disk guard's scenarios were run by nothing") every;
+      more = lib.subtractLists ours every;
+      named = machine.config.jitsusama.disk-guard.scenariosVouchedSource;
+      # As text alone: a path that names what it is can't be looked for.
+      plainly = path: builtins.unsafeDiscardStringContext (toString path);
+      option = "jitsusama.disk-guard.scenariosVouchedSource";
+      owed =
+        if named == null then
+          "name the source its guard is built from, ${plainly from}, in ${option}"
+        else
+          "since ${option} names ${plainly named} and its guard is built from ${plainly from} now";
+    in
+    if warned then
+      lib.optional (ours == [ ]) "it isn't warned that nothing ran its guard's scenarios"
+      ++ lib.optional (ours != [ ] && !lib.any (lib.hasInfix owed) ours) (
+        "its warning that nothing ran its guard's scenarios doesn't say ${said owed}, the "
+        + "source to name and any it named: ${said ours}"
+      )
+    else
+      lib.optional (ours != [ ]) "it is warned that nothing ran its guard's scenarios, ${quiet}"
+      ++ lib.optional (more != [ ]) "it is warned of more than this check reads: ${said more}";
   failures =
     {
       machine,
       starts,
       whole ? false,
       bare ? false,
-      warned ? false,
+      alone ? false,
       crossed ? false,
       tried ? null,
       ...
-    }:
+    }@row:
     let
       home = account machine;
       guard = builtins.head (given machine);
@@ -256,6 +372,27 @@ let
           machine.pkgs.buildPackages.callPackage ./package.nix { scenarios = false; }
         else
           guard;
+      # What its builder's system would be given left to itself,
+      # which is what a module that stopped asking for no scenario
+      # would name.
+      unasked = machine.pkgs.buildPackages.callPackage ./package.nix { };
+      scenarios = one: if one.doCheck then "runs scenarios" else "runs no scenario";
+      known = {
+        ${drv unasked} = "its builder's as that system is given it, which ${scenarios unasked}";
+      }
+      // {
+        ${drv refuser} = "its builder's asked for with no scenario, which ${scenarios refuser}";
+      }
+      // {
+        ${drv guard} = "the machine's own, which ${scenarios guard}";
+      };
+      really = !(machine.pkgs.stdenv.buildPlatform.canExecute machine.pkgs.stdenv.hostPlatform);
+      across = lib.optional (crossed != really) (
+        "this check reads it as ${if crossed then "" else "not "}built where its code can't be "
+        + "run, and its own tools say otherwise"
+      );
+      meant = "what is meant to refuse its config files";
+      none.scenarios = false;
       # The least a guard says, as the machine's own tools build one
       # with no scenario: a guard that says more, under any name,
       # is one a change to how scenarios run would make anew. What
@@ -287,6 +424,10 @@ let
         "preCheck"
       ];
       beyond = lib.subtractLists runs apart;
+      # Each is held to differ where scenarios run: one that no
+      # longer does is what a guard lost, as where its scenarios
+      # write, or a name that went stale here.
+      same = lib.subtractLists apart runs;
       places = [
         {
           whose = "the machine's";
@@ -299,17 +440,28 @@ let
           file = home.xdg.configFile."disk-guard/config.json".source or null;
         }
       ];
-      told = lib.any (lib.hasPrefix "the disk guard's scenarios were run by nothing") (
-        machine.config.warnings or [ ]
-      );
     in
-    if guards machine.config.environment.systemPackages == [ ] || guards home.home.packages == [ ] then
+    # Its guard's source as the machine's own tools give it, with
+    # nothing of the machine's paths read.
+    if alone then
+      across ++ spoken (row // { from = (machine.pkgs.callPackage ./package.nix none).src; })
+    else if
+      guards machine.config.environment.systemPackages == [ ] || guards home.home.packages == [ ]
+    then
       [ "its path or its account's holds no guard" ]
     else
       lib.optional (lib.any (other: other.drvPath != guard.drvPath) (
         given machine
       )) "its path and its account's hold guards that differ"
-      ++ lib.concatMap (place: placed (place // { inherit guard refuser; })) places
+      ++ lib.concatMap (place: placed (place // { inherit guard refuser known; })) places
+      ++ across
+      ++ lib.optionals crossed (
+        lib.optional (
+          refuser.drvPath == guard.drvPath
+        ) "${meant} is its own guard, which its builder can't run"
+        ++ lib.optional refuser.doCheck "${meant} runs scenarios as it builds"
+        ++ map (failure: "of ${meant}, ${failure}") (source refuser lean)
+      )
       ++
         lib.optional (guard.doCheck != whole)
           "its guard ${if whole then "runs no scenario" else "runs scenarios"} as it builds"
@@ -322,20 +474,28 @@ let
         "its guard differs from one with no scenario under ${said beyond}, beyond what says "
         + "how its scenarios run, ${said runs}"
       )
+      ++ lib.optional (whole && same != [ ]) (
+        "its guard says the same as one with no scenario under ${said same}, which is listed "
+        + "here as saying how its scenarios run"
+      )
       ++ lib.optional (
         tried != null && guard.drvPath != tried.drvPath
       ) "its guard isn't the one these checks' own tools build, whose scenarios they run"
       ++ source guard (if whole then full else lean)
-      ++ lib.optional (bare && told != warned) (
-        if warned then
-          "it isn't warned that nothing ran its guard's scenarios"
-        else
-          "it is warned that nothing ran its guard's scenarios, which its build runs"
-      );
+      ++ lib.optionals bare (spoken (row // { from = guard.src; }));
+  # A row's failures, read whole under its name: a reading that
+  # throws, as a machine's own evaluation may, is then said as that
+  # row's where Nix says where an error came from.
+  read =
+    row:
+    let
+      found = failures row;
+    in
+    builtins.addErrorContext "while reading ${row.name}" (builtins.deepSeq found found);
   # Said as text alone: a line that named a guard's own path would
   # have the guard built to say it.
   failed = map builtins.unsafeDiscardStringContext (
-    lib.concatMap (row: map (failure: "${row.name}: ${failure}") (failures row)) rows
+    lib.concatMap (row: map (failure: "${row.name}: ${failure}") (read row)) rows
   );
 in
 holds "disk-guard-is-built-without-its-scenarios" (

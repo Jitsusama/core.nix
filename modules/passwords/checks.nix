@@ -47,7 +47,13 @@ onLinux {
   # a reference listed to release, none listed drawing none, and only
   # Joel's yes on its own key, for what was drawn and once it was shown
   # long enough, releases the value, into the asked command alone in a
-  # stand-in bubblewrap, masked in what it prints. The daemon can't be
+  # stand-in bubblewrap, masked in what it prints. That command is kept
+  # from the places a machine hides of its own (src/asks/own.rs), each
+  # row walked an entry at a time, and an ask whose command could move
+  # one from under its name, whose row holds its tree, or beside a row
+  # that can't be read, is refused unseen with the row named. The stand-in
+  # runs no namespace, so that the real one hides what is named is held
+  # by no case here. The daemon can't be
   # read through /proc by the account's other processes, says nothing of
   # its own on the shell's pipe whether it ends well, fails or panics, and
   # ends as soon as whatever ran it closes its end. The command's tests
@@ -300,53 +306,44 @@ onLinux {
         fi
         touch $out
       '';
-  # A row a machine hides of its own that is no path under home has the
-  # daemon refuse every ask (src/asks/own.rs), which was first seen at an
-  # ask after the switch that carried it (HBZALA, 2026-12-13). The build
-  # refuses it first, by the daemon's own rule, naming each such row and
-  # no row that is a path under home, a folder's and a file's among them,
-  # with or without a last stroke.
-  a-hidden-row-that-is-no-path-fails-the-build =
+  # A row a machine hides of its own that the daemon refuses every ask
+  # over was first seen at an ask after the switch that carried it
+  # (HBZALA, 2026-12-13): one that is no path under home, and one whose
+  # name lies under a cache every released command writes, where a
+  # command could move it from under its name (src/asks/own.rs). The
+  # build refuses each first, naming it under its own fault and naming no
+  # row that is fine, a cache named whole among those. The rows are one
+  # file's, which the daemon's own cases read too (tests/asks/walked.rs,
+  # src/asks/own.rs), so the two are held to the same strings. A row led
+  # into a cache by a link is the daemon's alone to find.
+  a-hidden-row-that-refuses-every-ask-fails-the-build =
     let
       refusals =
         rows:
-        lib.concatMapStrings (check: check.message) (
+        map (check: check.message) (
           lib.filter (check: !check.assertion)
             (account (bareNixos [
               self.nixosModules.graphical
               { home-manager.sharedModules = [ { jitsusama.passwords.alsoHidden = rows; } ]; }
             ])).assertions
         );
-      fine = [
-        ".config/some-tool/"
-        ".config/some-tool/token"
-        "some-tool"
-        ".a/b.c/"
-      ];
-      wrong = [
-        "/etc/thing"
-        "/"
-        "../up"
-        "a/../b"
-        "./here"
-        "."
-        ""
-        "a/./b"
-        "a//b"
-        "a/."
-        "a//"
-        "~/a"
-        "$HOME/a"
-      ];
-      said = refusals (fine ++ wrong);
+      inherit (lib.importJSON ./tests/hidden-rows.json) fine wrong cached;
+      said = refusals (fine ++ wrong ++ cached);
+      # What the build said under one fault, found by words only it says.
+      under = fault: lib.concatStrings (lib.filter (lib.hasInfix fault) said);
+      noPath = under "names what is no path under home";
+      inCache = under "names what lies under a cache";
+      names = message: row: lib.hasInfix (builtins.toJSON row) message;
     in
-    holds "a-hidden-row-that-is-no-path-fails-the-build"
-      "A hidden row that is no path under home wasn't refused at the build, or one that is was."
+    holds "a-hidden-row-that-refuses-every-ask-fails-the-build"
+      "A hidden row the daemon refuses every ask over passed the build, or a fine one didn't."
       (
-        !lib.hasInfix "jitsusama.passwords.alsoHidden" (refusals fine)
-        && lib.hasInfix "jitsusama.passwords.alsoHidden" said
-        && lib.all (row: lib.hasInfix (builtins.toJSON row) said) wrong
-        && !lib.any (row: lib.hasInfix (builtins.toJSON row) said) fine
+        !lib.any (lib.hasInfix "jitsusama.passwords.alsoHidden") (refusals fine)
+        && lib.all (names noPath) wrong
+        && lib.all (names inCache) cached
+        && !lib.any (names (noPath + inCache)) fine
+        && !lib.any (names noPath) cached
+        && !lib.any (names inCache) wrong
       );
   # While the place is off, the shell's own config names no passwords
   # daemon, so an unfenced process that rewrites the off setting finds

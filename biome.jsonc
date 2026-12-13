@@ -10,6 +10,16 @@
 // and pi's TypeScript extensions, is formatted too, by `nix fmt`, and so is
 // JSON, which every rule for it reads.
 {
+  // The agent harness keeps a Biome of its own, with its own configuration,
+  // which its gate runs; this one never looks inside its folder, and stops
+  // with «Found a nested root configuration» where it does. A fault
+  // planted outside the folder, in the desktop's JavaScript and in the
+  // browser's, still fails `formatting` with this line in. These settings
+  // are also the ones qt-javascript-lint hands every repository taking
+  // core's linters, reading copies in a folder apart from them; whether a
+  // folder named harness at such a repository's top then goes unread by
+  // that lint is untried.
+  "files": { "includes": ["**", "!!harness"] },
   "formatter": { "enabled": false },
   "assist": { "enabled": false },
   "javascript": { "globals": ["Qt"] },

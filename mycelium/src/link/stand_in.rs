@@ -204,11 +204,8 @@ impl Asks {
                     .unwrap_or_else(PoisonError::into_inner)
                     .push(start);
                 let started = crate::wire::Started {
-                    machine: machine.clone(),
-                    held: held.clone(),
                     folder: std::path::PathBuf::from("/basin/trees/cut"),
-                    attach: Vec::new(),
-                    address: None,
+                    ..crate::wire::Started::held_on(machine.clone(), held.clone(), Vec::new())
                 };
                 let _ = answer.send(Ok(Response::Started(started)));
             }
@@ -308,11 +305,8 @@ impl Asks {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let reply = match asked {
                     Asked::Start(_) => Ok(Response::Started(crate::wire::Started {
-                        machine: machine.clone(),
-                        held: begun.clone(),
                         folder: std::path::PathBuf::from("/basin/trees/cut"),
-                        attach: Vec::new(),
-                        address: None,
+                        ..crate::wire::Started::held_on(machine.clone(), begun.clone(), Vec::new())
                     })),
                     Asked::End { held, by } => {
                         // Kept before it is answered, so the asker never

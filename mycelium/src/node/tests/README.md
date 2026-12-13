@@ -48,6 +48,8 @@ areas sharing one would hide one from a reader:
   start nothing. One placed on a machine that dialled this node,
   whose link here carries no input, is refused in words that name
   which machine dialled which, and that link is handed nothing.
+  A piece that waits at the node, no far end having said it takes
+  one, is none of the count its record ends with.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -543,7 +545,9 @@ areas sharing one would hide one from a reader:
   that would begin in a folder the node's own account can't enter, or
   in what is no folder, is refused before it runs. A run a machine
   beside hands on, refused the scratch its launcher's account can't
-  enter, is told what mends it and no folder to ask with.
+  enter, is told what mends it and no folder to ask with. A refusal
+  that holds a line break, a quote and a backslash is one line of
+  the node's log, its break escaped.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
@@ -774,9 +778,12 @@ areas sharing one would hide one from a reader:
   with the first; a start refused, said as begun nowhere with the
   refusal's words; a sprout no session of which was present in
   time, said with the words its asker was answered; and one that
-  says a taint it tolerates, said with each key, a line's end in one
-  escaped, before its start is asked, so the line stands where that
-  start is refused.
+  says a taint it tolerates, said with each key in quotes, a line's
+  end in one escaped, before its start is asked, so the line stands
+  where that start is refused; a key that holds a comma, a colon or
+  a quote said as one key; of more than eight keys the first eight
+  said and the rest counted; and a key past 64 characters cut there
+  and said with how long it was.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
@@ -926,11 +933,23 @@ areas sharing one would hide one from a reader:
   that doesn't say `follow` is said no quiet while its reader says
   nothing. A follow is handed to the reader as the ask said it,
   and a read is handed no such word; a follow that is sent nothing
-  is said `Quiet` each 15 seconds; one past its time that sent no
-  entry is cut after the entry it named, or naming none where it
-  named none, and the log says no failure; eight are answered at
-  once beside four reads and a ninth is refused in words of its
-  own. Each time passes on a clock the case holds.
+  is said `Quiet` each 15 seconds, and asked on the session's own
+  machine is said it again at 300 seconds, no end; one made over a
+  link past its time that sent no entry is cut after the entry it
+  named, or naming none where it named none, and the log says no
+  failure; eight are answered at once beside four reads and a
+  ninth is refused in words of its own. A follow asked on its own
+  machine stands past 300 seconds, and an hour on, with the one
+  reader it began with; an asker of one that takes no line for 30
+  seconds is hung up on, the log saying so once by what it asked,
+  and asking again after the last entry it took loses none; a
+  reader that ends badly under a follow fails it in the reader's
+  own last words, a second on at the latest where what it started
+  holds its error stream open. A follow that stands is cut at the
+  beat after the record shows its session on another machine,
+  after the last entry said whole or naming none, said no `Quiet`
+  after it, its reader ended, and asked again it is that machine's
+  to answer. Each time passes on a clock the case holds.
 - `entries_paged.rs`: a page of a session's entries asked of a
   node. An ask for the last entries alone is handed the reader as
   said, with no word it left out; a reader's first line that names
@@ -1074,7 +1093,8 @@ areas sharing one would hide one from a reader:
   first given up on and that every place is kept, each once; an ask
   is answered by a look of its own again once they answer, which
   the log says once; and the look at fences takes no second place
-  while its last has not answered.
+  while its last has not answered. Of the rig itself: letting go
+  of the hold on its pipe ends each of eight reads of it.
 - `nobody_attends.rs`: a start that says nobody attends its session.
   The book keeps the word of any relay; the node says it itself of a
   sprout or a start asked from a hold it keeps so, a gate's start and
@@ -1290,8 +1310,9 @@ areas sharing one would hide one from a reader:
   sessions says it with their rows there.
 - `before_the_read.rs`: what a node answers while it still reads
   the messages its store held as it started. A seat's presence, a
-  process counted present and a link end's asks of who started its
-  sessions and how their returns stand are answered; every other
+  process counted present and a link end's asks of what its node
+  keeps and guards, who started its sessions and how their returns
+  stand are answered; every other
   word waits and is answered once the read ends, a worker's later
   word that reads no message among them, a line of two keys
   whatever its first is, and an asker that only ended its saying.

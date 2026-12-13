@@ -14,7 +14,9 @@ Each case measures the page as it is laid out, at the windows a desk has, 1728,
 1280 and 1024 px wide, and a phone's: a row of the list is one line a target
 tall, cut by the layout and whole once it is open; an opened cell's outline
 holds its name, stands clear of the foot and lets nothing run through
-anything else.
+anything else; and no line of the foot or of an opened cell's facts starts
+or ends on the dot between two of its parts. The page's clock is held at the
+moment the fleet is told at, so each case reads the same picture at every run.
 """
 
 from typing import TYPE_CHECKING
@@ -22,6 +24,7 @@ from typing import TYPE_CHECKING
 import pytest
 from fleet_live import (
     BOX_READ,
+    DOTS_READ,
     FOOT_LINES,
     LINES_READ,
     LIST_READ,
@@ -30,7 +33,7 @@ from fleet_live import (
     STILLED,
     Reading,
     box_faults,
-    foot_faults,
+    dot_faults,
     hung_faults,
     measure_faults,
     phone_faults,
@@ -38,14 +41,14 @@ from fleet_live import (
     rows_faults,
 )
 from map_live import (
-    FLEET_MARKS,
     PHONE_SIZE,
     SOON_MS,
-    drawn_whole,
     fleet,
     fleet_names,
-    home,
-    visiting,
+    fleet_picture,
+    here,
+    placed,
+    visiting_the_fleet,
 )
 from playwright.sync_api import Browser, Page, expect
 
@@ -84,8 +87,7 @@ def fleet_page(
 ) -> Iterator[Page]:
     """Hand over the map of the fleet at rest, at the size a case asks, or the widest desk's."""
     size: tuple[int, int] = getattr(request, "param", DESKS[0])
-    with visiting(browser, home(fleet_served), size) as tab:
-        tab.first(lambda page: drawn_whole(page, FLEET_MARKS))
+    with visiting_the_fleet(browser, fleet_served, size) as tab:
         yield tab.page
 
 
@@ -203,7 +205,7 @@ def test_a_machines_row_says_its_name_whole_then_only_its_trouble_and_opens_to_i
     presses(fleet_page, row["id"])
     inside = read_block(fleet_page, f'#outline [data-id="m:{TROUBLED}"] > [role=group]')
     facts = [each["words"] for each in inside["facts"]]
-    assert facts[0] == "unreachable ·", f"its facts read {facts}"
+    assert facts[:2] == ["unreachable", "· cpu 0%, memory 0%, io 0%"], f"its facts read {facts}"
     assert any("GiB disk free" in each for each in facts), f"its disk isn't among {facts}"
     assert box_faults(inside) == [], f"its facts and its cell: {box_faults(inside)}"
 
@@ -251,7 +253,7 @@ def test_a_fleets_opened_cell_holds_together_clear_of_the_foot_with_nothing_unde
 ) -> None:
     for cell in OPENED:
         read = hangs(fleet_page, cell)
-        assert hung_faults(read) == [], f"{cell}: {hung_faults(read)}"
+        assert hung_faults(read) == [], f"{cell}: {hung_faults(read)}, {fleet_picture(fleet_page)}"
     across = fleet_page.viewport_size
     lines: list[str] = fleet_page.evaluate(LINES_READ, "#asof")
     # The narrowest desk wraps the foot, so there the outline is held over a foot of two lines.
@@ -260,13 +262,50 @@ def test_a_fleets_opened_cell_holds_together_clear_of_the_foot_with_nothing_unde
     )
 
 
+def dotted(page: Page, found: str, what: str) -> tuple[list[str], list[str]]:
+    """Read the run of parts at `found` as it is drawn: its lines, and each dot out of place."""
+    lines: list[str] = page.evaluate(LINES_READ, found)
+    read: Reading = page.evaluate(DOTS_READ, found)
+    return lines, dot_faults(lines, read, what)
+
+
+# The marks of an opened cell's own that the arrows reach, the ones in sight.
+OWN_IN_SIGHT = """() => [...document.querySelectorAll("#cells [data-within]")]
+  .map((each) => each.dataset.key.slice(2))"""
+
+
+# With a cell open its neighbours are named quietly and no quiet name stands on a hair, so
+# the outline was held clear of hairs in a state that draws none. The keys' own name does
+# stand on one: with the pointer on each of the opened cell's own in turn.
+@pytest.mark.parametrize("fleet_page", DESKS, indirect=True)
+def test_the_hair_to_the_keys_own_name_runs_through_no_opened_outline(fleet_page: Page) -> None:
+    page = fleet_page
+    hangs(page, ASKS_AND_PLANS)
+    hairs, faults = 0, []
+    for cell in page.evaluate(OWN_IN_SIGHT):
+        page.mouse.move(*placed(page)[cell])
+        if here(page) != cell:
+            # A mark under another, or under the outline, takes no pointer: the next is tried.
+            continue
+        read = read_block(page, "#opened")
+        hairs += len(read["hairs"])
+        faults += [f"the keys on {cell}, {each}" for each in hung_faults(read)]
+    assert faults == [], f"{faults}, {fleet_picture(page)}"
+    assert hairs > 0, f"no name stood on a hair, so none was held: {fleet_picture(page)}"
+
+
 # The foot's line wraps where a window is too narrow for all it says of a fleet, and each
-# line it takes ends on a whole part: the dot between two parts leads the second. It takes
-# two lines at the most beside the three words at its right, and a part that is pressed is
-# whole and lies over none of them. Held at every width a desk's window is dragged through,
-# from 1280 px down to 640, under which a page is a phone's, since which part a line breaks
-# before changes with each few px.
-NARROWED = range(DESKS[1][0], 640, -16)
+# line it takes starts and ends on a whole part: the dot between two parts is gone where a
+# line breaks between them, and a part a narrow window leaves out leaves no dot behind. It
+# takes two lines at the most beside the three words at its right, and a part that is
+# pressed is whole and lies over none of them. Held at every width a desk's window is
+# dragged through, from 1728 px down to 640, under which a page is a phone's, since which
+# part a line breaks before changes with each few px.
+NARROWED = range(DESKS[0][0], 640, -16)
+# The widths a phone's window is dragged through, down to the narrowest phone's, and the
+# most lines its foot takes: what it must say of trouble takes a second and a third.
+PHONES = range(624, PHONE_SIZE[0] - 1, -18)
+PHONE_FOOT_LINES = 3
 # How many things are pressed at a desk's foot on the fleet: who needs him, its machine in
 # trouble, and the three words at its right.
 PRESSED = 5
@@ -279,8 +318,8 @@ def test_a_fleets_foot_takes_two_lines_at_most_breaks_between_parts_and_covers_n
     wrapped = 0
     for width in NARROWED:
         fleet_page.set_viewport_size({"width": width, "height": DESKS[1][1]})
-        lines: list[str] = fleet_page.evaluate(LINES_READ, "#asof")
-        assert foot_faults(lines) == [], f"at {width} px: {foot_faults(lines)}"
+        lines, faults = dotted(fleet_page, "#asof", "the foot")
+        assert faults == [], f"at {width} px: {faults}"
         assert len(lines) <= FOOT_LINES, f"at {width} px the foot takes {len(lines)} lines: {lines}"
         pressed: Reading = fleet_page.evaluate(PRESSED_READ)
         assert len(pressed["pressed"]) == PRESSED, f"at {width} px these are pressed: {pressed}"
@@ -288,8 +327,64 @@ def test_a_fleets_foot_takes_two_lines_at_most_breaks_between_parts_and_covers_n
         wrapped += len(lines) > 1
         if width == DESKS[-1][0]:
             assert len(lines) > 1, f"the foot fits one line at {width} px: {lines}"
-            assert lines[1].startswith("·"), f"its second line starts inside a part: {lines}"
-    assert wrapped > len(NARROWED) // 2, f"the foot wrapped at {wrapped} widths, so few were held"
+            assert lines[1].startswith(TROUBLED), f"its second line starts inside a part: {lines}"
+    assert wrapped > len(NARROWED) // 3, f"the foot wrapped at {wrapped} widths, so few were held"
+    # A phone's foot leaves out the two words at its right too, and takes a third line.
+    for width in PHONES:
+        fleet_page.set_viewport_size({"width": width, "height": DESKS[1][1]})
+        lines, faults = dotted(fleet_page, "#asof", "the foot")
+        assert faults == [], f"at {width} px: {faults}"
+        assert 1 < len(lines) <= PHONE_FOOT_LINES, f"at {width} px the foot takes {lines}"
+
+
+# On a real fleet the foot's second line started on a dot, "· skiff-…: unreachable", and an
+# opened cell's facts ended a line on one, "… context 12% of 1M ·". Held at the widest
+# desk, the narrowest and a phone.
+@pytest.mark.parametrize("fleet_page", [DESKS[0], DESKS[-1], PHONE_SIZE], indirect=True)
+def test_the_foots_lines_and_an_opened_cells_facts_start_and_end_on_no_dot(
+    fleet_page: Page,
+) -> None:
+    foot, faults = dotted(fleet_page, "#asof", "the foot")
+    assert faults == [], f"{faults}, of {foot}"
+    dots: list[Reading] = fleet_page.evaluate(DOTS_READ, "#asof")["dots"]
+    hangs(fleet_page, WAITS)
+    facts, faults = dotted(fleet_page, "#opened .fact", "the facts")
+    assert faults == [], f"{faults}, of {facts}"
+    across = fleet_page.viewport_size
+    assert across is None or across["width"] > DESKS[-1][0] or len(facts) > 1, (
+        f"the facts fit one line at {across}, so no line's break was held: {facts}"
+    )
+    assert any(dot["wide"] > 1 for dot in dots), f"the foot draws no dot between two parts: {foot}"
+
+
+# Where a phone's foot says a machine in trouble: its link's box and the room the foot's
+# words have, how its name is cut, and the words it says after the name.
+TROUBLE_READ = """() => {
+  const link = document.querySelector("#asof .trouble");
+  const who = link.querySelector(".who") ?? link;
+  const [box, room] = [link, document.querySelector("#asof")]
+    .map((each) => each.getBoundingClientRect());
+  return {
+    past: Math.round((box.right - room.right) * 10) / 10,
+    cut: who.scrollWidth > who.clientWidth,
+    marked: getComputedStyle(who).textOverflow,
+    why: link.textContent.split(": ").at(-1),
+    lines: Math.round(box.height / Number.parseFloat(getComputedStyle(link).lineHeight)),
+  };
+}"""
+
+
+# A phone's foot cut a lent machine's name of 37 characters at its side, mid-word, with
+# nothing to say so, and why it was named with it.
+@pytest.mark.parametrize("fleet_page", [PHONE_SIZE], indirect=True)
+def test_a_phones_foot_cuts_a_long_machines_name_with_an_ellipsis_and_still_says_why(
+    fleet_page: Page,
+) -> None:
+    said: Reading = fleet_page.evaluate(TROUBLE_READ)
+    assert said["past"] <= 1, f"the machine in trouble runs {said['past']} px past the foot's room"
+    assert said["cut"], f"a name of {len(TROUBLED)} characters fit a phone, so nothing was held"
+    assert said["marked"] == "ellipsis", f"its name is cut with nothing to say so: {said}"
+    assert (said["why"], said["lines"]) == ("unreachable", 1), f"why isn't said on its line: {said}"
 
 
 def test_an_opened_cell_says_what_it_asks_whole_and_its_name_on_two_lines_at_the_most(

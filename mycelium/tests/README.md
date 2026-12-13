@@ -28,8 +28,11 @@ reader.
   as what says and uses its cores and memory, that of a sprout's
   `--tolerate` saying what a key is, where a machine says it and what
   an older node does, that of the commands that read calling a
-  machine a machine or a worker machine, and a run's own failure
-  still 1 with its line, marked where stderr is the journal's
+  machine a machine or a worker machine, that of what is asked of a
+  machine this one made calling it a machine, as does that of a
+  sprout, a start, an attach, the receptors and a node's flags, and a
+  run's own failure still 1 with its line, marked where stderr is the
+  journal's
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
   with the items as they stood, a change standing from when it was
@@ -61,6 +64,9 @@ reader.
   beside a claim that names none, the counts last, more ids than one ask
   takes asked in several, no socket asked that isn't named, a node
   that refuses any ask freeing nothing, and nothing removed
+- `claims_node/`: the stand-in node of the cases of `claims.rs`: the
+  socket it answers at, and how it says each session a case names
+  stands
 - `counted.rs`: the node the command starts counting how busy its
   machine's processors are, as a test's node built in the crate is told
   not to

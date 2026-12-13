@@ -171,20 +171,11 @@ export const stretchIn = (
 /** How wide a cell of a ground read coarsely is, in px: a little more than a line's room. */
 const CELL = 4;
 
-/**
- * A ground `width` by `height` read coarsely: which cells of a grid over it
- * one of `runs` touches, each with `room` round it. Answers whether a box, by its two
- * corners, lies over a touched cell, in four readings however large the
- * box, since the cells are summed across and down once. One over none may
- * still be clipped: a run can cross a cell's corner between two of the
- * points it is read at, so what this passes is still judged whole, and what
- * it refuses, within a cell of something, is not.
- */
-export const coarse = (
-  { width, height }: { readonly width: number; readonly height: number },
-  runs: readonly Run[],
-  room: number,
-): ((x0: number, y0: number, x1: number, y1: number) => boolean) => {
+/** Whether a box, by its two corners, lies over a cell of a ground that a run touches. */
+type Taken = (x0: number, y0: number, x1: number, y1: number) => boolean;
+
+/** A ground `width` by `height` read coarsely, as `coarse` answers it. */
+const coarsely = (width: number, height: number, runs: readonly Run[], room: number): Taken => {
   const [columns, rows] = [Math.ceil(width / CELL) + 1, Math.ceil(height / CELL) + 1];
   // One more row and column than the grid, so a cell's sum is of all above and left of it.
   const wide = columns + 1;
@@ -222,4 +213,41 @@ export const coarse = (
       (sums[top + left] ?? 0);
     return touched > 0;
   };
+};
+
+/** The ground last read coarsely: its window, its runs and their room, and the reading. */
+let read:
+  | { readonly key: string; readonly runs: readonly Run[]; readonly taken: Taken }
+  | undefined;
+
+/** Whether two lists hold the same runs, in the same order. */
+const sameRuns = (one: readonly Run[], other: readonly Run[]): boolean =>
+  one === other ||
+  (one.length === other.length &&
+    one.every((run, at) => run.every((end, nth) => end === other[at]?.[nth])));
+
+/**
+ * A ground `width` by `height` read coarsely: which cells of a grid over it
+ * one of `runs` touches, each with `room` round it. Answers whether a box, by its two
+ * corners, lies over a touched cell, in four readings however large the
+ * box, since the cells are summed across and down once. One over none may
+ * still be clipped: a run can cross a cell's corner between two of the
+ * points it is read at, so what this passes is still judged whole, and what
+ * it refuses, within a cell of something, is not. The last ground read is
+ * held, and answered again while its window and its runs are the same,
+ * however many drawings ask: the map draws again at each move of the
+ * pointer, and its heavy lines move only as the view or the web does.
+ */
+export const coarse = (
+  { width, height }: { readonly width: number; readonly height: number },
+  runs: readonly Run[],
+  room: number,
+): Taken => {
+  const key = `${width} ${height} ${room}`;
+  if (read?.key === key && sameRuns(read.runs, runs)) {
+    return read.taken;
+  }
+  const taken = coarsely(width, height, runs, room);
+  read = { key, runs, taken };
+  return taken;
 };

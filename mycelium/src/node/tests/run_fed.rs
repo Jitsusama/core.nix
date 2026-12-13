@@ -651,3 +651,99 @@ async fn a_fed_run_for_a_machine_whose_link_here_carries_no_input_names_who_dial
         "the asker reads tern as the machine that dialled and skiff as where its link runs"
     );
 }
+
+/// Skiff's node linked to a kestrel whose node is the case's own:
+/// skiff's socket, its node, and the socket kestrel's end of the
+/// link hands a run to, which answers only what the case does.
+async fn linked_to_a_kestrel_the_case_answers(dir: &Path) -> (PathBuf, Running, UnixListener) {
+    let far_socket = socket_of(dir, "kestrel");
+    let near_socket = socket_of(dir, "skiff");
+    fs::create_dir_all(dir.join("kestrel")).expect("kestrel's folder is made");
+    let kestrels = UnixListener::bind(&far_socket).expect("kestrel's socket is held");
+    let near_store = Memory::default();
+    let dial = Piped {
+        machine: "kestrel",
+        store: Memory::default(),
+        socket: far_socket,
+        held: dir.join("held"),
+        proven: true,
+        asks_back: false,
+        shares: None,
+    };
+    let near = super::node(&near_store, "skiff", vec![dial], None, &near_socket);
+    known_to(&near_store, "kestrel").await;
+    asks_as_person(&near_socket);
+    (near_socket, near, kestrels)
+}
+
+// A record ends with the bytes that went on from its node, and a
+// piece goes on to a link only against the far end's word that it
+// takes one. Kestrel's node here is a socket the case holds, which
+// reads the run's ask and answers nothing, so kestrel's end of the
+// link never says that word: the piece its asker gave waits at
+// skiff's node, and the record its asker's hang-up ends counts none
+// of it.
+#[tokio::test]
+async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_with() {
+    use tokio::io::AsyncBufReadExt as _;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (near_socket, near, kestrels) = linked_to_a_kestrel_the_case_answers(dir.path()).await;
+    let ask = json!({"Run": fed_run_of("kestrel", "cat", 10)});
+    let (handed, hands) = std::sync::mpsc::channel::<()>();
+    let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
+        // Only once kestrel's node was handed the run, so its end
+        // of the link could have said it takes a piece.
+        (hands.recv_timeout(PATIENCE)).expect("kestrel's node is handed the run");
+        asker.feeds(b"four");
+        (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
+    });
+    let holds = async {
+        let asked = tokio::time::timeout(PATIENCE, kestrels.accept()).await;
+        let (asked, _) = asked
+            .expect("kestrel's end reaches its node in time")
+            .expect("it connects");
+        let mut lines = BufReader::new(asked).lines();
+        let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
+        let line = line
+            .expect("kestrel's end asks in time")
+            .expect("a line is read")
+            .unwrap_or_default();
+        let run: Value = serde_json::from_str(&line).expect("an ask in JSON");
+        assert!(
+            run["Run"]["fed"].is_object(),
+            "kestrel's node is asked the fed run: {run}"
+        );
+        handed.send(()).expect("the asker waits on this");
+        // Held open and unanswered until the case ends.
+        lines
+    };
+    let (said, _unanswered) = tokio::join!(said, holds);
+    assert_eq!(said, Vec::<Value>::new(), "it is told nothing more");
+    let (_, lines) = kept(&near_socket, 2).await;
+    assert_eq!(
+        lines[0]["input"],
+        json!(10),
+        "skiff's start says how many bytes its ask said: {}",
+        lines[0]
+    );
+    assert_eq!(
+        lines[1]["ended"],
+        json!({"Stopped": "its asker let go"}),
+        "skiff keeps the run as stopped: {}",
+        lines[1]
+    );
+    assert_eq!(
+        lines[1]["input"],
+        json!(0),
+        "a piece that waited on the far end's word went on to no link: {}",
+        lines[1]
+    );
+    let (stop_near, near) = near;
+    drop(stop_near);
+    let stopped = tokio::time::timeout(PATIENCE, near).await;
+    assert!(
+        matches!(stopped, Ok(Ok(Ok(())))),
+        "skiff's node stops cleanly: {stopped:?}"
+    );
+}

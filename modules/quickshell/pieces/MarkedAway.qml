@@ -59,10 +59,15 @@ Piece {
     // What its clock last read, the start of a minute, and whether the
     // clock runs, which it does while the piece is lit and only then:
     // shown so a case holds both (tests/marked-away-clock.qml). The
-    // reading is the clock's and nothing here writes it; it is left open
-    // to be set since no case can move the clock, and one moves this as
-    // a tick does to hold that the line is made again.
-    property real readAt: clock.date.getTime()
+    // reading is the clock's and can't be written: left open to be set,
+    // one write cut it from the clock for good, the line never made
+    // again at the tick and the door never looked for again, with
+    // nothing said (a council, 2026-12-13). No case can move the clock,
+    // so one stands a reading in beside it (`stoodAt`), which the piece
+    // reads in the clock's place while it is a time, and moves that as
+    // a tick does; set back to none, the clock is read again.
+    property real stoodAt: Number.NaN
+    readonly property real readAt: Number.isFinite(stoodAt) ? stoodAt : clock.date.getTime()
     readonly property bool ticking: clock.enabled
     // The time as a line is made, asked as the line is: a function, so a
     // case can stand in for it and hold that the side and its reason
@@ -73,7 +78,7 @@ Piece {
     // and as the mark changes. It is read against the clock's minute or
     // the time as it is made, whichever is later (AwayMark.js's reading),
     // and `readAt` is named here so the line is made again at the tick,
-    // which a case holds by moving it.
+    // which a case holds by moving what stands in for it.
     // A mark that already stood through a sleep is still read against
     // the old minute until the clock next ticks, so for up to a minute
     // after a wake last night's may read as today's: whether Quickshell's
@@ -105,10 +110,11 @@ Piece {
     // command's words, none on a machine that brings no door.
     readonly property var door: Options.backDoor ?? ({})
     // Whether the door was found there, which a look says by its exit.
-    // It is looked for as the piece is lit and at each minute it stands
-    // lit until it is found, so a machine whose pi gains the door is
-    // offered the press without a restart, and one never found is never
-    // offered a press that could do nothing. `looked` counts the looks
+    // It is looked for as the piece is lit, at each minute it stands
+    // lit until it is found, and at once as a press finds it gone, so a
+    // machine whose pi gains the door is offered the press without a
+    // restart, and one never found is never offered a press that could
+    // do nothing. `looked` counts the looks
     // ended, for a case to wait on (tests/marked-away.qml).
     property bool there: false
     property bool looking: false
@@ -154,6 +160,11 @@ Piece {
             return;
         looking = false;
         there = looker.ended === 0;
+        // A press that found no door says there is none, which the door
+        // found makes untrue beside the press now offered (a council,
+        // 2026-12-13).
+        if (there && press?.doorless === true)
+            press = null;
         looked += 1;
     }
 
@@ -216,24 +227,28 @@ Piece {
     // written in the journal, which is all that tells afterwards why a
     // mark still stood: the row forgets a press as the mark comes off,
     // and keeps none that ends once its mark is gone. A fault is written
-    // as one, with all its program left, since the drawer says none of it.
+    // as one, with all its program left, since the drawer says none of it,
+    // and a door that said no line is written so (AwayMark.js's written).
     // A press that found no door to ask is no press to offer again: the
     // door was there when last looked for and has gone since, and the
     // row went on offering a press that did nothing (a council,
-    // 2026-12-13). The look that follows each minute finds it once it is
-    // back.
+    // 2026-12-13). It is looked for again at once, since a door swapped
+    // under a press is back within the moment, and the look that
+    // follows each minute finds one that comes back later.
     function concluded(code, out, err, signalled) {
         const became = AwayMark.pressed(code, out, err, signalled);
-        if (AwayMark.doorless(code))
+        if (became.doorless === true)
             there = false;
-        const ended = became.kind === "fault" ? `${code} by a fault` : code;
-        if (became.kind === "back")
-            console.info(`launcher: said back at the desk: ${became.line}`);
+        const says = AwayMark.written(code, became);
+        if (says.warns)
+            console.warn(says.text);
         else
-            console.warn(`launcher: the press to say he's back ended ${ended}: ${became.line}`);
+            console.info(says.text);
         never = never || became.kind === "never";
         asking = false;
         press = active && Sessions.markedSince === askedOver ? became : null;
+        if (became.doorless === true)
+            look();
     }
 
     onActiveChanged: {

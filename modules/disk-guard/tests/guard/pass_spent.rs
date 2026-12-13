@@ -1,0 +1,189 @@
+//! Where a pass says its seconds went beside its takes, and what it took
+//! and never measured: the batches it settled, how long settling took,
+//! and the listed size of a last batch it ended before measuring. Apart
+//! from `pass`'s scenarios so neither file passes 800 lines.
+
+use crate::pass::{FakeDisk, FakeReclaimer, Shared, temps, thresholds};
+use disk_guard::band::Band;
+use disk_guard::journal::{Beside, Journal, Line, Passed};
+use disk_guard::pass::{Acted, End, Goal, Learned, Outcome, Report, Spent, pass};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+
+const GIB: u64 = 1 << 30;
+
+/// What an upkeep pass over four 1 GiB temp files on `disk` reports,
+/// stopped once it has taken `stops_after` where that says.
+fn upkeep(disk: FakeDisk, stops_after: Option<usize>) -> Report {
+    let disk = std::cell::RefCell::new(disk);
+    let mut reclaimer = FakeReclaimer {
+        disk: &disk,
+        frees: BTreeMap::new(),
+        kept: Vec::new(),
+        taken: Vec::new(),
+        stops_after,
+        waits: false,
+        held: 0,
+    };
+    pass(
+        &mut Shared(&disk),
+        &mut reclaimer,
+        &temps(4, GIB),
+        &thresholds(),
+        Band::Healthy,
+        Goal::Upkeep,
+        &mut Learned::default(),
+    )
+}
+
+// On 11 December a healthy laptop's pass took one 682 MB install in 568
+// seconds, and its row said the seconds and nothing of where they went:
+// a pass that can wait waits out the filesystem's commit for each batch.
+#[test]
+fn a_pass_says_how_many_batches_it_settled_and_how_long_that_took() {
+    let mut disk = FakeDisk::new(50 * GIB);
+    // Three seconds a take ends a batch of five seconds at its second.
+    disk.each = 3.0;
+    disk.settling = 30.0;
+    let report = upkeep(disk, None);
+    assert_eq!(report.end, End::Exhausted, "the pass didn't run its course");
+    assert_eq!(
+        (report.batches, report.settled),
+        (2, 60.0),
+        "four takes in two batches, each settled for 30 s, were said otherwise"
+    );
+    assert_eq!(
+        (report.freed, report.unmeasured),
+        (4 * GIB, 0),
+        "a pass that measured every batch said some of it went unmeasured"
+    );
+}
+
+// That pass was stopped as it settled, and its row said it freed
+// nothing, though its one action said it reclaimed 682 MB.
+#[test]
+fn a_pass_that_fails_as_it_settles_says_what_its_batch_took_unmeasured() {
+    let mut disk = FakeDisk::new(50 * GIB);
+    disk.settling = 20.0;
+    disk.unsettled = Some((1, "it was stopped with the guard"));
+    let report = upkeep(disk, None);
+    assert_eq!(
+        report.end,
+        End::Failed("it was stopped with the guard".to_owned()),
+        "a settle that failed didn't end the pass as failed"
+    );
+    assert_eq!(
+        (report.freed, report.unmeasured),
+        (0, 4 * GIB),
+        "a pass cut as it settled didn't say what its batch had taken"
+    );
+    assert_eq!(
+        (report.batches, report.settled),
+        (1, 20.0),
+        "the settle that failed wasn't counted, nor its seconds"
+    );
+}
+
+// What went unmeasured is the last batch's alone: a pass that measured
+// one batch and ended in the next says the first as freed and only the
+// second as unmeasured, or a long pass cut at its end would say the
+// same bytes twice.
+#[test]
+fn only_the_batch_a_pass_ended_in_is_said_as_unmeasured() {
+    let ended_in_its_second = |unsettled, stops_after| {
+        let mut disk = FakeDisk::new(50 * GIB);
+        // Three seconds a take ends a batch of five seconds at its second.
+        disk.each = 3.0;
+        disk.unsettled = unsettled;
+        let report = upkeep(disk, stops_after);
+        (report.freed, report.unmeasured, report.batches)
+    };
+    assert_eq!(
+        ended_in_its_second(Some((2, "it was stopped with the guard")), None),
+        (2 * GIB, 2 * GIB, 2),
+        "a pass whose second settle failed said other than its first batch freed and its \
+         second unmeasured"
+    );
+    assert_eq!(
+        ended_in_its_second(None, Some(3)),
+        (2 * GIB, GIB, 1),
+        "a pass stopped a take into its second batch said other than its first batch freed \
+         and that take unmeasured"
+    );
+}
+
+#[test]
+fn a_pass_stopped_between_two_takes_says_what_its_batch_took_unmeasured() {
+    let report = upkeep(FakeDisk::new(50 * GIB), Some(2));
+    assert_eq!(report.end, End::Stopped, "a stop didn't end the pass");
+    assert_eq!(
+        (report.freed, report.unmeasured, report.batches),
+        (0, 2 * GIB, 0),
+        "a pass stopped before it settled didn't say what its batch had taken"
+    );
+}
+
+// A pass's row is made from its report and its seconds in one place,
+// which the guard hands both: each figure of the two is said under its
+// own name, so none is said as another.
+#[test]
+fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
+    let acted = |name: &str| Acted {
+        path: PathBuf::from(name),
+        kind: "temp",
+        outcome: Outcome::Reclaimed,
+    };
+    let report = Report {
+        end: End::Stopped,
+        band: Band::Filling,
+        freed: 11,
+        unmeasured: 12,
+        batches: 3,
+        settled: 4.5,
+        actions: vec![acted("/tmp/one"), acted("/tmp/other")],
+    };
+    let spent = Spent {
+        seconds: 9.5,
+        rested: 8.25,
+    };
+    let beside = Beside {
+        at: 1_760_000_000.0,
+        end: "stopped".to_owned(),
+        why: "upkeep",
+        offered: 7,
+        surveyed: None,
+        read: None,
+        survey_read: None,
+        whole_read: None,
+        left_for_sessions: None,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    Journal::new(&path, 1 << 20)
+        .write(&Line::Pass(Passed::of(&report, &spent, beside)))
+        .unwrap();
+    let row: serde_json::Value =
+        serde_json::from_str(fs::read_to_string(&path).unwrap().trim()).unwrap();
+    let names = [
+        "freed",
+        "unmeasured",
+        "batches",
+        "settled",
+        "seconds",
+        "rested",
+        "judged",
+        "offered",
+    ];
+    let said: Vec<_> = names.iter().map(|name| row[name].as_f64()).collect();
+    assert_eq!(
+        said,
+        [11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 2.0, 7.0].map(Some),
+        "a pass's row said a figure of its report or its seconds as another's: {row}"
+    );
+    assert_eq!(
+        (row["band"].as_str(), row["end"].as_str()),
+        (Some("filling"), Some("stopped")),
+        "a pass's row said other than its report's band and the end it was handed: {row}"
+    );
+}

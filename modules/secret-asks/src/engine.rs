@@ -9,7 +9,9 @@
 //!
 //! A yes is refused unless the ask still waits, the session is unlocked,
 //! the ask and its tree read as the digest the yes carries says, and the
-//! line was on screen long enough to read. Where grants are made
+//! line was on screen long enough to read. A yes that finds its ask may
+//! no longer be served ends it there, its asker told why, where one
+//! refused for the screen or the line leaves it waiting. Where grants are made
 //! ([`Engine::with_grants`]), a yes also lets the same ask from any tree
 //! of its repository run for a week (grant.rs), each released at once,
 //! without a row. A yes taken leaves a mark
@@ -80,6 +82,14 @@ fn uncommitting(checkout: &Checkout) -> Option<&'static str> {
 /// Why an ask from another machine is refused by a releaser that would
 /// run it in this machine's home.
 const NOT_KEPT_APART: &str = "asked on another machine, which this doesn't run for";
+/// What his row says of a yes to an ask that may no longer be served:
+/// what came of his yes alone, since the why is the session's to act on
+/// and its answer carries it.
+const WITHHELD: &str =
+    "it may no longer be released, so nothing was released; the session is told why";
+/// What his row says of a yes whose command couldn't be made or run,
+/// the why left to the session's answer as a withheld ask's is.
+const UNRUN: &str = "its command couldn't be run, so nothing was released; the session is told why";
 /// What an agent is told of a release a grant made, with no row.
 const GRANTED: &str = "Released by a standing grant from Joel's yes to this same ask, without \
      asking him again; he can revoke it in Asks.";
@@ -178,6 +188,14 @@ pub struct Setting {
     pub gh: Option<PathBuf>,
 }
 
+/// Why a yes finds its ask can't be released, read as it stands now.
+enum Unserved {
+    /// Its file was taken away, as an asker that wants no answer does.
+    Gone,
+    /// It may not be served any more, and why, in the session's words.
+    Withheld(String),
+}
+
 /// The asks held, by id, and what to tell when they change.
 pub struct Engine {
     setting: Setting,
@@ -259,6 +277,23 @@ impl Engine {
             return Some(NOT_KEPT_APART.to_owned());
         }
         self.releaser.refused(ask)
+    }
+
+    /// What a yes finds of the ask `id` names: the ask and its tree as
+    /// they read now, or why it can't be released. A file that is there
+    /// and no ask is withheld as one refused is, since a look reads no
+    /// ask it already holds and nothing else would end it.
+    fn stands(&self, id: &str) -> Result<(Ask, Tree), Unserved> {
+        let ask = match self.read(id) {
+            Ok(ask) => ask,
+            Err(_) if !self.ask_path(id).exists() => return Err(Unserved::Gone),
+            Err(why) => return Err(Unserved::Withheld(format!("not an ask: {why}"))),
+        };
+        if let Some(why) = self.refused(&ask) {
+            return Err(Unserved::Withheld(why));
+        }
+        let tree = self.tree_of(&ask, self.now());
+        Ok((ask, tree))
     }
 
     /// The tree `ask` runs in, as read now, and where this engine makes
@@ -576,6 +611,25 @@ impl Engine {
         refused
     }
 
+    /// A refusal that says to Joel it couldn't, and `why`, as his row
+    /// says a release that failed.
+    fn couldnt(&self, code: &str, message: &str, why: &str) -> Value {
+        let mut refused = error(&Value::Null, code, message);
+        refused["error"]["said"] =
+            Value::String(self.setting.words.fill("failed", &[("why", why)]));
+        refused
+    }
+
+    /// Ends an ask a yes found may no longer be served, its row already
+    /// said to have failed: the asker is answered `why`, the journal
+    /// told, and the yes refused with what his row says.
+    fn withheld(&self, ask: &Ask, why: &str, said: &Value) -> Value {
+        self.reading(ask, Outcome::Withheld, said);
+        self.answered(&ask.id, "refused", why);
+        self.changed();
+        self.couldnt("refused", why, WITHHELD)
+    }
+
     /// The launcher's release: refused unless the ask still waits, the
     /// session is unlocked, the ask and its tree read as the digest said,
     /// and the line was on screen long enough to read; then the value is
@@ -592,14 +646,7 @@ impl Engine {
         // The ask as it stands, and its tree, are read before the asks
         // are held, since its forge may be asked, and a slow one would
         // hold every other answer up.
-        let read = self
-            .read(&id)
-            .ok()
-            .filter(|ask| self.refused(ask).is_none())
-            .map(|ask| {
-                let tree = self.tree_of(&ask, self.now());
-                (ask, tree)
-            });
+        let stands = self.stands(&id);
         let mut held = self.held();
         let Some(one) = held.get_mut(&id) else {
             return self.refusal("refused", "no such ask", "gone");
@@ -625,8 +672,20 @@ impl Engine {
             self.reading(&one.ask, Outcome::Locked, said);
             return self.refusal("refused", "the screen is locked", "locked");
         }
-        let Some((now, tree)) = read else {
-            return self.refusal("refused", "the ask is gone", "gone");
+        let (now, tree) = match stands {
+            Ok(read) => read,
+            Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
+            // Left waiting, it was told gone at each yes and its asker
+            // nothing until its ten minutes ended.
+            Err(Unserved::Withheld(why)) => {
+                one.state = State::Failed {
+                    why: WITHHELD.to_owned(),
+                };
+                one.since_ms = now_ms;
+                let ask = one.ask.clone();
+                drop(held);
+                return self.withheld(&ask, &why, said);
+            }
         };
         let digest = row::digest_lasting(&now, &tree, self.lasts(&now, &tree).as_deref());
         if Some(digest.as_str()) != said["digest"].as_str() {
@@ -651,13 +710,8 @@ impl Engine {
             return self.refusal("refused", "the line wasn't shown long enough", "unread");
         }
         if !self.mark(&id) {
-            let mut refused = error(&Value::Null, "failed", "its mark can't be left");
-            refused["error"]["said"] = Value::String(
-                self.setting
-                    .words
-                    .fill("failed", &[("why", "its mark can't be left")]),
-            );
-            return refused;
+            let why = "its mark can't be left";
+            return self.couldnt("failed", why, why);
         }
         one.state = State::Releasing;
         one.since_ms = self.now();
@@ -686,10 +740,14 @@ impl Engine {
     /// and what it can't have done where its tree is `kept`.
     fn run_released(&self, ask: &Ask, kept: &Checkout, granted: bool) {
         let started = self.now();
-        let ran = self
-            .releaser
-            .read_value(ask)
-            .and_then(|value| self.ran(ask, &value).map_err(Unread::from));
+        // A command that couldn't be made or run is said to the session
+        // as it failed, and to the person as what came of his yes.
+        let ran = self.releaser.read_value(ask).and_then(|value| {
+            self.ran(ask, &value).map_err(|session| Unread {
+                session,
+                person: UNRUN.to_owned(),
+            })
+        });
         let (state, mut said) = match ran {
             // His row says what came of his yes, the answer what the
             // session can do about it.

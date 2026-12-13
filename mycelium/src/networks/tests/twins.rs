@@ -26,8 +26,8 @@ fn where_no_word_picks_any_of_several_no_call_is_named_and_who_is_told_is() {
         assert_eq!(
             named(&mycelium, asked),
             Err(format!(
-                "{asked} could be {either}, and no word picks one of them alone. It isn't the \
-                 person's to mend: a session that meets this tells its orchestrator, as a \
+                "{asked} could be {either}, and no word picks one of them alone. It isn't yours \
+                 to mend: a session that meets this tells its orchestrator, as a \
                  finding"
             )),
             "a word that asks for neither alone is said to"
@@ -69,7 +69,7 @@ fn cells_named_alike_but_for_case_are_said_as_twins_whichever_was_found() {
             twins_of(&mycelium, asked, found),
             Some(format!(
                 "{asked} could be TWIN01, Twin01 or twin01, and no word picks one of them \
-                 alone. It isn't the person's to mend: {TELLS}"
+                 alone. It isn't yours to mend: {TELLS}"
             )),
             "what is said of {found}, found by {asked}"
         );

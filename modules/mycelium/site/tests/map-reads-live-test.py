@@ -36,7 +36,7 @@ from itertools import pairwise
 from typing import TYPE_CHECKING
 
 import pytest
-from fleet_live import LINES_READ, crosses
+from fleet_live import LINES_READ, Reading, crosses
 from live_page import LOOKS, SIZES, Budget, Opened, Served, goes_up_on_minus, readied
 from map_live import (
     DAY_CELLS,
@@ -62,6 +62,8 @@ from map_live import (
     fleet,
     fleet_names,
     fleet_needs,
+    fleet_picture,
+    fleet_plain,
     fleet_strong,
     foot,
     grown,
@@ -75,6 +77,7 @@ from map_live import (
     placed,
     stands,
     visiting,
+    visiting_the_fleet,
 )
 from playwright.sync_api import Browser, Locator, Page, expect
 
@@ -116,10 +119,10 @@ DRAWN = {
     RECEPTOR: "receptor",
 }
 # The foot's line at rest on node.json's realm, at a desk and on a phone, which leaves out the
-# pairs and when it was read; osprey runs short of processor there, so it is named. The space
-# after each dot is one no line breaks at (footing.ts), so no line of the foot ends on a dot.
+# pairs and when it was read; osprey runs short of processor there, so it is named. Each dot
+# is the part's it leads (rows.ts's part), cut away where that part starts a line.
 FOOT = re.compile(
-    r"^7 cells ·\xa05 pairs talking ·\xa01 needs you n ·\xa0read \d\d:\d\d ·\xa0osprey: cpu short$"
+    r"^7 cells · 5 pairs talking · 1 needs you n · read \d\d:\d\d · osprey: cpu short$"
 )
 PHONE_FOOT = "7 cells · 1 needs you n · osprey: cpu short"
 REACHING = "Reaching this machine's node."
@@ -340,8 +343,9 @@ NAMES_AND_LINES = f"""() => {{
 
 # The most names a desk's window says at rest: the cell the keys are on, each of the five
 # that need him or are stuck, and the eight busiest others; a phone says three. And the
-# fewest: a desk says one beside the keys' own, since a name that needs him is always said
-# there; a phone, with no edge to stand one off the web at, may say the keys' own alone.
+# fewest: a desk says one beside the keys' own, since a day's realm leaves one that needs
+# him a clear place by its mark or a hair's reach off it; a phone, which stands no name off
+# its mark, may say the keys' own alone.
 MOST_NAMES = {DESK_SIZE[0]: 14, PHONE_SIZE[0]: 3}
 FEWEST_NAMES = {DESK_SIZE[0]: 2, PHONE_SIZE[0]: 1}
 
@@ -362,28 +366,35 @@ def test_a_days_names_lie_over_no_other_name_and_no_line(
         assert found["under"] == [], f"ink was painted under the names {found['under']}"
 
 
-# His desk's two windows, where the map failed him on 12 December 2026, and a phone's.
-FLEET_SIZES = [(1728, 1000), (1280, 800), PHONE_SIZE]
+# His desk's two windows, where the map failed him on 12 December 2026, the narrowest
+# window that is a desk's, where its hairs ran longest, and a phone's.
+NARROWEST = (1024, 700)
+FLEET_SIZES = [(1728, 1000), (1280, 800), NARROWEST, PHONE_SIZE]
+# How many of the fleet's nine that need him each desk's window says in words at the least,
+# the keys' own among them: the rest are said by their rings. Measured on the one picture
+# each window lays out of the fleet as told, so a count under it is a name lost to a change.
+FLEET_WORDED = {1728: 7, 1280: 8, 1024: 6}
 # The most characters a name at rest says, and the most the name the keys are on does; and
 # a cell of the fleet that has said nothing, in open ground, whose name is between the two.
 SHORT_NAME = 28
 WHOLE_NAME = 64
 LONG_NAMED = "F0076"
 # How far past the ground a name's ink may reach: the room layout.ts's groundOf leaves round
-# a name's box, and a px of a letter's own overhang. How many names that need him may lie
-# over the web for want of a clear place. The ground's edges on a phone, the
+# a name's box, and a px of a letter's own overhang. The ground's edges on a phone, the
 # width under which a page is one, and how far round the head's words no name may stand,
-# beside them and under them (layout.ts's groundOf and keepOf, page.ts).
+# beside them and under them (layout.ts's groundOf and keepOf, page.ts). And the longest a
+# hair from a mark to its name may run, in px (hairs.ts's HAIR_MOST).
 NAME_EDGE = 8
-SETTLED = 1
 PHONE_EDGE = 12
+HAIR_MOST = 120
 PHONE_UNDER = 640
 HEAD_BESIDE = 30
 HEAD_UNDER = 14
 # What the map says of its names and marks: each name by its cell, its words without what
-# follows them, the box of its ink and how it is drawn; each mark's box; how many names
-# stand off their marks on a hair of a leader; where the ink of the head's words ends; and
-# the page's width and the window's height.
+# follows them, the box of its ink and how it is drawn; each mark's box, and which wear the
+# ring of one that needs him; each hair from a mark to a name stood off it, by its two ends,
+# and whether it takes the pointer; where the ink of the head's words ends; and the page's
+# width and the window's height.
 NAMES_READ = """() => {
   const box = (each) => {
     const edges = each.getBoundingClientRect();
@@ -405,7 +416,21 @@ NAMES_READ = """() => {
     })),
     marks: Object.fromEntries([...document.querySelectorAll("#cells [data-key]")].map((each) =>
       [each.dataset.key.slice(2), box(each.querySelector(".cell"))])),
-    hairs: document.querySelectorAll("#names .hair").length,
+    ringed: [...document.querySelectorAll("#cells [data-key]:has(.asks-ring)")]
+      .map((each) => each.dataset.key.slice(2)),
+    hairs: [...document.querySelectorAll("#names .hair")].map((each) => {
+      const to = each.getScreenCTM();
+      const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map((end) => each[end].baseVal.value);
+      const under = each.previousElementSibling;
+      return {
+        ends: [to.a * x1 + to.e, to.d * y1 + to.f, to.a * x2 + to.e, to.d * y2 + to.f],
+        pressed: getComputedStyle(each).pointerEvents !== "none",
+        bare: !(under?.matches(".hair-ground") &&
+          under.x1.baseVal.value === x1 && under.y2.baseVal.value === y2 &&
+          Number.parseFloat(getComputedStyle(under).strokeWidth) >
+            3 * Number.parseFloat(getComputedStyle(each).strokeWidth)),
+      };
+    }),
     head: [Math.max(head[0][2], head[1][2]), head[1][3]],
     ground: [document.querySelector(".page").clientWidth,
       document.documentElement.clientHeight],
@@ -432,7 +457,10 @@ class Names:
 
     names: list[Name]
     marks: dict[str, Box]
-    hairs: int
+    ringed: list[str]
+    hairs: list[Box]
+    pressed: int
+    bare: int
     head: tuple[float, float]
     ground: tuple[float, float]
 
@@ -450,9 +478,15 @@ class Names:
 def names_read(page: Page) -> Names:
     """Read the map's names and marks as it drew them."""
     found = page.evaluate(NAMES_READ)
-    names = [Name(**each) for each in found["names"]]
     return Names(
-        names, found["marks"], found["hairs"], tuple(found["head"]), tuple(found["ground"])
+        [Name(**each) for each in found["names"]],
+        found["marks"],
+        found["ringed"],
+        [each["ends"] for each in found["hairs"]],
+        sum(each["pressed"] for each in found["hairs"]),
+        sum(each["bare"] for each in found["hairs"]),
+        tuple(found["head"]),
+        tuple(found["ground"]),
     )
 
 
@@ -482,42 +516,79 @@ def off_the_ground(name: Name, found: Names) -> list[str]:
     return astray
 
 
+def hairs_cross(one: Box, other: Box) -> bool:
+    """Say whether two straight lines, each by its two ends, cross or touch."""
+
+    def side(line: Box, at: list[float]) -> float:
+        return (line[2] - line[0]) * (at[1] - line[1]) - (line[3] - line[1]) * (at[0] - line[0])
+
+    apart = side(one, other[:2]) * side(one, other[2:]) > 0
+    return not apart and side(other, one[:2]) * side(other, one[2:]) <= 0
+
+
+def hairs_astray(found: Names) -> list[str]:
+    """Say each hair of `found` that isn't what a hair is held to.
+
+    A hair runs from a mark to its name stood off it: no longer than the eye follows home,
+    through the ink of no name, across no other hair, taking no press meant for what lies
+    under it, and over a wider line of the ground's colour, so it is told from the web's
+    lines where it crosses them.
+    """
+    astray = [
+        f"a hair runs {math.dist(hair[:2], hair[2:]):.0f} px, from {hair[:2]} to {hair[2:]}"
+        for hair in found.hairs
+        if math.dist(hair[:2], hair[2:]) > HAIR_MOST
+    ]
+    astray += [
+        f"the hair from {hair[:2]} to {hair[2:]} runs through {name.words}"
+        for hair in found.hairs
+        for name in found.names
+        if crosses(hair[:2], hair[2:], name.box)
+    ]
+    astray += [
+        f"the hairs from {one[:2]} and from {other[:2]} cross"
+        for at, one in enumerate(found.hairs)
+        for other in found.hairs[at + 1 :]
+        if hairs_cross(one, other)
+    ]
+    if found.pressed:
+        astray.append(f"{found.pressed} hairs take the pointer")
+    if found.bare:
+        astray.append(f"{found.bare} hairs lie bare on the lines they cross")
+    return astray
+
+
 def names_astray(page: Page) -> tuple[Names, list[str]]:
     """Read the fleet's names as drawn, and say each that lies where no name may.
 
-    Judged from outside, on what is drawn: none but the name the keys are on lies across the
-    straight line between two marks whose pair is one of the fleet's strong ones, or over a
-    mark; no two meet; and none leaves the ground the map keeps, runs under the head's words
-    or is cut by the window's edge. The realm's ties fade by the second, so each run lays
-    its web out a little otherwise, and in a rare one a single name that needs him finds no
-    clear place within a hair's reach: one such is let by, and no more.
+    Judged from outside, on what is drawn: none lies across the straight line between two
+    marks whose pair is one of the fleet's strong ones, or over a mark, but the name the
+    keys are on, which is said by its mark where it has no clear place; no two meet; none
+    leaves the ground the map keeps, runs under the head's words or is cut by the window's
+    edge; and each hair is what a hair is held to (hairs_astray). A name that needs him and
+    has no clear place is said by its ring alone, so none is let by: what is wrong says the
+    picture it was read off, which every load of the fleet as told lays out the same.
     """
     found = names_read(page)
     places = placed(page)
     strong = fleet_strong()
     astray: list[str] = []
-    settled: list[str] = []
     for name in found.names:
         box = name.box
         inner = [box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1]
         over = [ends for ends in strong if crosses(places[ends[0]], places[ends[1]], inner)]
         under = [cell for cell, mark_box in found.marks.items() if meet(box, mark_box)]
         if (over or under) and not name.here:
-            # A name that needs him is said even where its corner of the ground holds no
-            # clear place for it, over the least of the web; a quiet one never is.
-            (astray if name.quiet else settled).append(
-                f"{name.words} lies over {len(over)} heavy lines and the marks {under}"
-            )
+            astray.append(f"{name.words} lies over {len(over)} heavy lines and the marks {under}")
         astray.extend(off_the_ground(name, found))
-    if len(settled) > SETTLED:
-        astray.extend(settled)
     for at, one in enumerate(found.names):
         astray.extend(
             f"{one.words} meets {other.words}"
             for other in found.names[at + 1 :]
             if meet(one.box, other.box)
         )
-    return found, astray
+    astray.extend(hairs_astray(found))
+    return found, [f"{each} ({fleet_picture(page)})" for each in astray]
 
 
 # Joel, 12 December 2026, of the map on his own fleet: "text hides most of the network".
@@ -526,8 +597,7 @@ def names_astray(page: Page) -> tuple[Names, list[str]]:
 def test_a_fleets_names_are_short_and_lie_over_no_heavy_line_no_mark_and_no_other_name(
     browser: Browser, fleet_served: Served, size: tuple[int, int]
 ) -> None:
-    with visiting(browser, home(fleet_served), size) as tab:
-        tab.first(lambda page: drawn_whole(page, FLEET_MARKS))
+    with visiting_the_fleet(browser, fleet_served, size) as tab:
         found, astray = names_astray(tab.page)
         assert astray == [], f"at {size} names lie where none may: {astray}"
         cursor = here(tab.page)
@@ -545,17 +615,152 @@ def test_a_fleets_names_are_short_and_lie_over_no_heavy_line_no_mark_and_no_othe
             assert len(found.names) <= MOST_NAMES[size[0]], f"a phone said {found.names}"
             assert said.endswith("..."), f"a phone has no room for the whole of {said}"
             return
-        cut = [each.words for each in rest if each.words.endswith("...")]
-        assert cut, f"no name was cut, proving nothing: {[each.words for each in rest]}"
+        short = [each.words for each in rest if each.words.endswith("...")]
+        assert short, f"no name was cut, proving nothing: {[each.words for each in rest]}"
+        # Each that needs him is said in words where its name stands clear, and by its ring
+        # where it doesn't: never laid over the web, which names_astray would say.
         needing = fleet_needs()
-        named = {each.cell for each in found.names if not each.quiet}
-        assert named - {cursor} == needing - {cursor}, (
-            f"the cells that need him are {needing}, and named {named}"
+        worded = {each.cell for each in found.names if not each.quiet}
+        assert worded <= needing, f"{worded - needing} are said as needing him and don't"
+        assert len(worded) >= FLEET_WORDED[size[0]], (
+            f"only {sorted(worded)} of the nine that need him are said in words"
         )
-        assert found.hairs > 0, "no name of the dense middle stands off it on a leader"
-        assert found.hairs < len(found.names), "every name stands off its mark"
+        assert set(found.ringed) == needing, (
+            f"the cells that need him are {needing}, and those ringed {found.ringed}"
+        )
+        assert len(found.hairs) < len(found.names), "every name stands off its mark"
         pointed_at_says_more_than_a_name_at_rest(tab.page)
         pointed_at_says_its_whole_name(tab.page)
+
+
+# On a real fleet at 1024 by 700 hairs of 350 to 450 px ran from marks at the web's edge
+# across the whole web, through the words of other names and over each other.
+# The pointer rests on each cell that needs him in turn, so its own name is placed among
+# those that stand, as it is when the keys walk.
+def test_a_fleets_hairs_are_short_and_cross_nothing_said_at_the_narrowest_desk(
+    browser: Browser, fleet_served: Served
+) -> None:
+    with visiting_the_fleet(browser, fleet_served, NARROWEST) as tab:
+        page = tab.page
+        hairs = 0
+        for cell in sorted(fleet_needs()):
+            page.mouse.move(*placed(page)[cell])
+            expect(
+                mark(page, cell), f"the pointer didn't take the keys to {cell}"
+            ).to_have_attribute("data-here", "")
+            found, astray = names_astray(page)
+            assert astray == [], f"with the keys on {cell}: {astray}"
+            own = [each.cell for each in found.names if each.here]
+            assert own == [cell], f"the keys' own name on {cell} reads {own}"
+            hairs += len(found.hairs)
+        assert hairs > 0, f"no name stood on a hair, so none was held ({fleet_picture(page)})"
+
+
+# How each name on the map is set: whose it is, its words, what follows them, how heavy and
+# how large its letters are drawn and in what ink; and the inks the page sets its words, its
+# quiet words and the name the keys are on in, each as the browser resolves it.
+NAMES_SET = """() => {
+  const probe = document.createElement("span");
+  document.body.append(probe);
+  const inks = Object.fromEntries(["text", "muted", "tint-words"].map((ink) => {
+    probe.style.color = `var(--${ink})`;
+    return [ink, getComputedStyle(probe).color];
+  }));
+  probe.remove();
+  const names = [...document.querySelectorAll("#names text[data-name]")].map((each) => {
+    const set = getComputedStyle(each);
+    return {
+      cell: each.dataset.name,
+      words: each.firstChild.textContent,
+      note: [...each.querySelectorAll("tspan")].map((part) => part.textContent).join(" "),
+      here: each.classList.contains("here"),
+      weight: Number(set.fontWeight),
+      size: Number.parseFloat(set.fontSize),
+      ink: set.fill,
+    };
+  });
+  return { names, inks };
+}"""
+# The weight every name at rest is set in, and a name cut to one word and an ellipsis.
+LIGHT = 400
+ONE_WORD = re.compile(r"\S+\.\.\.")
+
+
+def names_set_faults(page: Page) -> tuple[list[Reading], list[str]]:
+    """Read how the map's names are set, and say each that isn't marks first, words light.
+
+    A name at rest is set light, says no note and at least two words, in the page's full ink
+    where its cell needs him and the softer where it doesn't; the name the keys are on is the
+    one set heavier and larger than the rest, in the page's colour.
+    """
+    read = page.evaluate(NAMES_SET)
+    names: list[Reading] = read["names"]
+    inks: dict[str, str] = read["inks"]
+    needing = fleet_needs()
+    faults = []
+    for name in names:
+        said = f"{name['words']} ({name['cell']})"
+        if name["here"]:
+            if name["weight"] <= LIGHT or name["ink"] != inks["tint-words"]:
+                faults.append(f"the keys' own, {said}, is set {name['weight']} in {name['ink']}")
+            continue
+        if name["note"]:
+            faults.append(f'{said} at rest says "{name["note"]}"')
+        if name["weight"] != LIGHT:
+            faults.append(f"{said} at rest is set in a weight of {name['weight']}")
+        if ONE_WORD.fullmatch(str(name["words"])):
+            faults.append(f"{said} at rest is one word and an ellipsis")
+        wanted = inks["text" if name["cell"] in needing else "muted"]
+        if name["ink"] != wanted:
+            faults.append(f"{said} at rest is in {name['ink']}, not {wanted}")
+    sizes = {name["size"] for name in names if not name["here"]}
+    if len(sizes) > 1:
+        faults.append(f"names at rest are set in {len(sizes)} sizes: {sorted(sizes)}")
+    return names, faults
+
+
+# Joel, of the map on his laptop: "still has text overtaking the map, i can barely see the
+# nodes". Nine names stood bold, each with "needs you" after it, some cut to one word.
+@pytest.mark.parametrize("size", [(1728, 1000), NARROWEST])
+def test_a_fleets_names_at_rest_are_light_and_say_no_note_and_only_the_keys_own_is_strong(
+    browser: Browser, fleet_served: Served, size: tuple[int, int]
+) -> None:
+    with visiting_the_fleet(browser, fleet_served, size) as tab:
+        page = tab.page
+        names, faults = names_set_faults(page)
+        assert faults == [], f"at the whole web: {faults} ({fleet_picture(page)})"
+        needing = fleet_needs()
+        rest = [each for each in names if not each["here"]]
+        assert any(each["cell"] in needing for each in rest), (
+            f"no cell that needs him is named at rest, proving nothing: {names}"
+        )
+        own = [each for each in names if each["here"]]
+        assert [each["note"] for each in own] == ["needs you"], (
+            f"the keys' own name, on a cell that needs him, says {own}"
+        )
+        # Closer, the busiest others are named too, as light and in the softer ink.
+        page.locator("#web").focus()
+        for times in STEPS:
+            page.keyboard.press("+")
+            closer(page, times)
+        names, faults = names_set_faults(page)
+        assert faults == [], f"{STEPS[-1]} times in: {faults} ({fleet_picture(page)})"
+        quiet = [each for each in names if not each["here"] and each["cell"] not in needing]
+        assert quiet, f"no quiet name stands {STEPS[-1]} times in, proving nothing: {names}"
+
+
+# The fleet's cases judge where names stand, which hangs on where every mark was laid: a
+# fleet read by the day's own clock was laid out a little otherwise at each load, so a case
+# that failed could not be made again, and one name was let lie over the web to allow for it.
+def test_the_fleet_as_told_is_laid_out_the_same_at_every_load(
+    browser: Browser, fleet_served: Served
+) -> None:
+    laid = []
+    for _ in range(3):
+        with visiting_the_fleet(browser, fleet_served, NARROWEST) as tab:
+            laid.append((placed(tab.page), tab.page.evaluate(NAMES_PLACED)))
+    assert laid[1] == laid[0], "a second load laid the fleet's marks or names out otherwise"
+    assert laid[2] == laid[0], "a third load laid the fleet's marks or names out otherwise"
 
 
 def pointed_at_says_its_whole_name(page: Page) -> None:
@@ -1362,12 +1567,14 @@ def closer(page: Page, times: str | None) -> None:
     expect(web, "the map never came to rest").to_have_attribute(
         "data-state", "settled", timeout=SOON_MS
     )
+    # The map says its view as a turn is heard and draws it in the next frame (gestures.ts):
+    # what a case reads after this is that frame's, never the one before.
+    page.evaluate("() => new Promise(requestAnimationFrame)")
 
 
 def fleet_at_rest(browser: Browser, served: Served) -> Iterator[Page]:
     """Open the map on the fleet's realm at a desk, drawn whole, the keys on the map."""
-    with visiting(browser, home(served)) as tab:
-        tab.first(lambda page: drawn_whole(page, FLEET_MARKS))
+    with visiting_the_fleet(browser, served) as tab:
         tab.page.locator("#web").focus()
         yield tab.page
 
@@ -1680,8 +1887,9 @@ def test_a_double_press_on_open_ground_goes_closer_there(fleet_page: Page) -> No
     assert moved(before, placed(page)) == {}, "a double press on a mark moved the web"
 
 
-# How many more of the busiest others' names a view two steps in says, at the least.
-MORE_NAMED = 2
+# How many marks in view a step closer there are for each name at rest, at the least
+# (said.ts's share of the marks in view, one in four at the first step).
+MARKS_A_NAME = 4
 # A place on the map's open ground toward its lower right, found as OPEN_GROUND finds its
 # first, so a drag from it up and to the left ends inside the window.
 LOW_GROUND = """() => {
@@ -1720,24 +1928,57 @@ def lines_behind_the_head(page: Page) -> int:
     )
 
 
-def test_going_closer_says_more_names_each_still_clear_and_clears_under_the_head(
+def at_rest_over_plain_lines(found: Names, places: dict[str, list[float]]) -> list[str]:
+    """Say each name at rest of `found` that lies across a line of the fleet's plain to see."""
+    plain = fleet_plain()
+    over = []
+    for name in found.names:
+        box = name.box
+        inner = [box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1]
+        across = [ends for ends in plain if crosses(places[ends[0]], places[ends[1]], inner)]
+        if across and not name.here:
+            over.append(f"{name.words} lies across {len(across)} lines plain to see")
+    return over
+
+
+# A step or two closer his fleet's names lay on plates across the lines of the web's middle,
+# forty of them twice in: the words overtook the marks. Closer, a name at rest stands in open
+# ground until the view is past twice in, few of them, and more only as the marks part.
+def test_going_closer_keeps_names_few_and_off_the_webs_lines_and_clears_under_the_head(
     fleet_page: Page,
 ) -> None:
     page = fleet_page
-    whole, astray = names_astray(page)
+    _, astray = names_astray(page)
     assert astray == [], f"names lie where none may: {astray}"
-    page.keyboard.press("+")
-    page.keyboard.press("+")
-    closer(page, STEPS[1])
-    near, astray = names_astray(page)
-    near_places = placed(page)
-    assert astray == [], f"{STEPS[1]} times in, names lie where none may: {astray}"
-    assert len(near.quiet) > len(whole.quiet) + MORE_NAMED, (
-        f"{STEPS[1]} times in the map said {len(near.quiet)} of the busiest others' names, "
-        f"and {len(whole.quiet)} at the whole web"
+    said = []
+    for times in STEPS:
+        page.keyboard.press("+")
+        closer(page, times)
+        found, astray = names_astray(page)
+        assert astray == [], f"{times} times in, names lie where none may: {astray}"
+        places = placed(page)
+        width, height = found.ground
+        seen = [at for at in places.values() if 0 <= at[0] <= width and 0 <= at[1] <= height]
+        rest = [each for each in found.names if not each.here]
+        said.append((len(rest), len(seen)))
+        long = [each.words for each in found.names if len(each.words) > WHOLE_NAME]
+        assert long == [], f"a name got longer as the view went in: {long}"
+        if times == STEPS[0]:
+            assert len(rest) * MARKS_A_NAME <= len(seen) + MARKS_A_NAME, (
+                f"a step in, {len(rest)} names stand at rest among {len(seen)} marks in view"
+            )
+        if times != STEPS[-1]:
+            # The fleet's plain lines are plain enough to be kept off two steps in too.
+            over = at_rest_over_plain_lines(found, places)
+            assert over == [], f"{times} times in: {over} ({fleet_picture(page)})"
+    # Three steps in the marks stand far enough apart for a larger share to say their names.
+    (first, of_first), _, (third, of_third) = said
+    assert third * of_first > 2 * first * of_third, (
+        f"as (names at rest, marks in view), the three steps closer said {said}"
     )
-    long = [each.words for each in near.names if len(each.words) > WHOLE_NAME]
-    assert long == [], f"a name got longer as the view went in: {long}"
+    page.keyboard.press("-")
+    closer(page, STEPS[1])
+    near_places = placed(page)
     # The web drawn up under the head's words: the ground clears there, as under an outline.
     start = page.evaluate(LOW_GROUND)
     page.mouse.move(*start)
@@ -3199,9 +3440,9 @@ def test_a_machine_in_trouble_opens_to_its_cells_the_worst_first(page: Page) -> 
         "aria-level", "2"
     )
     # How it stands in figures is its facts, under its cells, each fact a part of its own.
-    facts = row(page, "m:osprey").locator(":scope > [role=group] > .fact > span")
+    facts = row(page, "m:osprey").locator(":scope > [role=group] > .fact > span:not(.sep)")
     said = [" ".join(each.split()) for each in facts.all_inner_texts()]
-    assert said[:2] == ["cpu 81%, memory 0%, io 0% ·", "cpu short ·"], f"its facts read {said}"
+    assert said[:2] == ["cpu 81%, memory 0%, io 0%", "· cpu short"], f"its facts read {said}"
 
 
 def test_the_ways_out_of_a_row_open_in_the_outline_are_taken_by_their_keys(page: Page) -> None:
@@ -3977,14 +4218,14 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, 63 files, 583.2 KB (597,196 bytes) and 241 elements, and
+# cost when this line was last set, 64 files, 587.7 KB (601,824 bytes) and 244 elements, and
 # over it the room local-sites/AGENTS.md (The map holds room) gives the map, four files,
-# 8 KB and 16 elements. The files are the page, its three sheets, its icon and its 42
+# 8 KB and 16 elements. The files are the page, its three sheets, its icon and its 43
 # modules, the three faces, the theme's two sheets, and the kit's two sheets and nine
 # modules, two of them the rows and the walk every outline shares, which cost this page
 # 8.3 KB over what its own walk of its rows weighed. The kilobytes are those files' bodies,
 # 332 of them the faces. The elements are 90 in the list of keys and its switch, 25 in the
-# document's head, 21 in the page's head, 56 in the map's eight marks and their names, 27
+# document's head, 21 in the page's head, 56 in the map's eight marks and their names, 30
 # in the foot and 22 round them. The list's own sheet cost a file, 4.4 KB and an element of
 # that (outline.css). Going closer and the names that keep off the web cost 3 files,
 # 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
@@ -3994,10 +4235,15 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # arrows then step and what a key with nowhere to go says (follow.ts, 2.1 KB), what the
 # pointers held down come to, told apart from the listeners that hear them (presses.ts,
 # 2.1 KB, which gestures.ts is 0.7 KB the lighter for), and 0.8 KB in the modules that cut
-# a name between characters, say the keys and set the foot. A change that grows the map
-# says in its commit what it cost and why; one that would pass the line sets it again to
-# its measured cost plus the room, writing that cost here. Every run's summary says the cost.
-BUDGET = Budget(files=67, kilobytes=591, elements=257)
+# a name between characters, say the keys and set the foot. Keeping a hair short and across
+# nothing said cost a file, 3.9 KB and 4 elements: what a hair may cross (hairs.ts), the
+# placing that tries near before long, the ground's colour under a hair, and in the foot a
+# part for its first words and a troubled machine's name set apart from why. Marks first,
+# words few and light, cost 0.6 KB and gave an element back, the note a name at rest no
+# longer says. A change that grows the map says in its commit what it cost and why; one
+# that would pass the line sets it again to its measured cost plus the room, writing that
+# cost here. Every run's summary says the cost.
+BUDGET = Budget(files=68, kilobytes=596, elements=260)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

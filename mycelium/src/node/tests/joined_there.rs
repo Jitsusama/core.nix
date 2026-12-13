@@ -20,11 +20,12 @@ async fn asked_of_heron(dir: &Path, held: &str, attach: &[&str]) -> Started {
     let processes = Processes::Folder("/nowhere/proc".into());
     let skiff = holding_skiff(dir, store.clone(), None, processes);
     let began = Started {
-        machine: "heron".to_owned(),
-        held: held.to_owned(),
         folder: dir.to_owned(),
-        attach: attach.iter().copied().map(str::to_owned).collect(),
-        address: None,
+        ..Started::held_on(
+            "heron".to_owned(),
+            held.to_owned(),
+            attach.iter().copied().map(str::to_owned).collect(),
+        )
     };
     let heron = reaching_basin("heron", false, true);
     let answers = vec![Ok(Response::Started(began))];

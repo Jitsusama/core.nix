@@ -181,8 +181,10 @@ ShellRoot {
     readonly property string theirs: "a word this machine set for a walk"
     readonly property string pressed: "A sentence this machine set for the press."
 
-    // Over a vocabulary whose mark bears no words, as one a machine sets
-    // whole and wrote before the mark had any: the piece's own stand,
+    // Over a vocabulary whose mark bears no words at its row and one
+    // sentence for the drawer, as one a machine sets whole and wrote
+    // before the mark had the rest (one with no sentence at all reaches
+    // only the function, tests/away-mark.qml): the piece's own stand,
     // through the piece itself and not a copy of its wiring (a council,
     // 2026-12-12). Without them a mark with no time had no side, last
     // night's read as tonight's, the row said nothing of what the mark

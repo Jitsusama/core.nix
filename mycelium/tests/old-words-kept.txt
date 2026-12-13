@@ -7,7 +7,8 @@
 # that sense from a machine's name, so a file is listed only once every
 # such word in it has that sense. A new line here waits on the lead's
 # yes by sha: so does the line of a head that must write an old word
-# anew to hold that it is still read, which goes when the reading does.
+# anew to hold that it is still read, which goes when the reading does,
+# and the line of a case that writes one to hold that nothing says it.
 src/balance/mod.rs ROOM how much more a machine can take
 src/balance/mod.rs Room how much more a machine can take
 src/balance/mod.rs room how much more a machine can take
@@ -43,6 +44,7 @@ src/hindsight.rs roomier of a machine: with more space for more work
 src/hindsight/filled.rs room how much more a machine can take
 src/networks/tests.rs Roomy a made-up quest's name, for a long folder
 src/networks/tests.rs roomy a made-up quest's key, for a long folder
+src/node/sensing/tests/waited.rs room how many more a line of sensing can take
 src/placement.rs headroom how far a machine is from full, which placement ranks by
 src/placement.rs roomier of a machine: with more space for more work
 src/placement.rs roomiest of a machine: with the most space for more work
@@ -55,6 +57,8 @@ src/sprout.rs roomy of a machine: with space for more work
 src/stand_in.rs ROOMY of a folder's path: short enough for a socket's
 src/within.rs Room how much more a machine can take
 src/within.rs room how much more a machine can take
+tests/asked.rs room an old form of a machine's name, written so a case refuses it in help
+tests/asked.rs rooms a form the case refuses, to hold that no help says it
 tests/featured.rs ROOMY of a folder's path: short enough for a socket's
 tests/gone.rs ROOMY of a folder's path: short enough for a socket's
 tests/held.rs ROOMY of a folder's path: short enough for a socket's

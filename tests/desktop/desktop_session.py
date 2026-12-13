@@ -844,9 +844,10 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         """Wait until the launcher is open and holds the keys.
 
         niri hands a surface the keys a frame after it asks for them, and a letter typed in
-        that frame goes to the window underneath.
+        that frame goes to the window underneath. Nor before its fill has found what it left
+        to a frame after it (Launcher.qml's fillFound), when its rows are the kept card's.
         """
-        self.launcher_until(lambda shown: shown["open"] and shown["keys"])
+        self.launcher_until(lambda shown: shown["open"] and shown["keys"] and not shown["finding"])
 
     def launcher_left_closed(self) -> None:
         """Close the launcher if a test left it open, so the next test starts as every test does.

@@ -159,12 +159,15 @@ it("hangs a cell's name, what it says and when, then its rows, its facts and its
     markup.includes('<span class="says code" translate="no"><bdi>~/src/harbour</bdi></span>'),
     "a folder is set apart from the line's direction, so the sheet can cut it at its start",
   );
+  // An opened cell's facts ended a line on a dot, "context 12% of 1M ·", with the last
+  // fact under it: a fact held its dot after it.
   assert.ok(
     markup.includes(
-      '<p class="fact"><span>waiting on you since 23:58<span aria-hidden="true"> ·</span></span>' +
-        " <span>$1.20 today</span></p>",
+      '<p class="fact"><span class="part">waiting on you since 23:58</span>' +
+        '<span class="sep" aria-hidden="true"> </span>' +
+        '<span class="part"><span class="sep-said" aria-hidden="true">· </span>$1.20 today</span></p>',
     ),
-    "each fact is a thing of its own, its dot with it, so a line breaks between two and in none",
+    "each fact is a part of its own, and the dot a space between two, gone where a line breaks",
   );
   assert.ok(
     markup.includes('<a href="mycelium:cell/TERN02" data-way="o">the launcher <kbd>o</kbd></a>'),
@@ -259,7 +262,10 @@ it("opens a machine's row to its cells a level in, and a fold with nothing to op
     markup.includes('<div class="deep" role="group">'),
     "a row inside opens a level deeper",
   );
-  assert.ok(markup.includes('<p class="fact"><span>ready</span></p>'));
+  assert.ok(
+    markup.includes('<p class="fact"><span class="part">ready</span></p>'),
+    "a lone fact has no dot",
+  );
   assert.ok(
     markup.includes('data-id="more:found" aria-level="1" aria-selected="false"'),
     "a fold that stands for no rows says neither open nor shut",

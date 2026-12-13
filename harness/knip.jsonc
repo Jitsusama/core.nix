@@ -1,0 +1,79 @@
+// knip finds code nothing reads: files no entry reaches, dependencies
+// nothing uses or nothing lists, and exports nobody imports. The package's
+// own exports, in package.json, are entries knip reads by itself.
+{
+	"$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+	"entry": [
+		// What pi loads: every extension, and the packs a subagent loads.
+		"extensions/*/index.ts",
+		"packs/*/index.ts",
+		"host/*/index.ts",
+		// Programs run by hand, by pnpm or by node directly.
+		"scripts/*.ts",
+		"scripts/*.mjs",
+		"lib/**/*.mjs",
+		// The tests and their configs.
+		"tests/**/*.test.ts",
+		// Programs a test runs in a node of its own.
+		"tests/**/fixtures/*.mts",
+		// The soak, run by hand on a lent builder and by its smoke test.
+		"tests/host/soak/soak.mts",
+		// A day of the week's soak, which scripts/soak-day.sh runs.
+		"tests/host/soak/day.mts",
+		"vitest*.config.ts",
+		// The engines a sealed host process imports by path, whose `engine`
+		// no static import names.
+		"tests/host/end-to-end/support/fake-engine.ts",
+		"tests/host/end-to-end/support/pi-engine.ts",
+		// The extensions a sealed pi loads by path, with `-e` or as a
+		// subagent's extra extension.
+		"tests/host/end-to-end/support/scripted-provider.ts",
+		"tests/host/end-to-end/support/keyed-provider.ts"
+	],
+	"project": [
+		"extensions/**/*.ts",
+		"host/**/*.ts",
+		"lib/**/*.{ts,mjs}",
+		"packs/**/*.ts",
+		"scripts/**/*.{ts,mjs}",
+		"tests/**/*.ts",
+		"tests/**/*.mts"
+	],
+	// pi maps @sinclair/typebox onto the typebox it bundles at runtime, and
+	// vitest.config.ts and tsconfig.json copy that mapping onto ours, so
+	// the name is imported but never installed. scripts/lint.ts runs
+	// Biome by resolving its package's wrapper, which knip can't see, so
+	// it can tell a Biome that was killed from one that passed.
+	"ignoreDependencies": ["@sinclair/typebox", "@biomejs/biome"],
+	// Programs the machine provides, never an npm package's binaries.
+	"ignoreBinaries": [
+		"btrfs",
+		"bwrap",
+		"cc",
+		"devx",
+		"kitty",
+		"mkfifo",
+		"mycelium",
+		"niri",
+		"nix-store",
+		"perl",
+		"pgrep",
+		"pkill",
+		"prlimit",
+		"qs",
+		"script",
+		"session-backup",
+		"systemd-notify",
+		"xdg-open"
+	],
+	// knip 6.44.1 resolves the paths of a package script a source file
+	// runs from that file's folder, not the package's (expandScript, in
+	// dist/binaries/util.js), so test:host's reporter, which
+	// scripts/host-prove.ts runs, looks missing. Try dropping this when
+	// knip moves.
+	"ignoreUnresolved": [
+		"^\\./tests/host/end-to-end/support/every-case-ran\\.mts$"
+	],
+	// An export a file also uses itself is no dead code.
+	"ignoreExportsUsedInFile": true
+}

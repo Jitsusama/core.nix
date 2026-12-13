@@ -242,8 +242,11 @@ fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused(
         drop(shut);
         let looked = tended(&plan(), &state, 8, &mut here);
         assert!(
-            looked.took.len() == 1 && !asked_with(&here, "thaw").is_empty(),
-            "{name}: the look that reads it resumed undoes what it paused: {looked:?}"
+            looked.took.len() == 1
+                && looked.recordless.is_empty()
+                && !asked_with(&here, "thaw").is_empty(),
+            "{name}: the look that reads it resumed undoes what it paused, as that \
+             resume asked: {looked:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -297,12 +300,14 @@ fn a_stops_record_gone_torn_or_anothers_is_undone_here_and_asks_no_machine_it_re
         let looked = tended(&plan(), &state, 2, &mut here);
         assert!(
             looked.took.len() == 1
+                && looked.recordless == ["stop-all-1"]
                 && looked.unheld.is_empty()
                 && looked.stood.is_empty()
                 && !asked_with(&here, "thaw").is_empty(),
             "{name}: a record that isn't there, whose folder isn't, whose bytes are \
              no record, or that is another stop's, was read: nothing under the \
-             stop's name stands for it, so what it paused is undone: {looked:?} {:?}",
+             stop's name stands for it, so what it paused is undone, and the look \
+             says of that stop that no resume asked it: {looked:?} {:?}",
             here.asked
         );
         let paused = json(&state.join("paused/stop-all-1.json"));

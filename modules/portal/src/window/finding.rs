@@ -29,10 +29,13 @@ mod following;
 mod levels;
 mod paging;
 mod pointing;
+mod rejoined;
 mod rows;
 mod sprouting;
+mod taken;
 
 pub(super) use pointing::Beheld;
+pub(super) use rejoined::Rejoins;
 pub(super) use sprouting::Awaiting;
 
 /// What a window holds while its finder floats.
@@ -668,7 +671,10 @@ impl<Out: Write> Window<Out> {
                 match ended {
                     Some((_, says)) => self.modes.note = Some(says),
                     // One he opened himself is as any other again.
-                    None => self.lapsed.retain(|ended| *ended != self.cell.address),
+                    None => self
+                        .rejoins
+                        .lapsed
+                        .retain(|ended| *ended != self.cell.address),
                 }
                 self.says_its_ask();
                 // Whatever key of his he went to it by, he is in

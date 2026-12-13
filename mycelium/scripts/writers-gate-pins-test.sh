@@ -91,7 +91,7 @@ logged() {
 }
 built="doc-rc=0 lib-build-rc=0 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 "
 red="AHEAD IS RED: red-first, asked what it reads ahead of a build, ended in the words above,"
-red+=" as its whole run would: nothing was built. Mend what they say, then run this again."
+red+=" as its whole run would: no code was built. Mend what they say, then run this again."
 
 # A head whose red-first lacks the word.
 orders
@@ -110,14 +110,14 @@ logged lacks "${red}" "and a yes lays no red in the log"
 orders
 echo 1 > "${STUB}/rc-pins"
 printf '%s\n' "warning: a shell's hook said this" "" \
-  "red-first: 0123abcd says it pins, but touches src/other.rs" "Nothing was built." > "${STUB}/pins"
+  "red-first: 0123abcd says it pins, but touches src/other.rs" "No code was built." > "${STUB}/pins"
 gated "${worded}" 1 "pins first: pins-rc=1 " "--pins ${main} ${worded}" \
   "a head red-first would refuse ahead of a build is red, and no other step runs"
 logged holds "red-first: 0123abcd says it pins, but touches src/other.rs" \
   "the words that refuse it are kept"
-logged holds "Nothing was built." "to their last line"
+logged holds "No code was built." "to their last line"
 logged lacks "warning: a shell's hook said this" "a shell's warning is not"
-logged holds "${red}" "and the line that ends the run says nothing was built and what to do"
+logged holds "${red}" "and the line that ends the run says no code was built and what to do"
 if [[ -e ${STUB}/cargo ]]; then
   echo "FAIL a run ended ahead of a build asks cargo nothing: $(< "${STUB}/cargo")" >&2
   failed=1

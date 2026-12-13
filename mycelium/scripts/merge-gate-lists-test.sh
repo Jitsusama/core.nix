@@ -3,11 +3,10 @@
 # repository of its own made here: asked whether a main may be taken,
 # the gate holds it to the checks the gate in that main's own tree
 # names, where that gate can say them, and to its own lists, whole,
-# where it can't. A main from before a check joined the lists
-# holds a gate that doesn't name it and a flake that doesn't hold it,
-# so nothing can be built there to pass it: from the merge that made a
-# twelfth check wait, on 10 December 2026, until the change after,
-# main's gate gave no main before that one a yes.
+# where it can't. A main from before a check joined the lists holds a
+# gate that doesn't name it and a flake that doesn't hold it, so nothing
+# can be built there to pass it: held to the newest lists, no main
+# before that check's merge would get a yes.
 #
 #   merge-gate-lists-test.sh GATE COUNTS
 set -euo pipefail
@@ -204,6 +203,19 @@ if ((changed != 7)) || ! cmp -s "${copied}" "${gate}"; then
   differs=$(diff "${gate}" "${copied}" || true)
   echo "FAIL a gate with ${changed} lines of a larger repository's words, where seven were" \
     "laid, is tried as the gate without them is: ${differs:0:600}" >&2
+  failed=1
+fi
+# A script that sources a file from beside itself is tried with that
+# file beside its copy: laid alone, the copy would end where it reads
+# its other half, and every case of it would fail for that.
+mkdir "${work}/in-two"
+echo 'halved=1' > "${work}/in-two/the-other-half.sh"
+echo "source \"\$(dirname \"\${BASH_SOURCE[0]}\")/the-other-half.sh\"" |
+  cat "${gate}" - > "${work}/in-two/a-gate-in-two.sh"
+copied=$(tried_copy "${work}/in-two/a-gate-in-two.sh")
+if ! cmp -s "${work}/the-other-half.sh" "${work}/in-two/the-other-half.sh"; then
+  echo "FAIL a gate that sources a file from beside itself is tried with no such file" \
+    "beside its copy, ${copied}" >&2
   failed=1
 fi
 # And it makes no copy of a script that sets one of those words where

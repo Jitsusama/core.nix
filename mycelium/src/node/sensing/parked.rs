@@ -24,29 +24,34 @@ impl Sensing {
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
-    /// `sessions`, each ended here with its park standing taken as
-    /// idle while the cell was sensing at the last gathering, with
-    /// the fence each so taken stands at. A park stands while its
-    /// marker, written since the machine started, names a wake file
-    /// whose holder runs, or whose host's key a host that runs goes
-    /// by ([`super::super::feeding::wakeable`]): the same rule by which the
-    /// node wakes one. A marker is the park's own word, written
-    /// before its process ends, so a cell is held from then on,
-    /// whatever its presence still says. Its process is gone, so no
-    /// look tells its fence: the one it was last judged at stands,
-    /// or the strictest it was seen in, never loosened. One that
-    /// sensed nothing at the last gathering, as one never seen
-    /// running here, holds nothing, nor does one whose park went.
-    /// Those held are what a record of their own moving wakes
-    /// ([`super::rousing::Rousings::hold`]).
+    /// `sessions`, with each of this machine's that was sensing at the
+    /// last gathering and whose park stands held, and the fence each so
+    /// held stands at. A park stands while its marker, written since
+    /// the machine started, names a wake file whose holder runs, or
+    /// whose host's key a host that runs goes by
+    /// ([`super::super::feeding::wakeable`]): the same rule by which
+    /// the node wakes one. A marker is the park's own word, written
+    /// before its process ends and cleared by the pi that wakes it, so
+    /// a cell is held from then on, whatever its presence still says:
+    /// one ended is taken as idle, and one its host is waking, whose
+    /// presence names no owner yet, is held as it is. No look tells its
+    /// fence while its process is gone or unproved: the one it was last
+    /// judged at stands, or the strictest it was seen in, never
+    /// loosened, and a look that tells it comes first
+    /// ([`Self::cells_judged`]). One that sensed nothing at the last
+    /// gathering, as one never seen running here, holds nothing, nor
+    /// does one whose park went. Those ended and held are what a record
+    /// of their own moving wakes ([`super::rousing::Rousings::hold`]);
+    /// one already waking is woken by none.
     pub(super) fn parked_held(
         &self,
         mut sessions: Vec<Session>,
     ) -> (Vec<Session>, BTreeMap<String, Kind>) {
         let mut held = BTreeMap::new();
+        let mut ended = BTreeSet::new();
         let judged = self.sensing.fences_held();
         let parked: BTreeSet<String> = (sessions.iter())
-            .filter(|session| session.machine == self.machine && session.state == State::Ended)
+            .filter(|session| session.machine == self.machine)
             .filter(|session| judged.contains_key(&session.id))
             .map(|session| session.id.clone())
             .collect();
@@ -66,14 +71,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             let last = judged.get(&session.id).copied();
             if let (true, Some(last), Ok(seen)) = (stands, last, self.fences.strictest(&session.id))
             {
-                session.state = State::Idle;
+                if session.state == State::Ended {
+                    session.state = State::Idle;
+                    ended.insert(session.id.clone());
+                }
                 held.insert(session.id.clone(), last.max(seen));
             }
         }
         let seq = self.sensing.tray.seq();
         let roused = parks
             .into_iter()
-            .filter(|park| held.contains_key(&park.session));
+            .filter(|park| ended.contains(&park.session));
         self.sensing.rousings.hold(roused.collect(), seq);
         (sessions, held)
     }

@@ -333,7 +333,7 @@ own start. Only the
 person's own login says one, so an agent's is refused, as is one
 naming neither a held id nor a host and conversation, one with a
 word or a window written past 65535 bytes, and one past the 256 joins
-a node keeps. It says nothing more. `mycelium attach --on` and
+of this machine's own a node keeps. It says nothing more. `mycelium attach --on` and
 `--through` say it as they join, from kitty's `KITTY_WINDOW_ID`,
 `KITTY_LISTEN_ON` and `MYCELIUM_APP_ID`, while the join runs, saying
 it again after the node comes back, after a second doubling to thirty,
@@ -362,7 +362,23 @@ nothing of who asked it on the other machine; a join begun by a
 build from before this says none until it ends. It is counted
 until that command ends, so one whose other machine went away
 without closing its connection is counted until this machine's SSH
-ends the command. A
+ends the command. A join may say `afar`, that it is such a view:
+`machine`, the machine it is from, shaped as a machine's name, and
+`person`, true where that machine said the view is the person's and
+left out otherwise. A node reads it from 13 December 2026, and
+nothing of mycelium's says it yet: the command a link's key runs
+here is to, once every node reads it, and until then a view from
+another machine is counted as a join of this machine's own, whoever
+looks on there. A view that says `afar` is counted apart from this
+machine's own joins, 64 from one machine and 256 from all at the
+most, and one past either is refused in words that say which and
+that one more is counted once one of those ends, as is one whose
+`machine` is shaped as no machine's name. One said the person's is
+counted as a join here is. While one stands that none said whose,
+the node says neither `joined` nor `unjoined_since` of its
+conversation, since that view may be an agent's or the person's,
+and says them again once it has left, `unjoined_since` then being
+that view's end where no other stands. A
 terminal another machine joins to a hold whose own program is
 such a join is counted all the same, since that hold counts it as
 it does any other. A window
@@ -3668,11 +3684,18 @@ where its group is the account's primary group or one naming it in
 the account and the first folder that stops it, as `` tern can't begin
 this in /home/kestrel/src, since its launcher runs it as account 1001
 (worker), which can't enter /home/kestrel; ask again naming a folder
-that account can enter: --folder /tmp names one on every machine ``.
+that account can enter. Where the work lies in none, or the start
+named none and tern chose this one, what mends it is /home/kestrel
+opened to that account on tern, which is for whoever keeps tern to
+bring about: a session that meets this tells its orchestrator, as a
+finding ``.
 An account its machine's records don't
 hold is never judged so, since its groups are unknown, and a node
 given no worker account, or its own, judges no folder. An agent's
-`"Run"` there is held to the same. And one naming a `folder` that
+`"Run"` there is held to the same, its refusal ending instead on a
+folder that works, whether it named one or none: `` ask again naming
+a folder that account can enter: --folder /var/empty names one ``.
+And one naming a `folder` that
 machine hasn't, or its node can't look at, is refused before anything
 runs, as `tern has no folder /srv/reef, which the run names`, or of
 one named from home as `tern has no folder src/reef under
@@ -3690,11 +3713,11 @@ account can't enter is refused before anything runs, that account
 judged before its launcher's, as `` tern can't begin this in
 /home/worker, since its node starts it as account 1000 (mycelium),
 which can't enter /home/worker; ask again naming a folder that
-account can enter too: --folder /tmp names one on every machine ``;
+account can enter too: --folder /var/empty names one ``;
 and one that would begin in what is no folder, as a home the
 machine's records name that isn't there, is refused as `` tern can't
 begin this in /home/worker, which is no folder there; ask again
-naming a folder that is: --folder /tmp names one on every machine ``.
+naming a folder that is: --folder /var/empty names one ``.
 A room beside's run, which may name no folder, is told neither: it
 begins in the scratch of its quest or is refused as beginning
 nowhere. Where the account its launcher runs it as can't enter that
@@ -3713,7 +3736,11 @@ its folder, as the kernel answers the node, a list of who may enter a
 folder counted with its bits: `` tern can't begin this in
 /home/worker, since its node holds it as account 1000 (mycelium),
 which can't enter /home/worker; ask again naming a folder that
-account can enter too: --folder /tmp names one on every machine ``.
+account can enter too. Where the work lies in none, or the start
+named none and tern chose this one, what mends it is /home/worker
+opened to that account on tern, which is for whoever keeps tern to
+bring about: a session that meets this tells its orchestrator, as a
+finding ``.
 A worker machine opens its worker's home to
 the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
@@ -5031,7 +5058,9 @@ said at that socket (`Joined`): `joined` how many stand, and
 clock read it; neither where it keeps no such leaving, none having
 been told it since it began or 256 other conversations' last joins
 having left since. Neither key means the node can't tell, never
-that nobody is there. From 13 December 2026 a node keeps each join
+that nobody is there. It says neither, too, while a view of that
+conversation from another machine stands that none said whose
+(`Joined`'s `afar`). From 13 December 2026 a node keeps each join
 of such a conversation told it in a file of its own beside
 `carries.jsonl` (`joins-<realm>.json`), by the number of the
 process that told it, written before the join is answered and again
@@ -5044,7 +5073,8 @@ hosted session's sprout, it says `joined` of that conversation only
 while a join told to itself stands, and otherwise neither key,
 never `joined` 0. A process that left while no node ran tells
 nothing again, so its conversation reads so until it ends. A node
-owes 256 joins at the most: where the file names more, it owes none
+owes 256 joins at the most: where the file names more, views from
+other machines among them, it owes none
 and reads each conversation they name so until it ends. A node
 that finds no such file, or one it can't read, as the first to keep
 one does, reads every conversation a host there holds as it begins
@@ -6647,8 +6677,8 @@ session's presence says of it, and is written with the rest where it
 is a whole number from 1 to 9007199254740991, the most the harness
 reads as a count. One of any other shape, and one beside any act but
 `answer`, is passed over as a field of no name is and refuses
-nothing: the answer is written without it, and its session then
-refuses it in its own words where its ask or its look says a showing.
+nothing: the answer is written without it, and what its session makes of
+an answer naming no showing is its harness's.
 A node from before this word (13 December 2026) passes every `raised`
 over so, at a link's far end as where the steer was first asked, so
 nothing is refused for it and no order of nodes is owed. The
@@ -7848,7 +7878,7 @@ machine asked to take mycelium itself answers `restarting` alone.
 A build a room proved stays with that room unless its take asked
 otherwise. **A build goes onward only where its take asked for that, and
 only to the rooms the take names**, which `mycelium take --onward
-ROOM,ROOM` says: a `"Take"` request and a link's `Take` frame carry
+MACHINE,MACHINE` says: a `"Take"` request and a link's `Take` frame carry
 `"to": [ROOM, ...]`, the machines' names, and each end that hands a take
 on hands on the rooms as it heard them. A room that proves such a build
 asks those of the rooms named that stand beside it, in its reach, each
@@ -7856,8 +7886,8 @@ asked a take that names the same rooms, so each passes it on in its turn
 and the build reaches no machine the take didn't name. A take names at
 most 64 rooms, each in at most 64 bytes of ASCII letters, digits,
 dashes, dots and underscores. One that names more, or names a room otherwise, is
-refused by the node asked: `a take names at most 64 rooms to go onward
-to, and this names N`, or `a take names each room it goes onward to as a
+refused by the node asked: `a take names at most 64 machines to go onward
+to, and this names N`, or `a take names each machine it goes onward to as a
 machine is named, in at most 64 bytes of letters, digits, dashes, dots
 and underscores; named otherwise: N of the M this names`. The refusal
 says none of those names, and neither does a log: a line that says a
@@ -7871,24 +7901,24 @@ The bare word, `"onward": true` with neither, is what a client or a node
 from before rooms were named says, and it names none. `mycelium take
 --onward` with no rooms is refused where it is typed, and a `"Take"`
 request that says it is refused by the node asked, before anything is
-fetched or crosses a link: ``a take that goes onward names the rooms it
-may reach, and this names none: say `--onward ROOM,ROOM`, each a
-machine's name, or `--onward-to-all` to have every room in reach of each
-room that takes it asked``. Where a link's end hands it on, for a node
-from before, which can say no other, the build is taken, since that node
+fetched or crosses a link: ``a take that goes onward names the machines it
+may reach, and this names none: say `--onward MACHINE,MACHINE`, each a
+machine's name, or `--onward-to-all` to have every worker machine in reach
+of each machine that takes it asked``. Where a link's end hands it on, for a
+node from before, which can say no other, the build is taken, since that node
 asked this machine, and goes to no room from it: the node says
 `mycelium: the take of PATH asked for it to go onward and named no
-rooms, as one said to a node from before a take named its rooms; it is
-taken, and goes to no room from here`.
+machines, as one said to a node from before a take named its machines; it is
+taken, and goes to no machine from here`.
 
 The bare word crosses no link from an end that knows rooms are named.
 Its own node refuses the word and hands it none, and where a node from
 before hands it one all the same, the end of the link that would write
 it answers the take itself, asked by a client or passed on, and writes
-the other machine nothing: ``a take that goes onward names the rooms it
-may reach, and this names none: say `--onward ROOM,ROOM`, each a
-machine's name, or `--onward-to-all` to have every room in reach of each
-room that takes it asked; so MACHINE is asked nothing``. An end from
+the other machine nothing: ``a take that goes onward names the machines it
+may reach, and this names none: say `--onward MACHINE,MACHINE`, each a
+machine's name, or `--onward-to-all` to have every worker machine in reach
+of each machine that takes it asked; so MACHINE is asked nothing``. An end from
 before rooms were named would read the bare word as every room.
 
 A take that names rooms is never written with `onward` beside them, and
@@ -7921,9 +7951,9 @@ node that starts as the build reads the file as it starts, and it counts
 only where it holds a take of the build on trial. With no file, a link
 that names the build on trial is the bare word, left by a node from
 before rooms were named, and the build goes to no room, the reason said
-`its take asked for it to go onward and named no rooms, as one said to a
-node from before a take named its rooms, so it goes to none: ask each
-further room to take it by name`. As its proof ends the node is told of
+`its take asked for it to go onward and named no machines, as one said to a
+node from before a take named its machines, so it goes to none: ask each
+further machine to take it by name`. As its proof ends the node is told of
 a take that named rooms or said every room, and passes the build on as
 below. Of a build whose take said nothing the node is told nothing, asks
 no room, and says once in its log `take passed on no further: mycelium
@@ -7934,9 +7964,9 @@ reason said is that instead, and what it was. Of the link with no file,
 `a link to OTHER, which isn't it` or `no link, naming no build`: `LINK
 stood as WHAT, so its take is read as asking for no passing; one that
 did ask was heard by a node from before the word named its build, and
-each room is then asked by name`. Of the file, which no node from before
+each machine is then asked by name`. Of the file, which no node from before
 writes: `FILE stood as WHAT, so its take is read as asking for no
-passing, and each room is asked by name`, where WHAT is `the word of a
+passing, and each machine is asked by name`, where WHAT is `the word of a
 take of OTHER, which isn't it`, `no take's word`, `no plain file`, `N
 bytes, more than the 16384 a take's word is kept in`, `a file that can't
 be read (WHY)`, or `a word no take is asked with (WHY)`, WHY there being
@@ -7966,11 +7996,11 @@ build goes on only as its proof ends, so a take answered with
 no restart, `took` of the build the node runs already, `kept its own`
 or `on trial`, passes nothing on, whatever it asked. Each node asked
 says the word in its log after the path, since such a take restarts
-more than the machine it names: `, to go onward to ROOM, ROOM`, at most
+more than the machine it names: `, to go onward to MACHINE, MACHINE`, at most
 eight of its rooms and then `and N more`; `, to go onward to every
-room`; or `, to go onward, naming no rooms`. A `harness` asked to go
-onward is refused by the node first asked, before anything crosses a
-link: `a harness goes onward to no machine: a room passes on only a
+worker machine`; or `, to go onward, naming no machines`. A `harness` asked
+to go onward is refused by the node first asked, before anything crosses a
+link: `a harness goes onward to no machine: a worker machine passes on only a
 build of mycelium, which its own health proves, so ask each machine to
 take this one`. A `pi` is refused alike, the sentence opening `pi goes
 onward to no machine`.
@@ -8091,7 +8121,7 @@ starts, as the build's health passes and as the link is pointed back. It
 holds the ids of the sessions held before, which never leave the room,
 so it is written for the node's own account alone, mode 0600. A record
 that can't be written fails no take: the log says `mycelium: how the
-take of PATH goes isn't kept in FILE, so this room says less of it when
+take of PATH goes isn't kept in FILE, so this node says less of it when
 asked: WHY`, and the room then answers null for what it didn't keep. It
 is read only where a plain file of at most 1 MiB stands, opened
 following no link, and believed only of the build it names. What it
@@ -8140,8 +8170,8 @@ room whose `taken` fact names this path already, however that take
 ended. A machine that can't read which machine made it asks no room at
 that look, and neither does one whose declaration stands and can't be
 read, which says that and not that it is no room: `what HERE declares
-can't be read (WHY), so whether it is a room, which alone passes a build
-on, can't be said`. Such a look ends nothing, since a node out of
+can't be read (WHY), so whether it is a worker machine, which alone passes a
+build on, can't be said`. Such a look ends nothing, since a node out of
 descriptors just after it restarts reads so for seconds: each is read
 again at the next look, as the machines' facts move or an ask comes
 back. A room beside is passed the build only over a link whose far end
@@ -8164,12 +8194,12 @@ whose ask never left this node each let the next be asked, and one that
 hasn't answered holds the turn until the five minutes end. A room whose
 trial of it failed, which it answers as `pointed back` or `unproved`,
 ends the passing for that proof: no room after it is asked, and the log
-says `ROOM's trial of it ended ENDING, so no room after ROOM is asked`.
+says `MACHINE's trial of it ended ENDING, so no machine after MACHINE is asked`.
 The same is read from a room's fact: where a room beside this one, in
 reach or not, says its last take was of this path and ended so, the
-build is passed to no room, `ROOM's last take was of it and ended
-ENDING, and a build whose trial failed in one room is passed on by no
-room that knows of it`. Where the room that failed is one this node
+build is passed to no room, `MACHINE's last take was of it and ended
+ENDING, and a build whose trial failed on one machine is passed on by no
+machine that knows of it`. Where the room that failed is one this node
 asked, its answer and its fact reach the node together, and whichever is
 read first closes the passing, so either line may be the one said.
 
@@ -8193,20 +8223,20 @@ proved`, `take passed on to ROOM ended: mycelium at PATH: ENDING` and,
 of an ask that never left, `take passed on to ROOM never left: mycelium
 at PATH: WHY`; and once why a build is passed no further, `take passed
 on no further: mycelium at PATH, which this node proved: WHY`, which as
-the five minutes end says `it asked N rooms in them`, or `it asked N of
-the M rooms it found in them, and no ask of the others left this node`
-(`the other`, of one), or `it asked N of the M rooms it found in them,
+the five minutes end says `it asked N machines in them`, or `it asked N of
+the M machines it found in them, and no ask of the others left this node`
+(`the other`, of one), or `it asked N of the M machines it found in them,
 and the turn of the others never came, each asked only once the one
-before it answered`, or, of both, `it asked N of the M rooms it found in
+before it answered`, or, of both, `it asked N of the M machines it found in
 them, no ask of U left this node, and the turn of W never came, each
-asked only once the one before it answered`, or `it found no room to ask
-in them`, or `no ask of the N rooms it found in them left this node`;
+asked only once the one before it answered`, or `it found no machine to ask
+in them`, or `no ask of the N machines it found in them left this node`;
 and after any of those, where a room an earlier look found was named by
 the last look no more and was asked nothing, `; 1 more it found had left
-its reach, or had the build by another room, before its turn came`, or
-`; N more it found had left its reach, or had the build by another room,
+its reach, or had the build by another machine, before its turn came`, or
+`; N more it found had left its reach, or had the build by another machine,
 before their turn came`; and last, where a look couldn't read, `; 1 look
-in them asked no room, since WHY`, or `; N looks in them asked no room,
+in them asked no machine, since WHY`, or `; N looks in them asked no machine,
 the last since WHY`. A room whose turn never came is one the last look
 that read still named and nothing was asked of: it waited behind a room
 yet to answer. One that left this node's reach, or took the build from
@@ -8220,7 +8250,7 @@ to stop passes no further once it takes no more clients: it asks no room
 after that, an ask already with a room is that room's to finish, and in
 place of its closing line it says once `take passed on no further:
 mycelium at PATH, which this node proved: its node stopped before the
-passing was over, so a room it had yet to ask is asked by no node, until
+passing was over, so a machine it had yet to ask is asked by no node, until
 one is asked to take the build`. A node asked to stop takes clients
 until what it lends has drained: what its lend file lends, for as long
 as its `--lends-drain-within` says, a minute unless it says another, and
@@ -8389,8 +8419,8 @@ restarts on it. So whoever holds a build back from rooms that pass one
 on marks each room that takes it first, before its take.
 
 A room asks a room beside it for a first take too, the machine that made
-them asked nothing: `mycelium take ROOM mycelium PATH --onward
-ROOM,ROOM` at any room's socket, the room asked among the rooms named.
+them asked nothing: `mycelium take MACHINE mycelium PATH --onward
+MACHINE,MACHINE` at any room's socket, the room asked among the rooms named.
 The asking room's node sends it only so named, and the end of its link
 sends it only to a room beside it: a machine that declares itself a
 worker, as the asker does, and didn't make the asker. The machine that
@@ -8450,7 +8480,7 @@ What comes in
 is held by a mark of its own: while `links/mycelium.stays` stands beside
 a node's link, the room takes no build a room beside it passes on. It is
 refused, `PATH is passed on and not taken: MARK stands, and keeps this
-room on the build it runs until its maker or its own socket asks one of
+machine on the build it runs until its maker or its own socket asks one of
 it`, which the
 room that passed it reads as any refusal before a trial and so asks the
 next room, and which this room's log says as that take's end. The mark
@@ -8470,7 +8500,7 @@ held for the build, and says only that the read before held nothing,
 which is so of a mark that can't be looked at as of one laid. A mark
 laid after the last read holds the next take and not this one, and the
 node's log says so as it restarts: `mycelium: took PATH, and restarts on
-it, though MARK stands, and keeps this room on the build it runs until
+it, though MARK stands, and keeps this machine on the build it runs until
 its maker or its own socket asks one of it; the read before the link was
 pointed found none, so
 that holds the next build passed on and not this one`. A mark that is no
@@ -8961,8 +8991,9 @@ starts in the folder opened, not by its path again, so a link
 swapped since leads it nowhere else, and the record of runs keeps
 that folder as `entered` and the quests as a list, `spared`. Any
 other agent's run from another machine starting in a work tree, or
-in a folder the node can't open or its account may not enter, is
-refused, saying why there and in the node's log, and runs nothing.
+in a folder the node can't open, or its account may not enter, or of
+which that can't be asked, is refused, saying why there and in the
+node's log, and runs nothing.
 The folder is opened by its path alone, which asks nothing of the folder
 itself, and once open it is asked whether the node's account may enter
 it, as a worker machine's node may enter its worker's home and may not

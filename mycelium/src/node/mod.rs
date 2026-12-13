@@ -15615,7 +15615,7 @@ impl<S: Store> Shared<S> {
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
-            Request::Joined { .. } => Err("a join's window is answered by `be_joined`".to_owned()),
+            Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
             Request::Takes(_) => {
                 Err("whether a start is taken is answered by `would_take`".to_owned())
@@ -24710,7 +24710,7 @@ impl<S: Store> Shared<S> {
         far: Option<&str>,
     ) -> Result<(run::Folder, Option<spares::Ground>), String> {
         if let By::Agent(_) = by {
-            self.enterable(&self.machine, &folder)
+            self.enterable(&self.machine, &folder, enters::Begin::Run)
                 .inspect_err(|why| refused(why))?;
         }
         let (By::Agent(_), Some(far)) = (by, far) else {
@@ -24734,13 +24734,13 @@ impl<S: Store> Shared<S> {
     /// or one on its way there, naming the first that stops it, since
     /// begun there it could only fail. Where the launcher runs it as the
     /// node's own account, or that account's groups are unknown, any
-    /// folder passes, as before.
-    fn enterable(&self, machine: &str, folder: &Path) -> Result<(), String> {
+    /// folder passes, as before. The refusal ends as `of` a run or a start.
+    fn enterable(&self, machine: &str, folder: &Path, of: enters::Begin) -> Result<(), String> {
         let Some(account) = self.launches_as.and_then(enters::Account::of) else {
             return Ok(());
         };
         match account.first_barred(folder) {
-            Some(barred) => Err(account.refusal(machine, folder, &barred)),
+            Some(barred) => Err(account.refusal(machine, folder, &barred, of)),
             None => Ok(()),
         }
     }
@@ -24754,7 +24754,7 @@ impl<S: Store> Shared<S> {
     /// it failed saying only that permission was denied.
     fn holdable(&self, machine: &str, folder: &Path, launched: bool) -> Result<(), String> {
         if launched {
-            self.enterable(machine, folder)?;
+            self.enterable(machine, folder, enters::Begin::Start)?;
         }
         match enters::bars_the_node(folder) {
             Some(barred) => Err(enters::held_refusal(machine, folder, &barred)),
@@ -26179,16 +26179,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             be_present(&shared, process, lines, writing).await;
             return;
         }
-        if let Ok(Request::Joined {
-            on,
-            held,
-            host,
-            conversation,
-            window,
-        }) = request
-        {
-            let joins = joins::Joins::named(held, host, conversation);
-            joins::be_joined(&shared, (on, joins, window), lines, writing).await;
+        if let Ok(Request::Joined(said)) = request {
+            joins::be_joined(&shared, said, lines, writing).await;
             return;
         }
         if let Ok(Request::Turn { session }) = request {
@@ -26385,10 +26377,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
     }
 }
 
-/// Keeps `why` a run was refused in the node's log, as one line, since
-/// it names a folder the asker chose.
+/// Keeps `why` a run was refused in the node's log, in the words its
+/// asker heard and on one line, as each line said is: it names a folder.
 fn refused(why: &str) {
-    said!("a run is refused: {}", why.escape_debug());
+    said!("a run is refused: {why}");
 }
 
 /// The log's line for `asked`, a held start an agent shown unfenced asks,
@@ -37849,11 +37841,8 @@ esac
         tern: facts::Machine,
     ) -> tokio::task::JoinHandle<()> {
         let began = Started {
-            machine: "tern".to_owned(),
-            held: "5e55".to_owned(),
             folder: dir.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         };
         let answers = vec![Ok(Response::Started(began))];
         let carries = |one: &facts::Machine| {
@@ -49451,8 +49440,8 @@ exec sleep 30 >/dev/null 2>&1
     #[tokio::test(start_paused = true)]
     async fn a_node_that_stopped_taking_clients_passes_no_build_on() {
         let window = crate::take::passed::WITHIN + Duration::from_secs(1);
-        let cut = "its node stopped before the passing was over, so a room it had yet to ask \
-                   is asked by no node, until one is asked to take the build";
+        let cut = "its node stopped before the passing was over, so a machine it had yet to \
+                   ask is asked by no node, until one is asked to take the build";
         let cut_short = || {
             let mut said = crate::lines::said();
             said.retain(|line| line.ends_with(cut));
@@ -49592,7 +49581,7 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.ends_with(
                 "which this node proved: the 5 minutes after its proof are over, and no ask \
-                 of the 2 rooms it found in them left this node"
+                 of the 2 machines it found in them left this node"
             ),
             "the node counts them apart from rooms asked: {said}"
         );
@@ -49698,9 +49687,9 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.ends_with(
                 "which this node proved: the 5 minutes after its proof are over, and no ask \
-                 of the 1 room it found in them left this node; 1 look in them asked no \
-                 room, since what skiff declares can't be read (it isn't a plain file), so \
-                 whether it is a room, which alone passes a build on, can't be said"
+                 of the 1 machine it found in them left this node; 1 look in them asked no \
+                 machine, since what skiff declares can't be read (it isn't a plain file), so \
+                 whether it is a worker machine, which alone passes a build on, can't be said"
             ),
             "a room that couldn't read what it declares says that, and why: {said}"
         );
@@ -49870,7 +49859,7 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.ends_with(
                 "which this node proved: skiff doesn't declare itself a worker, and only a \
-                 room passes a build on to the rooms beside it"
+                 worker machine passes a build on to the worker machines beside it"
             ),
             "a lasting machine's node says why it passes its build to none: {said}"
         );
@@ -49916,8 +49905,8 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.contains(
                 "which this node proved: the 5 minutes after its proof are over, and no ask \
-                 of the 1 room it found in them left this node; 1 look in them asked no \
-                 room, since which machine made skiff can't be read, so any machine in \
+                 of the 1 machine it found in them left this node; 1 look in them asked no \
+                 machine, since which machine made skiff can't be read, so any machine in \
                  reach may be it: "
             ),
             "it says what a look couldn't read: {said}"
@@ -50424,10 +50413,10 @@ exec sleep 30 >/dev/null 2>&1
             assert_eq!(
                 ask(socket.clone(), asked.expect("a take reads")).await,
                 Err(
-                    "a harness goes onward to no machine: a room passes on only a build of \
-                     mycelium, which its own health proves, so ask each machine to take this \
-                     one"
-                    .to_owned()
+                    "a harness goes onward to no machine: a worker machine passes on only a \
+                     build of mycelium, which its own health proves, so ask each machine to \
+                     take this one"
+                        .to_owned()
                 ),
                 "asked of {machine}, saying {word}"
             );
@@ -62942,10 +62931,7 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", resolved.display()))
-                && why.ends_with(
-                    "ask again naming a folder that account can enter: --folder /tmp names one \
-                     on every machine"
-                ),
+                && why.ends_with(&runs_where::a_starts_mend("skiff", &resolved, "")),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -62999,10 +62985,7 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", closed.display()))
-                && why.ends_with(
-                    "ask again naming a folder that account can enter too: --folder /tmp names \
-                     one on every machine"
-                ),
+                && why.ends_with(&runs_where::a_starts_mend("skiff", &closed, " too")),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -66041,11 +66024,8 @@ exec sleep 30 >/dev/null 2>&1
         let skiff = holding_skiff(folder, store.clone(), None, processes);
         let lacks = start::no_folder("tern", folder);
         let began = Started {
-            machine: "heron".to_owned(),
-            held: "5e55".to_owned(),
             folder: folder.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("heron".to_owned(), "5e55".to_owned(), Vec::new())
         };
         let tern = reaching_basin("tern", false, true);
         let heron = reaching_basin("heron", false, true);
@@ -66566,11 +66546,12 @@ exec sleep 30 >/dev/null 2>&1
             panic!("the first ask under it leads");
         };
         let landed = Started {
-            machine: "skiff".to_owned(),
-            held: "h-reopened".to_owned(),
             folder: dir.path().to_owned(),
-            attach: vec!["mycelium".to_owned(), "attach".to_owned()],
-            address: None,
+            ..Started::held_on(
+                "skiff".to_owned(),
+                "h-reopened".to_owned(),
+                vec!["mycelium".to_owned(), "attach".to_owned()],
+            )
         };
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
@@ -70415,10 +70396,10 @@ esac
             (
                 said(format!(
                     "wren{}{}, since its launcher runs it as account 1001, which can't enter \
-                     /home/kestrel; ask again naming a folder that account can enter: --folder \
-                     /tmp names one on every machine",
+                     /home/kestrel; {}",
                     enters::CANT_BEGIN_IN,
-                    folder.display()
+                    folder.display(),
+                    runs_where::a_starts_mend("wren", Path::new("/home/kestrel"), "")
                 )),
                 None,
                 true,
@@ -71001,11 +70982,8 @@ esac
             "slower than what was left"
         );
         let started = Ok(Ok(Response::Started(Started {
-            machine: "wren".to_owned(),
-            held: "388f9b98".to_owned(),
             folder: "/home/kestrel".into(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("wren".to_owned(), "388f9b98".to_owned(), Vec::new())
         })));
         assert_eq!(
             passed_over_for(&started, fair, ("wren", &[])),
@@ -71170,11 +71148,8 @@ esac
         );
 
         let started = Ok(Response::Started(Started {
-            machine: "tern".to_owned(),
-            held: "5e55".to_owned(),
             folder: folder.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         }));
         let silent = Err("tern didn't answer within 90s".to_owned());
         let saturated = Err("tern doesn't take it now: it's saturated".to_owned());

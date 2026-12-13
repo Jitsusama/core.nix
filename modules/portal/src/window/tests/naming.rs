@@ -189,12 +189,288 @@ fn b_opens_the_buffer_of_a_number_or_the_one_buffer_a_name_fits() {
     asked_for_and_shown(&mut opened, "ROOM07");
 }
 
+/// What the line says while the session shown is waited for.
+const WAITING: &str = "waiting 45 s for it to begin again";
+
+/// Ends the join shown and hears the window wait for its session,
+/// which a window this narrow says the first part of.
+fn its_join_ends(opened: &mut Opened) {
+    opened.window.joined.write(b"\n".to_vec());
+    let (_, ended) = opened.until("Rooms Link to Rooms ended");
+    assert_eq!(ended, None, "a session's end ended the window");
+    notes(opened, &["Rooms Link to Rooms ended", WAITING]);
+}
+
+/// Ends the join shown and wakes the window once its session has
+/// been waited for as long as one is, with nothing come of it.
+pub(super) fn its_join_ends_for_good(opened: &mut Opened) -> Option<Ended> {
+    its_join_ends(opened);
+    woken_at(opened, Instant::now() + Duration::from_secs(45))
+}
+
+/// The next entry the journal was sent of a wait for a session.
+fn journalled(heard: &std::os::unix::net::UnixDatagram) -> String {
+    let mut entries = std::iter::from_fn(|| crate::journal::tests::next(heard));
+    let of_a_wait = |entry: &String| entry.contains(" its join ");
+    entries.find(of_a_wait).unwrap_or_default()
+}
+
+/// Hears what the window is told until the join shown has ended.
+fn until_its_join_ends(opened: &mut Opened) {
+    loop {
+        let told = opened.told.recv_timeout(PATIENCE);
+        let told = told.expect("the join shown never ended");
+        let exit = matches!(told, Told::Cell(_, Said::Exit));
+        let ended = opened.window.hear(told).expect("it hears");
+        assert_eq!(ended, None, "the window ended while it waited");
+        if exit {
+            break;
+        }
+    }
+}
+
+#[test]
+fn a_session_shown_that_begins_again_is_joined_again_where_it_was() {
+    let (heard, journal, folder) = crate::journal::tests::listening("rejoined");
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.journal = journal;
+    // The keys are the cell's, as they are while he types to it.
+    opened.type_in("i");
+    assert!(!in_normal(&opened), "i left the keys the window's");
+    its_join_ends(&mut opened);
+    let waits = journalled(&heard);
+    assert!(
+        waits.starts_with(
+            "MESSAGE=over ROOMS1 (Rooms Link to Rooms) its join ended with 3: \
+             waiting 45 s for it to begin again\n"
+        ) && waits.ends_with(
+            "\nPORTAL_CELL=ROOMS1\nPORTAL_NAME=Rooms Link to Rooms\n\
+             PORTAL_REJOINED=ended with 3: waiting 45 s for it to begin again\n"
+        ),
+        "the wait was journalled as {waits:?}"
+    );
+    assert_eq!(opened.asked(), [""; 0], "the node was asked at once");
+    // A second on the node is asked how the cell shown is joined,
+    // and no other buffer is asked for.
+    let ended = Instant::now();
+    assert_eq!(woken_at(&mut opened, ended + Duration::from_secs(1)), None);
+    assert_eq!(opened.asked(), ["join ROOMS1"]);
+    opened.hears_joined(
+        "ROOMS1",
+        "echo rooms begun; read -r word; echo heard $word; sleep 30",
+    );
+    opened.until("rooms begun");
+    // A join made a moment ago hasn't lasted: it is waited on, and
+    // the window is to be woken for it within the second.
+    let soon = ended + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
+    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
+    let wakes = opened.window.wakes();
+    assert!(
+        wakes.is_some_and(|at| at <= soon + Duration::from_secs(1)),
+        "the window isn't woken to look at its wait: {wakes:?}"
+    );
+    // The join has lasted: the session began again, and nothing
+    // else moved under him.
+    let lasted = soon + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once begun");
+    notes(&opened, &["Rooms Link to Rooms began again"]);
+    let began = journalled(&heard);
+    assert!(
+        began.contains("its join began again after ")
+            && began.contains("\nPORTAL_REJOINED=began again after "),
+        "the session begun again was journalled as {began:?}"
+    );
+    shows_the_cell(&opened, "ROOMS1");
+    let before = opened
+        .window
+        .before
+        .as_ref()
+        .map(|cell| cell.address.as_str());
+    assert_eq!(before, Some("GATE01"), "the buffer shown before changed");
+    assert_eq!(opened.window.buffers.number("ROOMS1"), Some(2));
+    assert!(!in_normal(&opened), "the keys were taken from the cell");
+    opened.type_in("on");
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    opened.until("heard on");
+    // The wait is over: the while passing turns to nothing.
+    let long = Instant::now() + Duration::from_secs(60);
+    assert_eq!(woken_at(&mut opened, long), None, "it ended once joined");
+    assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
+    shows_the_cell(&opened, "ROOMS1");
+    crate::journal::tests::gone(&folder);
+}
+
+#[test]
+fn a_join_made_again_that_ends_is_waited_on_and_the_while_then_turns_as_an_end_did() {
+    let (heard, journal, folder) = crate::journal::tests::listening("unjoined");
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.journal = journal;
+    opened.type_in("/again");
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    its_join_ends(&mut opened);
+    let waits = journalled(&heard);
+    assert!(waits.contains(" its join ended with 0: "), "{waits:?}");
+    let ended = Instant::now();
+    assert_eq!(woken_at(&mut opened, ended + Duration::from_secs(1)), None);
+    assert_eq!(opened.asked(), ["join ROOMS1"]);
+    // Before the next second nothing more is asked.
+    assert_eq!(woken_at(&mut opened, ended + Duration::from_secs(1)), None);
+    assert_eq!(opened.asked(), [""; 0], "it asked twice in a second");
+    // What the node said of the session that ended joins nothing,
+    // and fails as no session's end does.
+    opened.hears_joined("ROOMS1", "echo no such hold; exit 7");
+    until_its_join_ends(&mut opened);
+    shows_the_cell(&opened, "ROOMS1");
+    // Words that come while a join made again runs start no other.
+    let join = opened.window.join;
+    assert_eq!(woken_at(&mut opened, ended + Duration::from_secs(2)), None);
+    assert_eq!(opened.asked(), ["join ROOMS1"], "it wasn't asked again");
+    opened.hears_joined("ROOMS1", "echo rooms once more; read -r go; exit 0");
+    opened.hears_joined("ROOMS1", "echo rooms twice; sleep 30");
+    assert_eq!(opened.window.join, join + 1, "two joins were made at once");
+    opened.until("rooms once more");
+    // What he last searched for is the window's still, and the end
+    // of the join before is no end of this one.
+    let sought = opened.window.joined.sought();
+    assert_eq!(sought.as_deref(), Some("again"), "his search went");
+    assert_eq!(opened.window.went, None, "it ended as the one before");
+    opened.window.joined.write(b"\n".to_vec());
+    until_its_join_ends(&mut opened);
+    // A second short of the while it waits still.
+    assert_eq!(woken_at(&mut opened, ended + Duration::from_secs(40)), None);
+    assert_eq!(
+        opened.asked(),
+        ["join ROOMS1"],
+        "it turned before the while"
+    );
+    // The while has passed and no join lasted: the other buffer.
+    let passed = Instant::now() + Duration::from_secs(45);
+    assert_eq!(
+        woken_at(&mut opened, passed),
+        None,
+        "its end ended the window"
+    );
+    opened.until("opening Gate on a Room");
+    assert_eq!(opened.asked(), ["join GATE01"]);
+    let never = journalled(&heard);
+    assert!(
+        never.contains(" its join didn't begin again after ")
+            && never.contains("\nPORTAL_REJOINED=didn't begin again after "),
+        "a session that never began again was journalled as {never:?}"
+    );
+    crate::journal::tests::gone(&folder);
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+    // The wait went with it: no later wake asks for the rooms.
+    let long = Instant::now() + Duration::from_secs(60);
+    assert_eq!(woken_at(&mut opened, long), None, "it ended once turned");
+    assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
+}
+
+#[test]
+fn a_session_that_falls_at_each_start_is_waited_for_three_times_and_then_turned_from() {
+    let (heard, journal, folder) = crate::journal::tests::listening("often");
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.journal = journal;
+    for round in 1..=3 {
+        its_join_ends(&mut opened);
+        let ended = Instant::now();
+        let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+        assert_eq!(asks, None, "wait {round} ended the window");
+        assert_eq!(opened.asked(), ["join ROOMS1"], "wait {round} asked");
+        let begins = format!("echo rooms round {round}; read -r go; exit 0");
+        opened.hears_joined("ROOMS1", &begins);
+        opened.until(&format!("rooms round {round}"));
+        let lasted = Instant::now() + Duration::from_secs(3);
+        let began = woken_at(&mut opened, lasted);
+        assert_eq!(began, None, "the join of wait {round} ended the window");
+        notes(&opened, &["Rooms Link to Rooms began again"]);
+    }
+    // Its fourth end in as many minutes turns the window as an end
+    // did before any was waited for, and the line says why.
+    opened.window.joined.write(b"\n".to_vec());
+    opened.until("opening Gate on a Room");
+    assert_eq!(opened.asked(), ["join GATE01"], "a fourth wait began");
+    // Three waits and what each came to, and then this.
+    let said: Vec<String> = (0..7).map(|_| journalled(&heard)).collect();
+    let last = &said[6];
+    assert!(
+        last.contains(" its join ended with 0: waited for 3 times in 5 min, no more\n")
+            && last.ends_with(
+                "\nPORTAL_REJOINED=ended with 0: waited for 3 times in 5 min, no more\n"
+            ),
+        "an end waited for no more was journalled as {last:?}, after {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    let often = "waited for 3 times in 5 min, no more";
+    let unlists = ":bd 2 unlists it";
+    notes(&opened, &["Rooms Link to Rooms ended", often, unlists]);
+    let long = Instant::now() + Duration::from_secs(60);
+    assert_eq!(woken_at(&mut opened, long), None, "it ended once turned");
+    assert_eq!(opened.asked(), [""; 0], "an end not waited for asked");
+}
+
+#[test]
+fn a_cell_he_left_or_said_to_close_is_waited_for_no_more() {
+    // He goes to another buffer while the session is waited for.
+    let mut opened = on_rooms_that_end_with(0);
+    its_join_ends(&mut opened);
+    runs(&mut opened, "b 1");
+    asked_for_and_shown(&mut opened, "GATE01");
+    // Words for the cell he left join nothing over the one shown,
+    // and neither do words for the one shown, which isn't the
+    // one waited for.
+    let join = opened.window.join;
+    opened.hears_joined("ROOMS1", "echo rooms begun; sleep 30");
+    assert_eq!(opened.window.join, join, "a cell he left was joined");
+    opened.hears_joined("GATE01", "echo the gate once more; sleep 30");
+    assert_eq!(opened.window.join, join, "the cell shown was joined again");
+    shows_the_cell(&opened, "GATE01");
+    let later = Instant::now() + Duration::from_secs(1);
+    assert_eq!(woken_at(&mut opened, later), None, "it ended where he went");
+    assert_eq!(opened.asked(), [""; 0], "a cell he left was asked for");
+    // He unlists the other buffer while the session is waited for:
+    // once the while has passed the window ends as its join did.
+    let mut opened = on_rooms_that_end_with(0);
+    its_join_ends(&mut opened);
+    runs(&mut opened, "bd 1");
+    let ended = woken_at(&mut opened, Instant::now() + Duration::from_secs(45));
+    assert!(
+        matches!(ended, Some(Ended::Went { code: Some(0), .. })),
+        "the window didn't end as its join did: {ended:?}"
+    );
+    // He closes the cell shown from a list: its end is his word.
+    let mut opened = on_rooms_that_end_with(0);
+    opened.finds();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    for _ in 0..4 {
+        if !opened.rested_on().contains("Rooms Link to Rooms") {
+            opened.press(KeyCode::Down, KeyModifiers::NONE);
+        }
+    }
+    opened.type_in("dd");
+    opened.returns(Instant::now());
+    assert_eq!(opened.closes(), ["ROOMS1"]);
+    opened.asked();
+    opened.window.joined.write(b"\n".to_vec());
+    until_its_join_ends(&mut opened);
+    assert_eq!(
+        opened.asked(),
+        ["join GATE01"],
+        "a cell he closed was waited for"
+    );
+}
+
 #[test]
 fn a_session_that_ends_leaves_the_window_on_another_buffer_and_stays_listed() {
     // As a session that ended ends its join, and as one let go.
     for code in [0, 3] {
         let mut opened = on_rooms_that_end_with(code);
-        opened.window.joined.write(b"\n".to_vec());
+        assert_eq!(its_join_ends_for_good(&mut opened), None);
         let (_, ended) = opened.until("opening Gate on a Room");
         assert_eq!(
             ended, None,
@@ -225,14 +501,14 @@ fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed(
     };
     // The node has nothing to join the other buffer by.
     let mut opened = on_rooms_that_end_with(0);
-    opened.window.joined.write(b"\n".to_vec());
+    assert_eq!(its_join_ends_for_good(&mut opened), None);
     opened.until("opening Gate on a Room");
     let refused = refuses(&opened, "GATE01");
     went_with(opened.window.hear(refused).expect("it hears"), 0);
     // The other buffer's session ends too: the one that ended
     // first is listed still, and isn't gone back to.
     let mut opened = on_rooms_that_end_with(0);
-    opened.window.joined.write(b"\n".to_vec());
+    assert_eq!(its_join_ends_for_good(&mut opened), None);
     opened.until("opening Gate on a Room");
     opened.asked();
     opened.hears_joined("GATE01", "echo the gate again; read -r go; exit 0");
@@ -243,7 +519,7 @@ fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed(
     assert_eq!(opened.asked(), [""; 0], "a buffer that ended was asked for");
     // Escape leaves the other buffer unopened.
     let mut opened = on_rooms_that_end_with(3);
-    opened.window.joined.write(b"\n".to_vec());
+    assert_eq!(its_join_ends_for_good(&mut opened), None);
     opened.until("opening Gate on a Room");
     went_with(opened.press(KeyCode::Esc, KeyModifiers::NONE), 3);
     // A join that failed says why on its screen, which the end

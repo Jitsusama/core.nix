@@ -1,0 +1,89 @@
+/**
+ * Batch user ID resolution for messages.
+ *
+ * After fetching messages from any API (search, history,
+ * replies), this module resolves all user IDs to display
+ * names and updates the user cache. This means the renderers
+ * and collapsed previews always show @handles instead of
+ * raw IDs like U0HARBOUR01.
+ *
+ * Resolves both message authors (msg.user) and user mentions
+ * in message text (<@U123> / <@W123> patterns).
+ */
+
+import { lookupName } from "../resolvers/cache.ts";
+import { cacheUser } from "../resolvers/user.ts";
+import type { SlackMessage } from "../types.ts";
+import { inBatches } from "./batches.ts";
+import type { SlackClient } from "./client.ts";
+
+/** Cache filename used by the user resolver. */
+const USER_CACHE_FILE = "users.json";
+
+/** Pattern matching user mentions in Slack message text. */
+const USER_MENTION_PATTERN = /<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g;
+
+/**
+ * Resolve all unknown user IDs in a list of messages.
+ *
+ * Collects unique user IDs from message authors and from
+ * user mentions in message text. Calls users.info for each
+ * unknown ID and caches the results. After this call,
+ * displayNameForId() will return handles for all users
+ * referenced in the messages.
+ *
+ * Silently skips users that fail to resolve (deleted accounts,
+ * bots without profiles).
+ */
+export async function resolveUsersInMessages(
+	client: SlackClient,
+	messages: SlackMessage[],
+	signal?: AbortSignal,
+): Promise<void> {
+	const unknownIds = new Set<string>();
+
+	for (const msg of messages) {
+		// Message author.
+		if (msg.user && !lookupName(USER_CACHE_FILE, msg.user)) {
+			unknownIds.add(msg.user);
+		}
+
+		// User mentions in message text.
+		if (msg.text) {
+			for (const match of msg.text.matchAll(USER_MENTION_PATTERN)) {
+				const userId = match[1];
+				if (userId !== undefined && !lookupName(USER_CACHE_FILE, userId)) {
+					unknownIds.add(userId);
+				}
+			}
+		}
+	}
+
+	if (unknownIds.size === 0) return;
+
+	await inBatches(
+		unknownIds,
+		async (id) => {
+			try {
+				const response = await client.call<{
+					user: {
+						id: string;
+						name: string;
+						profile?: {
+							display_name?: string;
+						};
+					};
+				}>("users.info", { user: id }, signal);
+
+				const u = response.user;
+				if (u?.name && u?.id) {
+					cacheUser(u.name, u.id);
+				}
+			} catch {
+				// User not found, deleted, or rate limited.
+				// Silently skip, since displayNameForId falls back to raw ID.
+			}
+		},
+		signal,
+	);
+}

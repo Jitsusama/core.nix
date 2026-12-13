@@ -1,0 +1,72 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"strict": true,
+		"noImplicitOverride": true,
+		"noImplicitReturns": true,
+		"noFallthroughCasesInSwitch": true,
+		"noUncheckedIndexedAccess": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"skipLibCheck": true,
+		"esModuleInterop": true,
+		"isolatedModules": true,
+		"erasableSyntaxOnly": true,
+		"resolveJsonModule": true,
+		"allowJs": true,
+		"checkJs": true,
+		"types": ["node"],
+		"paths": {
+			"@sinclair/typebox": ["./node_modules/typebox"],
+			"@sinclair/typebox/value": [
+				"./node_modules/typebox/build/value/index.d.mts"
+			],
+			"@sinclair/typebox/compile": [
+				"./node_modules/typebox/build/compile/index.d.mts"
+			],
+			"@sinclair/typebox/*": ["./node_modules/typebox/*"],
+			"googleapis": ["./lib/google/apis/googleapis-root.d.ts"],
+			"googleapis/build/src": ["./lib/google/apis/googleapis-root.d.ts"],
+			"googleapis/build/src/index": ["./lib/google/apis/googleapis-root.d.ts"],
+			"googleapis/build/src/index.js": [
+				"./lib/google/apis/googleapis-root.d.ts"
+			],
+			"googleapis/build/src/googleapis": [
+				"./lib/google/apis/googleapis-root.d.ts"
+			],
+			"googleapis/build/src/googleapis.js": [
+				"./lib/google/apis/googleapis-root.d.ts"
+			],
+			"googleapis/build/src/apis": ["./lib/google/apis/googleapis-root.d.ts"],
+			"googleapis/build/src/apis/index": [
+				"./lib/google/apis/googleapis-root.d.ts"
+			],
+			"googleapis/build/src/apis/index.js": [
+				"./lib/google/apis/googleapis-root.d.ts"
+			],
+			"openai": ["./lib/internal/provider-sdks.d.ts"],
+			"openai/*": ["./lib/internal/provider-sdks.d.ts"],
+			"@anthropic-ai/sdk": ["./lib/internal/provider-sdks.d.ts"],
+			"@anthropic-ai/sdk/*": ["./lib/internal/provider-sdks.d.ts"],
+			"@google/genai": ["./lib/internal/provider-sdks.d.ts"],
+			"@google/genai/*": ["./lib/internal/provider-sdks.d.ts"]
+		}
+	},
+	"include": [
+		"extensions/**/*.ts",
+		"host/**/*.ts",
+		"lib/**/*.ts",
+		"lib/**/*.mjs",
+		"packs/**/*.ts",
+		"tests/**/*.ts",
+		"tests/**/*.mjs",
+		"tests/**/*.mts",
+		"scripts/**/*.ts",
+		"*.ts"
+	],
+	"exclude": ["node_modules", "dist", ".pi", ".worktrees"]
+}

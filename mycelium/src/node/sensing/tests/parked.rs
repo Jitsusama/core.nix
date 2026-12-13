@@ -33,6 +33,31 @@ fn parked_by_host(dir: &Path, address: &str, key: &str, said: &[&str]) -> (Value
     (body, wake)
 }
 
+/// A sensing node in `dir` with its table taken, and the cell CCCCCC
+/// running under the pi host keyed `work-background` with no fence
+/// below it, gathered once and so judged unfenced. The node, its
+/// table and the two senses the cell says.
+async fn an_unfenced_cell(dir: &Path) -> (Shared<Memory>, Open, [String; 2]) {
+    let shared = sensing_node(dir);
+    let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+    assert_eq!(why, None, "the node's table is taken");
+    let both = [format!("{TERN}/12"), format!("{SKIFF}/3")];
+    let host = (70, 700);
+    hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
+    fs::remove_dir_all(dir.join("proc").join("71")).expect("no fence runs below it");
+    let mut running = presence("CCCCCC", Some(host), &both.each_ref().map(String::as_str));
+    running["owner"]["host"] = json!("work-background");
+    running["fence"] = json!("none");
+    shared.store.start_here("cccccc", running, true);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        covered(&shared.sensing),
+        [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
+        "running, it is judged unfenced"
+    );
+    (shared, open, both)
+}
+
 // A cell a pi host parked between its turns let go of every sense
 // as its process ended, and took them again as it woke, so no
 // record could wake it and it polled by its timer instead.
@@ -102,24 +127,8 @@ async fn a_parked_cell_is_held_at_a_fence_seen_after_it_was_last_judged() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(dir.path()).expect("its real path");
     let dir = dir.as_path();
-    let shared = sensing_node(dir);
-    let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
-    assert_eq!(why, None, "the node's table is taken");
-    let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
-    let host = (70, 700);
-    hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
-    fs::remove_dir_all(dir.join("proc").join("71")).expect("no fence runs below it");
-    let mut running = presence("CCCCCC", Some(host), &both);
-    running["owner"]["host"] = json!("work-background");
-    running["fence"] = json!("none");
-    shared.store.start_here("cccccc", running, true);
-    shared.gather_senses_once(&open).await;
-    assert_eq!(
-        covered(&shared.sensing),
-        [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")],
-        "running, it is judged unfenced"
-    );
-
+    let (shared, open, both) = an_unfenced_cell(dir).await;
+    let both = both.each_ref().map(String::as_str);
     shared
         .fences
         .raise(&BTreeMap::from([("cccccc".to_owned(), Kind::Fence)]));
@@ -132,6 +141,44 @@ async fn a_parked_cell_is_held_at_a_fence_seen_after_it_was_last_judged() {
         "parked, it is held at the fence seen of it since, not the looser one it \
          was judged at"
     );
+}
+
+// A pi host waking a parked cell rewrites its presence as listening,
+// with no owner, before the new pi writes its own: held only while
+// its presence says it ended, it would be held by nothing for those
+// seconds and no look could tell its fence, so nothing would be told
+// of it.
+#[tokio::test]
+async fn a_waking_cell_is_held_at_its_fence_while_its_marker_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its real path");
+    let dir = dir.as_path();
+    let (shared, open, both) = an_unfenced_cell(dir).await;
+    let both = both.each_ref().map(String::as_str);
+    let both_wanted = [format!("wanted:{SKIFF}/3"), format!("wanted:{TERN}/12")];
+    let (parked, _) = parked_by_host(dir, "CCCCCC", "work-background", &both);
+    shared.store.start_here("cccccc", parked, false);
+    shared.gather_senses_once(&open).await;
+
+    let mut woken = presence("CCCCCC", None, &both);
+    woken["fence"] = json!("none");
+    woken["state"] = json!("listening");
+    shared.store.start_here("cccccc", woken, true);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        covered(&shared.sensing),
+        both_wanted,
+        "woken with its marker standing and no owner to look at, it senses what it \
+         did at the fence it was seen in"
+    );
+    let untold = "mycelium: the look at this machine's processes didn't tell the fence of \
+                  CCCCCC";
+    let waits = || (crate::lines::said().iter()).any(|line| line.starts_with(untold));
+    assert!(!waits(), "no look is waited on while its marker stands");
+
+    fs::remove_file(dir.join("parked").join("cccccc.json")).expect("its marker goes");
+    shared.gather_senses_once(&open).await;
+    assert!(waits(), "once its marker is gone, it waits on a look");
 }
 
 // A parked cell kept its senses, but nothing woke it as a record

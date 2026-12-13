@@ -61,7 +61,9 @@ impl<Out: Write> Window<Out> {
             Answered::Fit(typed, found) => self.modes.places_fit(&typed, found),
             Answered::Words(cell, words) => {
                 if self.opening.as_deref() != Some(&cell.address) {
-                    return Ok(());
+                    // No cell he asked for: the one shown, where
+                    // its session is waited for (rejoined.rs).
+                    return self.joins_again(&cell, words);
                 }
                 self.opening = None;
                 self.modes.answered(Instant::now());

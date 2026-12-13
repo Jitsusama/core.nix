@@ -18,7 +18,8 @@ const READ_IN_MS: i64 = 1_000;
 /// One answered ask, as its line says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
-    /// released, granted, refused, changed, locked, expired or unseen.
+    /// released, granted, refused, changed, locked, expired, withheld or
+    /// unseen.
     pub outcome: String,
     /// How long it was on screen when he answered, where the launcher said.
     pub shown_ms: Option<i64>,

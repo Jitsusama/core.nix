@@ -200,10 +200,27 @@
   fill: var(--tint);
 }
 
+/* The dot between two parts of a run, as the facts' line and the foot's
+   are (rows.ts's part): one space, as wide as a dot with a space either
+   side, that draws the dot at its middle. It is the one place a line may
+   break between two parts, and a space at a line's break takes no room, so
+   the dot goes with it: the browser wraps, and no line starts or ends on a
+   dot. The part after it says the dot too, in letters of no size and kept
+   to its first word, for whoever copies the line. */
+.sep {
+  background: radial-gradient(circle, currentcolor 0.07em, transparent 0.11em);
+  word-spacing: 2ch;
+}
+
+.sep-said {
+  font-size: 0;
+  white-space: nowrap;
+}
+
 /* The quiet line of facts of a thing open, on the words' edge, and under
    it the ways out of it: words, each wearing its key. A fact is whole on
-   its line, its dot with it: the line breaks between two facts and inside
-   none, but for one longer than the line itself, which wraps as words do. */
+   its line: the line breaks between two facts and inside none, but for
+   one longer than the line itself, which wraps as words do. */
 .fact {
   margin: var(--tie) 0 var(--tie) var(--mark-column);
   font: var(--step-small) / 1.5 var(--mono);
@@ -211,7 +228,7 @@
   color: var(--muted);
 }
 
-.fact > span {
+.fact > .part {
   display: inline-block;
   max-inline-size: 100%;
   overflow-wrap: anywhere;

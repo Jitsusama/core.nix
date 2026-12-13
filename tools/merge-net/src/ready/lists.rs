@@ -84,6 +84,9 @@
 //! The script judges a head by main's rule alone, so its yes of a head
 //! that moves the rule or the script is no reading of that move, and
 //! `ready` says so beside the yes.
+//!
+//! The two lists of this repository's own that only shrink are held
+//! beside it, by the rows a head changes in them (`lists/rows.rs`).
 
 use std::cell::Cell;
 use std::ffi::OsStr;
@@ -572,6 +575,8 @@ pub fn here(
         }
     })
 }
+
+pub mod rows;
 
 #[cfg(test)]
 mod tests;

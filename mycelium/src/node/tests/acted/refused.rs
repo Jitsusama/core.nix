@@ -84,10 +84,26 @@ async fn each_refusal_of_an_act_leaves_one_line_in_the_nodes_log_and_names_the_a
             .collect();
         assert_eq!(
             logged,
-            [&format!("a run is refused: {}", why.escape_debug())],
-            "{how} leaves its refusal in the node's log, once"
+            [&format!("a run is refused: {why}")],
+            "{how} leaves its refusal in the node's log, once, as its asker heard it"
         );
     }
+}
+
+// A refusal went to the log through its debug form, so each
+// apostrophe and quote in it was written behind a backslash, and
+// whoever read the journal read other words than the asker heard.
+// It is said as any line is: what breaks a line escaped, and the
+// rest as written.
+#[test]
+fn a_refusals_line_in_the_log_reads_as_its_asker_heard_it_on_one_line() {
+    let before = crate::lines::said().len();
+    refused("a run can't begin in \"quay\",\nwhich isn't a folder");
+    assert_eq!(
+        crate::lines::said()[before..],
+        [r#"a run is refused: a run can't begin in "quay",\nwhich isn't a folder"#],
+        "its apostrophes and quotes as written, its line break escaped"
+    );
 }
 
 // A refusal that says an act's name back says one that passed for a

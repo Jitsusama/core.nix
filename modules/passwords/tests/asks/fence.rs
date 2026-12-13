@@ -8,7 +8,10 @@
 
 use std::path::Path;
 
-use super::{LISTED, answer, found, holds, put_up, released, released_with, saying, stored_bash};
+use super::{
+    LISTED, answer, found, holds, put_up, released, released_beside, released_with, saying,
+    stored_bash,
+};
 use crate::common::{FENCE_LIST, Running};
 
 #[test]
@@ -166,7 +169,7 @@ fn a_released_command_is_kept_from_the_machines_own_rows_beside_the_lists() {
     std::fs::create_dir_all(home.join(".own-folder")).unwrap();
     std::fs::write(home.join(".own-folder/inside"), "a key").unwrap();
     std::fs::write(home.join(".own-file"), "a token").unwrap();
-    let args = released_with(&running, "5223456789abcdef0123456789abcdef");
+    let args = released_beside(&running, "5223456789abcdef0123456789abcdef");
     let home = std::fs::canonicalize(home).unwrap();
     let (tmpfs, again) = (Path::new("--tmpfs"), Path::new("--remount-ro"));
     let folder = home.join(".own-folder");
@@ -178,13 +181,22 @@ fn a_released_command_is_kept_from_the_machines_own_rows_beside_the_lists() {
     );
     // What the list names is hidden as before, the row both name among
     // it, and a row whose place isn't there is passed by, the journal
-    // saying so of that row alone.
+    // saying so of that row alone once the others' places were made.
     let logged = running.logged();
-    assert!(
-        logged.contains(&format!(
-            "{SETTING}'s row \".own-absent/\" names nothing that is there"
-        )) && !logged.contains("row \".own-file\" names nothing"),
-        "the journal on a row whose place isn't there: {logged}"
+    let last = logged
+        .lines()
+        .rfind(|line| line.contains("these name nothing that is there"));
+    assert_eq!(
+        last,
+        Some(
+            format!(
+                "<4>passwords: of {SETTING}'s rows, these name nothing that is there, so \
+                 nothing is kept from a command by them; mend one that was mistyped: \
+                 [\".own-absent/\"]"
+            )
+            .as_str()
+        ),
+        "the journal's last line on rows whose place isn't there: {logged}"
     );
     let listed = home.join(".secret-folder");
     holds(&args, &[tmpfs, &listed, again, &listed]);
@@ -198,11 +210,17 @@ fn a_released_command_is_kept_from_the_machines_own_rows_beside_the_lists() {
     );
 }
 
-/// Why an ask is refused while a row the machine hides of its own is no
-/// path under home, to its end: the settings are the machine's, so no
-/// ask mends one, and it names who hears of it.
-const MISHIDDEN: &str = "a row this machine hides of its own is no path under home: this \
-     daemon's journal names it, and no ask mends it; tell your orchestrator, as a finding";
+/// Why an ask is refused while `row` is the first of two rows the machine
+/// hides of its own that are no path under home, to its end: it names
+/// the row and its setting, since the journal names them only as the
+/// daemon starts, which may be days before; the settings are the
+/// machine's, so no ask mends one, and it names who hears of it.
+fn mishidden(row: &str) -> String {
+    format!(
+        "this machine's own hidden row {row:?} ({SETTING}) is no path under home, the first \
+         of 2 such rows, and no ask mends it; tell your orchestrator, as a finding"
+    )
+}
 
 /// The setting a machine's own rows come from, which the journal names.
 const SETTING: &str = "jitsusama.passwords.alsoHidden";
@@ -214,8 +232,10 @@ fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
     // absolute path takes home's place, `..` climbs out of it, a folder
     // with no name is home itself, `~` and `$` are read as home by a
     // shell alone, and a `.` or a doubled stroke was more likely mistyped
-    // than meant. The journal names every such row as the daemon starts,
-    // by the setting it came from, the one after the first among them.
+    // than meant. The refusal names the case's own row, the first of the
+    // two that are wrong, so it can't be refused for the other alone, and
+    // the journal names every such row as the daemon starts, by the
+    // setting it came from, the one after the first among them.
     let bash = stored_bash();
     let argv = saying(&bash);
     let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
@@ -241,7 +261,8 @@ fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
             "the answer over {row:?}: {answered}"
         );
         assert_eq!(
-            answered["why"], MISHIDDEN,
+            answered["why"],
+            mishidden(row),
             "the answer over {row:?}: {answered}"
         );
         let logged = running.logged();
@@ -257,8 +278,39 @@ fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
             "the journal names a row that is a path under home: {logged}"
         );
         assert!(
+            !logged.contains("hiding this machine's own rows"),
+            "the journal says rows are hidden by while {row:?} refuses every ask: {logged}"
+        );
+        assert!(
             !released(&running),
             "the manager was asked to release over {row:?}"
         );
     }
+}
+
+#[test]
+fn a_row_that_is_no_path_alone_is_named_with_no_count_of_others() {
+    // One mistyped row is what a machine most often has: its refusal
+    // counts no others.
+    let running =
+        Running::releasing_hiding("asks-own-single", &[LISTED], &[".own-file", "/etc/passwd"]);
+    let argv = saying(&stored_bash());
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let id = "6323456789abcdef0123456789abcdef";
+    put_up(&running, id, LISTED, &argv);
+    let answered = answer(&running, id);
+    assert_eq!(
+        (answered["state"].as_str(), answered["why"].as_str()),
+        (
+            Some("refused"),
+            Some(
+                format!(
+                    "this machine's own hidden row \"/etc/passwd\" ({SETTING}) is no path under \
+                     home, and no ask mends it; tell your orchestrator, as a finding"
+                )
+                .as_str()
+            )
+        ),
+        "the answer over the one row that is no path: {answered}"
+    );
 }

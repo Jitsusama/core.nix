@@ -27,18 +27,27 @@ pub struct Package {
 
 /// Whether `named` is a ref said whole: `refs`, then two names or more
 /// of letters, digits, `-`, `_` and `.`, so nothing in it is a mark git
-/// reads further than a name (`^`, `~`, `:`, `@{`) or an option.
+/// reads further than a name (`^`, `~`, `:`, `@{`) or an option, and
+/// each a name git can hold a ref by: one it can't would read for ever
+/// as a ref that names no commit yet.
 fn names_a_ref(named: &str) -> bool {
     let parts: Vec<&str> = named.split('/').collect();
+    // What git holds no ref by: a name that starts with a dot, ends
+    // `.lock` as git writes it, or has two dots together, and a whole
+    // ref that ends with a dot.
     let plain = |part: &&str| {
         !part.is_empty()
-            && *part != "."
-            && *part != ".."
+            && !part.starts_with('.')
+            && part.strip_suffix(".lock").is_none()
+            && !part.contains("..")
             && part
                 .chars()
                 .all(|mark| mark.is_ascii_alphanumeric() || matches!(mark, '-' | '_' | '.'))
     };
-    parts.len() >= 3 && parts.first() == Some(&"refs") && parts.iter().all(plain)
+    parts.len() >= 3
+        && parts.first() == Some(&"refs")
+        && !named.ends_with('.')
+        && parts.iter().all(plain)
 }
 
 /// The folders `path` names, when each is a name: none empty, `.` or

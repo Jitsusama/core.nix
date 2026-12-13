@@ -398,8 +398,8 @@ fn passes(home: &Home) -> usize {
 /// Four passes of a nearly full disk beside a live session's
 /// build: two that leave it for the session, one after it was
 /// built again, which leaves it as any build so lately used, and
-/// one more that leaves it for the session.
-fn passes_beside_a_live_sessions_build() {
+/// one more that leaves it for the session. Answers their home.
+fn passes_beside_a_live_sessions_build() -> Home {
     let home = Home::new();
     let built = built(&home, Works::Quest, 3.0);
     let mut guard = home.guard(full(&home, false));
@@ -415,6 +415,37 @@ fn passes_beside_a_live_sessions_build() {
         );
     }
     assert!(built.exists(), "a live session's build went");
+    home
+}
+
+// The log's line is said as the count changes, so the second pass that
+// left the build says nothing there: each pass's row in the journal
+// carries the count, with the build's bytes, and the one that left
+// none for a session says none.
+#[test]
+fn each_pass_s_row_says_what_it_left_only_for_sessions() {
+    let home = passes_beside_a_live_sessions_build();
+    let journal = home.journal();
+    let passes = journal.iter().filter(|line| line["event"] == "pass");
+    let left: Vec<_> = passes
+        .filter(|line| line["why"] == "reach")
+        .map(|line| &line["left_for_sessions"])
+        .collect();
+    let counts: Vec<_> = left
+        .iter()
+        .map(|left| (left["builds"].as_u64(), left["roots"].as_u64()))
+        .collect();
+    let (one, none) = ((Some(1), Some(0)), (Some(0), Some(0)));
+    assert_eq!(
+        counts,
+        [one, one, none, one],
+        "four passes' rows said other than the build left, left, used again and left: {left:?}"
+    );
+    let bytes: Vec<_> = left.iter().map(|left| left["bytes"].as_u64()).collect();
+    assert!(
+        bytes[0] > Some(0) && bytes[0] == bytes[1] && bytes[2] == Some(0),
+        "the rows said other than the build's bytes while it was left, and none after: {left:?}"
+    );
 }
 
 // A nearly full disk passes every few minutes, and the same builds
@@ -424,7 +455,8 @@ fn passes_beside_a_live_sessions_build() {
 #[test]
 fn what_a_pass_left_for_sessions_is_said_once_until_it_changes() {
     if std::env::var_os(SAYING).is_some() {
-        return passes_beside_a_live_sessions_build();
+        drop(passes_beside_a_live_sessions_build());
+        return;
     }
     let case = "session_keeps_beside::\
                 what_a_pass_left_for_sessions_is_said_once_until_it_changes";

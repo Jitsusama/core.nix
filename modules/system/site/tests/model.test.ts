@@ -149,7 +149,7 @@ it("takes a record that says it costs money for the cloud's where the daemon tel
   assert.equal(
     lent({ costs_money: true }),
     true,
-    "the one sign an older daemon does pass was thrown away, so a cloud room read as his own",
+    "the one sign an older daemon does pass was thrown away, so a cloud machine read as his own",
   );
   assert.equal(lent({ costs_money: false }), undefined, "a worker may declare no cost");
   assert.equal(lent({ costs_money: null }), undefined);

@@ -14,7 +14,7 @@ use serde_json::json;
 /// What an ask's row says came of it, once it says it couldn't: asked
 /// as a watch of its own, which is told the rows as they stand and then
 /// each change, so the saying is heard whichever came first.
-fn couldnt(client: &mut Client, id: &str) -> String {
+pub(super) fn couldnt(client: &mut Client, id: &str) -> String {
     let key = format!("row:asks:{id}");
     client.say(&json!({"id": "f", "ask": "watch", "kind": "row"}));
     loop {

@@ -49,6 +49,15 @@ in
   settings.on-unmatched = "fatal";
 
   settings.excludes = [
+    # The agent harness's folder is read by no linter here. Its TypeScript,
+    # JavaScript and JSON are linted and formatted by the Biome it pins,
+    # from its own gate. Its shell is held to shellcheck's optional checks
+    # alone, by every-script-meets-shellcheck-at-its-strictest, which reads
+    # the whole tree and leaves shellcheck's defaults to the linter here.
+    # Those defaults over its shell, and its Markdown, SQL, GraphQL, HTML
+    # and CSS, are held by nothing yet: giving one its linter means
+    # narrowing this line to what the harness's Biome reads.
+    "harness/**"
     # The shell's QML is read by quickshell-passes-qmllint as the account
     # installs it; the QML cases in tests/ run in Qt's own engine, unlinted.
     "*.qml"

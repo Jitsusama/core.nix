@@ -330,6 +330,82 @@ fn the_help_of_the_commands_that_read_calls_a_machine_a_machine() {
     }
 }
 
+/// The forms of an old word that can only mean a machine another
+/// made. The word itself stays for how much more a machine can
+/// take, which none of these says.
+const OF_A_MACHINE: [&str; 15] = [
+    " rooms",
+    " a room",
+    " the room that",
+    " the room is",
+    " on the room",
+    " each room",
+    " every room",
+    " room made",
+    " room hears",
+    " room keeps",
+    " dials no room",
+    "room's",
+    "A room",
+    "The room, such as",
+    "The room whose",
+];
+
+/// Fails where the help `words` draw says the old word of a machine
+/// in any of those forms, saying which.
+fn calls_a_machine_a_machine(words: &[&str]) {
+    let help = help_of(words);
+    for old in OF_A_MACHINE {
+        assert!(
+            !help.contains(old),
+            "{words:?} says the old word of a machine, as {old:?}: {help}"
+        );
+    }
+}
+
+/// The help of what is asked of a machine this one made said an old
+/// word of that machine. It is held to none of the forms of it that
+/// mean a machine, and to no sentence's new words, so only the old
+/// word coming back fails it.
+#[test]
+fn the_help_of_what_a_made_machine_is_asked_calls_it_a_machine() {
+    let helps: [&[&str]; 5] = [
+        &["stays", "--help"],
+        &["stops", "--help"],
+        &["stops", "keep", "--help"],
+        &["stops", "drop", "--help"],
+        &["starts", "--help"],
+    ];
+    for words in helps {
+        calls_a_machine_a_machine(words);
+    }
+}
+
+/// The help of a sprout, a start, an attach, the receptors and a
+/// node's flags said the same old word of a machine another made,
+/// and one flag of the node's an old word of a session there. Each
+/// is held to none of the forms that mean a machine, and the node's
+/// to not saying the session's old word where it stood.
+#[test]
+fn the_help_of_a_sprout_and_of_a_nodes_flags_calls_a_machine_a_machine() {
+    let helps: [&[&str]; 6] = [
+        &["sprout", "--help"],
+        &["start", "--help"],
+        &["attach", "--help"],
+        &["receptors", "wants", "--help"],
+        &["receptors", "found", "--help"],
+        &["node", "--help"],
+    ];
+    for words in helps {
+        calls_a_machine_a_machine(words);
+    }
+    let help = help_of(&["node", "--help"]);
+    assert!(
+        !help.contains(" a seat on"),
+        "a node's help says the old word of a session on a machine: {help}"
+    );
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {

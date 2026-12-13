@@ -193,7 +193,7 @@ pub fn proved(given: &Given, take: &Take, stray: Option<&str>) {
 /// that is no file, or that can't be looked at, holds as one that is.
 #[must_use]
 pub fn alone(links: &Path) -> Option<String> {
-    marked(links, ALONE, "holds the build to this room")
+    marked(links, ALONE, "holds the build to this machine")
 }
 
 /// Why the mark beside the link in `links` has this room take no
@@ -205,7 +205,7 @@ pub fn alone(links: &Path) -> Option<String> {
 #[must_use]
 pub fn stays(links: &Path) -> Option<String> {
     let keeps =
-        "keeps this room on the build it runs until its maker or its own socket asks one of it";
+        "keeps this machine on the build it runs until its maker or its own socket asks one of it";
     marked(links, STAYS, keeps)
 }
 
@@ -326,7 +326,8 @@ pub fn on_trial(take: &Take) -> serde_json::Value {
 /// ([`KEPT_ITS_OWN`]).
 #[must_use]
 pub fn kept_its_own(take: &Take, same: &str) -> serde_json::Value {
-    let why = format!("{same}: a room passed another build of the revision it runs keeps its own");
+    let why =
+        format!("{same}: a machine passed another build of the revision it runs keeps its own");
     super::Taken::now(take, KEPT_ITS_OWN, Some(why)).value()
 }
 
@@ -361,7 +362,7 @@ pub fn whom(
     let name = here.name;
     if take.kind != Kind::Mycelium {
         return Err(Unpassed::Never(format!(
-            "a room passes on only a build of mycelium, and this is a {}",
+            "a worker machine passes on only a build of mycelium, and this is a {}",
             take.kind
         )));
     }
@@ -369,15 +370,15 @@ pub fn whom(
     // passes to none, and isn't told that it is no room.
     let declared = here.declared.map_err(|Unread(why)| {
         Unpassed::Unread(format!(
-            "what {name} declares can't be read ({}), so whether it is a room, which alone \
-             passes a build on, can't be said",
+            "what {name} declares can't be read ({}), so whether it is a worker machine, which \
+             alone passes a build on, can't be said",
             told::plain(why)
         ))
     })?;
     if !declared.is_some_and(|said| said.is_worker(here.guarded)) {
         return Err(Unpassed::Never(format!(
-            "{name} doesn't declare itself a worker, and only a room passes a build on to the \
-             rooms beside it"
+            "{name} doesn't declare itself a worker, and only a worker machine passes a build on \
+             to the worker machines beside it"
         )));
     }
     let maker = here.maker.as_ref().map_err(|error| {
@@ -401,8 +402,8 @@ pub fn whom(
         .filter_map(|room| failed_at(room, &take.path));
     if let Some((room, ended)) = failed.min() {
         return Err(Unpassed::Never(format!(
-            "{}'s last take was of it and ended {ended}, and a build whose trial failed in one \
-             room is passed on by no room that knows of it",
+            "{}'s last take was of it and ended {ended}, and a build whose trial failed on one \
+             machine is passed on by no machine that knows of it",
             told::plain(room)
         )));
     }
@@ -522,9 +523,9 @@ impl Turns {
         let over = window_over(asked, unleft, waited, gone);
         match &self.unread {
             None => over,
-            Some((1, why)) => format!("{over}; 1 look in them asked no room, since {why}"),
+            Some((1, why)) => format!("{over}; 1 look in them asked no machine, since {why}"),
             Some((looks, why)) => {
-                format!("{over}; {looks} looks in them asked no room, the last since {why}")
+                format!("{over}; {looks} looks in them asked no machine, the last since {why}")
             }
         }
     }
@@ -567,8 +568,8 @@ pub async fn on<A>(
 
 /// Why a build is passed no further where its passing was let go
 /// before it ended.
-pub const CUT_SHORT: &str = "its node stopped before the passing was over, so a room it had yet \
-                             to ask is asked by no node, until one is asked to take the build";
+pub const CUT_SHORT: &str = "its node stopped before the passing was over, so a machine it had \
+                             yet to ask is asked by no node, until one is asked to take the build";
 
 /// A passing of `take` under way, which says as it is let go whether
 /// it was `over`.
@@ -666,11 +667,11 @@ async fn turns<A>(
     }
 }
 
-/// Why a build is passed no further once `room`'s trial of it failed,
-/// `ended` as that room said.
-fn trial_failed(room: &str, ended: &str) -> String {
-    let room = told::plain(room);
-    format!("{room}'s trial of it ended {ended}, so no room after {room} is asked")
+/// Why a build is passed no further once `machine`'s trial of it
+/// failed, `ended` as that machine said.
+fn trial_failed(machine: &str, ended: &str) -> String {
+    let machine = told::plain(machine);
+    format!("{machine}'s trial of it ended {ended}, so no machine after {machine} is asked")
 }
 
 /// Why a build is passed no further once [`WITHIN`] of its proof is
@@ -690,13 +691,13 @@ fn trial_failed(room: &str, ended: &str) -> String {
 fn window_over(asked: usize, unleft: usize, waited: usize, gone: usize) -> String {
     let minutes = WITHIN.as_secs() / 60;
     let rooms = |count: usize| match count {
-        1 => "1 room".to_owned(),
-        count => format!("{count} rooms"),
+        1 => "1 machine".to_owned(),
+        count => format!("{count} machines"),
     };
     let found = asked + unleft + waited;
     let others = |count: usize| if count == 1 { "other" } else { "others" };
     let asked = match (asked, unleft, waited) {
-        (0, 0, _) => "it found no room to ask in them".to_owned(),
+        (0, 0, _) => "it found no machine to ask in them".to_owned(),
         (0, unleft, 0) => format!(
             "no ask of the {} it found in them left this node",
             rooms(unleft)
@@ -722,11 +723,11 @@ fn window_over(asked: usize, unleft: usize, waited: usize, gone: usize) -> Strin
     };
     let gone = match gone {
         0 => String::new(),
-        1 => "; 1 more it found had left its reach, or had the build by another room, before \
-              its turn came"
+        1 => "; 1 more it found had left its reach, or had the build by another machine, \
+              before its turn came"
             .to_owned(),
         gone => format!(
-            "; {gone} more it found had left its reach, or had the build by another room, \
+            "; {gone} more it found had left its reach, or had the build by another machine, \
              before their turn came"
         ),
     };

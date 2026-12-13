@@ -4,8 +4,8 @@
 # config is, its null sources, classes and budgets dropped, and the build
 # refuses one the guard's check-config refuses. A machine whose builder
 # can't run its code, and whose system no check runs on, is warned that
-# nothing ran its guard's scenarios, until it names the source that
-# passed them.
+# nothing ran its guard's scenarios, until it names the source its guard
+# is built from, which the warning says.
 {
   config,
   lib,
@@ -25,7 +25,13 @@ let
   # whose path each daemon is started with.
   refuser =
     if crossed then pkgs.buildPackages.callPackage ./package.nix { scenarios = false; } else package;
-  vouched = config.jitsusama.disk-guard.scenariosVouchedSource;
+  # Each as text alone, since they are compared and said and neither
+  # is built: what the machine's guard is built from, and what the
+  # machine names as passing its scenarios.
+  plainly = path: builtins.unsafeDiscardStringContext (toString path);
+  built = plainly package.src;
+  vouched = lib.mapNullable plainly config.jitsusama.disk-guard.scenariosVouchedSource;
+  option = "jitsusama.disk-guard.scenariosVouchedSource";
   json = pkgs.formats.json { };
   settings = config.jitsusama.disk-guard.settings;
 
@@ -76,19 +82,25 @@ in
       type = lib.types.nullOr lib.types.path;
       default = null;
       description = ''
-        The guard's source known to pass its scenarios on this machine's
-        system, which a machine built where its code can't be run may run
-        unproven, saying nothing, while it is what the machine's guard is
-        built from. Its builder can't run the scenarios and no check runs
-        them for its system, so the machine warns, which a check that a
-        machine evaluates without warnings refuses. Name the source, the
-        `src` of the machine's guard, once a guard built from it with
-        `scenarios = true` on the machine's own system passed them. Given
-        another source, the machine warns again, so a guard changed later
-        doesn't go unproven unsaid, unless it is named by the expression
-        giving the guard's source, which vouches unproven for each later
-        one. A machine built where its code runs, or for x86_64-linux,
-        whose scenarios the checks run, is proven either way.
+        The machine's word that its guard's source passed its scenarios on
+        this machine's system, which nothing checks. A machine built where
+        its code can't be run is given a guard with no scenario, since its
+        builder can't run them, and no check runs them for its system, so
+        the machine warns, which a check that a machine evaluates without
+        warnings refuses. The warning says the source the guard is built
+        from, a store path that holds no scenario. Name that path here, as
+        the text the warning gives, once this machine built on its own
+        system has built its guard: that build is of the same source with
+        the scenarios beside it, and runs them. While the path named is
+        what the guard is built from, the machine says nothing. Once the
+        guard's source moves, the machine warns again and says both
+        paths, so a source changed later doesn't go unproven unsaid; a
+        move of the compiler, of how the guard is built, or of a scenario
+        alone, moves no source and isn't said. A source named by the expression that gives it, and
+        not as text, follows each later one and vouches for them all
+        unproven. A machine built where its code runs, or for
+        x86_64-linux, whose scenarios the checks run, warns of nothing
+        either way.
       '';
     };
     configFile = lib.mkOption {
@@ -102,16 +114,25 @@ in
   # A guard built where its code can't be run holds no scenario
   # (package.nix). Where no check runs them for its system either, the
   # machine is told that the guard that clears its disk is unproven,
-  # until it names the source that passed them.
+  # until it names what that guard is built from. The warning says
+  # that source, which nothing else of a machine does, and says a
+  # source named that the guard has moved on from apart from none
+  # named: a machine that set the option is otherwise told to set it.
   config.warnings =
-    lib.optional
-      (crossed && hostPlatform.system != "x86_64-linux" && toString vouched != toString package.src)
+    lib.optional (crossed && hostPlatform.system != "x86_64-linux" && vouched != built)
       (
         "the disk guard's scenarios were run by nothing for this machine: "
         + "${buildPlatform.system}, which builds it, can't run ${hostPlatform.system}'s code, "
         + "so the guard that clears its disk is one no build tried first; build the machine on "
-        + "${hostPlatform.system} to have them run, or name the source that passed them there in "
-        + "jitsusama.disk-guard.scenariosVouchedSource"
+        + "${hostPlatform.system} to have them run, "
+        + (
+          if vouched == null then
+            "or, once a build there has run them, name the source its guard is built from, "
+            + "${built}, in ${option}"
+          else
+            "since ${option} names ${vouched} and its guard is built from ${built} now, which "
+            + "is named there once a build on ${hostPlatform.system} has run them"
+        )
       );
 
   config.jitsusama.disk-guard.configFile =

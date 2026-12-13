@@ -69,13 +69,13 @@ impl LeftOut {
     }
 
     /// What is said of the taints `keys` it said its work tolerates,
-    /// by its id, each key as it said it; and nothing of one that
-    /// said none. A machine tainted to keep work off it takes a
-    /// sprout that names the taint, so whoever keeps the machine
-    /// reads here which sprout named which.
+    /// by its id, the keys as a line says them ([`keys_said`]); and
+    /// nothing of one that said none. A machine tainted to keep work
+    /// off it takes a sprout that names the taint, so whoever keeps
+    /// the machine reads here which sprout named which.
     #[must_use]
     pub fn tolerating(&self, keys: &[String]) -> Option<String> {
-        let keys = (!keys.is_empty()).then(|| keys.join(", "))?;
+        let keys = (!keys.is_empty()).then(|| keys_said(keys))?;
         Some(format!(
             "sprout {} is asked as work tolerating {keys}",
             self.id
@@ -152,6 +152,43 @@ impl LeftOut {
     ) -> io::Result<()> {
         line(&self.proved(started, proved), log)
     }
+}
+
+/// How many of the keys a sprout said its work tolerates one line of
+/// a log says; the rest it says as a count.
+const KEYS_SAID_MOST: usize = 8;
+
+/// How many characters of one such key a line says; a longer key is
+/// cut there and said with how long it was.
+const KEY_SAID_MOST: usize = 64;
+
+/// The keys a sprout said its work tolerates, as one line of a log
+/// says them: each in quotes as a string is written, so one that
+/// holds a comma, a colon or a quote still reads as one key; the
+/// first [`KEYS_SAID_MOST`] and then how many more there were; and of
+/// a key past [`KEY_SAID_MOST`] characters its opening ones and how
+/// long it was. A key is its asker's own word and nothing else says
+/// how many a sprout names or how long one is, so the line does.
+#[must_use]
+pub fn keys_said(keys: &[String]) -> String {
+    let said: Vec<String> = (keys.iter().take(KEYS_SAID_MOST))
+        .map(|key| key_said(key))
+        .collect();
+    let said = said.join(", ");
+    match keys.len().saturating_sub(KEYS_SAID_MOST) {
+        0 => said,
+        more => format!("{said} and {more} more"),
+    }
+}
+
+/// One key as [`keys_said`] says it.
+fn key_said(key: &str) -> String {
+    let long = key.chars().count();
+    if long <= KEY_SAID_MOST {
+        return format!("{key:?}");
+    }
+    let cut: String = key.chars().take(KEY_SAID_MOST).collect();
+    format!("{cut:?} cut from {long} characters")
 }
 
 /// Writes `said` to `log` as one line, escaped first, since a far

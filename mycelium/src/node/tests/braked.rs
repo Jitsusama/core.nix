@@ -36,7 +36,7 @@ fn skiff_a_room(dir: &Path) -> (Shared<Memory>, PathBuf) {
 fn stands(links: &Path) -> Value {
     let mark = links.join("mycelium.stays");
     json!({"Stays": {"machine": "skiff", "stands": format!(
-        "{} stands, and keeps this room on the build it runs until its maker or its own socket asks one of it",
+        "{} stands, and keeps this machine on the build it runs until its maker or its own socket asks one of it",
         mark.display()
     )}})
 }

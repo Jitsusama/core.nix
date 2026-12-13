@@ -5,7 +5,8 @@
   that isn't there, says the way that works and ends by the exit for what it needs not being
   there, only looks when asked whether one is there,
   refuses a wrong asking, and asks the door all the same where the mark can't be written or no
-  runtime folder is told of, with a node stood in; and the shell's Options, as an account
+  runtime folder is told of, with a node stood in; its help's exit rows are the exits those
+  runs ended with, no more and no fewer; and the shell's Options, as an account
   writes them, name say-back and the door in the harness's install for the press and for the
   look
 ''

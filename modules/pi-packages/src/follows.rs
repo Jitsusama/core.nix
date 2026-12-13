@@ -12,7 +12,11 @@
 //! more than they do, and what it names is held to the branch here: a
 //! commit the branch's own line never stood at is refused, as one a
 //! merge brought in is, and so is a step back from what is installed,
-//! which stays until the ref names a commit at or past it. That keeps
+//! which stays until the ref names a commit at or past it. What is
+//! installed that the branch doesn't hold at all, as after the package
+//! turned to another repository or its branch was made again, is no
+//! step back to tell: the ref's commit is taken, as a package that
+//! follows no ref takes such a branch's head. That keeps
 //! out a commit from elsewhere; a landing of the branch's own that
 //! nothing judged is kept out by the ref alone. A ref that names
 //! nothing yet moves nothing either, and installs nothing where no
@@ -26,25 +30,77 @@ use crate::version::{self, Place};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Followed {
     /// The commit the ref names: on the branch's own line, and at or
-    /// past what is installed.
+    /// past what is installed where the branch holds that at all.
     Takes(String),
-    /// What is installed, since the ref names a commit behind it, or
-    /// none yet.
+    /// What is installed, since the ref names a commit that isn't past
+    /// it, or none yet.
     Stays {
         installed: String,
-        names: Option<String>,
+        names: Option<Names>,
     },
+}
+
+/// The commit a ref names that leaves a package where it is, by where
+/// it sits against what is installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Names {
+    /// One what is installed holds: the ref has yet to reach it.
+    Behind(String),
+    /// One that neither holds what is installed nor is held by it,
+    /// where the branch holds what is installed: a commit named by hand
+    /// that a merge brought in sits so until the ref passes the merge.
+    Apart(String),
+}
+
+impl Names {
+    /// The commit named.
+    #[must_use]
+    pub fn commit(&self) -> &str {
+        match self {
+            Self::Behind(commit) | Self::Apart(commit) => commit,
+        }
+    }
+
+    /// The same, its commit cut to its first `marks` characters, as a
+    /// line shows one.
+    #[must_use]
+    pub fn cut(&self, marks: usize) -> Self {
+        let cut = self
+            .commit()
+            .get(..marks)
+            .unwrap_or(self.commit())
+            .to_owned();
+        match self {
+            Self::Behind(_) => Self::Behind(cut),
+            Self::Apart(_) => Self::Apart(cut),
+        }
+    }
 }
 
 /// What an update says of the package `name`, left at `installed` by
 /// `reference`, which names `names` when it names a commit.
 #[must_use]
-pub fn stays(name: &str, installed: &str, reference: &str, names: Option<&str>) -> String {
+pub fn stays(name: &str, installed: &str, reference: &str, names: Option<&Names>) -> String {
     match names {
-        Some(names) => format!(
+        Some(Names::Behind(names)) => format!(
             "{name}: stays at {installed}, since {reference} names {names}, which is behind it"
         ),
+        Some(Names::Apart(names)) => format!(
+            "{name}: stays at {installed}, since {reference} names {names}, \
+             which doesn't hold it yet"
+        ),
         None => format!("{name}: stays at {installed}, since {reference} names no commit yet"),
+    }
+}
+
+/// What status says of the ref a package follows: the commit `names`
+/// says it names, or that it names none, or why it couldn't be read.
+#[must_use]
+pub fn told(reference: &str, names: &Result<Option<String>, String>) -> String {
+    match names {
+        Ok(Some(commit)) => format!("it follows {reference}, which names {commit}"),
+        Ok(None) => format!("it follows {reference}, which names no commit yet"),
+        Err(why) => format!("it follows {reference}, which couldn't be read: {why}"),
     }
 }
 
@@ -65,21 +121,42 @@ pub fn stands(name: &str, at: &str, reference: &str, folder: Option<&str>) -> St
 /// The commit `reference` names in the mirror, read by its whole name
 /// and no other way: where no ref is so named git would read a branch
 /// whose name ends as it does, which anyone who may make a branch could
-/// lay. `None` when the mirror has no such ref.
-fn named(
+/// lay. `None` when the mirror has no such ref, or isn't made yet. The
+/// refs are listed and the one so named picked out, so git failing is
+/// told from a ref that isn't there, which reads as «names no commit
+/// yet» and would hide a mirror that can't be read.
+///
+/// # Errors
+///
+/// Says why the ref couldn't be read, or that what it names is no
+/// commit nor a tag of one.
+pub fn named(
     config: &Config,
     place: &Place,
     reference: &str,
     env: &[(String, String)],
-) -> Option<String> {
+) -> Result<Option<String>, String> {
     let mirror = place.mirror();
-    let held = run(
+    if !mirror.exists() {
+        return Ok(None);
+    }
+    let listed = run(
         &config.git,
-        &["show-ref", "--verify", "--hash", reference],
+        &[
+            "for-each-ref",
+            "--format=%(refname) %(objectname)",
+            reference,
+        ],
         &mirror,
         env,
-    )
-    .ok()?;
+    )?;
+    let Some(held) = listed
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .find_map(|(name, held)| (name == reference).then_some(held))
+    else {
+        return Ok(None);
+    };
     let commit = format!("{held}^{{commit}}");
     run(
         &config.git,
@@ -87,7 +164,8 @@ fn named(
         &mirror,
         env,
     )
-    .ok()
+    .map(Some)
+    .map_err(|_| format!("{reference} names {held}, which is no commit"))
 }
 
 /// Whether `head`'s own line stood at `commit`: read along first
@@ -114,9 +192,9 @@ fn on_line(
 ///
 /// # Errors
 ///
-/// Says why nothing is taken: the ref names no commit and nothing is
-/// installed, or it names one off the branch's own line, or one that
-/// what is installed is neither behind nor past.
+/// Says why nothing is taken: the ref couldn't be read or names what
+/// is no commit, or it names no commit and nothing is installed, or it
+/// names one off the branch's own line.
 pub fn followed(
     config: &Config,
     package: &Package,
@@ -126,7 +204,9 @@ pub fn followed(
     env: &[(String, String)],
 ) -> Result<Followed, String> {
     let installed = place.current_commit();
-    let Some(commit) = named(config, place, reference, env) else {
+    let read = named(config, place, reference, env)
+        .map_err(|why| format!("{why}, so nothing was built of {}", package.url))?;
+    let Some(commit) = read else {
         return installed
             .map(|installed| Followed::Stays {
                 installed,
@@ -142,8 +222,8 @@ pub fn followed(
     };
     if !on_line(config, place, &commit, head, env)? {
         return Err(format!(
-            "{reference} of {} names {commit}, which {} never stood at on its own line, \
-             so nothing was built",
+            "{reference} of {} names {commit}, which isn't on {}'s own line as it stands, \
+             the one its first parents make, so nothing was built",
             package.url, package.branch
         ));
     }
@@ -151,17 +231,19 @@ pub fn followed(
         return Ok(Followed::Takes(commit));
     };
     if version::reaches(config, place, &installed, &commit, env)? {
-        Ok(Followed::Takes(commit))
-    } else if version::reaches(config, place, &commit, &installed, env)? {
-        Ok(Followed::Stays {
-            installed,
-            names: Some(commit),
-        })
-    } else {
-        Err(format!(
-            "{reference} of {} names {commit}, and {installed}, which is installed, \
-             is neither behind it nor past it, so nothing was built",
-            package.url
-        ))
+        return Ok(Followed::Takes(commit));
     }
+    let names = if version::reaches(config, place, &commit, &installed, env)? {
+        Names::Behind(commit)
+    } else if version::reaches(config, place, &installed, head, env)? {
+        Names::Apart(commit)
+    } else {
+        // The branch doesn't hold what is installed, so the ref never
+        // comes to hold it and nothing says which of the two is newer.
+        return Ok(Followed::Takes(commit));
+    };
+    Ok(Followed::Stays {
+        installed,
+        names: Some(names),
+    })
 }

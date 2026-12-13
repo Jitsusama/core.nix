@@ -130,6 +130,30 @@ pub fn laid_otherwise(package: &Package, dir: &Path) -> bool {
     dir.is_dir() && dir.join(".git").exists() == package.folder.is_some()
 }
 
+/// Whether the mirror holds `commit` as the settings say the package is
+/// laid: any commit as the whole repository, and as a folder of it only
+/// one that holds the folder. A commit of the repository a package left
+/// holds no folder of the one it turned to.
+#[must_use]
+pub fn lays(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    commit: &str,
+    env: &[(String, String)],
+) -> bool {
+    package.folder.as_ref().is_none_or(|folder| {
+        let held = format!("{commit}:{folder}");
+        run(
+            &config.git,
+            &["cat-file", "-t", &held],
+            &place.mirror(),
+            env,
+        )
+        .is_ok_and(|kind| kind == "tree")
+    })
+}
+
 /// Every branch and tag of a repository, into a mirror's own of the same
 /// name, as a mirror fetches its origin.
 const EVERY_REF: &str = "+refs/*:refs/*";

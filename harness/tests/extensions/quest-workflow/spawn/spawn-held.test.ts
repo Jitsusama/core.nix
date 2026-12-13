@@ -1,0 +1,782 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+	agentCommand,
+	folderFor,
+	heldWords,
+	isThisMachine,
+	joinLine,
+	type MakeRoomFolder,
+	roomFolderFor,
+	type ShareQuest,
+	type StartOnNode,
+	spawnHeld,
+	startNames,
+} from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
+import { STAGE_VARIABLE } from "../../../../lib/internal/fence/fence-stage.ts";
+import type { NodeStart } from "../../../../lib/mesh/node.ts";
+import type { Need } from "../../../../lib/mesh/placement.ts";
+import { fakeDriver } from "../../../lib/terminal/fakes.ts";
+
+// This machine is osprey, the one the cases call here, whatever the
+// machine running them is named: a spawn sent to kestrel goes elsewhere.
+vi.mock("node:os", async (actual) => ({
+	...(await actual<typeof import("node:os")>()),
+	hostname: () => "osprey",
+}));
+
+// The configured path points at a binary that exists on any POSIX
+// machine, and the test process's own ancestry would contradict the
+// fake's variables.
+const opening = {
+	platform: "linux",
+	ancestry: false,
+	settings: { drivers: { kitty: { path: "/bin/sh" } } },
+	env: { KITTY_PANE: "1" },
+} as const;
+
+/** Sharing that always works, so no test reaches mycelium. */
+const shares: ShareQuest = async () => ({ ok: true });
+/** Folder-making on a room that makes whatever it is asked. */
+const makes: MakeRoomFolder = async () => ({ ok: true });
+
+/** A node that answers each start with `answer`, keeping what it was asked. */
+function node(answer: Awaited<ReturnType<StartOnNode>>) {
+	const asked: NodeStart[] = [];
+	const start: StartOnNode = async (one) => {
+		asked.push(one);
+		return answer;
+	};
+	return { asked, start };
+}
+
+const kestrel = {
+	ok: true,
+	started: {
+		machine: "kestrel",
+		held: "c97b4852",
+		folder: "/Users/joel/src/core.nix",
+		attach: ["ssh", "-t", "--", "kestrel", "mycelium", "attach", "c97b4852"],
+	},
+} as const;
+
+function asked(kitty: ReturnType<typeof fakeDriver>, dryRun = false) {
+	return {
+		machine: "kestrel",
+		needs: [],
+		command: "pi",
+		cwd: "/home/joel/src/core.nix",
+		home: "/home/joel",
+		questId: "QEST-20261013-4UHC5Q",
+		layout: "tab",
+		options: { ...opening, drivers: [kitty], dryRun },
+	} as const;
+}
+
+describe("the folder a start names", () => {
+	it("names a folder under home by its place within home on another machine", () => {
+		expect(folderFor("/home/joel/src/core.nix", "/home/joel", false)).toBe(
+			"src/core.nix",
+		);
+	});
+
+	it("names nothing for a folder outside home, or home itself, on another machine", () => {
+		expect(folderFor("/tmp/scratch", "/home/joel", false)).toBeUndefined();
+		expect(folderFor("/home/joel", "/home/joel", false)).toBeUndefined();
+		expect(folderFor("/home/joelle", "/home/joel", false)).toBeUndefined();
+	});
+
+	// A room lays its repositories under /world/src, the same on every
+	// room, and a session started anywhere else there can't reach them
+	// (5HJZ8Z's probes, 2 December).
+	it("names a room's own folder as it is on another machine", () => {
+		expect(folderFor("/world/src/mycelium", "/home/joel", false)).toBe(
+			"/world/src/mycelium",
+		);
+		expect(folderFor("/worldly", "/home/joel", false)).toBeUndefined();
+	});
+
+	// A strict start naming nothing begins at home, which its node refuses
+	// (S5O7Z5's spawn of a node writer on a room, 3 December).
+	it("names the room's root itself, with or without its slash", () => {
+		expect(folderFor("/world", "/home/joel", false)).toBe("/world");
+		expect(folderFor("/world/", "/home/joel", false)).toBe("/world/");
+	});
+
+	// A strict room session works only in a tree it is seated in, which
+	// the room's node cuts from the repository's own checkout there
+	// (ACZWX5 and KP0L6A, 2 December).
+	it("names a room the repository's own checkout, from a checkout or a tree of it here", () => {
+		const none = () => undefined;
+		const tree = (path: string) =>
+			path === "/home/joel/.local/state/trees/t1/.git"
+				? "gitdir: /home/joel/src/core.nix/.git/worktrees/t1\n"
+				: undefined;
+
+		expect(roomFolderFor("/home/joel/src/core.nix", "/home/joel", none)).toBe(
+			"/world/src/core.nix",
+		);
+		expect(
+			roomFolderFor("/home/joel/.local/state/trees/t1", "/home/joel", tree),
+		).toBe("/world/src/core.nix");
+		expect(
+			roomFolderFor("/home/joel/src/core.nix/lib", "/home/joel", none),
+			"a folder within a checkout",
+		).toBeUndefined();
+		expect(
+			roomFolderFor(
+				"/tmp/t2",
+				"/home/joel",
+				() => "gitdir: /opt/x/.git/worktrees/t2",
+			),
+			"a tree of a checkout outside ~/src",
+		).toBeUndefined();
+	});
+
+	// Council 000001, B and C.
+	it("reads a tree's checkout from a relative gitdir, and a tree beside its checkout as that checkout", () => {
+		const relativeTree = (path: string) =>
+			path === "/home/joel/src/core.nix-t3/.git"
+				? "gitdir: ../core.nix/.git/worktrees/t3\n"
+				: undefined;
+
+		expect(
+			roomFolderFor("/home/joel/src/core.nix-t3", "/home/joel", relativeTree),
+			"a relative gitdir is read from the tree's folder",
+		).toBe("/world/src/core.nix");
+	});
+
+	it("asks a room's node for a lane's folder, and another machine's for the folder in home", async () => {
+		const kitty = fakeDriver("kitty");
+		const toRoom = node({
+			ok: true,
+			started: { ...kestrel.started, machine: "room-1" },
+		});
+		await spawnHeld(
+			{
+				...asked(kitty),
+				machine: "room-1",
+				needs: [{ kind: "cloud" }],
+				sandbox: "fence",
+			},
+			toRoom.start,
+			shares,
+			startNames(),
+			makes,
+		);
+		const toMac = node(kestrel);
+		await spawnHeld(asked(kitty), toMac.start, shares);
+
+		expect(toRoom.asked[0]?.folder, "a room by its need").toMatch(
+			/^\/world\/trees\/4uhc5q-\d{10}-[0-9a-f]{8}$/,
+		);
+		expect(toMac.asked[0]?.folder, "the Mac").toBe("src/core.nix");
+	});
+
+	// Council 000001, A and E: the machine alone makes it a room's.
+	it("asks a room named with no cloud need for a lane's folder", async () => {
+		const kitty = fakeDriver("kitty");
+		const room = "v2s-gcp-provider-pur3w9-1796239325";
+		const toRoom = node({
+			ok: true,
+			started: { ...kestrel.started, machine: room },
+		});
+		await spawnHeld(
+			{ ...asked(kitty), machine: room, sandbox: "fence" },
+			toRoom.start,
+			shares,
+			startNames(),
+			makes,
+		);
+
+		expect(toRoom.asked[0]?.folder, "a room by its name").toMatch(
+			/^\/world\/trees\/4uhc5q-\d{10}-[0-9a-f]{8}$/,
+		);
+	});
+
+	// A folder that only reads as under /world before its dots are
+	// resolved is no room's (council 000041, C).
+	it("names no folder that climbs out of a room's own", () => {
+		expect(folderFor("/world/../etc", "/home/joel", false)).toBeUndefined();
+		expect(folderFor("/world/src/../src/mycelium", "/home/joel", false)).toBe(
+			"/world/src/mycelium",
+		);
+	});
+
+	it("names this machine's own folder as it is", () => {
+		expect(folderFor("/tmp/scratch", "/home/joel", true)).toBe("/tmp/scratch");
+	});
+});
+
+describe("the command a spawn starts", () => {
+	const agents = async () => new Map([["osprey", "pi-claude"]]);
+
+	it("is the agent a machine's realm declares, fresh or resuming", async () => {
+		// A personal realm on osprey starts pi-claude, off the work mesh.
+		expect(await agentCommand("pi", "osprey", agents)).toBe("pi-claude");
+		expect(await agentCommand("pi --session s1", "osprey", agents)).toBe(
+			"pi-claude --session s1",
+		);
+	});
+
+	it("stays pi where nothing is declared, or no node answers", async () => {
+		expect(await agentCommand("pi", "skiff", agents)).toBe("pi");
+		expect(await agentCommand("pi", "osprey", async () => undefined)).toBe(
+			"pi",
+		);
+		const plain = async () => new Map([["osprey", "pi"]]);
+		expect(await agentCommand("pi", "osprey", plain)).toBe("pi");
+	});
+
+	it("leaves a command the call named alone", async () => {
+		expect(await agentCommand("nvim", "osprey", agents)).toBe("nvim");
+		expect(await agentCommand("pip install", "osprey", agents)).toBe(
+			"pip install",
+		);
+	});
+});
+
+describe("the words a held spawn uses", () => {
+	it("runs the command through sh with the quest to load in its environment", () => {
+		expect(heldWords("pi --session 019a", "QEST-1")).toEqual([
+			"env",
+			"QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1",
+			"sh",
+			"-c",
+			"pi --session 019a",
+		]);
+	});
+
+	it("names the sandbox a declared fence runs its commands in, and none otherwise", () => {
+		expect(
+			heldWords("pi", "QEST-1", undefined, undefined, "fence"),
+			"a declared fence sets PI_SANDBOX and the mark that keeps it",
+		).toEqual([
+			"env",
+			"QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1",
+			"PI_SANDBOX=fence",
+			"PI_FENCE_DECLARED=1",
+			"sh",
+			"-c",
+			"pi",
+		]);
+		expect(
+			heldWords("pi", "QEST-1").join(" "),
+			"no sandbox sets nothing",
+		).not.toContain("PI_SANDBOX");
+	});
+
+	// Council 000144, D: a start held here is the stage's to fence.
+	it("names the stage's token for a spawn it listed, and none otherwise", () => {
+		expect(
+			heldWords("pi", "QEST-1", undefined, undefined, undefined, "tok"),
+		).toContain(`${STAGE_VARIABLE}=tok`);
+		expect(heldWords("pi", "QEST-1").join(" ")).not.toContain(STAGE_VARIABLE);
+	});
+
+	it("quotes each attach word so the shell runs them as given", () => {
+		expect(joinLine(["ssh", "-t", "it's here"])).toBe(
+			"'ssh' '-t' 'it'\\''s here'",
+		);
+	});
+
+	it("knows this machine by its short name, as its node names it", () => {
+		expect(
+			isThisMachine("osprey", "osprey.local"),
+			"a node named by its short name is this machine",
+		).toBe(true);
+		expect(
+			isThisMachine("kestrel", "osprey"),
+			"another machine's name is not this one",
+		).toBe(false);
+	});
+});
+
+describe("spawning on a machine", () => {
+	it("starts the session held there and opens no window here", async () => {
+		const kitty = fakeDriver("kitty");
+		const { asked: starts, start } = node(kestrel);
+		const outcome = await spawnHeld(asked(kitty), start, shares);
+		expect(starts).toEqual([
+			{
+				machine: "kestrel",
+				needs: [],
+				folder: "src/core.nix",
+				command: heldWords("pi", "QEST-20261013-4UHC5Q"),
+				once: expect.stringMatching(/^\S{1,64}$/),
+			},
+		]);
+		expect(kitty.calls.spawned, "no window opened").toEqual([]);
+		expect(kitty.calls.typed).toEqual([]);
+		expect(outcome.ok && outcome.message).toContain(
+			"Started a held session on kestrel (kestrel holds it as c97b4852, begun in /Users/joel/src/core.nix)",
+		);
+		expect(outcome.ok && outcome.details).toMatchObject({
+			machine: "kestrel",
+			held: "c97b4852",
+		});
+	});
+
+	// Council 000053, E: it runs, so a window that fails is no refusal,
+	// which would invite a second spawn of it.
+	it("answers a start held here as started when its window fails to open", async () => {
+		const kitty = fakeDriver("kitty", { failSpawn: true });
+		const { start } = node({
+			ok: true,
+			started: { ...kestrel.started, machine: "osprey" },
+		});
+		const outcome = await spawnHeld(
+			{ ...asked(kitty), machine: "osprey" },
+			start,
+			shares,
+		);
+		expect(outcome.ok, "it started, window or not").toBe(true);
+		expect(outcome.ok && outcome.message).toContain("its window didn't open");
+		expect(outcome.ok && outcome.details).toMatchObject({
+			windowOpened: false,
+			held: "c97b4852",
+		});
+	});
+
+	it("hands the stage's token to a start held here, and never to another machine's", async () => {
+		const kitty = fakeDriver("kitty");
+		const { asked: starts, start } = node({
+			ok: true,
+			started: { ...kestrel.started, machine: "osprey" },
+		});
+		await spawnHeld(
+			{ ...asked(kitty), machine: "osprey", stage: "tok" },
+			start,
+			shares,
+		);
+		await spawnHeld({ ...asked(kitty), stage: "tok" }, start, shares);
+		expect(starts[0]?.command, "held here").toContain(`${STAGE_VARIABLE}=tok`);
+		expect(starts[1]?.command.join(" "), "held elsewhere").not.toContain(
+			STAGE_VARIABLE,
+		);
+	});
+
+	it("tells the node the fence it declares, and starts it in that sandbox", async () => {
+		const kitty = fakeDriver("kitty");
+		const { asked: starts, start } = node(kestrel);
+		const fence = { kind: "fence", from: "quest" } as const;
+		const outcome = await spawnHeld(
+			{ ...asked(kitty), fence, sandbox: "fence" },
+			start,
+			shares,
+		);
+		expect(starts[0]?.fence, "the start declares the fence").toEqual(fence);
+		expect(starts[0]?.command, "its commands run fenced").toContain(
+			"PI_SANDBOX=fence",
+		);
+		expect(
+			outcome.ok && outcome.details,
+			"the details say the fence",
+		).toMatchObject({ fence });
+	});
+
+	it("asks the node nothing and opens nothing on a dry run, saying what it would do", async () => {
+		const kitty = fakeDriver("kitty");
+		const { asked: starts, start } = node(kestrel);
+		const outcome = await spawnHeld(asked(kitty, true), start, shares);
+		expect(starts).toEqual([]);
+		expect(kitty.calls.spawned).toEqual([]);
+		expect(outcome).toMatchObject({ ok: true, planned: true });
+		expect(outcome.ok && outcome.message).toContain(
+			"ask kestrel's mycelium node to start a held session in src/core.nix, running: pi",
+		);
+	});
+
+	it("says the node's reason and opens nothing when nothing starts", async () => {
+		const kitty = fakeDriver("kitty");
+		const { start } = node({
+			ok: false,
+			reason: "no link reaches kestrel now",
+			nothingStarted: true,
+		});
+		const outcome = await spawnHeld(asked(kitty), start, shares);
+		expect(outcome, "the node's ruling, which no window overrules").toEqual({
+			ok: false,
+			refusal: "Nothing was started on kestrel: no link reaches kestrel now.",
+		});
+		expect(kitty.calls.spawned).toEqual([]);
+	});
+
+	it("names what the node chose the machine for, and starts with those needs", async () => {
+		const kitty = fakeDriver("kitty");
+		const { asked: starts, start } = node(kestrel);
+		const home: Need = { kind: "reach", value: "home" };
+		const outcome = await spawnHeld(
+			{ ...asked(kitty), needs: [home] },
+			start,
+			shares,
+		);
+		expect(starts[0]?.needs).toEqual([home]);
+		expect(outcome.ok && outcome.message).toContain(
+			"The node chose kestrel for reach=home. Started a held session",
+		);
+	});
+});
+
+// KP0L6A (19 Nov): a start the node answered after 45 s still landed, and
+// the agent's retry started a second session.
+describe("a start asked again after the node answered nothing", () => {
+	const silent = {
+		ok: false,
+		reason: "the node took the ask and answered nothing within 120 s",
+		mayLand: true,
+	} as const;
+
+	/** A node answering each start in turn with `answers`, keeping each. */
+	function answering(...answers: Awaited<ReturnType<StartOnNode>>[]) {
+		const asked: NodeStart[] = [];
+		const start: StartOnNode = async (one) => {
+			asked.push(one);
+			return answers.shift() ?? kestrel;
+		};
+		return { asked, start };
+	}
+
+	it("asks again under the name of the start that may still land, and says so", async () => {
+		const kitty = fakeDriver("kitty");
+		const names = startNames();
+		const { asked: starts, start } = answering(silent, kestrel);
+		const first = await spawnHeld(
+			{ ...asked(kitty), firstWords: "01JFIRST" },
+			start,
+			shares,
+			names,
+		);
+		expect(first.ok || first.refusal).toContain(
+			"It may still start there, so look for it there before spawning it again.",
+		);
+		expect(first, "so no other way round is offered").toMatchObject({
+			mayStillStart: true,
+		});
+		const again = await spawnHeld(
+			{ ...asked(kitty), firstWords: "01JAGAIN" },
+			start,
+			shares,
+			names,
+		);
+		expect(again.ok, "asked again, it is the start that landed").toBe(true);
+		expect(starts[0]?.once).toMatch(/^\S{1,64}$/);
+		expect(starts[1]?.once).toBe(starts[0]?.once);
+	});
+
+	// Council 000052, A: an id minted on each ask made each start unlike the
+	// last, so a re-ask went under a new name and could start a second pi.
+	// Council 000123, A, and 000157, A and B: asked again, a start naming
+	// its session would put a second pi on its log through an older node,
+	// named or not, so it isn't asked again while it may land.
+	it("never asks again a start naming its session while it may still land", async () => {
+		const kitty = fakeDriver("kitty");
+		let clock = 0;
+		const names = startNames(() => clock);
+		const { asked: starts, start } = answering(silent, kestrel);
+		const naming = {
+			namesSession: (id: string) => `pi --session-id ${id}`,
+		};
+		const first = await spawnHeld(
+			{ ...asked(kitty), ...naming },
+			start,
+			shares,
+			names,
+		);
+		const once = starts[0]?.once ?? "";
+		expect(first.ok || first.refusal).toContain(`as session ${once}`);
+		clock += 60_000;
+		const again = await spawnHeld(
+			{ ...asked(kitty), ...naming },
+			start,
+			shares,
+			names,
+		);
+		expect(starts, "the node isn't asked again").toHaveLength(1);
+		expect(again.ok || again.refusal).toContain("isn't asked again");
+		expect(
+			again.ok ? undefined : again.mayStillStart,
+			"a refusal that says the node may still start it",
+		).toBe(true);
+
+		// Within its ten minutes it stays refused, and a refusal neither
+		// drops the name nor restarts its time.
+		clock = 5 * 60_000;
+		const still = await spawnHeld(
+			{ ...asked(kitty), ...naming },
+			start,
+			shares,
+			names,
+		);
+		expect(starts, "the node isn't asked a third time").toHaveLength(1);
+		expect(still.ok || still.refusal).toContain(`as session ${once}`);
+
+		clock = 10 * 60_000;
+		const afresh = await spawnHeld(
+			{ ...asked(kitty), ...naming },
+			start,
+			shares,
+			names,
+		);
+		const fresh = starts[1]?.once ?? "";
+		expect(fresh, "past its time, under a name of its own").not.toBe(once);
+		expect(starts[1]?.command.at(-1)).toBe(`pi --session-id ${fresh}`);
+		expect(afresh).toMatchObject({
+			ok: true,
+			named: { sessionId: fresh, command: `pi --session-id ${fresh}` },
+		});
+	});
+
+	it("never asks again a caller's own resume while it may still land", async () => {
+		const kitty = fakeDriver("kitty");
+		let clock = 0;
+		const names = startNames(() => clock);
+		const { asked: starts, start } = answering(silent, kestrel);
+		const resuming = { command: "pi --session ours", resumes: "ours" };
+		const first = await spawnHeld(
+			{ ...asked(kitty), ...resuming },
+			start,
+			shares,
+			names,
+		);
+		expect(first.ok || first.refusal).toContain("as session ours");
+		clock += 60_000;
+		const again = await spawnHeld(
+			{ ...asked(kitty), ...resuming },
+			start,
+			shares,
+			names,
+		);
+		expect(starts, "the node isn't asked again").toHaveLength(1);
+		expect(again.ok || again.refusal).toContain(
+			"as session ours, so it isn't asked again",
+		);
+		expect(
+			again.ok || again.refusal,
+			"past its time a resume isn't fresh",
+		).toContain("is asked again, resuming the same log");
+	});
+
+	it("names no session for a command that keeps its own", async () => {
+		const kitty = fakeDriver("kitty");
+		const { asked: starts, start } = answering(kestrel);
+
+		const done = await spawnHeld(
+			{ ...asked(kitty), namesSession: () => "pi" },
+			start,
+			shares,
+			startNames(),
+		);
+
+		expect(starts[0]?.command.at(-1)).toBe("pi");
+		expect(done.ok && done.named, "no session claimed").toBeUndefined();
+	});
+
+	// A newer node may have started it and said so in words this harness
+	// can't read, so it may land as a silent start may.
+	it("asks again under the name of a start answered in words it can't read", async () => {
+		const kitty = fakeDriver("kitty");
+		const names = startNames();
+		const { asked: starts, start } = answering(
+			{ ok: false, reason: "the node answered what this harness can't read" },
+			kestrel,
+		);
+		const first = await spawnHeld(asked(kitty), start, shares, names);
+		expect(first.ok || first.refusal).toContain(
+			"No answer this harness can read came from kestrel's start",
+		);
+		await spawnHeld(asked(kitty), start, shares, names);
+		expect(starts[1]?.once).toBe(starts[0]?.once);
+	});
+
+	// Council 000017, A: a node that knows no start names may refuse the
+	// re-ask without knowing the earlier start, which may still land.
+	it("keeps the name of a start that may still land past a node's refusal of the re-ask", async () => {
+		const kitty = fakeDriver("kitty");
+		const names = startNames();
+		const refused = {
+			ok: false,
+			reason: "no seat is free",
+			nothingStarted: true,
+		} as const;
+		const { asked: starts, start } = answering(silent, refused, kestrel);
+		await spawnHeld(asked(kitty), start, shares, names);
+		const again = await spawnHeld(asked(kitty), start, shares, names);
+		expect(again, "no other way round is offered").toMatchObject({
+			ok: false,
+			mayStillStart: true,
+		});
+		expect(again, "nor a window in its place").not.toHaveProperty(
+			"noNodeAsked",
+		);
+		expect(again.ok || again.refusal).toContain(
+			"kestrel's node started nothing for this ask: no seat is free. An earlier start under the same name may still land there",
+		);
+		await spawnHeld(asked(kitty), start, shares, names);
+		expect(starts[2]?.once, "the next ask keeps the name").toBe(
+			starts[0]?.once,
+		);
+	});
+
+	// Council 000017, B: the stage's token is new each spawn, as the first
+	// words' is, so a staged start asked again is still the same start.
+	it("asks a staged start again under the name of the one that may still land", async () => {
+		const kitty = fakeDriver("kitty");
+		const names = startNames();
+		const { asked: starts, start } = answering(silent, kestrel);
+		const here = { ...asked(kitty), machine: "osprey" };
+		await spawnHeld({ ...here, stage: "tok-1" }, start, shares, names);
+		await spawnHeld({ ...here, stage: "tok-2" }, start, shares, names);
+		expect(starts[1]?.command, "each carries its own token").toContain(
+			`${STAGE_VARIABLE}=tok-2`,
+		);
+		expect(starts[1]?.once).toBe(starts[0]?.once);
+	});
+
+	// Only where no node was there to ask, under a name no earlier start
+	// may land as, may a window here stand in for the start.
+	it("lets a window stand in only where no node was reached and no earlier start may land", async () => {
+		const kitty = fakeDriver("kitty");
+		const names = startNames();
+		const unreached = {
+			ok: false,
+			reason: "no mycelium node answered at work.sock",
+			nothingStarted: true,
+			unreached: true,
+		} as const;
+		const { asked: starts, start } = answering(
+			unreached,
+			silent,
+			unreached,
+			unreached,
+		);
+		const fresh = await spawnHeld(asked(kitty), start, shares, names);
+		expect(fresh, "a fresh start no node heard").toMatchObject({
+			ok: false,
+			noNodeAsked: true,
+		});
+		await spawnHeld(asked(kitty), start, shares, names);
+		const again = await spawnHeld(asked(kitty), start, shares, names);
+		expect(again.ok, "asked again after a silent start").toBe(false);
+		expect(again, "whose first may still land").not.toHaveProperty(
+			"noNodeAsked",
+		);
+		// Council 000144, A: nor is any other way of starting it offered.
+		expect(again, "so no other way round is offered").toMatchObject({
+			mayStillStart: true,
+		});
+		expect(again.ok || again.refusal).toContain(
+			"An earlier start under the same name may still land there",
+		);
+		// Council 000024, A: an ask no node heard says nothing of the
+		// silent start, so the one after still goes under its name.
+		const third = await spawnHeld(asked(kitty), start, shares, names);
+		expect(third, "nor after a second unheard ask").not.toHaveProperty(
+			"noNodeAsked",
+		);
+		expect(starts[3]?.once).toBe(starts[1]?.once);
+	});
+
+	// Council 000053, E: a name kept past unheard asks keeps only its
+	// first time, so it never refuses a fresh start for ever.
+	it("lets a kept name go ten minutes after the silent start it was kept for", async () => {
+		const kitty = fakeDriver("kitty");
+		let now = 0;
+		const names = startNames(() => now);
+		const unreached = {
+			ok: false,
+			reason: "no mycelium node answered at work.sock",
+			nothingStarted: true,
+			unreached: true,
+		} as const;
+		const { asked: starts, start } = answering(silent, unreached, unreached);
+		await spawnHeld(asked(kitty), start, shares, names);
+		now = 9 * 60_000;
+		const kept = await spawnHeld(asked(kitty), start, shares, names);
+		expect(kept, "still within the silent start's time").not.toHaveProperty(
+			"noNodeAsked",
+		);
+		now = 10 * 60_000;
+		const fresh = await spawnHeld(asked(kitty), start, shares, names);
+		expect(fresh, "once its time is up").toMatchObject({
+			ok: false,
+			noNodeAsked: true,
+		});
+		expect(starts[1]?.once).toBe(starts[0]?.once);
+		expect(starts[2]?.once).not.toBe(starts[0]?.once);
+	});
+
+	it("names each start afresh once the node answered the one before", async () => {
+		const kitty = fakeDriver("kitty");
+		const names = startNames();
+		const { asked: starts, start } = answering(
+			{
+				ok: false,
+				reason: "no link reaches kestrel now",
+				nothingStarted: true,
+			},
+			kestrel,
+			kestrel,
+		);
+		for (let one = 0; one < 3; one++) {
+			await spawnHeld(asked(kitty), start, shares, names);
+		}
+		const once = new Set(starts.map((one) => one.once));
+		expect(once.size, "a start answered, even refused, is never joined").toBe(
+			3,
+		);
+	});
+
+	it("names afresh a start of something else, or one asked ten minutes on", async () => {
+		const kitty = fakeDriver("kitty");
+		let now = 0;
+		const names = startNames(() => now);
+		const { asked: starts, start } = answering(silent, silent, silent);
+		await spawnHeld(asked(kitty), start, shares, names);
+		await spawnHeld(
+			{ ...asked(kitty), command: "pi --model other" },
+			start,
+			shares,
+			names,
+		);
+		await spawnHeld(
+			{ ...asked(kitty), machine: "skiff" },
+			start,
+			shares,
+			names,
+		);
+		await spawnHeld(
+			{ ...asked(kitty), cwd: "/home/joel/src/other" },
+			start,
+			shares,
+			names,
+		);
+		now = 10 * 60_000;
+		await spawnHeld(asked(kitty), start, shares, names);
+		const once = new Set(starts.map((one) => one.once));
+		expect(once.size, "each a start of its own").toBe(5);
+	});
+
+	it("names afresh a start just like one still being asked", async () => {
+		const kitty = fakeDriver("kitty");
+		const names = startNames();
+		const asked1: NodeStart[] = [];
+		let answer: (() => void) | undefined;
+		const start: StartOnNode = async (one) => {
+			asked1.push(one);
+			if (asked1.length === 1) {
+				await new Promise<void>((answered) => {
+					answer = answered;
+				});
+			}
+			return kestrel;
+		};
+		const first = spawnHeld(asked(kitty), start, shares, names);
+		await spawnHeld(asked(kitty), start, shares, names);
+		answer?.();
+		await first;
+		expect(asked1).toHaveLength(2);
+		expect(asked1[1]?.once, "two spawns at once are two starts").not.toBe(
+			asked1[0]?.once,
+		);
+	});
+});

@@ -6,6 +6,10 @@ its path, since the crate's own modules sit beside `../main.rs`.
 
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
+- `hosted.rs`: joining a conversation a pi host on this machine
+  holds, `mycelium attach --host`'s work.
+- `began.rs`: what `mycelium sprout` says of where the session it
+  started began.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.

@@ -34,8 +34,17 @@
 //!   ([`super::Shared::started_by`]).
 //! - `Returns` reads those sessions' rows
 //!   ([`super::Shared::returns_told`]).
+//! - `Keeps` says the folders the node was started with and the
+//!   name it was told the machine that keeps copies says, and
+//!   `Guarded` the networks it was started to guard: both worked
+//!   out as the node is made ([`super::folders_said`],
+//!   [`crate::guarded::Guards`]), and neither reads the store. An
+//!   end of a link asks both before it says its hello, so held for
+//!   the read an end begun while it ran said no hello until it was
+//!   over. An end that stood before its node began asks that node
+//!   to carry its asks again (`Carry`), which waits for the read.
 //!
-//! None of the four writes a kept message or anything a reader of
+//! None of the six writes a kept message or anything a reader of
 //! messages reads: a presence is its session's own row, written
 //! whole by its own word. What a presence starts is a judgement of
 //! the sessions ([`super::Shared::judge_sessions_apart`]), as the
@@ -89,7 +98,7 @@ use tokio::sync::watch;
 use super::hung_up::{closed_whole, to_be_read};
 
 /// The words the node's own socket answers before the read ends.
-pub(super) const NODE: [&str; 3] = ["Present", "StartedBy", "Returns"];
+pub(super) const NODE: [&str; 5] = ["Present", "StartedBy", "Returns", "Keeps", "Guarded"];
 
 /// The word a worker's socket answers before the read ends.
 pub(super) const WORKER: [&str; 1] = ["Presence"];
@@ -241,7 +250,7 @@ impl AtStart {
     /// it read is held by it alone and goes with it. So it is asked
     /// to its end, never raced against another wait.
     ///
-    /// What it gives: a session's presence and a link end's two asks
+    /// What it gives: a session's presence and a link end's four asks
     /// are answered while the store is read, nothing that reads the
     /// node's messages reads a part of them, and an asker that gave
     /// up leaves nothing held for it until the read ends.
@@ -274,8 +283,9 @@ impl AtStart {
         if self.waited.fetch_add(1, Ordering::AcqRel) == 0 {
             said!(
                 "{} waits for the messages this node's store held as it started to be read, \
-                 as each ask does but a session's presence and a link end's of who started \
-                 its sessions and how their returns stand; it says so of the first alone",
+                 as each ask does but a session's presence and a link end's four, of what \
+                 its node keeps and guards, who started its sessions and how their returns \
+                 stand; it says so of the first alone",
                 word.as_deref()
                     .filter(|word| plain(word))
                     .unwrap_or(NO_WORD)

@@ -608,8 +608,14 @@ class Shell:
         raise AssertionError(failed)
 
     def launcher_ready(self) -> None:
-        """Wait until the launcher is open and holds the keys."""
-        self.until_or_niri_says(lambda shown: shown["open"] and shown["keys"])
+        """Wait until the launcher is open, holds the keys and has found what its fill left.
+
+        A kept opening's fill joins and searches a frame after it (Launcher.qml's fillFound), so
+        a row or a count read before then is the kept card's.
+        """
+        self.until_or_niri_says(
+            lambda shown: shown["open"] and shown["keys"] and not shown["finding"]
+        )
 
     def with_niris_side(self, said: object) -> str:
         """Add to a failure what niri holds of each layer and which window it has focused.
