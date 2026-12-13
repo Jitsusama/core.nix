@@ -315,7 +315,7 @@ PRESSED_AT = """(nth) => {
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
 # record went unread. One more is since when the disk has been past the guard's budget,
 # said where the budget is.
-# As measured on 13 December 2026: 32 files, 471.1 KB (482,440 bytes) and 245 elements.
+# As measured on 13 December 2026: 32 files, 471.7 KB (482,992 bytes) and 245 elements.
 BUDGET = Budget(files=32, kilobytes=472, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.

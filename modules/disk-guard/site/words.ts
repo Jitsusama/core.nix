@@ -9,7 +9,7 @@
 
 import type { Standing } from "../../local-sites/kit/feed.ts";
 import { said } from "../../local-sites/kit/status.ts";
-import { atLine, type Cargo, type Mark, type Since, TWENTIETH } from "./model.ts";
+import { atLine, type Cargo, type Mark, TWENTIETH } from "./model.ts";
 
 const GIB = 2 ** 30;
 /** The units a size is said in, the largest it fills first, as the guard's `shown` has them. */
@@ -237,34 +237,22 @@ function sinceSaid(mark: Mark, what: string, it = "it"): string {
 const YOUR_LINE = "your line";
 const THE_BUDGET = "the guard's budget";
 
-/** Whether two lines' days are the same ones, so one sentence says them of both. */
-function sameDays(one: Since, other: Since): boolean {
-  if ("within" in one) {
-    return "within" in other && one.within === other.within && one.after === other.after;
-  }
-  return "oldest" in other && one.days === other.days && one.oldest === other.oldest;
-}
-
-/** A line the disk's use is past, or nothing of one it is within, at, or held to none. */
-function passed(mark: Mark | null): Mark | null {
-  return mark !== null && mark.over > 0 ? mark : null;
-}
-
 /**
  * The sentences of days the hold says under its facts: your line's and then the guard's
- * budget's, each by its name, of whichever the disk's use is past. Where the record tells
- * the same days of both, one sentence says them of both, since two that differ by a name
- * alone read as one said twice. A sentence of nothing is left out.
+ * budget's, each by its name, of whichever the disk's use is past, and an empty one, which
+ * the hold draws nothing of, for a line it is within, at, or held to none. Where the two
+ * would differ by the name alone, the record telling the same days of both, they read as
+ * one said twice, so one sentence says those days of both.
  */
 function daysSaid(line: Mark | null, budget: Mark | null): readonly string[] {
-  const [yours, guards] = [passed(line), passed(budget)];
-  if (yours?.since && guards?.since && sameDays(yours.since, guards.since)) {
-    return [sinceSaid(yours, `${YOUR_LINE} and ${THE_BUDGET}`, "both")];
+  const days = (mark: Mark | null, what: string, it?: string): string =>
+    mark !== null && mark.over > 0 ? sinceSaid(mark, what, it) : "";
+  const both = `${YOUR_LINE} and ${THE_BUDGET}`;
+  const once = days(line, both, "both");
+  if (once !== "" && once === days(budget, both, "both")) {
+    return [once];
   }
-  return [
-    yours === null ? "" : sinceSaid(yours, YOUR_LINE),
-    guards === null ? "" : sinceSaid(guards, THE_BUDGET),
-  ].filter((sentence) => sentence !== "");
+  return [days(line, YOUR_LINE), days(budget, THE_BUDGET)];
 }
 
 /** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
