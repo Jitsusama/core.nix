@@ -97,7 +97,11 @@ Singleton {
         }
     }
 
+    // Says the line again as it stands, weighed first as anything heard
+    // is: the minute's saying may be the first thing after a sleep, and
+    // said unweighed its line closed the gap a sleep is read from.
     function say(): void {
+        heard(all => ({ all, said: "" }));
         write(all);
     }
 
@@ -195,17 +199,12 @@ Singleton {
     // The line is said again each minute, so a reader can tell a shell
     // that stopped from one with nothing new to say: one over three
     // minutes old is unheard. No shorter wait is owed anything, and the
-    // hour is read by the same clock. A tick is a thing heard as any
-    // other, with nothing of its own to give: the first thing after a
-    // sleep may be this.
+    // hour is read by the same clock.
     Timer {
         interval: 60000
         repeat: true
         running: true
-        onTriggered: {
-            root.heard(all => ({ all, said: "" }));
-            root.say();
-        }
+        onTriggered: root.say()
     }
 
     FileView {

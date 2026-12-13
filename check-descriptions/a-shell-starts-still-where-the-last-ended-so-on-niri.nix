@@ -3,9 +3,9 @@
   nobody is marked at the machine, so a restart begins no new hour; says him here from then
   where someone is marked; says here as the last said where it said here; and says him
   here from its own start, no stillness seen and so said in its journal, where the last
-  left no line or a torn one; a start whose line was last said eleven minutes before a lock
-  is asked for, as a machine that slept leaves it, says his keys still from that last
-  saying, on the line before its journal says so; each of the three starts that
+  left no line or a torn one; a start whose line was last said eleven minutes before the
+  minute's saying of it, as a machine that slept leaves it, says his keys still from that
+  last saying, on the line before its journal says so; each of the three starts that
   owe a look has the look's line in the file, read back whole by the shell as its write
   returned, before the shell says in its journal how the look ended, and each of the three
   that owe none says so as it starts
