@@ -5,9 +5,11 @@
   shell's own words, and first that the node hasn't answered where it isn't answering, hasn't
   yet answered this watch whole or is none; a mark just said that lights the piece is dated,
   and the piece's clock then reads its minute's start and runs while it is lit and only then;
-  with the clock's reading and the time a line is made both stood in for, a mark under a
-  minute ahead of the second is dated though more than a minute ahead of the first, the line
-  is made again as the clock's reading moves, and the side and why a day can't be said come
+  with a reading stood in beside the clock, which the piece reads in its place and can't be
+  cut from the clock by, a mark a second old is dated by the time its line is made as the
+  piece ships it though the reading stands an hour old; with that time stood in too, a mark
+  under a minute ahead of it is dated though more than a minute ahead of the reading, the
+  line is made again as the reading moves, and the side and why a day can't be said come
   from one asking of the time;
   where the machine sets no knock sound, as the shell is given it or as none at all, the note
   says his safe word makes none either; each word the vocabulary ships for the mark and its
@@ -16,7 +18,9 @@
   and one sentence of its own for the drawer the piece says its own at the row and in the
   drawer, first that the node hasn't answered, the vocabulary's sentence for the press, and
   tells a walk the vocabulary's word for it, each stage of that test holding first that the
-  vocabulary is the one it is for, and a test its bound ends said to have been; why a mark's
+  vocabulary is the one it is for; of a test its bound ends the script says, after its log,
+  that the bound ended it and the last wait its log names, or that it names none, and of one
+  that failed in its own time or passed says no such thing; why a mark's
   day can't
   be said is written in the journal once the mark has settled, for each such mark anew, once
   where one goes and is back inside one event, each line read after the step that left it,
@@ -29,7 +33,9 @@
   ended as an older door's refusal does with no line of the door's last on stderr, or a
   signal ended it, and
   that he is said back where the door took it, offers no press again on a machine that keeps
-  no mark, nor once a press found the door gone until a look finds it again, forgets the
+  no mark, nor once a press found the door gone, which it did only where the press ended as
+  say-back does under say-back's name, until a look finds it again, asked at once and as the
+  clock's reading moves, the press that found none then forgotten, forgets the
   press as the mark comes off or is said again with another time, keeps
   none whose door ends after its mark came off or was said again, and writes each press's
   end in the journal, in the order they were made, a fault as one with all its program left

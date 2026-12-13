@@ -45,11 +45,9 @@ const OWN = {
 // What a press became, by what the door exited with (the harness's
 // scripts/pi-here.ts): 0 marked him back, 20 marked nothing and said
 // why, and 21 is a machine that keeps no mark, which is offered no press
-// again. say-back's own 69 is a press that found no door to ask, said
-// with its line as a refusal is. Anything else is a fault of ours: 2 is
-// the door asked wrongly, 64 say-back asked wrongly, and the rest a
-// program that couldn't run.
-const KINDS = { 0: "back", 20: "refused", 21: "never", 69: "refused" };
+// again. Anything else is a fault of ours: 2 is the door asked wrongly,
+// 64 say-back asked wrongly, and the rest a program that couldn't run.
+const KINDS = { 0: "back", 20: "refused", 21: "never" };
 
 // What an older door exited with for those two, before they had numbers
 // of their own: 1 and 3. Node itself ends 1 where the door never ran (a
@@ -64,8 +62,14 @@ const KINDS = { 0: "back", 20: "refused", 21: "never", 69: "refused" };
 const OLDER = { 1: "refused", 3: "never" };
 const DOORS = /^pi-here: /;
 
-// What say-back ends with where it found no door to ask.
+// What say-back ends with where it found no door to ask, said with its
+// line as a refusal is. It is say-back's only under its name on the
+// last line stderr bore: the door's every exit passes through say-back
+// as it is, and 69 is any command's for what it needs not answering, so
+// by the number alone a door that ended so would have the row forget a
+// door that stands there (a council, 2026-12-13).
 const NO_DOOR = 69;
+const SAYS_BACK = /^say-back: /;
 
 // The word the row's note says for what a press became: a press that
 // took nothing off says so whatever stopped it, and the drawer says why.
@@ -156,6 +160,9 @@ function kindOf(code, last) {
     if (typeof named === "string") {
         return named;
     }
+    if (code === NO_DOOR && SAYS_BACK.test(last)) {
+        return "refused";
+    }
     const older = DOORS.test(last) ? OLDER[String(code)] : undefined;
     return typeof older === "string" ? older : "fault";
 }
@@ -188,11 +195,6 @@ function faulted(left, signalled) {
     return signalled ? `${SIGNALLED}; ${said}` : said;
 }
 
-// Whether a press found no door to ask, by its exit (`code`).
-function doorless(code) {
-    return code === NO_DOOR;
-}
-
 // What a press on the row became: its kind, read from the door's exit
 // (`code`), and its line. For a press the door answered that is the last
 // line the door or say-back said, on stdout (`out`) where it marked him
@@ -202,7 +204,8 @@ function doorless(code) {
 // written in the journal. For a fault it is all stderr bore, or all
 // stdout did where stderr bore nothing, which only the journal says. A
 // program a signal ended (`signalled`) is a fault whatever else is told
-// of it: it exited with nothing of its own.
+// of it: it exited with nothing of its own. A press that found no door
+// to ask says so (`doorless`), for the row to forget the door by.
 function pressed(code, out, err, signalled) {
     const said = lines(out);
     const failed = lines(err);
@@ -215,7 +218,8 @@ function pressed(code, out, err, signalled) {
     const first = kind === "back" ? said : failed;
     const from = first.length > 0 ? first : said.concat(failed);
     const last = from.length > 0 ? from[from.length - 1] : "";
-    return { kind, line: plain(last.replace(NAMED, "").slice(0, LINE_AT_MOST)) };
+    const its = plain(last.replace(NAMED, "").slice(0, LINE_AT_MOST));
+    return code === NO_DOOR ? { kind, line: its, doorless: true } : { kind, line: its };
 }
 
 // The row's note through a press (`press`, whether one is being asked
