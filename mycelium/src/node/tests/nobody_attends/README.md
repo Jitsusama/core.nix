@@ -32,6 +32,14 @@ each a module of it:
   saying once why, and keeps the word by the hold its presence
   names: where nobody attends that hold, not where somebody does,
   and not where it says a host holds it and so names none.
+  That look is one of the node's looks at its sessions' processes:
+  while one given up on is out no second is begun for the session,
+  the proof failing at once and saying so, and one is begun again
+  once it answered; the log says the look given up on once, among
+  the node's looks, by what it was asked for; and while all eight
+  places are kept by looks given up on the carry goes on with no
+  starter, the log saying why in the words an ask refused a look
+  is told, to the end of why and no further.
   A carry the node makes itself, of a session whose pi runs below
   another's, keeps the word by the hold its presence names too.
   That look reads no fence, so one whose environment is never told
