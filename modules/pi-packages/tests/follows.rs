@@ -8,6 +8,8 @@ mod common;
 mod crossed;
 #[path = "follows/kept.rs"]
 mod kept;
+#[path = "follows/owed.rs"]
+mod owed;
 #[path = "follows/weighed.rs"]
 mod weighed;
 

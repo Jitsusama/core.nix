@@ -7,6 +7,11 @@
 //! what follows the swap fails. A crossing is how an older tree can be
 //! put on a machine by whoever may make a branch again, so it is kept
 //! where the next `status` says the last of them, whenever it is asked.
+//!
+//! The line is written once the link has moved, so a crossing is noted
+//! first, in a file of its own, and owed its line until the line is
+//! kept: an update stopped between the two, or one whose line couldn't
+//! be written, leaves the note, and the next run keeps the line by it.
 
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
@@ -49,7 +54,7 @@ impl Crossing {
     /// line shows one.
     #[must_use]
     pub fn cut(&self, marks: usize) -> Self {
-        let cut = |commit: &str| commit.get(..marks).unwrap_or(commit).to_owned();
+        let cut = |commit: &str| commit.chars().take(marks).collect::<String>();
         Self {
             from: cut(&self.from),
             to: cut(&self.to),
@@ -73,12 +78,7 @@ pub fn file(place: &Place) -> PathBuf {
 /// Says why the line couldn't be written.
 pub fn keep(place: &Place, crossing: &Crossing) -> Result<(), String> {
     let file = file(place);
-    let line = json!({
-        "at": crossing.at,
-        "from": crossing.from,
-        "to": crossing.to,
-        "branch": crossing.branch,
-    });
+    let line = line(crossing);
     // A file that isn't there, or can't be read, holds no torn line to
     // end; one that can't be written is said below.
     let torn = fs::read(&file).is_ok_and(|kept| kept.last().is_some_and(|last| *last != b'\n'));
@@ -107,9 +107,77 @@ pub fn kept(place: &Place) -> Result<Vec<Crossing>, String> {
     }
 }
 
+/// The last crossing a package made, which status says.
+///
+/// # Errors
+///
+/// Says why a file that is there couldn't be read.
+pub fn last(place: &Place) -> Result<Option<Crossing>, String> {
+    kept(place).map(|mut kept| kept.pop())
+}
+
+/// Where a crossing about to be made is noted until its line is kept.
+fn note(place: &Place) -> PathBuf {
+    place.dir.join("crossing-owed")
+}
+
+/// Note `crossing` before the link moves, so its line is owed whatever
+/// stops the update after.
+///
+/// # Errors
+///
+/// Says why it couldn't be noted, which is before anything moved.
+pub fn owe(place: &Place, crossing: &Crossing) -> Result<(), String> {
+    let note = note(place);
+    fs::write(&note, format!("{}\n", line(crossing)))
+        .map_err(|error| format!("{}: {error}", note.display()))
+}
+
+/// Keep the line of a crossing noted and landed, and note it no more:
+/// one whose commit `current` doesn't read never landed, and keeps no
+/// line. A line kept already, as where a run was stopped between the
+/// line and the note's end, isn't kept twice.
+///
+/// # Errors
+///
+/// Says why the line couldn't be kept, or the note ended; the crossing
+/// stays owed, for the next run.
+pub fn settle(place: &Place) -> Result<(), String> {
+    let note = note(place);
+    let owed = match fs::read_to_string(&note) {
+        Ok(noted) => read(noted.trim_end()),
+        // Nothing is owed where nothing was noted.
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("{}: {error}", note.display())),
+    };
+    let landed = owed.filter(|owed| place.current_commit().as_deref() == Some(&owed.to));
+    if let Some(landed) = landed
+        && last(place)?.as_ref() != Some(&landed)
+    {
+        keep(place, &landed)?;
+    }
+    fs::remove_file(&note).map_err(|error| format!("{}: {error}", note.display()))
+}
+
+fn line(crossing: &Crossing) -> Value {
+    json!({
+        "at": crossing.at,
+        "from": crossing.from,
+        "to": crossing.to,
+        "branch": crossing.branch,
+    })
+}
+
+/// A line as a crossing. Git lets no control character into a branch's
+/// name and a commit holds none, so a line with one is a hand's, and
+/// is left out as one that doesn't read: status writes what it reads
+/// to a terminal.
 fn read(line: &str) -> Option<Crossing> {
     let fields: Value = serde_json::from_str(line).ok()?;
-    let text = |key: &str| -> Option<String> { fields.get(key)?.as_str().map(str::to_owned) };
+    let text = |key: &str| -> Option<String> {
+        let text = fields.get(key)?.as_str()?;
+        (!text.chars().any(char::is_control)).then(|| text.to_owned())
+    };
     Some(Crossing {
         at: fields.get("at")?.as_u64()?,
         from: text("from")?,

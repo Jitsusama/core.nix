@@ -167,13 +167,26 @@ fn a_ref_behind_what_a_remade_branch_dropped_is_taken_pruned_or_not() {
         let (config, first, dropped) = dropped(&fixture);
         git(&fixture.upstream, &["update-ref", "-d", JUDGED]);
         update(&config).expect("an update");
+        let mirror = fixture.place().mirror();
         if pruned {
-            git(&fixture.place().mirror(), &["gc", "--quiet", "--prune=now"]);
+            git(&mirror, &["gc", "--quiet", "--prune=now"]);
         }
+        let held = Command::new("git")
+            .args(["cat-file", "-e", &dropped])
+            .current_dir(&mirror)
+            .stderr(Stdio::null())
+            .status()
+            .expect("git runs");
         point(&fixture, JUDGED, &first);
 
         let taken = update(&config);
 
+        assert_eq!(
+            held.success(),
+            !pruned,
+            "the mirror holds what the branch dropped just where it was to be pruned, \
+             so the two legs are one (the mirror pruned: {pruned})"
+        );
         assert_eq!(
             taken.map(|outcome| (outcome.done, outcome.crossed)),
             Ok((

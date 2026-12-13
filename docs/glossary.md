@@ -245,6 +245,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | tree sweep | the harness giving back ended sessions' spent trees, each quarter hour by a timer of its own once 86 to 101 minutes past the last sweep, or past that rest by its second unit, pi-sweep-now, started by hand, once the machine has room, whose run the timer's waits for, or by each pi host on its thread unless that timer's sweep finished in the last two hours and judged every provider the host has, so always on a Mac, which runs no timer | | `pi-sweep`, `pi-sweep-now`, `jitsusama.pi.sweep` |
 | scratch folder | a quest's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
+| crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
 | background command | a command a session runs without waiting on it | background job | the `jobs` tool |
 | background work | a session's background commands, fleets and review rounds together | | `/jobs` |
