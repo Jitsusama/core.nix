@@ -313,6 +313,26 @@ mod tests {
         );
     }
 
+    // A view from another machine may be an agent's there, and an
+    // agent's view is nobody's. So the words a link key's client asks
+    // in may say whose the view is, after the session's id.
+    #[test]
+    fn a_hosted_attach_may_say_whose_view_it_is() {
+        for by in ["person", "agent"] {
+            let original = format!(
+                "mycelium --realm work attach --host work-attended --session 0193-ab --by {by}"
+            );
+            assert_eq!(
+                asked(Some(&original), "work"),
+                Ok(Asked::AttachHosted {
+                    host: "work-attended".to_owned(),
+                    session: "0193-ab".to_owned(),
+                }),
+                "joining a conversation a pi host holds, said the {by}'s"
+            );
+        }
+    }
+
     #[test]
     fn the_acts_a_pinned_key_reaches_are_these_alone() {
         // Pins what a linked machine's key reaches here, so an act added
