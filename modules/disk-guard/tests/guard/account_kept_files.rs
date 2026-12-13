@@ -17,9 +17,13 @@ use crate::account_kept::{DECEMBER_9, least, measured, store_read, written};
 use crate::accounting::{account, counted, sysfs};
 use crate::cli::{Machine, write_file};
 use disk_guard::accounting::{names_no_place, pool};
-use disk_guard::cli::{account_answer, account_kept_files, owed_at_a_glance, used_at_a_glance};
+use disk_guard::cli::{
+    AccountBeside, account_answer, account_answer_beside, account_kept_files, owed_at_a_glance,
+    used_at_a_glance,
+};
 use disk_guard::least::dated;
 use serde_json::Value;
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -127,9 +131,10 @@ fn says_both_guards_days(said: &Value) {
     );
 }
 
-#[test]
-fn each_file_the_account_reads_moves_a_field_of_its_answer() {
-    let machine = Machine::new();
+/// Each file the account reads, the field of its answer it moves and
+/// what a case writes there, in the order a case lays them. The quest
+/// the store's owner is is written here, concluded.
+fn steps(machine: &Machine) -> [(PathBuf, &'static str, String); 10] {
     let (env, root) = (&machine.env, &machine.root);
     let disk = disk_guard::pool::pool(root).unwrap();
     let machines = |file: &str| env.system_state.join(file);
@@ -146,7 +151,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     );
     // The config comes first: the days a guard kept are said beside a
     // budget, and a machine that declares none says none.
-    let steps = [
+    [
         (env.system_config.clone(), "budgets", CONFIG.to_owned()),
         (
             machines(disk_guard::accounting::KEPT),
@@ -185,7 +190,14 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
             "holders_owed_since",
             format!(r#"{{ "holders_owed": {{ "since": {OWED} }} }}"#),
         ),
-    ];
+    ]
+}
+
+#[test]
+fn each_file_the_account_reads_moves_a_field_of_its_answer() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let steps = steps(&machine);
     let mut written: Vec<PathBuf> = steps.iter().map(|(file, ..)| file.clone()).collect();
     let mut named = account_kept_files(env);
     // The memory is none of those: its figure is read at a glance.
@@ -232,6 +244,89 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         "a glance doesn't say since when a measure is owed as the answer does"
     );
     names_each_field(&said);
+}
+
+// A reader of several disks reads what the guards kept once and hands
+// it to each disk's answer (the disk-account daemon does): the answer
+// says each thing of it as it was handed. One that read any of the
+// guards' files again would read it once a disk, and the costly one is
+// the quests' READMEs, which say whether the store's owner ended. That
+// is held apart: the store's file is laid before the second hand-off
+// and the account's config, which names the quests, after it, so only
+// a read of the quests moves what the store says.
+#[test]
+fn an_answer_handed_what_the_guards_kept_says_each_thing_of_it_as_handed() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let before = AccountBeside::of(env);
+    let was = account_answer(env, root).unwrap();
+    let steps = steps(&machine);
+    for (file, _, text) in steps.iter().filter(|(file, ..)| *file != env.config) {
+        write_file(file, text);
+    }
+    let (laid, said) = (AccountBeside::of(env), account_answer(env, root).unwrap());
+    let names_quests = steps.iter().find(|(file, ..)| *file == env.config);
+    let (file, _, text) = names_quests.expect("a step lays the account's config");
+    write_file(file, text);
+    let now = account_answer(env, root).unwrap();
+    let handed = account_answer_beside(env, root, &|| &before).unwrap();
+    let moves = [
+        "swap_peaks",
+        "written",
+        "store",
+        "holders_measured_at",
+        "holders_owed_since",
+    ];
+    for field in moves {
+        assert_eq!(
+            handed[field], was[field],
+            "handed what the guards kept before any file came, the answer read {field} again"
+        );
+        assert_ne!(
+            now[field], was[field],
+            "the files came and the command's answer says {field} as it did"
+        );
+    }
+    let handed = account_answer_beside(env, root, &|| &laid).unwrap();
+    let ended = |said: &Value| said["store"]["owners"][0]["ended"].clone();
+    assert_eq!(
+        (ended(&handed), ended(&now)),
+        (ended(&said), Value::from("yes")),
+        "handed what the guards kept before the account's config named its quests, the \
+         answer read the quests again, or the command's doesn't say the owner ended"
+    );
+    assert_ne!(
+        ended(&said),
+        "yes",
+        "the store's owner is said ended before any config names its quest"
+    );
+}
+
+// The disk answers before anything the guards kept is asked for: a
+// reader of several disks asks for that at the first disk that reads,
+// so one whose disk won't read opens no kept file for it.
+#[test]
+fn an_answer_asks_for_what_the_guards_kept_only_once_its_disk_has_read() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let kept = AccountBeside::of(env);
+    let asked = Cell::new(0);
+    let beside = || {
+        asked.set(asked.get() + 1);
+        &kept
+    };
+    let gone = account_answer_beside(env, &root.join("not-there"), &beside);
+    assert_eq!(
+        (gone.is_err(), asked.get()),
+        (true, 0),
+        "a path that isn't there should be refused with nothing the guards kept asked for"
+    );
+    account_answer_beside(env, root, &beside).expect("the case's disk answers");
+    assert_eq!(
+        asked.get(),
+        1,
+        "a disk that read should ask once for what the guards kept"
+    );
 }
 
 // The command and the guard are different builds for the length of a
