@@ -167,32 +167,9 @@ fn failed(step: &str, out: &Output) -> io::Error {
 #[cfg(test)]
 pub(super) mod tests {
     use std::path::PathBuf;
-    use std::process::Command;
 
     use super::*;
-
-    /// Runs git in `at` with a config of its own, so the test reads and
-    /// signs with nobody's, giving what it printed.
-    pub(in crate::hour) fn git(at: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(at)
-            .args(args)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_NAME", "here")
-            .env("GIT_AUTHOR_EMAIL", "here@example.org")
-            .env("GIT_COMMITTER_NAME", "here")
-            .env("GIT_COMMITTER_EMAIL", "here@example.org")
-            .output()
-            .expect("git runs");
-        assert!(
-            out.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        String::from_utf8_lossy(&out.stdout).trim().to_owned()
-    }
+    use crate::axes::landings::mirror::tests::git;
 
     /// Commits `text` as `file` in `at`, giving the commit. Its message
     /// names the branch, so one edit made on two in the same second is two

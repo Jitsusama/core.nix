@@ -153,14 +153,15 @@ fn moves(journal: &str) -> Vec<Look> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::process::Command;
 
     use super::*;
 
     /// Runs git in `at` with a config of its own, so the test reads and
-    /// signs with nobody's, giving what it printed.
-    fn git(at: &Path, args: &[&str]) -> String {
+    /// signs with nobody's, giving what it printed. The hour's clone of
+    /// core is tested with it too.
+    pub(crate) fn git(at: &Path, args: &[&str]) -> String {
         let out = Command::new("git")
             .arg("-C")
             .arg(at)

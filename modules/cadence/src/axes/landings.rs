@@ -19,7 +19,7 @@
 //! stays per core change, the figure its owner agreed, since the bill
 //! pays for both.
 
-mod mirror;
+pub(crate) mod mirror;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
