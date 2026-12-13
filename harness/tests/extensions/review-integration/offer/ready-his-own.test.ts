@@ -66,7 +66,7 @@ const unread = (repo: string, more: ExecAnswers = {}) => {
 		)) as { content: { text: string }[] };
 		return answer.content.map((part) => part.text).join("\n");
 	};
-	return { offer };
+	return { offer, commands: stub.commands };
 };
 
 const HELD = "No council of ours has read";
@@ -86,6 +86,34 @@ const touching = (...paths: string[]): ExecAnswers => ({
 			])
 			.concat("")
 			.join("\n"),
+	},
+});
+
+/** The change's diff as its host answers it: 20 lines of program, 100 of test. */
+const HEAVY: ExecAnswers = {
+	"pr diff 31": {
+		stdout: [
+			"diff --git a/lib/a.ts b/lib/a.ts",
+			"--- a/lib/a.ts",
+			"+++ b/lib/a.ts",
+			"@@ -0,0 +1,20 @@",
+			...Array.from({ length: 20 }, (_, at) => `+const a${at} = ${at};`),
+			"diff --git a/tests/a.test.ts b/tests/a.test.ts",
+			"--- a/tests/a.test.ts",
+			"+++ b/tests/a.test.ts",
+			"@@ -0,0 +1,100 @@",
+			...Array.from({ length: 100 }, (_, at) => `+it(${at});`),
+			"",
+		].join("\n"),
+	},
+};
+
+/** What the change's remarks hold, as its host lists them. */
+const remarked = (...bodies: string[]): ExecAnswers => ({
+	"issues/31/comments?": {
+		stdout: JSON.stringify(
+			bodies.map((body, id) => ({ id, body, user: { login: "joel" } })),
+		),
 	},
 });
 
@@ -121,6 +149,64 @@ describe("marking a change ready", () => {
 		const { offer } = unread("Joel/widgets", touching("lib/a.ts"));
 
 		expect(await offer({ action: "unready" })).toMatch(/is now a draft\.$/);
+	});
+});
+
+describe("marking ready a change whose other lines outweigh its program", () => {
+	const SIZE =
+		"20 program, 100 test, 0 comment and 0 document lines added, 0 removed, in 2 files of 2 zones (lib, tests); 5.0 lines of test, comment and document to each of program";
+	const WHY = "The fix is one branch and the cases pin its four ends.";
+	const KEPT = `body=Size at abc1234: ${SIZE}. Why: ${WHY}`;
+
+	it.each([
+		["asks why, and marks nothing", {}, {}, "isn't marked ready", undefined],
+		[
+			"goes ahead on the why and keeps it on the change",
+			{},
+			{ comment: WHY },
+			"is now ready for review",
+			KEPT,
+		],
+		[
+			"asks once for a head: a why kept for it stands",
+			remarked("Looks right.", `Size at abc1234: ${SIZE}. Why: ${WHY}`),
+			{},
+			"is now ready for review",
+			undefined,
+		],
+		[
+			"asks again once the head has moved",
+			remarked(`Size at 0000000: ${SIZE}. Why: ${WHY}`),
+			{},
+			"isn't marked ready",
+			undefined,
+		],
+	])("%s", async (_what, remarks, params, said, kept) => {
+		const { offer, commands } = unread("Joel/widgets", {
+			...HEAVY,
+			...remarks,
+		});
+
+		const answer = await offer({ action: "ready", ...params });
+
+		expect(answer).toContain(said);
+		const ran = commands.map((command) => command.join(" "));
+		expect(
+			ran.some((line) => line.includes("markPullRequestReadyForReview")),
+			"whether it was marked ready at its host",
+		).toBe(said === "is now ready for review");
+		expect(
+			ran.find((line) => line.includes("--method POST")),
+			"what was said on the change",
+		).toEqual(kept === undefined ? undefined : expect.stringContaining(kept));
+	});
+
+	it("says what it asks: one line of why, or fewer lines", async () => {
+		const { offer } = unread("Joel/widgets", HEAVY);
+
+		expect(await offer({ action: "ready" })).toMatch(
+			/isn't marked ready: 20 program, 100 test[^\n]*\. Say in one line, as comment, why/,
+		);
 	});
 });
 

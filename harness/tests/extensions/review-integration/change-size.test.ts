@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { proposalLine } from "../../../extensions/review-integration/render.ts";
 import {
+	outweighs,
 	parseUnifiedDiff,
 	type Size,
 	sizeOf,
@@ -208,6 +209,29 @@ describe("counting a change by what its lines are", () => {
 		["a change of no file as that", { files: 0 }, [], "no file changed"],
 	])("says %s", (_what, counted, zones, said) => {
 		expect(sizeSaid({ ...NOTHING, files: 9, ...counted, zones })).toBe(said);
+	});
+
+	it.each([
+		["five times its program, a hundred lines or more", 20, 100, true],
+		["a change Joel named: 85 of program under 632", 85, 632, true],
+		["just under five times", 72, 357, false],
+		["five times a fix too small to matter", 3, 40, false],
+		["past its budget, whatever its program", 400, 801, true],
+		["at its budget, under five times", 400, 800, false],
+		["no program and past its budget", 0, 801, true],
+		["no program and within it", 0, 800, false],
+	])("reads %s as outweighing or not", (_what, program, tests, heavy) => {
+		expect(
+			outweighs({ ...NOTHING, program, tests }),
+			`${tests} lines of test to ${program} of program`,
+		).toBe(heavy);
+	});
+
+	it("weighs comments and documents with the tests", () => {
+		expect(
+			outweighs({ ...NOTHING, program: 20, comments: 60, documents: 40 }),
+			"60 of comment and 40 of document to 20 of program",
+		).toBe(true);
 	});
 
 	it("says one file as a file", () => {

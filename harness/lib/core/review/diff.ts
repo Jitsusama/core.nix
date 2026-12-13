@@ -408,6 +408,15 @@ function zoneOf(path: string): string {
 	return folders.length === 0 ? "(top)" : folders.slice(0, 2).join("/");
 }
 
+/**
+ * Whether a change's tests, comments and documents outweigh its
+ * program so far that its writer is asked why. A stub for the cases
+ * to fail on: nothing outweighs.
+ */
+export function outweighs(_size: Size): boolean {
+	return false;
+}
+
 /** `size` in one line, with how its other lines stand to its program. */
 export function sizeSaid(size: Size): string {
 	if (size.files === 0) return "no file changed";
