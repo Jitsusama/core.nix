@@ -295,7 +295,7 @@ pub struct Ordered {
 
 /// The word a carry is kept by where the person asked it. No cell goes
 /// by it: an address is kept in capitals, and an arrival that names
-/// it as its orderer is refused ([`seats_own_arrival`]).
+/// it as its orderer is refused ([`sessions_own_arrival`]).
 pub const BY_THE_PERSON: &str = "person";
 
 impl Ordered {
@@ -2868,16 +2868,16 @@ pub(crate) fn sibling_arrival<'a>(
 
 /// The most bytes of the reason a seat's own arrival says it was
 /// carried for: why it goes, not a file sent as one.
-const SEATS_WHY_MOST: usize = 1024;
+const SESSIONS_WHY_MOST: usize = 1024;
 
 /// Whether `why` may be the reason a seat's own arrival says it was
-/// carried for: no more than [`SEATS_WHY_MOST`] bytes, and no
+/// carried for: no more than [`SESSIONS_WHY_MOST`] bytes, and no
 /// character a log or a prompt would show as none or as a line's end
 /// ([`crate::declared::escaped`]), since it is the asking room's word
 /// alone and goes to what runs. One rule, so the room a seat leaves
 /// can judge its reason by the same before the seat ends.
 pub(crate) fn sessions_why_holds(why: &str) -> bool {
-    why.len() <= SEATS_WHY_MOST && !why.chars().any(crate::declared::escaped)
+    why.len() <= SESSIONS_WHY_MOST && !why.chars().any(crate::declared::escaped)
 }
 
 /// Who ordered `asked`, where `start` asks it as the arrival of a
@@ -2900,7 +2900,7 @@ pub(crate) fn sessions_why_holds(why: &str) -> bool {
 /// it misses. What lets it start is not judged here: the maker's
 /// word that the asking room was given its quest, which the end
 /// that hears it reads.
-pub(crate) fn seats_own_arrival<'a>(
+pub(crate) fn sessions_own_arrival<'a>(
     start: &Start,
     asked: &SiblingArrival<'a>,
 ) -> Result<&'a str, String> {
@@ -2923,7 +2923,7 @@ pub(crate) fn seats_own_arrival<'a>(
     }
     if !sessions_why_holds(why) {
         return Err(format!(
-            "its reason is more than {SEATS_WHY_MOST} bytes or holds a control or format \
+            "its reason is more than {SESSIONS_WHY_MOST} bytes or holds a control or format \
              character"
         ));
     }
@@ -4490,7 +4490,7 @@ mod tests {
             });
             let mut start = super::arriving(QUEST, "tern", "skiff", &one, said.as_ref());
             start.carries = carries;
-            super::seats_own_arrival(&start, &arrival_as(ordered)).map(str::to_owned)
+            super::sessions_own_arrival(&start, &arrival_as(ordered)).map(str::to_owned)
         };
         let most = 1024;
         let (widest, wider) = ("A".repeat(32), "A".repeat(33));
@@ -4565,7 +4565,7 @@ mod tests {
             };
             let mut start = super::arriving(QUEST, "tern", "skiff", &one, Some(&said));
             start.carries = carries;
-            super::seats_own_arrival(&start, &arrival_as(Some((by, why)))).map(str::to_owned)
+            super::sessions_own_arrival(&start, &arrival_as(Some((by, why)))).map(str::to_owned)
         };
         assert_eq!(
             judged("node@tern", "to spread load", false),
