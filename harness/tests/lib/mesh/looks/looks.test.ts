@@ -491,12 +491,12 @@ describe("a look in its second form", () => {
 	// No reader knows a stake, so it is read where each reads why it
 	// matters: after it, in both forms.
 	it("reads its stake after why it matters, in both forms", () => {
-		const matters = "At 76 columns it showed only the folder.";
+		const matters = "At 76 columns it showed only the folder";
 		pointAt(dir, { ...bar, matters, stake: "It restarts your laptop" }, who);
 
 		expect(looksIn(dir)[0], "the look as kept").toMatchObject({
-			why: `${bar.happened}. ${matters} It restarts your laptop.`,
-			matters: `${matters} It restarts your laptop.`,
+			why: `${bar.happened}. ${matters}. It restarts your laptop.`,
+			matters: `${matters}. It restarts your laptop.`,
 		});
 	});
 

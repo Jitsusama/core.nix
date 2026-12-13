@@ -136,7 +136,7 @@ const SHORT: readonly (readonly [Record<string, unknown>, string])[] = [
 	[{ choices: ["Keep It", "Keep It"] }, "choices follows"],
 	[{ choices: ["Keep It as It Is Now", "Roll It Back"] }, "choices"],
 	[{ choices: ["Ask WCJQSG", "Drop It"] }, "choices"],
-	[{ choices: ["Go Ahead", "Not Yet"] }, "choices stake"],
+	[{ choices: ["Go Ahead", "Not Yet"] }, "choices matters stake"],
 	[{ stake: "It restarts. Twice." }, "stake"],
 	[{ matters: `${"a".repeat(149)}.`, stake: "b".repeat(60) }, "matters stake"],
 ];
@@ -200,6 +200,9 @@ describe("a look show_person refuses", () => {
 
 		await show(go);
 		await show({ ...go, stake: "Every window on your laptop closes." });
+		// Neither of these asked a go, so neither is counted as one let by.
+		await show({ ...pr, thread: "kept" });
+		await show({ ...pr, thread: "staked", stake: "Every window closes." });
 		await show.runEnds();
 
 		expect(logged()).toEqual([

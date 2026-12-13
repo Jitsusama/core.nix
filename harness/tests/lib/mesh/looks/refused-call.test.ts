@@ -258,6 +258,18 @@ describe("a look refused for how a part is written", () => {
 			{ happened: "The plan is ready", matters: "The design is written." },
 		],
 		[
+			"a stake that is one sentence as the call reads one",
+			{ choices: ["Tonight", "Not Yet"] },
+			{
+				choices: ["Tonight", "Not Yet"],
+				stake: "It restarts at 9 a.m. tomorrow.",
+			},
+			{
+				choices: ["Tonight", "Not Yet"],
+				stake: "Every window closes at 9 tomorrow",
+			},
+		],
+		[
 			"both parts written without a session's address",
 			{ matters: "WCJQSG wants it read.", act: "Ask WCJQSG" },
 			{ matters: "He wants it read.", act: "Ask WCJQSG" },
@@ -371,11 +383,14 @@ describe("a look refused for naming what the person can't place", () => {
 });
 
 /** What a look whose choices only ask his go is told. */
-const GO = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"): decide it, do it, and say what you decided. ${AGAIN} stake set to one sentence of what he would notice or what can't be undone, only where there is such a thing, or with choices that each name what it does, such as Keep It and Roll It Back.`;
+const GO = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"): decide it, do it, and say what you decided. ${AGAIN} stake as ${ONE_SENTENCE}, of what he would notice or what can't be undone, fitting with matters in 200 characters, only where there is such a thing, or with choices that each name what it does, such as Keep It and Roll It Back.`;
 
 /** As many follows as `choices`, each a sentence. */
 const followsFor = (choices: readonly string[]) =>
 	choices.map(() => "It is done so.");
+
+/** What a look whose stake is no sentence of its own is told. */
+const STAKE = `A look's stake is one sentence of what he would notice or what can't be undone. ${AGAIN} stake as ${ONE_SENTENCE}, of at least 4 words.`;
 
 describe("a look refused for asking a go on work he asked for", () => {
 	it.each([
@@ -384,6 +399,9 @@ describe("a look refused for asking a go on work he asked for", () => {
 		[["Yes", "No"]],
 		[["Start It Now"]],
 		[["Do It Tomorrow Morning", "Wait"]],
+		[["9 PM", "Sunday at 3 PM", "Not Yet"]],
+		[["In 2 Weeks", "Wait Until Monday"]],
+		[["Don't Start", "Let's Go"]],
 	])("refuses picks that only say when or whether to begin: %j", (choices) => {
 		expect(refusalOf({ ...bar, choices, follows: followsFor(choices) })).toBe(
 			GO,
@@ -406,15 +424,34 @@ describe("a look refused for asking a go on work he asked for", () => {
 			},
 		],
 		["no choices", { choices: [], follows: [] }],
+		[
+			"choices that count, which hold no word at all",
+			{ choices: ["2", "4", "8"], follows: ["Two.", "Four.", "Eight."] },
+		],
+		["a switch's two ways", { choices: ["On", "Off"] }],
+		["an order, which is no time", { choices: ["First", "Next"] }],
 	])("takes a look with %s", (_with, part) => {
 		expect(refusalOf({ ...bar, ...part })).toBeUndefined();
 	});
 
+	// The ask tool parks a question as a look in the first form, by its
+	// own options (ask-workflow/parking.ts): Yes and No there are the
+	// answer he was asked for, and refused it would lose its choices.
+	it("leaves a look in the first form alone", () => {
+		const { kind, target, title } = bar;
+		const parked = { kind, target, title, why: "A question waits." };
+
+		expect(
+			refusalOf({ ...parked, ask: "Answer it.", choices: ["Yes", "No"] }),
+		).toBeUndefined();
+	});
+
 	it.each([
+		["a stake past one sentence", { stake: "It restarts. Twice." }, STAKE],
 		[
-			"a stake past one sentence",
-			{ stake: "It restarts. Twice." },
-			`A look's stake is one sentence of what he would notice or what can't be undone. ${AGAIN} stake as ${ONE_SENTENCE}.`,
+			"a stake that says nothing",
+			{ choices: ["Tonight", "Not Yet"], stake: "None." },
+			STAKE,
 		],
 		[
 			"a stake that runs it past its two lines",
