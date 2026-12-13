@@ -32,7 +32,8 @@ has no word for, of its own or of a page, has pages that are no object or a
 page that is a file of the home's own, or holds what no strict reader of
 rows.json takes. Each is said on standard error, on a line of its own naming the
 row, by its path or by its place in the file where it has none, and why. A page
-that can't take its strip is said there too, and keeps the one it had. A record
+that can't take its strip is said there too, and keeps the one it had. The home's
+own line, on standard output, counts the rows left out and names none. A record
 that isn't JSON, or holds no list of sites, stops the build, which leaves the
 last one serving. So does a record that can't be opened, or one with rows of
 which none can be read, and the build then fails, saying why in one line on
@@ -52,6 +53,7 @@ import html
 import json
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -70,8 +72,15 @@ KINDS = {
 # of thousands Python can't say or write a row at all, so one past this is left
 # out before anything walks it.
 DEEPEST = 100
-# How much of a value a line quotes before it is cut.
+# How much of a value a line quotes before it is cut, in characters as
+# sites.json writes them, an escape being one.
 QUOTED = 60
+# One such character: an escape, whole, or any other character alone.
+WRITTEN = re.compile(r"\\u[0-9a-f]{4}|\\.|.", re.DOTALL)
+# The categories of character a line quotes as their escapes: the controls,
+# the format characters, a bidi override among them, the line and paragraph
+# separators, and the surrogates, of which a row holds only lone ones.
+UNSEEN = frozenset({"Cc", "Cf", "Zl", "Zp", "Cs"})
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
 # Where the shell's sites go, from this marker to the end of its main.
 BEDS = "  <!-- the sites: home.py writes these -->"
@@ -116,7 +125,7 @@ class Left:
     why: str
     # Its path as a site's is read, for the place a declared row takes, or none.
     path: str = ""
-    # Its path as the home's own line quotes it, where it led off the sites.
+    # Its path as a failed build quotes it, where a declared row led off the sites.
     stray: str = ""
 
 
@@ -451,12 +460,17 @@ def deep(value: object) -> bool:
 def quoted(value: object) -> str:
     """Write a value as sites.json would, for a line to quote.
 
-    A lone surrogate is written as its escape, so the line can be printed
-    anywhere, and a long value is cut.
+    A character that would move, break or turn the line it is printed on, each
+    of Unicode's categories Cc, Cf, Zl and Zp, is written as its escape, as a
+    lone surrogate is, so the line reads as one line anywhere. A long value is
+    cut between characters as written, never inside an escape.
     """
-    written = json.dumps(value, ensure_ascii=False)
-    said = written.encode("utf-8", "backslashreplace").decode("utf-8")
-    return said if len(said) <= QUOTED else f"{said[:QUOTED]}..."
+    units = WRITTEN.findall(json.dumps(value, ensure_ascii=False))
+    said = "".join(
+        json.dumps(unit)[1:-1] if unicodedata.category(unit[0]) in UNSEEN else unit
+        for unit in units[:QUOTED]
+    )
+    return said + ("..." if len(units) > QUOTED else "")
 
 
 def wordless(kind: object) -> str | None:
@@ -716,10 +730,9 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     # A row the home can't read is left out, and said on a line of its own,
     # so the rest are built and whoever wrote it can find why it isn't there.
     # A row's path becomes the home's link to it, so one that would lead
-    # anywhere but a page of the sites' own is among them, and the home's own
-    # line says it as well.
+    # anywhere but a page of the sites' own is among them. The home's own
+    # line counts them, and names none a second time.
     unread = set_aside(placed, read)
-    strays = [each.stray for each in unread if each.stray]
     sites = [each for each in placed if isinstance(each, Site)]
     # Only then, so a claim is said taken from a row the readers would see.
     sites, taken = leaving(sites, rows_declared)
@@ -754,7 +767,7 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {len(pages)} pages"
     owning = own_scripts(root, sites)
     said += f"; scripts of their own in {', '.join(owning)}" if owning else ""
-    said += f"; left out {', '.join(strays)}, no path of ours" if strays else ""
+    said += f"; left out {len(unread)} row{'s' if len(unread) > 1 else ''}" if unread else ""
     left = ", ".join(f"{each['kind']!r} from {each['from']!r}" for each in taken)
     return said + (f"; homes left to the declared sites: {left}" if taken else "")
 
