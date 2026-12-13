@@ -521,7 +521,7 @@ fn a_resume_no_link_carries_to_a_room_backs_off_and_one_that_may_have_landed_wai
         look(&mut carrier, &named, &state, at, &mut here);
         let due = |machine: &str| {
             carrier
-                .again_at(machine, Gift::Resume, NAME)
+                .again_at((machine, None), Gift::Resume, NAME)
                 .expect("it waits to be tried again")
         };
         waits.push((due("room") - at, due("full") - at, due("slow") - at));

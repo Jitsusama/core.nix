@@ -52,6 +52,13 @@ impl Reached {
         self.in_realm(words::machine(&self.machine), words::realm)
     }
 
+    /// Its name beside its realm, which together tell it from every
+    /// other: a name two realms list is one machine with a node in
+    /// each or two machines, and nothing here tells which.
+    pub fn place(&self) -> (&str, Option<&str>) {
+        (&self.machine, self.realm.as_deref())
+    }
+
     /// `machine`, with this one's realm in brackets where it has
     /// one, as `said` says a realm.
     fn in_realm(&self, machine: String, said: impl Fn(&str) -> String) -> String {

@@ -2,6 +2,12 @@
 //! how each failure and each taking moves that, and the file in the
 //! state folder that keeps it through a restart, so a switch
 //! restarting pineapple doesn't begin each wait again from a minute.
+//!
+//! A machine waits by its name in its realm ([`Place`]): mycelium
+//! gives a name to one realm alone, so a name two realms list is one
+//! machine with a node in each or two machines, and nothing here
+//! tells which. What one realm's node answers so moves no wait of
+//! the same name in another.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -15,6 +21,27 @@ use super::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Failed, Gift};
 /// The file under the state folder where how long each machine waits is
 /// kept, so a restart takes each wait up where it stood.
 pub const WAITS: &str = "carry-waits.json";
+
+/// A machine as its waits tell it from every other: its name, and the
+/// realm it is asked in, none for mycelium's own default.
+pub type Place<'a> = (&'a str, Option<&'a str>);
+
+/// A [`Place`] as the carrier keeps it.
+pub(super) type Key = (String, Option<String>);
+
+/// `machine` as the carrier keeps it.
+pub(super) fn keyed((machine, realm): Place<'_>) -> Key {
+    (machine.to_owned(), realm.map(str::to_owned))
+}
+
+/// The waits `kept` names, a file's list of machines by name, as
+/// those of `realm`; none of one that can't be read whole.
+fn read_in(kept: &Value, realm: Option<&str>) -> Vec<(Key, Waiting)> {
+    let machines = kept.as_object().into_iter().flatten();
+    machines
+        .filter_map(|(machine, waiting)| Some((keyed((machine, realm)), Waiting::read(waiting)?)))
+        .collect()
+}
 
 /// A machine that couldn't take what it was given, waiting to be tried
 /// again.
@@ -70,6 +97,11 @@ impl Carrier {
     /// waits on nothing, as it would with nothing kept, and one whose last
     /// failure reads later than `at`, as after the clock stepped back, is
     /// read as failing at `at`, keeping how long its wait had grown.
+    /// The file lists the machines of no realm under `machines`, as it
+    /// did before a wait was kept by realm, and each realm's under its
+    /// name in `realms`: a wait kept before then is read as one of no
+    /// realm, so a machine listed in a realm is tried at once after
+    /// the switch that brought this, as with nothing kept.
     ///
     /// # Errors
     ///
@@ -85,12 +117,11 @@ impl Carrier {
             Err(error) => return Err(error),
         };
         let kept: Value = serde_json::from_str(&text).map_err(io::Error::other)?;
-        let again: BTreeMap<String, Waiting> = kept["machines"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .filter_map(|(machine, waiting)| Some((machine.clone(), Waiting::read(waiting)?)))
-            .collect();
+        let mut again: BTreeMap<Key, Waiting> =
+            read_in(&kept["machines"], None).into_iter().collect();
+        for (realm, machines) in kept["realms"].as_object().into_iter().flatten() {
+            again.extend(read_in(machines, Some(realm)));
+        }
         let mut carrier = Self {
             on_disk: again.clone(),
             again,
@@ -111,14 +142,19 @@ impl Carrier {
         if self.again == self.on_disk {
             return Ok(());
         }
-        let machines: serde_json::Map<String, Value> = self
-            .again
-            .iter()
-            .map(|(machine, waiting)| (machine.clone(), waiting.kept()))
-            .collect();
+        let mut machines = serde_json::Map::new();
+        let mut realms: BTreeMap<&str, serde_json::Map<String, Value>> = BTreeMap::new();
+        for ((machine, realm), waiting) in &self.again {
+            let listed = match realm {
+                Some(realm) => realms.entry(realm).or_default(),
+                None => &mut machines,
+            };
+            listed.insert(machine.clone(), waiting.kept());
+        }
+        let kept = json!({ "machines": machines, "realms": realms });
         let path = state.join(WAITS);
         let written = path.with_extension("new");
-        fs::write(&written, format!("{:#}\n", json!({ "machines": machines })))?;
+        fs::write(&written, format!("{kept:#}\n"))?;
         fs::rename(&written, &path)?;
         self.on_disk = self.again.clone();
         Ok(())
@@ -135,8 +171,8 @@ impl Carrier {
     /// or was refused by its node;
     /// none once it has taken one, or before it ever failed.
     #[must_use]
-    pub fn again_at(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
-        let waits = self.again.get(machine).map(|waiting| {
+    pub fn again_at(&self, machine: Place<'_>, gift: Gift, name: &str) -> Option<u64> {
+        let waits = self.again.get(&keyed(machine)).map(|waiting| {
             let minute = waiting.failed_at.saturating_add(AGAIN_MS);
             if gift == Gift::Stop || !waiting.tried.contains(name) {
                 return minute;
@@ -152,7 +188,7 @@ impl Carrier {
     /// When the press's road may ask `machine` again for `gift` of the
     /// stop kept under `name`, a stop on everything whose run there
     /// keeps failing (`every.rs`); none for any other gift.
-    fn slow_for(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
+    fn slow_for(&self, machine: Place<'_>, gift: Gift, name: &str) -> Option<u64> {
         let (_, until) = self.slow_until(machine, name)?;
         (gift == Gift::Stop).then_some(until)
     }
@@ -161,13 +197,13 @@ impl Carrier {
     /// `gift` of the stop kept under `name`, in milliseconds, as a journal
     /// line says it; none as [`Carrier::again_at`] gives none.
     #[must_use]
-    pub fn again_in(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
+    pub fn again_in(&self, machine: Place<'_>, gift: Gift, name: &str) -> Option<u64> {
         let until = self.again_at(machine, gift, name)?;
         // A run the press's road saw fail is a failure of the machine's
         // too, noted no earlier than its longer wait began.
         let failed_at = self
             .again
-            .get(machine)
+            .get(&keyed(machine))
             .map(|waiting| waiting.failed_at)
             .max(self.alone_at(machine, name))?;
         Some(until.saturating_sub(failed_at))
@@ -176,10 +212,8 @@ impl Carrier {
     /// When the stop kept under `name` last failed alone for `machine`,
     /// one that couldn't start here for it or that its node refused, in
     /// milliseconds; none where it never did.
-    pub(super) fn alone_at(&self, machine: &str, name: &str) -> Option<u64> {
-        self.alone
-            .get(&(machine.to_owned(), name.to_owned()))
-            .copied()
+    pub(super) fn alone_at(&self, machine: Place<'_>, name: &str) -> Option<u64> {
+        self.alone.get(&(keyed(machine), name.to_owned())).copied()
     }
 
     /// Whether `machine` couldn't take what it was given and is still
@@ -187,7 +221,7 @@ impl Carrier {
     /// waits at least the minute after its last failure, so a machine
     /// that failed in this look is given nothing more in it, but for a
     /// failure that was one stop's alone, which holds back that stop.
-    pub(super) fn waits(&self, machine: &str, at: u64, gift: Gift, name: &str) -> bool {
+    pub(super) fn waits(&self, machine: Place<'_>, at: u64, gift: Gift, name: &str) -> bool {
         self.again_at(machine, gift, name)
             .is_some_and(|until| at < until)
     }
@@ -211,8 +245,8 @@ impl Carrier {
     /// minute after `at`, leaving every other stop free to reach it. A
     /// stop is tried only once its hold is let go, so none stands here to
     /// keep.
-    pub(super) fn hold_alone(&mut self, machine: &str, name: &str, at: u64) {
-        self.alone.insert((machine.to_owned(), name.to_owned()), at);
+    pub(super) fn hold_alone(&mut self, machine: Place<'_>, name: &str, at: u64) {
+        self.alone.insert((keyed(machine), name.to_owned()), at);
     }
 
     /// Notes whether `machine` took `gift` of the stop kept under `name`,
@@ -242,21 +276,22 @@ impl Carrier {
     /// stamp ever come from elsewhere.
     pub(super) fn took(
         &mut self,
-        machine: &str,
+        machine: Place<'_>,
         at: u64,
         gift: Gift,
         name: &str,
         failed: Option<&Failed>,
     ) {
         let Some(failed) = failed else {
-            self.again.remove(machine);
-            self.slow.retain(|(slowed, _), _| slowed != machine);
+            let taken = keyed(machine);
+            self.again.remove(&taken);
+            self.slow.retain(|(slowed, _), _| *slowed != taken);
             return;
         };
         if failed.alone {
             self.hold_alone(machine, name, at);
             if failed.refused
-                && let Some(waiting) = self.again.get_mut(machine)
+                && let Some(waiting) = self.again.get_mut(&keyed(machine))
             {
                 waiting.wait = AGAIN_MS;
             }
@@ -279,16 +314,13 @@ impl Carrier {
 
     /// Holds `machine` the minute after `at`, as after any failure there,
     /// and answers how it waits.
-    pub(super) fn held(&mut self, machine: &str, at: u64) -> &mut Waiting {
-        let waiting = self
-            .again
-            .entry(machine.to_owned())
-            .or_insert_with(|| Waiting {
-                failed_at: at,
-                backed_from: at,
-                wait: AGAIN_MS,
-                tried: BTreeSet::new(),
-            });
+    pub(super) fn held(&mut self, machine: Place<'_>, at: u64) -> &mut Waiting {
+        let waiting = self.again.entry(keyed(machine)).or_insert_with(|| Waiting {
+            failed_at: at,
+            backed_from: at,
+            wait: AGAIN_MS,
+            tried: BTreeSet::new(),
+        });
         waiting.failed_at = waiting.failed_at.max(at);
         waiting
     }

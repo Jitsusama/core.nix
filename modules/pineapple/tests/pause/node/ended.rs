@@ -194,7 +194,7 @@ fn an_end_a_node_refuses_as_sent_before_the_copy_it_holds_is_asked_again_until_i
             to_room(gives),
             stands_as_sent(&here),
             noted_of_room(&state),
-            carrier.again_in("room", Gift::Removal, NAME)
+            carrier.again_in(("room", None), Gift::Removal, NAME)
         ),
         (
             vec![refused(5_000)],

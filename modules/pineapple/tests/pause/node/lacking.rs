@@ -59,7 +59,7 @@ pub(super) fn let_go(machine: &str, what: &str, name: &str) -> String {
 /// The look at which the carrier next gives the room the resume of
 /// the stop: the room waits to be tried again.
 fn resume_due(carrier: &Carrier) -> u64 {
-    let due = carrier.again_at("room", Gift::Resume, NAME);
+    let due = carrier.again_at(("room", None), Gift::Resume, NAME);
     due.expect("the room waits to be tried again")
 }
 
@@ -250,7 +250,7 @@ fn a_room_whose_give_may_have_landed_is_not_noted_as_lacking_by_a_later_one_no_l
     let held = noted(&state, NAME);
     here.unreached = Some(LINK_DOWN);
     let due = carrier
-        .again_at("room", Gift::Stop, NAME)
+        .again_at(("room", None), Gift::Stop, NAME)
         .expect("it waits to be tried again");
 
     look(&mut carrier, &named, &state, due, &mut here);
@@ -265,7 +265,7 @@ fn a_room_whose_give_may_have_landed_is_not_noted_as_lacking_by_a_later_one_no_l
     keep(&state, NAME, &resumed(&record));
     here.unreached = None;
     let due = carrier
-        .again_at("room", Gift::Resume, NAME)
+        .again_at(("room", None), Gift::Resume, NAME)
         .expect("it waits to be tried again");
 
     let gives = look(&mut carrier, &named, &state, due, &mut here);
@@ -601,7 +601,7 @@ fn a_machine_whose_run_of_a_stop_never_ran_is_owed_its_resume_all_the_same() {
     );
     keep(&state, NAME, &resumed(&record));
     here.unreached = None;
-    let due = carrier.again_at("mac", Gift::Resume, NAME);
+    let due = carrier.again_at(("mac", None), Gift::Resume, NAME);
     let due = due.expect("the Mac waits to be tried again");
     let ran = runs_on(&here, "mac");
 

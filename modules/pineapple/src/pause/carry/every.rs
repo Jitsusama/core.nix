@@ -152,6 +152,7 @@ use super::super::{AT_ONCE, PAUSED, Runs, Took, held_now, unstarted};
 use super::node::{self, Act, Answer};
 use super::note::Note;
 use super::unsure;
+use super::waits::{Place, keyed};
 use super::{
     AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Failed, Gift, Here, LeftOut, answered_at,
     kept_no_longer, stands,
@@ -416,17 +417,18 @@ impl Carrier {
     /// in that realm, one after another, and which are asked is
     /// settled before any is, so what one realm's ask comes to keeps
     /// the same machine's other realm from nothing: one realm's node
-    /// out of reach says nothing of another's. A realm that takes the
-    /// stop after another failed in the look leaves the waits that
-    /// failure set, so the realm that failed is asked again when the
-    /// journal's line says it is. One that fails is
+    /// out of reach says nothing of another's. Each realm's waits
+    /// are its own (`waits.rs`), so a realm that takes the stop
+    /// leaves the waits another's failure set, and the realm that
+    /// failed is asked again when the journal's line says it is.
+    /// One that fails is
     /// asked again, where the stop may have landed as where it can't
     /// have, until it answers that it holds the stop: a minute on, or
     /// longer where its run keeps failing ([`Carrier::slowed`]), a
-    /// wait that a look finding the machine out of reach ends, since
-    /// what its runs did before says nothing of them once it is back:
-    /// out of reach in each realm it asked it in, since one that
-    /// answered in another is in reach, and its run failed there.
+    /// wait that a look finding the machine out of reach in that
+    /// realm ends, since what its runs did before says nothing of
+    /// them once it is back; what its name answers in another realm
+    /// says nothing of this one.
     /// Answers each it asked, but one whose stop stood no longer
     /// once it answered, or whose pause was undone by then, which is
     /// its resume's, and one whose
@@ -454,8 +456,7 @@ impl Carrier {
         }
         let owed = self.owed_later(here, name, machines);
         let mut carried = Vec::new();
-        let mut missed = BTreeSet::new();
-        let (mut gone, mut met) = (BTreeSet::new(), BTreeSet::new());
+        let mut gone = BTreeSet::new();
         let mut held = None;
         for one in &owed {
             let asked = later::asked(here.plan, here.state, name, one, runs);
@@ -470,13 +471,13 @@ impl Carrier {
                     // No other fares better this look, so each waits
                     // the minute and one line tells of them all.
                     for each in &owed {
-                        self.hold_alone(&each.machine, name, answered);
+                        self.hold_alone(each.place(), name, answered);
                     }
                     carried.push(tried(name, one, Some(format!("{SHUT}: {why}"))));
                     break;
                 }
                 Err(Unasked::Unsent(why)) => {
-                    self.hold_alone(&one.machine, name, answered);
+                    self.hold_alone(one.place(), name, answered);
                     Some(why)
                 }
                 Ok(Asked {
@@ -487,13 +488,13 @@ impl Carrier {
                     let away = fell
                         .as_ref()
                         .is_some_and(|fell| fell.how.never_ran && !fell.by_run);
-                    let seen = if away { &mut gone } else { &mut met };
-                    seen.insert(&one.machine);
-                    let at = (here.at, answered);
+                    if away {
+                        gone.insert(keyed(one.place()));
+                    }
                     let fared = (&took, fell.as_ref());
-                    let failed = self.asked_later(&one.machine, name, at, fared, &mut missed);
+                    let failed = self.asked_later(one.place(), name, answered, fared);
                     if let Some(why) = unnoted {
-                        self.hold_alone(&one.machine, name, answered);
+                        self.hold_alone(one.place(), name, answered);
                         let told = unsure::told(name, one, failed.as_deref(), &why);
                         self.aside.push(told);
                         continue;
@@ -503,8 +504,7 @@ impl Carrier {
             };
             carried.push(tried(name, one, failed));
         }
-        self.slow
-            .retain(|(slowed, _), _| met.contains(slowed) || !gone.contains(slowed));
+        self.slow.retain(|(slowed, _), _| !gone.contains(slowed));
         match held {
             Some(at) => self.passed_over(name, at),
             None => self.passed_by(name),
@@ -524,7 +524,7 @@ impl Carrier {
     /// realm is asked in its others for as long as the stop stands.
     fn owed_later(&self, here: Here<'_>, name: &str, machines: &[Reached]) -> Vec<Reached> {
         let mut owed = self.the_presss(here.state, name, machines);
-        owed.retain(|one| !self.waits(&one.machine, here.at, Gift::Stop, name));
+        owed.retain(|one| !self.waits(one.place(), here.at, Gift::Stop, name));
         owed
     }
 
@@ -564,13 +564,11 @@ impl Carrier {
 
     /// Notes how `machine` fared, by what it `took` and how it `fell`,
     /// with the stop kept under `name` when the press's road asked
-    /// it, in a look begun at `looked` and answering at `at`, and
-    /// answers why it failed where it did. One that took it waits on
-    /// nothing, but for one among `missed`, those that failed
-    /// earlier in this look, in another realm: the waits that
-    /// failure set stand, or the realm that failed would be asked
-    /// again at the next look while its line says a minute. One
-    /// that failed is named among `missed`, and waits as after any
+    /// it, answering at `at`, and answers why it failed where it
+    /// did. One that took it waits on nothing in that realm; the
+    /// waits a failure of its name set in another realm stand, kept
+    /// as they are by realm. One
+    /// that failed waits as after any
     /// failure of a give: the minute,
     /// as a machine, or as that stop alone where nothing was sent or
     /// its node refused it. Where only what it took couldn't be
@@ -580,24 +578,20 @@ impl Carrier {
     /// time ([`Carrier::slowed`]).
     fn asked_later(
         &mut self,
-        machine: &str,
+        machine: Place<'_>,
         name: &str,
-        (looked, at): (u64, u64),
+        at: u64,
         (took, fell): (&Took, Option<&Fell>),
-        missed: &mut BTreeSet<String>,
     ) -> Option<String> {
         if took.failed.is_empty() {
-            if !missed.contains(machine) {
-                self.took(machine, at, Gift::Stop, name, None);
-            }
+            self.took(machine, at, Gift::Stop, name, None);
             return None;
         }
-        missed.insert(machine.to_owned());
         match fell {
             Some(fell) => {
                 self.took(machine, at, Gift::Stop, name, Some(&fell.how));
                 if fell.by_run && !fell.how.alone {
-                    self.slowed(machine, name, (looked, at));
+                    self.slowed(machine, name, at);
                 }
             }
             None => self.hold_alone(machine, name, at),
@@ -606,13 +600,13 @@ impl Carrier {
     }
 
     /// Has the press's road wait longer to ask `machine` again the
-    /// stop kept under `name`, a run there having failed at `at`, in
-    /// a look begun at `looked`, once its node had answered that the
+    /// stop kept under `name`, a run there having failed at `at`,
+    /// once its node had answered that the
     /// act isn't for it: a minute the first time, and twice as long
     /// after each look it fails in again, up to an hour, until a run
     /// there lands or a look finds the machine out of reach. A
-    /// machine listed in two realms whose run fails in both in one
-    /// look has failed once, so its wait grows once. A machine whose
+    /// machine listed in two realms waits so in each by itself, a
+    /// look asking it once in each. A machine whose
     /// node answers and
     /// whose run fails is in reach, so asking again each minute mends
     /// nothing a minute didn't: a room another machine made answers
@@ -627,10 +621,9 @@ impl Carrier {
     /// made ends so each time, by its owners' word on 11 Dec, and
     /// nothing tells that from a link slow to be proven, which so
     /// lands at most as long again after it is proven as it took.
-    fn slowed(&mut self, machine: &str, name: &str, (looked, at): (u64, u64)) {
-        let key = (machine.to_owned(), name.to_owned());
+    fn slowed(&mut self, machine: Place<'_>, name: &str, at: u64) {
+        let key = (keyed(machine), name.to_owned());
         let wait = match self.slow.get(&key) {
-            Some(slow) if slow.failed_at >= looked => slow.wait,
             Some(slow) => slow.wait.saturating_mul(2).min(AGAIN_MOST_MS),
             None => AGAIN_MS,
         };
@@ -647,8 +640,8 @@ impl Carrier {
     /// `machine` once its node had answered, and when the press's
     /// road may ask it again, each in milliseconds; none where none
     /// has failed so since one landed.
-    pub(super) fn slow_until(&self, machine: &str, name: &str) -> Option<(u64, u64)> {
-        let slow = self.slow.get(&(machine.to_owned(), name.to_owned()))?;
+    pub(super) fn slow_until(&self, machine: Place<'_>, name: &str) -> Option<(u64, u64)> {
+        let slow = self.slow.get(&(keyed(machine), name.to_owned()))?;
         Some((slow.failed_at, slow.failed_at.saturating_add(slow.wait)))
     }
 
@@ -697,7 +690,7 @@ impl Carrier {
     ) {
         let asked = (target.machine.clone(), name.to_owned());
         self.unasked.insert(asked, at);
-        self.again.remove(&target.machine);
+        self.again.remove(&keyed(target.place()));
         self.left_out.push(LeftOut {
             name: name.to_owned(),
             machine: target.machine.clone(),
