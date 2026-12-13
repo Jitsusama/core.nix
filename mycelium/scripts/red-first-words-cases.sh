@@ -1,8 +1,10 @@
 # shellcheck shell=bash
 # The red-first check's cases of a test's words: a test that arrives in
 # another file is the same test where Rust reads the same words there,
-# and another where it does not. Sourced by red-first-names-test.sh once
-# its repository stands, and laid through its `commit`.
+# and another where it does not; and of a byte the shell can't hold as
+# it reads a patch, under which a test would be read as none. Sourced by
+# red-first-names-test.sh once its repository stands, and laid through
+# its `commit`.
 
 : "${check:?Source red-first-words-cases.sh from red-first-names-test.sh}" "${failed:?}"
 
@@ -474,3 +476,33 @@ for shape in $'("a\\"b  c"' $'(\'\\"\', "a  b"' $'m!(\'\\x41\'"\'", "a  b"' \
   along "whole$((whole += 1))" "        let it = ${shape},   1);" "    let it = ${shape}, 1);" \
     "code laid again after such a string is the same code: ${shape}"
 done
+# A NUL byte in a Rust file is lost to the shell a patch is read in,
+# and the reader's place with it: the character it stood as closes one
+# byte early, the string after it is read as code, and a test under
+# what that leaves open is read as none. A change with such a byte in
+# its Rust is not judged, whichever commit of it holds the byte, and
+# one that writes the byte as an escape, or holds it in a file that is
+# no Rust, is judged as any is.
+nul_laid() {
+  printf 'macro_rules! pair { () => { (\047%b\047"\047/*") }; }\n' "$1" > tests/nul.rs
+  printf '%s\n' '#[test]' 'fn hidden() {}' '// */' >> tests/nul.rs
+}
+nul_said="Can't judge: tests/nul.rs holds a NUL byte between "
+git checkout -q -b nul main
+nul_laid '\0'
+commit 'test(tests): add a case under a NUL byte'
+expect 2 main nul "${nul_said}" "a test under a NUL byte in its file is not judged"
+git checkout -q -b nul-gone nul
+nul_laid '\\0'
+commit 'test(tests): write the byte as an escape'
+expect 2 main nul-gone "${nul_said}" \
+  "a NUL byte one commit lays and the next takes out is not judged"
+git checkout -q -b nul-escaped main
+nul_laid '\\0'
+commit 'test(tests): add a case under an escaped byte'
+expect 0 main nul-escaped "1 red first, 0 pins that passed before." \
+  "a test under a byte written as an escape is judged as any"
+printf 'a\0b\n' > tests/held.bin
+commit 'test(tests): hold a NUL byte in no Rust'
+expect 0 main nul-escaped "1 red first, 0 pins that passed before." \
+  "a NUL byte in a file that is no Rust is no matter"
