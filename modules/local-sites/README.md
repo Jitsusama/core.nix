@@ -52,14 +52,19 @@ that are neither an object nor null or a page that is one of the home's
 own files, is left out alone and named in its log with why, and every
 other row is built; the line the home says as it builds counts the rows
 left out. A record that isn't JSON, or holds no list of sites, keeps the
-last build, and the build passes. Three faults of what sessions write
+last build, and the build passes. Four faults of what sessions write
 fail it instead, each said in one line, by a code the builder keeps for
 them, so the home's service fails: a record that can't be opened, which
 keeps the last build where a home was built before and, where none was,
 leaves the home built all the same, of the rows declared; a record with
 rows of which none can be read, which does the same; and a link in the
 documents that leads a declared row to one of the home's own files, which
-is named, the row listed with no strip written through it. A record that
+is named, the row listed with no strip written through it; and whatever
+in the documents stands in the way of a file of the home's own, a folder
+of its name among them, which is named and passed over, every other file
+written. A file of the home's own that isn't UTF-8 is written over, and
+each build writes its copies under a name of its own, so one the path
+unit starts beside a switch's takes nothing of the other's. A record that
 is no plain file, a pipe among them, is refused as one that can't be
 opened, before it is read. A switch goes on past that code alone, saying
 in a line of its own that the home wasn't built and the last one still

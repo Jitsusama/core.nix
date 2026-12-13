@@ -13,6 +13,7 @@ use std::sync::atomic::Ordering;
 use secret_asks::ask::WAITS_MS;
 use serde_json::{Value, json};
 
+use super::unread::UNREADABLE;
 use super::{Stood, TURNED, WITHHELD};
 
 /// The reason the second ask gives, where the first gave another.
@@ -256,7 +257,11 @@ fn a_yes_whose_ask_is_written_over_and_shut_once_read_runs_nothing_and_is_told_i
     });
     let answer = stood.engine.release(&yes);
     assert_eq!(
-        answer["error"]["code"], "failed",
+        (
+            answer["error"]["code"].as_str(),
+            answer["error"]["message"].as_str()
+        ),
+        (Some("failed"), Some(UNREADABLE)),
         "a yes to an ask written over and shut once it was read, by an account a file's \
          mode binds: {answer}"
     );
@@ -272,10 +277,17 @@ fn a_yes_whose_ask_is_written_over_and_shut_once_read_runs_nothing_and_is_told_i
         "an answer was written for an ask written over and shut"
     );
     stood.read_nothing();
+    // Held to what the journal wasn't told alone, an engine that
+    // told it nothing of the order an asker would pick passed (a
+    // council, 2026-12-13).
     assert_eq!(
-        told_it_changed_as_read(&stood),
-        0,
-        "the journal is told an ask's file changed where its second reading couldn't be made"
+        stood.told_holding("'s file c"),
+        [format!(
+            "<5>secret-asks: {}'s file can't be read at a yes: {}",
+            stood.id,
+            std::io::Error::from_raw_os_error(libc::EACCES)
+        )],
+        "what the journal is told of an ask's file written over and shut once a yes read it"
     );
     stood.takes_mode(0o600);
     let answer = stood.engine.release(&yes);
@@ -284,6 +296,102 @@ fn a_yes_whose_ask_is_written_over_and_shut_once_read_runs_nothing_and_is_told_i
         &answer,
         "sent again once an ask written over and shut opens",
     );
+}
+
+#[test]
+fn a_yes_to_an_ask_shut_then_written_over_and_opened_as_it_read_is_told_it_cant_be_read() {
+    // The other order an asker has: shut as the yes begins, then
+    // another ask written over it and opened before the asks are
+    // held. Nothing the yes read is of the file, so it takes
+    // nothing in and says nothing of a writing it can't know of;
+    // the next yes reads the file whole, is told the ask changed
+    // and has the journal told of the ask it takes in. No case
+    // laid it (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("shut-over-opens");
+    let yes = stood.yes();
+    let second = stood.second();
+    let why = stood.shut();
+    let file = stood.file();
+    stood.once_read(move || {
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600))
+            .expect("the ask's file opens again");
+        std::fs::write(&file, second).expect("another ask is written over it");
+    });
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes to an ask shut, then written over and opened as it read: {answer}"
+    );
+    let row = stood.row();
+    assert!(
+        row["state"] == "waiting" && !row.to_string().contains(OTHER),
+        "after a yes to an ask shut, then written over and opened, the row doesn't draw the \
+         ask it showed, waiting: {row}"
+    );
+    assert_eq!(
+        stood.told_holding("'s file c"),
+        [format!(
+            "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
+            stood.id
+        )],
+        "what the journal is told of an ask's file shut, then written over and opened"
+    );
+    let answer = stood.engine.release(&yes);
+    left_the_second(
+        &stood,
+        &answer,
+        "sent again once an ask shut and written over opens",
+    );
+    assert_eq!(
+        stood.told_holding(" asked by ").len(),
+        2,
+        "the journal isn't told of the ask taken in where the one shut was written over"
+    );
+}
+
+#[test]
+fn a_yes_past_an_asks_ten_minutes_ends_no_ask_written_over_and_shut_once_it_was_read() {
+    // Past the ten minutes a yes ends the ask held, where its two
+    // readings are alike. Unlike by a file shut, the yes ended it
+    // too, and its answer's writing took away, unread, an ask
+    // written over it since: what its sibling above holds no yes
+    // does, reached by a mode (a council, 2026-12-13). The yes
+    // ends nothing, and the tidy ends the ask as it ends any.
+    let stood = Stood::with_an_ask("over-shut-late");
+    let yes = stood.yes();
+    let said: Value =
+        serde_json::from_str(&std::fs::read_to_string(stood.file()).expect("the ask reads"))
+            .expect("the ask is JSON");
+    let asked = said["asked_ms"].as_i64().expect("the ask says when");
+    stood.now.store(asked + WAITS_MS + 1, Ordering::SeqCst);
+    let (file, second) = (stood.file(), stood.second());
+    stood.once_read(move || {
+        std::fs::write(&file, second).expect("another ask is written over it");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000))
+            .expect("the ask's file is shut");
+    });
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes past its ask's ten minutes, the ask written over and shut once read, by an \
+         account a file's mode binds: {answer}"
+    );
+    assert_eq!(
+        stood.answered(),
+        "",
+        "a yes past its ask's ten minutes answered an ask written over and shut once read"
+    );
+    stood.takes_mode(0o600);
+    let stands = std::fs::read_to_string(stood.file()).unwrap_or_default();
+    assert!(
+        stands.contains(OTHER),
+        "after such a yes, the ask written over and shut doesn't stand as written: {stands:?}"
+    );
+    stood.read_nothing();
+    stood.engine.tidy();
+    stood.waits_no_more();
 }
 
 #[test]

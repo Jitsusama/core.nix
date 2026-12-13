@@ -677,7 +677,8 @@ in
   # row of, says so and fails by a code of its own, the builder's RECORD.
   # So does one that builds a first home without the record, there being
   # no last build to keep, or that lists a declared row past a link in the
-  # documents leading to a file of the home's own. The service below fails
+  # documents leading to a file of the home's own, or that passes over a
+  # file of its own the documents won't take. The service below fails
   # with it. The switch goes on past that code alone, saying in a line of
   # its own that the last home still serves, or that one was built past
   # what the builder said, and that it builds again when the record next

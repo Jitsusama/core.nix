@@ -12,7 +12,7 @@ pub const SHOW: [&str; 7] = [
     "-p",
     "StateChangeTimestamp",
     "-p",
-    "Transient,Description,Result",
+    "Transient,Description,Result,TriggeredBy",
 ];
 
 /// From what `systemctl show` says of `unit`: when it last changed state,
@@ -28,6 +28,17 @@ pub fn shown_from(unit: &str, said: &str) -> (Option<i64>, bool) {
     let run = value("Transient") == Some("yes")
         && value("Description").is_some_and(|d| started_by_systemd_run(unit, d));
     (since, run)
+}
+
+/// The timer `said` names among what starts the unit, as `systemctl show`
+/// says it, each unit's name after a space: the first, when it names one.
+/// A socket or a path that starts it is no timer: neither starts it again
+/// by the clock.
+pub fn timer_from(said: &str) -> Option<String> {
+    once(said, "TriggeredBy")?
+        .split_whitespace()
+        .find(|starter| kind(starter) == Some("timer"))
+        .map(str::to_owned)
 }
 
 /// Whether `unit` is a scope systemd failed with a result of `resources`:
@@ -47,8 +58,12 @@ pub fn emptied(unit: &str, said: &str) -> bool {
 
 /// Whether `unit` is a scope, by the kind systemd names it with.
 fn scope(unit: &str) -> bool {
-    unit.rsplit_once('.')
-        .is_some_and(|(_, kind)| kind == "scope")
+    kind(unit) == Some("scope")
+}
+
+/// The kind systemd names `unit` with, after its name's last dot.
+fn kind(unit: &str) -> Option<&str> {
+    unit.rsplit_once('.').map(|(_, kind)| kind)
 }
 
 /// The lines of `listed`, as `systemctl --failed` says them, a unit first
@@ -85,6 +100,7 @@ pub fn failed_from(listed: &str, show: impl Fn(&str) -> String) -> Vec<Failed> {
                 unit: unit.to_owned(),
                 since,
                 run,
+                timer: timer_from(&shown),
             })
         })
         .collect()
@@ -121,7 +137,14 @@ mod tests {
             .filter(|pair| pair[0] == "-p")
             .flat_map(|pair| pair[1].split(','))
             .collect();
-        for key in ["StateChangeTimestamp", "Transient", "Description", "Result"] {
+        let read = [
+            "StateChangeTimestamp",
+            "Transient",
+            "Description",
+            "Result",
+            "TriggeredBy",
+        ];
+        for key in read {
             assert!(
                 asked.contains(&key),
                 "the watch reads {key} but doesn't ask systemd for it: {asked:?}"
@@ -252,6 +275,7 @@ mod tests {
             unit: unit.into(),
             since: Some(50),
             run: false,
+            timer: None,
         };
         assert_eq!(
             failed_from(listed, show),
@@ -261,12 +285,58 @@ mod tests {
         );
     }
 
+    /// merge-asks.service's two lines as the main machine's systemd said
+    /// them on 13 December, and what it says of a unit nothing starts.
+    #[test]
+    fn the_timer_that_starts_a_failed_unit_is_read_from_what_systemd_says_starts_it() {
+        let listed = "merge-asks.service loaded failed failed Merge asks\n\
+                      camera.service loaded failed failed Camera\n";
+        let show = |unit: &str| {
+            if unit == "merge-asks.service" {
+                "TriggeredBy=merge-asks.timer\nStateChangeTimestamp=@1797181387".to_owned()
+            } else {
+                "TriggeredBy=\nStateChangeTimestamp=@50".to_owned()
+            }
+        };
+        let timers: Vec<Option<String>> = failed_from(listed, show)
+            .into_iter()
+            .map(|f| f.timer)
+            .collect();
+        assert_eq!(
+            timers,
+            [Some("merge-asks.timer".to_owned()), None],
+            "a failed unit lost the timer that starts it, or one nothing starts gained one"
+        );
+        for (said, timer, why) in [
+            (
+                "TriggeredBy=camera.socket camera.timer",
+                Some("camera.timer"),
+                "a timer said after a socket",
+            ),
+            ("TriggeredBy=camera.socket", None, "a socket alone"),
+            (
+                "TriggeredBy=camera.timers",
+                None,
+                "a name only like a timer's",
+            ),
+            ("Result=success", None, "nothing said of what starts it"),
+            (
+                "TriggeredBy=a.timer\nTriggeredBy=b.timer",
+                None,
+                "what starts it said twice",
+            ),
+        ] {
+            assert_eq!(timer_from(said).as_deref(), timer, "{why} was misread");
+        }
+    }
+
     #[test]
     fn a_run_systemd_run_started_is_left_out_unless_someone_holds_it() {
         let failed = |unit: &str, run: bool| Failed {
             unit: unit.into(),
             since: Some(50),
             run,
+            timer: None,
         };
         let mut read = vec![
             failed("q16-rc47-build.service", true),

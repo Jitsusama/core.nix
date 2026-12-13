@@ -2685,7 +2685,7 @@ mod tests {
     // #1663's council (8 December): no test took a session parked in no
     // host past what its cell says and on through the chooser.
     #[test]
-    fn a_session_parked_in_no_host_that_no_stop_keeps_is_carried_to_a_room() {
+    fn a_session_parked_in_no_host_that_no_stop_keeps_is_carried_to_a_machine() {
         let lines = looks_at(&[carriable("s1", &json!({}))], ease::DAILY);
         assert_eq!(carried_to(&lines), [("s1", "tern")], "{lines:?}");
         let written_in = carriable("s1", &json!({"driven": true}));
@@ -2706,7 +2706,7 @@ mod tests {
     // use, so a look passes it over and its refusal spends none of the
     // day's carries.
     #[test]
-    fn a_session_saying_it_would_refuse_a_room_is_asked_to_go_to_none() {
+    fn a_session_saying_it_would_refuse_a_machine_is_asked_to_go_to_none() {
         let holds = json!({"refusesRooms": "it holds /basin/trees/kestrel, which no room takes"});
         let lines = looks_at(&[carriable("s1", &holds), carriable("s2", &json!({}))], 1);
         assert_eq!(
@@ -2726,7 +2726,7 @@ mod tests {
     }
 
     #[test]
-    fn what_a_session_says_of_refusing_rooms_in_no_shape_read_keeps_it() {
+    fn what_a_session_says_of_refusing_machines_in_no_shape_read_keeps_it() {
         for unread in [
             json!(""),
             json!("  "),
@@ -2775,7 +2775,7 @@ mod tests {
     // #1678's council (8 December): `false` is what a harness is likeliest
     // to write to say it would refuse none, and it reads as unreadable.
     #[test]
-    fn false_said_of_refusing_rooms_cant_be_read_and_keeps_its_session() {
+    fn false_said_of_refusing_machines_cant_be_read_and_keeps_its_session() {
         let said = carriable("s1", &json!({"refusesRooms": false}));
         let lines = looks_at(&[said], ease::DAILY);
         assert!(carried_to(&lines).is_empty(), "{lines:?}");
