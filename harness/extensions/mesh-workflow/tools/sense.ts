@@ -423,23 +423,27 @@ interface Armed {
 }
 
 /**
- * What a move carries of a wait ending at `until`, or going on from
- * there where it is `still`; nothing once it ended.
+ * What a move carries of `at`'s wait ending at `until`, or standing
+ * where it is `still`, written then with an hour's end from the move
+ * for a version that knows no such wait; nothing once it ended.
  */
 function carryOf(
+	at: Waiting,
 	until: number,
 	still: boolean,
 	cell: string,
-	state: SenseState,
 	under: () => Armed | undefined,
 ): JobCarry {
+	const { state } = at;
 	return {
 		what: () =>
 			under()?.ended()
 				? undefined
 				: ({
 						kind: SENSE_WAIT_WORK,
-						until,
+						until: still
+							? clock(at).getTime() + WAIT_MOST_SECONDS * 1000
+							: until,
 						...(still ? { still } : {}),
 						cell,
 						seen: { ...state.seen },
@@ -449,8 +453,8 @@ function carryOf(
 	};
 }
 
-/** What a wait says as its job's result; `timeUp` where only its time passed. */
-type Outcome = { summary: string; failed?: true; timeUp?: true };
+/** What a wait says as its job's result. */
+type Outcome = { summary: string; failed?: true };
 
 /** What a wait says when the tray gave no answer to read. */
 function unread(tray: {
@@ -474,7 +478,6 @@ function wordOf(records: readonly Sensed[], passed: number): Outcome {
 function noWord(seconds: number, passed: number): Outcome {
 	return {
 		summary: `No word in ${seconds} seconds of what this cell wants. Its senses still stand: carry on, or wait again with mesh_sense; leave seconds out and the wait stands until word comes, its time passing starting no turn.${passedOver(passed)}`,
-		timeUp: true,
 	};
 }
 
@@ -486,6 +489,8 @@ interface Running {
 	readonly seconds: number;
 	readonly pause: (ms: number, signal: AbortSignal) => Promise<void>;
 	readonly signal: AbortSignal;
+	/** Whether it named no time, and so reads on until there is word. */
+	readonly still: boolean;
 }
 
 /**
@@ -507,7 +512,7 @@ async function wordByReading(
 	let read = first;
 	let failed = 0;
 	let passed = 0;
-	for (let reads = 0; reads < READS_MOST; reads++) {
+	for (let reads = 0; by.still || reads < READS_MOST; reads++) {
 		if ("unanswered" in read) {
 			failed++;
 			if (failed > AWAY_MOST || by.left() < 1) return unread(read);
@@ -534,16 +539,20 @@ async function wordByReading(
 /**
  * Wait until `until` for word of what the cell wants, as the tray's
  * records say it, asking again past each record that said nothing;
- * nothing once `signal` fired.
+ * nothing once `signal` fired. A wait that is `still` has no end: it
+ * asks an hour at a time, and an hour passing says nothing.
  */
 async function wordBy(
 	waiting: Waiting,
 	until: number,
+	still: boolean,
 	signal: AbortSignal,
 ): Promise<Outcome | undefined> {
 	const { tray, state } = waiting;
 	const pause = waiting.pause ?? letPass;
-	const left = () => Math.ceil((until - clock(waiting).getTime()) / 1000);
+	const now = () => clock(waiting).getTime();
+	const left = () =>
+		still ? WAIT_MOST_SECONDS : Math.ceil((until - now()) / 1000);
 	const seconds = Math.max(1, left());
 	const standing = await tray.read(undefined, signal);
 	if (signal.aborted) return undefined;
@@ -569,6 +578,7 @@ async function wordBy(
 	// the tray's own numbers bound it all the same.
 	let spent = 0;
 	while (spent < ASKS_MOST) {
+		const from = now();
 		const changed = await tray.wait(
 			Math.min(Math.max(1, left()), WAIT_MOST_SECONDS),
 			after,
@@ -581,7 +591,8 @@ async function wordBy(
 			const read = await tray.read(undefined, signal);
 			if (signal.aborted) return undefined;
 			if (!("unanswered" in read)) {
-				return wordByReading(waiting, read, { left, seconds, pause, signal });
+				const by = { left, seconds, pause, signal, still };
+				return wordByReading(waiting, read, by);
 			}
 		}
 		if ("unanswered" in changed) {
@@ -596,6 +607,14 @@ async function wordBy(
 			return unread(changed);
 		}
 		passed += changed.passed ?? 0;
+		if (still && changed.last === undefined && changed.records.length === 0) {
+			// A tray that says the hour passed before it did is asked again
+			// a quarter minute on, never at once.
+			const early = now() - from < WAIT_MOST_SECONDS * 1000;
+			if (early) await pause(READ_AGAIN_MS, signal);
+			if (signal.aborted) return undefined;
+			continue;
+		}
 		// A record of a watch's sense is that watch's to tell: asked past.
 		const records = ofOwn(state, changed.records);
 		if (records.length > 0 || changed.records.length === 0) spent++;
@@ -617,28 +636,6 @@ async function wordBy(
 		summary: `The tray answered ${ASKS_MOST} times with records that say nothing of what this cell wants, so the wait ended. Its senses still stand; read them with mesh_sense read.`,
 		failed: true,
 	};
-}
-
-/**
- * Wait until `until` and, where the wait is `still`, on from there an
- * hour at a time until there is word: its time passing says nothing.
- */
-async function wordUntil(
-	waiting: Waiting,
-	until: number,
-	still: boolean,
-	signal: AbortSignal,
-): Promise<Outcome | undefined> {
-	const hour = () => clock(waiting).getTime() + WAIT_MOST_SECONDS * 1000;
-	for (let end = until; ; end = hour()) {
-		const outcome = await wordBy(waiting, end, signal);
-		if (outcome?.timeUp !== true) return outcome;
-		if (!still) return { summary: outcome.summary };
-		// A tray that says the time passed before it did is left the rest.
-		const left = end - clock(waiting).getTime();
-		if (left > 0) await (waiting.pause ?? letPass)(left, signal);
-		if (signal.aborted) return undefined;
-	}
 }
 
 /**
@@ -670,7 +667,7 @@ function arm(waiting: Waiting, job: Job, until: number, still: boolean): Armed {
 		job.finish({ summary: "The wait ended: its cell lowered what it wanted." });
 	};
 	const heard = hearingHeldBack(waiting.tray, waiting.state);
-	wordUntil({ ...waiting, tray: heard.tray }, until, still, signal)
+	wordBy({ ...waiting, tray: heard.tray }, until, still, signal)
 		.catch(
 			(error: unknown): Outcome => ({
 				summary: `The wait for word of what this cell wants ended unread: ${error instanceof Error ? error.message : String(error)}.`,
@@ -703,7 +700,7 @@ function wait(at: Local, params: SenseParams, sensing: Sensing): Answer {
 	const already = underWay(state);
 	if (already !== undefined) {
 		return answer(
-			`A wait is already under way as ${already.id}; its word arrives as a message of its own.`,
+			`A wait is already under way as ${already.id}; its word arrives as a message of its own. It ends as it was asked to: to have this one, stop ${already.id} and wait again.`,
 			{ job: already.id },
 		);
 	}
@@ -711,7 +708,7 @@ function wait(at: Local, params: SenseParams, sensing: Sensing): Answer {
 	let armed: Armed | undefined;
 	const job = sensing.hold?.(
 		`word of ${count(senses.length, "sense")}`,
-		carryOf(until, still, at.peer.signature, state, () => armed),
+		carryOf(sensing, until, still, at.peer.signature, () => armed),
 	);
 	if (job === undefined) {
 		return answer(
@@ -767,7 +764,7 @@ export function takeUpWait(
 	const still = work.still === true;
 	let armed: Armed | undefined;
 	return {
-		carry: carryOf(until, still, cell, waiting.state, () => armed),
+		carry: carryOf(waiting, until, still, cell, () => armed),
 		start: (job) => {
 			armed = arm(waiting, job, until, still);
 		},
