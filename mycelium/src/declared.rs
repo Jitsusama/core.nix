@@ -1673,7 +1673,8 @@ pub(crate) fn escaped(c: char) -> bool {
 /// Whether `c` is a format character, Unicode's category Cf: unseen, it
 /// steers how what is around it shows, such as the marks that turn or
 /// isolate a run's direction. The standard library doesn't say, so the
-/// ranges are Unicode 16's.
+/// ranges are Unicode 16's, and the tags' block whole, since a point
+/// of it that has no character yet draws as nothing all the same.
 fn formatting(c: char) -> bool {
     matches!(
         c,
@@ -1696,8 +1697,7 @@ fn formatting(c: char) -> bool {
             | '\u{13430}'..='\u{1343f}'
             | '\u{1bca0}'..='\u{1bca3}'
             | '\u{1d173}'..='\u{1d17a}'
-            | '\u{e0001}'
-            | '\u{e0020}'..='\u{e007f}'
+            | '\u{e0000}'..='\u{e007f}'
     )
 }
 

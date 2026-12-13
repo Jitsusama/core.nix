@@ -139,6 +139,7 @@ mod braked;
 mod business;
 mod link_end;
 mod maker_reads;
+mod missions;
 mod network;
 mod no_repository;
 mod nowhere;
@@ -8760,6 +8761,9 @@ struct Judgements {
     /// What the last judgement to set the sessions made of each
     /// presence, which the next keeps where it stands.
     last: Mutex<KeptSessions>,
+    /// What this node's log was told of missions that are not kept,
+    /// of the sessions whose presences it holds ([`missions::Told`]).
+    missions: missions::Told,
     /// The lines this node said of late of sessions held as what is
     /// no hold's id ([`Shared::say_held_as_no_id`]).
     no_ids: Mutex<stood::NoIds>,
@@ -11292,6 +11296,8 @@ impl<S: Store> Shared<S> {
         let judged: Vec<_> = (reading.presences.iter().zip(first))
             .map(|(presence, first)| self.judged_named(presence, &held, first, &book, &returns))
             .collect();
+        // The log is told why a mission one of them says is not kept.
+        self.judgements.missions.looks(&reading, &judged);
         let lines = {
             let made = judged.iter().filter_map(|(one, _)| one.session.as_ref());
             let made: HashSet<&str> = made.map(easing::id).collect();

@@ -61,7 +61,8 @@ reads. Of its `presence` the digest holds these fields and no other:
 a harness comes to say in its presence moves no `told` until it is
 named here, and a reader that comes to act on one shut asks for it to
 be. Of the record's own fields it holds all but `at`, `step`, `since`,
-`events`, `doing` and `landings`, with a `state` of `busy` or `idle`
+`events`, `doing`, `landings` and `mission`, with a `state` of `busy`
+or `idle`
 read as one; its `key`, `kind`, `heard` and `told` are laid on it after
 and lie outside it. The `machine` kind holds every machine of the
 realm, this one as its last minute's measure found it, each saying
