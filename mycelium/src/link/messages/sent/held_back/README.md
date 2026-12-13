@@ -1,4 +1,4 @@
-# What an End Holds Back: Its Cases
+# What an End Holds Back: Kept Beside It
 
 `tests.rs` holds the cases of `../held_back.rs`, its `tests` module,
 kept beside it so the file that holds a message back stays under
@@ -7,3 +7,7 @@ out, the count of those that wait on what a machine is known for
 and the setting aside of the rest, what an ending link keeps for
 the next and what it lets go, and that a word the last link handed
 on is kept again or counted, never dropped unjudged.
+
+`for_a_hold.rs` holds the lines an end holds for a machine a reach
+holds: their count, apart from every other, the holding of one by
+no hour, and what a keep says of them in the log.

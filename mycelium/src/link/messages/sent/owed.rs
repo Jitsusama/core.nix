@@ -75,6 +75,26 @@ impl<S: Store> End<S> {
         self.ahead.went(from, id);
     }
 
+    /// Whether `body` is a line of a session living here, by
+    /// `answered` as [`Self::went_ahead`] reads it, whose presence
+    /// this link hasn't said or has said ended: a far end that hears
+    /// this one as a worker lets such a line go, its time waited out,
+    /// for want of that presence.
+    pub(super) fn sayer_is_unsaid(
+        &self,
+        body: &Value,
+        answered: &mut Option<HashSet<String>>,
+    ) -> bool {
+        let Some(from) = body.get("from").and_then(Value::as_str) else {
+            return false;
+        };
+        if said_by_a_node(body) || self.said_answering(from) {
+            return false;
+        }
+        let answered = answered.get_or_insert_with(|| self.answered_here());
+        answered.contains(&from.to_ascii_uppercase())
+    }
+
     /// Whether this link has said, and not said ended since, the
     /// presence of a session of this machine's own that answers to
     /// `from`.

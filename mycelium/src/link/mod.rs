@@ -5271,11 +5271,9 @@ impl<S: Store> End<S> {
     /// there, and a room that links its siblings sent each of them
     /// every such line it held.
     ///
-    /// Not so a machine a reach holds, though this end tells it few
-    /// ([`Homed::few_by_a_hold`]): it may be one of the person's own,
-    /// and a line kept from it would have to outlast its hour, the
-    /// link and this end to cost that machine nothing once the hold
-    /// lifts. So it is sent each line as it was before its hold.
+    /// Not so a machine a reach holds, though this end tells it few:
+    /// it may be one of the person's own. Its lines alone are judged
+    /// as a worker's ([`Self::holds_lines_for_a_hold`]).
     const fn sends_to_a_worker(&self) -> bool {
         self.worker || (self.homed.tells_few() && !self.homed.few_by_a_hold())
     }
@@ -6923,7 +6921,9 @@ impl<S: Store> End<S> {
     /// say what its machine declares would otherwise lose the other
     /// end every word heard over an hour before, on this link and, the
     /// reach moved on, on each after it. One that says before the link
-    /// first caught up is judged by that catch-up.
+    /// first caught up is judged by that catch-up. And so is all held
+    /// back as a hold of the other machine begins or lifts
+    /// ([`Self::hold_turned`]).
     async fn retell(
         &mut self,
         few: (bool, usize, bool),
@@ -6960,14 +6960,14 @@ impl<S: Store> End<S> {
         }
         let settled = waited && !self.waits_on_a_word() && self.hearing.caught_up.is_some();
         // It was sent to as a worker by what it was taken for, and
-        // is no more: a machine now held by its reach with them,
-        // which is told few and sent each line.
+        // is no more: a machine now held by its reach with them.
         let as_a_worker = self.homed.tells_few() && !self.homed.few_by_a_hold();
         let whole_now = few && !held && !as_a_worker;
-        if settled || (whole_now && !self.worker) {
+        let all = self.hold_turned(held) || settled;
+        if all || (whole_now && !self.worker) {
             self.held_back.judge_aged_again();
         }
-        if settled && !self.held_back.is_empty() {
+        if all && !self.held_back.is_empty() {
             self.held_back.judged = true;
             let held = self.held_back.ids().cloned().collect();
             return self.send_messages(held, writing, true).await;
@@ -7316,7 +7316,7 @@ impl<S: Store> End<S> {
         self.parks_ended = ended;
         let living = self.living_in(&reading, &held);
         // No end told few is told what a holder counts, a machine a
-        // reach holds among them, though it is sent each line.
+        // reach holds among them, whatever it is sent.
         self.joined = if self.worker || self.homed.tells_few() {
             HashMap::new()
         } else {

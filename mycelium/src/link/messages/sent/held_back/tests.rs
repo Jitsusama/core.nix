@@ -372,19 +372,19 @@ async fn what_waits_is_owed_the_log_once_in_ten_minutes_with_how_many_wait_and_a
 
 /// Holds `id` back for a machine a reach holds.
 fn holds_for_a_hold(held: &mut HeldBack, id: String) {
-    held.hold(id, None);
+    held.hold_for_a_hold(id, None);
 }
 
 /// Holds `id`, held as from a worker, for a machine a reach holds
 /// instead, where one more may be held so.
 fn turns_to_a_hold(held: &mut HeldBack, id: &str) {
-    let _held = held.holds(id);
+    held.turn_to_a_hold(id);
 }
 
 /// What the log is owed now of the lines held for a machine a
 /// reach holds: how many, and how many more came past the most.
 fn held_owed(held: &mut HeldBack) -> Option<(usize, usize)> {
-    held.waits_owed(Instant::now())
+    held.holds_owed(Instant::now())
 }
 
 // A line a worker's end holds from a machine a reach holds may

@@ -8,8 +8,9 @@
 //! ([`Homed::tells_few`], [`Homed::told_as_beside`]) takes a held
 //! machine as it takes a worker, since the end tells it whole the
 //! moment it is judged one of the person's own, and meanwhile ends
-//! nothing it told it and keeps no line from it
-//! ([`Homed::few_by_a_hold`]); what it keeps
+//! nothing it told it and holds for it each line it can't yet
+//! have, one whose sayer it is left untold of among them, as many
+//! as a link holds so ([`Homed::few_by_a_hold`]); what it keeps
 //! ([`Homed::keeps_few`]) and what only a worker beside is let
 //! ([`Homed::siblings`]) never do; and an end whose own machine is
 //! held ([`Here::Held`]) answers each as one yet to learn what its
@@ -95,13 +96,14 @@ impl Homed {
     /// other, which didn't make it, is held. Such a machine may be
     /// one of the person's own, so a hold costs it nothing a worker
     /// is cut: a session this link already told it keeps its place
-    /// there past the few ([`End::fewer`]), and it is sent each line
-    /// as it was before its hold ([`End::sends_to_a_worker`]), where
-    /// a worker is told each such session ended and has each line it
-    /// can't use held an hour and kept for no link.
+    /// there past the few ([`End::fewer`]), and a line it can't
+    /// have while it may be a worker is held for it by no hour and
+    /// kept for each link after ([`End::holds_lines_for_a_hold`]),
+    /// where a worker is told each such session ended and has each
+    /// such line held an hour and kept for no link.
     ///
     /// [`End::fewer`]: crate::link::End::fewer
-    /// [`End::sends_to_a_worker`]: crate::link::End::sends_to_a_worker
+    /// [`End::holds_lines_for_a_hold`]: crate::link::End::holds_lines_for_a_hold
     pub(in crate::link) const fn few_by_a_hold(&self) -> bool {
         !self.made && matches!((self.here, self.there), (Here::Worker, There::Held))
     }
