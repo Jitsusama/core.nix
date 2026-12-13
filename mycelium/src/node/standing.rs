@@ -223,11 +223,11 @@ const READ_SHUT: [&str; 20] = [
 /// A session record's own fields that only an open launcher shows:
 /// when it was written, its step and since when it stands so, which
 /// move as its presence's do, and what it did, does next and landed,
-/// which a shut launcher reads nowhere. Its mission is among them
-/// though no launcher draws one yet: its `at` and `changes` move
-/// with every edit its session makes, and a digest that held them
-/// would wake a shut launcher for nothing it reads. A reader that
-/// comes to draw a mission reads the record when it draws.
+/// which a shut launcher reads nowhere. Its mission is among them: a
+/// launcher draws one only while it is open, its `at` and `changes`
+/// move with every edit its session makes, and a digest that held
+/// them would wake a shut launcher for nothing it reads. A reader
+/// that draws a mission reads the record when it draws.
 const SHOWN_OF_RECORD: [&str; 7] = [
     "at", "doing", "events", "landings", "mission", "since", "step",
 ];

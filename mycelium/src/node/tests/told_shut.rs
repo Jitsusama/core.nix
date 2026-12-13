@@ -196,12 +196,12 @@ async fn a_cells_record_says_no_digest_with_a_mission_with_another_or_with_none(
     );
 }
 
-// A session's digest is what a shut launcher wakes on, and no
-// launcher draws a mission, whose `at` and `changes` move with every
-// edit its session makes: so the digest holds no mission, which
-// would wake every shut launcher at each. Its record says the
-// mission as it stands, and the same digest with it, with another
-// and with none.
+// A session's digest is what a shut launcher wakes on. A launcher draws
+// a mission only while it is open, and a mission's `at` and `changes`
+// move with every edit its session makes: so the digest holds no
+// mission, which would wake every shut launcher at each. Its record
+// says the mission as it stands, and the same digest with it, with
+// another and with none.
 #[tokio::test]
 async fn a_sessions_digest_is_the_same_with_a_mission_with_another_and_with_none() {
     let (first, other) = missions();
