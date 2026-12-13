@@ -3416,7 +3416,18 @@ Three seams shape a link:
   view is counted by none; said the person's, or left out, it tells
   the node as it did. The command reads it from 13 December 2026
   and nothing of mycelium's says it yet, since a command from before
-  then refuses words that end so. A line written from a way another
+  then refuses words that end so. An attach of a held session, in
+  either spelling or with `--on`, may end `--viewers NAMES`, the
+  features the asker's viewer draws itself, a comma between them:
+  the word of whatever holds that machine's key, so held to the
+  shape an attach holds its own viewer's list to (8 names at most,
+  none said twice, each 1 to 32 ASCII lowercase letters, digits and
+  dashes, and none of `edit`, `suspend` and `direct`) and refused
+  whole where it breaks it. The command holds the list to that
+  shape and says it to nothing, and nothing of mycelium's says such
+  words until every machine's command reads them, since one from
+  before refuses words that end so. A word that begins with a dash
+  is taken as no hold's id. A line written from a way another
   machine passed on, rather than by a hand, sets
   `MYCELIUM_FROM_A_WAY` in what it runs, to any word or to none, as
   `env MYCELIUM_FROM_A_WAY=1 mycelium --realm REALM ssh --from NAME`
