@@ -5045,7 +5045,7 @@ or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
 --made-by-person` gives it; the command refuses a cell that is no
 address, and one start saying both, and `--made-by person` names a cell
 of that name. `mycelium fork` gives a start none yet, and `mycelium
-sprout` none but where a worker's session sprouts onto a sibling room
+sprout` none but where a worker's session sprouts onto a sibling machine
 (`--on ROOM --in ZONE`): the node gives that start the asking session's
 address itself, as it found it. A line does not say which of the two
 gave its `made_by`, so a reader trusts neither further than a word. A
@@ -5063,7 +5063,7 @@ ended by it, and it is only drawn. A start that is relayed carries it as
 said, and each node that books the start, the one asked and the one it
 lands on, keeps it on its line as `"made_by"`, a refused start's too,
 for as long as its book holds the line; a start the node makes itself,
-as a carry's arrival, names none, and a sibling room's arrival that
+as a carry's arrival, names none, and a sibling machine's arrival that
 names one says more than a carry does and is refused as such. A
 `made_by` that isn't one of the two shapes as written here, one that
 says `cell` twice among them, or whose cell could be no address, is read
@@ -5121,15 +5121,15 @@ must speak for a link, as no session or fenced process there does, and
 the node's own record, laid as the machine was made, must name that
 machine its maker; where one of the three fails of a start it took as
 its maker's, its log says why once. Of every other relay
-it drops it: a room beside's, one over a link no key proved, a carry's
-arrival where no person works, and any on a machine that keeps no
-maker. An `asked` that isn't this shape, or says one of its three keys
-twice, is read as none, as a `made_by` is, and a key it doesn't know is
-passed over. One left out says nothing: a node older than `asked`
-relays a start without it and passes over it on one relayed to it, so
-between a newer node and an older one a start begins as it did and no
-session is told who asked. A session reads it by `StartedOwn` (The
-Worker Socket).
+it drops it: one a worker machine beside relayed, one over a link no key
+proved, a carry's arrival where no person works, and any on a machine
+that keeps no maker. An `asked` that isn't this shape, or says one of
+its three keys twice, is read as none, as a `made_by` is, and a key it
+doesn't know is passed over. One left out says nothing: a node older
+than `asked` relays a start without it and passes over it on one relayed
+to it, so between a newer node and an older one a start begins as it did
+and no session is told who asked. A session reads it by `StartedOwn`
+(The Worker Socket).
 
 A sprout a session asks through its node's worker socket (The Worker
 Socket) is said apart. Its command hands its lane no seed, so until
@@ -5256,16 +5256,16 @@ place in one hold there, but for one whose start counts toward a
 conversation a pi host there holds of which a join stands at that
 node, or the leaving of its last is kept there; where the
 node the start is relayed to doesn't take it as its maker's, as
-above, so on a room a room beside relayed it to; where either node is
-from before these keys, an older one passing over them inside an
+above, so on a worker machine one beside relayed it to; where either
+node is from before these keys, an older one passing over them inside an
 `asked` it otherwise keeps; and, in what a seat is answered, of a
 hold the node has marked (`StartedOwn`). They are read only of a
 cell's ask, and an `unjoined_since` that is no time or is said twice
 costs an `asked` all three keys, as a `joined` said twice or as no
-count does. A room keeps them on its line by the very rule it keeps
-`asked` by, and a node that counts such a sprout, at either socket,
-keeps on its line the `asked` it said where that says how the hold
-stood, which it keeps of no other start it counts itself.
+count does. A worker machine keeps them on its line by the very rule it
+keeps `asked` by, and a node that counts such a sprout, at either
+socket, keeps on its line the `asked` it said where that says how the
+hold stood, which it keeps of no other start it counts itself.
 
 A start a node relays for a carry's arrival may carry `starter`, the
 cell that node's book of starts names the starter of the hold the
@@ -5801,8 +5801,8 @@ arrival or as pi's resume of it, which may run with no presence
 written yet; and a carry of the session that its own machine's node
 told this one of, from that machine, not refused, and ordered within
 the hour before the look, which that node lands or brings back. Past
-either, the lane is told as any is. A room tells the machine that
-made it of no carry, so a carry a room's own node makes holds
+either, the lane is told as any is. A worker machine tells the machine
+that made it of no carry, so a carry its own node makes holds
 nothing back there. The finding says no words that start a session.
 It ends with what to read first: how the session stands on the
 machine it was held on and on any it was carried to, `mycelium
@@ -5833,9 +5833,10 @@ next look. What the other node answers decides what is told:
   said reads as none.
 - `unknown`: told as before, the line saying after `not said to
   this node` that `its node, asked how its session stands, couldn't
-  say (` `` `unknown` `` `)`. A room's node answers `unknown` of an
-  end it has yet to settle and of every end while its park markers
-  can't be read, so a hush on it would tell such a loss to nobody.
+  say (` `` `unknown` `` `)`. A worker machine's node answers `unknown`
+  of an end it has yet to settle and of every end while its park
+  markers can't be read, so a hush on it would tell such a loss to
+  nobody.
 - no answer in time, a link that took the ask and dropped before
   it answered, a refusal, an answer of another kind, or an answer
   that names no word for the session: told as before, saying `its
@@ -5993,9 +5994,9 @@ two words of the sprout's command, `--model` and the name, and that
 command is a sprout's own still; where a sprout names none, the
 machine it starts on chooses. A node from before `model` refuses a
 sprout naming one, as any field it doesn't know, and a machine whose
-node is from before reads the command as no sprout's own, so a room
-there keeps no agent fence for it. A worker's sprout names one too
-([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)). `typed` is what the
+node is from before reads the command as no sprout's own, so a worker
+machine there keeps no agent fence for it. A worker's sprout names one
+too ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)). `typed` is what the
 person typed to the session that asks, as a worker's sprout says it
 and on its terms (The Worker Socket): its shape, that no start is
 refused for it, and that the node keeps it only of a process its
@@ -6165,14 +6166,14 @@ before `"Sprout"` is asked the `"Start"` the command judged, as it
 is of any sprout, and that start's work tolerates the same keys,
 which every node reads. The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
-`{"kind": "fence", "from": "spawn"}`. A room takes the start
+`{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
 relayed to it as an agent's, and
-keeps the agent fence it declares only where the room's rules for an
+keeps the agent fence it declares only where its rules for an
 agent's relay hold (`"Relayed"`, [A Link](a-link.md#a-link)): a proven link, sessions
 running as an account of their own, an agent fence opening nothing of
 the person's, and a told command, which a sprout's is. There the
-person's session starts within the agent fence's launcher as the
-room's own account, and can work in a repository as an agent's here
+person's session starts within the agent fence's launcher as that
+machine's own account, and can work in a repository as an agent's here
 does; anywhere else it starts strict, as before. With no `on`, a
 sprout with `needs` is placed
 by them, wherever its folder is, and is never placed again here. With
@@ -6197,8 +6198,8 @@ here. Any other naming no machine by a need is placed again with that
 machine refused (`lacks-folder`) and asked of the machine chosen
 then: of up to three more so, each after the one before refused it
 the same way, while more than thirty seconds are left of its time to
-answer. So a room that hasn't a folder doesn't fail a start the next
-room has it for. Where placement then chooses this machine, the
+answer. So a worker machine that hasn't a folder doesn't fail a start
+the next one has it for. Where placement then chooses this machine, the
 start is placed here as one naming it, its other needs kept; where it
 chooses none, or no more may be asked, the start is answered the last
 refusal. However it ends, it weighs on no machine that refused it so.
@@ -6458,8 +6459,8 @@ refuses what the node would without asking it, printing the same
 A `"Sprout"` is answered `"Started"` once a session of its start is
 present, busy or idle and in the hold that start began, as the
 presences of its machine say: within 120 seconds, and 180 more
-where its start carries a zone, which a room cuts a tree for first.
-One not present by then, or whose program ended first where it
+where its start carries a zone, which a worker machine cuts a tree for
+first. One not present by then, or whose program ended first where it
 started here, is answered an error saying which and what came of
 it. That `"Started"` says `address`, the address the session was
 present as, read off the watch that proved it and never one the
@@ -6530,15 +6531,16 @@ there were. In those two cases, where the last line gives no words
 that open the session, the line that says the machine and the
 folder says after them the words that join the hold, since the
 last line sends the person to them; where it gives such words, no
-line says the words that join it. On a room they are the room's
-program and its whole command, hundreds of letters nobody types,
-and until 11 December 2026 every sprout said them above the one
+line says the words that join it. On a worker machine they are that
+machine's program and its whole command, hundreds of letters nobody
+types, and until 11 December 2026 every sprout said them above the one
 line the person acts on. `-o json` prints them and `--join` runs
 them. With `-o json` it prints the answer as the node said
 it, `address` among its keys where one was said. The worker socket's
 `Sprouted` says one too, for a lane begun on its asker's own machine
-as for one on a room beside it, where one session alone says its
-hold ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)).
+as for one on a worker machine beside it, where one session alone says
+its hold ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)).
 
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
@@ -6642,9 +6644,9 @@ a network, and never one. Is it held to a worker's rules, as one
 lent or paid for is: yes where the judge's node named that
 network, and yes for any network where that node gave no answer,
 since which it guards can't then be told. Is it given a worker's
-standing, which opens what only a worker is given, as a room's
-fence for a session begun below a hold there and its maker's word
-for a start are: only where the node named that network, so by a
+standing, which opens what only a worker is given, as a worker
+machine's fence for a session begun below a hold there and its maker's
+word for a start are: only where the node named that network, so by a
 node that gave no answer only for the one network told of next.
 One network is guarded whatever a node answers or doesn't, until
 every node's start names it: the source names it, and each judge
@@ -6678,19 +6680,18 @@ them, as an end yet to learn what its machine declares does, for
 as long as its node gives no answer, since no answer would bring
 back a session it left out, said ended or let go. Given by its
 reach are: two machines
-read as workers beside each other for a carry; a room told in the
-table of machines; a room that rests on the dial of a room beside
-it; the quests above that a wait for a shared quest to reach it
-counts as withheld, since for a wait that is the answer that ends
-it sooner; the preference a sprout begun on it gives up, which a
-node rules by its own word and a command reckons only to tell
-where its node began one; and in placement the network that names
-a worker and the machine whose name lifts a pin. The end of a link
-takes a machine that is held and not given as held by its reach,
-which is not known to be a worker. Of each thing an end is asked
-it answers what it answers of one yet to say what it declares, so
-nothing a worker's standing opens is opened by a missing answer,
-but for these: a held end refuses what a worker's end refuses to
+read as workers beside each other for a carry; a worker machine told in
+the table of machines; one that rests on the dial of one beside it; the
+quests above that a wait for a shared quest to reach it counts as
+withheld, since for a wait that is the answer that ends it sooner; the
+preference a sprout begun on it gives up, which a node rules by its own
+word and a command reckons only to tell where its node began one; and in
+placement the network that names a worker and the machine whose name
+lifts a pin. The end of a link takes a machine that is held and not
+given as held by its reach, which is not known to be a worker. Of each
+thing an end is asked it answers what it answers of one yet to say what
+it declares, so nothing a worker's standing opens is opened by a missing
+answer, but for these: a held end refuses what a worker's end refuses to
 be asked, as above, one yet to say its machine among them, and
 keeps no word said back to it under a worker's label; a worker
 tells a held machine few, as above; and a
@@ -6702,10 +6703,10 @@ and says in its log, and in what it refuses, that its own node's
 answer is what is waited on and who to ask where none comes. The
 node's own judging is handed the node's own word, which always
 answers, so there the two are one question: of a take it judges,
-of the maker it keeps, of a room at its worker socket, of a sprout
-begun beside a room and of a build it passes on. A network a
+of the maker it keeps, of a worker machine at its worker socket, of a
+sprout begun beside one and of a build it passes on. A network a
 machine only probes for, or was last found to reach, counts only
-where a carry's ground is judged: it keeps a worker, and a room
+where a carry's ground is judged: it keeps a worker, and a machine
 its node names for agents, from being taken as ground of the
 person's own in the cloud, as any network does there where the
 judge's node gave no answer, and makes none a worker. The node's
@@ -6745,10 +6746,10 @@ one, asks once more at each keep of its link, apart from the keep,
 until an ask reads one. No frame of a link carries the ask, so no
 node is asked it by another machine. It says names and nothing
 kept on the machine, so it is answered as `"Keeps"` is, to whoever
-reaches the node's socket. A room's worker socket answers it as a
-read of the realm (The Worker Socket), in the node's own words, to
-a hold that reads the realm, so a command a session held in a room
-runs judges by its node's networks where that answer comes whole
+reaches the node's socket. A worker machine's worker socket answers it
+as a read of the realm (The Worker Socket), in the node's own words, to
+a hold that reads the realm, so a command a session held on a worker
+machine runs judges by its node's networks where that answer comes whole
 inside the time a look at a node's health waits, and as one whose
 node gave no answer where it doesn't; a hold refused the realm is
 refused this with it. A node from before it answers `not a
@@ -6961,8 +6962,8 @@ ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
 
 `"CarryAsked"` asks that the one seat of `quest` standing on this
-machine be carried to `to`, a room beside it, for a program on the
-machine that made this one: the unit `unit` on `from`, for the
+machine be carried to `to`, a worker machine beside it, for a program on
+the machine that made this one: the unit `unit` on `from`, for the
 reason `why`. This machine's own end of its link with that machine
 says it (A Link, `Carry` said with `asked`), and the node believes
 it as it believes `"Stays"` below: of an asker that hands on its
@@ -6977,9 +6978,9 @@ them all.
 
 The unit's name is 128 bytes at most. The reason the seat is told
 and the carry kept by is `asked by UNIT on FROM: WHY`, held whole
-to what a room beside takes of a seat's own arrival's reason (A
-Link): 1024 bytes at most, with no control character, no line or
-paragraph separator and no format character. A blank `why` or
+to what a worker machine beside takes of a session's own arrival's
+reason (A Link): 1024 bytes at most, with no control character, no line
+or paragraph separator and no format character. A blank `why` or
 `unit` is refused with one that doesn't hold, and the log says
 nothing of either. The node then refuses, with
 the seat told nothing: while the person's stop of agents' starts
@@ -7021,8 +7022,8 @@ agent's that began within the hour, until the minute its refusal
 says, as an agent's own carry of such a session is refused.
 
 Otherwise the node tells the seat an ordered carry by
-`node@<machine>`, its own name, which a room beside takes of the
-room that asks it a seat's arrival: never by the person, and
+`node@<machine>`, its own name, which a worker machine beside takes of
+the one that asks it a session's arrival: never by the person, and
 never by the unit, which is no cell's address and orders nothing.
 It keeps the carry so, with the reason, the fence it judges the
 seat to run in, never looser than the one it started the seat's
@@ -7040,8 +7041,8 @@ UNIT on FROM asks isn't made: WHY`. How the carry ended is told to
 no orderer, the node's own name being no address: a failure is
 kept beside its line, and the cell that line names as having
 started the seat is told of one that left it closed, as a carry
-`ordered by MACHINE's node`. No run between two rooms has shown
-it end to end.
+`ordered by MACHINE's node`. No run between two worker machines has
+shown it end to end.
 
 `"Unbegun"` asks whether the arrival of `session`, which a carry of
 the machine `from` asked of this one, began no session here. The
@@ -7085,10 +7086,10 @@ it (frame 28). The node takes one only from the end of its link with
 the machine that sends it, by the proof an ask after an arrival is
 answered by (above), and only where its own record says that machine
 made this one: a session's process can say a link's words at the
-socket, and a room beside is no place a person releases a secret. An
-ask with no `from` is refused, `MACHINE takes a secret's value only
-from the end of its link with the machine that made it`; an asker
-not proved that end, in the same words and `, and this asker isn't
+socket, and a worker machine beside is no place a person releases a
+secret. An ask with no `from` is refused, `MACHINE takes a secret's
+value only from the end of its link with the machine that made it`; an
+asker not proved that end, in the same words and `, and this asker isn't
 proved that end`; and the end of a link with any other machine,
 `MACHINE takes a secret's value only from the machine that made it,
 which the machine that sends this one isn't`, as is every value on
