@@ -13,6 +13,7 @@
 //! their order, each end knowing how far it has by the file's length.
 
 mod answering;
+mod waking;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, Read, Seek, SeekFrom, Write};
@@ -25,6 +26,8 @@ use serde_json::{Map, Value};
 use crate::carry::ordered;
 use crate::hold;
 use crate::record::{Session, State};
+
+pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:
 /// `now` sends words into the turn under way, rather than after it, and
@@ -399,17 +402,6 @@ pub fn its_holder_among(id: &str, holders: &[hold::Held]) -> Option<bool> {
     let mut its = holders.iter().filter(|one| one.id == id).peekable();
     its.peek()?;
     Some(its.any(|one| one.parked))
-}
-
-/// Wakes the session whose wake file is `file`, for the steer left for
-/// `address`: its holder reads the file once it appears and removes it.
-///
-/// # Errors
-///
-/// When the file can't be written.
-pub fn wake(file: &Path, address: &str) -> io::Result<()> {
-    let said = serde_json::json!({ "steered": address, "at": named_now() });
-    fs::write(file, format!("{said}\n"))
 }
 
 /// Why what `body` says of who wrote it and why isn't a steer's, if it
