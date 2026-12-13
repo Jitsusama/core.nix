@@ -69,11 +69,14 @@
   seems to ride by an instant read long ago having the clock read again and riding none,
   and one whose node came back and marked it from 55 s before it saw the machine gone
   keeping its place for a minute from that sight, as one whose node restarted with its
-  link standing does where the shell heard it in reach until then, kept as its records
-  come, and doesn't where the shell kept nothing;
+  link standing does where the shell knew it in reach until then, and doesn't where the
+  shell kept nothing, what it knows kept as its records come, held through a mark no
+  later than the node put time away to, and stamped as its node falls silent and no
+  later while it is;
   each thing a session asks rides that minute by the answers served of it or the words
   that joined its session, standing through it and no longer, the lists weighed each ten
-  seconds while one beside a first that rides nothing does, and the journal told as it
+  seconds while one beside a first that rides nothing does, from a new run's sight too
+  by what was known of its session in reach, and the journal told as it
   begins to and as it no longer does;
   and all a session asks that he hasn't put off is told, what rings for nothing with it,
   but one the daemon alone says is put off, and out of his reach only what it serves

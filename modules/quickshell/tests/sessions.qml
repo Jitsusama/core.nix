@@ -327,6 +327,21 @@ ShellRoot {
         Sessions.redialClock = () => markedAt + 76001;
         Sessions.redialTick();
         const unheardLeft = listed();
+        // Its records come again with the mark standing: what was kept of it is held, no
+        // later than its node put time away to, and as the mark alone where the node put
+        // none away, as one that was killed doesn't.
+        const throughMark = (known, put) => {
+            Object.assign(outPresence, { unreachableSeenFor: put });
+            Sessions.joinedBy.reached = Object.assign({ OUTRCH: markedAt + known }, reaching);
+            Sessions.relive();
+            return Sessions.joinedBy.reached.OUTRCH - markedAt;
+        };
+        const held = [throughMark(74000, 75000), throughMark(90000, 75000),
+            throughMark(40000, undefined)];
+        Sessions.joinedBy.reached = reaching;
+        expect("what was kept of one in reach is held through its mark, no later than its "
+            + "node put time away to", JSON.stringify(held) === "[74000,75000,0]",
+            JSON.stringify(held));
         delete outPresence.unreachableSeen;
         delete outPresence.unreachableSeenFor;
         expect("a want heard in reach until its node stopped rides from the new run's sight",
@@ -360,6 +375,26 @@ ShellRoot {
         Sessions.redialClock = () => besideAt + 61000;
         Sessions.redialTick();
         const besideLeft = besideRides();
+        // Its node restarted with the link standing, as above: the question rides again
+        // from the new run's sight where the shell knew its session in reach until the
+        // node stopped, and not where it kept nothing.
+        Object.assign(shwPresence, { unreachableSeen: besideAt + 75000,
+            unreachableSeenFor: 75000 });
+        Sessions.joinedBy.reached = Object.assign({ OUTSHW: besideAt + 74000 }, reaching);
+        Sessions.redialClock = () => besideAt + 76000;
+        Sessions.redialTick();
+        const besideKnown = besideRides();
+        Sessions.joinedBy.reached = reaching;
+        Sessions.redialClock = () => besideAt + 76001;
+        Sessions.redialTick();
+        const besideUnknown = besideRides();
+        delete shwPresence.unreachableSeen;
+        delete shwPresence.unreachableSeenFor;
+        expect("a thing asked beside a first rides from a new run's sight by what was known "
+            + "of its session in reach",
+            JSON.stringify([besideKnown, besideUnknown]) === JSON.stringify([
+                ["OUTSHW", true, 0, 0, ["OUTSHW question-2"]], ["", false, 0, 0, []]]),
+            JSON.stringify([besideKnown, besideUnknown]));
         Sessions.joinedBy.held = joining;
         Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [],
             gone: ["want:agents:OUTSHW"] }));
@@ -3058,6 +3093,10 @@ ShellRoot {
         Sessions.rejoin(entry("OUTSHW"));
         Sessions.rejoin(entry("FARAWY"));
         Sessions.joinSay("joined", "LASTLY");
+        // What was kept of FARAWY is made old, and the clock given: the node's falling
+        // silent is the last the shell knows of one in reach.
+        Sessions.joinedBy.reached = Object.assign({}, Sessions.joinedBy.reached, { FARAWY: 5 });
+        Sessions.redialClock = () => root.silentAt;
         stage = "lost";
         node.active = false;
         root.answering.connected = false;
@@ -3069,6 +3108,7 @@ ShellRoot {
     // come by, each sent as the one before is heard, and then read
     // whether or not it came, so one never said fails by its own name.
     property int nudges: 0
+    readonly property real silentAt: 1797190000000
     function lost() {
         expect("a node lost leaves what it said", addresses() === "FARAWY NOWIN6 OUTRCH OUTSHW",
             addresses());
@@ -3087,6 +3127,16 @@ ShellRoot {
             }
             return;
         }
+        // Its lists made again with the node silent, as a window's line makes them, keep
+        // what was known as the node fell silent: nothing newer was heard.
+        const fell = Sessions.joinedBy.reached.FARAWY;
+        Sessions.redialClock = () => root.silentAt + 35000;
+        Sessions.relive();
+        const silent = Sessions.joinedBy.reached.FARAWY;
+        Sessions.redialClock = () => Date.now();
+        expect("one in reach is known so until its node falls silent, and no later while "
+            + "it is", fell === root.silentAt && silent === root.silentAt,
+            JSON.stringify([fell, silent, root.silentAt]));
         expect("a join cut says so once, for its own window and not while another is on it, "
             + "one given up is offered again, and only a window niri lists says it's joined",
             JSON.stringify(shut) === JSON.stringify(["join-shut FARAWY", "join-shut FARAWY",

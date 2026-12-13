@@ -32,12 +32,12 @@ const whole = (read, other) => (Number.isInteger(read) ? read : other);
 // the node isn't had again at the next; otherwise the mark, NaN where none is said.
 //
 // How long it was gone before is what earlier runs put away (`unreachableSeenFor`), less
-// what of that this shell heard it in reach for itself, `reached` being when it last did. A
-// node that stops dates the mark of a machine whose link stood until then from that link's
-// last keep and puts away all the time since, so at his node's restart of 2026-12-13 two
-// wants whose links never dropped read as gone for 75 s, and left For You for 11 and 14 s.
-// A shell that never heard the session in reach has no `reached` and takes the node's
-// figure whole, so one started as a node restarts still lets such a want go.
+// what of that this shell knew it in reach for itself, `reached` being until when
+// (reachedStill). A node that stops dates the mark of a machine whose link stood until then
+// from that link's last keep and puts away all the time since, so at his node's restart of
+// 2026-12-13 two wants whose links never dropped read as gone for 75 s, and left For You for
+// 11 and 14 s. A shell that never knew the session in reach has no `reached` and takes the
+// node's figure whole, so one started as a node restarts still lets such a want go.
 function riddenFrom(presence, reached) {
     const since = whole(presence?.unreachableSince, Number.NaN);
     const seen = whole(presence?.unreachableSeen, Number.NaN);
@@ -87,17 +87,39 @@ function joinedStill(earlier, records) {
     return still;
 }
 
-// When each session elsewhere was last heard in reach, by its address, in milliseconds: `now`
-// for one whose machine is in reach, and what `earlier` kept for one marked out of reach.
-// Kept as joinedStill keeps its words, and no longer than the sessions heard.
+// Until when a mark's node put time away as out of reach, in milliseconds: its mark and what
+// earlier runs put away together, and no instant where it says no mark.
+function putAwayTo(presence) {
+    const since = whole(presence?.unreachableSince, Number.POSITIVE_INFINITY);
+    return since + whole(presence?.unreachableSeenFor, 0);
+}
+
+// Until when each session elsewhere was last known in reach, by its address, in milliseconds.
+// For one whose machine is in reach that is `now`, or what `earlier` kept where `now` is no
+// whole number: the shell gives none while its node isn't answering, when what it holds is
+// as old as the node's last word. For one marked out of reach it is what `earlier` kept, and
+// no later than its node put time away to (putAwayTo): only time the node counted as gone
+// can be taken back as in reach. A node that was killed puts none away and its next run
+// dates the mark from the link's last keep, so what was known after that is in no figure,
+// and taken from a later run's it gave a ride already had back. Where two records go by one
+// address the marked one is kept. Kept as joinedStill keeps its words, and no longer than
+// the sessions heard.
 function reachedStill(earlier, records, now) {
     const still = {};
+    const marked = {};
     for (const record of records) {
         const address = String((record.presence?.addresses ?? [])[0] ?? "");
-        const at = record.reachable === false ? earlier[address] : now;
-        if (record.here === false && address !== "" && Number.isInteger(at)) {
-            still[address] = at;
+        if (record.here === false && address !== "" && record.reachable === false) {
+            marked[address] = Math.min(earlier[address], putAwayTo(record.presence));
+        } else if (record.here === false && address !== "") {
+            still[address] = whole(now, earlier[address]);
         }
     }
-    return still;
+    const kept = Object.assign(still, marked);
+    for (const address of Object.keys(kept)) {
+        if (!Number.isInteger(kept[address])) {
+            delete kept[address];
+        }
+    }
+    return kept;
 }

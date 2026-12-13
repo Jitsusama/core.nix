@@ -175,11 +175,28 @@ Singleton {
     }
     // The words that joined each session elsewhere while its machine was in reach, by its
     // address (Rides.js's joinedStill), since the node says none once no link reaches it:
-    // what a want riding a redial is judged to have been his to act on by; and when each
-    // was last heard in reach (reachedStill), which says how much of the time its node put
-    // away as out of reach it was in reach for. Kept as the records come (relive), in
-    // memory alone, so a shell started mid-redial keeps none.
+    // what a want riding a redial is judged to have been his to act on by; and until when
+    // each was last known in reach (reachedStill), which says how much of the time its node
+    // put away as out of reach it was in reach for. Kept as the records come (relive) and
+    // as the node falls silent (reachedUntilNow), in memory alone, so a shell started
+    // mid-redial keeps none.
     readonly property var joinedBy: ({ held: {}, reached: {} })
+    // Says every session elsewhere held in reach was known so until this instant. Run as
+    // the node stops answering: it tells a mark as it lays one, so what it last said still
+    // held then, though the records may have come long before. The node tells the shell
+    // only what moves a session's digest (PiSource.qml), which in a minute of his on
+    // 2026-11-11 nothing did, and a ride is judged by the last minute before a node stopped.
+    function reachedUntilNow() {
+        joinedBy.reached = Rides.reachedStill(joinedBy.reached, live.concat(resting),
+            redialClock());
+    }
+    Connections {
+        target: PiSource.node
+        function onStateChanged() {
+            if (PiSource.node.state === "not answering")
+                root.reachedUntilNow();
+        }
+    }
     // What was kept of the session at `address` from while its machine was in reach.
     function earlierOf(address) {
         return { joined: joinedBy.held[address] ?? null, reached: joinedBy.reached[address] };
@@ -7193,7 +7210,10 @@ Singleton {
         const telling = Hearing.reading();
         const heard = next.concat(sleeping);
         joinedBy.held = Rides.joinedStill(joinedBy.held, heard);
-        joinedBy.reached = Rides.reachedStill(joinedBy.reached, heard, redialClock());
+        // A window's line makes them again too, with the node silent: what's held then
+        // is no newer than its last word, so no clock is given.
+        joinedBy.reached = Rides.reachedStill(joinedBy.reached, heard,
+            node?.state === "not answering" ? Number.NaN : redialClock());
         const marks = heard.filter(record => record.reachable === false)
             .map(record => `${record.file}@${record.presence?.unreachableSince ?? ""}`).join(" ");
         if (marks !== redialMarks) {

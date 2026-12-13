@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::session::Session;
+use crate::session::{Lives, Session};
 
 /// How long a want keeps its row's standing once its machine is marked out
 /// of reach, in milliseconds, as the shell's list keeps it (Rides.js's
@@ -25,32 +25,57 @@ pub const REDIAL_MS: i64 = 60_000;
 /// carries from when it was last linked, which a link says each minute.
 pub const UNSEEN_MS: i64 = 180_000;
 
-/// When each session elsewhere was last heard in reach, by address, in
-/// milliseconds since 1970: `now_ms` for one whose machine is in reach,
-/// and what `earlier` held for one marked out of reach. One no longer
-/// among `sessions` is held no more. The shell keeps the same (Rides.js's
-/// reachedStill), in memory alone as this is, so a daemon just started
-/// holds none.
+/// Until when each session elsewhere was last known in reach, by address,
+/// in milliseconds since 1970: `now_ms` for one whose machine is in
+/// reach, and for one marked out of reach what `earlier` held, no later
+/// than its node put time away to (`put_away_to`), since only time the
+/// node counted as gone can be taken back as in reach. A node that was
+/// killed puts none away and its next run dates the mark from the link's
+/// last keep, so what was heard after that is in no figure, and taken
+/// from a later run's it gave a ride already had back. Only one running
+/// or parked is held, as the shell lists them, and where two go by one
+/// address the marked one is. One no longer among `sessions` is held no
+/// more. The shell keeps the same (Rides.js's reachedStill), in memory
+/// alone as this is, so a daemon just started holds none.
 pub fn reached_still<'a, S: BuildHasher>(
     earlier: &HashMap<String, i64, S>,
     sessions: impl IntoIterator<Item = Session<'a>>,
     now_ms: i64,
 ) -> HashMap<String, i64> {
-    sessions
-        .into_iter()
-        .filter(|one| !one.here() && !one.address().is_empty())
-        .filter_map(|one| {
-            let at = if one.reachable() {
-                Some(now_ms)
-            } else {
-                earlier.get(one.address()).copied()
-            };
-            Some((one.address().to_owned(), at?))
-        })
-        .collect()
+    let mut still = HashMap::new();
+    let mut marked = Vec::new();
+    let listed = |one: &Session<'_>| {
+        !one.here()
+            && !one.address().is_empty()
+            && matches!(one.lives(), Lives::Running | Lives::Parked)
+    };
+    for one in sessions.into_iter().filter(listed) {
+        if one.reachable() {
+            still.insert(one.address().to_owned(), now_ms);
+        } else {
+            let kept = earlier.get(one.address());
+            marked.push((one.address(), kept.map(|at| (*at).min(one.put_away_to()))));
+        }
+    }
+    for (address, kept) in marked {
+        still.remove(address);
+        still.extend(kept.map(|at| (address.to_owned(), at)));
+    }
+    still
 }
 
 impl Session<'_> {
+    /// Until when its node put time away as out of reach, in milliseconds
+    /// since 1970: its mark and what earlier runs put away together, as
+    /// the shell reads them (Rides.js's putAwayTo), and no bound where
+    /// the node says no mark.
+    fn put_away_to(self) -> i64 {
+        let whole = |field: &str| self.presence()?.get(field).and_then(Value::as_i64);
+        whole("unreachableSince").map_or(i64::MAX, |since| {
+            since.saturating_add(whole("unreachableSeenFor").unwrap_or(0))
+        })
+    }
+
     /// The instant its ride is counted from, in milliseconds since 1970:
     /// the node's sight of its machine gone, `presence.unreachableSeen`,
     /// where that is later than the node's mark by less than `UNSEEN_MS`
@@ -62,7 +87,7 @@ impl Session<'_> {
     ///
     /// How long it was gone before is what earlier runs of the node put
     /// away, `unreachableSeenFor`, less what of that this daemon heard it
-    /// in reach for itself, `reached` being when it last did
+    /// in reach for itself, `reached` being until when
     /// (`reached_still`). A node that stops dates the mark of a machine
     /// whose link stood until then from that link's last keep and puts
     /// away all the time since: at his node's restart of 2026-12-13 two
@@ -309,36 +334,53 @@ mod tests {
         );
     }
 
+    /// A running session elsewhere at `address`, as the node says it.
+    fn far(address: &str, state: &str) -> Value {
+        json!({"here": false, "standing": "running", "state": state,
+            "presence": {"addresses": [address]}})
+    }
+
+    /// What is kept of `records` heard at `now` over `earlier`, in order.
+    fn held(earlier: &[(&str, i64)], records: &[Value], now: i64) -> Vec<(String, i64)> {
+        let earlier: HashMap<String, i64> = kept(earlier).into_iter().collect();
+        let mut still: Vec<(String, i64)> =
+            reached_still(&earlier, records.iter().map(Session), now)
+                .into_iter()
+                .collect();
+        still.sort();
+        still
+    }
+
+    fn kept(pairs: &[(&str, i64)]) -> Vec<(String, i64)> {
+        pairs
+            .iter()
+            .map(|(address, at)| ((*address).to_owned(), *at))
+            .collect()
+    }
+
     #[test]
     fn when_a_session_elsewhere_was_last_in_reach_is_kept_through_its_mark() {
-        let far = |address: &str, state: &str| json!({"here": false, "state": state, "presence": {"addresses": [address]}});
-        let held = |earlier: &[(&str, i64)], records: &[Value], now: i64| {
-            let earlier: HashMap<String, i64> = earlier
-                .iter()
-                .map(|(address, at)| ((*address).to_owned(), *at))
-                .collect();
-            let mut still: Vec<(String, i64)> =
-                reached_still(&earlier, records.iter().map(Session), now)
-                    .into_iter()
-                    .collect();
-            still.sort();
-            still
-        };
-        let kept = |pairs: &[(&str, i64)]| -> Vec<(String, i64)> {
-            pairs
-                .iter()
-                .map(|(address, at)| ((*address).to_owned(), *at))
-                .collect()
-        };
-        let home = json!({"here": true, "state": "running", "presence": {"addresses": ["HOME"]}});
+        let home = json!({"here": true, "standing": "running", "state": "running",
+            "presence": {"addresses": ["HOME"]}});
+        let nameless = json!({"here": false, "standing": "running", "state": "running",
+            "presence": {}});
+        let mut closed = far("SHUT", "ended");
+        closed["standing"] = json!("closed");
         assert_eq!(
             held(
                 &[("GONE", 5), ("FARA", 7)],
-                &[far("FARA", "running"), far("LIST", "idle"), home],
+                &[
+                    far("FARA", "running"),
+                    far("LIST", "idle"),
+                    home,
+                    nameless,
+                    closed
+                ],
                 MARKED
             ),
             kept(&[("FARA", MARKED), ("LIST", MARKED)]),
-            "the clock while its machine is in reach, and none for one here or heard no more"
+            "the clock while its machine is in reach, and none for one here, with no \
+             address, closed or heard no more"
         );
         assert_eq!(
             held(
@@ -352,6 +394,62 @@ mod tests {
             ),
             kept(&[("FARA", MARKED), ("LIST", MARKED + 9_000)]),
             "held through its mark, moved on in reach, and none for one never heard in reach"
+        );
+        let mut twin = far("FARA", "ended");
+        twin["standing"] = json!("closed");
+        assert_eq!(
+            held(
+                &[("FARA", MARKED)],
+                &[
+                    far("FARA", "unreachable"),
+                    twin,
+                    far("NEWA", "unreachable"),
+                    far("NEWA", "idle")
+                ],
+                MARKED + 9_000
+            ),
+            kept(&[("FARA", MARKED)]),
+            "where two go by one address the marked one is kept, and none where it kept none"
+        );
+    }
+
+    #[test]
+    fn what_is_kept_of_one_marked_is_no_later_than_its_node_put_time_away_to() {
+        let marked = |seen_for: Option<i64>| {
+            let mut record = far("FARA", "unreachable");
+            record["presence"]["unreachableSince"] = json!(SINCE);
+            if let Some(put) = seen_for {
+                record["presence"]["unreachableSeenFor"] = json!(put);
+            }
+            record
+        };
+        let through = |heard: i64, seen_for: Option<i64>| {
+            held(&[("FARA", SINCE + heard)], &[marked(seen_for)], WEIGHED)
+        };
+        assert_eq!(
+            [through(74_000, Some(75_092)), through(90_000, Some(75_092))],
+            [
+                kept(&[("FARA", SINCE + 74_000)]),
+                kept(&[("FARA", SINCE + 75_092)])
+            ],
+            "a stop that put the time away keeps what was heard, and no more than it put away"
+        );
+        // A node that was killed 40 s after the link's last keep puts
+        // nothing away, and its next run dates the mark from that keep.
+        assert_eq!(
+            [through(40_000, None), through(40_000, Some(0))],
+            [kept(&[("FARA", SINCE)]), kept(&[("FARA", SINCE)])],
+            "one whose node put nothing away is kept as in reach until its mark alone"
+        );
+        // That run saw it gone 80 s and was stopped; the next sees it
+        // gone 130 s after the mark, a ride already had under the first.
+        let again = lost(&json!({"unreachableSince": SINCE,
+            "unreachableSeen": SINCE + 130_000, "unreachableSeenFor": 80_000}));
+        let rides = |reached: i64| Session(&again).rides(SINCE + 131_000, Some(reached));
+        assert_eq!(
+            [rides(SINCE), rides(SINCE + 40_000)],
+            [false, true],
+            "so a ride had after a kill isn't given back, as what was heard unbounded gave it"
         );
     }
 }

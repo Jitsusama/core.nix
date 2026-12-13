@@ -491,13 +491,47 @@ QtObject {
             markedSince, { FAR: joined, LIST: "mycelium attach l" });
         // When each was last heard in reach is kept the same way, at the clock given.
         const reachedAt = Rides.reachedStill({ GONE: 5, FAR: 7 }, [heard("FAR", {}),
-            heard("LIST", { attach: joined }), heard("HERE", { here: true })], marked);
+            heard("LIST", { attach: joined }), heard("HERE", { here: true }),
+            { here: false, presence: {} }], marked);
         expect("when a session elsewhere was last heard in reach is the clock while it is",
             reachedAt, { FAR: marked, LIST: marked });
+        // With its node silent the shell gives no clock: what it holds is no newer than the
+        // node's last word, so each in reach keeps what it had, and one never stamped none.
+        expect("with no clock given, one in reach keeps what was kept of it",
+            Rides.reachedStill({ FAR: 7 }, [heard("FAR", {}), heard("LIST", {})], Number.NaN),
+            { FAR: 7 });
+        expect("where two go by one address the marked one is kept, or none where it kept none",
+            Rides.reachedStill({ FAR: 7 }, [heard("FAR", { reachable: false }), heard("FAR", {}),
+                heard("NEW", { reachable: false }), heard("NEW", {})], marked),
+            { FAR: 7 });
+        // Only time its node counted as gone can be taken back as in reach. A stop that put
+        // the time away keeps what was known, and no more than it put away; a node that was
+        // killed 40 s after the link's last keep puts none away, its next run dating the
+        // mark from that keep, so what is kept is the mark alone.
+        const through = (known, more) => Rides.reachedStill(
+            { FAR: stopped.unreachableSince + known }, [heard("FAR", { reachable: false,
+                presence: Object.assign({ addresses: ["FAR"],
+                    unreachableSince: stopped.unreachableSince }, more) })], marked).FAR
+            - stopped.unreachableSince;
+        expect("what is kept of one marked is no later than its node put time away to",
+            [through(74000, { unreachableSeenFor: 75092 }),
+                through(90000, { unreachableSeenFor: 75092 }), through(40000, {}),
+                through(40000, { unreachableSeenFor: 0 }),
+                through(40000, { unreachableSeenFor: "75092" })],
+            [74000, 75092, 0, 0, 0]);
+        // That run saw it gone 80 s and was stopped; the next sees it gone 130 s after the
+        // mark: a ride already had, which what was known unbounded gave back.
+        expect("so a ride had after a kill isn't given back at the next clean stop",
+            [0, 40000].map(known => Rides.ridesOut(lost({ presence: {
+                unreachableSince: stopped.unreachableSince,
+                unreachableSeen: stopped.unreachableSince + 130000, unreachableSeenFor: 80000 } }),
+                null, stopped.unreachableSince + 131000,
+                { joined, reached: stopped.unreachableSince + known })),
+            [0, 10]);
         expect("held through its mark, moved on in reach, and none for one never heard in reach",
             Rides.reachedStill(reachedAt, [heard("FAR", { reachable: false }),
                 heard("LIST", {}), heard("NEW", { reachable: false })], marked + 9000),
-            { FAR: marked, LIST: marked + 9000 });
+            { LIST: marked + 9000, FAR: marked });
         expect("the journal names only who was newly left off and who no longer is",
             [Waiting.moved("", "FAR"), Waiting.moved("FAR", "FAR SKIFF"),
                 Waiting.moved("FAR SKIFF", "SKIFF"), Waiting.moved("SKIFF", ""),

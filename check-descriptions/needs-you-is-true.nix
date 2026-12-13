@@ -23,5 +23,9 @@
   still at 59 s and no longer at 61 s, the clock given, only
   where he could act on it but for the mark, by answers served, a window here or the words
   that joined it, which are kept by its address while its machine is in reach, held
-  through its mark and let go with its record, as when it was last heard in reach is
+  through its mark and let go with its record, as until when it was last known in reach
+  is, the clock given while it is and none while the shell's node is silent, held through
+  its mark no later than its node put time away to, so the mark alone where a node that
+  was killed put none away and a ride had after it isn't given back, the marked one kept
+  where two go by one address, and none for one with no address
 ''
