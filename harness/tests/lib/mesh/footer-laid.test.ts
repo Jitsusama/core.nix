@@ -14,8 +14,17 @@ describe("what a node's answer says of who draws a session's line", () => {
 			records: [{ key: "cell:AAAAAA", id, ...(footer ? { footer } : {}) }],
 		});
 	const rows: [string, string, boolean | undefined][] = [
-		["a footer that has its windows draw", answer({ drawn: false }), true],
-		["a footer that has pi draw", answer({ drawn: true }), false],
+		[
+			"a footer that has its windows draw",
+			answer({ drawn: false, left: [], right: [] }),
+			true,
+		],
+		["a footer no window would read", answer({ drawn: false }), false],
+		[
+			"a footer that has pi draw",
+			answer({ drawn: true, left: [], right: [] }),
+			false,
+		],
 		["a footer that says neither", answer({ left: [] }), false],
 		["a cell with no footer", answer(), false],
 		["another session's cell", answer({ drawn: false }, "other"), false],
@@ -81,6 +90,9 @@ describe("who draws a session's line, told by what its node holds", () => {
 		"windows" as const,
 		"pass" as const,
 	]).flat();
+	/** Reads nobody answers, `waits` waits of them. */
+	const unanswered = (waits: number) =>
+		Array.from({ length: waits * TONE_READS }, () => undefined);
 	const rows: [
 		string,
 		(boolean | undefined | Error)[],
@@ -111,11 +123,41 @@ describe("who draws a session's line, told by what its node holds", () => {
 			3,
 		],
 		[
-			"reads nothing once told, however often the footer is said",
+			"says it again, reading nothing, each time the footer is said once told",
 			[true],
 			["windows", "pass", "windows", "pass"],
-			[false],
+			[false, false],
 			1,
+		],
+		[
+			"reads another node at once for a footer said once it stands there",
+			[true],
+			["windows", "pass", "node:2:2", "windows", "pass"],
+			[false, true, false],
+			2,
+		],
+		[
+			"begins no wait beside one under way, said or looked at",
+			[false],
+			["windows", "look", "windows", "pass"],
+			[],
+			TONE_READS,
+		],
+		[
+			"counts no wait nobody answered, and waits again only at a look",
+			[...unanswered(TONE_WAITS + 1), true],
+			[
+				"windows",
+				"pass",
+				"windows",
+				"pass",
+				...Array.from({ length: TONE_WAITS + 1 }, () => [
+					"look" as const,
+					"pass" as const,
+				]).flat(),
+			],
+			[false],
+			(TONE_WAITS + 1) * TONE_READS + 1,
 		],
 		[
 			"reads a node no more that never showed it in its waits",
@@ -139,11 +181,18 @@ describe("who draws a session's line, told by what its node holds", () => {
 			2,
 		],
 		[
-			"changes nothing at a look nobody answers",
-			[true, undefined],
-			["windows", "pass", "look", "pass"],
-			[false],
-			2,
+			"takes it back at a look nobody answers, and reads again at the next",
+			[true, undefined, true],
+			["windows", "pass", "look", "pass", "look", "pass"],
+			[false, true, false],
+			3,
+		],
+		[
+			"reads nothing at a look once pi was said to draw",
+			[true],
+			["windows", "pass", "pi", "look", "pass"],
+			[false, true],
+			1,
 		],
 		[
 			"takes it back at a look where another node stands, and reads that one",

@@ -134,12 +134,22 @@ function framedBy(framed: { all: boolean }, id: string): void {
 
 type Drawing = Awaited<ReturnType<typeof drawing>>;
 
-/** A presence that takes each footer said on the bus, and says so, as the mesh does. */
+/**
+ * A presence that takes each footer said on the bus and says so as
+ * the mesh does: inside the saying where pi draws, and where its
+ * windows do only after it, once a node was read ({@link read}).
+ */
 function laying({ session }: Drawing): void {
-	onFooter(session.events, (said) =>
-		sayFooterLaid(session.events, said.session, said.footer.drawn),
-	);
+	onFooter(session.events, (said) => {
+		const lay = () =>
+			sayFooterLaid(session.events, said.session, said.footer.drawn);
+		if (said.footer.drawn) lay();
+		else queueMicrotask(lay);
+	});
 }
+
+/** Lets a node's reading that a saying began be told. */
+const read = () => Promise.resolve();
 
 /** One frame of the line, drawn as the session's own. */
 const frame = ({ drawn, id }: Drawing, footer = drawn) =>
@@ -203,9 +213,12 @@ it("stands its line down where every window on it draws the line itself, once it
 	framedBy({ all: true }, at.id);
 	laying(at);
 
+	const asked = frame(at);
+	await read();
 	const rows = frame(at);
 	await at.session.stop();
 
+	expect(asked?.join("\n"), "kept until its node is read").toContain("/work/a");
 	expect(rows, "pi draws no row of its own").toEqual([]);
 	expect(drawnSaid(at)).toEqual([false]);
 	expect(at.heard[0]?.footer.left[0]).toEqual({ text: "/work/a", rank: 0 });
@@ -264,6 +277,7 @@ it("draws again the moment a window that draws none joins, and stands down again
 	framedBy(framed, at.id);
 	laying(at);
 	frame(at);
+	await read();
 
 	framed.all = false;
 	const joined = frame(at);
@@ -272,6 +286,7 @@ it("draws again the moment a window that draws none joins, and stands down again
 	framed.all = true;
 	const leaving = frame(at);
 	vi.advanceTimersByTime(SAY_EVERY_MS);
+	await read();
 	const left = frame(at);
 	await at.session.stop();
 
@@ -376,6 +391,8 @@ it("draws no row once shut down where its line stood down", async () => {
 	const at = await drawing();
 	framedBy({ all: true }, at.id);
 	laying(at);
+	frame(at);
+	await read();
 	frame(at);
 
 	await at.session.stop();

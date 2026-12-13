@@ -43,6 +43,9 @@ describe("a session's footer on the mesh", () => {
 		emit(SESSION_FOOTER, said({ ...footer, drawn: false }));
 		emit(SESSION_FOOTER, said(footer, "another-session"));
 		emit(SESSION_FOOTER, "~/work  main");
+		// With no socket a read is answered at once, so one turn of the
+		// loop is when a telling made on its answer would show.
+		await new Promise((turned) => setImmediate(turned));
 
 		expect(ownPresence()?.footer).toMatchObject({ drawn: false });
 		expect(laidIn(emitted)).toEqual([]);
@@ -285,14 +288,53 @@ describe("a session's tones, tried at its own node", () => {
 		);
 	});
 
-	it("has its windows said to draw once its node is read to hold that footer", async () => {
-		const { env } = await node(true);
-		const { emit, emitted } = await startSession(env);
+	// Only the look on the clock sees a node go and another come: the
+	// status line says a footer once while it stands.
+	it("has its windows said to draw once its node is read to hold that footer, and anew at a look once another node is", async () => {
+		const first = await node(true);
+		const { emit, emitted } = await startSession(
+			first.env,
+			{},
+			[],
+			undefined,
+			undefined,
+			undefined,
+			100,
+		);
 
 		emit(SESSION_FOOTER, said({ ...footer, drawn: false }));
-
 		await vi.waitFor(
 			() => expect(laidIn(emitted)).toEqual([{ session, drawn: false }]),
+			{ timeout: 5_000 },
+		);
+		await new Promise((closed) => first.met.server?.close(closed));
+		await node(true);
+
+		await vi.waitFor(
+			() =>
+				expect(laidIn(emitted)).toEqual([
+					{ session, drawn: false },
+					{ session, drawn: true },
+					{ session, drawn: false },
+				]),
+			{ timeout: 5_000 },
+		);
+	});
+
+	// A node built before tones drops the footer a try says, so no
+	// window has a line to draw until the try is over.
+	it("has pi draw through a try of its tones, and its windows once the try is over", async () => {
+		const { env, met } = await node(false);
+		const { emit, emitted } = await startSession(env);
+
+		emit(SESSION_FOOTER, said({ ...warns, drawn: false }));
+
+		await vi.waitFor(
+			() => {
+				expect(met.toned, "the try reached the node").toBeGreaterThan(0);
+				expect(laidIn(emitted)).toContainEqual({ session, drawn: true });
+				expect(laidIn(emitted).at(-1)).toEqual({ session, drawn: false });
+			},
 			{ timeout: 5_000 },
 		);
 	});
