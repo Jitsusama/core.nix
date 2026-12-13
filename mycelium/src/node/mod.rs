@@ -27858,6 +27858,7 @@ mod tests {
     mod rooms_named;
     // And what that stop keeps of a room whose machine is gone.
     mod rooms_gone;
+    mod stop_names;
     mod stood_asked;
     // And a carry's start asked under a name left unanswered before.
     mod named_before;

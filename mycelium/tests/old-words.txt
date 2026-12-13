@@ -1,16 +1,16 @@
 # How many words that hold «room» or «seat» each file may hold outside
-# its prose, as tests/sources/old.rs counts them: a path under the crate
 # and a count, in the paths' order. A file with more than its line is
-# refused, and so is a file with no line. A file with fewer passes, and
-# the case says the line to write; the names' cell lowers the lines,
 # and a line goes at 0. What only falls is the lines' sum, which
-# nix/counts.sh --name-raised holds to main's: a head that moves such a
-# word from one file to another lowers the one line and raises or adds
-# the other, and a head that adds one passes only where the lines' sum
 # doesn't rise: into a file whose line stands above what the file
 # holds, or beside a lowering of such a line elsewhere by as much. Each
-# such line is the names' cell's to lower to its file, so that none is
+# its prose, as tests/sources/old.rs counts them: a path under the crate
 # left to spend. The words that stay are in tests/old-words-kept.txt.
+# nix/counts.sh --name-raised holds to main's: a head that moves such a
+# refused, and so is a file with no line. A file with fewer passes, and
+# such line is the names' cell's to lower to its file, so that none is
+# the case says the line to write; the names' cell lowers the lines,
+# the other, and a head that adds one passes only where the lines' sum
+# word from one file to another lowers the one line and raises or adds
 benches/many.rs 1
 src/balance/shown/tests.rs 1
 src/carry/ease.rs 185
@@ -233,6 +233,7 @@ src/node/tests/stands_asked.rs 12
 src/node/tests/starter_said.rs 100
 src/node/tests/starts_of.rs 37
 src/node/tests/stood_asked.rs 12
+src/node/tests/stop_names.rs 3
 src/node/tests/stops.rs 89
 src/node/tests/stops_asked.rs 2
 src/node/tests/takes_said.rs 5
