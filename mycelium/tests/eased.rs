@@ -119,6 +119,16 @@ fn a_node_told_its_carries_a_day_says_how_many_it_makes_at_most() {
             "to ease its machine this node would carry at most 0 sessions away in a day, and \
              only says which",
         ),
+        // One is said as one.
+        (
+            &["--eases", "--eases-carry", "--eases-carries-a-day", "1"][..],
+            "to ease its machine this node carries at most 1 session away in a day",
+        ),
+        (
+            &["--eases", "--eases-carries-a-day", "1"][..],
+            "to ease its machine this node would carry at most 1 session away in a day, and \
+             only says which",
+        ),
         (
             &["--eases", "--eases-carry"][..],
             "to ease its machine this node carries at most 48 sessions away in a day",
