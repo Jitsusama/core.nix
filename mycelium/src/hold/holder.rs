@@ -31,6 +31,7 @@ use super::named::seat;
 use super::outcome::{self, Counted, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
+use super::went::starting_line_went;
 use super::{
     GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, ending, fenced, gone,
     next, parked, reached, resume, socket, steers, turn, wake,
@@ -1729,28 +1730,6 @@ struct Shown {
     /// The last of the program's output, kept so how its hold ended can
     /// say what it showed last ([`outcome`]).
     tail: Mutex<Tail>,
-}
-
-/// The most of what took [`STARTING_LINE`] away that the log quotes.
-const SHOWN_LOGGED: usize = 48;
-
-/// What the node's log says of `id`'s [`STARTING_LINE`] going after it
-/// `stood`, as `why`, quoting the start of what was `shown` with its
-/// escapes, since a program wrote it, or saying it quotes none where
-/// nothing is, as once keys were typed. The id is escaped too, as
-/// `holder --id` takes any words.
-fn starting_line_went(id: &str, stood: Duration, why: &str, shown: Option<&[u8]>) -> String {
-    let id = id.as_bytes().escape_ascii();
-    match shown {
-        Some(shown) => format!(
-            "mycelium: {id}'s starting line went after {stood:?}, as {why}: \"{}\"",
-            shown[..shown.len().min(SHOWN_LOGGED)].escape_ascii()
-        ),
-        None => format!(
-            "mycelium: {id}'s starting line went after {stood:?}, as {why}, \
-             unquoted as keys were typed"
-        ),
-    }
 }
 
 /// Says `line` on the node's log, the holder's stderr, as `main`'s
@@ -5252,58 +5231,6 @@ mod tests {
             keys.concat(),
             b"^\x08^D^\x08^?".to_vec(),
             "a key given apart from the literal-next key before it, as itself, and none after"
-        );
-    }
-
-    #[test]
-    fn the_log_says_why_the_starting_line_went_quoting_the_start_of_what_came() {
-        // A quote, a backslash and a right-to-left override, each of which
-        // could end or turn the log's own quote, and controls.
-        let drawn = [
-            b"\x1b]0;\"\\\xe2\x80\xae\x07\n".as_slice(),
-            &[b'x'; SHOWN_LOGGED],
-        ]
-        .concat();
-        let stood = Duration::from_millis(5);
-        let said = starting_line_went("HELD", stood, "its program drew", Some(&drawn));
-        assert_eq!(
-            starting_line_went("HELD", stood, "its program drew", None),
-            "mycelium: HELD's starting line went after 5ms, as its program drew, \
-             unquoted as keys were typed",
-            "one quoting nothing says why, never as though nothing came"
-        );
-        assert_eq!(
-            said,
-            format!(
-                "mycelium: HELD's starting line went after 5ms, as its program drew: \
-                 \"\\x1b]0;\\\"\\\\\\xe2\\x80\\xae\\x07\\n{}\", cut at {SHOWN_LOGGED} of the {} \
-                 bytes that came",
-                "x".repeat(SHOWN_LOGGED - 11),
-                drawn.len()
-            ),
-            "escaped, so nothing a program writes ends the quote or reaches whoever reads the \
-             log, and cut to its bound, which it says in the bytes that came"
-        );
-        let split = [[b'y'; SHOWN_LOGGED - 1].as_slice(), "\u{e9}".as_bytes()].concat();
-        assert!(
-            starting_line_went("HELD", stood, "its program drew", Some(&split)).ends_with(
-                &format!(
-                    "{}\\xc3\", cut at 200 of the 201 bytes that came",
-                    "y".repeat(199)
-                )
-            ),
-            "cut by bytes before it's escaped, so a character the cut splits is half escaped \
-             on the one line, and a sentence of 200 bytes is quoted whole"
-        );
-        assert!(
-            starting_line_went("HELD", stood, "its program drew", Some(&[0x07; 60]))
-                .ends_with(&format!(": \"{}\"", "\\x07".repeat(60))),
-            "all controls and under its bound, it's quoted whole, each escaped, and says no cut"
-        );
-        assert!(
-            starting_line_went("H\x1b\n", stood, "its program drew", None)
-                .starts_with("mycelium: H\\x1b\\n's starting line went"),
-            "an id given with controls is escaped too"
         );
     }
 
