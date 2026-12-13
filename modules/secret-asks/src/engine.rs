@@ -583,7 +583,9 @@ impl Engine {
     /// to read. A yes reads here with the asks held, where either
     /// held up every answer until the daemon started again. So the
     /// path is opened without waiting and with no link followed, and
-    /// only a plain file is read (a review, 2026-12-13).
+    /// only a plain file is read (a review, 2026-12-13). That is of
+    /// an ask's own file alone: its mark and its answer are still
+    /// written as any file is.
     fn seen(&self, id: &str) -> Seen {
         let mut bytes = Vec::new();
         let read = std::fs::OpenOptions::new()
@@ -637,6 +639,11 @@ impl Engine {
             .map(|entries| {
                 entries
                     .filter_map(Result::ok)
+                    // A folder is no ask's file and isn't taken away as
+                    // one, so its refusal's answer, written beside it,
+                    // woke the next look to refuse it again, without
+                    // end. It is passed over (a council, 2026-12-13).
+                    .filter(|entry| !entry.file_type().is_ok_and(|kind| kind.is_dir()))
                     .filter_map(|entry| {
                         ask::id_of(&entry.file_name().to_string_lossy()).map(str::to_owned)
                     })
@@ -915,17 +922,20 @@ impl Engine {
         // an ask, so the second test can't be met by a field no line
         // shows; it stands should an ask gain one. What was read is
         // how the file stands, so it is held from here and drawn
-        // again, and the journal told of it in words as of any ask
-        // taken in: it named the first ask alone while the one written
-        // over it ran (a council, 2026-12-13).
+        // again. Where it is another ask than the one held, the
+        // journal is told of it in words as of any ask taken in: it
+        // named the first ask alone while the one written over it ran
+        // (a council, 2026-12-13).
         let digest = row::digest_lasting(&now, &tree, self.lasts(&now, &tree).as_deref());
         if Some(digest.as_str()) != said["digest"].as_str() || one.ask != now {
             let ask = one.ask.clone();
+            let taken = (ask != now).then(|| asked(&now));
             one.ask = now;
             one.tree = tree;
-            let taken = asked(&one.ask);
             drop(held);
-            self.tell(6, &taken);
+            if let Some(taken) = taken {
+                self.tell(6, &taken);
+            }
             return self.moved(&ask, said);
         }
         // A yes before the line could be read is no yes to what it said,
