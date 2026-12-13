@@ -2181,11 +2181,12 @@ The lines are:
     came in by proved to the one it dialled which machine it is: an end
     passes a build on only to an end something proved. A line proves
     less than a
-    key, and the end it proves gains this much: it has that machine
-    fetch a path its nix's caches serve before nix is asked who signed
-    it, one take at a time, which a take from the machine that made it
-    waits behind; and a build that machine's own key signed, no older
-    than its floor, goes on trial there, which holds off every other
+    key, and the end it proves gains this much: it has the machine that
+    takes fetch a path its nix's caches serve before nix is asked who
+    signed it, one take at a time, which a take from that one's maker
+    waits behind; and a build the taking machine's own key signed, no
+    older than its floor, goes on trial there, which holds off every
+    other
     take until the trial ends. Nothing that key didn't sign runs. A
     sibling proved either
     way is taken a build of `mycelium` alone, which the node holds to
@@ -2398,8 +2399,9 @@ The lines are:
     hello's: its link came in by a key pinned to it, or the
     answering machine dialled it by a line of its SSH file, which
     on a made machine its maker told it. Between two such machines the
-    larger name dials, so the key alone left that one answering the
-    other none. Such a dial proves a place and no name: the record is
+    name that sorts first dials, so the key alone left that one
+    answering the other none. Such a dial proves a place and no name:
+    the record is
     read under the name that line's far end first said, which the
     line is held to after. So such a machine takes each machine its
     SSH file names at its own word for its name: a sibling that says
