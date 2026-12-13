@@ -14,7 +14,7 @@
  * the soak's own environment and goes only in the request's header to
  * the upstream, never to either side of the soak, a file or a log;
  * where the upstream is and which variable holds the key are the
- * machine's to say (`soak-upstream.ts`).
+ * machine's to say (`upstream/soak-upstream.ts`).
  */
 import type { IncomingHttpHeaders, ServerResponse } from "node:http";
 import { isRecord } from "../../../lib/internal/record.ts";

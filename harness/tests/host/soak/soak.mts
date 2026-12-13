@@ -175,7 +175,6 @@ import {
 	type Upstream,
 	usageOf,
 } from "./soak-real.ts";
-import { upstreamOf } from "./soak-upstream.ts";
 import {
 	acknowledged,
 	checkpointsOf,
@@ -186,6 +185,7 @@ import {
 	turnsOf,
 	visitsOf,
 } from "./turns.ts";
+import { upstreamOf } from "./upstream/soak-upstream.ts";
 
 /** How long one turn may take on a loaded builder, every extension loaded. */
 const TURN_MS = 120_000;
@@ -693,8 +693,8 @@ function agentOf(
 /**
  * Under --real MODEL, where the provider passes each request: on to MODEL
  * at `upstream`, the base this machine's own config names with the key
- * from the soak's own environment (`soak-upstream.ts`), each refusal a
- * fault. Without it, nowhere: the script answers.
+ * from the soak's own environment (`upstream/soak-upstream.ts`), each
+ * refusal a fault. Without it, nowhere: the script answers.
  */
 function passOnOf(upstream: Upstream | undefined): PassOn | undefined {
 	if (upstream === undefined) return undefined;

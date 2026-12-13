@@ -125,8 +125,8 @@ system prompt telling the model what each kind of turn asks of it, and
 thinking on at `low`. Each refusal is a fault. The package names no
 base of its own: a machine that names none, or one that can't be read,
 runs no slice and is told the setting and the file
-(`soak-upstream.ts`). It takes the key from its own environment as the
-machine's host reads its own: `PI_PROXY_API_KEY`, then a bearer in
+(`upstream/soak-upstream.ts`). It takes the key from its own
+environment as the machine's host reads its own: `PI_PROXY_API_KEY`, then a bearer in
 `PI_PROXY_AUTH_HEADER`, then the variables that config's host section
 names (`keyVariables`), never a value that is a command for a key. It
 sends it only in each request's header to that base, refusing a

@@ -6,8 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { soakProvider } from "./soak-provider.ts";
-import { STAND_IN_VARIABLE } from "./soak-upstream.ts";
 import { SOAK_CASE, soaked, soakOut, soakPackageDir } from "./soaked.ts";
+import { STAND_IN_VARIABLE } from "./upstream/soak-upstream.ts";
 
 const packageDir = soakPackageDir();
 const out = soakOut("door");

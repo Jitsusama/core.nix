@@ -4,8 +4,8 @@
  * made-up configs, with no file, key or proxy.
  */
 import { describe, expect, it } from "vitest";
-import type { ConfigLoadResult } from "../../../lib/internal/config/loader.ts";
-import { STRAYED } from "../../../lib/internal/workplace/own-config.ts";
+import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import { STRAYED } from "../../../../lib/internal/workplace/own-config.ts";
 import { STAND_IN_VARIABLE, upstreamOf } from "./soak-upstream.ts";
 
 /** Where the made-up config says it lies. */

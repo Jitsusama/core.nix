@@ -9,9 +9,9 @@
  * needs, and the slice's script would record as real a run no model
  * saw.
  *
- *     node --no-warnings tests/host/soak/real-ready.mts
+ *     node --no-warnings tests/host/soak/upstream/real-ready.mts
  */
-import { ownConfig } from "../../../lib/internal/workplace/own-config.ts";
+import { ownConfig } from "../../../../lib/internal/workplace/own-config.ts";
 import { STAND_IN_VARIABLE, upstreamOf } from "./soak-upstream.ts";
 
 try {

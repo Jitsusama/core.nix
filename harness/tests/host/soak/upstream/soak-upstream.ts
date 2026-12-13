@@ -32,24 +32,24 @@
 import {
 	AUTH_HEADER_VARIABLE,
 	OWN_KEY_VARIABLE,
-} from "../../../host/engine/budget-keys.ts";
-import { inheritedKey } from "../../../host/service/gateway-key.ts";
+} from "../../../../host/engine/budget-keys.ts";
+import { inheritedKey } from "../../../../host/service/gateway-key.ts";
 import {
 	HOST_SECTION,
 	readHostSection,
-} from "../../../host/service/settings.ts";
-import type { ConfigLoadResult } from "../../../lib/internal/config/loader.ts";
+} from "../../../../host/service/settings.ts";
+import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
 import {
 	STRAYED,
 	strayed,
-} from "../../../lib/internal/workplace/own-config.ts";
+} from "../../../../lib/internal/workplace/own-config.ts";
 import {
 	type KeyRead,
 	meant,
 	settledOne,
 	whyKeyUnread,
-} from "../../../lib/internal/workplace/workplace.ts";
-import type { Upstream } from "./soak-real.ts";
+} from "../../../../lib/internal/workplace/workplace.ts";
+import type { Upstream } from "../soak-real.ts";
 
 /** The key the base is told by, in the workplace section. */
 const KEY = "modelProxy";

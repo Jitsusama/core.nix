@@ -8,8 +8,8 @@
 # the key comes from this environment as the machine's host reads its
 # own, PI_PROXY_API_KEY first and then the variables the config's host
 # section names, and goes nowhere but each request's header to that
-# base (tests/host/soak/soak-upstream.ts). A lender has no key and is
-# never given one.
+# base (tests/host/soak/upstream/soak-upstream.ts). A lender has no
+# key and is never given one.
 #
 #   scripts/soak-real.sh MODEL OUT [SOAK ARGUMENTS...]
 #
@@ -49,7 +49,7 @@ cd "$root"
 # sends its requests and holds the key, which the soak would refuse for
 # only once the wait was over, and that no stand-in is named, which the
 # soak would take and this script record as real.
-node --no-warnings tests/host/soak/real-ready.mts || exit 2
+node --no-warnings tests/host/soak/upstream/real-ready.mts || exit 2
 state=${XDG_STATE_HOME:-$HOME/.local/state}
 runtime=$(readlink -f "${PI_HOST_RUNTIME:-$state/pi-host/runtime}")
 mycelium=${MYCELIUM_BIN:-$(command -v mycelium)}

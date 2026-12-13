@@ -10,12 +10,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ownConfigPath } from "../../../lib/internal/workplace/own-config.ts";
-import "../../../scripts/soak-real.sh";
+import { ownConfigPath } from "../../../../lib/internal/workplace/own-config.ts";
+import "../../../../scripts/soak-real.sh";
 import { STAND_IN_VARIABLE } from "./soak-upstream.ts";
 
-const HARNESS = fileURLToPath(new URL("../../../", import.meta.url));
-const GATE = join(HARNESS, "tests", "host", "soak", "real-ready.mts");
+const HARNESS = fileURLToPath(new URL("../../../../", import.meta.url));
+const GATE = fileURLToPath(new URL("./real-ready.mts", import.meta.url));
 const SCRIPT = join(HARNESS, "scripts", "soak-real.sh");
 
 const BASE = "https://models.tideline.example/apis/anthropic";
