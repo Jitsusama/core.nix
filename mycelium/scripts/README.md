@@ -537,33 +537,34 @@ Programs run beside the repository rather than built into the command:
   held from the head's merge base on; a log that names no rule still
   passes there, told as holding none.
 
-  A SECOND PART, of which no line is cut yet. The gate is 800 lines,
-  the most `nix/counts.sh` lets a script grow to, so no head adds a
-  line to it. Ahead of the first head that needs one, how a step of
-  tests is run and a silent one caught (`threads`, `watch` and
-  `tests`) moves to a file of its own, `writers-gate-watched.sh`:
-  functions alone, which read the gate's `out`, `quiet`, `L` and
-  `here` and set nothing. The gate reads it as it reads the rule,
-  and by one reader for both: listed once under origin's main, read
-  by the id listed, held whole as bash reads it and by its last
-  line, then run within the gate. The word a part's last line calls
-  is that part's own, so neither file is read whole as the other.
-  The log names it where it names the rule, before any step runs,
-  as `watched` and the id, so no line a test says opens so ahead of
-  it. A main that holds none, one where no plain file stands in its
-  place, or one whose copy isn't whole runs nothing, and the run
-  ends in a line that opens `WATCHED IS RED` and names whoever
-  keeps main's merge rules. `merge-net ready` holds the `watched`
+  THE WATCH. How a step of tests is run and a silent one caught
+  (`threads`, `watch` and `tests`) is a file of its own,
+  `writers-gate-watched.sh`: functions alone, which read the gate's
+  `out`, `quiet`, `L` and `here` and set none of them. The gate
+  reads it as it reads the rule, after it and by one reader for
+  both: listed once under origin's main, read by the id listed, held
+  whole as bash reads it and by its last line, then run within the
+  gate, so no head's steps are watched by its own copy. The word a
+  part's last line calls is that part's own, `address_judged` for
+  the rule and `watch_held` for the watch, so neither file is read
+  whole as the other. The log names it under the rule, before any
+  step runs, as `watched` and the id, so no line a test says opens
+  so ahead of it. A main that holds none, one where no plain file
+  stands in its place, or one whose copy isn't whole runs nothing,
+  and the run ends in a line that opens `WATCHED IS RED` and names
+  whoever keeps main's merge rules. Known wrong, as of the rule: a
+  copy on main that is a whole script and ends in its last line is
+  run as it stands, so one whose `tests` watches nothing lets a
+  silent step stay, and only the read of a head that moves that
+  file stands against it. `merge-net ready` holds the `watched`
   line to the copies of that file main has held from the head's
   merge base on: where main at that base holds the file, a log with
   no such line is no pass; where the base is older than the file,
   it is told and holds nothing, so a run from before the file
-  stands for a head cut before it, and no date ends that. The
-  order: merge-net's hold lands first, in a head of its own, and
-  holds nothing until main has the file; then the head that moves
-  the three, the reader of parts red first and the address suite's
-  cases of the rule's three failures asked of both parts; then the
-  head that needed the line.
+  stands for a head cut before it, and no date ends that. The file
+  is there because the gate may not pass 800 lines, the most
+  `nix/counts.sh` lets a script grow to: a line the gate comes to
+  need is made room for there, or in a part read the same way.
 
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
@@ -581,18 +582,23 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-address.sh`: the writers' gate's rule of the address
   a head's commits bear, which the gate reads from origin's main and
   runs within itself: it is no program of its own
+- `writers-gate-watched.sh`: the writers' gate's watch of a step of
+  tests, which runs one in a group of its own and ends it where it
+  falls silent, read from origin's main and run within the gate as
+  the rule is: it is no program of its own
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs
 - `writers-gate-stand-ins.sh`: those stand-ins, sourced by each suite
   of the writers' gate's cases once the kit has named its folder,
   with what empties a case's orders, a repository whose main holds
-  the rule of an address and the twenty commits the run tells
-  main's address by, and what judges a run's end by its rc, its rc
+  the rule of an address, the watch of a step of tests and the
+  twenty commits the run tells main's address by, and what judges a run's end by its rc, its rc
   file and its steps, and its log by a line it holds or lacks
 - `writers-gate-address-test.sh`: its cases of the address a head's
-  commits bear, each refusal read whole, in repositories and with a
-  stand-in git of their own, run beside them
+  commits bear and of how the rule and the watch are read from
+  origin's main, each refusal read whole, in repositories and with
+  a stand-in git of their own, run beside them
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
   says nothing, with a stand-in cargo that stays, or says a line a
   second and then nothing for less than the bound, run beside them
