@@ -19,6 +19,7 @@
 
 use std::io::{BufRead as _, Write as _};
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -41,18 +42,40 @@ fn fed_run_of(machine: &str, script: &str, bytes: u64) -> Run {
     fed::asked(plain.work, plain.folder, plain.command, bytes)
 }
 
+/// How far an asker of [`fed_through`] came, for the words of a wait
+/// that ran out: a red that says only that the run didn't end tells
+/// nobody whether the node never answered or the bytes stood still.
+#[derive(Default)]
+struct Reached {
+    /// Whether the node answered the ask.
+    answered: AtomicBool,
+    /// How many bytes of what the command said were read back.
+    out: AtomicUsize,
+}
+
 /// Asks the node at `socket` for `run`, feeds it `input` as this
 /// crate's own client does, and reads all it says, or why it won't
-/// run.
+/// run. Its wait is a [`PATIENCE`] for each MiB fed and one more,
+/// since the largest case feeds 4 MiB across two nodes and a link,
+/// which a loaded machine is longer over than over a case that
+/// feeds none.
 async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, String> {
+    let mebibytes = u32::try_from(input.len() / (1024 * 1024)).expect("few");
+    let within = PATIENCE * (mebibytes + 1);
+    let reached = Arc::new(Reached::default());
+    let reaching = Arc::clone(&reached);
     let asked = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&socket).expect("the client connects");
         client.ask(&Request::Run(run)).expect("the node answers")?;
+        reaching.answered.store(true, Ordering::Relaxed);
         client.feed(input).expect("its input is fed");
         let mut came = Came::default();
         while let Some(ran) = client.next_ran().expect("the node says more") {
             match ran {
-                Ran::Out(piece) => came.out.extend(run::bytes(&piece).expect("base64")),
+                Ran::Out(piece) => {
+                    came.out.extend(run::bytes(&piece).expect("base64"));
+                    reaching.out.store(came.out.len(), Ordering::Relaxed);
+                }
                 Ran::Err(piece) => came.err.extend(run::bytes(&piece).expect("base64")),
                 ended => {
                     came.ended = Some(ended);
@@ -62,10 +85,16 @@ async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, 
         }
         Ok(came)
     });
-    tokio::time::timeout(PATIENCE, asked)
-        .await
-        .expect("the run ends in time")
-        .expect("the client asks")
+    let ended = tokio::time::timeout(within, asked).await;
+    let ended = ended.unwrap_or_else(|_| {
+        panic!(
+            "the run didn't end within {within:?}: the node answered its ask: {}, and {} bytes \
+             of what the command said were read back",
+            reached.answered.load(Ordering::Relaxed),
+            reached.out.load(Ordering::Relaxed)
+        )
+    });
+    ended.expect("the client asks")
 }
 
 /// The record of runs the node at `socket` keeps, once it holds
@@ -576,13 +605,10 @@ async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_e
         let _ = looking.recv_timeout(PATIENCE);
         // Skiff's node has stopped by now, so the far end of this
         // socket may have closed first: a Mac answers a shutdown
-        // then as not connected, where Linux answers nothing, and
-        // the asker has let go either way.
-        let let_go = (asker.says.shutdown(std::net::Shutdown::Both)).map_err(|why| why.kind());
-        assert!(
-            matches!(let_go, Ok(()) | Err(io::ErrorKind::NotConnected)),
-            "it lets go: {let_go:?}"
-        );
+        // then as not connected, where Linux answers nothing. The
+        // asker has let go either way, and what its system answers
+        // is nothing this crate could change, so it is held to none.
+        let _ = asker.says.shutdown(std::net::Shutdown::Both);
     });
     let looks = async {
         tokio::time::timeout(PATIENCE, crossed)
