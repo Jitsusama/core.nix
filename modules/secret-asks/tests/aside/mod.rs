@@ -63,11 +63,32 @@ fn unwaited<T: Send + 'static>(what: &str, then: impl FnOnce() -> T + Send + 'st
 
 /// What is said of `count` lines that went unsaid.
 fn unsaid(count: usize) -> String {
-    let plural = if count == 1 { "" } else { "s" };
     format!(
-        "<4>secret-asks: {count} line{plural} the journal didn't take went unsaid: standard \
-         error took no more\n"
+        "<4>secret-asks: {count} lines the journal didn't take went unsaid: standard error \
+         didn't take them either\n"
     )
+}
+
+/// A stream to say lines to, and its other end, read without
+/// waiting.
+fn a_stream() -> (UnixStream, UnixStream) {
+    let (to, from) = UnixStream::pair().expect("a pair of sockets is made");
+    from.set_nonblocking(true)
+        .expect("what is said aside is read without waiting");
+    (to, from)
+}
+
+/// All that `from` holds now.
+fn read_now(from: &mut UnixStream) -> String {
+    let mut heard = Vec::new();
+    let mut some = [0; 4096];
+    while let Ok(length) = from.read(&mut some) {
+        if length == 0 {
+            break;
+        }
+        heard.extend_from_slice(&some[..length]);
+    }
+    String::from_utf8_lossy(&heard).into_owned()
 }
 
 /// What was said to something that takes lines aside, as the case
@@ -210,28 +231,16 @@ fn a_journal_that_takes_no_more_holds_no_line_up_and_each_is_said_aside() {
             told::send(&path, "MESSAGE=one more\n")
                 .is_err_and(|why| why.kind() == std::io::ErrorKind::WouldBlock)
         });
-        let (to, mut from) = UnixStream::pair().expect("a pair of sockets is made");
-        from.set_nonblocking(true)
-            .expect("what is said aside is read without waiting");
+        let (to, mut from) = a_stream();
         let mut aside = Aside::new(to);
-        let mut heard = Vec::new();
+        let mut heard = String::new();
         for _ in 0..200 {
             reading::send_by(&path, &sent, &mut aside);
             told::say_by(&path, 6, "a line of the engine's own", &mut aside);
             // Read as it goes, so what is said aside is never full.
-            let mut some = [0; 4096];
-            while let Ok(length) = from.read(&mut some) {
-                if length == 0 {
-                    break;
-                }
-                heard.extend_from_slice(&some[..length]);
-            }
+            heard.push_str(&read_now(&mut from));
         }
-        (
-            refused,
-            aside.unsaid(),
-            String::from_utf8_lossy(&heard).into_owned(),
-        )
+        (refused, aside.unsaid(), heard)
     });
     drop(unread);
     assert!(
@@ -251,6 +260,55 @@ fn a_journal_that_takes_no_more_holds_no_line_up_and_each_is_said_aside() {
         heard.len(),
         heard.lines().take(3).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn a_line_longer_than_is_written_in_one_piece_is_counted_and_none_of_it_written() {
+    // A write of more than a pipe takes in one piece may be taken in
+    // part and wait for the rest. No line the engine makes is so
+    // long; one that were is left unsaid whole, and counted. The
+    // count of one line is said as one.
+    let (to, mut from) = a_stream();
+    let mut aside = Aside::new(to);
+    aside.say(&"x".repeat(libc::PIPE_BUF));
+    assert_eq!(
+        (aside.unsaid(), read_now(&mut from).len()),
+        (1, 0),
+        "the lines counted unsaid, and the bytes written, of a line longer than one piece"
+    );
+    aside.say("after");
+    assert_eq!(
+        (aside.unsaid(), read_now(&mut from).as_str()),
+        (
+            0,
+            "<4>secret-asks: 1 line the journal didn't take went unsaid: standard error didn't \
+             take it either\nafter\n"
+        ),
+        "the lines counted unsaid, and what was written, once a line was taken"
+    );
+}
+
+#[test]
+fn a_line_said_where_nobody_reads_any_longer_is_counted_and_ends_nothing() {
+    // A shell that ended leaves its daemon a pipe with no reader, and
+    // a journal that ended a stream with none. A print to either
+    // fails, and a failed print ended the thread that made it; here
+    // the line is counted and the one who said it carries on.
+    let (from, to) = std::io::pipe().expect("a pipe is made");
+    drop(from);
+    let mut pipe = Aside::new(to);
+    let (to, from) = UnixStream::pair().expect("a pair of sockets is made");
+    drop(from);
+    let mut stream = Aside::new(to);
+    for said in 1..=2 {
+        pipe.say("a line");
+        stream.say("a line");
+        assert_eq!(
+            (pipe.unsaid(), stream.unsaid()),
+            (said, said),
+            "the lines counted unsaid to a pipe and to a stream nobody reads any longer"
+        );
+    }
 }
 
 #[test]
