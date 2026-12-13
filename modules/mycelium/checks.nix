@@ -935,15 +935,21 @@ onLinux {
   # the derivations themselves, as files (tests/built-reading.sh), so
   # nothing of a Mac's is built here. What a Linux node is started from
   # does read both, which shows the reading sees them
-  # (tests/a-mac-starts-from-no-fence.sh).
+  # (tests/a-mac-starts-from-no-fence.sh). Each list reaches the script
+  # as a file, since one word of a command holds 128 KiB and no more.
   mycelium-a-mac-starts-its-node-from-no-fence =
     pkgs.runCommandLocal "mycelium-a-mac-starts-its-node-from-no-fence"
       {
         mac = writtenFrom macStartsFrom;
         linux = writtenFrom linuxStartsFrom;
+        passAsFile = [
+          "mac"
+          "linux"
+        ];
       }
       ''
-        bash ${./tests/a-mac-starts-from-no-fence.sh} ${./tests/built-reading.sh} "$linux" "$mac"
+        bash ${./tests/a-mac-starts-from-no-fence.sh} ${./tests/built-reading.sh} \
+          "$linuxPath" "$macPath"
         touch "$out"
       '';
 

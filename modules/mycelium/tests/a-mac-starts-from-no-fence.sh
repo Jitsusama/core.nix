@@ -8,14 +8,20 @@
 #
 # Usage: tests/a-mac-starts-from-no-fence.sh BUILT-READING LINUX MAC
 #
-# BUILT-READING is tests/built-reading.sh. LINUX and MAC are each one
-# word: the derivations and sources that node is started from, a space
-# between each.
+# BUILT-READING is tests/built-reading.sh. LINUX and MAC are each a
+# file: the derivations and sources that node is started from, blanks
+# between them. A file rather than a word, which holds 128 KiB and no
+# more however few a node is started from today.
 set -euo pipefail
 
 reading=$1
-read -ra linux <<<"$2"
-read -ra mac <<<"$3"
+# Read to the file's end, which read ends 1 for.
+read -rd '' -a linux <"$2" || :
+read -rd '' -a mac <"$3" || :
+if [[ ${#mac[@]} -eq 0 ]]; then
+	echo "$3 names nothing a Mac's node is started from, so nothing of it was read" >&2
+	exit 1
+fi
 
 fences() {
 	bash "$reading" '-pi-(fence|harness-programs)\.drv$' "$@"

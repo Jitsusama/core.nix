@@ -1151,7 +1151,11 @@ in
           # a Mac's system must say it links them, where a Linux home with
           # no system to ask is let by, missing its call probe alone.
           assertion = osConfig.home-manager.useUserPackages or (!isDarwin);
-          message = "jitsusama.mycelium names a-call-is-on, and on a Mac pi-fence, under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
+          message =
+            "jitsusama.mycelium names a-call-is-on, and on a Mac pi-fence, under"
+            + " /etc/profiles/per-user, which only a system that sets"
+            + " home-manager.useUserPackages writes: set it to true in the system this home"
+            + " is a module of; a Mac's home that no system holds runs nothing fenced.";
         }
         {
           # The node reads desks from the table the sources are said in,
