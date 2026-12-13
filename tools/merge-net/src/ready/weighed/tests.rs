@@ -18,7 +18,7 @@ fn files(names: &[&str]) -> Vec<String> {
 
 /// Commits `words` as `file` in `repo`, its folders made, and gives
 /// the commit.
-fn put(repo: &Path, file: &str, words: &str) -> String {
+pub(super) fn put(repo: &Path, file: &str, words: &str) -> String {
     fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
     add(repo, file, words)
 }
