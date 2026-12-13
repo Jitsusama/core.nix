@@ -506,6 +506,9 @@ Programs run beside the repository rather than built into the command:
   says and ends as a case orders, run beside them
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
+- `red-first-laid-cases.sh`: those of them that ask what it says laid
+  without its reader of Rust whole beside it, sourced by that suite
+  once its repository stands
 - `red-first-names-test.sh`: its cases of a test whose function's line
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
