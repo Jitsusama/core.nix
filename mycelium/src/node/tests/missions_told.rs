@@ -51,8 +51,8 @@ const TEN_MINUTES: Duration = Duration::from_secs(600);
 /// minutes: written here by hand, as that bound is.
 fn held_back(held: usize) -> String {
     format!(
-        "this node says 512 lines of a mission that is not kept in ten minutes and no more, \
-         so it held others back, {held} since it last said so: each is said once it may be, \
+        "this node says no more than 512 lines in ten minutes of a mission that is not kept, \
+         so it held {held} back since it last said so: each is said once it may be, \
          where its session's presence still says that mission then"
     )
 }
