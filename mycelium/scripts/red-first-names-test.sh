@@ -1486,7 +1486,7 @@ RED_FIRST_CARGO="${work}/dies" unsaid main words "cargo ran no test at all" \
 
 # A test that stood whose end the layout loses doesn't take the
 # tests after it with it. A pair in a module, one under an
-# attribute with a bracket open in its string, and one a file ends
+# attribute whose bracket is never shut, and one a file ends
 # on with words after its closing brace, each of which passes on
 # main's code. Each stands in a file of its own: a file is said
 # for any one of them, and a test changed in a file so said is
@@ -1496,7 +1496,7 @@ git checkout -q -b paired main
 printf '%s\n' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn above() {' \
   '        let _ = 1;' '    }' '    // between' '    #[test]' '    fn below() {' \
   '        let _ = 2;' '    }' '}' > src/pair.rs
-printf '%s\n' '#[test]' '#[should_panic(expected = "an open [")]' 'fn odd() {' \
+printf '%s\n' '#[test]' '#[should_panic(expected = "an open")' 'fn odd() {' \
   '    let _ = 3;' '}' > src/odd.rs
 printf '%s\n' '#[test]' 'fn trails() {' '    let _ = 4;' '} // done' > tests/trail.rs
 echo 'plain weak calm still spare above below odd trails' > src/lib.rs
@@ -1603,7 +1603,7 @@ expect 0 real decoy "Tests that stood, changed: 1. On main's code 0 fail, 1 pass
 # since a name only one side held would be asked whatever it was.
 git checkout -q -b real-two real
 printf '%s\n' '#[test]' '#[doc = "' 'fn decoy() {' '"]' \
-  '#[should_panic(expected = "an open [")]' 'fn real() {' '    let _ = 1;' '}' \
+  '#[should_panic(expected = "an open")' 'fn real() {' '    let _ = 1;' '}' \
   '#[test]' 'fn after() {}' > tests/real.rs
 commit 'feat(tests): a real one under more, and one after'
 git checkout -q -b decoy-open real-two
@@ -2445,7 +2445,7 @@ over to-ignored-noted "and one whose comment holds a bracket" \
   '#[cfg_attr(' '    all(), // always ]' '    ignore' ')]'
 # Brackets one attribute shuts too many of open none for the next.
 over to-built-after-shut "an attribute under one that shut a bracket too many is the test's" \
-  '#[doc = "a' ' ]]"]' 'fn helper() {}' '#[cfg(' '    any()' ')]'
+  '#[doc = "a' ' "]]]' 'fn helper() {}' '#[cfg(' '    any()' ')]'
 # The same in a pin commit is refused by name.
 git checkout -q -b to-ignored-pin from-here
 printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
