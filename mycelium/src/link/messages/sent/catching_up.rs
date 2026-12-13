@@ -51,6 +51,7 @@ impl<S: Store> End<S> {
             .collect();
         ids.extend(kept);
         self.send_messages(ids, writing, true).await?;
+        self.held_back.caught_up();
         let aged = &self.held_back.aged;
         self.has.forget(week, |id| aged.contains(id));
         Ok(())
