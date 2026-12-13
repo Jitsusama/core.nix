@@ -1503,9 +1503,19 @@ or launchd, and [`home.nix`][2] the account's.
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
   that isn't answering.
-  Where its socket stands and refuses, or its daemon hangs up, the page says its
+  Where its socket stands and refuses, or its daemon hangs up or takes
+  the connection and says nothing, the page says its
   daemon isn't answering, or, where it has drawn the account, keeps what it drew and
-  says since when that isn't live and why. No reason reaches the
+  says since when that isn't live and why. With no disk drawn, the
+  server's reason for a daemon that took the connection and hasn't
+  answered says what the foot's opening would, so the foot says it
+  once, as a sentence of its own, «Connected, and its daemon hasn't
+  answered»: fewer words than the server's, since the skill's probe takes
+  a line of eight words with no figure in it for one that explains, and
+  counts a contraction as two. Only the page's own sentences are kept
+  under that count: a reason of three words or more with no figure, as
+  of a daemon that hung up, is past it at the foot, and no case holds
+  such a line to the probe. No reason reaches the
   foot with the socket's whole path, which takes lines the foot keeps no
   room for: the page cuts the server's line for a socket it couldn't
   reach to why, with a disk drawn as with none. The foot stands last on
