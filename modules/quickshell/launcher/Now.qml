@@ -372,13 +372,14 @@ Provider {
     function minuteTurned(said = clock.date.getTime()) {
         Report.say("the clock turned a minute");
         hourTurnedShut(said);
+        if (timedMinute !== minuteNow()) {
+            if (wanted)
+                Qt.callLater(retime);
+            else
+                timeStale = true;
+        }
+        // Last, so nothing the looks' rows do in it costs the time its minute.
         dayTurnedShut();
-        if (timedMinute === minuteNow())
-            return;
-        if (wanted)
-            Qt.callLater(retime);
-        else
-            timeStale = true;
     }
 
     // The looks' hour turned as the clock turns a minute, while the
@@ -408,14 +409,29 @@ Provider {
     // minute, while the launcher is shut: each says the moment it was done
     // with, which reads differently once its day is past, so the first
     // opening after midnight walked them all (ReadyRows.qml's dayTurned
-    // says what that cost him). The day is the one it is as the turn is
-    // heard, so a turn heard just before midnight walks nothing, and the
-    // minute after does. Open, or drawing its first frame from what it
-    // kept, it's left to the rows' own turn, as the hour is.
+    // says what was seen of that). History is made again in the same
+    // turn, since it holds the rows let go of and is kept by the day, and
+    // neither daemon tells of a day's turn: left, they're made at his
+    // first step into it. The day is the one it is as the turn is heard, not the
+    // said minute's, since each row's words are read by the clock as it
+    // is: a turn heard just before midnight walks nothing, and the minute
+    // after does. Open, or drawing its first frame from what it kept,
+    // it's left to the rows' own turn, as the hour is. The journal says
+    // each day's turn taken here and what it took, so an opening that
+    // walked them instead is told apart by its absence.
     function dayTurnedShut() {
         const launcher = provider.launcher;
-        if (!(launcher?.open || launcher?.opening))
-            doneLooks.dayTurned();
+        if (launcher?.open || launcher?.opening)
+            return;
+        const began = Date.now();
+        const gone = doneLooks.dayTurned();
+        if (gone < 0)
+            return;
+        const walked = Date.now();
+        historyMadeAhead();
+        console.info(`Now: the day's turn, heard with the launcher shut, took ${walked - began}`
+            + ` ms over the looks done with, ${gone} let go of, and ${Date.now() - walked}`
+            + " ms making History again");
     }
 
     // The looks the stream already holds, as a launcher made after the
