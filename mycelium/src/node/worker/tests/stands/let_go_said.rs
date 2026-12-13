@@ -67,14 +67,14 @@ async fn a_park_whose_holder_died_is_let_go_at_the_nodes_next_look() {
     assert!(hold.exists(), "the look took the record a holder left");
 }
 
-// The log said one line for every such end, «the hold it ran in has
-// ended or parked», naming no hold and not which: whoever keeps the
-// machine read that a presence went, and not that a holder had died
-// under a park. The line names the hold and says how it went, as the
-// look read it.
+// A holder killed where it stands writes nothing, so the line a look
+// says as it lets a presence go is where whoever keeps the machine
+// reads that a park lost its holder, and which hold it was. The line
+// names the hold and says how it went, as the look read it; a case
+// for each way follows. Here its holder died, and what it kept lies
+// there.
 #[tokio::test]
-async fn the_log_names_the_hold_a_presence_let_go_stood_for_and_how_that_hold_went() {
-    // Its holder died, and what it kept lies there.
+async fn the_log_names_a_hold_whose_holder_died_as_one_with_no_holder_found_running() {
     let (_dir, shared, holdings, hold) = machine();
     kept_parked(&shared, &holdings, &hold);
     records(&hold, "holder", json!(DIED));
@@ -84,8 +84,11 @@ async fn the_log_names_the_hold_a_presence_let_go_stood_for_and_how_that_hold_we
         1,
         "a holder that died is said so, once"
     );
+}
 
-    // It ended as a holder ends one: nothing of it lies there.
+// It ended as a holder ends one: nothing of it lies there.
+#[tokio::test]
+async fn the_log_names_a_hold_nothing_is_left_of_as_ended() {
     let (_dir, shared, holdings, hold) = machine();
     kept_parked(&shared, &holdings, &hold);
     fs::remove_file(&hold).expect("its record goes");
@@ -96,8 +99,11 @@ async fn the_log_names_the_hold_a_presence_let_go_stood_for_and_how_that_hold_we
         1,
         "a hold that ended is said so, once"
     );
+}
 
-    // An end was asked of it parked, which its holder is yet to take.
+// An end was asked of it parked, which its holder is yet to take.
+#[tokio::test]
+async fn the_log_names_a_hold_an_end_was_asked_of_as_asked_to_end() {
     let (_dir, shared, holdings, hold) = machine();
     kept_parked(&shared, &holdings, &hold);
     fs::write(hold.with_extension("ending"), "").expect("the mark of an end asked of a park");
@@ -107,9 +113,12 @@ async fn the_log_names_the_hold_a_presence_let_go_stood_for_and_how_that_hold_we
         1,
         "an end asked is said so, once"
     );
+}
 
-    // It parked under a session whose last word was not that it
-    // parked, which stood since it hung up in the hold that lived.
+// It parked under a session whose last word was not that it parked,
+// which stood since it hung up in the hold that lived.
+#[tokio::test]
+async fn the_log_names_a_hold_that_parked_under_a_session_saying_no_park_as_parked() {
     let (_dir, shared, holdings, hold) = machine();
     rests(&hold, false);
     let idle = connects(&shared, &holdings, Some(500));
