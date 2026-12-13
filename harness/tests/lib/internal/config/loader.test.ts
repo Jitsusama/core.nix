@@ -121,6 +121,8 @@ describe("loadPackageConfig", () => {
 	// so whoever mends it knows whether to open, to rewrite or to
 	// reshape the file.
 	it.each([
+		["a file of no bytes", "", "empty"],
+		["a file of blanks alone", " \n", "empty"],
 		["malformed JSON", "{ not json", "parse"],
 		["a root that is no object", "[1]", "envelope"],
 		["a version that is text", JSON.stringify({ version: "1" }), "envelope"],
