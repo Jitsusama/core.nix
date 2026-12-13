@@ -6387,13 +6387,19 @@ worker's rules by its reach are: what a carry's ground takes a
 machine for; the quests above those shared with it, which a link's
 end withholds from it; what the end of a link refuses to be asked
 by an end that didn't make its machine and isn't known to be one
-of the person's lasting machines; and in placement its refusal of
-work that names no worker and the pin of work asked on it. Not yet
-held by it is what one worker tells another of its sessions and
-keeps of the other's: an end whose node gave it no answer tells a
-worker that didn't make its machine each session whole, and keeps
-each that worker says, as one of the person's own does, for as
-long as that node gives none. Given by its reach are: two machines
+of the person's lasting machines; what an end tells of its own
+sessions and keeps of a worker's, where neither machine made the
+other: a held end tells a worker and a machine held as it is no
+more of them than a worker tells, each as a worker beside it reads
+one, tells an end yet to say its machine no more, and keeps no
+more of a worker's than a worker keeps, and a worker's end tells a
+held machine as it tells a worker beside it; and in placement its
+refusal of work that names no
+worker and the pin of work asked on it. Not held by it is what an
+end keeps of a machine that is itself held: each session that
+machine says is kept as told until an answer judges it, since
+nothing asks it again for one left out. Given by its reach are:
+two machines
 read as workers beside each other for a carry; a room told in the
 table of machines; a room that rests on the dial of a room beside
 it; the quests above that a wait for a shared quest to reach it
@@ -6407,8 +6413,9 @@ which is not known to be a worker. Of each thing an end is asked
 it answers what it answers of one yet to say what it declares, so
 nothing a worker's standing opens is opened by a missing answer,
 but for these: a held end refuses what a worker's end refuses to
-be asked, as above, one yet to say its machine among them, and
-keeps no word said back to it under a worker's label; and a
+be asked, as above, one yet to say its machine among them, keeps
+no word said back to it under a worker's label, and tells and
+keeps few sessions as above; and a
 lasting machine shares with a held one in a way of its own, so the
 link ends to begin again once an answer makes that machine a
 worker or one of the person's own. The end keeps a machine held

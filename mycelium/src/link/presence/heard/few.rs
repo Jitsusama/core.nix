@@ -13,8 +13,9 @@ pub(in crate::link) enum Keeps {
     /// Every one it is told: its way in makes the other end its worker
     /// or releases it.
     Every,
-    /// No more than [`stubs::MOST_FROM`] where both ends are workers
-    /// ([`Homed::keeps_few`]), with none left out yet.
+    /// No more than [`stubs::MOST_FROM`] of a worker's, where this end
+    /// keeps what a worker would ([`Homed::keeps_few`]), with none left
+    /// out yet.
     ///
     /// [`stubs::MOST_FROM`]: crate::link::stubs::MOST_FROM
     /// [`Homed::keeps_few`]: crate::link::Homed::keeps_few
@@ -85,14 +86,28 @@ impl<S: Store> End<S> {
             Keeps::Few
         ) {
             said!(
-                "{}, a worker, told more than the {} of its sessions another worker keeps: \
+                "{}, a worker, told more than the {} of its sessions {} keeps: \
                  {} and each past them is left out, and kept if told again once one ends",
                 self.other,
                 most,
+                self.keeps_as(),
                 crate::declared::controls_escaped(session)
             );
         }
         true
+    }
+
+    /// What this end is said to be where it keeps few of a worker's
+    /// sessions ([`Homed::keeps_few`]): a worker, or a machine held
+    /// by its reach, which keeps what a worker would.
+    ///
+    /// [`Homed::keeps_few`]: crate::link::Homed::keeps_few
+    fn keeps_as(&self) -> &'static str {
+        if self.homed.works_here() == Some(true) {
+            "another worker"
+        } else {
+            "a machine held to a worker's rules"
+        }
     }
 
     /// Lets go `session`, one kept of the other end's past what a
@@ -153,11 +168,12 @@ impl<S: Store> End<S> {
         kept.sort();
         let past = kept.split_off(most);
         said!(
-            "{}, a worker, had {} of its sessions kept here past the {} another worker \
-             keeps, and each is let go, and kept if told again once one ends",
+            "{}, a worker, had {} of its sessions kept here past the {} {} keeps, and \
+             each is let go, and kept if told again once one ends",
             self.other,
             past.len(),
-            most
+            most,
+            self.keeps_as()
         );
         for session in past {
             self.let_go_kept(&session)?;
