@@ -297,8 +297,27 @@ describe("a section written beside the sections", () => {
 		});
 	});
 
-	it("is passed over for places the section in its place names", () => {
-		expect(settledBeside({ hidden: [SAVED] }, { hidden: [TOOL] })).toEqual({
+	// A name told twice is told once. Rows beside the sections are rows
+	// nothing reads, whatever the section in place names: passed over,
+	// they would hide nothing and say nothing.
+	it("leaves the places unread where it names any, though the section in its place names some or none", () => {
+		expect({
+			other: settledBeside({ hidden: [SAVED] }, { hidden: [TOOL] }),
+			besideNone: settledBeside({ hidden: [SAVED] }, { hidden: [] }),
+			outOfShape: settledBeside({ hidden: "shoal" }, { hidden: [TOOL] }),
+			slipped: settledBeside({ Hidden: [] }, { hidden: [TOOL] }),
+			noObject: settledBeside("tern", { hidden: [TOOL] }),
+		}).toEqual({
+			other: { unread: "second" },
+			besideNone: { unread: "second" },
+			outOfShape: { unread: "second" },
+			slipped: { unread: "second" },
+			noObject: { unread: "second" },
+		});
+	});
+
+	it("is passed over where it names none, for the places the section in its place names", () => {
+		expect(settledBeside({ ownMachine: "tern" }, { hidden: [TOOL] })).toEqual({
 			places: [TOOL],
 		});
 	});
@@ -335,5 +354,27 @@ describe("why a config's hidden places went unread", () => {
 		],
 	] as const)("is said in fixed words for %s", (how, words) => {
 		expect(whyUnhidden(how)).toBe(words);
+	});
+
+	// A config that isn't the machine's own is called what its refusal
+	// calls it, so nobody is sent to mend the machine's.
+	it.each([
+		"config",
+		"section",
+		"shape",
+		"beside",
+		"second",
+		"spelling",
+		"sections",
+	] as const)("names the config it is told of for %s", (how) => {
+		const said = whyUnhidden(how, "the config there");
+
+		expect(said).toBe(
+			whyUnhidden(how).replace(
+				"this machine's package config",
+				"the config there",
+			),
+		);
+		expect(said).toContain("the config there");
 	});
 });

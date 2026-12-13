@@ -373,8 +373,10 @@ describe("the session's copies of dev's and git's settings", () => {
 	});
 
 	// The set before holds the token the fence has hidden since, so a
-	// command handed it would read what the machine now hides.
-	it("hands on no set from before where a fresh one can't be made and the fence hides a place it didn't", () => {
+	// command handed it would read what the machine now hides. A fresh
+	// one is as safe at a later command as it was at this one, so what
+	// failed in passing costs the session its copies only while it lasts.
+	it("hands on no set from before where a fresh one can't be made and the fence hides a place it didn't, until one can", () => {
 		writeFileSync(join(home, ".config", "dev", "token"), "secret\n");
 		const before = copiesOf("s-1");
 		if (!before) throw new Error("no copies were made");
@@ -388,10 +390,15 @@ describe("the session's copies of dev's and git's settings", () => {
 			pi = { ...pi, hidden: [".config/dev/token"] };
 
 			expect(copiesOf("s-1"), "none once it hides more").toBeUndefined();
-			expect(copiesOf("s-1"), "and none tried again").toBeUndefined();
+			expect(copiesOf("s-1"), "nor while one still can't be").toBeUndefined();
 		} finally {
 			chmodSync(runtime, 0o700);
 		}
+
+		const after = copiesOf("s-1");
+		if (!after) throw new Error("no fresh set was made once it could be");
+		expect(after.dev, "a set of its own").not.toBe(before.dev);
+		expect(existsSync(join(after.dev, "token")), "hidden since").toBe(false);
 	});
 
 	it("makes none in a runtime folder others can reach, and says why", () => {

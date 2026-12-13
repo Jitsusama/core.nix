@@ -304,29 +304,34 @@ export function whyUntimed(settled: SettledWorkplace): string | undefined {
 	return how === undefined ? undefined : whyUnread(how, ["timedProjects"]);
 }
 
+/** What a refusal calls the config a machine's own keys are read from. */
+export const OWN_CONFIG = "this machine's package config";
+
 /**
  * Why the config left `keys` unread, each in the one way `how`, in
  * fixed words a model may read: what failed and what would mend it,
  * with nothing of the config's own text. Only a key out of shape is
  * said by its name, since its shape is its own; a key settled
  * elsewhere says its own shape and takes the rest from here, naming
- * no key.
+ * no key. `config` is what the file is called, where it isn't the
+ * machine's own.
  */
 export function whyUnread(
 	how: KeyUnread,
 	keys: readonly WorkplaceKey[],
+	config: string = OWN_CONFIG,
 ): string {
 	switch (how) {
 		case "config":
-			return "this machine's package config couldn't be read";
+			return `${config} couldn't be read`;
 		case "section":
-			return `the ${WORKPLACE_SECTION} section of this machine's package config isn't an object holding its keys`;
+			return `the ${WORKPLACE_SECTION} section of ${config} isn't an object holding its keys`;
 		case "shape":
-			return `the ${WORKPLACE_SECTION} section of this machine's package config isn't in the shape read, where ${shapesOf(keys)}`;
+			return `the ${WORKPLACE_SECTION} section of ${config} isn't in the shape read, where ${shapesOf(keys)}`;
 		case "beside":
-			return `${WORKPLACE_SECTION} is written beside "sections" in this machine's package config, not in it, where nothing reads it`;
+			return `${WORKPLACE_SECTION} is written beside "sections" in ${config}, not in it, where nothing reads it`;
 		case "second":
-			return `a second ${WORKPLACE_SECTION} is written beside "sections" in this machine's package config, where nothing reads it`;
+			return `a second ${WORKPLACE_SECTION} is written beside "sections" in ${config}, where nothing reads it`;
 	}
 }
 

@@ -99,7 +99,14 @@
  * leads to the home's own file under another spelling is that file,
  * told by where each leads. The home's own config reached through a
  * link that leads nowhere is refused too, since it was meant and
- * can't be read. A row is laid by its
+ * can't be read, and so is one reached through a link that leads out
+ * of the home folder's `.config`: the fence keeps that entry and not
+ * where a link in it leads, so a command could rewrite the rows there
+ * (`../../core/work/node-frees-config.ts` holds its switch to the
+ * same). A home whose settings are a link, with no config where it
+ * leads, names no rows as any home with none does: a Mac's seatbelt
+ * closes its secrets where such a link leads, and no rows are there
+ * for a command to take away. A row is laid by its
  * form, a folder's by its closing stroke, so one naming a folder as a
  * file, or a file as a folder, would hide nothing and no probe would
  * say so: it refuses too, judged against the disk at each reading.
@@ -124,7 +131,7 @@
 
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import {
 	type ConfigLoadResult,
 	loadPackageConfigSync,
@@ -235,6 +242,14 @@ function kindOnDisk(path: string): "file" | "folder" | undefined {
 const MENDED_OUTSIDE =
 	"No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.";
 
+/**
+ * What mends a row the disk contradicts: the row is the likelier slip,
+ * but a command can make the other kind at a row's place before the
+ * place is there, and then the row is right.
+ */
+const ROW_OR_DISK =
+	"Mend the row's closing stroke, or where the row is as meant, take away what lies at its place.";
+
 /** What a refusal says the reading comes to. */
 const NOTHING_RUNS =
 	"so what this machine hides of its own can't be told and nothing fenced runs";
@@ -281,26 +296,77 @@ function otherConfig(home: string, env: NodeJS.ProcessEnv): string | undefined {
 	return named === own || ledTo(named) === ledTo(own) ? undefined : named;
 }
 
+/** The home folder's entry the fence keeps read-only whole, the config in it. */
+const SETTINGS = ".config";
+
+/** A link on the way to a config that its rows can't be trusted through. */
+interface Strayed {
+	/** The link itself, which is what to mend. */
+	readonly at: string;
+	/** What it does, as the refusal says it. */
+	readonly does: string;
+}
+
 /**
- * Whether the config at `path`, or a folder on its way down from
- * `home`, is a link that leads nowhere. The loader reads a file that
- * isn't there as a machine naming nothing, which such a link isn't:
- * it was meant.
+ * The first link, from the config at `path` up to `home`, that leads
+ * nowhere, can't be followed, or leads out of the home's settings to
+ * a config that is there. The loader reads a file that isn't there as
+ * a machine naming nothing, which a link left behind isn't: it was
+ * meant. And the fence keeps the settings entry, not where a link in
+ * it leads, so a config read through a link out of it is one a
+ * command may have written; with none there, no rows are read and
+ * none can be taken away. Both are spelt as they resolve, so a home
+ * named with a closing stroke is walked as any other.
  */
-function leadsNowhere(path: string, home: string): boolean {
-	for (let at = path; at.startsWith(`${home}/`); at = dirname(at)) {
+function strayedLink(path: string, home: string): Strayed | undefined {
+	const root = resolve(home);
+	const there = standsAt(path);
+	let kept: string;
+	try {
+		kept = join(realpathSync(root), SETTINGS);
+	} catch {
+		// No home folder, so no link in it.
+		return undefined;
+	}
+	for (
+		let at = resolve(path);
+		at.startsWith(`${root}${sep}`);
+		at = dirname(at)
+	) {
 		try {
 			if (!lstatSync(at).isSymbolicLink()) continue;
 		} catch {
 			continue;
 		}
+		let led: string;
 		try {
-			statSync(at);
-		} catch {
-			return true;
+			led = realpathSync(at);
+		} catch (error) {
+			const gone = (error as NodeJS.ErrnoException).code === "ENOENT";
+			return { at, does: gone ? "leads nowhere" : "can't be followed" };
+		}
+		if (there && led !== kept && !led.startsWith(`${kept}${sep}`)) {
+			return {
+				at,
+				does: `leads out of the home folder's ${SETTINGS}, where the fence keeps nothing from a command`,
+			};
 		}
 	}
-	return false;
+	return undefined;
+}
+
+/**
+ * Whether anything stands at `path`, every link followed; one that
+ * can't be told stands, so it is judged rather than let by.
+ */
+function standsAt(path: string): boolean {
+	try {
+		statSync(path);
+		return true;
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code;
+		return code !== "ENOENT" && code !== "ENOTDIR";
+	}
 }
 
 /**
@@ -332,7 +398,8 @@ function partedFromDisk(
  * there, hides none. Every fenced run is refused, in fixed words naming
  * the file, the way it failed and who mends it, since no fenced session
  * can, where: the config tried to name rows and can't be read, or is
- * a link that leads nowhere; a row's
+ * reached through a link that leads nowhere, or out of the home's
+ * settings to a config that is there, the link named; a row's
  * closing stroke and what is on the disk part, since the fence would
  * hide nothing there; or the config home this pi was started with
  * names rows too, where nothing reads them. Nothing of a file's own
@@ -344,9 +411,10 @@ export function machineHidden(
 ): MachineHidden {
 	const load = ask.load ?? loadPackageConfigSync;
 	const own = packageConfigPath({}, home);
-	if (leadsNowhere(own, home)) {
+	const strayed = strayedLink(own, home);
+	if (strayed !== undefined) {
 		return {
-			refused: `this machine's package config is a link that leads nowhere (${own}), ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
+			refused: `a link on the way to this machine's package config ${strayed.does} (${strayed.at}), ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
 		};
 	}
 	const loaded = load(own);
@@ -364,9 +432,14 @@ export function machineHidden(
 				? other.places.length > 0
 				: other.unread !== "config";
 		if (names) {
-			const tells = other.unread === undefined ? "names" : "tries to name";
+			// How it slipped is said, since a slipped name holds no row to
+			// be found by whoever opens the file.
+			const tells =
+				other.unread === undefined
+					? "names places for this machine to hide"
+					: `tries to name places for this machine to hide, since ${whyUnhidden(other.unread, "the config there")}`;
 			return {
-				refused: `the config home this pi was started with ${tells} places for this machine to hide (${elsewhere}), where nothing reads them: they are read from the home folder's own config alone (${loaded.path}), which the fence keeps from every command, ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
+				refused: `the config home this pi was started with ${tells} (${elsewhere}), where nothing reads them: they are read from the home folder's own config alone (${loaded.path}), which the fence keeps from every command, ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
 				read: settled.places,
 			};
 		}
@@ -378,7 +451,7 @@ export function machineHidden(
 				? 'names a folder without its closing "/"'
 				: 'names a file with a closing "/"';
 		return {
-			refused: `row ${parted.row} of the places this machine hides of its own ${slip} (${loaded.path}), so the fence would hide nothing there and nothing fenced runs. ${MENDED_OUTSIDE}`,
+			refused: `row ${parted.row} of the places this machine hides of its own ${slip} (${loaded.path}), so the fence would hide nothing there and nothing fenced runs. ${ROW_OR_DISK} ${MENDED_OUTSIDE}`,
 			read: settled.places,
 		};
 	}

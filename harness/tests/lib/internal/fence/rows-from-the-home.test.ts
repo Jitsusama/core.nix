@@ -17,6 +17,7 @@ import {
 	mkdtempSync,
 	realpathSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,12 +25,18 @@ import { dirname, join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPackageConfigSync } from "../../../../lib/internal/config/loader.ts";
+import {
+	fenceArgs,
+	fenceRefusesRead,
+} from "../../../../lib/internal/fence/fence.ts";
 import { fenceCensus } from "../../../../lib/internal/fence/fence-census.ts";
 import { censusHere } from "../../../../lib/internal/fence/fence-census-here.ts";
 import {
 	FENCE_HIDDEN,
+	HiddenUnread,
 	type MachineHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
+import { foldersMadeFirst } from "../../../../lib/internal/fence/fence-home.ts";
 import {
 	hiddenToProbe,
 	hiddenUnread,
@@ -168,6 +175,53 @@ describe("one of pi's file tools, handed no reading", () => {
 		expect(read(join(work, "notes.md"))).toContain(
 			"PI_SANDBOX=fence didn't let read run: this machine's package config couldn't be read: it isn't JSON",
 		);
+	});
+});
+
+// Every door above hands the fence the rows it read, so what the
+// fence does where a caller forgets them is held here alone: it reads
+// the machine's config itself, and lays nothing by the package's list
+// alone where that can't be read.
+describe("the fence itself, handed no rows", () => {
+	/** A folder within an entry the fence keeps read-only, made before one. */
+	const WITHIN = ".local/state/pi/shoal/";
+	const BOTH = JSON.stringify({
+		sections: {
+			workplace: {
+				hidden: [{ home: ".local/state/tideline/" }, { home: WITHIN }],
+			},
+		},
+	});
+	const place = () => ({ home, runtimeDir: undefined });
+	const told = () => ({
+		emptied: fenceArgs(place()).includes(tool),
+		refused: fenceRefusesRead(login, place()),
+		madeFirst: foldersMadeFirst(home).includes(
+			join(home, ".local/state/pi/shoal"),
+		),
+	});
+
+	it("empties, refuses and makes first what its home's config names, and none of it where it names none", () => {
+		const unnamed = told();
+		lay(BOTH);
+
+		expect({ unnamed, named: told() }).toEqual({
+			unnamed: { emptied: false, refused: false, madeFirst: false },
+			named: { emptied: true, refused: true, madeFirst: true },
+		});
+	});
+
+	it.each([
+		["lays no arguments", () => fenceArgs({ home, runtimeDir: undefined })],
+		[
+			"judges no read",
+			() => fenceRefusesRead(login, { home, runtimeDir: undefined }),
+		],
+		["names no folder to make first", () => foldersMadeFirst(home)],
+	])("%s where that config can't be read", (_what, asked) => {
+		lay(BROKEN);
+
+		expect(asked).toThrow(HiddenUnread);
 	});
 });
 
@@ -465,6 +519,32 @@ describe("a copy pi's own process makes for a conversation", () => {
 			)?.includes(HIDDEN),
 		}).toEqual({ plain: undefined, named: undefined, key: true });
 	});
+
+	// The mend itself: the write guard asks this of the config's own
+	// path before it lets the mending write through, and a refusal
+	// there would leave the machine no session able to mend the file
+	// by pi's tools.
+	it.each([
+		["isn't JSON", () => lay(BROKEN)],
+		[
+			"is a link that leads nowhere",
+			() => {
+				const config = packageConfigPath({}, home);
+				mkdirSync(dirname(config), { recursive: true });
+				symlinkSync(join(home, "gone"), config);
+			},
+		],
+	])(
+		"lets an unfenced conversation at the config itself where it %s, handed no reading",
+		(_how, broken) => {
+			vi.stubEnv("PI_SANDBOX", undefined);
+			broken();
+
+			expect(
+				fenceReadRefusal(packageConfigPath({}, home), conversation()),
+			).toBeUndefined();
+		},
+	);
 
 	// A row the disk contradicts, or another config home naming more,
 	// refuses fenced work after the home's rows were read whole: a

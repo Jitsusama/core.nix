@@ -6,9 +6,13 @@
 # the section's own name spelt another way, the section written beside
 # `sections`, and a root the harness's loader won't take.
 #
-# Nix judges what it can: a length is counted in bytes, so a row near its
-# limit in other than ASCII is refused sooner here, and a character nobody
-# sees that is no control character passes here and is refused there. It
+# Nix judges what it can, and where the two part, a build passes what the
+# machine then refuses, never the other way but for a length: that is
+# counted in bytes, so a row near its limit in other than ASCII is refused
+# sooner here. A character nobody sees passes here and is refused there,
+# as does a control character past ASCII, the three that break a line
+# aside; and a name's case is folded as ASCII's alone, so a name written
+# with the Kelvin sign for its k passes here and is refused there. It
 # judges what is declared, and the file on a machine holds more: what a
 # person or the harness wrote there is kept at a switch, so a file broken
 # by hand is still refused on the machine alone. The cases both are held
@@ -52,6 +56,15 @@ let
     "feff"
   ];
 
+  # What breaks a line past ASCII, which Nix's class of control
+  # characters doesn't know: the next-line character and the line and
+  # paragraph separators.
+  lineBreaks = map (code: builtins.fromJSON ''"\u${code}"'') [
+    "0085"
+    "2028"
+    "2029"
+  ];
+
   # One line with no space at either end, at most `most` long.
   isLine =
     most: value:
@@ -59,7 +72,8 @@ let
     && builtins.stringLength value <= most
     && builtins.match "[^[:cntrl:]]+" value != null
     && builtins.match "[[:space:]].*|.*[[:space:]]" value == null
-    && !(lib.any (space: lib.hasPrefix space value || lib.hasSuffix space value) edgeSpaces);
+    && !(lib.any (space: lib.hasPrefix space value || lib.hasSuffix space value) edgeSpaces)
+    && !(lib.any (broken: lib.hasInfix broken value) lineBreaks);
 
   unstroked = lib.removeSuffix "/";
 
@@ -111,7 +125,7 @@ in
   # the harness reads its hidden places from, as its loader and its
   # reader settle them: the section in `sections` first, and one written
   # beside `sections` refused where it names the key or can't be seen
-  # not to.
+  # not to, whether the one in place names it or not.
   shaped =
     settings:
     let
@@ -135,8 +149,9 @@ in
     && builtins.isAttrs sections
     && !(lib.any (meant "workplace") (lib.attrNames sections ++ lib.attrNames beside))
     && !(lib.any meantSections (lib.attrNames beside))
-    && (inPlace == "told" || (inPlace == "untold" && strayUntold));
+    && inPlace != "unread"
+    && strayUntold;
 
   # The shape in words, for whoever a build refuses.
-  rule = "a list of at most ${toString mostRows} rows, no two naming one place, each holding home, a path from the home folder with no part empty, \".\" or \"..\", not opening with \"/\", \"~\" or \"$\", a folder's ending in \"/\", and, where it has one, route, one line of at most ${toString mostRoute} characters";
+  rule = "a list of at most ${toString mostRows} rows, no two naming one place, each holding home, a path from the home folder with no part empty, \".\" or \"..\", not opening with \"/\", \"~\" or \"$\", a folder's ending in \"/\", and, where it has one, route, one line of at most ${toString mostRoute} characters, counted here as bytes";
 }

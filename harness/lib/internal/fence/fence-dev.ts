@@ -109,6 +109,8 @@ export interface DevMade {
 	/** What the fence hid as the copies were made, a line a path. */
 	readonly hidden?: string;
 	readonly failed?: string;
+	/** Whether a set that couldn't be made is tried again: any but the first. */
+	readonly again?: boolean;
 	readonly generation: number;
 }
 
@@ -161,9 +163,10 @@ export function gitGlobalIn(folder: string): string {
  * the fence hides stay as they were, and made afresh once they change, the
  * set before kept where a fresh one can't be made and the fence hides what
  * it did; or nothing without a runtime folder, a session id naming one
- * folder, or dev's settings, or when the first can't be made, or a fresh
- * one once the fence hides other places, neither of which is tried again,
- * so the command runs as it did before, with both read-only. git's copy is of the global files git
+ * folder, or dev's settings, or when the first can't be made, which isn't
+ * tried again, or a fresh one can't once the fence hides other places,
+ * which the next command tries again, so the command runs as it did
+ * before, with both read-only. git's copy is of the global files git
  * reads: the one `GIT_CONFIG_GLOBAL` names, where the person sets it, or
  * else both of git's own.
  */
@@ -181,7 +184,7 @@ export function fenceDevCopies(
 	if (!runtimeDir || !session || !PLAIN_SESSION.test(session)) return undefined;
 	if (!isFolder(join(home, DEV_SETTINGS))) return undefined;
 	const kept = pi.made.get(session);
-	if (kept && kept.copies === null) return undefined;
+	if (kept && kept.copies === null && !kept.again) return undefined;
 	const configHome = env.XDG_CONFIG_HOME || join(home, ".config");
 	const globals = env.GIT_CONFIG_GLOBAL
 		? [env.GIT_CONFIG_GLOBAL]
@@ -224,11 +227,18 @@ export function fenceDevCopies(
 		// The set before still works, so commands keep it, and the next one
 		// tries a fresh set again, saying nothing more of the same failure.
 		// Not where the fence hides other places than it did: the set
-		// before may hold one hidden since, so none is handed.
+		// before may hold one hidden since, so none is handed, and the
+		// next command tries a fresh one, as it would have.
 		pi.made.set(session, { ...kept, generation, failed: source });
 		return kept.copies;
 	}
-	pi.made.set(session, { copies: copies ?? null, source, hidden, generation });
+	pi.made.set(session, {
+		copies: copies ?? null,
+		source,
+		hidden,
+		generation,
+		...(copies || !kept ? {} : { failed: source, again: true }),
+	});
 	return copies;
 }
 

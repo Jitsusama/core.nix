@@ -17,8 +17,11 @@
  *
  * It is settled as the section's other keys are (`workplace.ts`): on
  * its own, a key spelt another way refused rather than passed over, and
- * a section written beside `sections` told apart from none. The
- * section's own name spelt another way is refused as well, here
+ * a section written beside `sections` told apart from none. One
+ * written beside `sections` that names rows is refused here even
+ * where the section in place names some: a name told twice is told
+ * once, where rows nothing reads would hide nothing and say nothing.
+ * The section's own name spelt another way is refused as well, here
  * alone: an unknown section is passed over, so a list under
  * `Workplace` would hide nothing and say nothing. So is the config's
  * own `sections` spelt another way beside it, `Sections` or `section`,
@@ -43,6 +46,7 @@ import {
 	type KeyRead,
 	type KeyUnread,
 	meant,
+	OWN_CONFIG,
 	placesOf,
 	settledKey,
 	WORKPLACE_SECTION,
@@ -177,25 +181,43 @@ export function settledHidden(loaded: ConfigLoadResult): SettledHidden {
 	if (named.some((name) => meant(WORKPLACE_SECTION, name))) {
 		return { unread: "spelling" };
 	}
-	const key = settledKey(placesOf(loaded), hiddenIn);
-	return key.unread === undefined
-		? { places: key.value ?? [] }
-		: { unread: key.unread };
+	const places = placesOf(loaded);
+	const key = settledKey(places, hiddenIn);
+	if (key.unread !== undefined) return { unread: key.unread };
+	if (key.value !== undefined && namesRows(places.stray)) {
+		return { unread: "second" };
+	}
+	return { places: key.value ?? [] };
+}
+
+/**
+ * Whether a section written beside `sections` names rows, in shape or
+ * not, or isn't an object to be seen not to.
+ */
+function namesRows(stray: { readonly value: unknown } | undefined): boolean {
+	if (stray === undefined) return false;
+	if (!isRecord(stray.value)) return true;
+	const beside = hiddenIn(stray.value);
+	return !beside.ok || beside.value !== undefined;
 }
 
 /**
  * Why the config left its hidden places unread, in fixed words a model
  * may read: what failed and what would mend it, with nothing of the
- * config's own text.
+ * config's own text. `config` is what the file is called, where it
+ * isn't the machine's own.
  */
-export function whyUnhidden(how: HiddenUnread): string {
+export function whyUnhidden(
+	how: HiddenUnread,
+	config: string = OWN_CONFIG,
+): string {
 	if (how === "sections") {
-		return `"${SECTIONS}" is written in this machine's package config in another case, with its letters parted or as one section, where nothing reads what it holds`;
+		return `"${SECTIONS}" is written in ${config} in another case, with its letters parted or as one section, where nothing reads what it holds`;
 	}
 	if (how === "spelling") {
-		return `a section of this machine's package config is named ${WORKPLACE_SECTION} in another case or with its letters parted, where nothing reads it`;
+		return `a section of ${config} is named ${WORKPLACE_SECTION} in another case or with its letters parted, where nothing reads it`;
 	}
 	return how === "shape"
-		? `the ${WORKPLACE_SECTION} section of this machine's package config isn't in the shape read, where hidden, spelt so, is ${HIDDEN_RULE}`
-		: whyUnread(how, []);
+		? `the ${WORKPLACE_SECTION} section of ${config} isn't in the shape read, where hidden, spelt so, is ${HIDDEN_RULE}`
+		: whyUnread(how, [], config);
 }
