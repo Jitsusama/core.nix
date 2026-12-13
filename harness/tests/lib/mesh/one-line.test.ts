@@ -60,6 +60,13 @@ describe("oneLine", () => {
 		["a combining grapheme joiner", "a\u034Fb", "a b"],
 		["a Khmer inherent vowel", "a\u17B4\u17B5b", "a b"],
 		["a Mongolian free variation selector", "a\u180Bb\u180Fc", "a b c"],
+		["a point set aside among the invisible operators", "a\u2065b", "a b"],
+		["points set aside before the specials", "a\uFFF0b\uFFF8c", "a b c"],
+		[
+			"points of the tags' block no tag is given",
+			"a\u{E0000}b\u{E0002}c\u{E0080}d\u{E01F0}e\u{E0FFF}f",
+			"a b c d e f",
+		],
 	])("says text broken by %s on one line", (_, text, said) => {
 		expect(oneLine(text)).toBe(said);
 	});
