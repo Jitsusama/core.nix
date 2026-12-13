@@ -23,9 +23,9 @@ const MODEL: &str = "anthropic/claude-fable-5-2";
 #[tokio::test]
 async fn a_sprout_runs_on_the_model_it_names_below_its_hold_and_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (skiff, given, _) = a_machine(dir.path(), "skiff");
     let asked = json!({"words": ["hello"], "model": MODEL});
-    let sprouted = sprouts(&room, asked).await.expect("it sprouts here");
+    let sprouted = sprouts(&skiff, asked).await.expect("it sprouts here");
     assert_eq!(sprouted.machine, "skiff");
     let told = fs::read_to_string(&given).expect("what its holder was given");
     assert!(
@@ -34,10 +34,10 @@ async fn a_sprout_runs_on_the_model_it_names_below_its_hold_and_beside() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "model": MODEL});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
+    sprouts(&skiff, asked).await.expect("it sprouts on tern");
     let starts = tern.lock().expect("what tern was asked").clone();
     let [start] = starts.as_slice() else {
         panic!("tern is asked one start: {starts:?}");
@@ -77,11 +77,11 @@ async fn a_sprout_names_no_model_that_reads_as_a_flag_or_a_path() {
 #[tokio::test]
 async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
     let needs = json!(["cloud", {"reach": "basin"}]);
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "needs": needs});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
+    sprouts(&skiff, asked).await.expect("it sprouts on tern");
     let starts = tern.lock().expect("what tern was asked").clone();
     let [start] = starts.as_slice() else {
         panic!("tern is asked one start: {starts:?}");
@@ -100,21 +100,23 @@ async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
 
     let lacks = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows",
                        "needs": [{"system": "macos"}]});
-    sprouts(&room, lacks)
+    sprouts(&skiff, lacks)
         .await
         .expect_err("tern is no such machine");
     let here = json!({"words": ["hello"], "needs": [{"system": "macos"}]});
-    sprouts(&room, here).await.expect_err("nor is this machine");
+    sprouts(&skiff, here)
+        .await
+        .expect_err("nor is this machine");
     // A machine named as a need is one more thing the machine it
     // begins on must be, and none is two machines: it names no room
     // the way `on` does, so a lane goes nowhere unjudged.
-    let wren = room.asks.starting_as("wren", "3e3e3e3e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
     let tern_too = json!([{"machine": "tern"}]);
     for elsewhere in [
         json!({"words": ["hello"], "needs": tern_too}),
         json!({"words": ["hello"], "on": "wren", "zone": "areas/rows", "needs": tern_too}),
     ] {
-        sprouts(&room, elsewhere)
+        sprouts(&skiff, elsewhere)
             .await
             .expect_err("no machine is another too");
     }
@@ -130,7 +132,7 @@ async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
     assert!(!given.exists(), "nothing was started on skiff");
 
     let met = json!({"words": ["hello"], "needs": [{"system": "linux"}]});
-    let sprouted = sprouts(&room, met).await.expect("it sprouts here");
+    let sprouted = sprouts(&skiff, met).await.expect("it sprouts here");
     assert_eq!(sprouted.machine, "skiff", "below its hold, where it is met");
 }
 
@@ -301,11 +303,11 @@ async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
 #[tokio::test]
 async fn a_sprout_below_its_hold_asked_again_under_its_name_begins_one_lane() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _) = a_machine(dir.path(), "skiff");
+    let (skiff, _given, _) = a_machine(dir.path(), "skiff");
     let book = dir.path().join("mycelium").join("starts.jsonl");
     let asked = || json!({"words": ["hello"], "once": "01J-mine"});
-    let first = sprouts(&room, asked()).await.expect("it sprouts here");
-    let again = sprouts(&room, asked())
+    let first = sprouts(&skiff, asked()).await.expect("it sprouts here");
+    let again = sprouts(&skiff, asked())
         .await
         .expect("asked again, it is answered");
     assert_eq!(
@@ -321,7 +323,7 @@ async fn a_sprout_below_its_hold_asked_again_under_its_name_begins_one_lane() {
         .count();
     assert_eq!(lanes, 1, "and the book counts one start: {kept}");
     let other = json!({"words": ["hello"], "once": "01J-other"});
-    let second = sprouts(&room, other).await.expect("it sprouts here");
+    let second = sprouts(&skiff, other).await.expect("it sprouts here");
     assert_ne!(second.held, first.held, "another name is another lane");
 }
 

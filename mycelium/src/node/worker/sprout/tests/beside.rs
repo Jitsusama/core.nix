@@ -86,12 +86,12 @@ pub(in crate::node::worker) fn skiff_beside_machines(
     };
     let (to_dial, _) = mpsc::unbounded_channel();
     let book = socket.with_file_name("starts.jsonl");
-    let (mut room, _) = Shared::of(store, (membership.hello(), socket), node_given, to_dial);
-    room.shares = Some(Arc::new(places));
-    room.starts_apart = true;
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
-    room.read_sessions();
-    (room, given, book)
+    let (mut skiff, _) = Shared::of(store, (membership.hello(), socket), node_given, to_dial);
+    skiff.shares = Some(Arc::new(places));
+    skiff.starts_apart = true;
+    crate::hold::say_fenced(&skiff.held, "5e551011", Kind::Fence).expect("said fenced");
+    skiff.read_sessions();
+    (skiff, given, book)
 }
 
 /// Stands in `store` a session of the lane `machine` holds as `held`,
@@ -151,19 +151,19 @@ pub(super) fn a_machine(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, Pat
         machine: name.to_owned(),
     };
     let (to_dial, _) = mpsc::unbounded_channel();
-    let (mut room, _) = Shared::of(store, (membership.hello(), socket), node_given, to_dial);
-    room.fences = Arc::new(fences::Seen::at(dir.join("fences.json")));
-    room.fences_held = true;
-    room.starts_apart = true;
-    room.launches_as = Some(rustix::process::geteuid().as_raw());
+    let (mut shared, _) = Shared::of(store, (membership.hello(), socket), node_given, to_dial);
+    shared.fences = Arc::new(fences::Seen::at(dir.join("fences.json")));
+    shared.fences_held = true;
+    shared.starts_apart = true;
+    shared.launches_as = Some(rustix::process::geteuid().as_raw());
     let theirs = dir.join("worker");
     fs::create_dir_all(&theirs).expect("the sessions' home");
-    room.launches_home = Some(theirs);
-    room.client = Some(31);
-    room.client_started = Some(310);
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
-    room.read_sessions();
-    (room, given, cut)
+    shared.launches_home = Some(theirs);
+    shared.client = Some(31);
+    shared.client_started = Some(310);
+    crate::hold::say_fenced(&shared.held, "5e551011", Kind::Fence).expect("said fenced");
+    shared.read_sessions();
+    (shared, given, cut)
 }
 
 /// The fence the stand-in holder was last started in, by the words it
@@ -196,12 +196,12 @@ pub(super) async fn sprouts(machine: &Shared<Memory>, asked: Value) -> Result<St
 #[tokio::test]
 async fn a_session_sprouts_a_lane_on_a_machine_beside_its_own_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
-    let kestrel = room.asks.starting_as("kestrel", "0f0f0f0f");
+    let (skiff, given, book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let kestrel = skiff.asks.starting_as("kestrel", "0f0f0f0f");
     let words = "Look at why the lent builder answered slowly";
     let asked = json!({"words": [words], "on": "tern", "zone": "areas/rows"});
-    let sprouted = sprouts(&room, asked).await.expect("it sprouts on tern");
+    let sprouted = sprouts(&skiff, asked).await.expect("it sprouts on tern");
     assert_eq!(
         (sprouted.machine.as_str(), sprouted.held.as_str()),
         ("tern", "7e7e7e7e"),
@@ -264,7 +264,7 @@ async fn a_session_sprouts_a_lane_on_a_machine_beside_its_own_at_its_fence_level
         "the book keeps no word it was asked: {book}"
     );
     assert!(
-        !kept_by(&room.runs.journal).join("7e7e7e7e").exists(),
+        !kept_by(&skiff.runs.journal).join("7e7e7e7e").exists(),
         "kept as no sprout of a hold here, which a sweep would end with that hold"
     );
     // A machine keeping no record of what made it, as the person's own
@@ -272,7 +272,7 @@ async fn a_session_sprouts_a_lane_on_a_machine_beside_its_own_at_its_fence_level
     // the judge.
     fs::remove_file(dir.path().join("state").join("made-by")).expect("the record goes");
     let asked = json!({"words": [words], "on": "kestrel", "zone": "areas/rows"});
-    let sprouted = sprouts(&room, asked).await.expect("it sprouts on kestrel");
+    let sprouted = sprouts(&skiff, asked).await.expect("it sprouts on kestrel");
     assert_eq!(sprouted.held, "0f0f0f0f", "where kestrel says it began");
 }
 
@@ -475,10 +475,10 @@ async fn a_machine_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence
 #[tokio::test]
 async fn a_sprout_below_its_hold_on_a_machine_begins_at_the_machines_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_machine(dir.path(), "skiff");
+    let (mut skiff, given, _) = a_machine(dir.path(), "skiff");
     let book = dir.path().join("mycelium").join("starts.jsonl");
     let below = || json!({"words": ["hello"]});
-    let sprouted = sprouts(&room, below()).await.expect("it sprouts here");
+    let sprouted = sprouts(&skiff, below()).await.expect("it sprouts here");
     assert_eq!(sprouted.machine, "skiff");
     assert_eq!(fenced_by(&given), Some("FENCED=fence"), "on a room");
     let kept = fs::read_to_string(&book).expect("a book");
@@ -492,36 +492,36 @@ async fn a_sprout_below_its_hold_on_a_machine_begins_at_the_machines_fence_level
         (&json!({"Agent": "fence"}), &json!("5e551011")),
         "booked at that fence, a sprout of its hold: {line}"
     );
-    let unattended = room.processes.clone();
-    room.processes = Arc::new(unattended.kernel().clone());
-    sprouts(&room, below()).await.expect("it sprouts here");
+    let unattended = skiff.processes.clone();
+    skiff.processes = Arc::new(unattended.kernel().clone());
+    sprouts(&skiff, below()).await.expect("it sprouts here");
     assert_eq!(
         fenced_by(&given),
         Some("FENCED=strict"),
         "started as any machine's is, reading no maker and saying no such word"
     );
-    room.processes = unattended;
-    declares_agent_fence(&room.declared, |doors| {
+    skiff.processes = unattended;
+    declares_agent_fence(&skiff.declared, |doors| {
         doors.secrets.insert("a-key".to_owned());
     });
-    sprouts(&room, below()).await.expect("it sprouts here");
+    sprouts(&skiff, below()).await.expect("it sprouts here");
     assert_eq!(
         fenced_by(&given),
         Some("FENCED=strict"),
         "where the agent fence opens a secret"
     );
-    declares_agent_fence(&room.declared, |_| {});
+    declares_agent_fence(&skiff.declared, |_| {});
     // Only the node's own word that a hold is looser than strict
     // loosens its lane: none said is none (round two, F42).
-    fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
-    sprouts(&room, below()).await.expect("it sprouts here");
+    fs::remove_file(skiff.held.join("5e551011.fenced")).expect("its fence is said no more");
+    sprouts(&skiff, below()).await.expect("it sprouts here");
     assert_eq!(
         fenced_by(&given),
         Some("FENCED=strict"),
         "from a hold whose fence was never said"
     );
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
-    sprouts(&room, below()).await.expect("it sprouts here");
+    crate::hold::say_fenced(&skiff.held, "5e551011", Kind::Strict).expect("said strict");
+    sprouts(&skiff, below()).await.expect("it sprouts here");
     assert_eq!(
         fenced_by(&given),
         Some("FENCED=strict"),
@@ -537,11 +537,11 @@ async fn a_sprout_below_its_hold_on_a_machine_begins_at_the_machines_fence_level
 #[tokio::test]
 async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
-    let kestrel = room.asks.starting_as("kestrel", "0f0f0f0f");
-    let osprey = room.asks.starting_as("osprey", "05050505");
-    let skiff = room.asks.starting_as("skiff", "5c5c5c5c");
+    let (shared, given, _book) = skiff_beside_machines(dir.path());
+    let tern = shared.asks.starting_as("tern", "7e7e7e7e");
+    let kestrel = shared.asks.starting_as("kestrel", "0f0f0f0f");
+    let osprey = shared.asks.starting_as("osprey", "05050505");
+    let skiff = shared.asks.starting_as("skiff", "5c5c5c5c");
     for (on, why) in [
         ("wren", "a room no link here reaches"),
         ("kestrel", "the machine that made this one, though a room"),
@@ -553,7 +553,7 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
         ("gull", "a machine nothing here knows"),
     ] {
         let asked = json!({"words": ["hello"], "on": on, "zone": "areas/rows"});
-        let refused = sprouts(&room, asked).await.expect_err(why);
+        let refused = sprouts(&shared, asked).await.expect_err(why);
         assert!(
             refused.contains("it could be tern"),
             "{on}, {why}, is refused with the rooms it could be: {refused}"
@@ -561,10 +561,10 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     }
     let with_a_folder = json!({"words": ["hello"], "on": "tern", "folder": "src",
                                "zone": "areas/rows"});
-    let refused = sprouts(&room, with_a_folder).await.expect_err("a folder");
+    let refused = sprouts(&shared, with_a_folder).await.expect_err("a folder");
     assert!(refused.contains("no folder"), "{refused}");
     let no_zone = json!({"words": ["hello"], "on": "tern"});
-    let refused = sprouts(&room, no_zone).await.expect_err("no zone");
+    let refused = sprouts(&shared, no_zone).await.expect_err("no zone");
     assert!(refused.contains("names a zone"), "{refused}");
     for zone in [
         "../rows",
@@ -575,13 +575,13 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
         "",
     ] {
         let asked = json!({"words": ["hello"], "on": "tern", "zone": zone});
-        let refused = sprouts(&room, asked)
+        let refused = sprouts(&shared, asked)
             .await
             .expect_err("no zone a cut is given");
         assert!(refused.contains("names a zone"), "{zone:?}: {refused}");
     }
     let here = json!({"words": ["hello"], "zone": "areas/rows"});
-    let refused = sprouts(&room, here).await.expect_err("a zone, here");
+    let refused = sprouts(&shared, here).await.expect_err("a zone, here");
     assert!(refused.contains("only on a room beside"), "{refused}");
     // Which machine made this one can't be read, so no room is told
     // from it.
@@ -589,7 +589,7 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     fs::remove_file(&made_by).expect("the record goes");
     fs::create_dir(&made_by).expect("a folder in its place");
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
-    let refused = sprouts(&room, asked).await.expect_err("no maker read");
+    let refused = sprouts(&shared, asked).await.expect_err("no maker read");
     assert!(refused.contains("can't be read"), "{refused}");
     let each = [
         ("tern", tern),
@@ -614,12 +614,12 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
 #[tokio::test]
 async fn a_sprout_beside_asked_again_under_its_name_begins_one_lane() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
     let asked =
         || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": "01J-mine"});
-    let first = sprouts(&room, asked()).await.expect("it sprouts on tern");
-    let again = sprouts(&room, asked())
+    let first = sprouts(&skiff, asked()).await.expect("it sprouts on tern");
+    let again = sprouts(&skiff, asked())
         .await
         .expect("asked again, it is answered");
     assert_eq!(

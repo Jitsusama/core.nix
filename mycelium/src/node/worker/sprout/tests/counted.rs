@@ -49,11 +49,11 @@ fn newest_booked(far: &Path) -> Value {
 /// claim on `machine`, as the end of the link `machine` dialled does
 /// while it runs: the claim's file open and locked whole, under a
 /// state folder in `far` that the node is made to say it keeps.
-fn ends_link_with(room: &mut Shared<Memory>, far: &Path, machine: &str) {
+fn ends_link_with(shared: &mut Shared<Memory>, far: &Path, machine: &str) {
     let state = far.join("state");
-    let mut keeps = (*room.keeps).clone().expect("it says its folders");
+    let mut keeps = (*shared.keeps).clone().expect("it says its folders");
     keeps.state.clone_from(&state);
-    room.keeps = Arc::new(Ok(keeps));
+    shared.keeps = Arc::new(Ok(keeps));
     let claims = state.join("claims");
     fs::create_dir_all(&claims).expect("the claims' folder is made");
     let claim = claims.join(format!("{machine}.lock"));

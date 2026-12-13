@@ -84,7 +84,7 @@ async fn a_session_in_a_hold_reads_a_quests_open_view_and_who_works_on_it() {
 
 /// Has `room`'s node hear of a session at `address` on `machine` that
 /// works on `quest` and says `more` of itself.
-fn working(room: &Shared<Memory>, (address, machine): (&str, &str), quest: &str, more: &Value) {
+fn working(shared: &Shared<Memory>, (address, machine): (&str, &str), quest: &str, more: &Value) {
     let session = address.to_ascii_lowercase();
     let mut presence = json!({
         "session": session,
@@ -95,7 +95,7 @@ fn working(room: &Shared<Memory>, (address, machine): (&str, &str), quest: &str,
     for (key, said) in more.as_object().into_iter().flatten() {
         presence[key] = said.clone();
     }
-    (room.store)
+    (shared.store)
         .put_presence(&session, machine, &presence)
         .expect("a session the node hears of");
 }

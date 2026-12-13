@@ -58,15 +58,15 @@ fn beside(on: &str) -> Value {
 #[tokio::test]
 async fn a_machine_the_makers_record_names_is_sprouted_on_whatever_its_node_says_of_a_person() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
-    let wren = room.asks.starting_as("wren", "3e3e3e3e");
-    says(&room, "tern", Attended::ByAPerson);
-    says(&room, "wren", Attended::Untold);
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    says(&skiff, "tern", Attended::ByAPerson);
+    says(&skiff, "wren", Attended::Untold);
     maker_said(dir.path(), "tern", "given");
     maker_said(dir.path(), "wren", "reaches");
     for (on, held, asked) in [("tern", "7e7e7e7e", &tern), ("wren", "3e3e3e3e", &wren)] {
-        let sprouted = sprouts(&room, beside(on))
+        let sprouted = sprouts(&skiff, beside(on))
             .await
             .expect("its maker's record names it");
         assert_eq!(
@@ -88,7 +88,9 @@ async fn a_machine_the_makers_record_names_is_sprouted_on_whatever_its_node_says
             "strict, in a tree {on} cuts for the zone: {start:?}"
         );
     }
-    let refused = sprouts(&room, beside("gull")).await.expect_err("no record");
+    let refused = sprouts(&skiff, beside("gull"))
+        .await
+        .expect_err("no record");
     assert!(
         refused.contains("it could be tern, wren"),
         "each is among the rooms a refusal says it could be: {refused}"
@@ -177,13 +179,13 @@ async fn a_makers_record_last_kept_with_a_fault_names_no_room_beside() {
 #[tokio::test]
 async fn the_makers_record_names_neither_this_machine_nor_the_one_that_made_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    let kestrel = room.asks.starting_as("kestrel", "0f0f0f0f");
-    let skiff = room.asks.starting_as("skiff", "5c5c5c5c");
+    let (shared, given, _book) = skiff_beside_machines(dir.path());
+    let kestrel = shared.asks.starting_as("kestrel", "0f0f0f0f");
+    let skiff = shared.asks.starting_as("skiff", "5c5c5c5c");
     for (on, said) in [("kestrel", "made skiff"), ("skiff", "is this machine")] {
-        says(&room, on, Attended::ByAPerson);
+        says(&shared, on, Attended::ByAPerson);
         maker_said(dir.path(), on, "given");
-        let refused = sprouts(&room, beside(on)).await.expect_err(said);
+        let refused = sprouts(&shared, beside(on)).await.expect_err(said);
         assert!(refused.contains(said), "{on}: {refused}");
     }
     for (machine, asked) in [("kestrel", kestrel), ("skiff", skiff)] {
@@ -202,26 +204,29 @@ async fn the_makers_record_names_neither_this_machine_nor_the_one_that_made_it()
 #[tokio::test]
 async fn a_sprout_beside_is_told_what_the_machine_it_names_lacks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
-    let osprey = room.asks.starting_as("osprey", "05050505");
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let osprey = skiff.asks.starting_as("osprey", "05050505");
     for (on, lacks) in [
         ("gull", "keeps no record of"),
         ("osprey", "doesn't declare it a worker"),
         ("wren", "no link here reaches it"),
     ] {
-        let refused = sprouts(&room, beside(on)).await.expect_err(lacks);
+        let refused = sprouts(&skiff, beside(on)).await.expect_err(lacks);
         assert!(
             refused.contains(lacks) && refused.contains("it could be tern"),
             "{on}: what it lacks, and the rooms it could be: {refused}"
         );
     }
-    let mut record = (room.store.machines().into_iter())
+    let mut record = (skiff.store.machines().into_iter())
         .find(|one| one.name == "wren")
         .expect("wren's record");
     record.declared.as_mut().expect("it declares").trees = None;
-    room.store.put_machine(&record).expect("its record is kept");
-    let refused = sprouts(&room, beside("wren")).await.expect_err("no cut");
+    skiff
+        .store
+        .put_machine(&record)
+        .expect("its record is kept");
+    let refused = sprouts(&skiff, beside("wren")).await.expect_err("no cut");
     assert!(
         refused.contains("declares no way to cut a tree"),
         "{refused}"
@@ -445,16 +450,16 @@ pub(in crate::node::worker) fn declares_a_worker(machine: &Shared<Memory>) {
 #[tokio::test]
 async fn a_machine_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unnamed_by_that_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
-    declares_a_worker(&room);
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
-    let wren = room.asks.starting_as("wren", "3e3e3e3e");
-    says(&room, "tern", Attended::ByAPerson);
-    says(&room, "wren", Attended::Untold);
-    says_made_by(&room, "tern", &json!("kestrel"));
-    says_made_by(&room, "wren", &json!("kestrel"));
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    declares_a_worker(&skiff);
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    says(&skiff, "tern", Attended::ByAPerson);
+    says(&skiff, "wren", Attended::Untold);
+    says_made_by(&skiff, "tern", &json!("kestrel"));
+    says_made_by(&skiff, "wren", &json!("kestrel"));
     for (on, held, asked) in [("tern", "7e7e7e7e", &tern), ("wren", "3e3e3e3e", &wren)] {
-        let sprouted = sprouts(&room, beside(on))
+        let sprouted = sprouts(&skiff, beside(on))
             .await
             .expect("its node says the machine that made skiff made it");
         assert_eq!(
@@ -476,7 +481,9 @@ async fn a_machine_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unname
             "strict, in a tree {on} cuts for the zone: {start:?}"
         );
     }
-    let refused = sprouts(&room, beside("gull")).await.expect_err("no record");
+    let refused = sprouts(&skiff, beside("gull"))
+        .await
+        .expect_err("no record");
     assert!(
         refused.contains("it could be tern, wren"),
         "each is among the rooms a refusal says it could be: {refused}"

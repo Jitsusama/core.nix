@@ -37,7 +37,7 @@ fn minted(at: jiff::Timestamp, mark: u8) -> String {
 /// Has `room`'s seats look at `at` and find each of `found`, a
 /// session and whether it says a host runs it, present in the hold
 /// 5e551011, whose command names no session.
-fn looked(room: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
+fn looked(machine: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
     let command = ["pi".to_owned()];
     let found: Vec<_> = (found.iter())
         .map(|&(session, hosted)| seats::Found {
@@ -53,10 +53,13 @@ fn looked(room: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
-    room.seats.look(&found, &[hold], &[], at).expect("a look");
+    machine
+        .seats
+        .look(&found, &[hold], &[], at)
+        .expect("a look");
     for one in found {
         assert!(
-            room.seats.sits(one.session, "5e551011"),
+            machine.seats.sits(one.session, "5e551011"),
             "{} sits in the hold",
             one.session
         );

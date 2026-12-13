@@ -82,11 +82,11 @@ fn booked_last(dir: &Path) -> Value {
 /// `machine`, as the end of the link `machine` dialled does while it
 /// runs: the claim's file open and locked whole, under a state folder
 /// in `dir` that the node is made to say it keeps.
-pub(super) fn ends_link_with(room: &mut Shared<Memory>, dir: &Path, machine: &str) {
+pub(super) fn ends_link_with(node: &mut Shared<Memory>, dir: &Path, machine: &str) {
     let state = dir.join("state");
-    let mut keeps = (*room.keeps).clone().expect("it says its folders");
+    let mut keeps = (*node.keeps).clone().expect("it says its folders");
     keeps.state.clone_from(&state);
-    room.keeps = Arc::new(Ok(keeps));
+    node.keeps = Arc::new(Ok(keeps));
     let claims = state.join("claims");
     fs::create_dir_all(&claims).expect("the claims' folder is made");
     let claim = claims.join(format!("{machine}.lock"));
@@ -1371,8 +1371,8 @@ async fn a_carrys_line_keeps_the_starter_of_the_hold_its_sessions_process_runs_i
 async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let seat = listed(&room, "01b2");
+    let node = skiff_seated(dir.path(), &store).await;
+    let seat = listed(&node, "01b2");
     assert_eq!(
         seat.held.as_deref(),
         Some("5e551011"),
@@ -1380,12 +1380,12 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
         seat.presence
     );
     // The room's book names KESTRL as starting that hold.
-    let mut asked = as_its_links_end(dir.path(), &room);
+    let mut asked = as_its_links_end(dir.path(), &node);
     asked.starts = two_booked(&dir.path().join("work.sock"));
     let told = tells_its_session(&asked, "tern").await;
     // Stopped, so the carry it carries on goes no further: what it
     // then keeps of failing is a later line of the file.
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         matches!(
@@ -1454,9 +1454,9 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
 /// as a look does that finds them all there while the hold's command
 /// names one, one look for each; its seats are kept in no file from
 /// here on.
-pub(super) fn sessions_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
-    room.launches_as = Some(rustix::process::geteuid().as_raw());
-    room.seats = Arc::new(ended::seats::Seats::keeping_in(None, false));
+pub(super) fn sessions_in_its_hold(node: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
+    node.launches_as = Some(rustix::process::geteuid().as_raw());
+    node.seats = Arc::new(ended::seats::Seats::keeping_in(None, false));
     let found: Vec<_> = (sessions.iter())
         .map(|(session, hosted)| ended::seats::Found {
             session,
@@ -1473,13 +1473,13 @@ pub(super) fn sessions_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str,
             command: &command,
             since: "2026-12-09T00:00:00Z",
         };
-        room.seats
+        node.seats
             .look(&found, &[hold], &[], jiff::Timestamp::now())
             .expect("a look");
     }
     for (session, _) in sessions {
         assert!(
-            room.seats.sits(session, "5e551011"),
+            node.seats.sits(session, "5e551011"),
             "{session} sits in the hold by its node's own record"
         );
     }
@@ -1506,18 +1506,18 @@ pub(super) fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
 async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
-    let session = listed(&room, "01b2");
+    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let session = listed(&node, "01b2");
     assert!(
         session.presence["hosted"].is_object(),
         "its node keeps what its seat said of a host: {:?}",
         session.presence
     );
-    sessions_in_its_hold(&mut room, &[("01b2", true)]);
-    let mut asked = as_its_links_end(dir.path(), &room);
+    sessions_in_its_hold(&mut node, &[("01b2", true)]);
+    let mut asked = as_its_links_end(dir.path(), &node);
     asked.starts = two_booked(&dir.path().join("work.sock"));
     let told = tells_its_session(&asked, "tern").await;
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         matches!(&told, Answer::Ok(Response::Steered { .. })),
@@ -1541,9 +1541,9 @@ async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_b
 async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
-    sessions_in_its_hold(&mut room, &[("01b2", true), ("01c3", true)]);
-    let mut asked = as_its_links_end(dir.path(), &room);
+    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    sessions_in_its_hold(&mut node, &[("01b2", true), ("01c3", true)]);
+    let mut asked = as_its_links_end(dir.path(), &node);
     asked.starts = two_booked(&dir.path().join("work.sock"));
     assert_eq!(
         asked.starts.starters().of("skiff", "5e551011"),
@@ -1551,7 +1551,7 @@ async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starte
         "the book names a starter of that hold, so none kept is the node's choice"
     );
     let told = tells_its_session(&asked, "tern").await;
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         matches!(&told, Answer::Ok(Response::Steered { .. })),
@@ -1574,12 +1574,12 @@ async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starte
 async fn a_seat_saying_no_host_keeps_its_starter_though_its_hold_seated_another_before() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let mut asked = as_its_links_end(dir.path(), &room);
+    let node = skiff_seated(dir.path(), &store).await;
+    let mut asked = as_its_links_end(dir.path(), &node);
     sessions_in_its_hold(&mut asked, &[("01b2", false), ("01c3", false)]);
     asked.starts = two_booked(&dir.path().join("work.sock"));
     let told = tells_its_session(&asked, "tern").await;
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         matches!(&told, Answer::Ok(Response::Steered { .. })),

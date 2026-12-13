@@ -44,11 +44,11 @@ fn ended_for(ends: &Mutex<Vec<(String, Asker)>>) -> Vec<(String, Asker)> {
 #[tokio::test(start_paused = true)]
 async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it_never_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
     // tern begins a lane in a hold no session is present in.
-    let ends = room.asks.ending_as("tern", "7a7a7a7a", None);
+    let ends = skiff.asks.ending_as("tern", "7a7a7a7a", None);
     let asked = || json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    let sprouting = sprouts(&room, asked());
+    let sprouting = sprouts(&skiff, asked());
     tokio::pin!(sprouting);
     let early = tokio::time::timeout(Duration::from_secs(60), &mut sprouting).await;
     assert!(
@@ -56,16 +56,16 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
         "it answered before a session of its lane was present: {early:?}"
     );
     // One parked proves no lane that lives, nor does another hold's.
-    lane_present(&room.store, "tern", "7a7a7a7a", true);
-    lane_present(&room.store, "wren", "7a7a7a7a", false);
-    room.read_sessions();
+    lane_present(&skiff.store, "tern", "7a7a7a7a", true);
+    lane_present(&skiff.store, "wren", "7a7a7a7a", false);
+    skiff.read_sessions();
     let early = tokio::time::timeout(Duration::from_secs(60), &mut sprouting).await;
     assert!(
         early.is_err(),
         "a parked session, or one on another room, proved it: {early:?}"
     );
-    lane_present(&room.store, "tern", "7a7a7a7a", false);
-    room.read_sessions();
+    lane_present(&skiff.store, "tern", "7a7a7a7a", false);
+    skiff.read_sessions();
     let sprouted = sprouting.await.expect("it answers once present");
     assert_eq!(
         (sprouted.machine.as_str(), sprouted.held.as_str()),
@@ -78,7 +78,7 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
     // asker in a line that names it and says how to end it, after the
     // five minutes a cold cut and a session's start have. The node
     // ends nothing: a lane it can't see may live.
-    let wren = room.asks.ending_as("wren", "3a3a3a3a", None);
+    let wren = skiff.asks.ending_as("wren", "3a3a3a3a", None);
     let asked = || json!({"words": ["Look"], "on": "wren", "zone": "areas/rows", "once": "look-1"});
     let unseen = "it started on wren as 3a3a3a3a, but no session of it was present within 300 \
                   seconds: it may yet be, so asking again under its name waits again, and \
@@ -86,7 +86,7 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
     // Asked again under its name it joins that start and waits again.
     for _ in 0..2 {
         let began = tokio::time::Instant::now();
-        let refused = sprouts(&room, asked())
+        let refused = sprouts(&skiff, asked())
             .await
             .expect_err("no session of it is present yet");
         assert_eq!(refused, unseen);
@@ -101,9 +101,9 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
         Vec::new(),
         "the node ends no lane it merely can't see"
     );
-    lane_present(&room.store, "wren", "3a3a3a3a", false);
-    room.read_sessions();
-    let late = sprouts(&room, asked())
+    lane_present(&skiff.store, "wren", "3a3a3a3a", false);
+    skiff.read_sessions();
+    let late = sprouts(&skiff, asked())
         .await
         .expect("answered once present");
     assert_eq!(late.held, "3a3a3a3a", "the lane that began, come up late");

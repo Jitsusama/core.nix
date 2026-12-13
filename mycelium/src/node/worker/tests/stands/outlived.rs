@@ -54,22 +54,22 @@ fn said(session: &str, ago: jiff::SignedDuration, state: &str) -> Value {
 
 /// Keeps, in `room`, a carry of `session` to kestrel ordered `ago`
 /// before now.
-fn carried(room: &Shared<Memory>, session: &str, ago: jiff::SignedDuration) {
+fn carried(node: &Shared<Memory>, session: &str, ago: jiff::SignedDuration) {
     let carry = json!({"at": back(ago).to_string(), "by": "person", "session": session,
                        "address": "0E98", "quest": "QEST-20261115-HARBOR", "from": "skiff",
                        "to": "kestrel"});
-    crate::carry::ordered::keep(&room.carries, &carry).expect("the carry is kept");
+    crate::carry::ordered::keep(&node.carries, &carry).expect("the carry is kept");
 }
 
 /// Ends `hold` of `room` as its holder does, `ago` before now: its
 /// record goes, how it ended is kept, and the node lets go what
 /// stood for it.
-fn over(room: &Shared<Memory>, holdings: &Holdings, hold: &str, ago: jiff::SignedDuration) {
-    fs::remove_file(room.held.join(format!("{hold}.json"))).expect("its record goes");
+fn over(node: &Shared<Memory>, holdings: &Holdings, hold: &str, ago: jiff::SignedDuration) {
+    fs::remove_file(node.held.join(format!("{hold}.json"))).expect("its record goes");
     let outcome = json!({"id": hold, "command": ["pi"], "since": "2026-11-28T06:00:00Z",
                          "at": back(ago).to_string(), "code": 0, "asked": true});
-    fs::write(room.held.join(format!("{hold}.ended")), outcome.to_string()).expect("kept");
-    holdings.let_go_ended(room);
+    fs::write(node.held.join(format!("{hold}.ended")), outcome.to_string()).expect("kept");
+    holdings.let_go_ended(node);
 }
 
 /// The line the file of seats in `dir` keeps of `session`, if any.
@@ -342,29 +342,29 @@ async fn what_was_kept_of_a_sessions_last_word_is_read_over_when_it_was_taken() 
 async fn a_claimed_session_with_an_ended_presence_in_its_session_stands_by_one_reading() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 32);
-    let (room, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    let (node, file) = room_keeping(dir.path(), Some(P4343), &[]);
     let holdings = Holdings::default();
-    let present = connects(&room, &holdings, Some(500));
+    let present = connects(&node, &holdings, Some(500));
     present.be(said(&seat, mins(20), "idle")).expect("present");
-    looks(&room);
-    carried(&room, &seat, mins(180));
+    looks(&node);
+    carried(&node, &seat, mins(180));
     let command = json!(["pi", "--session", seat]);
-    records(&room.held.join(format!("{HOLD}.json")), "command", command);
+    records(&node.held.join(format!("{HOLD}.json")), "command", command);
     // Its presence is left in its seat, ended, as one a node before
     // this put is, and that seat's hold is over.
-    let body = (room.store.presences().into_iter())
+    let body = (node.store.presences().into_iter())
         .find(|kept| kept.session == seat)
         .expect("its presence");
-    fs::remove_file(room.held.join(format!("{OTHER}.json"))).expect("its record goes");
+    fs::remove_file(node.held.join(format!("{OTHER}.json"))).expect("its record goes");
     let outcome = json!({"id": OTHER, "command": ["pi"], "since": "2026-11-28T06:00:00Z",
                          "at": back(mins(10)).to_string(), "code": 0, "asked": true});
     fs::write(
-        room.held.join(format!("{OTHER}.ended")),
+        node.held.join(format!("{OTHER}.ended")),
         outcome.to_string(),
     )
     .expect("kept");
-    room.store.start_here(&seat, (*body.body).clone(), false);
-    looks(&room);
+    node.store.start_here(&seat, (*body.body).clone(), false);
+    looks(&node);
     assert_eq!(line_of(&file, &seat), None, "it stands, claimed");
 }
 

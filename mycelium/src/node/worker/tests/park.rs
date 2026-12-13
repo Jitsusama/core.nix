@@ -139,11 +139,11 @@ const AT: i64 = 1_795_000_000_000;
 
 /// Keeps `line` in `room`'s book as a start that went ahead on
 /// `machine`, held there as `held`.
-fn booked(room: &Shared<Memory>, line: Value, machine: &str, held: &str) {
+fn booked(shared: &Shared<Memory>, line: Value, machine: &str, held: &str) {
     let kept: Kept = serde_json::from_value(line).expect("a start as the book keeps it");
-    let admitted = room.starts.admit(kept).expect("it may start");
+    let admitted = shared.starts.admit(kept).expect("it may start");
     let landed = Ok((machine.to_owned(), held.to_owned()));
-    room.starts.keep(admitted, landed, 0);
+    shared.starts.keep(admitted, landed, 0);
 }
 
 /// What `machine` answers a connection that asks who started its hold.

@@ -28,12 +28,12 @@ pub(super) const WEIGHED: &str = r#"{"Ok":"Weighed"}"#;
 /// comes back to the test as it was handed. Said by its words, as a
 /// node from before the ask would hear them.
 pub(super) async fn weighs_beside(
-    room: &Shared<Memory>,
+    shared: &Shared<Memory>,
     machine: &str,
     reply: Option<&'static str>,
 ) -> mpsc::UnboundedReceiver<Value> {
     let carries = json!({"Carry": {"machine": machine, "weighs": true}});
-    let (mut lines, mut writing) = carried(room, &carries).await;
+    let (mut lines, mut writing) = carried(shared, &carries).await;
     let (handed, asks) = mpsc::unbounded_channel();
     tokio::spawn(async move {
         while let Ok(Some(line)) = lines.next_line().await {
@@ -58,14 +58,14 @@ const NO: &str = r#"{"Err":"tern would start no arrival for skiff: its launcher 
 /// so on. So a test chooses what happens between an ask and its
 /// answer, and waits on no clock.
 pub(super) async fn weighs_when_told(
-    room: &Shared<Memory>,
+    shared: &Shared<Memory>,
     machine: &str,
 ) -> (
     mpsc::UnboundedReceiver<Value>,
     mpsc::UnboundedSender<&'static str>,
 ) {
     let carries = json!({"Carry": {"machine": machine, "weighs": true}});
-    let (mut lines, mut writing) = carried(room, &carries).await;
+    let (mut lines, mut writing) = carried(shared, &carries).await;
     let (handed, asks) = mpsc::unbounded_channel();
     let (says, mut said) = mpsc::unbounded_channel::<&'static str>();
     let (pending, mut unanswered) = mpsc::unbounded_channel::<Value>();
@@ -751,10 +751,10 @@ async fn the_persons_carry_home_from_a_machine_that_cant_read_its_maker_tells_no
 async fn the_persons_carry_home_from_a_machine_that_cant_read_its_machines_beside_goes_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_unread(dir.path(), &store, "unkept").await;
-    let end = as_its_links_end(dir.path(), &room);
+    let skiff = skiff_unread(dir.path(), &store, "unkept").await;
+    let end = as_its_links_end(dir.path(), &skiff);
     let told = tells_its_session(&end, "kestrel").await;
-    stopped(&room);
+    stopped(&skiff);
     assert!(
         matches!(
             &told,

@@ -69,9 +69,9 @@ fn asked() -> Value {
 #[tokio::test(start_paused = true)]
 async fn a_lane_below_is_answered_the_address_its_session_is_present_as() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = a_machine(dir.path(), "skiff");
+    let (skiff, _, _) = a_machine(dir.path(), "skiff");
     holds_as_one_that_lives(dir.path(), false);
-    let sprouting = sprouts(&room, asked());
+    let sprouting = sprouts(&skiff, asked());
     tokio::pin!(sprouting);
     // Nothing is present to wait on, so its absence is given a bound,
     // well inside the wait.
@@ -80,8 +80,8 @@ async fn a_lane_below_is_answered_the_address_its_session_is_present_as() {
         early.is_err(),
         "it answered before a session of its lane was present: {early:?}"
     );
-    present_in_its_hold(&room, "01c3", "LANE01");
-    room.read_sessions();
+    present_in_its_hold(&skiff, "01c3", "LANE01");
+    skiff.read_sessions();
     let started = tokio::time::timeout(PATIENCE, sprouting)
         .await
         .expect("it answers once present")
@@ -136,12 +136,12 @@ async fn a_lane_below_with_no_session_present_in_time_is_answered_as_it_began() 
 async fn a_lane_below_whose_hold_is_gone_or_ended_is_answered_at_once() {
     for ended in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (room, _, _) = a_machine(dir.path(), "skiff");
+        let (skiff, _, _) = a_machine(dir.path(), "skiff");
         if ended {
             holds_as_one_that_lives(dir.path(), true);
         }
         let began = tokio::time::Instant::now();
-        let started = tokio::time::timeout(PATIENCE, sprouts(&room, asked()))
+        let started = tokio::time::timeout(PATIENCE, sprouts(&skiff, asked()))
             .await
             .expect("it answers")
             .expect("it sprouts here");

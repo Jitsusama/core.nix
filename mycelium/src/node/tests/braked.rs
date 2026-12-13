@@ -339,10 +339,10 @@ async fn a_lift_asked_at_the_machines_own_socket_is_told_the_command_that_lifts(
 #[tokio::test]
 async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, links) = skiff_a_machine(dir.path());
-    room.machine = "-skiff".to_owned();
-    let realm = room.realm.clone();
-    let unsaid = asked_to_stay(&room, json!({"machine": "-skiff"})).await;
+    let (mut skiff, links) = skiff_a_machine(dir.path());
+    skiff.machine = "-skiff".to_owned();
+    let realm = skiff.realm.clone();
+    let unsaid = asked_to_stay(&skiff, json!({"machine": "-skiff"})).await;
     let why = unsaid.expect_err("a client here lays none");
     assert!(
         why.ends_with(&format!(
@@ -351,7 +351,7 @@ async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names
         "its name is no word of the command: {why}"
     );
     let lay = json!({"machine": "-skiff", "from": MAKER});
-    let laid = asked_to_stay(&room, lay).await;
+    let laid = asked_to_stay(&skiff, lay).await;
     assert!(laid.is_ok(), "its maker's word lays it: {laid:?}");
     let said = fs::read_to_string(links.join("mycelium.stays")).expect("the mark is a file");
     assert!(

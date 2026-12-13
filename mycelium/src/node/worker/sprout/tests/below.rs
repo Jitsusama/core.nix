@@ -394,10 +394,10 @@ async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_w
 #[tokio::test]
 async fn a_sprout_naming_its_own_room_begins_there_as_one_naming_none_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (skiff, given, _) = a_machine(dir.path(), "skiff");
     let book = dir.path().join("mycelium").join("starts.jsonl");
     let named = json!({"words": ["hello"], "on": "skiff"});
-    let sprouted = sprouts(&room, named)
+    let sprouted = sprouts(&skiff, named)
         .await
         .expect("a sprout naming its own room begins there");
     assert_eq!(
@@ -423,7 +423,7 @@ async fn a_sprout_naming_its_own_room_begins_there_as_one_naming_none_does() {
     // A folder within its asker's tree is named with it as with none.
     fs::remove_file(&given).expect("what the first was given goes");
     let within = json!({"words": ["hello"], "on": "skiff", "folder": "."});
-    let sprouted = sprouts(&room, within)
+    let sprouted = sprouts(&skiff, within)
         .await
         .expect("its own room and a folder within its tree");
     assert_eq!(

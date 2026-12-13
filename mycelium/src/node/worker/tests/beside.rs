@@ -638,7 +638,7 @@ async fn a_room_beside_is_asked_where_the_machine_hung_from_answers_no_quest_at_
 #[tokio::test]
 async fn no_more_than_eight_machines_beside_are_asked_the_first_by_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = hanging(dir.path(), "\"fence\"");
+    let mut shared = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
     for machine in NINE {
         maker_said_given(&places, machine, BOTH);
@@ -646,15 +646,15 @@ async fn no_more_than_eight_machines_beside_are_asked_the_first_by_name() {
     maker_said_given(&places, "tern", LATER);
     // No maker names itself, and nothing else holds that it doesn't.
     maker_said_given(&places, "osprey", WRENS);
-    room.shares = Some(Arc::new(places));
+    shared.shares = Some(Arc::new(places));
     // Linked last first, so no order of linking is the order asked.
     let mut links = Vec::new();
     for machine in NINE.iter().rev() {
-        links.push(dialled(&room, &carry(machine)).await);
+        links.push(dialled(&shared, &carry(machine)).await);
     }
     links.reverse();
 
-    let mut read = asking(&room, json!({"Hyphae": {"quest": BOTH}}));
+    let mut read = asking(&shared, json!({"Hyphae": {"quest": BOTH}}));
     let mut refused = Vec::new();
     for (machine, (lines, writing)) in NINE.iter().zip(&mut links).take(8) {
         let asked = handed(lines, &mut read).await;
@@ -674,7 +674,7 @@ async fn no_more_than_eight_machines_beside_are_asked_the_first_by_name() {
     );
     // The ninth was asked nothing: the first it is handed is another.
     let (terns, _) = &mut links[8];
-    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let mut read = asking(&shared, json!({"Hyphae": {"quest": LATER}}));
     let asked = handed(terns, &mut read).await;
     assert_eq!(
         (&asked["ask"], &asked["asked"]["Hypha"]["quest"]),
@@ -685,8 +685,8 @@ async fn no_more_than_eight_machines_beside_are_asked_the_first_by_name() {
 
     // Osprey, linked, is asked as the machine hung from and never as
     // one beside: what it says is said as it always was.
-    let (mut osprey, mut ospreys) = dialled(&room, &carry("osprey")).await;
-    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let (mut osprey, mut ospreys) = dialled(&shared, &carry("osprey")).await;
+    let mut read = asking(&shared, json!({"Hyphae": {"quest": WRENS}}));
     let asked = handed(&mut osprey, &mut read).await;
     let cant = "osprey's node gave no answer for the quest; ask again";
     said(
@@ -917,15 +917,15 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
 #[tokio::test]
 async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_machine(dir.path());
+    let shared = a_machine(dir.path());
     let mut links = Vec::new();
     for machine in NINE.iter().rev() {
-        links.push(dialled(&room, &carry(machine)).await);
+        links.push(dialled(&shared, &carry(machine)).await);
     }
     links.reverse();
 
     // Where one of the first eight answers, the ninth hears nothing.
-    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let mut read = asking(&shared, json!({"Hyphae": {"quest": WRENS}}));
     let mut asks = Vec::new();
     for (lines, _) in links.iter_mut().take(8) {
         asks.push(handed(lines, &mut read).await["ask"].clone());
@@ -939,7 +939,7 @@ async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
         "the eighth by name answered"
     );
 
-    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let mut read = asking(&shared, json!({"Hyphae": {"quest": LATER}}));
     let mut asks = Vec::new();
     for (lines, _) in links.iter_mut().take(8) {
         asks.push(handed(lines, &mut read).await["ask"].clone());
@@ -1081,15 +1081,15 @@ async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_besid
 #[tokio::test]
 async fn no_more_than_thirty_two_machines_no_record_names_are_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_machine(dir.path());
+    let shared = a_machine(dir.path());
     let names: Vec<String> = (1..=34).map(|n| format!("tern{n:02}")).collect();
     let mut links = Vec::new();
     for machine in names.iter().rev() {
-        links.push(dialled(&room, &carry(machine)).await);
+        links.push(dialled(&shared, &carry(machine)).await);
     }
     links.reverse();
 
-    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let mut read = asking(&shared, json!({"Hyphae": {"quest": LATER}}));
     let refused = format!("it answers skiff for no such quest, and {NONE}");
     // The first by name was asked nothing by its own link, so the
     // thirty-third is the thirty-second asked.
@@ -1199,15 +1199,15 @@ async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
 #[tokio::test]
 async fn a_machine_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_machine(dir.path());
+    let shared = a_machine(dir.path());
     let mut links = Vec::new();
     for machine in NINE.iter().rev() {
-        links.push(dialled(&room, &carry(machine)).await);
+        links.push(dialled(&shared, &carry(machine)).await);
     }
     links.reverse();
 
     let named = json!({"Hyphae": {"quest": LATER, "document": PLAN}});
-    let mut read = asking(&room, named);
+    let mut read = asking(&shared, named);
     let mut asks = Vec::new();
     for (lines, _) in links.iter_mut().take(8) {
         asks.push(handed(lines, &mut read).await["ask"].clone());
@@ -1374,17 +1374,17 @@ async fn a_machine_that_hangs_from_none_asks_the_machines_its_record_names_and_n
 #[tokio::test]
 async fn a_machine_that_hangs_from_none_asks_the_machines_beside_it_for_two_quests_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = a_machine_to_wait(dir.path(), Some(Duration::from_secs(1)));
-    room.lends_from = None;
-    let (mut tern, _terns) = dialled(&room, &carry("tern")).await;
-    let mut first = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let mut machine = a_machine_to_wait(dir.path(), Some(Duration::from_secs(1)));
+    machine.lends_from = None;
+    let (mut tern, _terns) = dialled(&machine, &carry("tern")).await;
+    let mut first = asking(&machine, json!({"Hyphae": {"quest": LATER}}));
     handed(&mut tern, &mut first).await;
-    let mut second = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let mut second = asking(&machine, json!({"Hyphae": {"quest": WRENS}}));
     handed(&mut tern, &mut second).await;
     let third = tokio::select! {
         biased;
         handed = heard(&mut tern) => panic!("a third at once was handed: {handed}"),
-        refused = asking(&room, json!({"Hyphae": {"quest": BOTH}})) => refused,
+        refused = asking(&machine, json!({"Hyphae": {"quest": BOTH}})) => refused,
     };
     assert_eq!(
         third.expect("the reader's run"),
