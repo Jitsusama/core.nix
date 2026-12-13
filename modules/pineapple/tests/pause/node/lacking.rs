@@ -13,9 +13,10 @@ use std::path::Path;
 
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
 use pineapple::pause::typed::after;
+use pineapple::pause::{Plan, Reached};
 use serde_json::{Value, json};
 
-use super::super::carry::{gave, heard, keep};
+use super::super::carry::{gave, gave_in, heard, keep};
 use super::super::realms::{ANSWER_LOST, LINK_DOWN};
 use super::super::{FORKS, Machine, asked_with, json, machine, scratch};
 use super::all::UNSTARTED;
@@ -654,10 +655,37 @@ fn a_resume_a_rooms_node_refuses_tells_the_drop_that_ends_the_stop_there_by_hand
 }
 
 /// Each machine a resume typed under `state` now would name as
-/// still to be given it.
+/// still to be given it, as it says each: with its realm where it
+/// is noted in one.
 pub(super) fn named_at_a_resume(state: &Path) -> Vec<String> {
     let carried = after(state).1.carried;
-    carried.into_iter().map(|one| one.machine).collect()
+    carried.iter().map(Reached::said).collect()
+}
+
+#[test]
+fn a_typed_resume_names_a_machine_the_carrier_gave_a_stop_in_a_realm_with_that_realm() {
+    let state = scratch("node-lacking-typed-realm");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let named = Plan {
+        realms: vec!["personal".to_owned()],
+        ..naming(&[])
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    let gives = look(&mut carrier, &named, &state, 0, &mut here);
+    keep(&state, NAME, &resumed(&record));
+
+    assert_eq!(
+        (gives, named_at_a_resume(&state)),
+        (
+            vec![gave_in(NAME, "builder", "personal", Gift::Stop)],
+            vec!["builder (in personal)".to_owned()]
+        ),
+        "the carrier's own note names the machine with the realm it gave the stop \
+         in, and a resume typed reads that realm back and says it"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]

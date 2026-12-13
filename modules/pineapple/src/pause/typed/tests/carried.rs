@@ -3,7 +3,7 @@
 
 use super::super::{Beside, Typed, line};
 use super::typed;
-use crate::pause::Reached;
+use crate::pause::{Reached, SAID_MOST};
 
 /// The machine `name` as noted in `realm`, or in none.
 fn noted(name: &str, realm: Option<&str>) -> Reached {
@@ -40,11 +40,47 @@ fn a_resume_names_a_machine_still_owed_with_the_realm_it_is_noted_in() {
     });
     assert_eq!(
         said,
-        "resumed stop-all-1; room, room (in work) and 'far off' (in wo rk) are still owed \
+        "resumed stop-all-1; room, room (in work) and 'far off' (in 'wo rk') are still owed \
          the resume of a stop resumed here, which the daemon gives, trying until each takes \
          it; other agents carry on within a minute\n",
         "a machine noted in a realm is said with it, on one line, so one name noted in \
          two realms is said as two, which it may be, and one noted twice in a realm once"
+    );
+}
+
+#[test]
+fn a_realm_a_note_names_is_said_closed_and_in_quotes_as_a_machines_name_is() {
+    let ids = ["stop-all-1".to_owned()];
+    let padded = format!("wo{}rk", " ".repeat(300));
+    let carried = vec![
+        noted("room", Some("home) and far (in work")),
+        noted("room", Some(&padded)),
+        noted("room", Some("wo\u{ad}rk")),
+        noted("room", Some(" \u{200b}")),
+        noted("room", Some("")),
+    ];
+    let said = line(&Typed {
+        beside: &Beside {
+            carried,
+            ..Beside::default()
+        },
+        ..typed(&ids, &[], &[])
+    });
+    assert_eq!(
+        said,
+        "resumed stop-all-1; room (in 'home) and far (in work'), room (in 'wo rk') and \
+         room (in '') are still owed the resume of a stop resumed here, which the daemon \
+         gives, trying until each takes it; other agents carry on within a minute\n",
+        "a realm of more than a word stands in quotes, so it reads as no second \
+         machine; a run of blanks in one, or a character never drawn, is closed, so \
+         it pads no line and two drawn alike are said once; and one nothing of which \
+         is drawn is said as empty quotes"
+    );
+    let long = noted("room", Some(&"r".repeat(SAID_MOST + 100))).said();
+    assert!(
+        long.starts_with("room (in 'rrr") && long.chars().count() < SAID_MOST + 30,
+        "and a long one is kept short, its cut in quotes, as a long name is: {} characters",
+        long.chars().count()
     );
 }
 

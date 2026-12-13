@@ -104,18 +104,36 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
 fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
     let state = state("elsewhere-realms");
     kept(&state, &record("resumed", Some(7)));
-    let note = |name: &str, realms: &[Option<&str>]| {
-        let machines: Vec<Value> = realms
+    let note = |name: &str, noted: &[(&str, Option<&str>)]| {
+        let holds = record(name, None);
+        let machines: Vec<Value> = noted
             .iter()
-            .map(|realm| json!({"machine": "room", "realm": realm, "holds": record(name, None)}))
+            .map(|(machine, realm)| json!({"machine": machine, "realm": realm, "holds": holds}))
             .collect();
         let note = json!({"machines": machines, "sent": 5});
         let carried = state.join("carried");
         fs::create_dir_all(&carried).expect("a folder for the notes");
         fs::write(carried.join(format!("{name}.json")), note.to_string()).expect("a note");
     };
-    note("resumed", &[Some("work"), None, Some("home")]);
-    note("gone", &[Some("wo\nrk"), Some("home"), None]);
+    let room = |realm| ("room", realm);
+    note(
+        "resumed",
+        &[
+            room(Some("work")),
+            room(None),
+            ("attic", Some("work")),
+            room(Some("home")),
+        ],
+    );
+    note(
+        "gone",
+        &[
+            room(Some("wo\nrk")),
+            ("attic", Some("work")),
+            room(Some("home")),
+            room(None),
+        ],
+    );
     let owed = |named: &str, what: &str| {
         format!(
             "{named} are still owed {what}, which the daemon gives, trying until each \
@@ -127,17 +145,18 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
         elsewhere(&state),
         [
             owed(
-                "room, room (in home) and room (in work)",
+                "attic (in work), room, room (in home) and room (in work)",
                 "the resume of a stop resumed here"
             ),
             owed(
-                "room, room (in home) and room (in wo rk)",
+                "attic (in work), room, room (in home) and room (in 'wo rk')",
                 "the end of a stop kept here no longer"
             ),
         ],
         "a machine noted in a realm is said with it, on one line, so one name noted \
          in two realms is said as two, which it may be; each line is in order of \
-         name and then of realm, the one in no realm first, however the note has them"
+         name and then of realm, so a name in a realm comes before a later name in \
+         none, and of one name the one in no realm is first, however the note has them"
     );
     let _ = fs::remove_dir_all(&state);
 }
