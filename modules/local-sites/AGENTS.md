@@ -175,9 +175,18 @@ says what it can't: an address handed to fetch by a name, as Code reads
 its rows, is one. It takes the strip out, and the way home a redrawn page
 draws in its place, since both lead out of the folder, and refuses a page
 that still links to the sites' home under any name: a link whose address
-comes to the folder above or its index.html, however the page writes it
-of dots, slashes, a query or a fragment. A link to another of
-the sites stays, as the ways out a module draws do. The page still asks
+comes to the sites' home, the folder above where a site is served, or its
+index.html, however the page writes it of dots, slashes, a query or a
+fragment, from the root or by a climb past it, so a folder served alone
+at a host's root writes its own page `./`, never `/`, as the refusal
+says. A link to another of
+the sites stays, as the ways out a module draws do. A page's tags are
+read by `tags.awk`, which walks the page a letter at a time as the HTML
+standard's tokenizer does, and their addresses made ready by
+`addresses.awk` as a browser's URL parser makes them. Neither reads
+markup by a pattern, since the longest match makes one tag of two, and a
+case for either goes in the tables of
+`tests/a-live-site-stands-alone-as-a-folder.sh`. The page still asks
 its feeds at `/feed/` on the host it's served from, and draws what answers
 there, where its ways out lead among it, so a folder belongs only on a
 host whose feed the reader trusts. Deploying it stays outside core.

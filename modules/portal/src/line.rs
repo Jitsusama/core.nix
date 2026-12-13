@@ -443,7 +443,7 @@ const APART: &str = "  ";
 /// ([`crate::again`]). Muted, which is what tells it
 /// from the counts before it, and unsaid beside a note, which is
 /// what the line is for while one stands there.
-const NEWER: &str = "newer portal: :restart";
+const NEWER: &str = "newer ostiole: :restart";
 
 fn newer(says: &Says, theme: &Theme) -> Vec<Span> {
     let said = says.newer && says.note.is_none();
@@ -1857,19 +1857,19 @@ mod tests {
         };
         let counts = "W 7  ! 2";
         // After the counts, two squares of nothing between them.
-        let wide = format!("{counts}  newer portal: :restart");
+        let wide = format!("{counts}  newer ostiole: :restart");
         assert_eq!(parted(&at(139, &says)), ("INS", &*wide));
-        // As wide as the line whole, it's said: 3, 2, 8, 2, 22.
-        assert_eq!(parted(&at(37, &says)), ("INS", &*wide));
+        // As wide as the line whole, it's said: 3, 2, 8, 2, 23.
+        assert_eq!(parted(&at(38, &says)), ("INS", &*wide));
         // A square short, it goes whole and neither count does.
-        assert_eq!(parted(&at(36, &says)), ("INS", counts));
+        assert_eq!(parted(&at(37, &says)), ("INS", counts));
         // And it's said where there are no counts, and with where
         // he is before it.
         let alone = Says {
             wanting: Some((0, 0)),
             ..says
         };
-        assert_eq!(parted(&at(80, &alone)), ("INS", "newer portal: :restart"));
+        assert_eq!(parted(&at(80, &alone)), ("INS", "newer ostiole: :restart"));
         let placed = Says {
             mode: Mode::Normal,
             found: Some(Place { nth: 2, of: 17 }),
@@ -1877,7 +1877,7 @@ mod tests {
         };
         assert_eq!(
             parted(&at(80, &placed)),
-            ("NOR", "2 of 17  newer portal: :restart")
+            ("NOR", "2 of 17  newer ostiole: :restart")
         );
         // A note at the line's right is what the line is for then.
         let asked = ["where the new work begins".to_owned()];
@@ -2136,7 +2136,7 @@ mod tests {
         let whole = row(
             139,
             "NOR 3 lines back  ~/src/core  opus high",
-            "23%  main  2 of 17  W 7  ! 2  newer portal: :restart",
+            "23%  main  2 of 17  W 7  ! 2  newer ostiole: :restart",
         );
         assert_eq!(at(139, &back), whole);
         // Under the finder, where no mode is named, it opens the line.
@@ -2247,13 +2247,13 @@ mod tests {
         };
         let (mode, counts) = ("INS ctrl+] normal", "W 7  ! 2");
         // As wide as all of it, all is said: 17, 2, 10, 2, 9 at the
-        // left, two squares, and 3, 2, 4, 2, 8, 2, 22 at the right.
-        let all = format!("23%  main  {counts}  newer portal: :restart");
+        // left, two squares, and 3, 2, 4, 2, 8, 2, 23 at the right.
+        let all = format!("23%  main  {counts}  newer ostiole: :restart");
         let lefts = format!("{mode}  ~/src/core  opus high");
-        assert_eq!(at(85, &says), row(85, &lefts, &all));
+        assert_eq!(at(86, &says), row(86, &lefts, &all));
         // A square short, that a newer portal is installed goes first.
         let unsaid = format!("23%  main  {counts}");
-        assert_eq!(at(84, &says), row(84, &lefts, &unsaid));
+        assert_eq!(at(85, &says), row(85, &lefts, &unsaid));
         assert_eq!(at(61, &says), row(61, &lefts, &unsaid));
         // Then the part of the greatest rank, wherever it stands.
         let ranked = format!("23%  {counts}");

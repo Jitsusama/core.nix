@@ -72,5 +72,8 @@
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it,
   lists at :ls the buffer the window before kept, marked as the one to go back to, then
   the cell it opened on, and opens at Ctrl and 6 that buffer, the cell that window showed last;
+  and opened on a cell the node says runs on another machine, at Ctrl+V with the keys the cell's
+  it has a picture copied written whole where that cell runs, his account's alone to read and
+  nothing left beside it, and types that file's path at the cell's prompt;
   the screen after each step is kept as a picture, and no step is held to what one shows
 ''

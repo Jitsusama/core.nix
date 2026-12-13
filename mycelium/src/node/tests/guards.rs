@@ -11,7 +11,7 @@ use super::*;
 /// Has `given` started to guard `networks`, in that order.
 fn guards(given: &mut Given, networks: &[&str]) {
     let networks = networks.iter().map(|&one| one.to_owned()).collect();
-    given.guards = Guarded::started_with(networks);
+    given.guards = Guards::started_with(networks);
 }
 
 /// What skiff's node, started to guard `networks`, answers at its
@@ -84,7 +84,7 @@ async fn a_node_started_to_guard_a_network_gives_a_machine_that_reaches_it_a_wor
         said["reach"] = json!(["remote", "moorage"]);
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON"))
             .expect("this machine's declaration is written");
-        link.guarded = Arc::new(Guarded::of(networks));
+        link.guarded = Arc::new(Guards::of(networks));
         let start = declaring_none(&fenced);
         assert_eq!(
             relayed_as(&link, dir.path(), (MAKER, true, true), start).await,
@@ -92,4 +92,61 @@ async fn a_node_started_to_guard_a_network_gives_a_machine_that_reaches_it_a_wor
             "its maker's relay, on a node started to guard {networks:?}"
         );
     }
+}
+
+// A lead's ruling of 12 December 2026: a judge that can be handed
+// the word of the end of a link another machine dialled keeps the
+// two questions. Whether a room rests on the dial of a room beside
+// it is judged by what a link's starting holds, and resting is a
+// worker's standing: given by a reach only where the node named
+// that network or the source names it, so by `cove` never where it
+// gave no answer. No build runs it
+// with no answer held, since only a node's own starting measures
+// its machine and a dialled end's rests on none: the last arm here
+// holds the judge to its question all the same. Wrentit and wren
+// each say that they always reach `cove`, cost nothing and never
+// leave, and wrentit keeps kestrel as its maker.
+#[test]
+fn a_room_rests_on_a_room_beside_it_by_a_reach_only_where_its_node_named_the_network() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let reaching_cove = |name: &str| {
+        let mut one = fenced(name, &[]);
+        one.declared = Some(crate::declared::Declared {
+            reach: vec!["cove".to_owned()],
+            ..crate::declared::Declared::default()
+        });
+        one
+    };
+    store
+        .put_machine(&reaching_cove("wren"))
+        .expect("wren is kept");
+    let shares = Places {
+        quests: dir.path().join("quests"),
+        scratch: dir.path().join("scratch"),
+        home: dir.path().join("home"),
+        state: dir.path().join("state"),
+    };
+    fs::create_dir_all(&shares.state).expect("the room's state folder is made");
+    fs::write(shares.state.join("made-by"), "kestrel").expect("its maker is kept");
+    let own = reaching_cove("wrentit");
+    let mut starting = starting_in(dir.path());
+    starting.measure = Some(Arc::new(move || own.clone()));
+    let whose = Whose::Given(Named::for_good());
+    let mut rests = |guarded: Guarded| {
+        starting.guarded = guarded.into();
+        beside("wren", &store, Some(&shares), &starting, &whose)
+    };
+    assert!(
+        rests(Guarded::of(&["cove"])),
+        "workers both to a node that named the network, so it rests on wren's dial"
+    );
+    assert!(
+        !rests(Guarded::of(&[])),
+        "the person's own to a node that guards nothing"
+    );
+    assert!(
+        !rests(Guarded::of_no_node()),
+        "and given no standing by a reach where no answer is held"
+    );
 }

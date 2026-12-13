@@ -1,7 +1,6 @@
-//! A fed run's input across a link its asker's node dialled: the
-//! person, 12 December 2026, of a picture pasted into a cell on
-//! another machine, "we need this to work regardless of where the
-//! cell is". The asking end says a piece only against the other
+//! A fed run's input across a link its asker's node dialled, so
+//! what is pasted into a cell on another machine reaches it wherever
+//! the cell is. The asking end says a piece only against the other
 //! end's word that it takes one, the first too, so an end from before
 //! the word, and a run the far node refuses, are sent none of the
 //! input; the end that runs it takes a piece only in turn, writes
@@ -89,10 +88,9 @@ async fn fed_run_tern_hears(
     (ran.expect("the run crosses"), heard, said)
 }
 
-// A lead's ruling of 12 December 2026 (f86dc781): stop and wait, the
-// first piece too. A piece crosses for each word that the other end
-// takes one, and none without it, so a keep or a steer crosses
-// between any two and one piece at most is on its way.
+// Stop and wait, the first piece too. A piece crosses for each word
+// that the other end takes one, and none without it, so a keep or a
+// steer crosses between any two and one piece at most is on its way.
 #[tokio::test]
 async fn a_fed_runs_input_crosses_one_piece_for_each_word_that_one_is_taken_and_none_before() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -130,7 +128,7 @@ async fn a_fed_runs_input_crosses_one_piece_for_each_word_that_one_is_taken_and_
     );
 }
 
-// The ruling's third term: an end from before the word is asked
+// An end from before the word is asked
 // nothing of a fed run. It would read no piece, log the first as a
 // kind it doesn't know and carry on, the run left waiting on input
 // that never came; so only its hello guards it.
@@ -404,7 +402,7 @@ async fn a_piece_said_before_this_end_takes_one_stops_the_run_which_is_said_no_e
     );
 }
 
-// The ruling's first term: a link that drops while a run is fed
+// A link that drops while a run is fed
 // stops the far command, which reads no end. This end hangs up on
 // its node having written what it took and no end; a node whose
 // asker hangs up so stops the command with its input still open

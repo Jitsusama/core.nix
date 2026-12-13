@@ -125,10 +125,45 @@ it("draws a machine only while it is in trouble or a link names it, opened to it
   );
   const named = outline({ named: "m:kestrel", path: ["m:kestrel"] });
   const kestrel = named.find((each) => each.id === "m:kestrel");
-  assert.deepEqual([kestrel?.says, kestrel?.tone, kestrel?.open], ["166 cells", "", true]);
+  assert.deepEqual([kestrel?.says, kestrel?.tone, kestrel?.open], ["166 cells; well", "", true]);
   assert.equal(kestrel?.kids.length, 13, "twelve of its cells, and one more row for the rest");
   assert.ok(kestrel?.kids[0]?.id.startsWith("m:kestrel/c:"), "its cells' rows are its own");
   assert.equal(kestrel?.kids[0]?.tone, "asks", "the worst first");
+});
+
+// A real machine's health is a sentence of figures. Beside its name it wrapped to two lines in
+// every row; a row says the count and the trouble, and the figures wait for the row to open.
+it("says of a machine only how many cells it holds and why it wants tending, the rest its facts", () => {
+  const gib = 2 ** 30;
+  const machines = [
+    { name: "kestrel", state: "ready" },
+    {
+      name: "osprey",
+      state: "unreachable",
+      pressure: { cpu: 0, memory: 0, io: 0 },
+      over: ["cpu"],
+      available: 366 * gib,
+      disk: 492 * gib,
+      disk_free: 310 * gib,
+    },
+  ];
+  const [row] = outline({}, { machines }).filter((each) => each.kind === "machine");
+  assert.deepEqual(
+    [row?.says, row?.tone, row?.facts],
+    [
+      "81 cells; unreachable; cpu short",
+      "alert",
+      [
+        "unreachable",
+        "cpu 0%, memory 0%, io 0%",
+        "cpu short",
+        "366\u00a0GiB memory free",
+        "310\u00a0GiB of 492\u00a0GiB disk free",
+      ],
+    ],
+  );
+  const well = outline({ named: "m:kestrel" }).find((each) => each.id === "m:kestrel");
+  assert.deepEqual([well?.says, well?.facts], ["166 cells; well", []], "one that is well says so");
 });
 
 it("draws a builder only while it didn't answer or a link names it, saying how it stands", () => {

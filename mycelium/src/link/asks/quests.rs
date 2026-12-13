@@ -16,8 +16,9 @@ pub(in crate::link) enum Beside {
     /// It is a machine beside this one, answered by what the machine
     /// that made this one said both were given.
     Is,
-    /// It would be one beside, once this machine's own node says
-    /// what it declares.
+    /// It would be one beside, once this machine's own node has
+    /// said whether it is a worker: what it declares, and for one
+    /// held by its reach what the node guards.
     NotYet,
     /// It would be one beside, had its link come in by its own key
     /// or been this node's dial of a line of its SSH file that
@@ -34,8 +35,8 @@ impl Beside {
         match self {
             Self::Given | Self::Is => None,
             Self::NotYet => Some(format!(
-                "{here} answers {other}, a machine beside it, once its own node says what \
-                 it declares; ask again"
+                "{here} answers {other}, a machine beside it, once {here}'s node has said \
+                 whether {here} is a worker; ask again"
             )),
             Self::Unproven => Some(format!(
                 "{here} answers a machine beside it only over a link that came in by that \
@@ -48,6 +49,28 @@ impl Beside {
             )),
         }
     }
+}
+
+/// Why `other`, which stands to `here` as `stands`, is answered no
+/// quest by it, where it isn't ([`Beside::refusal`]). One that would
+/// be a machine beside it once `here`'s node has said whether it is
+/// a worker is told, where `here` is held by its reach (`held`),
+/// whose answer is waited on and who to ask where none comes, ahead
+/// of the words a node reads such a refusal by.
+pub(in crate::link) fn no_quest_beside(
+    stands: Beside,
+    held: bool,
+    here: &str,
+    other: &str,
+) -> Option<String> {
+    if held && matches!(stands, Beside::NotYet) {
+        return Some(format!(
+            "{here} answers {other}, a machine beside it, once {here}'s node has answered what \
+             networks it guards, which {here}'s end asks of it at each keep of the link until \
+             an answer comes, and where none comes ask whoever started {here}'s node; ask again"
+        ));
+    }
+    stands.refusal(here, other)
 }
 
 /// How an end that is neither this machine's worker nor a machine it
@@ -84,7 +107,7 @@ pub(in crate::link) const fn stands_beside(
     match here {
         Here::Worker if proven => Beside::Is,
         Here::Worker => Beside::Unproven,
-        Here::Asking | Here::Unsaid => Beside::NotYet,
+        Here::Asking | Here::Unsaid | Here::Held => Beside::NotYet,
         Here::Unjudged | Here::Lasting => Beside::Neither,
     }
 }
@@ -133,7 +156,9 @@ impl<S: Store> End<S> {
         let waits = waits.map(|waits| {
             format!("{here} answers {other}, a machine beside it, no quest: {waits}{again}")
         });
-        let hands = if let Some(why) = waits.or_else(|| stands.refusal(here, other)) {
+        let held = matches!(self.homed.here, Here::Held);
+        let hands = if let Some(why) = waits.or_else(|| no_quest_beside(stands, held, here, other))
+        {
             Err(why)
         } else {
             (self.node.clone().zip(places))

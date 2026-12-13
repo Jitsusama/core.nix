@@ -550,6 +550,7 @@ impl<Out: Write> Window<Out> {
             journal: Journal::default(),
             join: 0,
             clipboard: pasting::Clipboard::telling(&tell, &opens.reach),
+            beheld: Beheld::telling(&tell, &opens.reach.node),
             tell,
             asks,
             looks,
@@ -574,7 +575,6 @@ impl<Out: Write> Window<Out> {
             by: By::Back,
             before: None,
             passed: Vec::new(),
-            beheld: Beheld::default(),
             buffers: Buffers::default(),
             shut: opens.shut,
             unread: matches!(opens.came, Came::Needing | Came::Back),
@@ -811,7 +811,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
-                        Does::YanksTo(to) => self.yanks_to(to)?,
+                        Does::YanksTo(_) | Does::YanksOnto(..) => self.yanks_to(&does)?,
                         Does::OtherEnd | Does::Reselect | Does::Object(..) => self.reselects(&does),
                         Does::Opens => self.opens_what_it_beheld(),
                         Does::Pick => self.picks(),
@@ -1462,7 +1462,7 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
             (Weight::Failed, how.to_owned())
         }
         Ok(Ended::Broke) => {
-            let how = "one of the portal's own threads broke";
+            let how = "one of the ostiole's own threads broke";
             (Weight::Failed, how.to_owned())
         }
         Ok(Ended::Went { code, said }) => {

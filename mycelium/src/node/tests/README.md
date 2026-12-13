@@ -123,6 +123,10 @@ areas sharing one would hide one from a reader:
   arrival is noted, so it stands as the cell it left as, only on the
   proofs that machine can check, and renames nothing that stands
   there.
+- `held_open.rs`: which log a process holds open, by the name the
+  kernel gives it. A process in a mount namespace of its own may name
+  a file where the node sees none, so a name proves an owner only
+  where a file lies at it as the node sees it.
 - `fares_listed.rs`: who may say how lines fare, and carry a node's
   asks, where a listing tells a machine's processes, as on a Mac: the
   end an ssh login runs, judged the person's, and the step a refusal
@@ -159,6 +163,10 @@ areas sharing one would hide one from a reader:
   often its node started on it since, the sessions it held before and
   holds now, whether each came through, and the build it went back
   from; null for whatever no take of that build left a record of.
+- `nix_stood_in.rs`: stand-ins for nix beside a node's socket, for
+  the tests of what a node takes. The store they fetch into, and a
+  build of it the node runs, which says a revision, as a node's must
+  for it to take any.
 - `told_idle.rs`: what a node told of idle lanes, kept past its own
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A
@@ -383,7 +391,8 @@ areas sharing one would hide one from a reader:
   file or runs past its bound, one under a quest whose record is a
   link, and one whose record waits to move aside; a ledger or a
   record of the room's maker that can't be read is a fault the log
-  says.
+  says. `shares_quest/how.rs` holds the word the answer says beside
+  its sentence.
 - `carried_beside.rs`: the person's carry of a room's seat to a room
   beside it, said by the room's own end of its maker's link. The
   node carries it on itself and keeps it as the person's, in the
@@ -526,7 +535,9 @@ areas sharing one would hide one from a reader:
   it begins there naming no folder and told no scratch, and a folder
   it names from home is found under it. An agent's run or the person's
   that would begin in a folder the node's own account can't enter, or
-  in what is no folder, is refused before it runs.
+  in what is no folder, is refused before it runs. A run a machine
+  beside hands on, refused the scratch its launcher's account can't
+  enter, is told what mends it and no folder to ask with.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
@@ -581,6 +592,9 @@ areas sharing one would hide one from a reader:
   in its own carry's words where the asker's own wait ends last
   and an order's where another's does, and of two whose waits end
   at one minute the one whose id sorts last.
+  `came_back_paced/told.rs` holds the look a command says `told`:
+  it is asked no count and judged by all else as one not said so,
+  and one not said so waits though the node itself told its session.
   `came_back_paced/unnoted.rs` holds what a session's own carry is
   answered after its own holder took it back from a third failed
   carry and before its node saw it run and noted the return: it is
@@ -676,8 +690,10 @@ areas sharing one would hide one from a reader:
   the session back and asks it to go on; and one paced again as it
   is asked is kept owed again and told to nobody twice, as is one
   the person's stop refuses as it is asked. What whoever ordered
-  the carry is told of a return the limits paced, and of one the
-  stop held, is held whole.
+  the carry is told of a return the limits paced, of one the stop
+  held, and of one held while whether the stop stands can't be
+  told, is held whole, as is what the node's log says of one
+  asked again and refused, since nobody is told of that.
 - `back_listed.rs`: where a session its node still lists comes
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that
@@ -752,6 +768,9 @@ areas sharing one would hide one from a reader:
   one given twice once, and an empty list where it was given none.
   And its own judging by them: a machine that always reaches one is
   given a worker's standing, its maker's relay taken as the person's.
+  And a room rests on the dial of a room beside it by a reach only
+  where the word its link's starting holds named that network, of
+  a network that is not the one the source names.
 - `rest_kept.rs`: what keeps a rest honest. A rest goes with the way
   that waited on it, none is taken while something is asked of its
   machine, and a start dials a machine at rest though its link also
@@ -1026,6 +1045,15 @@ areas sharing one would hide one from a reader:
   where the word alone kept it from a machine its refusal names each
   such machine, what mends that and who is told, and names none that
   lacks more than the word.
+- `never_answered.rs`: a look the node takes at its sessions'
+  processes that never answers. An ask that waits on one is refused
+  once it was waited for, saying which machine's look gave no answer
+  and for how long; with all eight places kept by looks given up on,
+  the next ask is refused at once and says so; the log says the
+  first given up on and that every place is kept, each once; an ask
+  is answered by a look of its own again once they answer, which
+  the log says once; and the look at fences takes no second place
+  while its last has not answered.
 - `nobody_attends.rs`: a start that says nobody attends its session.
   The book keeps the word of any relay; the node says it itself of a
   sprout or a start asked from a hold it keeps so, a gate's start and
@@ -1056,9 +1084,13 @@ areas sharing one would hide one from a reader:
   session saying a host holds it leaves with the word of the hold
   its process runs in, and one saying another hold's wake with that
   hold's word and its starter; one below another's pi keeps the
-  word; and one whose process the kernel never tells of is carried
-  with its presence's word and starter once that look is at its
-  read, the log saying once that the look gave no answer.
+  word; one whose process the kernel never tells of is carried
+  with no word and no starter once that look is at its read, the
+  log saying once why; one whose environment is never told leaves
+  by what its process proves, since that look reads no fence; and
+  one whose process holds no log of it, or that runs below a pi
+  that only claims another session, is read as its presence names
+  it.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

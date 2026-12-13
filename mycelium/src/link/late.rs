@@ -54,7 +54,9 @@ impl Late {
     /// its id says it was sent over [`LATE_PAST`] before; one whose id
     /// says no time, or a time to come, is not counted, nor one it
     /// says was sent further back than a link reaches
-    /// ([`super::REACH`]), which no end that tells the time sends.
+    /// ([`super::REACH`]). An end that tells the time sends such a
+    /// line seldom, as one whose file changed again once its link
+    /// forgot the id; none is counted here.
     pub(super) fn kept(&mut self, id: &str, now: i64) {
         let Some(late) = sent_at(id).map(|at| now.saturating_sub(at)) else {
             return;

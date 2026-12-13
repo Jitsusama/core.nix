@@ -2,9 +2,12 @@
 // engine, the one the shell runs it in. The `a-piece-says-all-it-knows`
 // check copies pieces/Drawers.js, with the launcher/Program.js it reads,
 // beside this file and runs `qml -platform offscreen piece-drawers.qml`
-// over what the disk guards, Notices, lag-watch, niri, the recorder and
-// Quiet say, shaped as each piece hands it over.
+// over what the disk guards, Notices, lag-watch, niri, the recorder,
+// Quiet and the mark of away say, shaped as each piece hands it over, and
+// holds what the Marked Away piece says at its side, and of a press on
+// its row (pieces/AwayMark.js).
 import QtQuick
+import "pieces/AwayMark.js" as AwayMark
 import "pieces/Drawers.js" as Drawers
 
 QtObject {
@@ -250,24 +253,198 @@ QtObject {
             said(unshared), ["[session:quiet:60] until 14:05", "[on:quiet:sharing] stays off"]);
     }
 
-    // Marked away holds the bell and the knock, so its drawer says since
-    // when and what it holds, which its line has no room for: a line in
-    // Now gives more than itself (Joel, 2026-11-15).
+    // Marked away holds the bell and the knock, which its row's note
+    // says, so its drawer says the whole day it has stood since, which
+    // its line has no room for, and how the mark comes off: a line in
+    // Now gives more than itself (Joel, 2026-11-15). Where the node that
+    // says the mark isn't answering, that comes first, since the mark
+    // may have come off since it was read.
     function markedAway() {
         const told = {
             named,
             said: { eyebrow: "on this desktop \u00b7 marked away" },
-            tells: { silent: "Nothing rings or knocks until you're back." }
+            tells: { off: "Say you're back to take it off.", unheard: "The node is quiet." }
         };
-        const marked = Drawers.away({ since: "Fri 22:10" }, told);
-        expect("marked away says since when, then what it holds",
+        const marked = Drawers.away({ since: "Friday 11 December, 22:10", unheard: false }, told);
+        expect("marked away says the day it has stood since, then how it comes off",
             [marked.eyebrow].concat(said(marked), marked.body), [
-                "on this desktop \u00b7 marked away", "[on:away:since] Fri 22:10",
-                "Nothing rings or knocks until you're back."
+                "on this desktop \u00b7 marked away",
+                "[on:away:since] Friday 11 December, 22:10", "Say you're back to take it off."
             ]);
-        const undated = Drawers.away({ since: "" }, told);
-        expect("marked away by a mark that bears no time says what it holds alone",
-            said(undated).concat(undated.body), ["Nothing rings or knocks until you're back."]);
+        const undated = Drawers.away({ since: "", unheard: true }, told);
+        expect("a mark with no time, its node not answering, says that and how it comes off",
+            said(undated).concat(undated.body),
+            ["The node is quiet. Say you're back to take it off."]);
+        const wordless = Drawers.away({ since: "", unheard: true },
+            { named, said: {}, tells: {} });
+        expect("a vocabulary with no sentence for it leaves the drawer no body",
+            said(wordless).concat(wordless.body), [""]);
+    }
+
+    // The piece's side says since when as the launcher says a moment
+    // (When.js): its time alone today, then yesterday, its weekday within
+    // six days, and its date, so a mark a week old never reads as last
+    // night's; the drawer's fact says the whole day, with the year once
+    // it isn't this one. A time that is none, or one more than a minute
+    // ahead of now, as a wrong clock leaves, says only that it is on.
+    function awayLines() {
+        const words = {
+            on: "on",
+            since: "since {when}",
+            yesterday: "yesterday",
+            date: (date, format) => Qt.formatDate(date, format)
+        };
+        const at = (year, month, day, hour, minute) =>
+            new Date(year, month, day, hour, minute).getTime();
+        const now = at(2026, 11, 12, 9, 0);
+        const line = since => {
+            const one = AwayMark.line(since, now, words);
+            return `${one.value} | ${one.whole}`;
+        };
+        expect("marked away says since when by how long ago it was, and the whole day beside",
+            [line(at(2026, 11, 12, 7, 5)), line(at(2026, 11, 11, 22, 10)),
+                line(at(2026, 11, 7, 22, 10)), line(at(2026, 11, 4, 22, 10)),
+                line(at(2025, 11, 31, 23, 59)), line(0), line(-5), line(NaN),
+                line(now + 30000), line(now + 60000), line(now + 60001)], [
+                "since 07:05 | Saturday 12 December, 07:05",
+                "since yesterday 22:10 | Friday 11 December, 22:10",
+                "since Monday 22:10 | Monday 7 December, 22:10",
+                "since 4 Dec 22:10 | Friday 4 December, 22:10",
+                "since 31 Dec 2025 23:59 | Wednesday 31 December 2025, 23:59",
+                "on | ", "on | ", "on | ",
+                "since 09:00 | Saturday 12 December, 09:00",
+                "since 09:00 | Saturday 12 December, 09:00", "on | "
+            ]);
+        awayFaults(words, at);
+    }
+
+    // What a council found the line said wrongly (2026-12-12). A time
+    // inside the minute's allowance, across midnight, read as tomorrow's
+    // weekday, "since Sunday" on a Saturday night; a now that is no
+    // number let any time through; a vocabulary without the words, as one
+    // a machine sets whole may be, read yesterday's mark as today's and
+    // gave a mark with no time no side; and a word with "$&" in it was
+    // read as a pattern.
+    function awayFaults(words, at) {
+        const late = at(2026, 11, 12, 23, 59) + 30000;
+        const night = at(2026, 11, 11, 22, 10);
+        const now = at(2026, 11, 12, 9, 0);
+        const line = (since, read, said) => {
+            const one = AwayMark.line(since, read, said);
+            return `${one.value} | ${one.whole}`;
+        };
+        const own = said => Object.assign(AwayMark.words(said), { date: words.date });
+        expect("a mark's time a moment ahead across midnight is said as now, one read "
+            + "against no time at all only as on, and the piece's own words stand where "
+            + "the vocabulary gives none, an empty one or none at all, a word with a "
+            + "pattern's marks in it said as it is",
+            [line(late + 40000, late, words), line(night, NaN, words),
+                line(night, now, own({})), line(night, now, own({ yesterday: "" })),
+                line(night, now, own(undefined)), line(0, now, own({ on: "" })),
+                line(night, now, own({ yesterday: "$&", since: "from {when}" }))], [
+                "since 23:59 | Saturday 12 December, 23:59", "on | ",
+                "since yesterday 22:10 | Friday 11 December, 22:10",
+                "since yesterday 22:10 | Friday 11 December, 22:10",
+                "since yesterday 22:10 | Friday 11 December, 22:10", "on | ",
+                "from $& 22:10 | Friday 11 December, 22:10"
+            ]);
+        // "On" alone had five causes and no trail (a council, 2026-12-12):
+        // why the day can't be said is the journal's, with the time borne.
+        const none = "the mark bears no time the shell takes: none, no number, or one from "
+            + "before 2020";
+        expect("why a mark's day can't be said is none where it can, that it bears no time "
+            + "where it bears none, its time where that is ahead of the clock by more than "
+            + "the allowance, and that the clock gave none where it did",
+            [AwayMark.undated(night, now), AwayMark.undated(now + 60000, now),
+                AwayMark.undated(0, now), AwayMark.undated(NaN, now),
+                AwayMark.undated(now + 60001, now), AwayMark.undated(Infinity, now),
+                AwayMark.undated(night, NaN)], ["", "", none, none,
+                `the mark's time, ${new Date(now + 60001).toISOString()}, is more than a `
+                    + "minute ahead of this clock's",
+                "the mark's time, Infinity, is more than a minute ahead of this clock's",
+                "this shell's clock gave no time to read the mark's against"]);
+    }
+
+    // A press on the row says he is back (pieces/MarkedAway.qml). What it
+    // became is read from the door's exit alone, and its line is the last
+    // the door said, held to one line; the note says a press being asked
+    // and what one became before what the mark holds, since that is what
+    // changed under his hand; and the drawer says the door's own line
+    // where it refused, which names the other way back.
+    function awayPress() {
+        const pressed = (code, said) => {
+            const one = AwayMark.pressed(code, said);
+            return `${one.kind} | ${one.line}`;
+        };
+        expect("what a press became is read from the door's exit, and its line is the last "
+            + "the door said, without the program's name, on one line and cut",
+            [pressed(0, "pi-here: marked here at 2026\n"),
+                pressed(1, "say-back: couldn't mark\npi-here: nothing was marked\n\n"),
+                pressed(3, "pi-here: this is a cloud machine"),
+                pressed(2, "pi-here: back takes nothing"),
+                pressed(64, "say-back needs the door's path\n  try  say-back --help"),
+                pressed(127, ""), pressed(1, undefined), pressed(1, "pi-here: a\tb\u0007c"),
+                pressed("constructor", "x"),
+                pressed(1, `pi-here: ${"x".repeat(600)}`).length], [
+                "back | marked here at 2026", "refused | nothing was marked",
+                "never | this is a cloud machine", "fault | back takes nothing",
+                "fault | try  say-back --help", "fault | ", "refused | ", "refused | a b c",
+                "fault | x", 490
+            ]);
+        const words = {
+            holds: "holds", soundless: "soundless", asking: "asking", told: "told",
+            refused: "refused"
+        };
+        const note = (press, knocks, said) => AwayMark.note(press, said ?? words, knocks);
+        const unsounded = "no bell rings, and this machine has no knock sound set, so not even "
+            + "your safe word knocks";
+        const became = kind => ({ asking: false, kind });
+        expect("the row's note says a press being asked, then what it became, and otherwise "
+            + "what the mark holds, in the piece's own words where the vocabulary gives none",
+            [note(null, true), note(null, false), note({ asking: true, kind: "refused" }, true),
+                note(became("back"), true), note(became("refused"), true),
+                note(became("never"), false), note(became("fault"), true),
+                note(became(""), true), note({ asking: true, kind: "" }, true, {}),
+                note(became("back"), true, {}), note(became("fault"), true, { refused: "" }),
+                note(null, true, {}), note(null, false, { soundless: "" }),
+                AwayMark.note(null, undefined, false)], [
+                "holds", "soundless", "asking", "told", "refused", "refused", "refused", "holds",
+                "saying you're back", "said back, waiting for this machine's node to say so",
+                "still on: the press didn't take it off",
+                "no bell rings and no message knocks, but for your safe word", unsounded, unsounded
+            ]);
+        awayPressDrawn();
+    }
+
+    function awayPressDrawn() {
+        const told = {
+            named,
+            said: { eyebrow: "on this desktop \u00b7 marked away" },
+            tells: {
+                off: "Tell a session.", unheard: "The node is quiet.",
+                press: "Say You're Back takes it off.", fault: "The launcher asked wrongly."
+            }
+        };
+        const body = state => Drawers.away(Object.assign({ since: "", unheard: false }, state),
+            told).body;
+        expect("a mark whose press is offered says the press takes it off, and one with none "
+            + "the usual way",
+            [body({ offered: true }), body({ offered: false }), body({})],
+            ["Say You're Back takes it off.", "Tell a session.", "Tell a session."]);
+        const refused = { kind: "refused", line: "nothing was marked: nobody is there" };
+        expect("a press refused says the door's line as a sentence where how it comes off "
+            + "stood, after the node's; a door that said nothing leaves the usual way; a "
+            + "fault says it is the launcher's, then the usual way; and a press that said he "
+            + "is back says no way more",
+            [body({ offered: true, press: refused }),
+                body({ unheard: true, press: { kind: "never", line: "this is a cloud machine." } }),
+                body({ offered: true, press: { kind: "refused", line: "" } }),
+                body({ offered: true, press: { kind: "fault", line: "Node.js v22" } }),
+                body({ offered: false, press: { kind: "back", line: "marked here" } })], [
+                "Nothing was marked: nobody is there.",
+                "The node is quiet. This is a cloud machine.", "Tell a session.",
+                "The launcher asked wrongly. Tell a session.", ""
+            ]);
     }
 
     function run() {
@@ -278,6 +455,8 @@ QtObject {
         recorded();
         quieted();
         markedAway();
+        awayLines();
+        awayPress();
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures)

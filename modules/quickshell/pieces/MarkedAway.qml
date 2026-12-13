@@ -1,30 +1,251 @@
 // Whether this desktop marks Joel away from it (Sessions.qml's markedAway),
 // and since when. While the mark stands the want bell and the knock make
-// no sound, and only a word that he's back takes it off: one said at
+// no sound, his safe word's knock apart where the machine sets a knock's
+// sound at all and sets the word's sender no level (`knocks` below),
+// and only a word that he's back takes it off: one said at
 // night held every sound through the next day at the desk, with nothing
-// on the screen to say so. It's a mode, so it never holds unseen.
+// on the screen to say so. It's a mode, so it never holds unseen: its
+// mark stands in the margin, and Now's row says since when.
+//
+// The row says that word itself, at a press: back at the keys and
+// working outside every session he had no session to tell, so the mark
+// he could see was one he couldn't take off (a council, 2026-12-12). The
+// press runs the machine's door for one (say-back.sh, the harness's
+// pi-here.ts), and is offered only where that door is there to run.
 import qs
+import Quickshell
+import Quickshell.Io
 import QtQuick
+import "AwayMark.js" as AwayMark
 import "Drawers.js" as Drawers
 
 Piece {
     id: piece
 
-    // The day with the time, since a mark stands over a night or a
-    // weekend as often as an hour: "Fri 22:10". Nothing where the mark
-    // bears no time.
-    readonly property string since: Sessions.markedSince > 0
-        ? Qt.formatDateTime(new Date(Sessions.markedSince), "ddd HH:mm") : ""
+    // The mark's words, none where the vocabulary has no such thing, as one
+    // a machine sets whole may not: the piece still says the mark stands.
+    readonly property var said: Words.of("on:away").said ?? ({})
+    readonly property var tells: Words.of("on:away").tells ?? ({})
+    // Whether the node that says the mark hasn't answered this watch
+    // whole: its socket gone, its hello said and its answer not yet here,
+    // or no node at all. The mark is kept as last read through each of
+    // those (PiSource's markKind, Daemon.qml's answeredThisWatch), so it
+    // may have come off since, and the drawer says so. The node's own word
+    // isn't read: it turns at the hello, before what is held is this
+    // watch's (a council, 2026-12-12).
+    readonly property bool unheard: PiSource.markKind?.answeredThisWatch !== true
+    // Whether a knock has a sound to make here. The machine may set none
+    // (`sounds.addressed`), and then his safe word knocks no more than a
+    // message does (Knocks.qml), so the note may promise him no knock.
+    // The shell is given "" where the machine sets none. What isn't read
+    // is a level the machine sets the safe word's sender
+    // (`notices.senders.<name>.level`): the notices daemon keeps the knock
+    // back by it as it keeps the sender's cards, always under a card and,
+    // at a card, while notices are held. The shell isn't told who sends
+    // the word, and no machine here sets it a level, so on one that did
+    // the note would promise a knock that isn't made (a council,
+    // 2026-12-12).
+    readonly property bool knocks: (Options.sounds.addressed ?? "") !== ""
+    // What its clock last read, the start of a minute, and whether the
+    // clock runs, which it does while the piece is lit and only then:
+    // shown so a case holds both (tests/marked-away.qml).
+    readonly property real readAt: clock.date.getTime()
+    readonly property bool ticking: clock.enabled
+    // Its side and its drawer's fact (AwayMark.js), made again as the
+    // minute turns while it's lit, so "yesterday" is said from midnight,
+    // and as the mark changes. Each is read against the clock's minute or
+    // the time as it is made, whichever is later: a mark said before a
+    // late tick, or in the minute after the machine wakes, was otherwise
+    // further ahead of the clock's old reading than a mark may be, and
+    // said only "on" (a council, 2026-12-12). A mark that already stood
+    // through a sleep is still read against the old minute until the
+    // clock next ticks, so for up to a minute after a wake last night's
+    // may read as today's: whether Quickshell's clock reads anew on waking
+    // went unread.
+    readonly property var line: AwayMark.line(Sessions.markedSince,
+        Math.max(readAt, Date.now()), Object.assign(AwayMark.words(said), {
+            date: (date, format) => Qt.formatDate(date, format)
+        }))
+    // Why the mark's day can't be said, none where it can or no mark
+    // stands, and what of that the journal was last told. It is told once
+    // the event that changed it is over, and only what then stands: the
+    // mark and its time are made again one after the other, so inside the
+    // event a mark may stand for a moment with the last one's time, or
+    // none.
+    readonly property string undated: active
+        ? AwayMark.undated(Sessions.markedSince, Math.max(readAt, Date.now())) : ""
+    property string undatedTold: ""
+    function undatedSettled() {
+        if (undated === undatedTold)
+            return;
+        undatedTold = undated;
+        if (undated !== "")
+            console.warn(`launcher: Marked Away can't say since when: ${undated}`);
+    }
+    onUndatedChanged: Qt.callLater(piece.undatedSettled)
+
+    // The machine's door for the press: what says he is back (`says`)
+    // and what only looks whether that is there to run (`there`), each a
+    // command's words, none on a machine that brings no door.
+    readonly property var door: Options.backDoor ?? ({})
+    // Whether the door was found there, which a look says by its exit.
+    // It is looked for as the piece is lit and at each minute it stands
+    // lit until it is found, so a machine whose pi gains the door is
+    // offered the press without a restart, and one never found is never
+    // offered a press that could do nothing. `looked` counts the looks
+    // ended, for a case to wait on (tests/marked-away.qml).
+    property bool there: false
+    property bool looking: false
+    property int looked: 0
+    // Whether the door said this machine keeps no mark of its own, as a
+    // cloud machine doesn't: no press is offered again while the shell
+    // runs, since the answer is the machine's and won't change under it.
+    property bool never: false
+    // Whether a press is being asked, and what the last became (AwayMark
+    // .js's pressed), none before one and once the mark has come off.
+    property bool asking: false
+    property var press: null
+    // What a press being asked has ended with so far: its exit and each
+    // of its streams, told in whichever order Quickshell tells them.
+    property var heard: ({})
+    // Whether the row offers the press: while the mark stands, the door
+    // is there, none is being asked and none has said him back, the mark
+    // then only waiting for the node's word; and where the vocabulary
+    // names the act, as one a machine sets whole may not.
+    readonly property bool offered: active && there && !never && !asking
+        && press?.kind !== "back" && Words.name("verb:on:away:back") !== ""
+
+    function look() {
+        const words = door.there ?? [];
+        if (!active || there || looking || words.length === 0)
+            return;
+        looking = true;
+        looker.ended = -1;
+        looker.command = words;
+        looker.running = true;
+    }
+    // A look is over once its program no longer runs: found where it
+    // exited 0, and not where it couldn't be started, which tells no exit.
+    function lookSettled() {
+        if (!looking || looker.running)
+            return;
+        looking = false;
+        there = looker.ended === 0;
+        looked += 1;
+    }
+
+    // Says he is back, where the press is offered and only there: a
+    // second press while one is asked, or one a walk makes of a row that
+    // offers none, does nothing.
+    function say() {
+        const words = door.says ?? [];
+        if (!offered || words.length === 0)
+            return;
+        heard = {};
+        press = null;
+        asking = true;
+        sayer.command = words;
+        sayer.running = true;
+    }
+    // One part of the press's end is told, and the press is settled once
+    // the event that told it is over (`saySettled`).
+    function sayEnded(part, value) {
+        if (!asking)
+            return;
+        heard[part] = value;
+        Qt.callLater(piece.saySettled);
+    }
+    // A press is concluded once its exit and both its streams are told.
+    // The line is the last the door said, on stdout where it marked him
+    // back and on stderr where it didn't. A program that couldn't be
+    // started ends neither stream and tells no exit, only that it no
+    // longer runs, and is concluded as a fault of ours.
+    function saySettled() {
+        if (!asking)
+            return;
+        if (!sayer.running && heard.code === undefined) {
+            concluded(-1, "couldn't be started");
+            return;
+        }
+        if ([heard.code, heard.out, heard.err].includes(undefined))
+            return;
+        concluded(heard.code, heard.code === 0 ? `${heard.err}\n${heard.out}`
+            : `${heard.out}\n${heard.err}`);
+    }
+    // What the press became is kept for the row and its drawer, and
+    // written in the journal, which is all that tells afterwards why a
+    // mark still stood: the row forgets a press as the mark comes off.
+    function concluded(code, said) {
+        const became = AwayMark.pressed(code, said);
+        if (became.kind === "back")
+            console.info(`launcher: said back at the desk: ${became.line}`);
+        else
+            console.warn(`launcher: the press to say he's back ended ${code}: ${became.line}`);
+        never = never || became.kind === "never";
+        asking = false;
+        press = became;
+    }
+
+    onActiveChanged: {
+        if (active)
+            look();
+        else
+            press = null;
+    }
+    onReadAtChanged: look()
+    Component.onCompleted: look()
 
     active: Sessions.markedAway
-    value: since === "" ? "on" : `since ${since}`
+    value: line.value
     title: Words.name("on:away")
-    hint: since === "" ? title : `${title} since ${since}`
-    context: Words.of("on:away").said.holds
-    // Since when and what the mark holds, under Now's row (Drawers.js).
-    drawer: () => Object.assign({ title: piece.title }, Drawers.away({ since: piece.since }, {
+    context: AwayMark.note({ asking: asking, kind: press?.kind ?? "" }, said, knocks)
+    // Stays, so he reads what the press became on the row he pressed.
+    actions: offered ? [{
+        glyph: Words.glyph("verb:on:away:back"),
+        name: Words.name("verb:on:away:back"),
+        verb: Words.verb("verb:on:away:back"),
+        stays: true,
+        run: () => piece.say()
+    }] : []
+    // The whole day it has stood since and how it comes off, under Now's
+    // row, which says what it holds as the row's note (Drawers.js). A
+    // press being asked still reads as the way off.
+    drawer: () => Object.assign({ title: piece.title }, Drawers.away({
+        since: piece.line.whole,
+        unheard: piece.unheard,
+        offered: piece.offered || piece.asking,
+        press: piece.press
+    }, {
         named: id => Words.name(id),
-        said: Words.of("on:away").said,
-        tells: Words.of("on:away").tells
+        said: piece.said,
+        tells: piece.tells
     }))
+
+    SystemClock {
+        id: clock
+        enabled: piece.active
+        precision: SystemClock.Minutes
+    }
+
+    // Each is settled once the event that told of its end is over, never
+    // inside it: what follows may run the same program again, which
+    // Quickshell starts only once it has let the last one go.
+    Process {
+        id: looker
+        property int ended: -1
+        onExited: code => looker.ended = code
+        onRunningChanged: Qt.callLater(piece.lookSettled)
+    }
+    Process {
+        id: sayer
+        // An exit by a signal is no exit of the door's.
+        onExited: (code, status) => piece.sayEnded("code", status === 0 ? code : -1)
+        onRunningChanged: Qt.callLater(piece.saySettled)
+        stdout: StdioCollector {
+            onStreamFinished: piece.sayEnded("out", text)
+        }
+        stderr: StdioCollector {
+            onStreamFinished: piece.sayEnded("err", text)
+        }
+    }
 }

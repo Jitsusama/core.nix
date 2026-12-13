@@ -236,6 +236,11 @@ pub struct Carried {
     pub name: String,
     /// The machine, by mycelium's name.
     pub machine: String,
+    /// The realm it was asked in, where it was asked in one: a name
+    /// is one realm's own, so the same name in two may be two
+    /// machines, and one machine may take a give in one and fail it
+    /// in the other.
+    pub realm: Option<String>,
     /// What it was given.
     pub gift: Gift,
     /// Why it couldn't be given, said plainly; none when it was.
@@ -565,6 +570,7 @@ impl Carrier {
             carried.push(Carried {
                 name: name.to_owned(),
                 machine: target.machine,
+                realm: target.realm,
                 gift,
                 failed,
                 by_hand,
@@ -655,6 +661,7 @@ impl Carrier {
             carried.push(Carried {
                 name: name.to_owned(),
                 machine: target.machine,
+                realm: target.realm,
                 gift: Gift::Removal,
                 failed,
                 by_hand,

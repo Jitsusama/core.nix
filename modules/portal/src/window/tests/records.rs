@@ -401,7 +401,7 @@ fn messages_reads_back_what_the_line_told_him_and_goes_back_to_the_cell() {
     // in a cell he isn't reading.
     let rest = opened.window.recording(vec![Does::Send(vec![0x1b])]);
     assert_eq!(rest, [], "the cell was sent it");
-    let unsent = ["nothing cancelled", "these are the portal's messages"];
+    let unsent = ["nothing cancelled", "these are the ostiole's messages"];
     assert_eq!(
         opened.window.modes.note.as_deref(),
         Some(&unsent.map(str::to_owned)[..])
@@ -437,6 +437,21 @@ fn messages_reads_back_what_the_line_told_him_and_goes_back_to_the_cell() {
     assert_eq!(opened.window.record_says(), None, "clear showed a page");
     runs(&mut opened, "messages");
     opened.until("--notes of 0");
+}
+
+#[test]
+fn the_leader_s_i_and_n_read_the_messages_back_as_the_command_does() {
+    // The page's program is a shell's script here, which says how
+    // many words are in the file it was named: three to a note.
+    let page = "echo $1 of $(tr '\\0' '\\n' < \"$2\" | wc -l); rm \"$2\"; sleep 30";
+    let mut opened = recorded_by("echo the gate; sleep 30", page);
+    runs(&mut opened, "nonsense");
+    opened.window.draw().expect("it draws");
+    opened.type_in(" in");
+    let (_, ended) = opened.until("--notes of 3");
+    assert_eq!(ended, None, "the page ended the window");
+    let says = "messages \u{b7} :q goes back";
+    assert_eq!(record_said(&opened), says, "what the page's row says");
 }
 
 #[test]

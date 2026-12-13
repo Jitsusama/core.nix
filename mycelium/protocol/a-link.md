@@ -310,9 +310,25 @@ The lines are:
    left unnamed keep their place until it tells of them.
 3. `{"Message": {"id", "body", "path"}}`: a message the other end
    lacks, first for each the Have didn't list, then each new one as
-   it lands, and each minute any since the link began that it hasn't
-   yet sent or heard, which a watch that missed a write would
-   otherwise leave behind for good. While a node watches its
+   it lands, and each minute any since the link began, sent no more
+   than a week before that minute, that it hasn't yet sent or heard,
+   which a watch that missed a write would otherwise leave behind
+   for good. Each id a link sent, heard or was told the other end
+   has is forgotten once its line was sent over a week before, and
+   one that says no time at the next of those minutes, unless the
+   line is set aside past its hour or was heard in the last ten
+   minutes. The week and the ten minutes are counted on
+   the link's own clock: what the wall clock read as the link began
+   and how long the link has stood. A line whose id is forgotten
+   may come again as its file changes, and an end that let it go by
+   its own week takes it as any line new to it: kept and its readers
+   woken, or, where it hears a worker and the id says the line was
+   sent over 70 minutes before the link's reach, filed in its day's
+   folder with nobody woken for it, its log counting it and the name
+   it was signed with told where a session the worker holds still
+   answers to that name and none elsewhere does; what it refuses of
+   any line it refuses of this one (RETRIES.md, the row of a link's
+   catch-up). While a node watches its
    folders its links share one listing of the messages it holds,
    which names each the watch tells of and each the node writes,
    and is read from the disk again half a minute on: so one a
@@ -1799,9 +1815,11 @@ The lines are:
     wait for a `FeedTaken`: the run's end or the link's ends it, and
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a room
-    beside the end asked asks is refused where it is fed, and so is
-    one asked of a machine over a link that machine dialled, which
-    carries none yet: each before anything starts. Where a run's
+    beside the end asked asks is refused where it is fed, before
+    anything starts. One asked of a machine over a link that machine
+    dialled is fed as any other: the asking machine's node hands
+    its input to that link's process beside it a piece at a time
+    (The Socket, `Carry`), which says each as above. Where a run's
     `Failed` opens with the other machine's name and says its node
     knows no such request, as a node older than its link's end
     answers, the asking node keeps it for ten minutes, or until a
@@ -2331,9 +2349,16 @@ The lines are:
     is asked of it`. Until its node has said whether it is a
     worker the refusal opens
     `<machine> has yet to say whether it is a worker, and` in place
-    of its first words, and ends `yet; ask again`.
+    of its first words, and ends `yet; ask again`. Where its
+    machine is held by its reach, its node having given no answer
+    of the networks it guards, the refusal opens
+    `<machine> is held by its reach until <machine>'s node answers
+    what networks it guards, which <machine>'s end asks of it at
+    each keep of the link, and where none comes ask whoever started
+    <machine>'s node; and` in place of those first words, and ends
+    the same.
     The node knows each by its last words
-    ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)), so neither is
+    ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)), so none is
     reworded without it. So a worker whose maker's link came in by
     no key reads no quest from that maker, and a lasting machine
     asks as it did. What an end answers is read as its machine's
@@ -2352,7 +2377,11 @@ The lines are:
     answering machine's own node has said what it declares, it
     refuses a machine beside it as one to `ask again`, as it does
     one a ways line's place alone reached, in the one refusal said
-    above to end so. So a room
+    above to end so. One held by its reach, its node having given
+    no answer of the networks it guards, refuses a machine beside
+    it for as long as it is held, in words of its own that say
+    whose answer is waited on and who to ask, and end `ask again`
+    too. So a room
     reads a quest it was given, and one under a quest it was
     given, from a room beside it that holds it while the machine
     that made them both can't be reached. Any other end is

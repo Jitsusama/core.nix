@@ -23,8 +23,10 @@ reader.
   among them before any dial and a realm that opens with a dash
   however it is said, a group with none of its commands
   showing its help and ending 64, help, the version and bare
-  `mycelium` 0, and a run's own failure still 1 with its line, marked
-  where stderr is the journal's
+  `mycelium` 0, the help of `--may-wait` saying what it does for a
+  placing, a run and a start and that of `--need` naming the machine
+  as what says and uses its cores and memory, and a run's own failure
+  still 1 with its line, marked where stderr is the journal's
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
   with the items as they stood, a change standing from when it was
@@ -157,13 +159,21 @@ reader.
   socket on a machine and of the worker socket a room's session was
   told, each printed as JSON just as the node answered it; and a
   refusal, or a document its node keeps, said and failing
+- `joined.rs`: `mycelium attach CELL`, a cell named by its address or
+  by words of its title: the one session named joined on whichever
+  machine holds it, and a name that joins nothing saying why, one
+  that two cells go by but for its case ending on who is told
+- `joined_rig/`: what the stand-in node of the cases of `joined.rs`
+  lists as its cells, says of its sessions and its machine, and
+  answers as each case has it stand
 - `judged.rs`: a plain run's path judged by `mycelium kept-path`, its
   words read as the run's shell gives them, an empty `HOME` among them
 - `keyed.rs`: a node given more keys than one to take mycelium by, by
   its flag given again or by its unit's words in its environment, the
   keys beside the first in a variable of their own; it says which
-  names it takes builds by, asks nix of a build with each trusted and
-  no other, and takes none where any word is no key
+  names it takes builds by, and takes none where any word is no key;
+  and such a node, cargo built and so no build of its store, refusing
+  a take by its machine's name and asking nix nothing
 - `kept.rs`: a node given `--mesh`, `--state`, `--steer` and `--waiting`
   from where it stands saying each from the root when asked where it
   keeps its folders, and the rest as its own environment places them;
@@ -268,7 +278,7 @@ reader.
   node's socket of its own and told a worker socket and its realm,
   that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_cells.rs`,
   `roomed_health.rs`, `roomed_networks.rs`, `roomed_sensed.rs`,
-  `roomed_words.rs` and `seat_hold.rs` share
+  `roomed_words.rs`, `seat_hold.rs` and `share_read.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -296,6 +306,15 @@ reader.
   naming its realm, read through the worker socket where the hold is
   told that realm, through the node's own socket where one stands and
   it is told none, and refused where neither is so
+- `share_read.rs`: what a program reads of `mycelium share QUEST`,
+  each piece held by its letters, since the harness reads them so
+  (`lib/internal/quest/share-asked.ts` there): the code 0 of a share
+  its node made, and a line of output with a string at
+  `Ok.Shared.said` that holds `is shared here`, for each sentence
+  a node says of one; every field a node says beside the sentence
+  printed with it, a word this build doesn't know among them; and
+  the two failures said of a node or a program from before a
+  session's share, each ending other than 0
 - `roomed_words.rs`: `mycelium messages`, `unanswered` and `forage`
   asked by a session with no node socket, as on a room, of the worker
   socket its node named to it, each as a node's own socket is asked
@@ -373,9 +392,11 @@ reader.
   exchange and its clones printing only through `said!`, no test
   under `src` reading the source, or `PROTOCOL.md`, and a hang-up
   notice repeating what `holds` says of a hold its node did not answer,
-  each call the sources name with its row in `calls.md`, and the one
+  each call the sources name with its row in `calls.md`, the one
   sentence that has a sprouted session load a quest written once, in
-  the sprout's own source.
+  the sprout's own source, and the files a process holds open read by
+  what the kernel says of them, none looked at but one named as a
+  session's log or said to be locked as a machine's claim is.
   A test that reads the source alone lives here, since the checks a
   merge waits for run this program and no test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias

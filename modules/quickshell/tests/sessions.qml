@@ -368,6 +368,7 @@ ShellRoot {
         // minutes (the check's Away), which the bell no longer asks. Once the node
         // says his desktop marks him away, the same ask heard as new sounds nothing, its
         // session still the one rung for, and sounds again once the mark says he's here;
+        // since when follows each mark as it stands, and is nothing while he's here;
         // the node is asked for a machine only as its mark moves. The first mark comes as
         // the watch's whole answer and each after as the change a node tells, only what
         // differs, so one marking him away again holds only if the record kept what the
@@ -382,14 +383,25 @@ ShellRoot {
             Sessions.stoppedChanged();
             return bells();
         };
+        // Each mark bears a time of its own, a minute after the last, so
+        // since when is seen to be the standing mark's and no earlier one's.
+        // They count on from an hour back, and this closure is called
+        // fifteen times, the rows of `answerSoundsSofter` among them, so
+        // each is a time behind now: ahead of it they were times the
+        // Marked Away piece refuses, as the last five still were counted
+        // from ten minutes back (two councils, 2026-12-12). Nothing here
+        // builds that piece, so it is the sentence that is kept true.
+        let stamp = Date.now() - 3600000;
         const marked = (word, told) => {
-            const mark = { mark: word, written: Date.now() };
+            stamp += 60000;
+            const mark = { mark: word, written: stamp };
             PiSource.markKind.said(JSON.stringify(told === "changed"
                 ? { id: "all", changed: [{ key: "machine:here", here_mark: mark }] }
                 : { id: "all", records: [{ key: "machine:here", name: Sessions.machine,
                     here: true, here_mark: mark }] }));
             const rings = heardAnew();
-            return [Sessions.markedAway, rings, Sessions.ringing === live];
+            const since = Sessions.markedSince === (word === "away" ? stamp : 0);
+            return [Sessions.markedAway, rings, Sessions.ringing === live, since];
         };
         const firstHeard = bells();
         root.keysStill = false;
@@ -399,8 +411,8 @@ ShellRoot {
             marked("here", "changed"), marked("away", "changed"), marked("here", "changed"),
             root.markWhen];
         expect("the want bell sounds but while his keys are an hour still or his mark says away",
-            JSON.stringify(bellsHeard) === "[0,1,[true,1,true],[false,2,true],[true,2,true],"
-                + '[false,3,true],["here_mark","first_look_over"]]',
+            JSON.stringify(bellsHeard) === "[0,1,[true,1,true,true],[false,2,true,true],"
+                + '[true,2,true,true],[false,3,true,true],["here_mark","first_look_over"]]',
             JSON.stringify(bellsHeard));
         // Marked here and his keys an hour still again, the shell's own ten minutes saying
         // him here: held as the mark holds it, and said apart in the journal, so each
@@ -414,7 +426,7 @@ ShellRoot {
         root.keysStill = false;
         const awayHeard = [stilled, both, marked("here", "changed")];
         expect("the want bell is held while his keys are an hour still, whatever his mark says",
-            JSON.stringify(awayHeard) === "[[3,false],[true,3,true],[false,4,true]]",
+            JSON.stringify(awayHeard) === "[[3,false],[true,3,true,true],[false,4,true,true]]",
             JSON.stringify(awayHeard));
         // Marked here and his keys in use, a call a session holds until he's back rings as
         // any want does, by its flag or by the harness's words for a hold: he named his

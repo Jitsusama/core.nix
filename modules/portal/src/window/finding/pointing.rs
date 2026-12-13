@@ -51,15 +51,19 @@
 //! for, stays listed and the line says why.
 
 use std::io::Write;
+use std::sync::mpsc::Sender;
 
 use serde_json::Value;
 use terminal_kit::layout::cut;
 
-use super::super::Window;
+use super::super::{Told, Window};
 use crate::cells::{self, Cell};
 use crate::finder::Found;
 use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
+use crate::looks::whole::Whole;
+use crate::looks::whole::told::{self, Once, Pressed, Steer, Steered};
 use crate::looks::{self, Kind, Look};
+use crate::node::Node;
 use crate::opener::Open;
 use crate::reach::Asked;
 
@@ -87,6 +91,28 @@ pub(in crate::window) struct Beheld {
     /// What the sessions of the last looks he saw were told, so a
     /// look the node still lists as he comes again is told once.
     told: Vec<answer::Answer>,
+    /// Where the line that tells a session his press opened nothing
+    /// of its look's file is sent, on a thread that waits on the
+    /// node in the window's place.
+    pub(in crate::window) steers: Option<Sender<Steer>>,
+    /// Each page handed to the opener that hasn't ended, by its
+    /// address and in the order handed, with what is kept of a
+    /// look whose whole file is copied here.
+    pressed: Vec<(String, Option<Pressed>)>,
+    /// Which sessions were told so, of which ending of which file.
+    unopened: Once,
+}
+
+impl Beheld {
+    /// None kept yet, and a thread that hands a session its line
+    /// through `node` and has the window told how that went.
+    pub(in crate::window) fn telling(tell: &Sender<Told>, node: &Node) -> Self {
+        let heard = super::super::pointed(tell, Pointed::Unopened);
+        Self {
+            steers: Some(told::steering(node.clone(), heard)),
+            ..Self::default()
+        }
+    }
 }
 
 impl<Out: Write> Window<Out> {
@@ -336,6 +362,10 @@ impl<Out: Write> Window<Out> {
         let said = format!("opening {}", looks::called(look, open.whole.as_ref()));
         // A thread that has gone opens nothing: the address is said.
         let target = open.target.clone();
+        let pressed = match &open.whole {
+            Some(Whole::Copy(kept) | Whole::Either(kept, _)) => Some(Pressed::of(look, kept)),
+            _ => None,
+        };
         let sent = self.browses.send(open).is_ok();
         let said = if sent { said } else { looks::said(look) };
         self.modes.note = Some(vec![said]);
@@ -345,18 +375,51 @@ impl<Out: Write> Window<Out> {
         if sent {
             let by = look.by.clone();
             let tell = look.answer.clone().map(|answer| Tell { answer, by });
+            self.beheld.pressed.push((target.clone(), pressed));
             self.lowering.push((target, tell));
         }
     }
 
+    /// Has the session of a look he pressed told that the press
+    /// opened nothing of its file, the copier having ended with
+    /// `code`, once for each such ending of each file, and gives
+    /// what the line says of it.
+    fn tells_unopened(&mut self, pressed: Pressed, code: i32) -> String {
+        let Some(steer) = pressed.steer(code) else {
+            return "its session isn't held here to be told".to_owned();
+        };
+        let by = steer.by.clone();
+        if !self.beheld.unopened.first(&steer.of) {
+            return format!("{by} was told so before");
+        }
+        let of = steer.of.clone();
+        // A thread that has gone tells nobody: his next press does.
+        let steers = self.beheld.steers.as_ref();
+        if steers.is_some_and(|steers| steers.send(steer).is_ok()) {
+            return format!("{by} is being told so");
+        }
+        self.beheld.unopened.back(&of);
+        format!("nothing here can tell {by} so")
+    }
+
     /// Says an opener that failed, with the address it was handed,
-    /// so he still has it; one that went well says nothing more,
-    /// and has each session whose look it opened told he saw it.
-    /// How telling one went is said by the cell's name, and once one
-    /// is told the list is asked for again.
+    /// so he still has it, and where a copier ended short of a
+    /// look's whole file has its session told so; one that went
+    /// well says nothing more, and has each session whose look it
+    /// opened told he saw it. How telling one went is said by the
+    /// cell's name, and once one is told the list is asked for again.
     pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
         let opened = match pointed {
             Pointed::Page(opened) => opened,
+            Pointed::Unopened(Steered { by, of, went }) => {
+                // One the node didn't take is told at his next press.
+                if let Err(why) = went {
+                    self.beheld.unopened.back(&of);
+                    let untold = format!("couldn't tell {by} its look didn't open: {why}");
+                    self.modes.note = Some(vec![untold]);
+                }
+                return;
+            }
             Pointed::Seen(Lowered { by, went, picked }) => {
                 // A look its session was told of is no longer the
                 // node's to list: the list is asked for again, so
@@ -393,6 +456,11 @@ impl<Out: Write> Window<Out> {
             .iter()
             .position(|(target, _)| *target == opened.target);
         let seen = ended.and_then(|at| self.lowering.remove(at).1);
+        let pressed = &mut self.beheld.pressed;
+        let at = pressed
+            .iter()
+            .position(|(target, _)| *target == opened.target);
+        let pressed = at.and_then(|at| pressed.remove(at).1);
         match opened.went {
             // A thread that has gone tells nobody: the look stays.
             Ok(()) => {
@@ -402,7 +470,10 @@ impl<Out: Write> Window<Out> {
             }
             Err(why) => {
                 let failed = format!("couldn't open it: {why}");
-                self.modes.note = Some(vec![failed, opened.target]);
+                let told = pressed.zip(opened.code);
+                let told = told.map(|(pressed, code)| self.tells_unopened(pressed, code));
+                let said = [failed, opened.target].into_iter().chain(told);
+                self.modes.note = Some(said.collect());
             }
         }
     }

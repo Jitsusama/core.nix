@@ -9,7 +9,7 @@ use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, u
 use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
-use super::super::carry::{gave, heard, keep};
+use super::super::carry::{gave, gave_in, heard, keep};
 use super::super::realms::NO_LINKS;
 use super::super::{asked_with, json, machine, plan, resumed, scratch};
 use super::all::UNSTARTED;
@@ -169,7 +169,7 @@ fn a_machine_listed_in_two_realms_is_asked_later_in_each_until_it_holds_the_stop
             entry(&state, "builder", "personal"),
         ),
         (
-            vec![gave(ALL, "builder", Gift::Stop)],
+            vec![gave_in(ALL, "builder", "personal", Gift::Stop)],
             vec![],
             (1, 3),
             Some((true, true))

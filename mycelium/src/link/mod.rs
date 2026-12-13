@@ -157,6 +157,7 @@ use asks::talks::Unfollowed;
 use before::Before;
 use before_it_stood::{ClosedUnheard, Unanswered, turned_away, unheard_write};
 pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, taken_over_by};
+use declared_heard::{Here, There};
 use dial::Connection;
 pub use frames::copies;
 pub use frames::kinds::Frame;
@@ -425,100 +426,9 @@ struct Homed {
     /// Whether the log has heard that the other end's handover proves
     /// nothing here, which an older end says at every keep.
     unheard_said: bool,
-}
-
-/// What this end's own machine is, as this end last said it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Here {
-    /// No node stands behind this end, as behind none a node or
-    /// `mycelium link` runs, only a test's: it isn't judged, and carries
-    /// what it was given with every end.
-    Unjudged,
-    /// Its node has yet to answer, no keep has gone by since the link
-    /// opened and the other end has said nothing of a quest: it says
-    /// nothing of one until either does.
-    Asking,
-    /// It has yet to say, as while its node is too slow to answer, and is
-    /// taken for a worker until it does.
-    Unsaid,
-    /// It declares itself a worker ([`crate::declared::Declared::is_worker`]),
-    /// or did when it last declared anything: a declaration that can't be
-    /// read makes no worker a lasting machine.
-    Worker,
-    /// It declares itself no worker, or has declared nothing at all.
-    Lasting,
-}
-
-impl Here {
-    /// What an end is as its link opens, with a node `behind` it or
-    /// not, linked with the end that `made` its machine or with
-    /// another. A made machine's end waits on no keep: one that says it
-    /// is a worker shares with its maker whatever either declares, and
-    /// until its node says what it is, with a maker that declares no
-    /// worker, or nothing.
-    const fn opening(behind: bool, made: bool) -> Self {
-        match (behind, made) {
-            (false, _) => Self::Unjudged,
-            (true, true) => Self::Unsaid,
-            (true, false) => Self::Asking,
-        }
-    }
-
-    /// What the log calls it.
-    const fn word(self) -> &'static str {
-        match self {
-            Self::Unjudged => "not judged",
-            Self::Asking => "waiting on its node",
-            Self::Unsaid => "undeclared",
-            Self::Worker => "a worker",
-            Self::Lasting => "no worker",
-        }
-    }
-}
-
-/// What the other end's machine is taken for, by its own word.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum There {
-    /// It has yet to say its machine, which an end that takes facts does
-    /// as the link opens.
-    Unheard,
-    /// It said its machine and never what that declares, as an end whose
-    /// node is too slow to answer does, and nothing of a quest: it is
-    /// waited on.
-    Awaited,
-    /// It went on to speak of a quest, still declaring nothing, and is
-    /// served as a worker until it declares itself.
-    Unsaid,
-    /// It declared itself a worker when it last declared anything: a
-    /// declaration that reads as nothing after that makes it no more.
-    Worker,
-    /// It declares itself no worker, and that stands
-    /// ([`declared_heard::DeclaredHeard`]).
-    Lasting,
-    /// It declares nothing that stands and was no worker by its last
-    /// word: its node answered so, what it declared lapsed, or it takes
-    /// no facts and so can say nothing.
-    Nothing,
-}
-
-impl There {
-    /// What the other end is as the link opens: one that takes `facts`
-    /// has yet to say its machine, and one that takes none never will.
-    const fn opening(facts: bool) -> Self {
-        if facts { Self::Unheard } else { Self::Nothing }
-    }
-
-    /// What the log calls it.
-    const fn word(self) -> &'static str {
-        match self {
-            Self::Unheard => "unheard",
-            Self::Awaited => "waited on",
-            Self::Unsaid => "undeclared",
-            Self::Worker => "a worker",
-            Self::Lasting => "no worker",
-            Self::Nothing => "declaring nothing",
-        }
-    }
+    /// How this link leaves where it ends to begin again
+    /// ([`End::leave_spread`]).
+    leaves: node_away::Leaves,
 }
 
 /// What an end does with a word its machine heard over a link.
@@ -541,6 +451,10 @@ enum Carrying {
     AsMade,
     /// As with a worker, whatever the link's way in.
     AsWorker,
+    /// As with a machine held by its reach: as with a worker that
+    /// has yet to say it is one, and apart from that, so a link ends
+    /// to begin again once such a machine is known for a worker.
+    AsHeld,
     /// As two workers do, neither having made the other: only a
     /// carry's handover, of a quest one was given and the other takes
     /// from it for a carry ([`Exchange::for_sibling`]).
@@ -592,21 +506,25 @@ impl Homed {
             told: None,
             held_said: false,
             unheard_said: false,
+            leaves: node_away::Leaves::AtOnce,
         }
     }
 
     /// Keeps what this end's `machine` is, as it is said: through its
-    /// node's silence, what it was before, and a worker through a
-    /// declaration that reads as nothing too, since one that can't be
-    /// read does.
+    /// node's silence, what it was before, and a worker, or one held
+    /// by its reach, through a declaration that reads as nothing too,
+    /// since one that can't be read does.
     fn said(&mut self, machine: &Machine, guarded: &Guarded) {
+        let held = self.here == Here::Held;
         self.here = match (self.here, &machine.declared) {
             (Here::Unjudged, _) => Here::Unjudged,
-            (_, Some(declared)) if declared.is_worker(guarded) => Here::Worker,
-            (_, Some(_)) => Here::Lasting,
+            (_, Some(declared)) => declared_heard::here_as(declared, guarded),
             (Here::Asking | Here::Unsaid, None) if machine.declares_nothing => Here::Lasting,
             (here, None) => here,
         };
+        if held && self.here != Here::Held && guarded.answered() {
+            self.leaves = node_away::Leaves::Spread;
+        }
     }
 
     /// Marks that a keep has gone by, or that the other end spoke of a
@@ -634,24 +552,28 @@ impl Homed {
     /// Keeps what the other end is taken to `declare` now, which stands
     /// through a short silence of its node's and goes after it, or at
     /// once where its node answered that it declares `nothing`. A worker
-    /// stays one through either, as this end's own machine does
-    /// ([`Self::said`]): a room whose declaration reads as nothing for
-    /// one keep would otherwise be shared with as the person's own.
+    /// stays one through either, and one held by its reach stays held,
+    /// as this end's own machine does ([`Self::said`]): a room whose
+    /// declaration reads as nothing for one keep would otherwise be
+    /// shared with as the person's own.
     fn heard(
         &mut self,
         declared: Option<&crate::declared::Declared>,
         nothing: bool,
         guarded: &Guarded,
     ) {
+        let held = self.there == There::Held;
         self.there = match (declared, self.there) {
-            (Some(declared), _) if declared.is_worker(guarded) => There::Worker,
-            (Some(_), _) => There::Lasting,
-            (None, There::Worker) => There::Worker,
+            (Some(declared), _) => declared_heard::there_as(declared, guarded),
+            (None, there @ (There::Worker | There::Held)) => there,
             (None, _) if nothing => There::Nothing,
             (None, There::Unheard) => There::Awaited,
             (None, There::Lasting) => There::Nothing,
             (None, there) => there,
         };
+        if held && self.there != There::Held && guarded.answered() {
+            self.leaves = node_away::Leaves::Spread;
+        }
     }
 
     /// How this end would carry quests with the other now, if it would.
@@ -660,23 +582,24 @@ impl Homed {
             _ if matches!(self.reached, Reached::KeepingCopies) => Some(Carrying::AsMade),
             (Here::Unjudged, _)
             | (Here::Lasting, There::Lasting | There::Nothing)
-            | (Here::Unsaid | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
+            | (Here::Unsaid | Here::Held | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
             // The way in that made a machine decides at both its ends: a
             // worker's, where the other end made it, and its maker's. An
             // end whose node has yet to say what it is may be no worker,
             // so it takes that word only of an end that declares nothing,
             // with which a lasting machine shares as much.
-            (Here::Worker, _) | (Here::Unsaid, There::Nothing) if self.made => {
+            (Here::Worker, _) | (Here::Unsaid | Here::Held, There::Nothing) if self.made => {
                 Some(Carrying::AsMade)
             }
             _ if matches!(self.reached, Reached::AsAWorker) => Some(Carrying::AsMade),
             (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
+            (Here::Lasting, There::Held) => Some(Carrying::AsHeld),
             // Two workers, neither of which made the other, as two rooms
             // of one home are: a carry from one to the other hands over
             // between them, and nothing else of any quest crosses.
             (Here::Worker, There::Worker) => Some(Carrying::ForCarries),
             (Here::Lasting, There::Unheard | There::Awaited)
-            | (Here::Asking | Here::Unsaid | Here::Worker, _) => None,
+            | (Here::Asking | Here::Unsaid | Here::Held | Here::Worker, _) => None,
         }
     }
 
@@ -691,8 +614,14 @@ impl Homed {
             (Course::Carrying(began), now) if now != Some(began) => {
                 (Course::Over, Rehomed::Moved(began))
             }
-            _ => return None,
+            _ => {
+                self.leaves = node_away::Leaves::AtOnce;
+                return None;
+            }
         };
+        if course != Course::Over {
+            self.leaves = node_away::Leaves::AtOnce;
+        }
         self.course = course;
         Some(settled)
     }
@@ -728,13 +657,15 @@ impl Homed {
     const fn passing(&self) -> Passing {
         let there = match (self.made, self.there) {
             (true, _) | (false, There::Worker) => Passing::NoneOn,
-            (false, There::Unheard | There::Awaited | There::Unsaid) => Passing::Unsettled,
+            (false, There::Unheard | There::Awaited | There::Unsaid | There::Held) => {
+                Passing::Unsettled
+            }
             (false, There::Lasting | There::Nothing) => Passing::EachOn,
         };
         match (self.here, there) {
             (Here::Unjudged | Here::Lasting, _) | (_, Passing::EachOn) => Passing::EachOn,
             (Here::Worker, there) => there,
-            (Here::Asking | Here::Unsaid, _) => Passing::Unsettled,
+            (Here::Asking | Here::Unsaid | Here::Held, _) => Passing::Unsettled,
         }
     }
 
@@ -744,7 +675,10 @@ impl Homed {
     /// behind it never learns what its machine declares, and marks
     /// none.
     const fn marks_heard(&self) -> bool {
-        matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker)
+        matches!(
+            self.here,
+            Here::Asking | Here::Unsaid | Here::Held | Here::Worker
+        )
     }
 
     /// Whether a word said on this end's machine may come back under
@@ -755,8 +689,10 @@ impl Homed {
     /// one said on it, and the label read as said back would let
     /// another machine's word, labelled as said here, be counted with
     /// no id (round council-20261207T062327401-000067, F42, F51, F57).
+    /// Nor is a machine held by its reach heard as a worker by what
+    /// it declares, and it may have been lasting until it was held.
     const fn may_be_kept_as_a_workers(&self) -> bool {
-        !matches!(self.here, Here::Lasting)
+        !matches!(self.here, Here::Lasting | Here::Held)
     }
 
     /// Whether this end tells the other of no more than
@@ -858,8 +794,10 @@ impl Homed {
         !self.made
             && matches!(
                 (self.here, self.there),
-                (Here::Asking | Here::Unsaid | Here::Worker, There::Worker)
-                    | (Here::Worker, There::Unheard)
+                (
+                    Here::Asking | Here::Unsaid | Here::Held | Here::Worker,
+                    There::Worker
+                ) | (Here::Worker, There::Unheard)
             )
     }
 
@@ -885,7 +823,7 @@ impl Homed {
     const fn works_here(&self) -> Option<bool> {
         match self.here {
             Here::Worker => Some(true),
-            Here::Asking | Here::Unsaid => None,
+            Here::Asking | Here::Unsaid | Here::Held => None,
             Here::Unjudged | Here::Lasting => Some(false),
         }
     }
@@ -897,20 +835,26 @@ impl Homed {
     }
 
     /// Whether what the other end asks is refused while its words are
-    /// taken as a peer's: this machine declares itself a worker, and
+    /// taken as a peer's: this machine declares itself a worker, or
+    /// is held by its reach, which holds it to a worker's rules, and
     /// the other end, which didn't make it, said its machine and has
-    /// yet to say what that declares, whether or not it went on to
-    /// speak of a quest. It may be a worker whose node is slow to
-    /// answer, and a room that links its siblings is asked nothing by
-    /// them. The machine a worker works for made it, so it is refused
-    /// nothing by this; a lasting machine that didn't is refused until
-    /// it declares itself, a minute's keep at most where its node
-    /// answers.
+    /// yet to say what that declares, or is held by its reach too,
+    /// whether or not it went on to speak of a quest. It may be a
+    /// worker whose node is slow to answer, and a room that links its
+    /// siblings is asked nothing by them. A held end refuses so one
+    /// yet to say its machine too, whose every word a worker's end
+    /// weighs as a worker's ([`Self::hears_a_worker`]). The machine a
+    /// worker works for made it, so it is refused nothing by this; a
+    /// lasting machine that didn't is refused until it declares
+    /// itself, a minute's keep at most where its node answers.
     const fn refuses_asks(&self) -> bool {
         !self.made
             && matches!(
                 (self.here, self.there),
-                (Here::Worker, There::Awaited | There::Unsaid)
+                (
+                    Here::Worker | Here::Held,
+                    There::Awaited | There::Unsaid | There::Held
+                ) | (Here::Held, There::Unheard)
             )
     }
 
@@ -944,7 +888,7 @@ impl Homed {
     /// Why this end carries no quest with `other`, where the log hasn't
     /// heard so since this end last said what it is. Nothing while the
     /// other end has yet to say its machine, which is no time at all.
-    fn apart_said(&mut self, other: &str) -> Option<String> {
+    fn apart_said(&mut self, own: &str, other: &str) -> Option<String> {
         let waits = matches!(self.course, Course::Waiting { .. }) && self.there != There::Unheard;
         if !waits || self.told == Some(self.here) {
             return None;
@@ -961,6 +905,14 @@ impl Homed {
                 "this machine's node has yet to say what it declares, so its end shares no \
                  quest with {other}, which hasn't declared itself no worker, and is judged \
                  again as that node answers or {other} says what it declares"
+            ),
+            Here::Held => format!(
+                "{own} says it always reaches a network and {own}'s node has given no answer \
+                 of the networks it guards, so {own}'s end is held to a worker's rules and \
+                 shares no quest with {other}, which {own} doesn't take for one of the \
+                 person's lasting machines, and is judged again by what {own} declares at \
+                 the first keep of this link after an ask of that node reads an answer, or \
+                 as {other} says what it declares"
             ),
             Here::Lasting => format!(
                 "{other} said its machine with nothing declared, as an end whose node has yet \
@@ -982,6 +934,7 @@ impl Homed {
         let carried = |carrying| match carrying {
             Some(Carrying::AsMade) => "as the link was made",
             Some(Carrying::AsWorker) => "as with a worker",
+            Some(Carrying::AsHeld) => "as with a machine held by its reach",
             Some(Carrying::ForCarries) => "for carries alone",
             None => "with nobody",
         };
@@ -998,12 +951,13 @@ impl Homed {
     /// What the log is told as the link begins `carrying` quests with
     /// `other`, where it is other than a lasting machine sharing as it
     /// was made to.
-    fn began_said(&self, carrying: Carrying, other: &str) -> Option<String> {
+    fn began_said(&self, carrying: Carrying, own: &str, other: &str) -> Option<String> {
         let here = match self.here {
             Here::Asking | Here::Unsaid => "whose node has yet to say what this machine declares",
+            Here::Held => "whose node has yet to say what it guards",
             _ => "a worker's",
         };
-        let not_lasting = matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker);
+        let not_lasting = !matches!(self.here, Here::Unjudged | Here::Lasting);
         match (self.here, self.there, carrying) {
             // Said whole as its link is taken ([`keeps_copies_said`]).
             _ if matches!(self.reached, Reached::KeepingCopies) => None,
@@ -1017,12 +971,12 @@ impl Homed {
                  made it does, so this end, a worker's, shares its quests with it, whatever \
                  either declares"
             )),
-            (Here::Unsaid, There::Nothing, _) if self.made => Some(format!(
+            (Here::Unsaid | Here::Held, There::Nothing, _) if self.made => Some(format!(
                 "{other} declares nothing and said in its hello that it releases this \
                  machine, as the end that made it does, so this end, {here}, shares its \
                  quests with it"
             )),
-            (Here::Unsaid | Here::Worker, There::Lasting, _) => Some(format!(
+            (Here::Unsaid | Here::Held | Here::Worker, There::Lasting, _) => Some(format!(
                 "{other} declares itself no worker, so this end, {here}, shares its quests \
                  with it"
             )),
@@ -1032,6 +986,15 @@ impl Homed {
                  shared only the quests given to it, and of what it says of one only what \
                  it was given to write is taken, as with a worker, though no quest it names \
                  is taken up as one it began"
+            )),
+            (_, _, Carrying::AsHeld) => Some(format!(
+                "{other} says it always reaches a network and {own}'s node has given no \
+                 answer of the networks it guards, so until {other} says what it declares \
+                 after an ask of that node has read an answer it is shared only the quests \
+                 given to it, and of what it says of one only what it was given to write is \
+                 taken, as with a worker, though no quest it names is taken up as one it \
+                 began; the link ends to begin again where that answer makes it a worker or \
+                 one of the person's own"
             )),
             (_, _, Carrying::AsWorker) => Some(format!(
                 "{other} declares itself a worker, so it is shared only the quests given to \
@@ -1561,7 +1524,7 @@ async fn run_paced<S: Store>(
         other: other.machine.clone(),
         said: other,
         reach,
-        has: HashSet::new(),
+        has: messages::sent::far_has::FarHas::since(now()),
         held_back,
         routes: HashMap::new(),
         spoken: HashMap::new(),
@@ -1719,6 +1682,7 @@ async fn run_paced<S: Store>(
                 break Ok(Ending::HandedOver);
             }
             if end.homed.over() {
+                end.leave_spread().await;
                 break Ok(Ending::Left);
             }
         }
@@ -1777,9 +1741,9 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
     // the oldest then go, said, as when too many wait on one link.
     let let_go: Vec<String> = (store.take_waited(machine, None).into_iter())
         .filter_map(|(came, id, body)| waiting.hold(came, id, body))
-        .map(|id| cut(&id))
+        .map(|id| id_said(&id))
         .collect();
-    let ids: Vec<String> = waiting.ids().iter().map(|id| cut(id)).collect();
+    let ids: Vec<String> = waiting.ids().iter().map(|id| id_said(id)).collect();
     if !ids.is_empty() {
         said!(
             "the link with {machine} takes up {} of its messages that waited for a presence \
@@ -1914,15 +1878,23 @@ fn cut(word: &str) -> String {
     word.chars().take(WORD_SHOWN).collect()
 }
 
-/// A waiting message's `id` as a line says it: whole where the mesh
-/// could have written it ([`quoted`]), so a search finds each line of
-/// its story, and otherwise cut as any word another end says is, and
-/// said to be cut, so two that begin alike aren't read as one.
+/// An `id` as a line of the log says it, a message's, a session's or
+/// a hold's, whoever wrote it: whole and bare where a mesh or a
+/// node could have written it ([`mesh_shaped`]), so a search finds
+/// each line of its story, and otherwise cut as any word another end
+/// says is, with how long it was after it. Where the cut left some of
+/// it out that is said as a cut, so two that begin alike aren't read
+/// as one; where all of it is there its length alone is said, so the
+/// line still shows an id no mesh wrote and where it stops.
 fn id_said(id: &str) -> String {
-    if quoted(id) {
-        id.to_owned()
+    if mesh_shaped(id) {
+        return id.to_owned();
+    }
+    let shown = cut(id);
+    if shown.len() == id.len() {
+        format!("{shown} ({} bytes)", id.len())
     } else {
-        format!("{} (cut from {} bytes)", cut(id), id.len())
+        format!("{shown} (cut from {} bytes)", id.len())
     }
 }
 
@@ -2026,6 +1998,9 @@ enum Sends {
     /// Not yet: nothing proves the other end, and this machine's own
     /// node has yet to say whether it is a worker.
     NotYet,
+    /// Not yet: nothing proves the other end, and this machine is
+    /// held by its reach until its node answers what it guards.
+    Held,
     /// Not over this link: this machine is a worker, and nothing
     /// proves the other end.
     Unproven,
@@ -2055,6 +2030,11 @@ impl Sends {
             Self::NotYet => Some(format!(
                 "{here} has yet to say whether it is a worker, and {unproven}, {not_yet}"
             )),
+            Self::Held => Some(format!(
+                "{here} is held by its reach until {here}'s node answers what networks it \
+                 guards, which {here}'s end asks of it at each keep of the link, and where \
+                 none comes ask whoever started {here}'s node; and {unproven}, {not_yet}"
+            )),
             Self::Unproven => Some(format!("{here} is a worker, and {unproven}, {worker}")),
         }
     }
@@ -2080,6 +2060,7 @@ const fn sends_a_quest(here: Here, proven: bool) -> Sends {
     match here {
         Here::Lasting | Here::Unjudged => Sends::Quest,
         Here::Asking | Here::Unsaid => Sends::NotYet,
+        Here::Held => Sends::Held,
         Here::Worker => Sends::Unproven,
     }
 }
@@ -3280,7 +3261,7 @@ struct End<S: Store> {
     /// and carries.
     said: Hello,
     reach: i64,
-    has: HashSet<String>,
+    has: messages::sent::far_has::FarHas,
     /// The messages held back from the other end, and those let go or
     /// aged out of it.
     held_back: HeldBack,
@@ -3889,13 +3870,16 @@ impl<S: Store> End<S> {
     /// reads at its next turn. One held already is answered as held
     /// and never put: a put would lay it, and wake for it, were the
     /// line let go, or moved to its day's folder, between the look
-    /// and the put. One sent before anything this link could bring
+    /// and the put. One whose id no store keeps a record under is
+    /// refused here, in this machine's words: the store's own quote
+    /// the id whole, and the line that says a word refused says its
+    /// id as any line does ([`id_said`]). One sent before anything this link could bring
     /// ([`Self::brings_none_so_old`]) is filed in its day's folder
     /// and is no line this frame kept either: nobody is woken for
     /// it, the log counts it ([`Self::say_filed`]), and the name it
     /// was signed with is told ([`Self::tell_filed`]).
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
-        self.has.insert(id.to_owned());
+        self.has.heard(id);
         // Noted before it is kept, so the node, which looks a minute
         // after it keeps a line, finds where it came from.
         self.store.note_far_has(&self.other, id, false);
@@ -3911,6 +3895,12 @@ impl<S: Store> End<S> {
                 return false;
             }
             "only this machine's node speaks under its name, and this machine holds no such line"
+        } else if store::folders::safe(id).is_err() {
+            // Said here and not left to the store, whose refusal of
+            // a name quotes it whole, as long as the worker chose.
+            // Another of the store's refusals may still name the
+            // record's file below, which a file's name bounds.
+            "its id is not a mesh name: use letters, digits, -, _ and @"
         } else {
             let filed = self.brings_none_so_old(id);
             let kept = if filed {
@@ -3928,10 +3918,11 @@ impl<S: Store> End<S> {
                 self.late.kept(id, now());
                 self.wake_parked(id, body).await;
             }
-            self.kept(id, kept.map(drop));
+            self.kept(&id_said(id), kept.map(drop));
             return new && !filed;
         };
-        self.kept(id, Err(io::Error::new(io::ErrorKind::InvalidData, refused)));
+        let refused = io::Error::new(io::ErrorKind::InvalidData, refused);
+        self.kept(&id_said(id), Err(refused));
         false
     }
 
@@ -4318,6 +4309,14 @@ impl<S: Store> End<S> {
     fn refused_as(&self) -> String {
         if self.hears_a_worker() {
             "a worker".to_owned()
+        } else if self.homed.there == There::Held {
+            format!(
+                "{other} until {other} says what it declares after {here}'s node has said \
+                 what it guards, which {here}'s end asks of it at each keep of this link \
+                 until an answer comes; where none comes, ask whoever started {here}'s node",
+                other = self.other,
+                here = self.here
+            )
         } else {
             format!("{} until it says what it declares", self.other)
         }
@@ -4326,15 +4325,18 @@ impl<S: Store> End<S> {
     /// Refuses a worker's ask to follow `talks` here, which would read
     /// what this machine's sessions say in them. An end says its talks
     /// once, as the link opens, so those of one yet to say what it
-    /// declares wait for that word ([`Self::follow_awaited`]) rather
-    /// than go unfollowed for as long as the link stands.
+    /// declares, or held by its reach, wait until it is known for a
+    /// worker or none ([`Self::follow_awaited`]) rather than go
+    /// unfollowed for as long as the link stands.
     fn follow_refused(&mut self, talks: &[crate::steer::Talk]) -> Refused {
         let other = &self.other;
         if self.hears_a_worker() {
             return Refused::Dropped(format!("{other}, a worker, asked to follow talks here"));
         }
         let waits = format!(
-            "{other} asked to follow talks here, which waits until it says what it declares"
+            "{other} asked to follow talks here, which waits until {}'s end knows whether \
+             {other} is a worker",
+            self.here
         );
         self.awaited_follow = Some(talks.to_vec());
         Refused::Dropped(waits)
@@ -4637,7 +4639,7 @@ impl<S: Store> End<S> {
         body: &Value,
         presences: &[store::Presence],
     ) -> Option<Untaken> {
-        let other = &self.other;
+        let (other, shown) = (&self.other, id_said(id));
         if let Some(held) = self.store.message(id) {
             let (whose, own) = (kept_as(&held), said_on(&held) == Some(other.as_str()));
             // Read before the mark is struck: a word this machine heard
@@ -4657,13 +4659,14 @@ impl<S: Store> End<S> {
             let cant = "which a worker can't write over";
             return Some(if said_back(&held, body, here) {
                 Untaken::SaidBack(format!(
-                    "{other} said {id} back as it was told it, kept here as {whose}, {cant}"
+                    "{other} said {shown} back as it was told it, kept here as {whose}, {cant}"
                 ))
             } else if own {
-                Untaken::Dropped(format!("{other} said {id} again, {cant}"))
+                Untaken::Dropped(format!("{other} said {shown} again, {cant}"))
             } else {
-                let line =
-                    format!("{other} said {id} again in other words, kept here as {whose}, {cant}");
+                let line = format!(
+                    "{other} said {shown} again in other words, kept here as {whose}, {cant}"
+                );
                 if bare_of_its_label(&held, body) {
                     Untaken::OtherWords(line)
                 } else {
@@ -4673,12 +4676,12 @@ impl<S: Store> End<S> {
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id}, {steers}, which a worker can't say here"
+                "{other} said {shown}, {steers}, which a worker can't say here"
             )));
         }
         let Some(from) = body.get("from").and_then(Value::as_str) else {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} from no session, which a worker can't"
+                "{other} said {shown} from no session, which a worker can't"
             )));
         };
         // What the worker's own node refuses its sessions, judged
@@ -4686,18 +4689,19 @@ impl<S: Store> End<S> {
         // what it says it is.
         if let Some((target, why)) = mesh::goes_beyond_a_worker(body) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} to {}, {why}",
+                "{other} said {shown} to {}, {why}",
                 cut(&target)
             )));
         }
         if mesh::withdraws_anothers(body) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} as {from}, withdrawing a message {from} didn't say, \
-                 which a worker can't"
+                "{other} said {shown} as {signer}, withdrawing a message {signer} didn't say, \
+                 which a worker can't",
+                signer = cut(from)
             )));
         }
         if let Err(why) = mesh::omni(body.get("omni")) {
-            return Some(Untaken::Dropped(format!("{other} said {id}, but {why}")));
+            return Some(Untaken::Dropped(format!("{other} said {shown}, but {why}")));
         }
         if self.said_by_its_node(id, from) {
             return None;
@@ -4709,9 +4713,10 @@ impl<S: Store> End<S> {
                 format!(", each other only once for the name, since {why}")
             });
             let why = format!(
-                "{} said {id} as {from}, which a session living elsewhere answers to, so a \
+                "{} said {shown} as {}, which a session living elsewhere answers to, so a \
                  worker can't; {told} of its sessions' addresses were told of it{how}",
-                self.other
+                self.other,
+                cut(from)
             );
             return Some(Untaken::Dropped(why));
         }
@@ -4730,7 +4735,7 @@ impl<S: Store> End<S> {
                  gone from it within the week answered to, so it is taken as that \
                  session's last words, as each more it signs so over this link is, unsaid",
                 self.other,
-                id_said(id),
+                shown,
                 cut(from)
             );
         }
@@ -4856,7 +4861,7 @@ impl<S: Store> End<S> {
             return Vec::new();
         }
         let came: Vec<tokio::time::Instant> = waited.iter().map(|(came, _, _)| *came).collect();
-        let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
+        let ids: Vec<String> = waited.iter().map(|(_, id, _)| id_said(id)).collect();
         said!(
             "the link with {} ended with {} of its messages waiting for a presence, which \
              this node keeps while it runs, for its next link, until {} s from when each \
@@ -4886,8 +4891,9 @@ impl<S: Store> End<S> {
                 "{}",
                 refusal_said(
                     &format!(
-                        "{} said {let_go}, which waited for its sender's presence behind {} more",
+                        "{} said {}, which waited for its sender's presence behind {} more",
                         self.other,
+                        id_said(&let_go),
                         waiting::MOST
                     ),
                     "so it isn't taken"
@@ -4974,9 +4980,10 @@ impl<S: Store> End<S> {
             match self.message_refused(&id, &body, &reading.presences) {
                 None => {
                     said!(
-                        "{} said {id}, which waited {} ms for its sender's presence, \
+                        "{} said {}, which waited {} ms for its sender's presence, \
                          which stands now",
                         self.other,
+                        id_said(&id),
                         now.saturating_duration_since(came).as_millis()
                     );
                     // What waited is kept without the path it was
@@ -4988,9 +4995,10 @@ impl<S: Store> End<S> {
                 // when it was said again and taken while a reading failed:
                 // said, since each that waited says how its wait ended.
                 Some(Untaken::Held) => said!(
-                    "{} said {id}, which waited {} ms for its sender's presence and is \
+                    "{} said {}, which waited {} ms for its sender's presence and is \
                      held already in these words, so it waits no more",
                     self.other,
+                    id_said(&id),
                     now.saturating_duration_since(came).as_millis()
                 ),
                 // Each that waited says how its wait ended, one said
@@ -5820,7 +5828,7 @@ impl<S: Store> End<S> {
                 // ask ([`Self::refused_of_worker`]), go by the way in.
                 // One that never said it is a worker begins no quest:
                 // that would mark for good what a slow node misled.
-                if carrying == Carrying::AsWorker {
+                if matches!(carrying, Carrying::AsWorker | Carrying::AsHeld) {
                     let served = if self.homed.there == There::Worker {
                         Exchange::for_worker
                     } else {
@@ -5831,7 +5839,7 @@ impl<S: Store> End<S> {
                 if carrying == Carrying::ForCarries {
                     self.exchange = self.exchange.take().map(Exchange::for_sibling);
                 }
-                self.homed.began_said(carrying, &self.other)
+                self.homed.began_said(carrying, &self.here, &self.other)
             }
             Some(Rehomed::Again) => Some(format!(
                 "{} may be shared quests with now, and what it said of them before was let \
@@ -5839,7 +5847,7 @@ impl<S: Store> End<S> {
                 self.other
             )),
             Some(Rehomed::Moved(began)) => Some(self.homed.moved_said(began, &self.other)),
-            None => self.homed.apart_said(&self.other),
+            None => self.homed.apart_said(&self.here, &self.other),
         };
         if let Some(said) = said {
             said!("{said}");
@@ -6363,8 +6371,8 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Sends every message within reach the other end lacks, and what the
-    /// last link held back that it can use now, and this machine's living
+    /// Sends every message within reach and a week the other end lacks, and
+    /// what the last link held back that it can use now, and this machine's living
     /// sessions, once each unkept presence is put again, as a watch that
     /// missed a session ending here tells no presence change, only a
     /// rescan or the next keep. What the other end can't use is held back
@@ -6379,8 +6387,7 @@ impl<S: Store> End<S> {
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         self.names_back(writing).await?;
         self.put_unkept().await;
-        let ids = self.reached_or_held();
-        self.send_messages(ids, writing, true).await?;
+        self.send_reached_or_held(writing).await?;
         self.hearing.caught_up.get_or_insert_with(now);
         // What its own sessions said before this link's reach goes
         // behind what is within it, once.
@@ -7465,7 +7472,8 @@ impl<S: Store> End<S> {
 /// a reading that isn't there.
 fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
     Refused::Dropped(format!(
-        "{other} said {what}, which a worker can't while the presences held go unread: {error}"
+        "{other} said {}, which a worker can't while the presences held go unread: {error}",
+        id_said(what)
     ))
 }
 
@@ -7807,6 +7815,18 @@ const ID_MOST: usize = 96;
 /// id and kept as told.
 fn quoted(id: &str) -> bool {
     id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Whether a mesh or a node could have written the id `id`, which a
+/// line of the log then says whole and bare ([`id_said`]): one a
+/// store keeps a record under ([`store::folders::safe`]), as those a
+/// session's mesh writes are ([`quoted`]) and those a node writes
+/// under its own name, which hold `@` and `_` besides, and no longer
+/// than a refusal quotes ([`ID_MOST`]). A node's own id is within
+/// that while its machine's name and the digits of its process's
+/// number are 63 bytes or fewer together.
+fn mesh_shaped(id: &str) -> bool {
+    id.len() <= ID_MOST && store::folders::safe(id).is_ok()
 }
 
 /// Whether `presence` lists `name` among its addresses, its session's
@@ -8181,8 +8201,9 @@ fn refusal(reason: String) -> io::Error {
 
 #[cfg(test)]
 mod tests {
-    // The tests past this file's, by area, a file each.
+    // The tests past this file's, by area, a file or a folder each.
     mod catch_up_left;
+    mod catch_up_week;
     mod copies_alone;
     mod copies_in;
     mod copies_in_alone;
@@ -8192,6 +8213,8 @@ mod tests {
     mod entries;
     mod fed_runs;
     mod guards_again;
+    mod have_living;
+    mod held_twice;
     mod here_mark;
     mod holds_before;
     mod judged_alike;
@@ -8202,6 +8225,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod person_ends;
+    mod refused_ids;
     mod refused_roads;
     mod returns_asked;
     mod returns_said;
@@ -8214,8 +8238,6 @@ mod tests {
     mod stops_kept;
     mod successor;
     mod taken_over;
-    mod twice_kept;
-    mod twice_said;
     mod ways_counted;
     mod weighed;
 
@@ -11006,240 +11028,6 @@ mod tests {
         assert!(
             said.len() == 1 && said[0].contains("the rest left unnamed: 1,"),
             "which the log says: {said:?}"
-        );
-    }
-
-    // The same ruling, for the rest of a Have: the sessions it names
-    // as living had no most, so its line grew with all its machine
-    // ran. The most is 8 MiB of their ids, counted as a message's
-    // are and held here to the byte from both sides: eight ids counted
-    // a MiB each are all named, in the order of their ids however
-    // they started, and of nine as long the first eight are, as a
-    // worker telling few tells the first by their ids. The one left
-    // unnamed, which the other end takes as ended, is the first it
-    // is told lives.
-    #[tokio::test]
-    async fn a_have_names_the_living_that_fit_its_most_and_of_ids_as_long_the_first() {
-        let mut ids: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
-        assert_eq!(
-            ids.iter().map(|id| counted(id.len())).sum::<usize>(),
-            8 * MIB
-        );
-        let started: Vec<String> = ids.iter().rev().cloned().collect();
-        let (named, said) = living_in_a_have(&started).await;
-        assert!(
-            named == ids,
-            "sessions that fit the most are all named, by their ids: {} of {}",
-            named.len(),
-            ids.len()
-        );
-        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
-
-        ids.push(long_id(9, "s", MIB - 3));
-        let started: Vec<String> = ids.iter().rev().cloned().collect();
-        let opened = opens_with(skiff_running(&started), 1).await;
-        assert!(
-            opened.living == ids[..8],
-            "of nine as long the first eight by their ids are named: {} named",
-            opened.living.len()
-        );
-        let said = opened.said;
-        assert_eq!(said.len(), 1, "which the log says once: {said:?}");
-        assert!(
-            said[0].contains("8 sessions living here") && said[0].contains("left unnamed: 1,"),
-            "with how many it named and how many it left: {} bytes",
-            said[0].len()
-        );
-        assert!(
-            opened.told == ids[8..],
-            "the one left unnamed is the first whose presence follows the Have"
-        );
-    }
-
-    // Which are left is a matter of how long their ids are, never of
-    // where they sort: taken in the order of their ids until one
-    // didn't fit, one long id left out every session after it, and
-    // taken from the last back, every one before it. With seven ids
-    // counted a MiB each, one a byte longer that sorts before them
-    // and one two bytes longer that sorts after, the seven are named
-    // and the two longest left, and their presences are the first
-    // two sent. The log says how many and the longest id among them,
-    // cut, so an id of a MiB, which no mesh writes, is seen for what
-    // it is.
-    #[tokio::test]
-    async fn a_have_leaves_the_longest_ids_unnamed_and_tells_of_them_first() {
-        let fitting: Vec<String> = (1..=7).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let longer = long_id(0, "s", MIB - 2);
-        let longest = long_id(9, "s", MIB - 1);
-        let mut started = fitting.clone();
-        started.extend([longest.clone(), longer.clone()]);
-        let opened = opens_with(skiff_running(&started), 2).await;
-        assert!(
-            opened.living == fitting,
-            "the seven that fit are named, by their ids: {} named",
-            opened.living.len()
-        );
-        assert!(
-            opened.told == [longer.clone(), longest.clone()],
-            "the two left are the first told, by their ids: {} told",
-            opened.told.len()
-        );
-        let said = opened.said;
-        assert_eq!(
-            said.len(),
-            1,
-            "which the log says once: {} lines",
-            said.len()
-        );
-        assert!(
-            said[0].contains("7 sessions living here") && said[0].contains("left unnamed: 2,"),
-            "with how many it named and how many it left: {} bytes",
-            said[0].len()
-        );
-        let cut = |id: &str| format!("{} (cut from {} bytes)", &id[..40], id.len());
-        assert!(
-            said[0].contains(&cut(&longest)) && said[0].len() < 1024,
-            "and the longest id among them, cut, in a line of no MiB: {} bytes",
-            said[0].len()
-        );
-        assert!(
-            said[0].contains(&cut(&longer)),
-            "and the first of them, from which on every one was left: {} bytes",
-            said[0].len()
-        );
-    }
-
-    // An id is whatever a presence's file says, so one can be too
-    // long to fit a Have at all: here 2 MiB of quotes, each counted
-    // the six bytes it could be written as. It leaves out only
-    // itself, is told first, and the log says how long it is.
-    #[tokio::test]
-    async fn a_session_too_long_for_a_have_leaves_out_only_itself() {
-        let ids = [
-            "a-s".to_owned(),
-            format!("m-{}", "\"".repeat(2 * MIB)),
-            "z-s".to_owned(),
-        ];
-        let opened = opens_with(skiff_running(&ids), 1).await;
-        assert_eq!(
-            opened.living,
-            [ids[0].clone(), ids[2].clone()],
-            "those either side of it by their ids are named"
-        );
-        assert!(
-            opened.told == ids[1..2],
-            "and its presence is the first to follow the Have"
-        );
-        let said = opened.said;
-        let long = format!("(cut from {} bytes)", ids[1].len());
-        assert!(
-            said.len() == 1 && said[0].contains("left unnamed: 1,") && said[0].contains(&long),
-            "and the log says the one left and how long its id is: {} lines",
-            said.len()
-        );
-    }
-
-    // Shortest is by what an id could take in the line, which is what
-    // the most is counted in, and not by its bytes: an id of a quarter
-    // MiB of quotes is counted a MiB and a half. Beside eight plain
-    // ids counted a MiB each it is the one left, though it is the
-    // shortest in bytes; taken first for its bytes, it had left two
-    // of them out. The log names it as the longest of those left,
-    // and as where they begin.
-    #[tokio::test]
-    async fn a_have_takes_the_shortest_ids_by_what_each_could_take_in_its_line() {
-        let plain: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let quoted = format!("0-{}", "\"".repeat(MIB / 4));
-        let mut started = plain.clone();
-        started.push(quoted.clone());
-        let opened = opens_with(skiff_running(&started), 1).await;
-        assert!(
-            opened.living == plain,
-            "the eight counted a MiB each are named: {} named",
-            opened.living.len()
-        );
-        assert!(
-            opened.told == [quoted.clone()],
-            "and the one counted longer is left, and told first"
-        );
-        let said = opened.said;
-        let cut = format!("(cut from {} bytes)", quoted.len());
-        assert!(
-            said.len() == 1 && said[0].matches(&cut).count() == 2,
-            "which the log names as the first left and the longest of them: {} lines",
-            said.len()
-        );
-    }
-
-    // A worker tells an end it has yet to hear no more than 64 of its
-    // sessions, the first by their ids, so those its Have left
-    // unnamed may not be among them: here 66 short ids come before
-    // nine counted a MiB each, of which the last two don't fit. They
-    // keep their place until this end tells of them: as the other end
-    // says it is a lasting machine, which is told every session,
-    // their presences are the first to follow, ahead of the two short
-    // ones and the seven long ones that were named. The opening pass
-    // spent the place of every one left whether or not it told of it,
-    // so those the other end had ended were the last it heard of.
-    #[tokio::test]
-    async fn a_worker_tells_those_its_have_left_unnamed_first_when_it_tells_of_them() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
-        let short: Vec<String> = (0..most + 2).map(|n| format!("0-t{n:03}")).collect();
-        let long: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let skiff = skiff_running(&[short.clone(), long.clone()].concat());
-        let (near, far) = tokio::io::duplex(1 << 16);
-        let _skiff_end = declaring_end(
-            (&skiff, "skiff"),
-            near,
-            (dir.path(), true),
-            places_in(dir.path()),
-        );
-        let (far_reading, mut far_writing) = tokio::io::split(far);
-        says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
-        let mut lines = BufReader::new(far_reading).lines();
-        let (_, living, _) = have_heard(&mut lines).await;
-        assert!(
-            living == [short.clone(), long[..7].to_vec()].concat(),
-            "the Have names all but the last two of the long ids: {} named",
-            living.len()
-        );
-        assert!(
-            presences_heard(&mut lines, most).await == short[..most],
-            "an end yet to be heard is told the first {most} by their ids"
-        );
-        let tern = facts::measure("tern", &facts::Sources::nowhere());
-        says(&mut far_writing, &[Frame::Machine(Box::new(tern))]).await;
-        assert!(
-            presences_heard(&mut lines, 2).await == long[7..],
-            "heard a lasting machine, it tells first of the two its Have left unnamed"
-        );
-    }
-
-    // The two mosts and what wraps them are the length PROTOCOL.md
-    // states of a Have's line: with a MiB more than the most of each
-    // to name, it is under 57 MiB.
-    #[tokio::test]
-    async fn a_have_at_both_its_mosts_is_a_line_under_57_mib() {
-        let at = now() - 60_000;
-        let sessions: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let skiff = skiff_running(&sessions);
-        for n in 0..49 {
-            skiff.send_here(&long_id(at + n, "m", MIB - 3), json!({"text": "said"}));
-        }
-        skiff
-            .mark_linked("kestrel", now() - 60 * 60_000)
-            .expect("a memory store marks");
-        let opened = opens_with(skiff, 0).await;
-        assert_eq!(
-            (opened.messages.len(), opened.living.len()),
-            (48, 8),
-            "each is named to its most"
-        );
-        assert!(
-            opened.long < 57 * MIB && opened.long > 56 * MIB,
-            "and the line is the 56 MiB of them and what wraps them: {}",
-            opened.long
         );
     }
 
@@ -22720,7 +22508,7 @@ mod tests {
 
     /// What a carry ends saying once skiff's node refused its takes,
     /// as the node in [`carry_asked_of_skiff`] refuses each.
-    const UNTAKEN: &str = "isn't carried to wren now: it takes none now";
+    const UNTAKEN: &str = "wasn't carried to wren: its find failed: it takes none now";
 
     // VTE40Q's 321731d6 and KP0L6A's 45a01eb2, 6 December 2026: a room
     // carried nothing the person ordered at home, since its unattended
@@ -45614,8 +45402,8 @@ mod tests {
                 assert_eq!(
                     why.as_deref(),
                     Some(
-                        "skiff answers tern, a machine beside it, once its own node says \
-                         what it declares; ask again"
+                        "skiff answers tern, a machine beside it, once skiff's node has \
+                         said whether skiff is a worker; ask again"
                     )
                 );
             }
@@ -53631,9 +53419,9 @@ mod tests {
         let waits = said_holding("it owes tern again until").await;
         assert_eq!(
             waits,
-            "skiff holds 2 of its own sessions' lines it owes tern again until this \
-             machine's node says what it declares: one known to be a worker says them, and \
-             one known to be lasting forgets them",
+            "skiff holds 2 of its own sessions' lines it owes tern again until skiff's node \
+             has said whether skiff is a worker: one known to be a worker says them, and one \
+             known to be lasting forgets them",
         );
         let said = crate::lines::said();
         let held = said

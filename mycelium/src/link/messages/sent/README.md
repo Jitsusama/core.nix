@@ -4,9 +4,18 @@ The messages one end of a link sends the other, and those it holds
 back from it, a file for each part of it.
 
 - `catching_up.rs`: the sending of the messages the other end
-  lacks. Which of them a catch-up judges, which may cross this
-  link, where each one's readers live, and the sending itself. The
+  lacks. Which of them a catch-up judges, none sent over a week
+  before it but those held back, which may cross this link, where
+  each one's readers live, and the sending itself. The
   catch-up is a beat of the end and stays in the end's file.
+- `far_has.rs`: the ids a link judges and sends no more, those the
+  other end holds and those never this link's to send, and the
+  forgetting of those sent over a week before and of those that say
+  no time, which no catch-up reads again. What is kept from the forgetting: an id set aside
+  past its hour, and one heard in the last ten minutes. The week is
+  counted on the link's own clock, what the wall clock read as the
+  link began and how long it has stood, so a wall clock that jumps
+  or is set back while the link stands moves nothing of it.
 - `have.rs`: what an end says it has as a link opens, and what it
   takes of the other end's. How far back a link reaches for
   messages, how many ids a Have's line holds and which are named
@@ -16,7 +25,9 @@ back from it, a file for each part of it.
 - `held_back.rs`: the messages held back from the other end. How
   long one stays held, what a link keeps of each and judges it by,
   the sending of those the other end can use now, and the keeping
-  of the rest for the next link. The rules a message is judged
+  of the rest for the next link. The count of those that wait on
+  what a machine is known for, read again each minute, and their
+  keeping as a link ends. The rules a message is judged
   usable by are in `usable.rs` in the folder above the one above
   until it moves in.
 - `owed.rs`: the lines sent ahead of their sayer's presence, which

@@ -724,10 +724,10 @@ by leaving it out of the presence and ends with its session. It is no
 wait on the person, which a presence says as `wants`.
 
 A presence is its session's own writing, so a reader holds it to
-bounds: at most 16 senses a cell, in the order said, and only the
-first 32 wants of the kind read at all, whatever becomes of each. One
-of those that is malformed, or sound but past the 16, is refused by its
-id with why, and never taken in part, so as many as 32 may be refused;
+bounds: at most 64 senses a cell, in the order said, and only the
+first 128 wants of the kind read at all, whatever becomes of each. One
+of those that is malformed, or sound but past the 64, is refused by its
+id with why, and never taken in part, so as many as 128 may be refused;
 a second of one id, and one whose id isn't of the kind, is dropped,
 having no id of its own to be refused by. A sense is taken by its shape
 alone: whether its source has the fields it names is judged where
@@ -995,7 +995,7 @@ Each sense taken, lowered or refused is said once in the node's log
 with its cell's address and its id. The address is the cell's own
 word, so it is said escaped and cut to 16 bytes.
 
-What senses say is bounded. One cell's add at most 96 such lines to
+What senses say is bounded. One cell's add at most 192 such lines to
 the log in any minute, and all cells' together at most 960, however
 many presences are laid. What a cell newly senses or is newly refused
 is taken whole or not at all: where there is no room to say it, it
@@ -1065,8 +1065,17 @@ node put back to an earlier build is started without it.
 
 What a cell can cost a gathering is bounded by its presence, a file
 read to at most 8 MiB and parsed once each time it changes: its
-`wanting` list is walked whole, and only the first 32 wants of the
+`wanting` list is walked whole, and only the first 128 wants of the
 kind are read.
+
+What a cell can cost the other cells' senses at a source is not
+bounded by the node. A receptor paces its own asks of its source, so
+each unit a cell adds to the cover lengthens the wait between every
+wanted unit's readings, its own and the other cells' alike, for as
+long as it stands. How long is its reader's to say: Slack's receptor
+reads six units a round, a round each 30 seconds, so a unit of a cover
+of N waits about 5N seconds between its readings, some five minutes
+where one cell holds 64.
 
 A receptor says each field of its source by a name a term's key can
 be, 1 to 16 lowercase letters, so a source whose own names hold a

@@ -27,6 +27,15 @@
 //! and ends the selection as every other change asked over one
 //! does; his editor puts all the same and leaves it standing.
 //!
+//! Ctrl+V is `p` here, which his editor's is not: there it
+//! begins a selection by columns, and here it is the chord he
+//! pastes by with the keys the cell's. Pressed with the keys the
+//! window's it said it wasn't here, so a paste went or was
+//! refused by who had the keys (Joel, 2026-12-12: "ctrl-v does
+//! nothing. we need this to work regardless of where the cell
+//! is"). Over a selection it says what `p` says there, and
+//! ends it.
+//!
 //! The words and the keys are held to Neovim's own
 //! (changes.neovim.txt, read by chords.rs): a terminal buffer of
 //! Neovim 0.12.6 with no configuration, the keys fed as typed.
@@ -84,7 +93,10 @@ impl Modes {
             (None, KeyCode::Char(alone)) if plain && ALONE.contains(alone) => {
                 self.changes_nothing();
             }
-            (None, KeyCode::Char('r' | 'a' | 'x')) if control => self.changes_nothing(),
+            (None, KeyCode::Char('v')) if control && self.selects.is_none() => {
+                return Some(vec![Does::Puts(count.unwrap_or(1))]);
+            }
+            (None, KeyCode::Char('r' | 'a' | 'x' | 'v')) if control => self.changes_nothing(),
             (None, KeyCode::Char('p' | 'P')) if plain && self.selects.is_none() => {
                 return Some(vec![Does::Puts(count.unwrap_or(1))]);
             }

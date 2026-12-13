@@ -2,13 +2,28 @@
 
 use super::*;
 
-/// Has the node say the gate's session runs on another machine,
-/// and this window run on a desk whose clipboard it can read.
-fn runs_afar_from_a_desk(opened: &mut Opened) {
-    let session = json!({"key": "session:s1", "kind": "session", "here": false,
-        "machine": "kes\u{1b}trel\n"});
-    let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
+/// Has the node's watch of its cells say the gate runs on
+/// `machine`: its record field for field as a node said a
+/// session's cell on 12 December 2026, which names its machine,
+/// never says whether that is the node's own, and comes with no
+/// session's record beside it.
+fn the_gate_runs_on(opened: &mut Opened, machine: &str) {
+    let cell = json!({"key": "cell:GATE01", "kind": "cell", "type": "session",
+        "name": "GATE01", "title": "π - Gate on a Room - core.nix", "id": "s1",
+        "standing": "moving", "machine": machine, "cwd": "/home/joel/src/core.nix",
+        "heard": 1_797_085_628_185_i64, "networks": ["repo.core-nix"],
+        "quest": "QEST-20261212-GATE01", "since": "2026-12-12T01:34:04.26Z",
+        "usage": {"last_turn": "2026-12-12T14:27:08.181Z"}});
+    let heard = Told::Node(Heard::Answer(json!({"changed": [cell]})));
     opened.window.hear(heard).expect("it hears");
+}
+
+/// Has the node say it runs on the wren and the gate's session on
+/// another machine, and this window run on a desk whose clipboard
+/// it can read.
+fn runs_afar_from_a_desk(opened: &mut Opened) {
+    the_gate_runs_on(opened, "kes\u{1b}trel\n");
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
     opened.window.clipboard.with = Some("reads-it");
 }
 
@@ -79,12 +94,65 @@ fn ctrl_v_over_a_cell_on_this_machine_reads_no_clipboard_and_reaches_the_cell() 
     let mut opened = opened(&says_its_bytes(1));
     opened.until("ready");
     opened.gives();
-    // A desk with a clipboard, and a session the node says
-    // runs here.
+    // A desk with a clipboard, and a cell whose record names
+    // the machine the node says is its own, each with bytes a
+    // name on one line doesn't hold: the two are laid alike.
+    runs_afar_from_a_desk(&mut opened);
+    opened.window.clipboard.here = crossing::here::Here::named(" wr\u{1b}en\n");
+    the_gate_runs_on(&mut opened, "wren\r\n");
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    opened.until("026");
+    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+}
+
+#[test]
+fn until_the_node_says_which_machine_is_its_own_no_cell_is_taken_as_afar() {
+    let mut opened = opened(&says_its_bytes(2));
+    opened.until("ready");
+    opened.gives();
+    // The cell's record names another machine, and the node has
+    // yet to say which is its own: the key is the cell's.
+    runs_afar_from_a_desk(&mut opened);
+    opened.window.clipboard.here = crossing::here::Here::default();
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    // A picture `p` read then is sent nowhere, and the row says
+    // that, not that the cell runs here.
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    let picture = || clipboard::Held::Picture {
+        ends,
+        bytes: bytes.clone(),
+    };
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    let unsaid = "the node hasn't said yet which machine this one is";
+    notes(
+        &opened,
+        &["nothing pasted", unsaid, "Ctrl+V sends it again"],
+    );
+    // A node that refused to list its machines never will say:
+    // the key stays the cell's, and the row says no key mends it.
+    opened.window.clipboard.here = crossing::here::Here::unlisted();
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    let (rows, _) = opened.until("026 026");
+    let heard = rows.iter().any(|row| row.trim() == "026 026");
+    assert!(heard, "the cell heard other than the key twice: {rows:?}");
+    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    let unsaid = "the node doesn't say which machine this one is";
+    let unmended = "nothing you do here mends it";
+    notes(&opened, &["nothing pasted", unsaid, unmended]);
+    assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
+}
+
+#[test]
+fn a_cell_whose_record_names_no_machine_is_taken_as_beside_the_portal() {
+    let mut opened = opened(&says_its_bytes(1));
+    opened.until("ready");
+    opened.gives();
+    // A desk with a clipboard, a node that has said which machine
+    // is its own, and the cell as the window began with it: its
+    // record names no machine, as a team's doesn't.
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
     opened.window.clipboard.with = Some("reads-it");
-    let session = json!({"key": "session:s1", "kind": "session", "here": true});
-    let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
-    opened.window.hear(heard).expect("it hears");
     ctrl_v(&mut opened, KeyEventKind::Press);
     opened.until("026");
     assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
@@ -171,7 +239,7 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
     };
     // It is sent for the session of the cell he pressed over,
     // to the machine the node names on one line, and the row
-    // under the bar says it is on its way.
+    // under the bar says it is on its way and to which.
     held_for(&mut opened, "GATE01", Ok(picture()));
     let asked: Vec<crossing::Ask> = opened.sent.try_iter().collect();
     let sent = crossing::Ask {
@@ -182,8 +250,9 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
         bytes: bytes.clone(),
     };
     assert_eq!(asked, [sent]);
-    notes(&opened, &["sending the picture"]);
-    assert_eq!(under(&opened).trim(), "sending the picture", "the row");
+    let sending = "sending the picture to kestrel";
+    notes(&opened, &[sending]);
+    assert_eq!(under(&opened).trim(), sending, "the row");
     // The path it lies at there is typed as pi's paste types
     // one, and the row says no more that it is on its way.
     let lies = "/tmp/pi-pasted/s1/pi-clipboard-0c9d8b2e.png";
@@ -201,21 +270,47 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
         &opened,
         &["nothing pasted", "MIRROR is no longer the cell shown"],
     );
-    // Nor is one where the node no longer says the cell's
-    // session runs on another machine, or the thread has gone.
-    let session = json!({"key": "session:s1", "kind": "session", "here": true});
-    let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
-    opened.window.hear(heard).expect("it hears");
-    held_for(&mut opened, "GATE01", Ok(picture()));
-    let here = "the node names no other machine this cell runs on";
-    notes(&opened, &["nothing pasted", here, "Ctrl+V sends it again"]);
-    runs_afar_from_a_desk(&mut opened);
+    // Nor is one where the thread has gone.
     let (gone, _) = mpsc::channel();
     opened.window.clipboard.sends = gone;
     held_for(&mut opened, "GATE01", Ok(picture()));
     let gone = "the thread that sends a picture has gone";
     notes(&opened, &["nothing pasted", gone, ":restart starts it"]);
     assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
+}
+
+#[test]
+fn the_machine_a_picture_goes_to_is_named_on_the_row_whole_or_not_at_all() {
+    let mut opened = opened("echo ready; sleep 30");
+    opened.until("ready");
+    opened.gives();
+    runs_afar_from_a_desk(&mut opened);
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    // The window is 60 squares wide and the words before the name
+    // take 23 of them. A name the row has no room for is left off
+    // it whole, never said by half, since half a machine's name
+    // may be another's: the row still says the picture is on its
+    // way, and it is sent to the machine by its whole name.
+    for (letters, fits) in [(37, true), (38, false), (300, false)] {
+        let name: String = "wren-".chars().cycle().take(letters).collect();
+        the_gate_runs_on(&mut opened, &name);
+        let picture = clipboard::Held::Picture {
+            ends,
+            bytes: bytes.clone(),
+        };
+        held_for(&mut opened, "GATE01", Ok(picture));
+        let asked: Vec<crossing::Ask> = opened.sent.try_iter().collect();
+        let to: Vec<&str> = asked.iter().map(|ask| &*ask.machine).collect();
+        assert_eq!(to, [&*name], "the machine it was sent to");
+        let sending = format!("sending the picture to {name}");
+        notes(&opened, &[&sending]);
+        let row = if fits {
+            &*sending
+        } else {
+            "sending the picture\u{2026}"
+        };
+        assert_eq!(under(&opened).trim(), row, "a name of {letters} letters");
+    }
 }
 
 #[test]
@@ -275,7 +370,7 @@ fn p_says_why_where_nothing_can_be_put() {
     // Through ssh, or on no desk, there is no clipboard to read.
     opened.window.clipboard.with = None;
     opened.type_in("p");
-    let unread = "the portal reads no clipboard where it runs";
+    let unread = "the ostiole reads no clipboard where it runs";
     notes(&opened, &["nothing pasted", unread]);
     // A thread that has gone reads nothing.
     opened.window.clipboard.with = Some("reads-it");
@@ -298,4 +393,53 @@ fn p_says_why_where_nothing_can_be_put() {
     opened.type_in("kept");
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     opened.until("got [kept]");
+}
+
+#[test]
+fn a_picture_put_over_a_cell_on_this_machine_hands_the_cell_its_own_ctrl_v() {
+    let mut opened = opened(&says_its_bytes(2));
+    opened.until("ready");
+    // A desk with a clipboard, and a cell whose record names the
+    // machine the node says is its own: the clipboard is that
+    // machine's too, and the cell's own paste reads it at Ctrl+V.
+    runs_afar_from_a_desk(&mut opened);
+    the_gate_runs_on(&mut opened, "wren");
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    let picture = || clipboard::Held::Picture {
+        ends,
+        bytes: bytes.clone(),
+    };
+    let handed = "handed the cell its own Ctrl+V for the picture";
+    opened.type_in("p");
+    assert_eq!(put(&opened), [1], "p asked the clipboard");
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    notes(&opened, &[handed]);
+    assert_eq!(under(&opened).trim(), handed, "the row");
+    // Ctrl+V in Normal puts as `p` does, and finds one as it did.
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    assert_eq!(put(&opened), [1], "Ctrl+V asked the clipboard");
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    notes(&opened, &[handed]);
+    let (rows, _) = opened.until("026 026");
+    let only = rows.iter().any(|row| row.trim() == "026 026");
+    assert!(only, "the cell heard other than the key twice: {rows:?}");
+    assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
+    assert_eq!(opened.window.modes.mode, Mode::Normal, "a put left normal");
+}
+
+#[test]
+fn a_cell_on_this_machine_that_asked_for_kitty_s_keys_is_handed_ctrl_v_in_them() {
+    // It asks to be told keys apart, as pi does, then says the
+    // seven bytes it reads after the escape's own.
+    let script = "stty -echo; printf '\\033[>1u'; printf asked; IFS= read -r -s -n 8 key; \
+        printf ' got%s' \"${key#?}\"; sleep 30";
+    let mut opened = opened(script);
+    opened.until("asked");
+    runs_afar_from_a_desk(&mut opened);
+    the_gate_runs_on(&mut opened, "wren");
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    let picture = clipboard::Held::Picture { ends, bytes };
+    held_for(&mut opened, "GATE01", Ok(picture));
+    let (rows, _) = opened.until("got");
+    assert_eq!(rows[0], "asked got[118;5u", "Ctrl+V wasn't spelt apart");
 }

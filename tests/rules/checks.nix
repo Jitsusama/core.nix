@@ -435,6 +435,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };
+        say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
         se-keys = script "se-keys" ../../modules/secure-enclave-signing/se-keys.sh { };
         secure-boot-signed-check =

@@ -5,7 +5,8 @@
 # nothing ever beside the cell (src/lib.rs says what the window is, and
 # docs/design.md's Surfaces holds its row).
 # It joins a cell with the account's `mycelium`, which the role that
-# brings this module brings too.
+# brings this module brings too. `ostiole CELL` is the same program by
+# its other name (package.nix), and says that name where it was typed.
 #
 # Its keys go into the key map from the file the portal itself is built
 # with (keys.toml), for the launcher to list over a terminal the portal
@@ -15,7 +16,8 @@
 # from whatever runs in its cell (keys.toml says which); and over a portal
 # the launcher lists the portal's keys, not those of the cell's program.
 #
-# It is a program in the launcher too, Portal, which opens a terminal on
+# It is a program in the launcher too, Ostiole, found by the name it
+# had as well, portal, kept among its keywords, which opens a terminal on
 # `portal` with no cell named: the first cell that needs Joel, where
 # none does the cell he was in last, and the finder where that one is
 # gone or none was kept (src/main.rs). The portal is all that runs in
@@ -52,7 +54,8 @@ in
   # one is in the first minutes of a boot (src/coming.rs).
   xdg.desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     portal = {
-      name = "Portal";
+      name = "Ostiole";
+      settings.Keywords = "portal;";
       comment = "The cell of the mycelium that needs you";
       exec = "${lib.getExe portal} --hold --wait";
       terminal = true;

@@ -9,7 +9,7 @@ import { test as it } from "node:test";
 import { outline, type Shown } from "../draw.ts";
 import { myceliumOf } from "../mycelium.ts";
 import { idOf, LINE_IN } from "../outline.ts";
-import { changed, IDS, reading, records, type Told } from "./house.ts";
+import { beforeEero, changed, IDS, reading, records, type Told } from "./house.ts";
 
 /** Words that close an attribute and an element, open one of their own and end on an entity. */
 const HOSTILE = '"><img src=x onerror=1><b>&amp;';
@@ -171,6 +171,14 @@ it("what a silent source says of itself, and a modem's of its place, are words t
   assert.ok(line.includes("no answer"), line);
   assert.deepEqual(unsafe(line), []);
   assert.ok(!(line.includes(HOSTILE) || stale.includes(HOSTILE)));
+  // Before eero has written, its reason stands in the house's place, over the line in.
+  const unhoused = drawn({}, hostileHouse(beforeEero()));
+  assert.ok(
+    unhoused.startsWith(`<p class="empty">eero isn't answering, so no device is drawn: ${SAFE}.`),
+    unhoused,
+  );
+  assert.deepEqual(unsafe(unhoused), []);
+  assert.ok(!unhoused.includes(HOSTILE), unhoused);
 });
 
 it("a name anyone on the Wi-Fi chose is drawn as words, never as markup", () => {

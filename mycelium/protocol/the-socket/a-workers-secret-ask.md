@@ -21,7 +21,7 @@ command is given to one node of a realm, the one at the login that
 holds the secrets. The ask goes on its input
 byte for byte, and `--from MACHINE --session ADDRESS` follow its
 words, then `--quest ID --quest-title TITLE` where the session's
-presence says both. A room, address, quest or title opening with `-`
+presence says both. A machine, address, quest or title opening with `-`
 would read as a flag, so such an ask isn't run, and such a quest isn't
 said. The command shows the person the ask and waits for their word,
 so the node judges nothing of it.
@@ -73,12 +73,12 @@ A machine this node made, has said left since the ask was put, and
 shows in its book as let go is dialled by this node no more, so a
 session there that is said no more is taken as ended with it: its ask
 is taken back the same way, though no link reach the machine to say
-so, and the log says its room was let go. The book is read as the
+so, and the log says its machine was let go. The book is read as the
 sessions are next judged, a minute at most after the release is
-booked, and one that can't be read takes nothing back. A room whose
+booked, and one that can't be read takes nothing back. A machine whose
 release failed lives on to its time and may link again: an ask put
-after the machine left is such a room's and stands as any other, and
-one taken back with its room is asked for again if its session is
+after the machine left is such a machine's and stands as any other, and
+one taken back with its machine is asked for again if its session is
 heard wanting again.
 A session out of reach or parked says nothing of its wants, so its
 ask runs on, and a session is heard by its address on its machine, so
@@ -87,8 +87,8 @@ after its answer or its stop, and
 as the node drops it, what is left of the group is sent `KILL`. Each
 want runs once for the node's life under each address and machine its
 session asks from, however often its presence is said again, but for
-one taken back with its room; a session asking again raises a new
-want. A room names its own sessions and wants, so one ask a session,
+one taken back with its machine; a session asking again raises a new
+want. A machine names its own sessions and wants, so one ask a session,
 by its address on its machine, and four a machine are before the
 person at once, each until its command has gone: a want past either
 isn't put, its session is answered `unasked` saying why, the log says
@@ -122,7 +122,7 @@ does, and kept its line, timed by this node's clock as the answer
 came; a carry that machine's own node ordered is not. A run so left is
 sent `TERM` as a lowered one is, though no link
 reach the machine it asked from to say the session went, as when that
-room was let go, since its answer goes only where it was asked from,
+machine was let go, since its answer goes only where it was asked from,
 so the person is left with one ask for a want, not two. Said
 elsewhere by no such carry, a session has not moved, and the ask it
 made stands until the machine it asked from says it ended. While the

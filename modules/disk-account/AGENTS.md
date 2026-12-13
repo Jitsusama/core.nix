@@ -54,30 +54,60 @@ nothing and clears nothing.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.
+  The guard's check of its config refuses a declared word that holds
+  one as a machine is built, by the one function the table here reads
+  (`disk_guard::accounting::names_no_place`), so the two can't part.
+  The rule here is the backstop for a count kept by a guard from
+  before that check and for a word the kernel says.
   A field added to the command's answer is in no record until `told.rs`
   names how it's told, and one added at any depth fails a case until
   then: the guard's suite holds its answer to one list of fields
   (`modules/disk-guard/tests/guard/account_fields.txt`), and this
-  suite holds the table to that list.
+  suite holds the table to that list. The list marks how each field
+  is told, so the table's kind for a field is held to the mark, and
+  the guard's own answer to what a field so marked may say. A case
+  names the answer's schema: a move of it fails here until the table
+  is read against what each field means under the new one.
 - **Which disks:** each mount named after the socket, or `/` alone. A
   mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
   the key is the kernel's spelling of it. A folder within a mount is
   refused as usage: a path in a home is never a key. So is a mount
-  whose path holds a `:`, where whoever reads keys ends a key's place.
+  whose path holds a `:`, where whoever reads keys ends a key's place,
+  and the mounts named with it go unserved too: mount it at a path
+  with none, or leave it unnamed.
   A mount's own path
   is its key and is said in health, so name none after the socket whose
   path says more than a page may read; the unit names none.
+  A mount named by hand that the kernel no longer lists has no record
+  from the next whole read on, and health says it `is no mount now`:
+  its folder is then of the disk beneath, which a read there would say
+  under this one's key. Mounted again, it's read at the next look.
+  Where the list itself won't read, each such disk has no record
+  either, and health says its `mount couldn't be checked`, with the
+  kernel's number. A mount that is still listed and hidden by one over
+  its parent is read as the folder now at its path: nothing checks for
+  that yet. The list is read before the disks are, so a disk unmounted
+  while they're read may be said once as the disk beneath: the next
+  look, or the next ask a second on, takes its record away.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
   path (`answering`, or `not answering` with the kind of failure and
   the kernel's number for it; a disk that won't read has no record that
-  round), with `read_at`, `looked_at`, `watched` and `disks`. `watched`
+  round), with `read_at`, `reading_since`, `looked_at`, `watched` and
+  `disks`. `reading_since` is when the read of its disks under way
+  began, a look's glance at them or a whole read, and null while none
+  is: asks wait on a read, so one stuck on a disk that went shows here
+  as a read minutes old. Nothing reads the field yet, so only an ask
+  of health by hand sees such a read, and a clock that says no time
+  says it as null throughout. `watched`
   is of the disks it serves: a watch of another disk's key is none. The
   guard's own words for a failure may name a file or a folder, so they
-  go to the daemon's log and never to health.
+  go to the daemon's log and never to health. A kept file that won't
+  load is outside what health says: the guard reads it as none kept,
+  the record says what the command says, and no source stops answering.
 - **Its log:** `disk-account: ready in N ms` once it accepts asks on
   its socket, which systemd hands it or it binds by hand. That is all
   a start takes, since it reads no disk until asked; the first get,
-  list or watch after it still waits on a whole read, which no line
+  list or watch of a disk it serves still waits on a whole read, which no line
   times. The machine's health times each restart to that line; a
   daemon that says none is timed only to its start.
 
@@ -85,10 +115,14 @@ nothing and clears nothing.
 
 It reads as much as it's asked ([`src/serve.rs`][serve]):
 
-- Before a get, a list or a watch is answered it reads each disk whole,
-  as the command does, though at most once a second however many ask.
+- Before a get, a list or a watch that names a disk it serves is
+  answered it reads each disk whole, as the command does, though at
+  most once a second however many ask. An ask that names none of its
+  disks, by key or by place, reads nothing.
 - While a watch of a disk it serves is open it looks once a minute: one
-  `statvfs` a disk, the kernel's list of swap files, and the time, size
+  `statvfs` a disk, the kernel's list of mounts where it serves a disk
+  that isn't `/` (once a look, and once more a whole read), its list of
+  swap files, and the time, size
   and identity of the nine files the answer reads (what the guards
   kept, the account's own guard's config, and the machine's declared
   classes, a link into a store where every file is dated the same),
@@ -156,14 +190,27 @@ every disk each time. A look reads the one figure from it.
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when
   a disk is read, the account itself. None waits on the wall but the one
-  proving the loop looks by itself. One more
+  proving the loop looks by itself. One
+  (`src/serve/tests/real.rs`) has the guard's own code read the disk
+  its folder is on, which every case of the suite writes to. A field
+  at the account's top that follows the disk's use is named in that
+  case's list, held to the command's by shape alone, and its sizes
+  held to each other within the one record; any other field is held
+  to what the command answers. The case writes to its disk and reads
+  again, and a field at the top that moved and isn't in the list
+  fails. That reaches only what the case's account says as something,
+  which is its sizes, its lines and two budgets, and proves nothing on
+  Btrfs, where a write may show only once a transaction commits: add
+  a field that follows the disk's use to the list by hand. One more
   ([`tests/starts.rs`][starts]) starts the program itself, since no
   case inside the crate reaches `serve::run`, and holds that it says
   its ready line on its error stream.
 - The guard's own suite holds that each of the nine files moves a field
   of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
-  the account reads to `cli::account_kept_files`, and to that case.
+  the account reads to `cli::account_kept_files`, and to that case. A
+  step there is held to what its file says and the disk's use can't
+  move, since the file's own write moves what the disk holds.
 
 [accounting]: ../disk-guard/src/cli/accounting.rs
 [daemons]: ../../docs/daemons.md

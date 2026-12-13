@@ -1,0 +1,297 @@
+//! The one case that has the guard's own code read a real disk: what a
+//! record says of it against what the command answers of it. Every
+//! case of this binary makes and drops its folder on the one
+//! filesystem, so what that disk holds moves between any two reads,
+//! and a page written and a page dropped cancel out around a read
+//! between them: on 11 December `divided_bytes` did. So the case holds
+//! to the command's answer only what no other case moves, and what
+//! follows the disk's use it holds to the record's own other sizes,
+//! which one read took together.
+
+use super::*;
+use disk_guard::accounting::{Account, Chunks, Pool};
+use std::io::Write as _;
+
+/// The fields at an account's top that follow what its disk holds, so
+/// two reads of a disk other cases write to say them differently.
+const FOLLOWS_USE: [&str; 7] = [
+    "free_bytes",
+    "used_bytes",
+    "divided_bytes",
+    "uncounted_bytes",
+    "lines",
+    "btrfs",
+    "budgets",
+];
+
+/// A machine's config holding its disk's use to a kibibyte, and
+/// healthy only while it holds nothing: the account then says two
+/// budgets, each with the disk's use, so not every field that follows
+/// it is a size at the top.
+const HELD: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget": "1KiB",
+    "bands": {"pressure": "100%", "target": "100%"},
+    "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
+
+/// What the case writes to its disk before it reads again: more than
+/// the suite's other cases, a few pages each, drop between two reads,
+/// so the disk's use can't come to read as it did.
+const WRITTEN: usize = 8 << 20;
+
+/// `said` with each number in it said only as being one: what's left
+/// is which fields there are, each name and word, and what is nothing.
+fn shape(said: &Value) -> Value {
+    match said {
+        Value::Number(_) => json!("a number"),
+        Value::Array(members) => members.iter().map(shape).collect(),
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .map(|(name, said)| (name.clone(), shape(said)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// The size `said` says at `pointer`.
+fn bytes(said: &Value, pointer: &str) -> u64 {
+    said.pointer(pointer)
+        .and_then(Value::as_u64)
+        .unwrap_or_else(|| panic!("no size is said at {pointer}: {said}"))
+}
+
+/// The members of the list `said` says under `field`.
+fn each<'said>(said: &'said Value, field: &str) -> &'said [Value] {
+    said[field]
+        .as_array()
+        .unwrap_or_else(|| panic!("no list is said under {field}: {said}"))
+}
+
+/// Holds the sizes `record` says that follow its disk's use to each
+/// other. One read took them together, so no other case's write comes
+/// between them: what is used and free is the size, what the classes
+/// and no class counted is what's divided, each of the disk's lines is
+/// the size the record says elsewhere, and a budget on the disk's use
+/// holds what is used.
+fn sizes_hold_together(record: &Value) {
+    let size = |pointer: &str| bytes(record, pointer);
+    assert_eq!(
+        size("/used_bytes") + size("/free_bytes"),
+        size("/size_bytes"),
+        "what the record says is used and free isn't the disk's size: {record}"
+    );
+    let classes: u64 = each(record, "classes")
+        .iter()
+        .map(|class| bytes(class, "/own_bytes"))
+        .sum();
+    assert_eq!(
+        size("/uncounted_bytes") + classes + size("/shared_between_classes_bytes"),
+        size("/divided_bytes"),
+        "what the classes counted and what none did isn't what's divided: {record}"
+    );
+    let lines: Vec<(&str, u64)> = each(record, "lines")
+        .iter()
+        .map(|line| (line["name"].as_str().unwrap_or(""), bytes(line, "/bytes")))
+        .collect();
+    let (divided, wanted) = if record["btrfs"].is_null() {
+        let lines = vec![
+            ("used", size("/used_bytes")),
+            ("free for files", size("/free_bytes")),
+        ];
+        (size("/used_bytes"), lines)
+    } else {
+        let lines = vec![
+            ("data stored", size("/btrfs/data/stored_bytes")),
+            ("data chunks' empty room", size("/btrfs/data/empty_bytes")),
+            ("metadata stored", size("/btrfs/metadata/stored_bytes")),
+            (
+                "metadata chunks' empty room",
+                size("/btrfs/metadata/empty_bytes"),
+            ),
+            ("system chunks", size("/btrfs/system/chunks_bytes")),
+            ("unallocated", size("/btrfs/unallocated_bytes")),
+        ];
+        (size("/btrfs/data/stored_bytes"), lines)
+    };
+    assert_eq!(
+        (size("/divided_bytes"), lines),
+        (divided, wanted),
+        "what's divided, or a line of the disk, isn't the size the record says of it \
+         elsewhere: {record}"
+    );
+    for budget in each(record, "budgets") {
+        let of_use = budget["on"] == "healthy" || budget["on"] == "used";
+        assert!(
+            !of_use || bytes(budget, "/bytes") == size("/used_bytes"),
+            "a budget on the disk's use doesn't hold what the record says is used: {record}"
+        );
+        assert_eq!(
+            bytes(budget, "/over_bytes"),
+            bytes(budget, "/bytes").saturating_sub(bytes(budget, "/budget_bytes")),
+            "a budget isn't past its line by what it holds over it: {record}"
+        );
+    }
+}
+
+// No run's folder is on Btrfs where the suite is proven, so what the
+// real case holds a pool's record to would be run nowhere: here it is
+// held to what the guard says of a pool, each size another.
+#[test]
+fn what_a_record_tells_of_a_pool_holds_together_as_the_real_disks_is_held_to() {
+    let chunks = |cut, stored| Chunks { cut, stored };
+    let account = Account {
+        path: PathBuf::from("/"),
+        size: 100 << 20,
+        free: 55 << 20,
+        pool: Some(Pool {
+            devices: 100 << 20,
+            data: chunks(40 << 20, 29 << 20),
+            metadata: chunks(8 << 20, 3 << 20),
+            system: chunks(2 << 20, 1 << 20),
+        }),
+        swap: Vec::new(),
+        classes: Vec::new(),
+        between: 0,
+        counted_at: None,
+        notes: Vec::new(),
+    };
+    // The budgets are the command's to add, and a pool's are as any
+    // disk's, which the real case holds.
+    let mut record = told::told(&account.json(), &told::ACCOUNT);
+    record["budgets"] = json!([]);
+    assert!(
+        !record["btrfs"].is_null(),
+        "the record of a pool says nothing of it"
+    );
+    sizes_hold_together(&record);
+}
+
+#[test]
+fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_was_read() {
+    let served = Served::disks(&[]);
+    served.set(|set| set.used = None);
+    // Two kept files, so not every field the command is held to is
+    // empty, and a field that follows the disk's use is said deeper
+    // than the top.
+    std::fs::write(served.env.state.join("swap.json"), PEAKS).expect("the peaks are kept");
+    std::fs::write(&served.env.system_config, HELD).expect("the machine's config is kept");
+    let disk = served.root.path();
+    let command = cli::account_answer(&served.env, disk).expect("the command answers");
+    let records = served.listed();
+    let [record] = records.as_slice() else {
+        panic!("one disk served is one record, not {records:?}");
+    };
+    let fields = |said: &Value| -> BTreeSet<String> {
+        said.as_object()
+            .expect("an account is an object")
+            .keys()
+            .cloned()
+            .collect()
+    };
+    // The command names one place, the disk's own path, which the
+    // record's key says, and its schema, which a record of another
+    // shape doesn't claim. A field the command comes to answer fails
+    // here until `told` names how it's told, or this case names it as
+    // left out. The schema is the one the table was written against:
+    // under another, a field may mean something else by the same name,
+    // which no list of names shows.
+    assert_eq!(
+        command["schema"], "disk-guard.account/2",
+        "the command's schema moved: read src/serve/told.rs against what each field \
+         means now, then name the new schema here"
+    );
+    let mut wanted = fields(&command);
+    for untold in ["path", "schema"] {
+        assert!(
+            wanted.remove(untold),
+            "the command no longer says its {untold}"
+        );
+    }
+    wanted.extend(["key", "kind", "read_at", "budgets_unread"].map(str::to_owned));
+    assert_eq!(
+        fields(record),
+        wanted,
+        "the record's fields aren't the command's less its path and schema, whether its \
+         budgets were read and the daemon's three"
+    );
+    // What no other case moves is held to the command's by value. What
+    // follows the disk's use is held to the command's by shape: a size
+    // told as nothing, a line dropped or a line's name moved fails.
+    let command = told::told(&command, &told::ACCOUNT);
+    for (name, said) in command.as_object().expect("an account is an object") {
+        if FOLLOWS_USE.contains(&name.as_str()) {
+            assert_eq!(
+                shape(&record[name]),
+                shape(said),
+                "{name} isn't shaped as the command says it"
+            );
+        } else {
+            assert_eq!(&record[name], said, "{name} isn't as the command says it");
+        }
+    }
+    let held_to: Vec<&Value> = each(record, "budgets")
+        .iter()
+        .map(|budget| &budget["on"])
+        .collect();
+    assert_eq!(
+        (&record["swap_peaks"][0]["day"], held_to),
+        (
+            &json!("2026-12-10"),
+            vec![&json!("healthy"), &json!("used")]
+        ),
+        "the record doesn't say the day of the peaks its guard kept, or the two budgets \
+         its machine holds the disk's use to"
+    );
+    sizes_hold_together(record);
+    assert_eq!(
+        (&record["key"], &record["kind"], &record["read_at"]),
+        (&json!(served.key()), &json!("disk-account"), &json!(100.0)),
+        "the record's own fields aren't its key, its kind and when it was read"
+    );
+    assert!(
+        DOMAIN
+            .kinds
+            .contains(&record["kind"].as_str().unwrap_or("")),
+        "the record's kind is none the domain declares"
+    );
+    follows_use_as_named(&served, &command, record["btrfs"].is_null());
+}
+
+/// Holds that no field at the top of `command`, the account of
+/// `served`'s disk as a record tells it, follows the disk's use
+/// unnamed. Such a field would be held by value, and fail only on the
+/// run where another case's write fell between the two reads. So the
+/// case writes to the disk itself and reads the command again:
+/// whatever moved is named in the list, or fails here. It reaches
+/// what this case's account says as something, at the top and in its
+/// budgets; a class, a store or a day of writing it says none of.
+fn follows_use_as_named(served: &Served, command: &Value, shows_a_write_at_once: bool) {
+    let disk = served.root.path();
+    // Synced, since a disk that puts off allocating says its use as it
+    // was till then.
+    let held = std::fs::File::create(disk.join("held")).expect("the case makes a file");
+    (&held)
+        .write_all(&vec![1; WRITTEN])
+        .and_then(|()| held.sync_all())
+        .expect("the case writes to its disk");
+    let again = cli::account_answer(&served.env, disk).expect("the command answers again");
+    let again = told::told(&again, &told::ACCOUNT);
+    // Btrfs frees extents only as its transaction commits, and no run
+    // of this case was on one to show that it says a write sooner: a
+    // case doesn't ask a commit of a disk it shares. There the disk
+    // may read as it did, and this proves nothing.
+    assert!(
+        !shows_a_write_at_once || again["used_bytes"] != command["used_bytes"],
+        "the disk says its use as it did, {}, with {WRITTEN} bytes more written to it: \
+         nothing here shows which fields follow it",
+        again["used_bytes"]
+    );
+    for (name, said) in command.as_object().expect("an account is an object") {
+        assert!(
+            again[name] == *said || FOLLOWS_USE.contains(&name.as_str()),
+            "{name} moved as the disk came to hold more, {said} to {}: name it among \
+             those that follow the disk's use, and hold it to the record's own sizes",
+            again[name]
+        );
+    }
+}

@@ -26,7 +26,8 @@
 //! orchestrator by the quests' record, is [`ordered`]'s to say. Which of
 //! a machine's sessions it carries away to ease itself, while it is over
 //! and another has room, is [`ease`]'s to choose, and how its reason
-//! quotes what a peer refused with is `refusal`'s to write. What a carried
+//! quotes what a peer refused with is `refusal`'s to write. How a find
+//! says its starts weren't taken is `untaken`'s. What a carried
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
 //! it arrives by is `arrival`'s to make.
 
@@ -43,6 +44,7 @@ pub mod secrets;
 pub mod settle;
 pub mod sleep;
 pub mod through;
+mod untaken;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -52,6 +54,7 @@ use serde_json::{Value, json};
 
 pub(crate) use self::arrival::arriving;
 pub use self::ground::Lent;
+pub use self::untaken::Untaken;
 use crate::link::dial::quoted;
 use crate::placement::Need;
 use crate::record::{Session, State};
@@ -325,16 +328,6 @@ pub struct Told {
     /// Whether it carries on with it every session its steer named
     /// `with`, so the command has none of them left to carry either.
     pub carries_with: bool,
-}
-
-/// Why a carry's starts weren't found taken.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Untaken {
-    /// This machine's node would refuse them, as it says.
-    Refused(String),
-    /// This machine's node couldn't say, as said: one too old to know
-    /// the ask, or one that didn't answer.
-    Unasked(String),
 }
 
 /// What a carry does to the world.
@@ -901,7 +894,10 @@ fn told_in_part<F: FnMut(&Value)>(
 /// still start on `to`, as this machine's node judges it and as
 /// [`find`] asked of every session before any was told: asked
 /// again once the node refused to tell one after them, since what
-/// refused it may refuse their starts too.
+/// refused it may refuse their starts too. The look says they were
+/// told ([`Taking::told`]), so the node asks it no count of failed
+/// carries: an agent's tell of each was asked that count as it was
+/// made.
 fn takes_still(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -917,11 +913,7 @@ fn takes_still(
         })
         .map(|one| arriving(quest, here, to, &one, None))
         .collect();
-    hands.takes(&Taking {
-        starts,
-        ordered,
-        proven: false,
-    })
+    hands.takes(&Taking::of_those_told(starts, ordered))
 }
 
 /// Whether a carry that failed at `step` started nothing on the
@@ -2342,17 +2334,10 @@ fn find(
         .collect();
     hands
         .takes(&Taking {
-            starts,
             ordered,
-            proven: false,
+            ..Taking::of(starts)
         })
-        .map_err(|untaken| match untaken {
-            Untaken::Refused(why) => format!("{quest} isn't carried to {to} now: {why}"),
-            Untaken::Unasked(why) => format!(
-                "{quest} isn't carried, since this machine's node couldn't say whether {to} \
-                 would start its sessions: {why}"
-            ),
-        })?;
+        .map_err(|untaken| untaken.said(quest, to))?;
     Ok(Found { sessions, skipped })
 }
 
@@ -3275,6 +3260,9 @@ mod tests {
     use crate::record::{Session, State};
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
+
+    mod framed;
+    mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";
 
@@ -7044,11 +7032,12 @@ mod tests {
         };
         let (done, lines) = ordered(&mut realm);
         let said = last_said(&lines);
+        let left = "started nowhere, since their starts on tern would be refused now";
         assert!(
             said.contains(&format!("NAPS02 wasn't told: {STOPPED}"))
                 && said.contains("BUSY01")
                 && said.contains("handover")
-                && said.contains("nowhere, since their starts on tern would be refused now"),
+                && said.contains(left),
             "its last line says which wasn't told, why, and that the one told \
              ends with its work in the handover, started nowhere: {said}"
         );

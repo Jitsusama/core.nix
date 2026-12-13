@@ -1383,10 +1383,17 @@ or launchd, and [`home.nix`][2] the account's.
   neither guard serves it. The daemon's record tells no path and no
   folder's name, which the command says to whoever runs it. It tells a
   class's name, a store kind's name and each `made_by` and `for` as the
-  words they are, so none may come to hold a path or a folder's name,
-  and each field the answer says is named in
+  words they are, so none may come to hold a path or a folder's name:
+  the guard's check of its config refuses one that holds a `/`, as a
+  machine is built (`accounting::told_whole`), since a record tells
+  such a word as nothing and a page would draw a row with no name.
+  Each field the answer says is named in
   `tests/guard/account_fields.txt`, which a case holds the answer to:
-  add a field there too, or no record tells it.
+  add a field there too, or no record tells it. A line's second word
+  there is how a record tells the field, and the case holds what the
+  answer says to it: a size said as text, or a word that holds a `/`,
+  fails here, where the daemon's suite would tell it as nothing and
+  stay green.
 - **The page.** The same account is one page Joel opens, at
   `http://sites.localhost:8484/disk/` (`site/`): under a head of a crest
   line, its title and one fixed sentence of purpose, one outline whose

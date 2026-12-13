@@ -199,7 +199,7 @@ pub(super) fn let_go_lapsed(store: &impl Store, machine: &str) {
     if lapsed.is_empty() {
         return;
     }
-    let ids: Vec<String> = (lapsed.iter()).map(|(_, id, _)| super::cut(id)).collect();
+    let ids: Vec<String> = lapsed.iter().map(|(_, id, _)| super::id_said(id)).collect();
     said!(
         "{} of {machine}'s messages waited for a presence as its link ended, and no link \
          with it stood as their time came, {} s from when each was said, so they aren't \

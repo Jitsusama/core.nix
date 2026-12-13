@@ -25,7 +25,11 @@
 //! lines to the screen's last and first, the cursor's alone from
 //! that end, and after `gg` the cursor rests on the first as far
 //! along as it stood; after a count both take them to the line it
-//! names, and the cursor rests on the earlier of the two. `+` takes
+//! names, and the cursor rests on the earlier of the two. Ctrl+End
+//! takes by letters to the last letter of the last line, or of the
+//! line a count names, and that letter too; back to a line before
+//! the cursor's it takes from that line's last letter to the
+//! cursor's square, both. `+` takes
 //! whole lines as `j` does and `_` one fewer, the cursor's alone
 //! when it's alone; `-` takes them as `k` does, and the cursor
 //! rests on the first letter of the first of them. `|` takes
@@ -47,6 +51,17 @@ use crate::words::{Word, first_letter, paragraph};
 use crate::{brackets, letters};
 
 impl<T> Place<'_, T> {
+    /// The line a count names, as the cursor's own counted `G` goes
+    /// to one (`view::to`): the oldest row the screen keeps is its
+    /// first, and past its last it's the last.
+    fn on_line(&self, count: u32) -> Self {
+        let rows = i32::try_from(self.screen.total_lines()).unwrap_or(i32::MAX);
+        let asked = i32::try_from(count).unwrap_or(i32::MAX).clamp(1, rows);
+        let mut to = self.clone();
+        to.reads(self.screen.topmost_line() + (asked - 1));
+        to
+    }
+
     /// The line so many below its own, or above when `back`, or the
     /// screen's last that way where it holds fewer. None where one
     /// is asked and the screen holds none that way.
@@ -200,12 +215,30 @@ pub(super) fn ended<T>(screen: &Term<T>, cursor: Point, back: bool) -> Took {
 /// first, and past its last it's the last.
 pub(super) fn to_line<T>(screen: &Term<T>, cursor: Point, count: u32) -> Took {
     let stood = Place::on(screen, cursor, Word::Big);
-    let rows = i32::try_from(screen.total_lines()).unwrap_or(i32::MAX);
-    let asked = i32::try_from(count).unwrap_or(i32::MAX).clamp(1, rows);
-    let mut to = stood.clone();
-    to.reads(screen.topmost_line() + (asked - 1));
+    let to = stood.on_line(count);
     let back = to.rows.0 < stood.rows.0;
     whole(&stood, to, back)
+}
+
+/// What stands between the cursor and the last letter of the
+/// screen's last line, or of the line a count names as `to_line`
+/// reads one, both taken: `y` before Ctrl+End. Back to a line
+/// before the cursor's it's from that line's last letter to the
+/// cursor's square, and the cursor goes to that letter; a line
+/// that holds nothing gives its end alone.
+pub(super) fn to_last<T>(screen: &Term<T>, cursor: Point, line: Option<u32>) -> Took {
+    let stood = Place::on(screen, cursor, Word::Big);
+    let last = || stood.lines_on(false, u32::MAX);
+    let mut to = match line {
+        Some(count) => stood.on_line(count),
+        None => last().unwrap_or_else(|| stood.clone()),
+    };
+    if to.rows.0 < stood.rows.0 {
+        to.at = to.held.len().saturating_sub(1);
+        return between(&to, stood.after(), false);
+    }
+    to.at = to.held.len();
+    between(&stood, to, false)
 }
 
 /// The lines from the cursor's to another, which is before it when
@@ -292,7 +325,7 @@ mod tests {
     use super::super::tests::square;
     use super::*;
     use crate::modes::{Does, Mode, Modes, Taken};
-    use crate::pressed::{NONE, SHIFT, key, pressed};
+    use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
     use crate::written::screen;
 
     /// Four screens twenty squares wide: two of words over lines
@@ -318,6 +351,9 @@ mod tests {
     /// after them, and `%`. On the fourth, from every third square,
     /// some of each.
     const ASKED: &str = include_str!("moved.neovim.txt");
+
+    /// What an ask's keys have `y` take, and how many times over.
+    type Asked = fn(&str) -> (Taken, u32);
 
     /// The keys that type each letter of some.
     fn typed(keys: &str) -> Vec<Event> {
@@ -377,16 +413,34 @@ mod tests {
         marked(keys, rowed)
     }
 
+    /// What an ask before Ctrl+End has `y` take once Normal is
+    /// pressed its keys and then that one, which an ask says `CE`.
+    fn to_the_last(keys: &str) -> (Taken, u32) {
+        let before = keys.strip_suffix("CE").expect("an ask before Ctrl+End");
+        let mut modes = Modes::default();
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        pressed(&mut modes, &typed(before));
+        match pressed(&mut modes, &[key(KeyCode::End, CONTROL)])[..] {
+            [Does::Yanks(taken, times)] => (taken, times),
+            ref other => panic!("{keys} did {other:?}"),
+        }
+    }
+
     /// How many asks each screen answered, all as Neovim did.
     fn answered(screens: &[&str], asked_of: &str) -> Vec<usize> {
+        answered_by(screens, asked_of, asked)
+    }
+
+    /// As `answered` counts them, an ask of no mark read by `plain`.
+    fn answered_by(screens: &[&str], asked_of: &str, plain: Asked) -> Vec<usize> {
         let asks: Vec<&str> = asked_of.split("\n\n").collect();
         assert_eq!(asks.len(), screens.len(), "a screen's asks are missing");
         let mut read = Vec::new();
         for (at, (lines, asks)) in screens.iter().zip(asks).enumerate() {
             let wraps = *lines == SCREENS[3];
             let placed = if wraps { rowed } else { square };
-            let asked: fn(&str) -> (Taken, u32) = match (asks.contains('@'), wraps) {
-                (false, _) => asked,
+            let asked: Asked = match (asks.contains('@'), wraps) {
+                (false, _) => plain,
                 (true, false) => to_a_mark,
                 (true, true) => to_a_mark_on_rows,
             };
@@ -485,6 +539,20 @@ mod tests {
     fn y_takes_to_a_mark_what_neovim_s_takes_from_every_square_with_it_on_each() {
         let screens = [SCREENS[0], SCREENS[1], SCREENS[3], SHORT];
         assert_eq!(answered(&screens, MARKED), [1568, 288, 512, 338]);
+    }
+
+    /// What it answered of `y` before Ctrl+End, which an ask says
+    /// `CE`, from every square of the screens no line wraps on:
+    /// alone, after counts from 1 to 9, and `2yCE`, `3yCE` and
+    /// `2y2CE`, whose counts it multiplies. And alone from every
+    /// square of the one whose first line wraps.
+    const LASTS: &str = include_str!("lasts.neovim.txt");
+
+    #[test]
+    fn y_takes_to_the_last_letter_of_the_last_line_or_a_count_s_what_neovim_s_takes() {
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SHORT, SCREENS[3]];
+        let asked = answered_by(&screens, LASTS, to_the_last);
+        assert_eq!(asked, [280, 120, 470, 220, 41], "the asks read");
     }
 
     /// The rows `y` took lines between and where its cursor went.

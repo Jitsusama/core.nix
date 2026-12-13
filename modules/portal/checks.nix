@@ -53,11 +53,13 @@ onLinux {
     in
     holds "portal-is-listed-as-a-terminal-program"
       (
-        "An account with the portal should list it as a program, Portal, that runs in a "
-        + "terminal as `portal --hold --wait` with no cell named, and its entry runs: ${runs}"
+        "An account with the portal should list it as a program, Ostiole, found by portal "
+        + "too, that runs in a terminal as `portal --hold --wait` with no cell named, and "
+        + "its entry runs: ${runs}"
       )
       (
-        entry.name or "" == "Portal"
+        entry.name or "" == "Ostiole"
+        && entry.settings.Keywords or "" == "portal;"
         && entry.terminal or false
         && entry.noDisplay or null != true
         && lib.hasPrefix "${builtins.storeDir}/" runs
@@ -127,7 +129,10 @@ onLinux {
   # a third so opened is on the work `:Sprout` started in the second,
   # and `:restart` starts the portal again in that kitty on that cell,
   # and a fourth, asked for a cell, reads its session's record by
-  # `:Record` and leaves it by `:q`
+  # `:Record` and leaves it by `:q`, and a fifth, asked for a cell on
+  # another machine, pastes a picture copied there by Ctrl+V, the
+  # node's command standing in as the `mycelium` that runs on this
+  # machine what the portal asks run on that one
   # (tests/portal-in-kitty-on-niri.py). The
   # screen after each step is its output, a picture each at the scale of
   # his laptop's screen, for a person to look at: the check holds no step

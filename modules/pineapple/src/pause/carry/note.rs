@@ -140,14 +140,16 @@ impl Note {
     }
 
     /// Lets go each machine noted as [`lacking`] the stop, to which
-    /// no resume or end of it is owed, and answers each by name.
+    /// no resume or end of it is owed, and answers each by name,
+    /// with the realm it was found in where it was found in one: the
+    /// stop was asked of it there, or never asked of it at all.
     fn let_go_lacking(&mut self) -> Vec<String> {
         let lacks = lacking();
         let noted = std::mem::take(&mut self.machines);
         let (gone, kept) = noted.into_iter().partition(|(_, holds)| *holds == lacks);
         self.machines = kept;
         let gone: Vec<(Reached, Value)> = gone;
-        gone.into_iter().map(|(one, _)| one.machine).collect()
+        gone.into_iter().map(|(one, _)| one.named()).collect()
     }
 
     /// Reads each machine noted as [`lacking`] the stop that isn't
@@ -319,9 +321,8 @@ impl Carrier {
         let what = gift.said();
         self.aside.extend(gone.iter().map(|machine| {
             format!(
-                "let {} go without {what} {}: nothing of the stop was ever put there, \
-                 by what this daemon saw since the stop began",
-                one_line(machine, " "),
+                "let {machine} go without {what} {}: nothing of the stop was ever put \
+                 there, by what this daemon saw since the stop began",
                 one_line(name, " ")
             )
         }));
@@ -425,6 +426,7 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
     Carried {
         name: name.to_owned(),
         machine: String::new(),
+        realm: None,
         gift,
         failed: Some(format!(
             "couldn't note what was given under the state folder's {CARRIED}/, so it is \

@@ -139,6 +139,51 @@ so. Where a head brings its own `nix/counts.sh` the script may build the
 head's reader, for ten minutes unless `MERGE_GATE_BUILD_SECONDS` says
 otherwise (`tools/merge-net/src/ready/lists.rs`).
 
+Such a head is also told which of three roads it is on where main moved
+under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
+none of the files it moves under `mycelium/`: a gate and a second step
+that passed stand and nothing is run again. Main moved pages alone,
+`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md`: the three
+programs that read the pages, and rumdl, are still to run on the merge's
+tree, and the library's tests with them where the head touches the
+crate's code and no earlier merge's tree was run. Main moved any other of
+its files: the library's tests whole and each test program the head adds
+or changes are. A run made on a merge's tree since main last moved one of
+the head's files is not asked again. The last two hold only where git merges the two
+with no conflict and each shared file's change has one id at the head and
+over that merge, by `git patch-id --stable` of its diff taken from the
+folder; `ready` makes each id both ways and says the first twelve, each
+cut to twelve letters, with the main it read, the base and the merge's
+tree, so a landing line can quote them. A conflict, or an id that moved,
+is told as a head to remake on main and gate again; a merge or an id git
+couldn't make is told as a road not read, the writer's to read. A
+folder's note, a `README.md` under the folder's `src` or `tests`, whose
+id moved is read once more with no lines around its change, since a row
+main laid beside the head's own moves the first id with no conflict:
+the same both ways then, the head keeps its road. That is tried only
+where main took no line out of the note and no Rust under `mycelium/`
+holds both an `include` macro and the name `README.md`; a note either
+holds back, or a read git couldn't make, keeps the id it had, and the
+head is told which it was. A note no Rust
+so takes in asks for no test, whichever way its id was read: where main
+moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
+still to run on the merge's tree and nothing more, and where it moved
+one and another file, the other file says the runs and those two go
+with them. A file of Rust whose id moved is read with no lines around
+its change too, and both ids said both ways: the same then, only a line
+beside the change moved, and the head is told its gate stands only where
+each owner of the file has read what the merge changes in it and says
+yes again by the merge's tree, the line that moved being none the
+change reads or is read by; apart, or with no id, it is remade. A head
+that lays the first Rust under `mycelium/` to hold both an `include`
+macro and the name `README.md` is told so with its road, since once it
+is main no folder's note is read by its own lines alone. It is
+read the same from any folder of the checkout. The line refuses nothing
+and reads no run, nor the gate it says stands: the runs it names
+are the writer's, on a machine lent for builds, and a head that holds a
+merge of main's is read from its base with main as any other
+(`tools/merge-net/src/ready/which/mod.rs`).
+
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
 at origin's main and run inside the `harness` folder of a tree at the head

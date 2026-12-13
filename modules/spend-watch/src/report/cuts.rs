@@ -296,7 +296,7 @@ fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
                     piece.kind.strip_prefix("subagent:").unwrap_or(&piece.kind)
                 )
             } else {
-                piece.model.clone()
+                piece.model.to_string()
             }
         }
         Cut::Agent => agent_name(piece),
@@ -304,7 +304,7 @@ fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
             if piece.repo.is_empty() {
                 format!("no repo ({})", piece.tool)
             } else {
-                piece.repo.clone()
+                piece.repo.to_string()
             }
         }
         Cut::Session => match (piece.session.as_str(), &piece.quest) {
@@ -315,11 +315,11 @@ fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
             }
             (session, None) => format!("{} · {}", piece.repo, short_session(session)),
         },
-        Cut::Tool => piece.tool.clone(),
+        Cut::Tool => piece.tool.to_string(),
         Cut::Day => Zone::day_name(picture.zone.day(crate::time::hour_start(piece.hour))),
         Cut::Source => piece.source.name().into(),
         // By the name the harness and pi's footer know it by.
-        Cut::Budget => piece.budget.clone(),
+        Cut::Budget => piece.budget.to_string(),
         Cut::Machine => machine_name(picture, piece),
     }
 }
@@ -338,7 +338,7 @@ pub(super) fn short_session(session: &str) -> &str {
 /// machine, since its bill doesn't say, and the rest this machine's.
 fn machine_name(picture: &Picture, piece: &Piece) -> String {
     if !piece.machine.is_empty() {
-        piece.machine.clone()
+        piece.machine.to_string()
     } else if piece.session == crate::config::ELSEWHERE {
         crate::config::ELSEWHERE.into()
     } else if piece.tool != "pi" {
@@ -637,19 +637,19 @@ mod tests {
         let mut piece = picture.pieces[0].clone();
         let named = |piece: &Piece| machine_name(&picture, piece);
         piece.session = "here".into();
-        piece.machine = String::new();
+        piece.machine = "".into();
         assert_eq!(named(&piece), "slate", "this machine's work wasn't its");
-        "teal".clone_into(&mut piece.machine);
+        piece.machine = "teal".into();
         assert_eq!(named(&piece), "teal", "another machine's work wasn't its");
-        piece.machine = String::new();
+        piece.machine = "".into();
         piece.session = sentinel.into();
         assert_eq!(
             named(&piece),
             "elsewhere",
             "unexplained spend wasn't elsewhere's"
         );
-        piece.session = String::new();
-        "codex".clone_into(&mut piece.tool);
+        piece.session = "".into();
+        piece.tool = "codex".into();
         assert_eq!(
             named(&piece),
             "codex (no machine)",
@@ -665,7 +665,7 @@ mod tests {
             .find(|piece| piece.session == "here")
             .unwrap()
             .clone();
-        "codex".clone_into(&mut bill.tool);
+        bill.tool = "codex".into();
         billed.pieces.push(bill);
         let rows: Vec<String> = cut(&billed, Period::Today, Cut::Machine, 10)
             .rows

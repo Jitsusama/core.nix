@@ -85,12 +85,23 @@ fn it_serves_a_disk_by_where_it_is_mounted_and_no_folder_within_one() {
         );
     }
     // A mount the kernel lists, and one no watch by place is told of:
-    // whoever reads keys ends a key's place at its second colon.
-    let colon = asked(&words(&["--socket", "/run/x.sock", "/mnt/a:b"]), MOUNTS).err();
+    // whoever reads keys ends a key's place at its second colon. The
+    // refusal is of the whole line, a mount that would serve included,
+    // so it says what to do about the one.
+    let colon = asked(
+        &words(&["--socket", "/run/x.sock", "/srv", "/mnt/a:b"]),
+        MOUNTS,
+    )
+    .err();
     let said = colon.map(|failure| (failure.exit, failure.what));
+    let (names, does) = (
+        "/mnt/a:b holds a `:`",
+        "mounted at a path with none or left unnamed",
+    );
+    let told = |what: &String| what.starts_with(names) && what.ends_with(does);
     assert!(
-        matches!(&said, Some((Exit::Usage, what)) if what.starts_with("/mnt/a:b holds a `:`")),
-        "a mount with a colon in its name should be refused as one: {said:?}"
+        matches!(&said, Some((Exit::Usage, what)) if told(what)),
+        "a mount with a colon in its name should be refused as one, with what to do: {said:?}"
     );
     let unknown = asked(&words(&["--socket", "/run/x.sock", "--every"]), MOUNTS).err();
     assert_eq!(

@@ -3,31 +3,40 @@
 //!
 //! A machine says what it reaches and never which networks are
 //! guarded: that is the word of the node of whoever judges it. A node
-//! is started with the networks ([`Guarded::started_with`]) and says
+//! is started with the networks ([`Guards::started_with`]) and says
 //! them to whoever asks at its own socket
 //! ([`crate::wire::Request::Guarded`]); a process that judges apart
 //! from its node, as the end of a link and a command do, asks it
-//! and keeps what it read, an answer or none ([`Guarded::asked`]): a
-//! command for its life, and the end of a link another machine
+//! and keeps what it read, an answer or none: a command for its
+//! life, saying once where it read none ([`Guarded::asked`]), and
+//! with nothing said of that ([`Guarded::read_by`]) the end of a
+//! link another machine
 //! dialled until a node next answers that end's asking of it, when
 //! it asks again, as it does at each keep of its link while its
 //! last ask read no answer, since such an end outlives a start of
 //! its node; an ask of its that reads none leaves standing the
 //! answer it last read ([`Kept`]). One no node stands behind holds
 //! that none answered ([`Guarded::of_no_node`]). A build that runs
-//! has those three makers; a source test holds where each is named,
-//! how often the value is built here and which functions this file
-//! gives.
+//! has those makers and no other; a source test holds where each is
+//! named, how often the value is built here and which functions
+//! this file gives.
 //!
 //! A network is guarded where the node said it. One name is guarded
 //! besides, whatever a node said or didn't, until every node is
-//! started with it ([`Guarded::holds`]): a judge whose node gave no
-//! answer holds that name alone, as every judge did before a node
-//! could be started with a network. A machine that always reaches a
-//! guarded network is a worker to whoever judges it, and a worker's
-//! standing is given as well as held to: what only a worker is given
-//! opens to it too, so a network that a machine of the person's own
-//! always reaches is named in no start.
+//! started with it ([`Guarded::holds`]). Two questions are asked of
+//! a machine that always reaches a network, never one. Is it held
+//! to a worker's rules: yes where the node said that network or it
+//! is the one name, and yes for any network where the node gave no
+//! answer, since which it guards can't then be told
+//! ([`Guarded::may_hold`]). Is it given a worker's standing, which
+//! opens what only a worker is given: only where the node said that
+//! network or it is the one name, so by no other where the node
+//! gave no answer ([`Guarded::holds`]). A judge whose node gave no
+//! answer so holds every machine that says a reach to a worker's
+//! rules, and gives a worker's standing by its reach only to one
+//! that reaches the one name, until an answer comes. A named
+//! network gives as well as holds, so one that a machine of the
+//! person's own always reaches is named in no start.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -93,10 +102,16 @@ fn once_each(networks: Vec<String>) -> Vec<String> {
 /// Has a node started to guard `networks` say them in its journal
 /// as it starts, each once in the order given, so a name given
 /// wrongly shows where the start is read. One started to guard none
-/// says nothing.
+/// says that it guards the one name the source holds and no other,
+/// since a start that lost its names would otherwise show nowhere.
 pub fn says_at_start(networks: &[String]) {
     let named = once_each(networks.to_vec());
-    if !named.is_empty() {
+    if named.is_empty() {
+        crate::lines::tell(&format!(
+            "mycelium: guards {ALWAYS} alone, the one network the source names, since its \
+             start names none, and reads a machine that always reaches it as a worker"
+        ));
+    } else {
         crate::lines::tell(&format!(
             "mycelium: guards each network its start names, and reads a machine that always \
              reaches one as a worker: {}",
@@ -120,18 +135,57 @@ enum Said {
     Nothing,
 }
 
-impl Guarded {
+/// The networks a node named as it started: its own word of what it
+/// guards, which a judge in that node's own process is handed. It is
+/// made only where a node is started with its networks, so it can't
+/// hold that no node answered, and a machine is asked one question
+/// by it ([`crate::declared::Declared::is_worker`]). What a judge
+/// apart from its node may hold is made from it ([`Self::word`]),
+/// and never it from that.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Guards(Guarded);
+
+impl Guards {
     /// What a node guards, started with `networks` in that order, one
     /// it was given again kept once, where it was first given.
     #[must_use]
     pub fn started_with(networks: Vec<String>) -> Self {
-        Self(Said::Networks(once_each(networks)))
+        Self(Guarded(Said::Networks(once_each(networks))))
     }
 
+    /// The node's word as a judge that may be handed no answer reads
+    /// one: an answer, always.
+    #[must_use]
+    pub const fn word(&self) -> &Guarded {
+        &self.0
+    }
+
+    /// What a node that was started with `networks` named, for a
+    /// test of a judge in a node's own process.
+    #[cfg(test)]
+    pub(crate) fn of(networks: &[&str]) -> Self {
+        Self(Guarded::of(networks))
+    }
+}
+
+impl Guarded {
     /// What a node guards, by its own answer to the one ask `ask`
-    /// puts to it; where it gives none, that it gave none, of which
-    /// nothing is said.
+    /// puts to it, as a command that judges a machine asks; where
+    /// it gives none, that it gave none, said once to whoever ran
+    /// the command, since it then judges otherwise than its node
+    /// does.
     pub fn asked(ask: impl FnOnce(&Request) -> Option<Response>) -> Self {
+        let read = Self::read_by(ask);
+        if !read.answered() {
+            crate::lines::tell(UNREAD);
+        }
+        read
+    }
+
+    /// As [`Self::asked`], with nothing said where the ask read no
+    /// answer: for the end of a link, which says lines of its own,
+    /// and for a wait, which no answer moves.
+    pub fn read_by(ask: impl FnOnce(&Request) -> Option<Response>) -> Self {
         match ask(&Request::Guarded {}) {
             Some(Response::Guarded(networks)) => Self(Said::Networks(networks)),
             _ => Self(Said::Nothing),
@@ -161,11 +215,10 @@ impl Guarded {
         }
     }
 
-    /// Whether `network` is guarded: where the node said that network,
-    /// and for the one name whatever the node said or didn't. A
-    /// machine that always reaches such a one is read as a worker;
-    /// one it only probes for, or was last found to reach, counts
-    /// where a carry's ground is judged.
+    /// Whether `network` gives a machine that always reaches it a
+    /// worker's standing: where the node said it, and for the one
+    /// name whatever the node said or didn't, so for no other where
+    /// the node gave no answer.
     #[must_use]
     pub fn holds(&self, network: &str) -> bool {
         network == ALWAYS
@@ -173,6 +226,15 @@ impl Guarded {
                 Said::Networks(said) => said.iter().any(|one| one == network),
                 Said::Nothing => false,
             }
+    }
+
+    /// Whether `network` may be one the node guards, so that a
+    /// machine which reaches it is held to a worker's rules: where
+    /// the node said it, and any network where the node gave no
+    /// answer, since which it guards can't then be told.
+    #[must_use]
+    pub fn may_hold(&self, network: &str) -> bool {
+        !self.answered() || self.holds(network)
     }
 
     /// What a node that was started with `networks` guards, for a
@@ -185,6 +247,15 @@ impl Guarded {
     }
 }
 
+/// What a command says, to whoever ran it, whose ask read no answer
+/// of its node's.
+const UNREAD: &str = "mycelium: no answer was read from this machine's node of the networks it \
+                      guards, so a machine that says a reach is held to a worker's rules \
+                      wherever this command judges one, and given a worker's standing by \
+                      that reach only where it is the one network the source names; what \
+                      the command refuses for that may be asked again once that node \
+                      answers, and where none comes ask whoever started that node";
+
 /// What an end says in the log as an ask of its reads no answer of
 /// its node's, where the ask before read one or as it starts; what
 /// it judges by until one comes follows it.
@@ -193,7 +264,9 @@ const UNANSWERED: &str = "this link's end read no answer from its node of the ne
                           then it";
 
 /// By what an end that has read no answer yet judges.
-const BY_NONE: &str = "guards no network by its node's word";
+const BY_NONE: &str = "holds every machine that says a reach to a worker's rules, and gives a \
+                       worker's standing by its reach only to one that reaches the network \
+                       the source names";
 
 /// By what an end judges whose ask read none after one that read an
 /// answer.
@@ -349,4 +422,11 @@ impl Kept {
         let mut last = self.last.subscribe();
         let _ = last.wait_for(is).await;
     }
+}
+
+#[cfg(test)]
+mod tests {
+    mod sprouts;
+    mod unanswered;
+    mod waits;
 }

@@ -26,10 +26,10 @@ use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, t
 /// 38 gone cloud rooms cost it 38 lines a minute on 5 Dec.
 pub(super) const TELL_AGAIN_MS: u64 = 3_600_000;
 
-/// How many ways of failing one machine and stop are told within an hour,
-/// so words that change at every try, a count or a time among them, or
-/// that flip between a hang and a refusal, cost a few lines an hour, not
-/// one a try.
+/// How many ways of failing one machine, in one realm, and stop are told
+/// within an hour, so words that change at every try, a count or a time
+/// among them, or that flip between a hang and a refusal, cost a few
+/// lines an hour, not one a try.
 pub(super) const TELLS_AN_HOUR: usize = 4;
 
 /// What the journal was told of each tend, as the daemon holds it from

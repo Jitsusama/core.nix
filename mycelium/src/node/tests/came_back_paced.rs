@@ -23,11 +23,13 @@ use super::*;
 
 // Kept apart as cases of their own: the count on an agent's order
 // and on a maker's program's ask, on the look ahead of an order,
-// whom that look names among several, and on a carry asked before a
-// return is noted.
+// whom that look names among several, on the look a command says
+// it asks of sessions it told, and on a carry asked before a return
+// is noted.
 mod among;
 mod asked;
 mod looked;
+mod told;
 mod unnoted;
 
 /// Skiff as `carried` leaves it, HARBOR's session closed for a

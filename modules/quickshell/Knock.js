@@ -8,6 +8,9 @@
 // The least time between two knocks, so a burst knocks once.
 const APART = 2000;
 
+// Whatever breaks a line, or pads one, in why a clock went unread.
+const SPACES = /\s+/g;
+
 // Whether a notice is due a knock: only one the notices daemon says
 // chimes, a message to Joel himself, or alarms, someone stopping his
 // agents with his safe word; and only with a sound set. Asked apart from
@@ -32,33 +35,90 @@ function kind(alarms, became) {
     return became === "knocked" ? "knock" : "held";
 }
 
+// Whether `now` is inside the two seconds after `last`, both on one
+// clock. A time that is no finite number is inside nothing: nothing, an
+// empty word and a no read as nought where they were only compared, and
+// so as inside a burst that began at nought (a council, 2026-12-12).
+function inside(now, last) {
+    return Number.isFinite(now) && Number.isFinite(last) && now >= last && now - last < APART;
+}
+
 // Whether a knock at `now` begins a burst, `last` being when the burst
-// before it of its kind began, none for never, both on a clock that
-// can't go back (Knocks.qml's clock). It is written as what a burst is
-// not, so whatever is no burst knocks: a time before the last, or one
-// that is no number, is a fault somewhere, and held to it every knock
-// of the kind, his safe word's too, made no sound and no line (a
-// council, 2026-12-12). Never is none said, and not nought, which is a
-// time like any other on a clock that counts from when the machine
+// before it of its kind began, none for never, each a moment on two
+// clocks (Knocks.qml's clock): `ran`, the shell's running clock, and
+// `wall`, the wall's. A burst is what both call one. The running clock
+// stands still while the machine sleeps, so by it alone a knock up to
+// two seconds after a wake made no sound and no line; the wall's is
+// set, back as well as on, so by it alone a stamp left ahead held
+// every knock of the kind, his safe word's too, until the clock came
+// round again (councils, 2026-12-12). It is written as what a burst is
+// not, so whatever is no burst knocks: a sleep, either clock gone back,
+// a running clock stood still past two of the wall's seconds, and a
+// time that is no number. Never is none said, and not nought, which is
+// a time like any other on a clock that counts from when the machine
 // came up.
 function begins(now, last) {
     if (last === undefined || last === null) {
         return true;
     }
-    return !(now >= last && now - last < APART);
+    return !(inside(now?.ran, last.ran) && inside(now?.wall, last.wall));
 }
 
 // Whether a knock of the kind `sort` at `now` begins a burst, `last`
 // being when the burst before it of each kind began (Knocks.qml's
-// last). A message that sounds is held to his safe word's burst as
-// well as its own: the line that stopped his agents and the stop's own
-// notice come together, and behind his safe word's knock the message
-// made a second, or none, by whether the two were heard as one (a
-// council, 2026-12-12). His safe word is held to its own alone, and so
-// is a knock held, whose burst is of its line.
+// last), each a moment on both clocks. A message that sounds is held
+// to his safe word's burst as well as its own: the line that stopped
+// his agents and the stop's own notice come together, and behind his
+// safe word's knock the message made a second, or none, by whether
+// the two were heard as one (a council, 2026-12-12). His safe word is
+// held to its own alone, and so is a knock held, whose burst is of
+// its line.
 function free(now, sort, last) {
     const bursts = sort === "knock" ? ["knock", "alarm"] : [sort];
     return bursts.every(one => begins(now, last[one]));
+}
+
+// Why a read of the knock's clock threw `error`, on one line: its
+// message, else the thing itself as a word, else that nothing says.
+// Anything may be thrown, nothing among it, and a thing with no words
+// throws in its turn as it is made one: read bare, either threw out of
+// the knock the line was for (a council, 2026-12-12).
+function why(error) {
+    try {
+        const words = String(error?.message || error || "");
+        return words.replace(SPACES, " ").trim() || "nothing says why";
+    } catch (_wordless) {
+        return "nothing says why";
+    }
+}
+
+// The journal's line for a knock whose clock went unread, `reason`
+// being why. It says what the knock is taken as and not that it
+// sounds: a knock held makes no sound, and the line stood above the
+// one saying it was held (a council, 2026-12-12).
+function untimed(reason) {
+    const taken = "so this knock is taken as a burst's first";
+    return `notices: couldn't read the knock's clock (${reason}), ${taken}`;
+}
+
+// What the journal says where the read of the knock's clock threw
+// `error` (Knocks.qml's moment).
+function unread(error) {
+    return untimed(why(error));
+}
+
+// Whether `moment` is one: a number on both clocks. One that isn't is
+// inside no burst, so it knocks, and with no line for it five messages
+// sent together read in the journal as five bursts (a council,
+// 2026-12-12).
+function timed(moment) {
+    return Number.isFinite(moment?.ran) && Number.isFinite(moment?.wall);
+}
+
+// What the journal says where the clock answered and gave no such
+// moment.
+function timeless() {
+    return untimed("it answered no time");
 }
 
 // What becomes of a knock that is due: "knocked" where it sounds, else

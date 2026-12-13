@@ -86,7 +86,8 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
     // and one that went well leaves the line as it was.
     let ended = |went| {
         let target = pull.to_owned();
-        Told::Opened(Pointed::Page(opener::Opened { target, went }))
+        let code = None;
+        Told::Opened(Pointed::Page(opener::Opened { target, went, code }))
     };
     opened.window.hear(ended(Ok(()))).expect("it hears");
     assert_eq!(under(&opened).trim(), format!("opening {pull}"));
@@ -162,6 +163,7 @@ fn a_file_s_words_carried_to_their_end_are_handed_over_to_be_written_out() {
     let ended = Pointed::Page(opener::Opened {
         target: far.to_owned(),
         went: Err(why.to_owned()),
+        code: None,
     });
     opened.window.hear(Told::Opened(ended)).expect("it hears");
     let said = under(&opened);
@@ -280,8 +282,8 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     let names = rows.iter().any(|row| row.trim() == "The Mirror Builds");
     assert!(first.contains(" The plan  ") && names, "{first}: {rows:#?}");
     // Through ssh, or on no desk, the line says its path.
-    let went = Instant::now() + Duration::from_secs(2);
-    opened.returns(went);
+    let at = Instant::now() + Duration::from_secs(2);
+    opened.returns(at);
     assert_eq!(opened.browsed.try_iter().count(), 0, "a file was opened");
     // A path longer than the row is cut in its middle.
     let said = under(&opened);
@@ -292,7 +294,7 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     // session is told he saw it, by the look's id and raising:
     // no want stands behind a look only a presence says.
     opened.window.opener = Some("opens-it");
-    opened.returns(went + Duration::from_secs(2));
+    opened.returns(at + Duration::from_secs(2));
     let sent: Vec<Open> = opened.browsed.try_iter().collect();
     let (with, target, whole) = ("opens-it", plan.clone(), None);
     let asked = Open {
@@ -302,11 +304,8 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     };
     assert_eq!(sent, [asked]);
     assert_eq!(under(&opened).trim(), "opening plan.md");
-    let target = plan.clone();
-    let ended = Pointed::Page(opener::Opened {
-        target,
-        went: Ok(()),
-    });
+    let (target, went, code) = (plan.clone(), Ok(()), None);
+    let ended = Pointed::Page(opener::Opened { target, went, code });
     assert_eq!(
         opened.lowered.try_iter().count(),
         0,
@@ -326,7 +325,7 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     // The same file of a session on another machine is none of
     // this machine's: nothing is handed over.
     opened.type_in("j");
-    opened.returns(went + Duration::from_secs(4));
+    opened.returns(at + Duration::from_secs(4));
     assert_eq!(
         opened.browsed.try_iter().count(),
         0,
@@ -643,9 +642,9 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     opened.asked();
     // On a desk the opener's thread is handed what the look
     // names, by its path there and the three parts of its copy.
-    let went = Instant::now() + Duration::from_secs(2);
+    let at = Instant::now() + Duration::from_secs(2);
     opened.window.opener = Some("opens-it");
-    opened.returns(went);
+    opened.returns(at);
     let sent: Vec<Open> = opened.browsed.try_iter().collect();
     let whole = Some(Whole::Copy(Kept {
         quest: "U30BT9".to_owned(),
@@ -662,12 +661,9 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     assert_eq!(under(&opened).trim(), "opening plan.md");
     // A copy that couldn't be made is said with why, and its
     // session is told nothing: he hasn't seen it.
-    let unmade = Err("it isn't in the quest's folder here yet".to_owned());
-    let target = far.to_owned();
-    let ended = Pointed::Page(opener::Opened {
-        target,
-        went: unmade,
-    });
+    let went = Err("it isn't in the quest's folder here yet".to_owned());
+    let (target, code) = (far.to_owned(), None);
+    let ended = Pointed::Page(opener::Opened { target, went, code });
     opened.window.hear(Told::Opened(ended)).expect("it hears");
     let said = under(&opened);
     let why = "couldn't open it: it isn't in the quest's folder here yet";
@@ -677,7 +673,7 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     // On no desk nothing copies it: Return shows the cell of
     // the session that names it, where the file is read.
     opened.window.opener = None;
-    opened.returns(went + Duration::from_secs(2));
+    opened.returns(at + Duration::from_secs(2));
     assert_eq!(opened.browsed.try_iter().count(), 0, "a copy was asked for");
     assert_eq!(opened.asked(), ["join MIRROR"]);
 }
@@ -709,7 +705,8 @@ fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
     opened.window.opener = Some("opens-it");
     let ended = |target: &str, went| {
         let target = target.to_owned();
-        Told::Opened(Pointed::Page(opener::Opened { target, went }))
+        let code = None;
+        Told::Opened(Pointed::Page(opener::Opened { target, went, code }))
     };
     let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
     // Nothing is told while the opener runs, nor where it fails:

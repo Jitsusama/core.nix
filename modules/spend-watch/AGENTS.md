@@ -355,7 +355,23 @@ feed speaks.
   keeps those sums in memory and rereads only the hours `hour_moves` says
   moved since its last pass. The machine drops them from its cache within
   30 seconds, so every pass used to read them back off the disk: about 60 MB a pass
-  on 2026-11-24, 1.3 to 3.6 MB a second. Finding the
+  on 2026-11-24, 1.3 to 3.6 MB a second. A name those sums and a pass's
+  pieces bear (a session, a model, a quest, a budget) is held once by
+  whichever keeps it and pointed at (`src/name.rs`), and a window's turns
+  are laid out once: with each row holding text of its own, and the turns
+  held twice while they were labelled, a test's process on a Mac stood at
+  372 MB after one pass over 263,634 hour rows and 618 MB after three on
+  2026-12-12, where it now stands at 210 MB and 248 MB.
+  `cargo run --release --example picture_memory` takes such figures again
+  (`examples/picture_memory.rs`): on that Mac that day, each read after
+  the first taking one hour again, it said 209 MB after one read, 204 MB
+  after two and 248 MB after each of the third to the eighth, the picture
+  still held. It says two figures a read, and those are the first of each
+  pair. They are a picture's memory on one Mac and less than a daemon's:
+  its history holds that many hour rows and no turns but the one a
+  session spends between reads, and no log is read and no detector runs. The
+  crate's checks compile it and none runs it, and why the third read adds
+  about 40 MB that later ones don't isn't known. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
   folders for 1,283 logs, 42 seconds a walk on a busy disk and about 4 MB
   a second all day, almost all of it councils finished weeks before. So a
@@ -382,7 +398,24 @@ feed speaks.
   memory, so the step it waited in and what it waited for are named. The
   megabytes count a page swapped in from the disk as well as a file's, and
   the swap-ins are the whole service's, the only place the kernel splits
-  them. The heartbeat
+  them. A start says the same of itself in the journal once its walk of
+  the logs has ended, whether or not they could be read, and before any
+  pass, in four steps: `turn`, its wait for the history's lock and any
+  time held for a newer daemon; `history`, the opening, with any wait on
+  a busy history and a move to a new shape; `setup`, the hub seeded from
+  the vocabulary and the collection and budgets last written, the
+  socket, the watch and the harness's read; and `walk`. A start stopped
+  in its first pass has then still said what its walk cost; one stopped
+  in the walk, or before it, says nothing. The first pass to work after
+  it is said however quick it was, with how long after the start began
+  it ended and, before its own steps, what lay between the start's walk
+  and it: the feeds laid out and started, the pace read from the history
+  and, where earlier passes failed, each of them and the wait after it.
+  Both lines' times are the daemon's own clock's, which stands still
+  while the machine sleeps, so a start slept through reads shorter in
+  them than between the journal's stamps. A daemon that keeps the history writes
+  no status and no heartbeat until that pass, so the two lines are the
+  one word of when a start was done and what it cost. The heartbeat
   alone is written every 30 seconds between passes, so the shell can tell
   a stopped daemon from a quiet one; not during one, so a pass longer
   than the shell's two minutes of silence shows the watch as stopped
@@ -407,6 +440,40 @@ feed speaks.
   for it in `collection.json` and exiting 75. On 28 November a whole
   read of a 2.3 GB history on a disk 60% pressured ran past 170
   seconds and printed nothing.
+- **Memory.** The unit names `MemoryHigh=1536M` and no `MemoryMax`
+  (`home.nix`, held by the check `spend-watch-holds-its-cache-back`, which
+  reads the unit's text and not what a machine runs). What the daemon
+  reads and writes through the cache is charged to its unit: on
+  2026-12-12, in the eight minutes after a start, the unit peaked at
+  2,855 MiB where the daemon itself never held more than 672 MiB, in the
+  slice a machine short of memory asks first. Past the line the kernel
+  takes memory back from the unit alone and slows it: its cache, where
+  that is what it holds over the line, as after a start. Where the
+  daemon's own memory passes the line there is no cache to take: the unit
+  stalls, what it holds goes to swap, and nothing ends it or starts it
+  again. The line itself ends nothing, since no `MemoryMax` is named;
+  `systemd-oomd` may still end the unit, as any group, while the account
+  stays short of memory (`modules/memory`), and a unit stalled at its line
+  may add to the pressure it reads. The figure is the daemon's own peak
+  plus the 511 MiB of cache it rested at, 1,183 MiB, and about three
+  tenths more. It is one machine's figure, and the feeds the daemon
+  starts are charged to the unit too. One start has run under the same
+  figure, set by hand later that day on a history of 426 MB: it peaked at
+  840 MiB and was never slowed. None has run under the unit's own line.
+
+  `high` in the unit's `memory.events` counts the times the unit was
+  slowed at the line, so some at a start are the line at work. The sign
+  it is too low is `high` still rising at rest together with a pass past
+  its two minutes that wasn't before the line, or the daemon's own
+  resident memory near the figure. `systemctl --user set-property
+  --runtime spend-watch.service MemoryHigh=infinity` lifts it at once.
+  That setting outranks the unit's figure and no switch undoes it: it
+  stands until the account's systemd ends, as at a reboot, and a figure a
+  later switch brings is masked meanwhile, the check still passing. By
+  systemd's manual `systemctl --user revert spend-watch.service` takes
+  such a setting back; that hasn't been run here. The figure comes down
+  once the daemon holds less of its own, which was 497 MB resident at
+  rest that day over 263,634 hour rows.
 
 ## Working on It
 
@@ -419,6 +486,12 @@ the daemon, with a config whose state lies elsewhere.
 with its tests and checks: [`feeds/claude/`][3] speaks for a Claude plan,
 its five hours and its week, and the module gives it to a machine as
 `claudePlanFeed`.
+
+`examples/` holds the measures run by hand and by nothing else, each a
+Cargo example the tests' build and clippy compile: `picture_memory.rs`
+takes again what a picture of a long history holds in memory, as Pace
+says above. They are part of what the package builds from, so an edit
+to one starts the watcher again at the update that carries it.
 
 [1]: home.nix
 [2]: contract/README.md

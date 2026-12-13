@@ -47,6 +47,36 @@ async fn a_build_signed_by_another_key_nix_trusts_isnt_taken_as_mycelium() {
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
 }
 
+// What the keys are for: nix is asked of a build alone with each key
+// the node was given trusted and no other, so a build any one of them
+// signed is taken, and one none of them signed is refused in words
+// naming them all.
+#[tokio::test]
+async fn a_take_tells_nix_every_key_its_node_was_given_and_no_other() {
+    let mut tern = stood();
+    tern.given.keys.push("one-1:a2V5".to_owned());
+    let path = tern.build("jjj-stranger-mycelium", true);
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&path)).await,
+        Err(format!(
+            "nix couldn't find a signature of house-1 or one-1 on {0}: error: path '{0}' is \
+             untrusted",
+            path.display()
+        )),
+        "the refusal names each key the build could have been signed by"
+    );
+    let asked = format!(
+        "nix store verify --sigs-needed 1 --option trusted-public-keys {KEY} one-1:a2V5 \
+         --option secret-key-files  {}",
+        path.display()
+    );
+    assert_eq!(
+        tern.asked_of_nix().last(),
+        Some(&asked),
+        "nix is told to trust the node's keys and no other"
+    );
+}
+
 #[tokio::test]
 async fn a_node_given_no_key_takes_no_mycelium() {
     let mut tern = stood();

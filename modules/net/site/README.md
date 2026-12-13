@@ -26,21 +26,28 @@ long as that is so, and never says the name back. A source that stops
 answering is said where the reader is looking, with net's own reason:
 eero's under the house it last read, or in the house's place where it has
 told none, the modem's on the line in, and any other's at the foot, as
-each is while a name is being found. No figure is said as now unless it
-was read now: not while eero is silent, net is stopped or the sites'
-server is gone.
+each is while the outline is the devices a find matched. No figure is
+said as now unless it was read now: not while eero is silent, net is
+stopped or the sites' server is gone.
 
 The house is what eero tells, so until it has told a Wi-Fi point the
 house isn't known. net can tell a round without it: every kind empty as
 it starts again, and the modem and the switch alone in a round where
 eero's record isn't read, as the first after a login can be. Through
 both, what is open, the cursor and an address not yet landed on wait for
-the house.
+the house, and the foot says nothing of a device an address names. The
+cursor and the address wait no longer than the reader does: a key or a
+press of theirs gives both up, and a pointer moved onto a row or a row an
+address opens gives up the cursor, so the house, once told, moves nothing
+under a reader who has moved on. A key held alone, or pressed with one the
+desktop takes, as the key that switches windows is, is no act of theirs
+and gives up nothing.
 
 | File          | What it holds                                                   |
 | ------------- | --------------------------------------------------------------- |
 | `site.ts`     | the page: its watches, its walk, its presses, keys and find     |
 | `page.ts`     | its parts: the outline written where it differs, presses, keys  |
+| `arrival.ts`  | where an address lands, and what waits for the house            |
 | `model.ts`    | net's records read back as the network they describe            |
 | `storeys.ts`  | the house: a storey a Wi-Fi point, what it carries, the joins   |
 | `worth.ts`    | what is worth a look, and the row each thing is said on         |

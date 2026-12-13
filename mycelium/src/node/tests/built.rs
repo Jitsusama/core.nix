@@ -33,8 +33,10 @@ fn a_build(store: &Path, mark: char, revision: Option<&str>) -> PathBuf {
 fn runs_a_build(socket: &Path, revision: Option<&str>) {
     its_folder(socket);
     let program = a_build(&stand_in_nix(socket), 'a', revision);
-    std::os::unix::fs::symlink(program, socket.with_file_name("mycelium"))
-        .expect("the program the node is names the build");
+    // In place of the build the stand-ins for nix laid for it to run.
+    let named = socket.with_file_name("mycelium");
+    fs::remove_file(&named).expect("the build laid for it is let go");
+    std::os::unix::fs::symlink(program, named).expect("the program the node is names the build");
 }
 
 /// What the node on `socket` says of its machine, as it is written.

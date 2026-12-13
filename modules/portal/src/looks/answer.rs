@@ -30,6 +30,7 @@ use serde_json::Value;
 
 use super::Look;
 use crate::cells;
+use crate::looks::whole::told::Steered;
 use crate::node::{self, Node};
 use crate::opener::Opened;
 
@@ -249,11 +250,13 @@ pub struct Lowered {
 }
 
 /// What comes back of a look he opened: how opening its page went,
-/// and after it how telling its session he saw it did.
+/// and after it how telling its session he saw it did, or that
+/// his press opened nothing of its file.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Pointed {
     Page(Opened),
     Seen(Lowered),
+    Unopened(Steered),
 }
 
 /// Starts the thread that tells each session sent it that he saw

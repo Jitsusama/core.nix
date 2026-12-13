@@ -2253,7 +2253,7 @@ mod tests {
             .iter_mut()
             .find(|piece| piece.hour == first && piece.dollars >= 1.0)
             .unwrap();
-        "teal".clone_into(&mut piece.machine);
+        piece.machine = "teal".into();
         let dollars = std::mem::replace(&mut piece.dollars, 0.0);
         assert_eq!(
             machine_lines(&picture, Period::Today),
@@ -2280,7 +2280,7 @@ mod tests {
             2,
             "the fixture's day has no two pieces to share"
         );
-        let before: Vec<(String, f64)> = small
+        let before: Vec<_> = small
             .iter()
             .map(|&at| {
                 (
@@ -2290,7 +2290,7 @@ mod tests {
             })
             .collect();
         for &at in &small {
-            "ochre".clone_into(&mut picture.pieces[at].machine);
+            picture.pieces[at].machine = "ochre".into();
             picture.pieces[at].dollars = SHOWN * 0.6;
         }
         assert_eq!(

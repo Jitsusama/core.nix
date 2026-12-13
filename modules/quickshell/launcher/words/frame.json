@@ -649,7 +649,7 @@
         "shortcuts:zathura:scrolling",
         "shortcuts:spotify:scrolling"
       ],
-      "why": "The reader, the PDF viewer, Spotify and the browser all scroll a page, as the portal scrolls what a cell has said, and each group says which program's it is beside it."
+      "why": "The reader, the PDF viewer, Spotify and the browser all scroll a page, as the ostiole scrolls what a cell has said, and each group says which program's it is beside it."
     },
     {
       "word": "finding words",
@@ -666,7 +666,7 @@
         "shortcuts:portal:commands",
         "shortcuts:reader:commands"
       ],
-      "why": "Neovim, the reader and the portal each take keys on their command line, and each group says which program's it is beside it."
+      "why": "Neovim, the reader and the ostiole each take keys on their command line, and each group says which program's it is beside it."
     },
     {
       "word": "focus",

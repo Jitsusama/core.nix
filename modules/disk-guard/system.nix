@@ -65,9 +65,11 @@ in
         The machine's guard's config: its bands, its sources, and its policy
         for Nix's garbage, generations and linking. A source set to null is
         dropped, and so is a class of `account.classes`, a budget of
-        `account.budgets` or a kind of `account.store.holders`. `keep` names what
-        the machine keeps, a reason by path, which the guard never offers to
-        clear or asks about.
+        `account.budgets` or a kind of `account.store.holders`. The name of a
+        class or of a kind, its `made_by` and its `for` hold no `/`: the build
+        refuses one that does, naming it, since a record of the account tells a
+        word that holds one as nothing. `keep` names what the machine keeps, a
+        reason by path, which the guard never offers to clear or asks about.
       '';
     };
     scenariosVouchedSource = lib.mkOption {

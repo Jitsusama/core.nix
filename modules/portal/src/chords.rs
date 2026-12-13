@@ -948,8 +948,9 @@ mod tests {
         // keys as normal's, is refused, and so is Insert, which
         // begins nothing over his editor's selection. I and A give
         // them, as his editor's end a selection and type. A put
-        // over a selection is a change, and said to be none.
-        let not = ["Return", "Insert", "p", "P"].map(one);
+        // over a selection is a change, and said to be none, by
+        // each of its three keys.
+        let not = ["Return", "Insert", "p", "P", "Ctrl+V"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
@@ -972,10 +973,10 @@ mod tests {
             .map(|verb| key(KeyCode::Char(verb.key), NONE))
             .collect();
         assert!(!led.is_empty(), "the leader has no verbs");
-        // The leader again is the leader waiting still, and Escape
-        // cancels it as it cancels any waiting key: neither is a verb,
-        // and neither is said not to be here.
-        let waits = [one("Space"), one("Escape")];
+        // The leader again is the leader waiting still, Escape cancels
+        // it as it cancels any waiting key, and its `i` waits for one
+        // key more (modes/led.rs): none is a verb or said not here.
+        let waits = [one("Space"), one("Escape"), one("i")];
         for second in every_key() {
             let mut modes = normal();
             let did = pressed(&mut modes, &[one("Space"), second.clone()]);
@@ -1295,16 +1296,43 @@ mod tests {
     /// has it of the arrows: a line is the run with Backspace, Home
     /// or End, alone or with Ctrl, with Insert, or with a Delete
     /// that takes a count's figure back, the run with the letters
-    /// it stands for, and `same`. Left out are the runs Neovim
-    /// takes as one and the portal doesn't: a Backspace that goes
-    /// on to the line before, `y` before Ctrl+Home or Ctrl+End,
-    /// and a Delete in a count typed after `y`.
+    /// it stands for, and `same`. Left out are `y` before Ctrl+End,
+    /// which no letters say (moved.rs), and the runs Neovim takes
+    /// as one and the portal doesn't: a Backspace that goes on to
+    /// the line before, and a Delete in a count typed after `y`.
     const BESIDE: &str = include_str!("modes/beside.neovim.txt");
 
     #[test]
     fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
         let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
-        assert_eq!(as_one, 28, "the runs Neovim takes as one");
+        assert_eq!(as_one, 31, "the runs Neovim takes as one");
+    }
+
+    #[test]
+    fn a_key_neovim_takes_as_letters_is_listed_as_its_letters_are() {
+        // A count's figure is no key of a chord, and a Delete only
+        // takes one back.
+        let chord = |run: &str| {
+            let keys = run.split(' ');
+            let keys = keys.filter(|key| !matches!(key.parse::<u32>(), Ok(1..)));
+            keys.collect::<Vec<_>>().join(" ")
+        };
+        let listed = chords();
+        let does = |chord: &str| {
+            let said = |key: &&Listed| key.chord == chord && key.when.is_empty();
+            listed.iter().find(said).map(|key| key.does.clone())
+        };
+        let mut held = 0;
+        for line in BESIDE.lines().filter(|line| !line.contains("Delete")) {
+            let said: Vec<&str> = line.split('\t').collect();
+            // Only where the key map lists the letters is the key
+            // held to their sentence.
+            if let Some(as_letters) = does(&chord(said[1])) {
+                assert_eq!(does(&chord(said[0])), Some(as_letters), "{line}");
+                held += 1;
+            }
+        }
+        assert_eq!(held, 17, "the runs whose letters the key map lists");
     }
 
     /// Neovim's own word on a key that would change a buffer it
@@ -1371,6 +1399,7 @@ mod tests {
         }
         assert_eq!(PUTS.lines().count(), 3, "the runs read");
         // Over a selection it is a change as any other is.
+        let unchanged = "E21: Cannot make changes, 'modifiable' is off";
         for run in ["v p", "V P", "v 3 p", "v w P"] {
             let mut modes = normal();
             let keys: Vec<Event> = run.split(' ').map(one).collect();
@@ -1378,8 +1407,24 @@ mod tests {
             let put: Vec<String> = did.iter().filter_map(put_times).collect();
             assert_eq!(put, [""; 0], "{run} put");
             let noted: Vec<&str> = modes.note.iter().flatten().map(String::as_str).collect();
-            let unchanged = "E21: Cannot make changes, 'modifiable' is off";
             assert_eq!(noted, [unchanged], "{run}");
+            assert_eq!(modes.selects(), None, "{run} left a selection");
+        }
+        // The chord he pastes by with the keys the cell's puts as
+        // `p` does with the keys the window's, which his editor's
+        // doesn't: over a selection it says what `p` says there.
+        for (run, times, said) in [
+            ("Ctrl+V", &["1"][..], None),
+            ("3 Ctrl+V", &["3"][..], None),
+            ("v Ctrl+V", &[][..], Some(unchanged)),
+        ] {
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            let did = pressed(&mut modes, &keys);
+            let put: Vec<String> = did.iter().filter_map(put_times).collect();
+            assert_eq!(put, times, "how often {run} puts");
+            let noted = modes.note.as_ref().map(|note| note[0].as_str());
+            assert_eq!(noted, said, "what {run} said");
             assert_eq!(modes.selects(), None, "{run} left a selection");
         }
     }

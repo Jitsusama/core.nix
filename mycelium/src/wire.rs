@@ -26,8 +26,12 @@ mod acts;
 pub use acts::{Act, Acting};
 mod none_joined;
 pub use none_joined::NoneJoined;
+mod ran;
+pub use ran::Ran;
 mod sprout;
 pub use sprout::Sprout;
+mod taking;
+pub use taking::Taking;
 mod unattended;
 pub use unattended::Unattended;
 
@@ -772,6 +776,11 @@ pub enum Request {
         /// can't read; a link that doesn't say is handed none.
         #[serde(default)]
         entries: bool,
+        /// Whether the link carries a run's input, a piece a line
+        /// ([`crate::run::fed`]), which one older than that can't
+        /// read; a link that doesn't say is handed no fed run.
+        #[serde(default)]
+        feeds: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1764,28 +1773,6 @@ impl Entered {
     }
 }
 
-/// The starts a carry would ask, for [`Request::Takes`]: each session's
-/// arrival and its quest's own, as it would ask them were nobody to
-/// order it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Taking {
-    /// Each arrival, in the order the carry would start them.
-    pub starts: Vec<Start>,
-    /// Whether an orchestrator orders the carry, so an agent's arrival is
-    /// weighed as starting uncounted, as the carry line its order keeps
-    /// would free it. Only words: the start itself is held to that line.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub ordered: bool,
-    /// Whether the end of a link asks it for the person, of a carry
-    /// that end runs, as [`Request::Steer`]'s `proven` says of its
-    /// tell. Left out when not, as there. A node where no person
-    /// works takes the arrival of a carry home as the person's on
-    /// it, by the clauses that tell is held to, and never of a
-    /// carry said `ordered`.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proven: bool,
-}
-
 /// The model a sprout's session runs on, as pi names one: a provider's
 /// and its own name, of letters, digits, `-`, `_`, `.`, `/` and `:`,
 /// never a flag or a path, as a reopened session's is judged. So no word
@@ -2145,27 +2132,6 @@ impl std::fmt::Display for By {
             By::Person => f.write_str("the person"),
             By::Agent(kind) => write!(f, "a {kind} agent"),
         }
-    }
-}
-
-/// What a run says as it goes: its output as it comes, then how it ended.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Ran {
-    /// Bytes it wrote to its standard output, in base64.
-    Out(String),
-    /// Bytes it wrote to its standard error, in base64.
-    Err(String),
-    /// It ended with this exit code, or 128 and the signal that ended it.
-    Exited(i32),
-    /// It couldn't run, or its machine stopped answering, and why.
-    Failed(String),
-}
-
-impl Ran {
-    /// Whether nothing follows it.
-    #[must_use]
-    pub fn ends(&self) -> bool {
-        matches!(self, Self::Exited(_) | Self::Failed(_))
     }
 }
 
@@ -3524,9 +3490,8 @@ mod tests {
         };
         let takes = |proven| {
             Request::Takes(Taking {
-                starts: Vec::new(),
-                ordered: false,
                 proven,
+                ..Taking::of(Vec::new())
             })
         };
         for (kind, said) in [

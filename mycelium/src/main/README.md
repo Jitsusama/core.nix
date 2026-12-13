@@ -4,6 +4,8 @@ The files of `../main.rs`, the command, kept apart from it. Each
 file of code here is a module of the program alone, named there by
 its path, since the crate's own modules sit beside `../main.rs`.
 
+- `asking.rs`: the flags that say what a machine must be for work
+  placed, run or started.
 - `sprouting.rs`: what `mycelium sprout` takes.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.

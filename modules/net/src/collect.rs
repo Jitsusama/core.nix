@@ -270,8 +270,11 @@ mod tests {
 
     /// The record the views are drawn from in their tests is exactly what
     /// the contract collects into. `NET_BLESS=1 cargo test` writes it anew
-    /// after a change that's meant. They're compared as values, since the
-    /// repository's formatter lays the file out its own way.
+    /// after a change that's meant, and no longer the network page's house
+    /// with it (site/tests/net.json): the test that writes that is left
+    /// unrun, so a change to what net tells takes `-- --include-ignored`
+    /// after it to write both (serve.rs). They're compared as values, since
+    /// the repository's formatter lays the file out its own way.
     #[test]
     fn the_contract_collects_into_the_golden_record() {
         let collected = network(contract(), NOW);
@@ -288,7 +291,8 @@ mod tests {
                 .expect("the golden record is JSON");
         assert!(
             record == want,
-            "the record isn't the golden one; NET_BLESS=1 if that's meant"
+            "the record isn't the golden one; NET_BLESS=1 cargo test if that's meant, with \
+             -- --include-ignored after it to write the network page's house anew too"
         );
     }
 

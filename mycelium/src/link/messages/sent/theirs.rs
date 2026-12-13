@@ -132,9 +132,12 @@ impl<S: Store> End<S> {
 
     /// Says how many lines one sending left to the machines their
     /// senders live on ([`Self::said_by_anothers`]), and the first of
-    /// them, where it left any. Each is left once a link, so a link
-    /// says of each once; a sending whose write fails says none, and
-    /// the link after it says of them.
+    /// them, where it left any. Each is left once a link while its
+    /// id is noted, so a link says of each once, and again only of
+    /// one that changes after the link forgot its id, as it does
+    /// one sent over a week before or that says no time; a sending
+    /// whose write fails says none, and the link after it says of
+    /// them.
     pub(super) fn says_left(&self, left: &LeftToTheirs) {
         let Some((id, from)) = &left.first else {
             return;

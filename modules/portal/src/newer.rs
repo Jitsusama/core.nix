@@ -18,19 +18,19 @@
 //! ([`crate::again`]). Nothing is asked of the node, and no folder
 //! of any one system is named: a login that finds no `portal` in
 //! its folders, as a program run from where it was built, is told
-//! nothing.
+//! nothing. One started as `ostiole`, the program's other name, is
+//! looked for by that name.
 
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::called::called;
+
 /// How long what was read stands before it is read again: an update
 /// is minutes in the making, and a read is a few folders looked in.
 pub(crate) const EVERY: Duration = Duration::from_secs(60);
-
-/// The name the program is found by in the login's folders.
-const NAME: &str = "portal";
 
 /// What `portal` was as the window opened, and whether it is another
 /// now.
@@ -88,13 +88,14 @@ impl Newer {
     }
 }
 
-/// The file `portal` names in the first of `folders` that holds one,
+/// The file the program's name, as this run was started by it
+/// (called.rs), names in the first of `folders` that holds one,
 /// every link followed, as an update moves a link and no file. A
 /// folder named from wherever he stands is none of them.
 pub(crate) fn installed(folders: &OsStr) -> Option<PathBuf> {
     let whole = env::split_paths(folders).filter(|folder| folder.is_absolute());
     let file = whole
-        .map(|folder| folder.join(NAME))
+        .map(|folder| folder.join(called()))
         .find(|file| file.is_file())?;
     // A link that leads nowhere is an update half made, which is
     // read as nothing found and is no fault to tell.
@@ -204,5 +205,17 @@ mod tests {
         fs::remove_file(store.join("two/portal")).expect("the build is taken");
         assert_eq!(newer.read(now), None, "a link to nothing read as another");
         assert!(!newer.stands(), "a link to nothing said as newer");
+    }
+
+    #[test]
+    fn one_started_by_its_other_name_is_looked_for_by_that_name() {
+        let state = State::of("newer-other-name");
+        let (bin, store) = profile(&state, "one");
+        // The other name leads to another build than `portal` does.
+        symlink(store.join("two/portal"), bin.join("ostiole")).expect("its link");
+        let found = |name| crate::called::started_by(name, || installed(bin.as_os_str()));
+        let build = |build: &str| store.join(build).join("portal").canonicalize().ok();
+        assert_eq!(found("ostiole"), build("two"), "by its other name");
+        assert_eq!(found("portal"), build("one"), "by its first name");
     }
 }

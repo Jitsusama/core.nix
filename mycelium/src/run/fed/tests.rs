@@ -66,11 +66,11 @@ async fn fed_all(words: Vec<String>, input: Vec<u8>, ended: bool) -> (Vec<u8>, V
     }
 }
 
-// A lead's ruling of 12 December 2026, its fourth term: no end waits
-// to write while it has something to read. `cat` says each byte back
-// as it reads it, so a step that fed the whole input before it handed
-// on what the command said would stand still once the command's pipe
-// and its own backlog were full, well short of this much.
+// No end waits to write while it has something to read. `cat` says
+// each byte back as it reads it, so a step that fed the whole input
+// before it handed on what the command said would stand still once
+// the command's pipe and its own backlog were full, well short of
+// this much.
 #[tokio::test]
 async fn a_command_that_answers_as_it_reads_is_fed_its_whole_input_and_then_its_end() {
     let input = input_of(4 * 1024 * 1024 + 3);
@@ -112,6 +112,48 @@ async fn input_that_stops_coming_before_its_end_is_said_stops_the_command_which_
     );
 }
 
+// A `feed` that let go of the command's input as its pieces stopped
+// coming would pass every other case, since each of them stops the
+// command in the same breath as that input would close. Nothing
+// stops this command: what `feed` hands back is all that keeps it
+// from reading an end.
+#[tokio::test]
+async fn pieces_that_stop_short_hand_the_commands_input_back_open_so_it_reads_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let read_its_end = dir.path().join("read-its-end");
+    let mut child = tokio::process::Command::new("/bin/sh")
+        .args(["-c", r#"cat > /dev/null; : > "$0""#])
+        .arg(&read_its_end)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("the command starts");
+    let (feeder, pieces) = pieces();
+    let feeding = tokio::spawn(feed(child.stdin.take(), pieces));
+    let some = feeder.send(Some(b"some of it".to_vec())).await;
+    assert!(some.is_ok(), "a piece is taken while the feeding stands");
+    drop(feeder);
+    let short = tokio::time::timeout(PATIENCE, feeding)
+        .await
+        .expect("the feeding ends once its pieces stop coming")
+        .expect("the feeding ran to its end");
+    assert!(
+        matches!(short, Err(Some(_))),
+        "the command's input is handed back open: {short:?}"
+    );
+    assert!(
+        !read_its_end.exists(),
+        "the command read an end while its input was held open"
+    );
+    drop(short);
+    let ended = tokio::time::timeout(PATIENCE, child.wait())
+        .await
+        .expect("the command ends once its input is let go");
+    assert!(
+        read_its_end.exists(),
+        "the command read its end only as what was handed back was let go: {ended:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     let input = input_of(1024 * 1024);
@@ -120,19 +162,22 @@ async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     assert_eq!(ended, Ran::Exited(3), "and its own end");
 }
 
-// A link the other machine dialled answers a fed run in a few words
-// of its own, knowing neither machine's name as its asker would say
-// it; the node says them to the asker naming both, and what works.
-// Any other refusal of a link's is the asker's as it came.
+// The node's end of a link the other machine dialled answers a fed
+// run that link's process is too old for in a few words of its own,
+// knowing neither machine's name as its asker would say it; the
+// node says them to the asker naming both, and what works. Any
+// other refusal of a link's is the asker's as it came.
 #[test]
-fn a_fed_run_for_a_machine_that_dialled_in_is_refused_naming_both_machines() {
+fn a_fed_run_for_a_link_from_before_its_input_is_refused_naming_both_machines() {
     assert_eq!(
-        afar(DIALLED_IN.to_owned(), ("kestrel", "skiff")),
-        "kestrel is reached from skiff only by a link kestrel dialled, and such a link carries \
-         no run's input yet, so nothing was started and none of its input was sent: no call \
-         of mycelium's feeds a run there yet: a session that meets this tells its \
-         orchestrator, as a finding",
-        "the words of a link the other machine dialled"
+        afar(FROM_AN_OLDER_LINK.to_owned(), ("kestrel", "skiff")),
+        format!(
+            "the link kestrel dialled to skiff was made by a build older than --input, so \
+             nothing was started and none of its input was sent: no call of mycelium's feeds \
+             a run on kestrel until that link is made again by a newer build: {}",
+            crate::acts::TELLS
+        ),
+        "the words of a link from before the word"
     );
     assert_eq!(
         afar(

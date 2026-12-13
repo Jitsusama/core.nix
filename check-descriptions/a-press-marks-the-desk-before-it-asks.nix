@@ -1,0 +1,10 @@
+''
+  what a press on the Marked Away row runs writes the desktop's mark of someone at the keys
+  before it asks the harness's door, over a mark long stale and where there was none, asks the
+  door as the harness's word is asked and passes on what it says and exits with, runs no door
+  that isn't there and says the way that works, only looks when asked whether one is there,
+  refuses a wrong asking, and asks the door all the same where the mark can't be written or no
+  runtime folder is told of, with a node stood in; and the shell's Options, as an account
+  writes them, name say-back and the door in the harness's install for the press and for the
+  look
+''
