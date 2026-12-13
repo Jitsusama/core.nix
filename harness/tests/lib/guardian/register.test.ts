@@ -529,7 +529,7 @@ describe("registerGuardian over the checks a wait names", () => {
 
 		const result = await handler()(
 			waitEvent({
-				doneWhen: { check: 'git push "$(git branch --show-current)"' },
+				doneWhen: { check: "pushed=$(git push --force)" },
 			}),
 			ctx(true),
 		);

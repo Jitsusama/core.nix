@@ -6,12 +6,23 @@
  * rewriting (event.input.command mutation) occurs. All
  * guardians route through here.
  *
- * A command is reviewed where it is written. A bash call's is its
- * own; a wait on the person may name checks, commands run later for
- * its session or by the desktop's daemon with no tool call of their
- * own, so each is reviewed as the wait is said, and a refusal of one
- * refuses the call. Not held: an interceptor that is no guardian
- * reads a bash call alone.
+ * A command is read where it is written. A bash call's is its own. A
+ * wait on the person may name checks: commands kept in the item and
+ * run later, again and again, for its session or by the desktop's
+ * daemon, with no tool call of their own and nobody there to ask. So
+ * a check may only look: one a guardian would review, or can't read
+ * whole, refuses the call as the wait is said, with or without a
+ * screen and in any mode but off, and nothing is asked, mended or
+ * said of it. Every guardian registered here reads them, another
+ * package's too.
+ *
+ * Not held: a check is read once, as the wait is said, against the
+ * session's folder and where its tools point then, and a script it
+ * runs as that file stood. A check already kept, one another writer
+ * of the waiting folder lays and one said by a session on older code
+ * are never read. Of the gates that are no guardian (a build kept
+ * off the person's machine, a typed push, a habit), only the one over
+ * a session's ending reads a check; the rest read a bash call alone.
  */
 
 import {
@@ -29,11 +40,13 @@ import { reportGuard } from "./report.ts";
 import { saidOnResults } from "./said.ts";
 import type { CommandGuardian } from "./types.ts";
 
-/** A command a tool call holds, and how a rewrite of it is written back. */
-interface Held {
-	readonly command: string;
-	readonly rewrite: (to: string) => void;
-}
+/**
+ * A command a tool call holds: a bash call's own, with how a rewrite
+ * of it is written back, or a wait's check, by the place naming it.
+ */
+type Held =
+	| { readonly command: string; readonly rewrite: (to: string) => void }
+	| { readonly command: string; readonly check: string };
 
 /** The tool whose call names checks, and where each is in its input. */
 const WAIT_TOOL = "mesh_wait";
@@ -60,14 +73,7 @@ function commandsHeld(event: ToolCallEvent): Held[] {
 		const when = input[name];
 		if (typeof when !== "object" || when === null) return [];
 		if (!("check" in when) || typeof when.check !== "string") return [];
-		return [
-			{
-				command: when.check,
-				rewrite: (to) => {
-					(when as { check: string }).check = to;
-				},
-			},
-		];
+		return [{ command: when.check, check: name }];
 	});
 }
 
@@ -128,6 +134,7 @@ export interface RegisterGuardianOptions {
  * If the review returns a rewrite, the command is mutated
  * before allowing execution. Blocks are returned directly. What the
  * guardian has to say of a call it let run rides that call's result.
+ * A wait's check stops short of review: what would reach it is refused.
  */
 export function registerGuardian<T>(
 	pi: ExtensionAPI,
@@ -148,13 +155,34 @@ export function registerGuardian<T>(
 		if (line !== undefined) say(toolCallId, line);
 	};
 
+	/**
+	 * The refusal of a wait for its check at `place`, unless the guard
+	 * is off. It says which check and how the item is still laid, since
+	 * the call it refuses names much besides.
+	 */
+	const checkRefused = (
+		place: string,
+		why: string,
+	): ToolCallEventResult | undefined => {
+		if (modeNow() === "off") {
+			if (trackedName) record(trackedName, { kind: "allowed" });
+			return;
+		}
+		const guard = trackedName ? `the ${trackedName} guard` : "a guard";
+		const reason = `A wait's check is kept and run later, again and again, with nobody there to ask, so it may only look. Its ${place} check is one ${guard} ${why}. Nothing was kept: say the wait again with a check that changes nothing, or with ${place}: { by: "person" }.`;
+		if (trackedName) record(trackedName, { kind: "blocked", reason });
+		return { block: true, reason };
+	};
+
 	/** One command through the pipeline: its refusal, or nothing. */
 	const reviewed = async (
 		held: Held,
 		toolCallId: string,
 		ctx: ExtensionContext,
 	): Promise<ToolCallEventResult | undefined> => {
-		if (!ctx.hasUI && !options?.enforceWithoutUI) {
+		// A check's refusal needs no screen, and it is run later where
+		// one may be.
+		if (!("check" in held) && !ctx.hasUI && !options?.enforceWithoutUI) {
 			if (trackedName) record(trackedName, { kind: "skipped", why: "no-ui" });
 			return;
 		}
@@ -191,6 +219,9 @@ export function registerGuardian<T>(
 				record(trackedName, { kind: "skipped", why: "detect-miss" });
 			return;
 		}
+		if (unsupported && "check" in held) {
+			return checkRefused(held.check, "can't read whole");
+		}
 		if (unsupported) {
 			if (mode === "block") {
 				if (trackedName)
@@ -218,6 +249,7 @@ export function registerGuardian<T>(
 				record(trackedName, { kind: "skipped", why: "parse-null" });
 			return;
 		}
+		if ("check" in held) return checkRefused(held.check, "would review");
 
 		const result = await guardian.review(parsed, ctx, mode);
 		if (!result) {
