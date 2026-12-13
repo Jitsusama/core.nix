@@ -294,3 +294,137 @@ async fn a_machine_held_by_its_reach_is_told_no_title_of_a_quest_kept_home_which
         "the log says tern is told as a room is, and what each machine is taken for: {told}"
     );
 }
+
+// No case sent a held end an ask before the other end said its
+// machine, which a worker's end weighs as a worker's and a held
+// end, given no worker's standing, had to be made to refuse. Skiff
+// says a reach and its node gives no answer of what it guards;
+// tern, yet to say its machine, sends a steer and asks for a
+// quest. Each is refused until tern says what it declares.
+#[tokio::test]
+async fn an_end_held_by_its_reach_refuses_what_an_end_yet_to_say_its_machine_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let answers = Arc::new(AtomicBool::new(false));
+    let reach = json!({"reach": ["cove"], "outlives": [], "costs_money": false, "taints": []});
+    let (mut lines, mut far, _starting) =
+        skiff_unanswered(dir.path(), Memory::default(), reach, &answers).await;
+
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    says(&mut far, &[a_steer(), quest_asked(3, TOP)]).await;
+    let asked = |frame: &Frame| matches!(frame, Frame::Started { ask: 3, .. });
+    let heard = heard_until(&mut lines, asked).await;
+
+    let refused = |ask: u64| {
+        heard.iter().find_map(|frame| match frame {
+            Frame::Started {
+                ask: of,
+                reply: Err(why),
+            } if *of == ask => Some(why.as_str()),
+            _ => None,
+        })
+    };
+    assert_eq!(
+        refused(2),
+        Some("skiff takes no steers from tern until it says what it declares"),
+        "the steer: {heard:?}"
+    );
+    assert_eq!(
+        refused(3),
+        Some("skiff answers no quest for tern until it says what it declares"),
+        "the quest asked: {heard:?}"
+    );
+}
+
+/// What skiff's end, behind a node that says its machine declares
+/// what `skiff` holds and gives no answer of what it guards,
+/// answers tern, which a pinned key proved and which says its
+/// machine as `tern` does: a start as 1, all else a worker asks as
+/// 2 to 7, and as 8 a build of mycelium its node proved and passes
+/// on, which a worker beside that a key proved is let.
+async fn a_proven_end_asks_all(skiff: Value, tern: Frame) -> BTreeMap<u64, Reply> {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let answers = Arc::new(AtomicBool::new(false));
+    let proven = Proven {
+        by: member("skiff"),
+        far: "tern".to_owned(),
+    };
+    let (mut lines, mut far, _starting) =
+        skiff_unanswered_judging(proven, dir.path(), Memory::default(), skiff, &answers).await;
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+
+    let start: Start =
+        serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
+            .expect("a start");
+    let mut asks = vec![
+        tern,
+        Frame::Start {
+            ask: 1,
+            start: Box::new(start),
+            within: None,
+        },
+    ];
+    asks.extend(all_else_a_worker_asks());
+    asks.push(Frame::Take {
+        ask: 8,
+        from: "tern".to_owned(),
+        kind: crate::take::Kind::Mycelium,
+        path: a_build().into(),
+        passed: true,
+        onward: crate::take::Onward::No,
+    });
+    says(&mut far, &asks).await;
+    let mut answered = BTreeMap::new();
+    answered_each(&mut lines, &mut answered, 8).await;
+    answered
+}
+
+// What only a worker beside is let, a pinned key having proved it,
+// is a worker's standing, which a reach gives no machine. So a key
+// that proved tern opens nothing to it where a reach holds either
+// end: a worker's end refuses a held tern each thing it asks, the
+// build of mycelium a proven worker beside is let among them, in
+// the words it says an end not known to be lasting, and an end
+// whose own machine is held refuses a worker each as any worker is
+// refused, where it was told what proof it lacked.
+#[tokio::test]
+async fn a_key_that_proved_a_machine_opens_nothing_to_it_where_a_reach_holds_either_end() {
+    let worker = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
+    let reach = json!({"reach": ["cove"], "outlives": [], "costs_money": false, "taints": []});
+    let does = [
+        "starts nothing for",
+        "takes no steers from",
+        "updates nothing for",
+        "runs nothing for",
+        "carries nothing for",
+        "ends nothing for",
+        "takes no build for",
+        "takes no build for",
+    ];
+    let each = |said: &dyn Fn(&str) -> String| -> BTreeMap<u64, Reply> {
+        (1..)
+            .zip(does)
+            .map(|(ask, does)| (ask, Err(said(does))))
+            .collect()
+    };
+
+    let of_held = a_proven_end_asks_all(worker, tern_reaching_cove()).await;
+    let waits = |does: &str| {
+        format!(
+            "skiff {does} tern until tern says what it declares after skiff's node has said \
+             what it guards, which skiff's end asks of it at each keep of this link until an \
+             answer comes; where none comes, ask whoever started skiff's node"
+        )
+    };
+    assert_eq!(
+        of_held,
+        each(&waits),
+        "a worker's end, of a machine held by its reach that a key proved"
+    );
+
+    let by_held = a_proven_end_asks_all(reach, tern_declaring(Some(declares(true)))).await;
+    assert_eq!(
+        by_held,
+        each(&|does| format!("skiff {does} a worker")),
+        "an end held by its reach, of a worker a key proved"
+    );
+}
