@@ -5,6 +5,8 @@
 //! with nothing made, where they run as another, as a room's do. A
 //! folder so named in the tree is meant before the word, and on a
 //! room beside the word is a folder still.
+//! As a zone there, the word asks that machine for a folder of the
+//! lane's own and no tree.
 //!
 //! The person, 10 December 2026: "it is possible that I will something
 //! need to sprout something with no repo associated with it".
@@ -267,4 +269,69 @@ async fn beside_a_zone_whose_path_only_ends_in_the_word_is_a_zone_still() {
         !start.command.iter().any(told),
         "its session told nothing of having no repository: {start:?}"
     );
+}
+
+// The word named as a zone on a machine beside asks there what it
+// asks here: the start names a folder of the lane's own, by an id
+// made here, and no zone, as the person's own sprout with no
+// repository on a machine named does. A node that knows no such word
+// would look for it as a zone, so naming none is what has the machine
+// it lands on cut no tree whatever build its node is.
+#[tokio::test]
+async fn beside_the_word_as_a_zone_asks_a_folder_of_the_lanes_own_and_no_tree() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    let mut named = Vec::new();
+    for (machine, word, asks) in [("tern", "none", &tern), ("wren", "None", &wren)] {
+        let asked = json!({"words": ["plan the trip"], "on": machine, "zone": word});
+        if let Err(why) = sprouts(&skiff, asked).await {
+            panic!("asked for {word} on {machine}, a lane begins with no repository: {why}");
+        }
+        let asked = asks.lock().expect("what it was asked").clone();
+        let [start] = asked.as_slice() else {
+            panic!("{machine} is asked one start: {asked:?}");
+        };
+        assert_eq!(
+            start.zone, None,
+            "{machine} is named no zone, so it cuts no tree: {start:?}"
+        );
+        let own = start.folder.as_deref().and_then(crate::sprout::own_id);
+        assert!(
+            own.is_some(),
+            "{machine} is named a folder of the lane's own, by a sprout's id: {start:?}"
+        );
+        let told = |word: &String| {
+            word.contains("plan the trip") && word.contains("asked for with no repository")
+        };
+        assert!(
+            start.command.iter().any(told),
+            "its session is told its words, and after them that it has no repository: {start:?}"
+        );
+        assert!(
+            crate::sprout::is_a_sprouts(&start.command) && start.strict,
+            "by a sprout's own command, begun only where it is named: {start:?}"
+        );
+        assert_eq!(
+            start.work.fence.as_ref().map(|fence| fence.kind),
+            Some(crate::placement::FenceKind::Fence),
+            "declaring the agent fence, as any lane beside does: {start:?}"
+        );
+        named.push(start.folder.clone());
+    }
+    assert_ne!(named[0], named[1], "each a folder no other lane has");
+    let log = crate::lines::said();
+    for machine in ["tern", "wren"] {
+        let line = format!("4UHC5Q in 5e551011 sprouts a lane on {machine}, with no repository");
+        assert!(
+            log.contains(&line),
+            "the log says the lane on {machine} has no repository: {log:?}"
+        );
+    }
+    assert!(
+        !log.iter().any(|said| said.contains("in a tree cut there")),
+        "and of no tree cut for it: {log:?}"
+    );
+    assert!(!given.exists(), "and nothing is started on skiff");
 }
