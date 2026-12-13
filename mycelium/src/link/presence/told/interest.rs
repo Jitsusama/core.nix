@@ -58,7 +58,8 @@ use crate::store::Reading;
 /// lines a session pins above its window, written at each standing
 /// call, and `footer` the status line it says in parts for a viewer
 /// to draw, which moves as its step does: nothing on a worker reads
-/// or draws another machine's.
+/// or draws another machine's, but the status line of a session a
+/// viewer there shows ([`Cuts::watches`]).
 pub const LAUNCHER: [&str; 10] = [
     "trees",
     "usage",
@@ -69,8 +70,14 @@ pub const LAUNCHER: [&str; 10] = [
     "repo",
     "paused",
     "strip",
-    "footer",
+    FOOTER,
 ];
+
+/// The status line a session says in parts for a viewer to draw.
+/// It goes as the session's harness wrote it: no part of it is
+/// read or taken out here, so keeping what [`UNTOLD`] names out of
+/// it is the harness's.
+pub const FOOTER: &str = "footer";
 
 /// Whether a session is paused, which a room's node counts a team's
 /// stuck by: of the launcher's fields the one a room beside this one
@@ -465,16 +472,21 @@ pub fn cut(body: &Value, reads: Reads) -> Value {
 /// What was last cut of each session's body for a worker, so a body
 /// unchanged gives the same cut, known by pointer as the link's pacing
 /// knows a body, and a body changed only in what is cut away gives the
-/// cut before it.
+/// cut before it. And the sessions the worker's viewers show, as its
+/// end last named them: one of them read whole keeps its [`FOOTER`].
 #[derive(Debug, Default)]
 pub struct Cuts {
     /// Each session's body, how far it was read, and what was cut of it.
     cut: BTreeMap<String, (Arc<Value>, Reads, Arc<Value>)>,
+    /// Each session the worker's viewers show.
+    watched: BTreeSet<String>,
 }
 
 impl Cuts {
     /// What a worker reads of `session`'s `body`, as far as `reads`
-    /// says.
+    /// says, with its [`FOOTER`] where the worker's viewers show it
+    /// and it is read whole: the status line opens nothing to a
+    /// worker that reads the session as who it is alone.
     pub fn of(&mut self, session: &str, body: &Arc<Value>, reads: Reads) -> Arc<Value> {
         if let Some((last, was, kept)) = self.cut.get(session)
             && Arc::ptr_eq(last, body)
@@ -482,7 +494,13 @@ impl Cuts {
         {
             return Arc::clone(kept);
         }
-        let now = cut(body, reads);
+        let mut now = cut(body, reads);
+        if matches!(reads, Reads::Whole | Reads::Beside)
+            && self.watched.contains(session)
+            && let (Some(footer), Some(fields)) = (body.get(FOOTER), now.as_object_mut())
+        {
+            fields.insert(FOOTER.to_owned(), footer.clone());
+        }
         let kept = match self.cut.get(session) {
             Some((_, _, before)) if **before == now => Arc::clone(before),
             _ => Arc::new(now),
@@ -497,6 +515,20 @@ impl Cuts {
     /// Forgets `session`, which ended.
     pub fn ended(&mut self, session: &str) {
         self.cut.remove(session);
+    }
+
+    /// Takes `sessions` as those the worker's viewers show, in place
+    /// of those it held, and answers each named now and not before,
+    /// or before and not now: each is cut anew when next it is read.
+    pub fn watches(&mut self, sessions: BTreeSet<String>) -> Vec<String> {
+        let moved: Vec<String> = (self.watched.symmetric_difference(&sessions))
+            .cloned()
+            .collect();
+        for session in &moved {
+            self.cut.remove(session);
+        }
+        self.watched = sessions;
+        moved
     }
 }
 
