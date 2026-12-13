@@ -606,7 +606,9 @@ impl Carrier {
     /// after each look it fails in again, up to an hour, until a run
     /// there lands or a look finds the machine out of reach. A
     /// machine listed in two realms waits so in each by itself, a
-    /// look asking it once in each. A machine whose
+    /// look asking it once in each: a look lists a machine once in a
+    /// realm (`reach::others`), which is what has a wait grow once a
+    /// look. A machine whose
     /// node answers and
     /// whose run fails is in reach, so asking again each minute mends
     /// nothing a minute didn't: a room another machine made answers

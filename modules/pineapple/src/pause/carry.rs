@@ -32,14 +32,19 @@
 //! then on, until a run there fails or this daemon starts again. A
 //! machine that couldn't take what it was given is tried again after a
 //! minute, never sooner, for every stop at once; where the failure was
-//! one stop's alone, as below, only that stop waits.
+//! one stop's alone, as below, only that stop waits. Each wait is a
+//! name's in the realm it was asked in, none for mycelium's default
+//! (`waits.rs`): a name asked in two realms may be two machines, so it
+//! waits in each by itself, and what it takes in one ends no wait in
+//! the other.
 //!
 //! A resume or an end it couldn't take because the run never ran there,
 //! or the act asked of its node never reached it (`node.rs`),
 //! waits twice as long each time it fails so again, up to an hour, until
 //! the machine takes something: so a machine out of reach costs a run an
-//! hour, however many resumes and ends it is owed, not a run a minute
-//! forever. The resumes and ends it has failed share that one wait: when
+//! hour in each realm it is asked in, however many resumes and ends it
+//! is owed, not a run a minute forever. The resumes and ends it has
+//! failed in a realm share that one wait: when
 //! it ends, the resumes are tried before the ends, each in name order,
 //! and once one lands the rest follow in the same look. One it has never
 //! failed waits only the minute, once, so a resume Joel says now reaches
@@ -374,8 +379,8 @@ impl Carrier {
             at,
         };
         // The stops that stand go first, so where a failure holds a
-        // machine back from the rest of a look, its one try goes to the
-        // gift whose lateness leaves agents running.
+        // machine back in a realm from the rest of a look, its one try
+        // there goes to the gift whose lateness leaves agents running.
         let mut stops = stops;
         stops.sort_by_key(|(_, record)| !stands(record));
         self.read_as_now(at);

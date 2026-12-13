@@ -219,8 +219,9 @@ impl Carrier {
     /// Whether `machine` couldn't take what it was given and is still
     /// waiting out how long it waits for `gift` of `name`. Every gift
     /// waits at least the minute after its last failure, so a machine
-    /// that failed in this look is given nothing more in it, but for a
-    /// failure that was one stop's alone, which holds back that stop.
+    /// that failed in this look is given nothing more in it in the
+    /// realm it failed in, but for a failure that was one stop's
+    /// alone, which holds back that stop.
     pub(super) fn waits(&self, machine: Place<'_>, at: u64, gift: Gift, name: &str) -> bool {
         self.again_at(machine, gift, name)
             .is_some_and(|until| at < until)

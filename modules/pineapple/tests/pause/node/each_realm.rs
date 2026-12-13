@@ -505,5 +505,22 @@ fn a_realm_listed_after_a_machines_other_failed_is_asked_at_once() {
          where it failed not before it is out: {:?}",
         here.asked
     );
+    let within = look(&mut carrier, &in_two_realms(), &state, 3_000, &mut here);
+    let asked = runs_in(&here, "work");
+    look(
+        &mut carrier,
+        &in_two_realms(),
+        &state,
+        1_000 + AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (within, asked, runs_in(&here, "work")),
+        (Vec::new(), 1, 2),
+        "and the stop it took in the other realm ends no wait where it \
+         failed: it is asked there no sooner than its minute is out, and \
+         then"
+    );
     let _ = fs::remove_dir_all(&state);
 }

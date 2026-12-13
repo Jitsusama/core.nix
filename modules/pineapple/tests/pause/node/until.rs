@@ -411,9 +411,9 @@ fn a_machine_whose_run_fails_in_two_realms_waits_longer_in_each_by_itself() {
             vec!["builder".to_owned()]
         ),
         "a machine asked in two realms whose run fails in both waits in each \
-         by itself, each wait growing once a look: a minute, then two, not \
-         two and then eight; and Joel's row names it once, lacking the stop \
-         in both"
+         by itself, each wait growing once a look, a minute and then two, \
+         neither taking the other's growth; and Joel's row names it once, \
+         lacking the stop in both"
     );
     here.refusing = Some("run --realm work --need machine=builder");
 
