@@ -14,6 +14,7 @@ use super::standing::{Blocked, tended};
 use super::{FORKS, Machine, asked_with, json, machine, plan, running, scratch};
 
 mod lost;
+mod unlisted;
 mod unpaused;
 mod unread;
 

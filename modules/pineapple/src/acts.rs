@@ -255,18 +255,18 @@ fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<()> {
         found => {
             // Said of what that one read found: a record that held
             // nothing, resumed or in shadow, as `was` words it; a
-            // file that is no record (no bytes, torn, or JSON that
-            // is no object) as that; and nothing where no file was,
-            // or where a link led to none, whose place the write
-            // takes.
-            let held = match &found {
-                There::Record(record) => Some(was(record)),
+            // file that is no record, whatever `There::NoRecord`
+            // takes for one, as that; and nothing where no file
+            // was, or where a link led to none, whose place the
+            // write takes.
+            let said = match &found {
+                There::Record(one) => Some(was(one)),
                 There::NoRecord => Some(json!("no record")),
                 There::Nothing => None,
             };
-            if let Some(held) = held {
+            if let Some(said) = said {
                 journalled(&format!(
-                    "<5>writing Joel's stop of {id} over what held nothing there: {held}"
+                    "<5>writing Joel's stop of {id} over what held nothing there: {said}"
                 ));
             }
             return placed::place(&path, stop, Unsynced::Stands);
@@ -351,6 +351,7 @@ mod tests {
 
     mod holding;
     mod offered;
+    mod over;
     mod unread;
     mod weighed;
 

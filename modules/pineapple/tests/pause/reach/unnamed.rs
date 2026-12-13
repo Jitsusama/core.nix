@@ -59,7 +59,7 @@ fn a_want_of_a_mycelium_is_the_wait_said_only_of_the_steps_it_leaves() {
         (
             &[STARTS, unread],
             ", and no look tries again until that record reads as resumed, or is taken away, \
-             which undoes what it holds here alone",
+             which undoes what it holds here",
         ),
         (&[&answered], MINUTE),
         (&[&there], MINUTE),
