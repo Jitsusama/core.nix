@@ -480,7 +480,7 @@ async fn a_key_that_isnt_one_plain_word_ends_on_who_mends_it_and_no_flag() {
 }
 
 /// Why a machine whose room lacks a feed says it refuses a start.
-const LACKS_FEED: &str = "its room says a session there would lack feed (key lacks-feed); no \
+const LACKS_FEED: &str = "its own record says a session there would lack feed (key lacks-feed); no \
                           run is kept off";
 
 /// Osprey, its room saying a session there would lack a feed.

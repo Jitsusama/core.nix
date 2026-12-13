@@ -74231,7 +74231,7 @@ esac
         // The feed comes late: the room, up still, says it lacks nothing.
         osprey_links_lacking(&skiff, &[]);
         until_told(
-            "osprey's room says a session there would lack nothing, where it lacked \
+            "osprey's own record says a session there would lack nothing, where it lacked \
              delta as the time it was given to be handed that ran out",
         )
         .await;
@@ -74266,7 +74266,7 @@ esac
         );
         osprey_links_lacking(&skiff, &["github"]);
         until_told(
-            "osprey's room says a session there would lack github, where it lacked \
+            "osprey's own record says a session there would lack github, where it lacked \
              delta and github as the time it was given to be handed that ran out",
         )
         .await;
@@ -74625,7 +74625,7 @@ esac
         // Handed GitHub's sign-in: a name of those kept anew is gone.
         osprey_links_lacking(&skiff, &["delta"]);
         until_told(
-            "osprey's room says a session there would lack delta, where it lacked delta \
+            "osprey's own record says a session there would lack delta, where it lacked delta \
              and github as the time it was given",
         )
         .await;
@@ -75060,7 +75060,7 @@ esac
             .expect("the mark kept anew is watched, and taken out on a turn of its own");
         let taken = |lacked: &str| {
             let words = format!(
-                "osprey's room says a session there would lack nothing, where it lacked \
+                "osprey's own record says a session there would lack nothing, where it lacked \
                  {lacked} as the time it was given to be handed that ran out"
             );
             said.iter().any(|line| line.contains(&words))
