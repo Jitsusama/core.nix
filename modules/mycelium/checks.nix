@@ -12665,6 +12665,95 @@ onLinux {
         && linked "${key}\n" == { personal.one = key; }
       );
 
+  # An end of a link ends once the account's search path names another
+  # build than the one its key started, for its dialler to start that one
+  # (mycelium's src/install.rs), so a key that runs one build under a
+  # path that names another ends and begins its link each minute. A
+  # machine names the mycelium its link keys run in one option, core's
+  # where it names none, and a system that holds the account's home
+  # refuses a path that names another mycelium first, with both builds.
+  # The named build is a stand-in never built, since a key's line and a
+  # refusal are only read as text.
+  mycelium-link-keys-run-the-build-the-path-names =
+    let
+      named = pkgs.writeShellScriptBin "mycelium" "";
+      source = self.lib.mycelium // {
+        packages = lib.mapAttrs (_: _: { default = named; }) self.lib.mycelium.packages;
+      };
+      # A NixOS workstation linked from one machine, whose account's home
+      # is `home` besides its links and whose system says `system` besides.
+      machine =
+        home: system:
+        bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone = home // {
+              jitsusama.mycelium = links;
+            };
+          }
+          {
+            jitsusama.mycelium = {
+              account = "someone";
+              linkedFrom.personal.one = "ecdsa-sha2-nistp256 AAAAone";
+            }
+            // system;
+          }
+        ];
+      path = build: builtins.unsafeDiscardStringContext (toString build);
+      # Whether the one key line of `machine` runs `build`.
+      runs =
+        build: machine:
+        let
+          lines = machine.config.users.users.someone.openssh.authorizedKeys.keys;
+        in
+        lib.length lines == 1
+        && lib.hasPrefix ''restrict,pty,command="${path build}/bin/mycelium '' (
+          builtins.unsafeDiscardStringContext (lib.head lines)
+        );
+      # What `machine` refuses of its path and its keys, each message whole.
+      refused =
+        machine:
+        map (check: builtins.unsafeDiscardStringContext check.message) (
+          lib.filter (
+            check:
+            !check.assertion
+            && lib.hasPrefix "jitsusama.mycelium.linkedFrom: the search path of someone" check.message
+          ) machine.config.assertions
+        );
+      # Whether `machine` refuses a path naming `first` over keys that
+      # run `keyed`, and nothing else of the two.
+      refuses =
+        first: keyed: machine:
+        let
+          said = refused machine;
+        in
+        lib.length said == 1
+        && lib.hasInfix "names the mycelium ${path first} first" (lib.head said)
+        && lib.hasInfix "link keys run ${path keyed}:" (lib.head said);
+      ahead = {
+        home.packages = [ (lib.hiPrio named) ];
+      };
+      naming = {
+        linkEndFrom = source;
+      };
+      plain = machine { } { };
+      one = machine ahead naming;
+    in
+    holds "mycelium-link-keys-run-the-build-the-path-names"
+      "A machine can't name the mycelium its link keys run, or a system that holds the account's home lets the keys run another build than the account's search path names first."
+      (
+        runs keyedFor plain
+        && refused plain == [ ]
+        && runs named one
+        && refused one == [ ]
+        # The path names the node's build first and the keys stay core's.
+        && refuses named keyedFor (machine ahead { })
+        # The keys run the named build and the path stays core's.
+        && refuses keyedFor named (machine { } naming)
+        # A system that holds no home for the account reads no path.
+        && refused keyed == [ ]
+      );
+
   # The words each link key is pinned to, read from every line a machine's
   # system writes rather than typed again, are ones the locked mycelium
   # takes, so a renamed action or flag, or one newly required, fails here
