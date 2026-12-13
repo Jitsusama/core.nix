@@ -25,6 +25,7 @@ mod history;
 mod managers;
 mod own;
 mod steered;
+mod walked;
 mod watch;
 
 /// The one reference listed, and one that isn't.
