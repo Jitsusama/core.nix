@@ -98,6 +98,7 @@
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
+mod moved;
 mod parked;
 mod rousing;
 
@@ -118,6 +119,7 @@ use crate::receptor;
 use crate::record::{Session, State};
 use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes};
 use crate::store::{self, Store};
+use moved::{Moved, Waited, lowered_unsaid, moved};
 use rousing::Rousings;
 
 /// The kind of record that is one unit of the cover: what a receptor of
@@ -680,6 +682,8 @@ struct Held {
     /// Each session some of whose senses wait on a look that tells
     /// its fence.
     looks: BTreeMap<String, Look>,
+    /// Those of them taken before they waited ([`moved::Waited`]).
+    waited: Waited,
     /// Whether a cell waits on all cells' room for its senses' lines.
     crowded: bool,
     /// Whether a cell's change of senses waits to be taken, or a sense
@@ -790,11 +794,12 @@ impl Held {
             if let Some(look) = self.looks.get_mut(&waits.session) {
                 look.said = true;
             }
+            self.waited.said(&waits.session);
             lines.push(format!(
                 "mycelium: the look at this machine's processes didn't tell the fence of {}, \
                  with {} waiting on it, refused in {} unless a look tells it first",
                 named(&waits.address),
-                counted(waits.senses, "sense"),
+                counted(waits.ids.len(), "sense"),
                 counted(seconds_left(waits.left), "second")
             ));
         }
@@ -808,8 +813,8 @@ struct LookedFor {
     session: String,
     /// Its cell's address, its own word.
     address: String,
-    /// How many of its senses wait.
-    senses: usize,
+    /// Its senses that wait, by their want's ids.
+    ids: BTreeSet<String>,
     /// How long they still have to wait, in milliseconds.
     left: i64,
     /// Whether the log has yet to say that they wait.
@@ -869,7 +874,7 @@ fn look_waited(
         waiting.push(LookedFor {
             session: session.clone(),
             address: cell.address.clone(),
-            senses: unshown.len(),
+            ids: unshown.iter().map(|refused| refused.id.clone()).collect(),
             left: UNSHOWN_AT_MOST - now.saturating_sub(look.since),
             unsaid: !look.said,
         });
@@ -891,15 +896,6 @@ fn judged_wanted(cells: &BTreeMap<String, Cell>) -> BTreeSet<(String, String)> {
         taken.chain(unshown).map(keyed).collect::<Vec<_>>()
     };
     cells.iter().flat_map(wanted).collect()
-}
-
-/// The lines saying what moved of one cell's senses.
-#[derive(Default)]
-struct Moved {
-    /// Each sense no longer taken as it was.
-    lowered: Vec<String>,
-    /// Each sense newly taken, then each newly refused.
-    raised: Vec<String>,
 }
 
 impl Sensing {
@@ -1345,7 +1341,8 @@ impl Sensing {
         let mut held = self.lock();
         let asked = judged_wanted(&cells);
         let on_look = look_waited(&mut cells, &mut held.looks, now);
-        let (mut lines, changed, counted) = self.keep_settled(&mut held, cells, &asked, now);
+        let (mut lines, changed, counted) =
+            self.keep_settled(&mut held, cells, (&asked, &on_look), now);
         let roomed = held.rooms_ask(self.tray.asked_by_rooms(), now);
         held.behind |= !on_look.is_empty();
         lines.extend(held.look_said(&on_look, self.pace, now));
@@ -1362,7 +1359,7 @@ impl Sensing {
         &self,
         held: &mut Held,
         mut cells: BTreeMap<String, Cell>,
-        asked: &BTreeSet<(String, String)>,
+        (asked, on_look): (&BTreeSet<(String, String)>, &[LookedFor]),
         now: i64,
     ) -> (Vec<String>, bool, bool) {
         let pace = self.pace;
@@ -1376,6 +1373,7 @@ impl Sensing {
             stopped,
             gathered,
             crowded,
+            waited,
             ..
         } = held;
         *stopped = None;
@@ -1390,8 +1388,12 @@ impl Sensing {
         // room ahead of anything newly taken.
         let (mut unsaid, mut unsaid_of) = (0, 0);
         let mut raising = Vec::new();
+        let waiting = |session: &str| on_look.iter().find(|look| look.session == session);
+        waited.keep_only(|session| cells.contains_key(session) || waiting(session).is_some());
         for session in sessions {
-            let Moved { lowered, raised } = moved(was.get(&session), cells.get(&session));
+            let unshown = waiting(&session).map_or_else(BTreeSet::new, |look| look.ids.clone());
+            let (before, after) = (was.get(&session), cells.get(&session));
+            let Moved { lowered, raised } = moved(&session, before, after, &unshown, waited);
             if !lowered.is_empty() {
                 let said = paced.entry(counted_by(&session).to_owned()).or_default();
                 if lowered.len() <= said.room(pace.most).min(all.room(pace.all)) {
@@ -1411,12 +1413,7 @@ impl Sensing {
             }
         }
         if unsaid > 0 {
-            lines.push(format!(
-                "mycelium: {} of {} lowered with no line each, since senses have said all they \
-                 may in a minute",
-                counted(unsaid, "sense"),
-                counted(unsaid_of, "cell")
-            ));
+            lines.push(lowered_unsaid(unsaid, unsaid_of));
         }
         // Then what is newly said, longest waiting first.
         raising.sort();
@@ -1650,46 +1647,6 @@ fn stood(before: Option<&Cell>, after: Option<&Cell>) -> Option<Cell> {
         .refused
         .retain(|refused| after.refused.contains(refused));
     (!stands.taken.is_empty() || !stands.refused.is_empty()).then_some(stands)
-}
-
-/// The lines saying what moved of one cell's senses from `before` to
-/// `after`, either none where its session wasn't or isn't sensing: each
-/// sense no longer taken as it was, each newly taken, and each newly
-/// refused, with its cell's address and its want's id. A sense said
-/// anew under an id is one lowered and one taken.
-fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Moved {
-    let none = Cell::default();
-    let who = named(&after.or(before).unwrap_or(&none).address);
-    let (before, after) = (before.unwrap_or(&none), after.unwrap_or(&none));
-    let mut lines = Moved::default();
-    for wanted in &before.taken {
-        if !after.taken.contains(wanted) {
-            lines.lowered.push(format!(
-                "mycelium: {who} no longer senses {} ({})",
-                wanted.sense.unit(),
-                escaped(&wanted.id)
-            ));
-        }
-    }
-    for wanted in &after.taken {
-        if !before.taken.contains(wanted) {
-            lines.raised.push(format!(
-                "mycelium: {who} senses {} ({})",
-                wanted.sense.unit(),
-                escaped(&wanted.id)
-            ));
-        }
-    }
-    for refused in &after.refused {
-        if !before.refused.contains(refused) {
-            lines.raised.push(format!(
-                "mycelium: a sense of {who} ({}) isn't taken: {}",
-                escaped(&refused.id),
-                escaped(&refused.why)
-            ));
-        }
-    }
-    lines
 }
 
 /// The sessions two or more of `standing` name, each by the session
