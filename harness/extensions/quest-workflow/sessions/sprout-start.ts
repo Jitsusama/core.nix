@@ -306,13 +306,6 @@ async function sprouted(
 		locked ||= split === "locked";
 		if (split !== "held") unrecorded.push(UNSPLIT);
 	}
-	// The first words reach only the model, so the host's own log keeps
-	// what no quest log could, for whoever reads the machine later.
-	if (unrecorded.length > 0) {
-		process.stderr.write(
-			`[quest-workflow] the sprout of ${id} could log none of what it missed: ${unrecorded.join("; ")}\n`,
-		);
-	}
 	// A quest this start made on a cloud room is shared from it as the
 	// tool's create shares one, since the start makes its quest round the
 	// tool: asked last, its marks written. Its own replayed is
@@ -323,6 +316,14 @@ async function sprouted(
 	hints.firstWords = started(
 		`${sproutedWords(id, seed, joined, linkIs)}${unrecordedSaid(unrecorded)}${shared}${toldSaid(seed)}`,
 	);
+	// The first words reach only the model, so the host's own log keeps
+	// what no quest log could, for whoever reads the machine later: last,
+	// so a log that can't be written costs the words nothing.
+	if (unrecorded.length > 0) {
+		process.stderr.write(
+			`[quest-workflow] the sprout of ${id} could log none of what it missed: ${unrecorded.join("; ")}\n`,
+		);
+	}
 }
 
 /**
