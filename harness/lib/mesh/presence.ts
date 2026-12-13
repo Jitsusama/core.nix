@@ -908,7 +908,8 @@ export function createPresences(
 			try {
 				writes.now(path, null);
 			} catch {
-				// Left for the next sweep, as removeQuietly leaves it.
+				// Left for the next sweep; no landing lets the mirror's copy go.
+				folder().drop(path);
 			}
 		},
 		// A presence is current while its peer is, so only what a publish staged
