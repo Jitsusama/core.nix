@@ -3,11 +3,14 @@
 //!
 //! The stand-in nix keeps each hold it is asked for as a line of
 //! `held`: how many builds it had been asked for by then, nothing where
-//! none, and the words it was given. It makes no link and spares no
-//! file, so the cases of `obtaining.rs` lose theirs as before. Where a
-//! case wrote `unheld`, it says those words and fails.
+//! none, and the words it was given. It writes a file where the link
+//! was to be and spares no file of the store's, so the cases of
+//! `obtaining.rs` lose theirs as before. Where a case wrote words in
+//! `unheld`, it says them and fails; where `unheld` is empty, it ends
+//! well and writes nothing. Each build asked for while the last link
+//! asked for is there is a line of `stood`.
 
-use std::fs;
+use std::fs::{self, File};
 use std::path::PathBuf;
 
 use super::building::kept_as_files;
@@ -47,6 +50,12 @@ fn holds(stand_in: &StandIn) -> Vec<Hold> {
         .collect()
 }
 
+/// How many builds the stand-in was asked for while a link stood.
+fn stood(stand_in: &StandIn) -> usize {
+    let stood = fs::read_to_string(stand_in.path("stood")).unwrap_or_default();
+    stood.lines().count()
+}
+
 // A derivation only evaluated has no root, and Nix collects by itself
 // as a build starts where the disk is short: on 13 December a build's
 // own start took files it was handed, twice in one run, which failed
@@ -76,6 +85,11 @@ fn a_build_holds_each_file_it_is_handed_before_it_starts_and_lets_go_after() {
         stand_in.built(),
         format!("{BUILT} {}^* {}^*\n", files[0], files[1]),
         "the build wasn't asked for as before"
+    );
+    assert_eq!(
+        stood(&stand_in),
+        1,
+        "the link wasn't there while the build it holds for ran: {said}"
     );
     let folder = holds[0].link.parent().expect("a folder of the links");
     assert!(
@@ -117,6 +131,65 @@ fn a_hold_nix_cant_make_is_said_and_the_build_goes_on_without() {
     );
 }
 
+// Nix's end is no proof of a link: one that ends well having made
+// none holds nothing, and a build told it was held would be the one
+// that loses its files with nothing said.
+#[test]
+fn a_hold_nix_ends_well_on_having_made_no_link_is_said_as_no_hold() {
+    let stand_in = kept_as_files("rooting-no-link", &[]);
+    fs::write(stand_in.path("unheld"), "").expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    let holds = holds(&stand_in);
+    let line = format!(
+        "couldn't be held against a collection, so it is built without: Nix ended well and \
+         made no link at {}\n",
+        holds[0].link.display()
+    );
+    assert_eq!(
+        (said.matches(&line).count(), stood(&stand_in)),
+        (1, 0),
+        "a hold that made no link wasn't said once as none: {said}"
+    );
+}
+
+// A run ended by a signal removes nothing, and its links would hold
+// their files for as long as the temporary folder stands: each hold
+// first removes the folders no run holds any more. A run holds its
+// folder by a lock, which goes with the run however it ends.
+#[test]
+fn a_hold_removes_the_folders_no_run_holds_and_leaves_one_a_run_does() {
+    let stand_in = kept_as_files("rooting-swept", &[]);
+    let under = std::env::temp_dir().join("changed-checks-held");
+    let own = std::process::id();
+    let (left, live) = (
+        under.join(format!("left-by-{own}")),
+        under.join(format!("held-by-{own}")),
+    );
+    for folder in [&left, &live] {
+        fs::create_dir_all(folder).expect("a hold's folder");
+        fs::write(folder.join("held"), "").expect("a link");
+    }
+    let holding = File::open(&live).expect("opened");
+    holding.lock().expect("held as a run holds its own");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    let stands = (left.exists(), live.join("held").exists());
+    drop(holding);
+    fs::remove_dir_all(&live).expect("removed");
+    assert_eq!(
+        stands,
+        (false, true),
+        "the folder no run held was to go and the one a run held to stay: {said}"
+    );
+}
+
 #[test]
 fn a_build_handed_no_file_asks_for_no_hold() {
     let stand_in = StandIn::new("rooting-no-file");
@@ -154,5 +227,10 @@ fn a_build_once_more_holds_the_files_it_is_handed_again() {
     assert_ne!(
         holds[0].link, holds[1].link,
         "two builds of one run were held by one link"
+    );
+    assert_eq!(
+        stood(&stand_in),
+        2,
+        "each build's link wasn't there while that build ran: {said}"
     );
 }

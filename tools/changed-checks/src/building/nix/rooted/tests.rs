@@ -1,89 +1,103 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::Path;
 
-use super::{Rooted, left_behind};
+use super::{files, left_behind, own_name};
 use crate::scratch::Scratch;
 
-/// A folder `under` named `name`, holding a link as a hold's does.
+/// A folder in `under` named `name`, holding a link as a hold's does.
 fn left(under: &Path, name: &str) {
     let folder = under.join(name);
     fs::create_dir_all(&folder).expect("a hold's folder");
     fs::write(folder.join("held"), "").expect("a link");
 }
 
-/// The folders `under`, by name, in order.
+/// What is in `under`, by name, in order.
 fn standing(under: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(under)
-        .expect("listed")
-        .map(|folder| {
-            folder
-                .expect("a folder")
-                .file_name()
-                .into_string()
-                .expect("text")
-        })
-        .collect();
+    let name = |entry: std::io::Result<fs::DirEntry>| {
+        let name = entry.expect("an entry").file_name();
+        name.into_string().expect("a name that is text")
+    };
+    let mut names: Vec<String> = fs::read_dir(under).expect("listed").map(name).collect();
     names.sort();
     names
 }
 
 // A run ended by a signal removes nothing, and its links hold their
-// files for as long as the temporary folder stands.
+// files for as long as the temporary folder stands. A run that goes on
+// holds its folder by a lock, whatever its number is to another run.
 #[test]
-fn a_hold_left_by_a_run_that_is_gone_is_removed_and_a_live_runs_is_kept() {
+fn a_folder_no_run_holds_is_removed_and_one_a_run_holds_is_kept() {
     let scratch = Scratch::new("rooted-left-behind");
-    let (under, running) = (scratch.join("held"), scratch.join("proc"));
-    let own = std::process::id();
-    for run in [own, 7] {
-        fs::create_dir_all(running.join(run.to_string())).expect("a program that runs");
-    }
-    let (mine, live) = (format!("{own}-0"), "7-3");
-    for name in [
-        mine.as_str(),
-        live,
-        "8-0",
-        "8-12",
-        "8",
-        "8-x",
-        "-1",
-        "notes",
-    ] {
+    let under = scratch.join("held");
+    for name in ["gone", "live"] {
         left(&under, name);
     }
+    let live = File::open(under.join("live")).expect("opened");
+    live.lock().expect("held as a run holds its own");
 
-    left_behind(&under, &running);
+    left_behind(&under);
 
-    let mut kept = vec![mine.as_str(), live, "8", "8-x", "-1", "notes"];
-    kept.sort_unstable();
     assert_eq!(
         standing(&under),
-        kept,
-        "only the folders of the run that is gone, 8-0 and 8-12, were to go"
+        ["live"],
+        "only the folder no run held was to go"
+    );
+}
+
+// A folder being made is empty until its run has locked it, and what
+// isn't a folder is no hold's: a sweep that took either would take a
+// build's hold as it is made, or a file somebody else put there.
+#[test]
+fn an_empty_folder_a_file_and_a_link_are_left_as_they_are() {
+    let scratch = Scratch::new("rooted-left-alone");
+    let (under, elsewhere) = (scratch.join("held"), scratch.join("elsewhere"));
+    left(&elsewhere, "kept");
+    fs::create_dir_all(under.join("being-made")).expect("a folder");
+    fs::write(under.join("notes"), "").expect("a file");
+    std::os::unix::fs::symlink(&elsewhere, under.join("linked")).expect("a link");
+
+    left_behind(&under);
+    left_behind(&scratch.join("none-yet"));
+
+    assert_eq!(
+        (standing(&under), standing(&elsewhere)),
+        (
+            vec!["being-made".to_owned(), "linked".into(), "notes".into()],
+            vec!["kept".to_owned()]
+        ),
+        "the sweep took what was no hold a run had left"
     );
 }
 
 #[test]
-fn nothing_is_removed_where_the_machine_names_no_program_that_runs() {
-    let scratch = Scratch::new("rooted-no-proc");
-    let (under, running) = (scratch.join("held"), scratch.join("proc"));
-    fs::create_dir_all(&running).expect("a place that names none");
-    left(&under, "8-0");
-
-    left_behind(&under, &running);
-    left_behind(&scratch.join("none-yet"), &running);
-
+fn only_a_word_that_hands_nix_a_file_names_one_to_hold() {
+    let words = [
+        "/nix/store/a.drv^*".to_owned(),
+        "flake#checks.x86_64-linux.a".to_owned(),
+        "/nix/store/b.drv".to_owned(),
+        "/nix/store/c.drv^*".to_owned(),
+    ];
     assert_eq!(
-        standing(&under),
-        ["8-0"],
-        "a folder was removed where nothing says its run is gone"
+        files(&words),
+        ["/nix/store/a.drv", "/nix/store/c.drv"],
+        "the files to hold weren't those handed with ^* after them, without it"
     );
 }
 
+// Runs that can't see each other's programs can have one number and
+// one temporary folder: a name made of the number alone had two builds
+// write, and then remove, each other's links.
 #[test]
-fn words_that_name_no_file_are_held_by_nothing() {
-    let words = ["flake#checks.x86_64-linux.a".to_owned()];
-    assert!(
-        Rooted::of(&words).is_none() && Rooted::of(&[]).is_none(),
-        "a hold was made of words that hand Nix no file"
+fn two_holds_of_one_run_are_never_named_alike() {
+    let (first, second) = (own_name(), own_name());
+    assert_ne!(first, second, "two holds of one run shared a folder's name");
+    let parts = |name: &str| name.split('-').count();
+    assert_eq!(
+        (
+            parts(&first),
+            first.starts_with(&std::process::id().to_string())
+        ),
+        (3, true),
+        "a hold's name wasn't its run's number, the time and a count: {first}"
     );
 }

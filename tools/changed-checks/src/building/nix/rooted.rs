@@ -16,16 +16,24 @@
 //! build's own, removed when the build ends; a root whose link is gone
 //! holds nothing.
 //!
+//! A run ended by a signal removes nothing, and its links would hold
+//! their files, and every source those name, for as long as the
+//! temporary folder stands. So a build holds its folder by a lock,
+//! which goes with the run however it ends, and each hold first
+//! removes the folders no run holds any more. A lock says so on any
+//! machine and between runs that can't see each other's programs,
+//! where a program's number says it only to those that share its list.
+//!
 //! A hold that can't be made is said, and the build goes on as it did
 //! before there was one: what a collection then takes is `once_more`'s
 //! to read.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::super::compared::again_said;
 use super::super::{standing, within};
@@ -40,37 +48,33 @@ const HELD_WITHIN: Duration = Duration::from_secs(60);
 /// The folder every build's links are under, in the temporary folder.
 const UNDER: &str = "changed-checks-held";
 
-/// Where the machine names the programs that run, each by its number.
-const RUNNING: &str = "/proc";
-
 /// How many holds this run has asked for, so each has its own folder.
 static ASKED: AtomicUsize = AtomicUsize::new(0);
 
 /// The files a build was handed, held until this is dropped.
 pub struct Rooted {
     folder: PathBuf,
+    /// The lock on the folder, which says a run still holds it.
+    _alive: File,
+}
+
+/// The files among `words`: each a derivation's file with `^*` after
+/// it, as a build is handed one.
+fn files(words: &[String]) -> Vec<&str> {
+    let files = words.iter().filter_map(|word| word.strip_suffix("^*"));
+    files.collect()
 }
 
 impl Rooted {
-    /// Hold the files among `words`, each a derivation's file with
-    /// `^*` after it. None where no word is a file's, or where they
-    /// couldn't be held, why being said here.
+    /// Hold the files among `words`. None where no word is a file's,
+    /// or where they couldn't be held, why being said here.
     pub fn of(words: &[String]) -> Option<Self> {
-        let files: Vec<&str> = words
-            .iter()
-            .filter_map(|word| word.strip_suffix("^*"))
-            .collect();
+        let files = files(words);
         if files.is_empty() {
             return None;
         }
-        let under = std::env::temp_dir().join(UNDER);
-        left_behind(&under, Path::new(RUNNING));
-        let nth = ASKED.fetch_add(1, Ordering::Relaxed);
-        let held = Self {
-            folder: under.join(format!("{}-{nth}", std::process::id())),
-        };
-        match held.hold(&files) {
-            Ok(()) => Some(held),
+        match Self::under(&std::env::temp_dir().join(UNDER), &files) {
+            Ok(held) => Some(held),
             Err(why) => {
                 let of = match files.len() {
                     1 => "the one derivation this build is handed by its file".to_owned(),
@@ -86,31 +90,69 @@ impl Rooted {
         }
     }
 
+    /// Hold `files` in a folder of this build's own in `under`, having
+    /// removed from it what no run holds, or say why they aren't held.
+    fn under(under: &Path, files: &[&str]) -> Result<Self, String> {
+        let unmade = |folder: &Path, error: &io::Error| {
+            format!("{} couldn't be made or held: {error}", folder.display())
+        };
+        fs::create_dir_all(under).map_err(|error| unmade(under, &error))?;
+        // A link there would have the sweep remove folders elsewhere,
+        // and the temporary folder is one others can write in.
+        if !fs::symlink_metadata(under).is_ok_and(|found| found.is_dir()) {
+            return Err(format!("{} is no folder of its own", under.display()));
+        }
+        left_behind(under);
+        let folder = under.join(own_name());
+        fs::create_dir(&folder).map_err(|error| unmade(&folder, &error))?;
+        // Waited for: only a sweep holds a folder this new, for the
+        // moment it takes to find it empty.
+        let locked = File::open(&folder).and_then(|alive| alive.lock().map(|()| alive));
+        let alive = locked.map_err(|error| {
+            // Empty, so nothing is held by it: left where it can't go.
+            let _ = fs::remove_dir(&folder);
+            unmade(&folder, &error)
+        })?;
+        let held = Self {
+            folder,
+            _alive: alive,
+        };
+        held.linked(files)?;
+        Ok(held)
+    }
+
     /// Have Nix register a link to each of `files` in this hold's
-    /// folder, or say why none was.
-    fn hold(&self, files: &[&str]) -> Result<(), String> {
-        fs::create_dir_all(&self.folder)
-            .map_err(|error| format!("{} couldn't be made: {error}", self.folder.display()))?;
+    /// folder, or say why none was. Nix's end is no proof of one, so
+    /// the first link is looked for.
+    fn linked(&self, files: &[&str]) -> Result<(), String> {
+        let link = self.folder.join("held");
         let mut asking = Command::new("nix");
         asking
             .args(["build", "--out-link"])
-            .arg(self.folder.join("held"))
+            .arg(&link)
             .args(PURE)
             .args(standing())
             .args(files)
             .stdin(Stdio::null());
         let ended = within(asking, HELD_WITHIN).map_err(|error| match error.kind() {
-            io::ErrorKind::TimedOut => {
-                format!("Nix made no link within {} s", HELD_WITHIN.as_secs())
-            }
+            io::ErrorKind::TimedOut => format!(
+                "the ask for the links wasn't over within {} s",
+                HELD_WITHIN.as_secs()
+            ),
             _ => format!("running nix: {error}"),
         })?;
-        if ended.status.success() {
-            return Ok(());
+        if !ended.status.success() {
+            let said = String::from_utf8_lossy(&ended.stderr);
+            let last = said.lines().rev().find(|line| !line.trim().is_empty());
+            return Err(last.map_or_else(|| format!("nix {}", ended.status), str::to_owned));
         }
-        let said = String::from_utf8_lossy(&ended.stderr);
-        let last = said.lines().rev().find(|line| !line.trim().is_empty());
-        Err(last.map_or_else(|| format!("nix {}", ended.status), str::to_owned))
+        if fs::symlink_metadata(&link).is_err() {
+            return Err(format!(
+                "Nix ended well and made no link at {}",
+                link.display()
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -122,32 +164,39 @@ impl Drop for Rooted {
     }
 }
 
-/// Remove each folder `under` whose run is gone, by `running`, where
-/// the machine names the programs that run. A run ended by a signal
-/// removes nothing, and its links would hold their files, and every
-/// source those name, for as long as the temporary folder stands.
-///
-/// A folder is named for its run's number and a count. One whose name
-/// isn't so is left, and so is every folder where `running` names no
-/// program at all, as on a machine that has no such place: there
-/// nothing says which run is gone.
-fn left_behind(under: &Path, running: &Path) {
-    if !running.join(std::process::id().to_string()).exists() {
-        return;
-    }
-    // No folder yet is no hold left behind, and one that can't be
-    // listed is left for the run that can.
+/// A name no other hold has: this run's number, the time and how many
+/// holds the run had asked for. Runs that can't see each other's
+/// programs can share a number and a temporary folder, so the number
+/// alone names nothing.
+fn own_name() -> String {
+    let nth = ASKED.fetch_add(1, Ordering::Relaxed);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let nanos = now.map_or(0, |since| since.as_nanos());
+    format!("{}-{nanos}-{nth}", std::process::id())
+}
+
+/// Remove each folder in `under` that holds something and that no run
+/// holds by a lock. A link or a file there is left: only a folder is a
+/// hold's. An empty folder is left too, since one being made is empty
+/// until its run has locked it, and an empty one holds no file.
+fn left_behind(under: &Path) {
+    // One that can't be listed is left for the run that can.
     let Ok(folders) = fs::read_dir(under) else {
         return;
     };
     for folder in folders.filter_map(Result::ok) {
-        let name = folder.file_name();
-        let run = name.to_str().and_then(|name| name.split_once('-'));
-        let gone = run.is_some_and(|(run, nth)| {
-            let numbers = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-            numbers(run) && numbers(nth) && !running.join(run).exists()
-        });
-        if gone {
+        if !folder.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let Ok(held) = File::open(folder.path()) else {
+            continue;
+        };
+        // Held by a run, or by nothing this can tell: left as it is.
+        if !matches!(held.try_lock(), Ok(())) {
+            continue;
+        }
+        let holds = fs::read_dir(folder.path()).is_ok_and(|mut within| within.next().is_some());
+        if holds {
             // Left where it can't be removed: the next hold tries it.
             let _ = fs::remove_dir_all(folder.path());
         }
