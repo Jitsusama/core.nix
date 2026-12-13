@@ -18,7 +18,7 @@ use std::fs;
 use std::path::Path;
 
 use super::told::said_held;
-use super::words::{and, closed, one_line};
+use super::words::{and, closed, listed, one_line};
 use super::{Took, carry, file_of, undoing};
 use crate::resume;
 
@@ -95,34 +95,135 @@ pub struct Beside {
 /// so, and of a note torn under a stop resumed nothing here mends
 /// that.
 fn carried(beside: &Beside) -> String {
-    let unread = |what: &str| {
-        format!(
-            "; a stop given to other machines, or what is noted of one, couldn't be \
-             read here ({}), so agents on one may stay stopped",
-            closed(what)
-        )
-    };
-    let unread = beside.carried_unread.as_deref().map(unread);
-    format!("{}{}", owed(beside), unread.unwrap_or_default())
+    let owed = still_owed(&beside.carried, RESUME_OWED, usize::MAX);
+    let unread = beside.carried_unread.as_deref().map(given_unread);
+    let mut said = String::new();
+    for one in [owed, unread].into_iter().flatten() {
+        said.push_str("; ");
+        said.push_str(&one);
+    }
+    said
 }
 
-/// What [`carried`] says of each machine named as still owed a
-/// resume.
-fn owed(beside: &Beside) -> String {
-    let machines: Vec<&str> = beside.carried.iter().map(String::as_str).collect();
-    match machines.len() {
-        0 => String::new(),
-        1 => format!(
-            "; {} is still owed the resume of a stop resumed here, which the daemon \
-             gives, trying until it takes it",
-            one_line(machines[0], " ")
-        ),
-        _ => format!(
-            "; {} are still owed the resume of a stop resumed here, which the daemon \
-             gives, trying until each takes it",
-            and(&machines)
-        ),
+/// What a machine is still owed of a stop resumed here.
+const RESUME_OWED: &str = "the resume of a stop resumed here";
+
+/// What a machine is still owed of a stop whose record is kept here
+/// no longer, which the daemon ends there ([`carry::end_owed`]).
+const END_OWED: &str = "the end of a stop kept here no longer";
+
+/// The most machines a line of the list names as still owed
+/// something before it only counts the rest: a line Joel reads at
+/// each listing, which machines gone for good would otherwise fill.
+/// The list says where the notes that name the rest are kept; a
+/// resume's line, which says no such place, names each.
+const OWED_MOST: usize = 8;
+
+/// What is said of the `machines` still owed `what` of a stop, its
+/// resume or its end; nothing of none. Each is named once as it is
+/// said ([`machine`](super::words::machine)), and past `most` the
+/// rest are counted.
+fn still_owed(machines: &[String], what: &str, most: usize) -> Option<String> {
+    let mut names: Vec<String> = Vec::new();
+    for name in machines.iter().map(|one| super::words::machine(one)) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
     }
+    let (are, each) = match names.len() {
+        0 => return None,
+        1 => ("is", "it"),
+        _ => ("are", "each"),
+    };
+    let more = names.len().saturating_sub(most);
+    names.truncate(most);
+    let said = match more {
+        0 => listed(&names),
+        more => format!("{} and {more} more", names.join(", ")),
+    };
+    Some(format!(
+        "{said} {are} still owed {what}, which the daemon gives, trying until {each} takes it"
+    ))
+}
+
+/// What is said of `what`, by its path, that went unread of the
+/// stops given to other machines.
+fn given_unread(what: &str) -> String {
+    format!(
+        "a stop given to other machines, or what is noted of one, couldn't be \
+         read here ({}), so agents on one may stay stopped",
+        closed(what)
+    )
+}
+
+/// What `pineapple stops` says, after the stops it lists, of stops
+/// that may stand on other machines with none standing here for
+/// them, a line each, as the stops under `state` and what is noted
+/// of them read: the machines still owed the resume of a stop
+/// resumed here, as a resume typed names them; the machines still
+/// owed the end of a stop kept here no longer, as one lost or taken
+/// away; and what went unread of the stops given to other machines,
+/// as a resume typed says it. Each is what the daemon's notes say,
+/// so of a machine it says may hold, not holds
+/// ([`carry::resume_owed`]), and says where those notes are kept, so
+/// a machine named can be found in them. A machine the daemon left
+/// out of a resume or an end, its node answering that the act isn't
+/// for it, is in no note: the journal alone names that one. A
+/// machine the press of a stop on everything asked is owed that
+/// stop's resume by the press, as [`unfinished`] says: it is named
+/// here too only where the daemon gave it the stop as well, and so
+/// is owed by both. Nothing where nothing is noted so.
+#[must_use]
+pub fn elsewhere(state: &Path) -> Vec<String> {
+    let (resumes, unread) = carry::resume_owed(state);
+    let noted = closed(&state.join(carry::CARRIED).display().to_string());
+    let owed = |machines: &[String], what: &str| {
+        let line = still_owed(machines, what, OWED_MOST)?;
+        Some(format!(
+            "{line}; the daemon's notes of what it gave are under {noted}"
+        ))
+    };
+    let said = [
+        owed(&resumes, RESUME_OWED),
+        owed(&carry::end_owed(state), END_OWED),
+        unread.as_deref().map(given_unread),
+    ];
+    said.into_iter().flatten().collect()
+}
+
+/// What `pineapple stops` says, after the stops it lists, of a stop
+/// on everything that doesn't read as standing under `state` and
+/// isn't all undone: what it holds here still, and each machine its
+/// press asked that isn't resumed yet ([`super::left`]), as the
+/// press's record keeps them: one the daemon gave the stop as well
+/// is named by its notes too ([`elsewhere`]). One whose record went
+/// unread may stand, which the list says before this, so the line
+/// says only that it doesn't read as standing. It is what is kept
+/// of the stop that is read, and the line says so: an undo whose
+/// record took no write is undone and reads here as not, until a
+/// write lands (`only_unwritten` in src/pause/undoing.rs). After it
+/// comes what a stop paused here that couldn't be read, by its path
+/// with why, as a resume typed says it (`left_paused`): nothing
+/// undoes that, whatever stands, so the list doesn't pass it over.
+/// Nothing where each stop stands or is undone and each record of
+/// a pause reads.
+#[must_use]
+pub fn unfinished(state: &Path) -> Vec<String> {
+    let left: Vec<String> = super::left(state)
+        .iter()
+        .map(String::as_str)
+        .map(closed)
+        .collect();
+    let held = (!left.is_empty()).then(|| {
+        format!(
+            "a stop on everything that doesn't read as standing here isn't all undone, \
+             as what is kept of it reads: still {}",
+            left.join(", ")
+        )
+    });
+    let unread = super::pauses_read(state).1;
+    let unread = unread.first().map(left_paused);
+    held.into_iter().chain(unread).collect()
 }
 
 /// What [`line`] says of what a stop paused that couldn't be read.
@@ -170,8 +271,9 @@ fn left_paused(what: &str) -> String {
 /// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
-/// plain, each machine's name in it already kept short where the
-/// list is built (`Reached::named`). A thing left, the path of what
+/// plain, each machine's name in it already kept short, and in
+/// quotes where it is more than a word, where the list is built
+/// (`Reached::said`). A thing left, the path of what
 /// went unread and why no plan was read are closed as they are made
 /// plain ([`closed`](super::words::closed)), so the line says such a
 /// path as the list of stops and a press's warning say it; where the
@@ -406,8 +508,8 @@ pub fn unfound(unread: Option<&str>, kept: String) -> String {
 /// As [`unfound`], and ahead of it what a stop paused under `state`
 /// that couldn't be read, where something there couldn't: a resume
 /// that ended and undid nothing is likely typed for work that stays
-/// frozen, which such a record leaves so whatever was resumed, and
-/// listing the stops says nothing of it.
+/// frozen, which such a record leaves so whatever was resumed, as
+/// listing the stops says too.
 #[must_use]
 pub fn unfound_under(state: &Path, unread: Option<&str>, kept: String) -> String {
     let why = unfound(unread, kept);
