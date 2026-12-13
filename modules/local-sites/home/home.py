@@ -45,7 +45,15 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, NoReturn
 
-KINDS = {"mock": "Mock", "record": "Record", "explainer": "Explainer", "test": "Test", "app": "App"}
+# Each kind a row may say, of its site or of a page, and the word the home says it in.
+KINDS = {
+    "mock": "Mock",
+    "record": "Record",
+    "explainer": "Explainer",
+    "test": "Test",
+    "app": "App",
+    "proposal": "Proposal",
+}
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
 # Where the shell's sites go, from this marker to the end of its main.
 BEDS = "  <!-- the sites: home.py writes these -->"
@@ -132,12 +140,14 @@ class Bed:
 
 
 # The home's beds, in the order it reads: what runs live, what explains,
-# what asks to be tried, and what records. Anything settled or turned down
-# goes under Kept, whatever its kind.
+# what asks to be tried or decided, and what records. A proposal asks for a
+# yes or a no, as a mock asks what was found in it, so both grow under the
+# turn that says to say. Anything settled or turned down goes under Kept,
+# whatever its kind.
 BEDS_IN_ORDER = (
     Bed("live", "Live", "as it happens.", frozenset({"app"})),
     Bed("explained", "Explained", "in one page.", frozenset({"explainer"})),
-    Bed("to-try", "To try", "and say.", frozenset({"mock", "test"})),
+    Bed("to-try", "To try", "and say.", frozenset({"mock", "test", "proposal"})),
     Bed("on-record", "On record", "as it was.", frozenset({"record"})),
 )
 KEPT = Bed("kept", "Kept", "for reference.", frozenset(KINDS))

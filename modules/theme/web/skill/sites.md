@@ -24,16 +24,19 @@ that is awesome" (2026-11-11).
 - **One record, never the home by hand.** The home and its `llms.txt` are
   built from `sites.json` at the root, a row per site: its path, name, what
   it is in a sentence, what it asks of him (or nothing), its date, its kind
-  (mock, record, explainer, test or app), its status (growing, settled or
-  withdrawn), the quest it came from, the kinds of thing it's home to, if
-  any (One Home for Every Thing, below), and `pages`, its own pages whose
-  strip says another kind (a test page beside a record). A new site adds
-  its row there, and that's all: core's local-sites module rebuilds the
-  home, its `llms.txt` and every page's strip within a second of the
-  record changing. Write the whole record to a file beside it and rename
-  it over, so the builder never reads it half written; a record it can't
-  read keeps the last build. A turned-down or settled site moves to the
-  home's Kept for Reference, below the rest.
+  (mock, record, explainer, test, app or proposal), its status (growing,
+  settled or withdrawn), the quest it came from, the kinds of thing it's
+  home to, if any (One Home for Every Thing, below), and `pages`, its own
+  pages whose strip says another kind (a test page beside a record). A
+  page that asks him to decide something is a proposal, never an
+  explainer: the home lists it with what's to try, where he looks for
+  what waits on his word. A new site adds its row there, and that's all:
+  core's local-sites module rebuilds the home, its `llms.txt` and every
+  page's strip within a second of the record changing. Write the whole
+  record to a file beside it and rename it over, so the builder never
+  reads it half written; a record it can't read keeps the last build. A
+  turned-down or settled site moves to the home's Kept for Reference,
+  below the rest.
 - **A live site's row is declared with it.** For a live site (system,
   network, forage, mycelium, web or code, on a machine that serves it),
   what the home says of it comes from `jitsusama.local-sites.rows` in
