@@ -62,7 +62,9 @@ in
       made a plain file in plain folders under the home's own `.config`,
       or taken away from where the link leads, and the link with it, since
       the next switch of a machine that declares settings may write the
-      config there again.
+      config there again. A config that is itself a link is left as it
+      is by a switch, which says so, rather than made a plain file
+      holding what the link led to with nobody having read it.
 
       A folder a row names is made before a fenced command runs where a
       command could write there, which is below a hidden folder of the
@@ -114,8 +116,9 @@ in
       }
     ];
 
-    # A file left not one JSON object is said and skipped rather than
-    # stopping the rest of the switch, since a person edits it by hand.
+    # A file left not one JSON object, or a link, is said and skipped
+    # rather than stopping the rest of the switch, since a person edits
+    # it by hand.
     home.activation.piHarnessTakesItsSettings = lib.mkIf (settings != { }) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${
@@ -123,6 +126,7 @@ in
             import ./settings.nix {
               inherit pkgs settings;
               forgets = false;
+              leavesLinks = true;
             }
           )
         } ${lib.escapeShellArg file} || :

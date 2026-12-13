@@ -10,7 +10,8 @@
 # holds the rows after, among them a file of blanks alone, one of no
 # bytes, none at all and none in a folder not yet made, and stops, said,
 # where the file isn't JSON, holds two configs or a list, each left as
-# it stood, or can't be written.
+# it stood, is a link, left a link and what it leads to as it stood, or
+# can't be written.
 # usage: pi-harness-takes-its-settings.sh <the program>
 #   <one declaring an empty list> <the activation as laid>
 set -euo pipefail
@@ -129,6 +130,29 @@ leaves() {
 leaves 'not json' "isn't JSON"
 leaves '{} {}' 'holds two configs'
 leaves '[]' 'holds a list'
+
+# A config that is itself a link stays the link it is, and what it
+# leads to as it stood: a plain file laid in its place would hold what
+# nobody read.
+rm -f "$file"
+was='{"sections":{"review":{"a":1}}}'
+printf '%s\n' "$was" > "$work/led.json"
+ln -s led.json "$file"
+stops "$file" 'is a link'
+led=$(< "$work/led.json")
+if [ ! -L "$file" ] || [ "$led" != "$was" ]; then
+  echo "a config that is a link was written over, or what it leads to was" \
+    "($led): leave a link as it is in modules/pi/settings.sh"
+  exit 1
+fi
+grep -q "is a link, so it's left as it is" "$work/said" || {
+  said=$(< "$work/said")
+  echo "a switch stopped over a config that is a link and the settings" \
+    "program didn't say so above the stop, which sends the person to its" \
+    "line: $said"
+  exit 1
+}
+rm -f "$file"
 
 mkdir "$work/shut"
 chmod 0500 "$work/shut"

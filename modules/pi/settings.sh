@@ -15,14 +15,17 @@ pi-settings  put the settings declared for pi in pi's file
   file that isn't one JSON object, as one that isn't
   JSON, holds two or holds a list, is left for a person
   to look at; one of blanks alone is written as an empty
-  one is. Every switch runs it.
+  one is. A file that is a link is written as a plain
+  file in the link's place, unless LINKS is left, which
+  leaves it for a person to read. Every switch runs it.
 
 EXAMPLES
   pi-settings ~/.pi/agent/settings.json
 
 EXIT
   0   done, or nothing to change
-  1   the file isn't one JSON object, so it's left as it is
+  1   the file isn't one JSON object, or is a link that
+      is left, so it's left as it is
   64  asked wrongly
 EOF
   exit 0
@@ -42,6 +45,14 @@ file=$1
 # dropped it. A program that forgets nothing keeps no such record.
 ledger=$file.declared
 forgets=${FORGETS:-yes}
+# The write below lays a plain file in a link's place, holding what the
+# link's target said. A program told to leave links leaves that for a
+# person, who reads the target first.
+if [ "${LINKS:-replaced}" = left ] && [ -L "$file" ]; then
+  printf '%s\n' "pi-settings: $file is a link, so it's left as it is." \
+    "  Read what it leads to, make it a plain file here, then switch again." >&2
+  exit 1
+fi
 mkdir -p "$(dirname "$file")"
 current='{}'
 if [ -s "$file" ]; then
