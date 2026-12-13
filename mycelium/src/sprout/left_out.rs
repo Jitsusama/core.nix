@@ -263,9 +263,9 @@ impl RefusedAt {
     /// sprout refused so early, so without it whoever keeps the
     /// machine reads nothing of sprouts that are refused. It says no
     /// key and no word the asker typed, and is said once an ask, to
-    /// sixty in the hour from the first at each socket, counted apart
-    /// ([`RefusalLine`]), where it is said ([`Self::say`]) or written
-    /// ([`Self::tell`]).
+    /// sixty in the hour from the first at each socket and then at
+    /// most one a minute, counted apart ([`RefusalLine`]), where it
+    /// is said ([`Self::say`]) or written ([`Self::tell`]).
     #[must_use]
     pub fn said(self, why: &str) -> String {
         format!("{}: {why}", self.counted_as().opening())
