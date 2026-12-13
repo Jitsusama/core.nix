@@ -774,9 +774,12 @@ areas sharing one would hide one from a reader:
   with the first; a start refused, said as begun nowhere with the
   refusal's words; a sprout no session of which was present in
   time, said with the words its asker was answered; and one that
-  says a taint it tolerates, said with each key, a line's end in one
-  escaped, before its start is asked, so the line stands where that
-  start is refused.
+  says a taint it tolerates, said with each key in quotes, a line's
+  end in one escaped, before its start is asked, so the line stands
+  where that start is refused; a key that holds a comma, a colon or
+  a quote said as one key; of more than eight keys the first eight
+  said and the rest counted; and a key past 64 characters cut there
+  and said with how long it was.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
