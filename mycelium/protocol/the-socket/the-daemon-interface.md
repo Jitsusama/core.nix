@@ -1487,9 +1487,9 @@ as it connects; and `MACHINE didn't answer within 30s` or
 end took no ask in that time or went first. Such an ask holds one
 of the node's 4 turns from before it is sent until its answer is
 let go, and is refused in the same words while none is free. That
-machine's end of the link answers 2 over one link at once, and a
-third is refused there, which its asker hears as a `Failed` after
-`Entering`. That
+machine's end of the link answers 2 that don't follow over one
+link at once, and a third is refused there, which its asker hears
+as a `Failed` after `Entering`. That
 machine's node ends its reader at its own bounds, as above; this
 node hangs up on its asker 330 seconds after the ask was taken to
 send where the answer hasn't ended by then; and an asker that
@@ -1549,8 +1549,10 @@ holding none to wait. An asker so refused asks without the word,
 which is answered as any ask is, and doesn't ask to follow again at
 once. A follow of a session the record shows on another machine
 takes one of these 8 from before it is sent until its answer is
-let go, and is one of the 2 that machine's end answers over one
-link, follows and the rest together. A node or a reader from
+let go, and is one of the 8 follows that machine's end answers
+over one link, apart from the 2 it answers of the rest; an end
+from before that count answers it as one of its 2, follows and
+the rest together. A node or a reader from
 before the word reads none of it and answers as it answers any
 ask, so under a follow `"Ended"` says the entries were NOT
 followed: it is the only sign such a node gives, and its asker
