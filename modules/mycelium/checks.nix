@@ -2047,7 +2047,8 @@ onLinux {
   # what else its units' environments say is what the machine that
   # says one says there too. A folder that is no whole path of plain
   # words is refused: one that doesn't begin at the root, is the root
-  # alone, ends as a folder does, or holds a space, a tab, a line's
+  # alone, ends as a folder does, holds a part that is a dot or two,
+  # or holds a space, a tab, a line's
   # end, a quote, a backslash or a percent sign, which systemd would
   # read as more than one word or as a specifier of its own. A node
   # built from a source that doesn't name the word is told all the
@@ -2102,11 +2103,15 @@ onLinux {
           folder
           "/home/some.one/.local/state/pi/a-harness.pi"
           "/var/lib/a_harness+2/state@1"
+          "/srv/a=b:c,d/..e"
         ]
         && !(lib.any taken [
           "/"
           "/a/state/"
           "/a//state"
+          "/."
+          "/a/../state"
+          "/a/state/."
           "/a/sta\tte"
           "/a/state\n"
           "a/state"

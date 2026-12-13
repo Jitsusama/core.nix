@@ -33,8 +33,13 @@ in
     # A whole path of plain words, as `viasTaints` is: none a unit
     # would rewrite (`%`) or read as more than one word, and none a
     # Mac's agent, which rewrites nothing, would take as said. None
-    # is the root alone or holds an empty part.
-    type = lib.types.nullOr (lib.types.strMatching "(/[A-Za-z0-9@_+=:,.-]+)+");
+    # is the root alone, holds an empty part, or holds a part that is
+    # a dot or two, which names another folder than the one written.
+    type = lib.types.nullOr (
+      lib.types.addCheck (lib.types.strMatching "(/[A-Za-z0-9@_+=:,.-]+)+") (
+        told: lib.all (part: part != "." && part != "..") (lib.splitString "/" told)
+      )
+    );
     default = null;
     example = "/home/someone/.local/state/a-harness";
     description = ''
@@ -55,6 +60,10 @@ in
       are another account's to write, so by them a run is refused
       and none is spared, and they are no boundary against the
       account that writes them (`mycelium/protocol/the-socket.md`).
+      How many records a node reads under a folder told is bounded
+      by nothing yet, so the account that writes them can slow each
+      such run and, by enough of them, end the node: no machine sets
+      this while `mycelium/RETRIES.md` says so of that reading.
       Left unset, a unit names the variable
       nowhere, and a node told nothing by its service manager's own
       environment either reads its own account's state home, which
@@ -66,7 +75,9 @@ in
       node told a folder that isn't there, or one whose work trees'
       records it can't list for a cause other than their not being
       there yet, says so once in its log as it is made, naming the
-      variable, and seeks the trees under that folder all the same.
+      variable, and seeks the trees under that folder all the same;
+      told one with nothing amiss, it says once which folder it
+      judges by, which is how a folder a level off is caught.
       A source that doesn't name the word
       reads past it and the switch warns: its node judges by its own
       account's state home still. On Linux,
