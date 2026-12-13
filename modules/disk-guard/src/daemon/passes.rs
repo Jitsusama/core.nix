@@ -13,7 +13,6 @@ use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
-use crate::giving_way::GivingWay;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Beside, Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe};
@@ -634,11 +633,12 @@ impl Guard {
         let gentle = band < Band::NearlyFull;
         let pacer = Rc::new(RefCell::new(self.pacer(&path, band, thresholds)));
         let images = self.images(device, here);
+        let giving = Rc::new(self.gives_way(tick.monotonic, device, band, why));
         let reclaimer = Reclaim::new(here, scan)
             .during(band)
             .spacing_deletes(spaced, resting, little)
             .paced(Rc::clone(&pacer))
-            .giving_way(GivingWay::new(band, self.elsewhere(device)))
+            .giving_way(Rc::clone(&giving))
             .hearing(Arc::clone(&self.uses));
         let reclaimer = if gentle {
             reclaimer.gently()
@@ -703,6 +703,9 @@ impl Guard {
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
+            // Of a pass that ended for it: one that finishes only
+            // rested no more.
+            gave_way: (giving.found().filter(|_| report.end == End::Stopped)).map(|way| way.to()),
         };
         let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {

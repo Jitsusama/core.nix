@@ -4,11 +4,11 @@
 use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
-use crate::band::Thresholds;
+use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
-use crate::giving_way::{Elsewhere, beside};
+use crate::giving_way::{Elsewhere, GivingWay, beside};
 use crate::holders::Taken;
 use crate::host::{FRESH, Scan};
 use crate::journal::Line;
@@ -491,6 +491,26 @@ impl Guard {
                 Some((watched.path.clone(), bands, watched.band))
             });
         beside(others, &self.memory.frozen)
+    }
+
+    /// What a pass in `band` on `device`, run for `why` from the
+    /// monotonic time `now`, gives way to: another disk grown short of
+    /// room, a thaw, and a writers' hold where one would have kept the
+    /// pass from starting. A clear somebody asked for finishes, resting
+    /// no more: its ask is spent whatever its pass did, and no hold
+    /// keeps it off.
+    pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
+        let giving = GivingWay::new(band, self.elsewhere(device));
+        let heeds = match why {
+            Why::Clear => return giving.finishing(),
+            Why::Producers | Why::Ended => true,
+            Why::Reach | Why::Upkeep | Why::Garbage | Why::Collect => band < Band::NearlyFull,
+        };
+        if !heeds {
+            return giving;
+        }
+        let looks = self.looks_for_holds(now);
+        giving.heeding(Box::new(move || looks.held()))
     }
 
     /// Whether a pass, with the system daemon unheard, kept something only

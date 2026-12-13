@@ -1,6 +1,7 @@
-//! What a pass gives way to: another disk grown short of room, and the
-//! thaw of a writer whose disk has room again, at each look of a rest
-//! as before each thing the pass takes.
+//! What a pass gives way to: another disk grown short of room, the
+//! thaw of a writer whose disk has room again, and a writers' hold
+//! begun since, at each look of a rest as before each thing the pass
+//! takes.
 
 use crate::host::empty_scan;
 use crate::pace::FakeClock;
@@ -14,7 +15,7 @@ use disk_guard::units::Span;
 use disk_guard::writers::Frozen;
 use std::cell::{Cell, RefCell};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -51,16 +52,22 @@ fn other(began: Band, frozen: bool) -> Elsewhere {
         path: PathBuf::from(OTHER),
         thresholds: BANDS,
         band: began,
-        frozen,
+        frozen: frozen.then(|| WRITER.to_owned()),
     }
 }
+
+/// The writer frozen for a filesystem, as a pass names it.
+const WRITER: &str = "writer (app.scope)";
 
 fn short() -> Way {
     Way::Short(PathBuf::from(OTHER))
 }
 
 fn thaw() -> Way {
-    Way::Thaw(PathBuf::from(OTHER))
+    Way::Thaw {
+        path: PathBuf::from(OTHER),
+        writer: WRITER.to_owned(),
+    }
 }
 
 /// What a pass in `during` gives way to beside a filesystem that was as
@@ -120,8 +127,8 @@ fn a_pass_keeps_on_while_no_other_disk_is_worse_than_it_was_or_than_its_own() {
     );
 }
 
-// A writer frozen for a disk is thawed at a step's end once the disk
-// reads short of nearly full, and a pass that can wait held that end.
+// A writer frozen for a disk is thawed as a step begins once the disk
+// reads short of nearly full, and a pass that can wait held that step.
 #[test]
 fn a_pass_that_can_wait_gives_way_to_the_thaw_of_a_writer_whose_disk_has_room_again() {
     assert_eq!(
@@ -156,8 +163,8 @@ fn a_pass_keeps_on_where_no_thaw_waits_on_it() {
         None,
         "a pass gave way to a thaw the disk has no room for yet"
     );
-    // The step before the pass tried that thaw, and it didn't land: a
-    // pass that gave way to it would end at every step it kept failing.
+    // The step tried that thaw before the pass, and it didn't land: a
+    // pass that gave way to it again would end at every step it kept failing.
     assert_eq!(
         way(Band::Healthy, other(Band::Filling, true), Band::Healthy),
         None,
@@ -195,8 +202,12 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
     assert_eq!(
         said,
         [
-            (PathBuf::from("/"), Band::NearlyFull, false),
-            (PathBuf::from("/builds"), Band::NearlyFull, true)
+            (PathBuf::from("/"), Band::NearlyFull, None),
+            (
+                PathBuf::from("/builds"),
+                Band::NearlyFull,
+                Some(WRITER.to_owned())
+            )
         ],
         "a writer frozen for one disk was read as frozen for another, or for none"
     );
@@ -206,13 +217,34 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
 fn a_pass_says_what_it_gives_way_to() {
     assert_eq!(
         short().said(),
-        "/other grew short of room, so this pass gives way to it",
+        "this pass gives way to /other grown short of room",
         "the line of a pass that gave way to a disk grown short"
     );
     assert_eq!(
         thaw().said(),
-        "/other has room again for the writer frozen there, so this pass gives way to its thaw",
+        "this pass gives way to the thaw of writer (app.scope), frozen for /other, which has \
+         room again",
         "the line of a pass that gave way to a thaw"
+    );
+    let hold = Way::Hold(PathBuf::from("/run/holds/build"));
+    assert_eq!(
+        hold.said(),
+        "this pass gives way to the writers' hold /run/holds/build keeps",
+        "the line of a pass that gave way to a writers' hold"
+    );
+    // Its row in the journal names the same, after how the pass ended.
+    assert_eq!(
+        [short().to(), hold.to()],
+        [
+            "/other grown short of room",
+            "the writers' hold /run/holds/build keeps"
+        ],
+        "what a pass's row names as what it gave way to"
+    );
+    assert_eq!(
+        short().hurries(),
+        "this pass rests no more, for /other grown short of room",
+        "the line of a pass that finishes and rests no more"
     );
 }
 
@@ -229,6 +261,199 @@ fn a_disk_nobody_can_measure_is_given_no_way() {
         unread.glances(),
         None,
         "a pass about to take a thing gave way to a disk it couldn't read"
+    );
+}
+
+/// A clock a case moves, and what reads it for a `GivingWay`.
+fn clock() -> (Rc<Cell<f64>>, Box<dyn Fn() -> f64>) {
+    let at = Rc::new(Cell::new(0.0));
+    let read = Rc::clone(&at);
+    (at, Box::new(move || read.get()))
+}
+
+// A pass can take thousands of small things, and asks before each: the
+// other disks are measured for that ask at most every five seconds,
+// and again once five have passed, or a pass that never rests would
+// look once and never again.
+#[test]
+fn the_ask_before_each_thing_measures_the_other_disks_every_five_seconds() {
+    let measured = Rc::new(Cell::new(0));
+    let counted = Rc::clone(&measured);
+    let (at, read) = clock();
+    let giving = GivingWay::new(Band::NearlyFull, vec![other(Band::Healthy, false)])
+        .timed_by(read)
+        .measured_by(Box::new(move |_| {
+            counted.set(counted.get() + 1);
+            Ok(space(if counted.get() > 2 {
+                Band::CriticallyFull
+            } else {
+                Band::Healthy
+            }))
+        }));
+    assert_eq!(giving.glances(), None, "the first ask");
+    assert_eq!(measured.get(), 1, "the first ask before a thing measured");
+    at.set(4.0);
+    assert_eq!(giving.glances(), None, "an ask four seconds on");
+    assert_eq!(measured.get(), 1, "an ask four seconds on measured again");
+    at.set(6.0);
+    assert_eq!(giving.glances(), None, "an ask six seconds on");
+    assert_eq!(measured.get(), 2, "an ask six seconds on didn't measure");
+    at.set(10.0);
+    assert_eq!(giving.glances(), None, "an ask four seconds after the last");
+    at.set(11.5);
+    assert_eq!(
+        giving.glances(),
+        Some(short()),
+        "an ask five seconds after the last measure didn't find the disk fallen"
+    );
+}
+
+/// Another filesystem at `path`, healthy as a pass began.
+fn at(path: &str, frozen: bool, began: Band) -> Elsewhere {
+    Elsewhere {
+        path: PathBuf::from(path),
+        ..other(began, frozen)
+    }
+}
+
+// A guard watches more than two disks: each is looked at, one that
+// can't be read ends no look, and the first that asks for way, in the
+// order they are given, is the one said.
+#[test]
+fn every_other_disk_is_looked_at_and_the_first_that_asks_for_way_is_said() {
+    let beside = || {
+        vec![
+            at("/gone", false, Band::Healthy),
+            at("/roomy", false, Band::Healthy),
+            at("/thawing", true, Band::NearlyFull),
+            at("/short", false, Band::Healthy),
+        ]
+    };
+    let read = |path: &Path| match path.to_str() {
+        Some("/gone") => Err(io::Error::other("gone")),
+        Some("/short") => Ok(space(Band::Filling)),
+        _ => Ok(space(Band::Healthy)),
+    };
+    let found = GivingWay::new(Band::Healthy, beside())
+        .measured_by(Box::new(read))
+        .looks();
+    assert_eq!(
+        found,
+        Some(Way::Thaw {
+            path: PathBuf::from("/thawing"),
+            writer: WRITER.to_owned()
+        }),
+        "a look stopped at a disk it couldn't read, or said a later disk first"
+    );
+    let mut later = beside();
+    later.remove(2);
+    let found = GivingWay::new(Band::Healthy, later)
+        .measured_by(Box::new(read))
+        .looks();
+    assert_eq!(
+        found,
+        Some(Way::Short(PathBuf::from("/short"))),
+        "a look read only the first of the other disks"
+    );
+}
+
+// What nothing stands in for: the machine's own measure of a folder's
+// filesystem, by bands every disk is short by and bands none is.
+#[test]
+fn the_other_disks_are_measured_as_the_machine_measures_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let beside = |filling| {
+        vec![Elsewhere {
+            path: dir.path().to_owned(),
+            thresholds: Thresholds {
+                filling,
+                target: filling,
+                nearly_full: 0,
+                critically_full: 0,
+                margin: 0,
+            },
+            band: Band::Healthy,
+            frozen: None,
+        }]
+    };
+    assert_eq!(
+        GivingWay::new(Band::Healthy, beside(u64::MAX)).looks(),
+        Some(Way::Short(dir.path().to_owned())),
+        "a disk short by its bands, measured as the machine does, was given no way"
+    );
+    assert_eq!(
+        GivingWay::new(Band::Healthy, beside(0)).looks(),
+        None,
+        "a disk with room by its bands, measured as the machine does, was given way"
+    );
+}
+
+/// What says a hold stands, by the file named, once `stands` says so,
+/// counting each look in `looked`.
+fn held(stands: &Rc<Cell<bool>>, looked: &Rc<Cell<u32>>) -> Box<dyn Fn() -> Option<PathBuf>> {
+    let (stands, looked) = (Rc::clone(stands), Rc::clone(looked));
+    Box::new(move || {
+        looked.set(looked.get() + 1);
+        stands.get().then(|| PathBuf::from("/run/holds/build"))
+    })
+}
+
+// A step heeds a writers' hold as it begins and nothing looks while a
+// pass runs, so a hold begun since found the pass still at work. A pass
+// a hold keeps from starting looks for one at each look of a rest and
+// before each thing it takes, however lately it measured the disks.
+#[test]
+fn a_pass_a_hold_keeps_off_gives_way_to_a_hold_begun_since() {
+    let (stands, looked) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let giving = GivingWay::new(Band::Healthy, vec![other(Band::Healthy, false)])
+        .measured_by(Box::new(|_| Ok(space(Band::Healthy))))
+        .heeding(held(&stands, &looked));
+    assert_eq!(giving.looks(), None, "a pass gave way with no hold begun");
+    assert_eq!(giving.glances(), None, "an ask gave way with no hold begun");
+    assert_eq!(
+        looked.get(),
+        2,
+        "an ask just after a look, which measures no disk, looked for no hold"
+    );
+    assert_eq!(giving.found(), None, "a pass found a way with none there");
+    stands.set(true);
+    let hold = Way::Hold(PathBuf::from("/run/holds/build"));
+    assert_eq!(
+        giving.glances(),
+        Some(hold.clone()),
+        "an ask before a thing didn't find the hold begun since"
+    );
+    stands.set(false);
+    assert_eq!(
+        giving.looks(),
+        Some(hold.clone()),
+        "a hold found didn't stand"
+    );
+    assert_eq!(giving.found(), Some(hold), "what a pass found wasn't kept");
+    assert_eq!(
+        looked.get(),
+        3,
+        "a pass that had found its way looked again"
+    );
+}
+
+#[test]
+fn a_pass_no_hold_keeps_off_looks_for_none_and_another_disk_is_said_first() {
+    let unheeding = GivingWay::new(Band::NearlyFull, Vec::new());
+    assert_eq!(unheeding.looks(), None, "a pass handed no hold found one");
+    let (stands, looked) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(0)));
+    let giving = GivingWay::new(Band::Healthy, vec![other(Band::Healthy, false)])
+        .measured_by(Box::new(|_| Ok(space(Band::Filling))))
+        .heeding(held(&stands, &looked));
+    assert_eq!(
+        giving.looks(),
+        Some(short()),
+        "a hold was said before a disk grown short"
+    );
+    assert_eq!(
+        looked.get(),
+        0,
+        "a pass with a disk to give way to looked on"
     );
 }
 
@@ -285,7 +510,14 @@ fn rested(during: Band, began: Elsewhere, turned: Band, first: First) -> (f64, b
     let giving = GivingWay::new(during, vec![began]).measured_by(Box::new(move |_| {
         Ok(space(if at.at() >= 7.0 { turned } else { before }))
     }));
-    let pacer = pacer(&clock);
+    paced(&clock, during, giving, first)
+}
+
+/// How long a pass in `during` that gives way as `giving` says rests
+/// over twenty unlinks on `clock`, in seconds, and whether it then
+/// ends before its next thing.
+fn paced(clock: &FakeClock, during: Band, giving: GivingWay, first: First) -> (f64, bool) {
+    let pacer = pacer(clock);
     let proc = tempfile::tempdir().unwrap();
     let mut scan = empty_scan(proc.path());
     let reclaim = Reclaim::new(&[], &mut scan).during(during);
@@ -323,6 +555,41 @@ fn a_rest_ends_for_a_thaw_and_the_pass_before_its_next_thing() {
     assert!(stops, "a pass whose rest ended for a thaw went on");
 }
 
+// A hold begun in a rest ends it at the next look, as a disk grown
+// short does: the pass's reading and writing is what the hold is for.
+#[test]
+fn a_rest_ends_for_a_hold_begun_in_it_and_the_pass_before_its_next_thing() {
+    let clock = FakeClock::default();
+    let at = clock.clone();
+    let giving = GivingWay::new(Band::Healthy, Vec::new()).heeding(Box::new(move || {
+        (at.at() >= 7.0).then(|| PathBuf::from("/run/holds/build"))
+    }));
+    let (rested, stops) = paced(&clock, Band::Healthy, giving, First::Pacer);
+    crate::assert_exactly(rested, 7.0);
+    assert!(stops, "a pass whose rest ended for a hold went on");
+}
+
+// A clear somebody asked for is spent by its pass however that ends,
+// so a pass for one finishes: what it finds ends its rests, since
+// something waits on it, and never the pass.
+#[test]
+fn a_pass_that_finishes_rests_no_more_and_goes_on() {
+    let clock = FakeClock::default();
+    let at = clock.clone();
+    let giving = GivingWay::new(Band::Healthy, vec![other(Band::Healthy, false)])
+        .measured_by(Box::new(move |_| {
+            Ok(space(if at.at() >= 7.0 {
+                Band::Filling
+            } else {
+                Band::Healthy
+            }))
+        }))
+        .finishing();
+    let (rested, stops) = paced(&clock, Band::Healthy, giving, First::Pacer);
+    crate::assert_exactly(rested, 7.0);
+    assert!(!stops, "a pass that finishes ended for another disk");
+}
+
 #[test]
 fn a_pass_beside_disks_that_keep_their_room_rests_its_rests_and_goes_on() {
     let beside = other(Band::Healthy, false);
@@ -330,4 +597,36 @@ fn a_pass_beside_disks_that_keep_their_room_rests_its_rests_and_goes_on() {
     // Twenty unlinks are ten batches of two, and a rest after each.
     crate::assert_exactly(rested, 300.0);
     assert!(!stops, "a pass beside a disk with room gave way");
+}
+
+// A pass asks before each thing it takes, thousands of times: one
+// that ends for what it finds says so as it ends, and one that
+// finishes never ends for it and says once that it rests no more.
+#[test]
+fn a_pass_that_asks_ends_for_what_it_finds_or_says_once_that_it_rests_no_more() {
+    let beside_a_short_disk = || {
+        GivingWay::new(Band::Healthy, vec![other(Band::Healthy, false)])
+            .measured_by(Box::new(|_| Ok(space(Band::Filling))))
+    };
+    assert_eq!(
+        GivingWay::new(Band::Healthy, Vec::new()).asked(),
+        (false, None),
+        "a pass that found nothing ended, or said it had"
+    );
+    assert_eq!(
+        beside_a_short_disk().asked(),
+        (true, Some(short().said())),
+        "a pass nobody asked for by name went on, or didn't say what it ended for"
+    );
+    let finishes = beside_a_short_disk().finishing();
+    assert_eq!(
+        finishes.asked(),
+        (false, Some(short().hurries())),
+        "a pass that finishes ended, or never said that it rests no more"
+    );
+    assert_eq!(
+        finishes.asked(),
+        (false, None),
+        "a pass that finishes ended, or said again that it rests no more"
+    );
 }

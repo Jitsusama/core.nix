@@ -311,6 +311,11 @@ impl Guard {
         due.sort_by_key(|&(device, ..)| {
             Reverse(self.watched.get(&device).map(|watched| watched.band))
         });
+        // On the bands just read, and before any survey or pass of this
+        // step: a writer frozen for a disk that has room again waits on
+        // none of them, which took 1252 seconds in one pass on 13
+        // December.
+        let was = self.thaws(tick);
         // Once the bands are read, and before a pass: on a restart every
         // band reads healthy until this step reads it, so the first measure
         // waited out a whole pass, and passes took 20 and 29 minutes on 26
@@ -341,7 +346,6 @@ impl Guard {
             }
             self.passes(tick, &due)?;
         }
-        let was = (self.memory.frozen.clone(), self.memory.unfrozen.clone());
         self.adopt_own_scopes(tick);
         self.runaways(tick);
         // A freeze, a failed one or a thaw is saved at once, and at each step

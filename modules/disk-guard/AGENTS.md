@@ -587,12 +587,23 @@ or launchd, and [`home.nix`][2] the account's.
   gives way to, since a guard's passes run one after another and its
   step does nothing else while one goes: another watched disk grown
   shorter of room than it was as the pass began and than the pass's
-  own, or, for a pass short of nearly full, a writer frozen for a disk
-  that was nearly full as the pass began and has room again, whose
-  thaw a step's end makes. A pass looks for either at each look of a
-  rest and before each thing it takes; once found it rests no more,
-  finishes the thing at hand as a stop would, and ends `stopped`
-  before the next, so the step after answers the other disk first.
+  own; for a pass short of nearly full, a writer frozen for a disk
+  that was nearly full as the pass began and has room again, which a
+  step thaws as it begins, before its surveys and passes; and, for a
+  pass a writers' hold keeps from starting, a hold begun since. A
+  pass looks for them at each look of a rest, before each thing it
+  takes and after each batch; once found it rests no more, finishes
+  the thing at hand as a stop would, and ends `stopped` before the
+  next thing or the batch's measure, its line and its row in the
+  journal (`gave_way`) naming the disk, the writer or the hold's
+  file. The step after thaws first and passes on the disk worst off
+  before the rest; what else it has due before its passes (a survey,
+  a collection, a clear asked for, a producer's news, an ended
+  tree's) still comes first, and a pass among them gives way in its
+  turn. A clear somebody asked for finishes, resting no more, since
+  its ask is spent by its pass however that ends, and heeds no hold.
+  An ended tree's pass that gave way leaves what it hadn't taken to
+  upkeep's next survey.
   `src/giving_way.rs` holds it. Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited
@@ -1246,7 +1257,8 @@ or launchd, and [`home.nix`][2] the account's.
   Any other writer in a scope of the guard's was frozen and thawed, and
   is left alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk
-  is no longer nearly full, or by `disk-guard thaw`, after which it's never frozen
+  is no longer nearly full, as a step begins and before its surveys and
+  passes, or by `disk-guard thaw`, after which it's never frozen
   again.
 - **Nix.** The system daemon lists the dead paths every six hours in a spare
   moment, and on a filling disk also half a minute after a root leaves and
@@ -2784,6 +2796,9 @@ or launchd, and [`home.nix`][2] the account's.
   of them exists, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
+  A pass a hold would have kept from starting gives way to one begun
+  since, at its next look (see Pacing); a clear somebody asked for goes
+  on.
   Nor does it begin a measure of what holds the disks or a walk for its
   hourly marks, which read it for as long: the marks still mark again
   what the last walks kept, which reads nothing, and come to walk as the

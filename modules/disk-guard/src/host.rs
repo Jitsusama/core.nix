@@ -374,11 +374,13 @@ impl<'a> Reclaim<'a> {
 
     /// Gives way, ending the pass before its next candidate, once
     /// `giving` finds what shouldn't wait on it, so the next step
-    /// answers that first. Its pacer looks for the same at each look of
-    /// a rest, whichever of the two the pass is given first.
+    /// answers that first; or, for a pass that finishes, rests no more.
+    /// Its pacer looks for the same at each look of a rest, whichever
+    /// of the two the pass is given first. Shared, so what runs the
+    /// pass can say what it gave way to once it has ended.
     #[must_use]
-    pub fn giving_way(mut self, giving: GivingWay) -> Self {
-        self.giving = Some(Rc::new(giving));
+    pub fn giving_way(mut self, giving: impl Into<Rc<GivingWay>>) -> Self {
+        self.giving = Some(giving.into());
         self.share_giving();
         self
     }
@@ -603,11 +605,14 @@ impl Reclaimer for Reclaim<'_> {
         if commands::stop_waiting() {
             return true;
         }
-        let Some(way) = self.giving.as_ref().and_then(|giving| giving.glances()) else {
+        let Some(giving) = &self.giving else {
             return false;
         };
-        say!("disk-guard: {}", way.said());
-        true
+        let (gives_way, line) = giving.asked();
+        if let Some(line) = line {
+            say!("disk-guard: {line}");
+        }
+        gives_way
     }
 
     fn waiting(&self) -> bool {

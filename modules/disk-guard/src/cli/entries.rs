@@ -141,6 +141,15 @@ fn undone(entry: &Value) -> String {
     }
 }
 
+/// What a pass that ended for something else gave way to, said after
+/// how it ended: a stopped pass otherwise reads as one the guard's own
+/// stop cut. A journal from before passes said so says nothing.
+fn gave_way(entry: &Value) -> String {
+    entry["gave_way"]
+        .as_str()
+        .map_or_else(String::new, |to| format!(", giving way to {to}"))
+}
+
 /// What a journal line says after when, whose and in what band: what
 /// was done, to what kind, how big, and what. A pass says its kind as
 /// what set it going, how big as what it freed, and what as how it ended
@@ -168,7 +177,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["why"].as_str().unwrap_or_default().to_owned(),
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
-                "{}{}{}{}{}{}",
+                "{}{}{}{}{}{}{}",
                 // What it freed is what it measured, so what it took and
                 // ended before measuring is said beside it: first, since
                 // a terminal cuts a row at its end, and a pass stopped
@@ -182,6 +191,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                         size(unmeasured)
                     )),
                 entry["end"].as_str().unwrap_or("?"),
+                gave_way(entry),
                 undone(entry),
                 // A journal from before passes were timed says nothing.
                 entry["seconds"]

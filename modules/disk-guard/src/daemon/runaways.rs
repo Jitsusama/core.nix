@@ -408,9 +408,30 @@ impl Guard {
         self.scopes_due = Some((tick.monotonic + wait, wait));
     }
 
+    /// Thaws what was frozen once its disk has room again, or lets it go
+    /// when somebody thawed it by hand: as a step begins, on the bands
+    /// it has just read, so a frozen writer waits on none of the step's
+    /// surveys and passes. A pass that finds a disk with room again for
+    /// its writer gives way, and the next step thaws it here. Gives
+    /// the writers frozen, and those a freeze failed on, as they stood
+    /// before it: the step saves at once what it changes of them.
+    pub(super) fn thaws(&mut self, tick: &Tick) -> (Vec<Frozen>, Vec<(u32, u64, f64)>) {
+        let was = (self.memory.frozen.clone(), self.memory.unfrozen.clone());
+        if let Some(freeze) = self.freeze.as_mut() {
+            thaw(
+                freeze.as_mut(),
+                &self.watched,
+                &mut self.memory,
+                &mut self.journal,
+                tick,
+            );
+        }
+        was
+    }
+
     /// Freezes what's filling a critically full disk with nothing left to
-    /// take, and thaws what was frozen once its disk has room again, or
-    /// lets it go when somebody thawed it by hand. Only the account's own
+    /// take, and takes as frozen what a freeze left behind, which the
+    /// next step thaws once its disk has room. Only the account's own
     /// processes, outside its sessions, and never the guard.
     pub(super) fn runaways(&mut self, tick: &Tick) {
         // Who writes is sampled while any disk is short, freezing or not,
@@ -441,14 +462,6 @@ impl Guard {
         {
             self.unfrozen_looked = Some(tick.wall);
         }
-        // First what's frozen: thawed with room, let go when thawed already.
-        thaw(
-            freeze.as_mut(),
-            &self.watched,
-            &mut self.memory,
-            &mut self.journal,
-            tick,
-        );
         let Some(samples) = samples else {
             return;
         };

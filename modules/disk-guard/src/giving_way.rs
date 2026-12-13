@@ -2,17 +2,19 @@
 //! run one after another, and its step does nothing else while one
 //! goes: on 13 December an upkeep on a healthy disk rested 1142 of its
 //! 1252 seconds, and for each of them a pass for another disk grown
-//! short of room, or the thaw of a writer whose disk had room again,
-//! would have waited on it. So a pass looks before each thing it takes
-//! and at each look of a rest, and once it finds either it rests no
-//! more and ends before the next thing.
+//! short of room, the thaw of a writer whose disk had room again, or
+//! a writers' hold begun since would have waited on it. So a pass
+//! looks before each thing it takes, after each batch and at each look
+//! of a rest, and once it finds one of them it rests no more and ends
+//! before the next thing. A settle or a command under way is the thing
+//! at hand, and is finished first.
 
 use crate::band::{Band, Space, Thresholds};
 use crate::writers::Frozen;
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// Another filesystem the guard watches, as it was when a pass began.
 /// Passes run one after another, and on 14 November two on the system
@@ -22,14 +24,14 @@ pub struct Elsewhere {
     pub path: PathBuf,
     pub thresholds: Thresholds,
     pub band: Band,
-    /// Whether a writer the guard froze for it stands frozen, which
-    /// only a step's end thaws.
-    pub frozen: bool,
+    /// The writer the guard froze for it that stands frozen, by its
+    /// name and unit, which only a step thaws, before its passes.
+    pub frozen: Option<String>,
 }
 
 /// The filesystems of `watched`, each by where it's mounted, its bands
 /// and the band it last measured in, as a pass beside them gives way to
-/// them: with whether one of `frozen` stands frozen for it.
+/// them: with the first of `frozen` that stands frozen for it.
 pub fn beside(
     watched: impl IntoIterator<Item = (PathBuf, Thresholds, Band)>,
     frozen: &[Frozen],
@@ -37,7 +39,10 @@ pub fn beside(
     watched
         .into_iter()
         .map(|(path, thresholds, band)| Elsewhere {
-            frozen: frozen.iter().any(|frozen| frozen.path == path),
+            frozen: frozen
+                .iter()
+                .find(|frozen| frozen.path == path)
+                .map(|frozen| format!("{} ({})", frozen.name, frozen.unit)),
             path,
             thresholds,
             band,
@@ -52,56 +57,87 @@ pub enum Way {
     /// began and than the pass's own, whose pass comes first.
     Short(PathBuf),
     /// A filesystem nearly full as the pass began and no longer, whose
-    /// frozen writer the step's end thaws.
-    Thaw(PathBuf),
+    /// frozen `writer` the next step thaws before its passes.
+    Thaw { path: PathBuf, writer: String },
+    /// A writers' hold begun since the pass did, by the file that
+    /// keeps it: a mark that stands, or an account's word of a call.
+    Hold(PathBuf),
 }
 
 impl Way {
-    /// The line a pass says as it gives way.
+    /// What it is, as the pass's line and its row in the journal name
+    /// it: which disk, which writer or which file.
+    #[must_use]
+    pub fn to(&self) -> String {
+        match self {
+            Way::Short(path) => format!("{} grown short of room", path.display()),
+            Way::Thaw { path, writer } => format!(
+                "the thaw of {writer}, frozen for {}, which has room again",
+                path.display()
+            ),
+            Way::Hold(file) => format!("the writers' hold {} keeps", file.display()),
+        }
+    }
+
+    /// The line a pass says as it ends for it.
     #[must_use]
     pub fn said(&self) -> String {
-        match self {
-            Way::Short(path) => format!(
-                "{} grew short of room, so this pass gives way to it",
-                path.display()
-            ),
-            Way::Thaw(path) => format!(
-                "{} has room again for the writer frozen there, so this pass gives way to \
-                 its thaw",
-                path.display()
-            ),
-        }
+        format!("this pass gives way to {}", self.to())
+    }
+
+    /// The line a pass that finishes says as it rests no more for it.
+    #[must_use]
+    pub fn hurries(&self) -> String {
+        format!("this pass rests no more, for {}", self.to())
     }
 }
 
 /// How often a pass that asks before each thing it takes measures the
-/// other filesystems: a pass can take thousands of small things.
-const LOOK_ELSEWHERE: Duration = Duration::from_secs(5);
+/// other filesystems, in seconds: a pass can take thousands of small
+/// things.
+const LOOK_ELSEWHERE: f64 = 5.0;
 
 type Measure = Box<dyn Fn(&Path) -> io::Result<Space>>;
+type Held = Box<dyn Fn() -> Option<PathBuf>>;
+type Clock = Box<dyn Fn() -> f64>;
 
-/// What one pass gives way to, looked for from wherever the pass can
-/// wait: found once, it stands for the rest of the pass.
+/// What one pass gives way to, looked for at each look of a rest,
+/// before each thing the pass takes and after each batch: found once,
+/// it stands for the rest of the pass.
 pub struct GivingWay {
     /// The band the pass runs in.
     band: Band,
     elsewhere: Vec<Elsewhere>,
     measure: Measure,
-    /// When `elsewhere` was last measured.
-    looked: Cell<Option<Instant>>,
+    /// The file that keeps a writers' hold, where one stands: for a
+    /// pass a hold keeps off, and none for another.
+    held: Option<Held>,
+    /// Monotonic seconds.
+    clock: Clock,
+    /// When `elsewhere` was last measured, by `clock`.
+    looked: Cell<Option<f64>>,
     way: RefCell<Option<Way>>,
+    /// Whether the pass finishes all the same, resting no more.
+    finishes: bool,
+    /// Whether a pass that finishes has said it rests no more.
+    told: Cell<bool>,
 }
 
 impl GivingWay {
     /// For a pass in `band` beside the filesystems of `elsewhere`.
     #[must_use]
     pub fn new(band: Band, elsewhere: Vec<Elsewhere>) -> Self {
+        let began = Instant::now();
         GivingWay {
             band,
             elsewhere,
             measure: Box::new(crate::sys::space),
+            held: None,
+            clock: Box::new(move || began.elapsed().as_secs_f64()),
             looked: Cell::new(None),
             way: RefCell::new(None),
+            finishes: false,
+            told: Cell::new(false),
         }
     }
 
@@ -112,28 +148,85 @@ impl GivingWay {
         self
     }
 
+    /// Has `clock` say the monotonic seconds in place of the machine's.
+    #[must_use]
+    pub fn timed_by(mut self, clock: Clock) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// Gives way to a writers' hold too, which `held` names by the file
+    /// that keeps it while one stands: for a pass a hold keeps from
+    /// starting, which one begun since must not find still at work.
+    #[must_use]
+    pub fn heeding(mut self, held: Held) -> Self {
+        self.held = Some(held);
+        self
+    }
+
+    /// For a pass somebody asked for by name, which finishes: what it
+    /// finds ends its rests and not the pass, since an ask is spent by
+    /// its pass however that ends.
+    #[must_use]
+    pub fn finishing(mut self) -> Self {
+        self.finishes = true;
+        self
+    }
+
     /// What the pass gives way to, each filesystem measured now: for a
     /// rest, which looks once a second.
     pub fn looks(&self) -> Option<Way> {
-        if self.way.borrow().is_none() {
-            self.looked.set(Some(Instant::now()));
-            let found = self.elsewhere.iter().find_map(|other| self.way_to(other));
-            *self.way.borrow_mut() = found;
-        }
-        self.way.borrow().clone()
+        self.finds(true)
     }
 
-    /// What the pass gives way to, measured at most every
-    /// [`LOOK_ELSEWHERE`]: for the ask before each thing it takes.
+    /// What the pass gives way to, the filesystems measured at most
+    /// every [`LOOK_ELSEWHERE`] seconds and a hold looked for each
+    /// time, which costs a few names read: for the ask before each
+    /// thing it takes.
     pub fn glances(&self) -> Option<Way> {
         let lately = self
             .looked
             .get()
-            .is_some_and(|at| at.elapsed() < LOOK_ELSEWHERE);
-        if lately {
-            return self.way.borrow().clone();
+            .is_some_and(|at| (self.clock)() - at < LOOK_ELSEWHERE);
+        self.finds(!lately)
+    }
+
+    /// What the pass has found to give way to, looking no further.
+    pub fn found(&self) -> Option<Way> {
+        self.way.borrow().clone()
+    }
+
+    /// What a pass that asks before its next thing does: whether it
+    /// ends there, and the line it says of what it found. One that
+    /// finishes never ends for it, and says only once that it rests no
+    /// more: a pass asks before each thing it takes, thousands of times.
+    pub fn asked(&self) -> (bool, Option<String>) {
+        let Some(way) = self.glances() else {
+            return (false, None);
+        };
+        if !self.finishes {
+            return (true, Some(way.said()));
         }
-        self.looks()
+        (false, (!self.told.replace(true)).then(|| way.hurries()))
+    }
+
+    /// What stands, or is found now: another filesystem first, each
+    /// one measured where `measuring`, and then a hold.
+    fn finds(&self, measuring: bool) -> Option<Way> {
+        if self.way.borrow().is_none() {
+            let elsewhere = || {
+                self.looked.set(Some((self.clock)()));
+                self.elsewhere.iter().find_map(|other| self.way_to(other))
+            };
+            let found = measuring.then(elsewhere).flatten().or_else(|| self.hold());
+            *self.way.borrow_mut() = found;
+        }
+        self.found()
+    }
+
+    /// The hold a pass that heeds one gives way to.
+    fn hold(&self) -> Option<Way> {
+        self.held.as_ref().and_then(|held| held()).map(Way::Hold)
     }
 
     /// Why the pass gives way to `other`, as it measures now. One that
@@ -145,14 +238,18 @@ impl GivingWay {
         if now > other.band && now > self.band {
             return Some(Way::Short(other.path.clone()));
         }
-        // Only one nearly full as the pass began: the step before tried
-        // the thaw of a writer whose disk had room then, and a pass
-        // that gave way to it again would end at every step it failed.
-        // Nor for a pass that can't wait itself: a thaw is no pass.
+        // Only one nearly full as the pass began: this step tried the
+        // thaw of a writer whose disk had room then, before any pass,
+        // and a pass that gave way to it again would end at every step
+        // it failed. Nor for a pass that can't wait itself: a thaw is
+        // no pass.
         let thaws = self.band < Band::NearlyFull
-            && other.frozen
             && other.band >= Band::NearlyFull
             && now < Band::NearlyFull;
-        thaws.then(|| Way::Thaw(other.path.clone()))
+        let writer = other.frozen.as_ref().filter(|_| thaws)?;
+        Some(Way::Thaw {
+            path: other.path.clone(),
+            writer: writer.clone(),
+        })
     }
 }
