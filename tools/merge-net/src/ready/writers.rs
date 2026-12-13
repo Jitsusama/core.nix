@@ -41,6 +41,16 @@
 //! with no such line, as a copy of the gate from before the rule was
 //! a file of its own leaves, is told as holding none.
 //!
+//! How a step of tests is run and a silent one caught is a part of
+//! the gate kept in a file of its own, which the gate reads from
+//! main as it reads the rule and names in a line `watched BLOB`.
+//! That blob is held to main's copies of the part by the same term.
+//! Where main at the head's merge base holds the part, a log with
+//! no such line is no pass, since a gate that read none of main's
+//! ran it. Where that base is older than the part, a log without
+//! the line is told as holding none, so a run from before the part
+//! stands for a head cut before it.
+//!
 //! changed-checks leaves to this gate the checks that build the
 //! crate again to run its tests (`left-to-the-gate.txt`, read at the
 //! head's merge base, as changed-checks reads it), so its pass at
@@ -74,6 +84,10 @@ const PROGRAM: &str = "mycelium/scripts/writers-gate.sh";
 /// The rule the gate judges a head's address by, as the tree keeps
 /// it.
 const RULE: &str = "mycelium/scripts/writers-gate-address.sh";
+
+/// The part of the gate that runs a step of tests and catches a
+/// silent one, as the tree keeps it.
+const WATCHED: &str = "mycelium/scripts/writers-gate-watched.sh";
 
 /// The checks changed-checks leaves to this gate, as the tree lists
 /// them.
@@ -260,6 +274,28 @@ fn ruled(left: &Left, copies: &[String]) -> Result<bool, String> {
     })
 }
 
+/// Whether the log of `left`, a pass, says its steps were watched by
+/// one of `copies`, main's of that part of the gate. Not, where it
+/// names none and main held none at the head's merge base, which
+/// `based` says; what is wrong where the one it names is none of
+/// them, or where it names none and main held one there.
+fn watched(left: &Left, copies: &[String], based: bool) -> Result<bool, String> {
+    // A pass has a log; no log names no part.
+    let log = left.log.as_deref().unwrap_or_default();
+    match named(log, "watched ", copies) {
+        Ok(false) if based => Err(format!(
+            "its log names no copy of {WATCHED}, which main holds at the head's merge \
+             base, so the gate that ran read none of main's"
+        )),
+        Ok(held) => Ok(held),
+        Err(part) => Err(format!(
+            "its log says its steps were watched by {}, which is no copy of {WATCHED} \
+             that main has held from the head's merge base on",
+            super::plainly(short(part))
+        )),
+    }
+}
+
 /// What a head with no pass is told: `why`, then how one is made and
 /// brought here.
 fn refusal(commit: &str, why: &str) -> String {
@@ -352,6 +388,43 @@ fn copies(repo: &Path, commit: &str, main: &str, file: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether main held `file` at `commit`'s merge base with `main`, in
+/// the repository at `repo`: at main as it is, where the two share
+/// no commit, as a pass is then held to main's copy alone.
+fn based(repo: &Path, commit: &str, main: &str, file: &str) -> bool {
+    let git = |arguments: &[&str]| crate::git_at(repo, arguments);
+    let base = git(&["merge-base", main, commit]).unwrap_or_else(|_| main.to_owned());
+    git(&["rev-parse", &format!("{base}:{file}")]).is_ok()
+}
+
+/// `told`, a pass that stands in `folder`, held to the part of the
+/// gate that watched its steps: one of `copies`, main's, and named
+/// wherever `based` says main held the part at the head's merge base.
+fn watched_whole(
+    commit: &str,
+    told: &str,
+    folder: &Path,
+    copies: &[String],
+    based: bool,
+) -> Result<String, String> {
+    match watched(&left_in(folder, commit), copies, based) {
+        Ok(true) => Ok(format!(
+            "{told}; its steps watched by main's copy of that part"
+        )),
+        Ok(false) => Ok(format!(
+            "{told}; main held no part of the gate that watches its steps at the head's \
+             merge base, so none is held to its copies"
+        )),
+        Err(wrong) => Err(refusal(
+            commit,
+            &format!(
+                "the folder {FOLDER} names, {}, is no pass of it: {wrong}",
+                super::plainly(&folder.display().to_string())
+            ),
+        )),
+    }
+}
+
 /// Whether a list of `text` names a check left to this gate: a line
 /// that is neither blank nor a comment.
 fn names_one(text: &str) -> bool {
@@ -420,8 +493,9 @@ fn built_whole(
 }
 
 /// [`judged`], of the folder `named` in this ask's environment and the
-/// copies git reads here, a pass held besides to having built the
-/// library where checks are left to it.
+/// copies git reads here, a pass held besides to main's copies of
+/// the part that watched its steps, and to having built the library
+/// where checks are left to it.
 pub fn here(
     commit: &str,
     main: &str,
@@ -434,7 +508,12 @@ pub fn here(
         copies(repo, commit, main, file)
     })?;
     match (told, named) {
-        (Some(told), Some(folder)) => built_whole(commit, told, folder, leaves(repo, commit, main)),
+        (Some(told), Some(folder)) => {
+            let parts = copies(repo, commit, main, WATCHED);
+            let based = based(repo, commit, main, WATCHED);
+            let told = watched_whole(commit, &told, folder, &parts, based)?;
+            built_whole(commit, told, folder, leaves(repo, commit, main))
+        }
         (told, _) => Ok(told),
     }
 }
