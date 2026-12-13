@@ -176,6 +176,26 @@ it("says a cell aside in twenty characters cut at a word's end, whole where it i
   ]);
 });
 
+// "A cell that has ended" is 21 characters and a cell is said aside in 20: a maker that had
+// ended read "a cell that has...". The page's own words are never cut.
+it("says a maker that has ended aside in the page's own words, whole", () => {
+  const small = webOf(
+    reading({
+      cells: [{ name: "TERN01", type: "session" }],
+      made: [{ cell: "TERN01", by: "ENDED0", how: "made" }],
+      ties: [] as Now["ties"],
+    }),
+  );
+  assert.ok(small);
+  const made = openedOf(small, "TERN01")?.asides.find((each) => each.kind === "made");
+  assert.deepEqual(
+    made?.named,
+    [{ name: "a cell that has ended", href: "#cell=ENDED0" }],
+    "whole, with nothing left for resting on it to say",
+  );
+  assert.ok(hung(openedOf(small, "TERN01") as never).includes(" ended</span>"), "and written so");
+});
+
 // On a phone a place wrapped as written, and broke at a hyphen inside its tree's name.
 it("writes a place as its repository and its tree, two parts the dot stands between", () => {
   const markup = said(PLACE);

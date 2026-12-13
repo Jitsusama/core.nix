@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { type Frame, laidOut } from "../layout.ts";
-import { linesOf, type Saying, type Scene, saidOf, shownOf } from "../scene.ts";
+import { type Came, linesOf, type Saying, type Scene, saidOf, shownOf } from "../scene.ts";
 import { type View, WHOLE } from "../view.ts";
 import { bodiesOf, springsOf, type Web, webOf } from "../web.ts";
 import { fleet } from "./fleet-read.ts";
@@ -34,15 +34,14 @@ const PHONE: Frame = {
 };
 /**
  * Each desk's window, and how many of the nine that need him it says in words at the
- * least, the keys on none of them: the rest are said by their rings, the two of the
- * dense middle, where no place a hair reaches is clear, and at the two narrower desks
- * one more, whose only places stand within a line's room of another name or start by
- * a mark that is not its own.
+ * least, the keys on none of them: every one, those with no clear place laid by their
+ * marks or stood off them, but at the narrowest desk one, which has no place that is
+ * over no mark, by no mark but its own and a line's room from every name.
  */
 const DESKS = [
-  ["1728 by 1000", WIDE, 7],
-  ["1280 by 800", DESK, 6],
-  ["1024 by 700", NARROW, 6],
+  ["1728 by 1000", WIDE, 9],
+  ["1280 by 800", DESK, 9],
+  ["1024 by 700", NARROW, 8],
 ] as const;
 /** How far above the ground's foot a name's box ends, where the map thins out (said.ts). */
 const THINS = 22;
@@ -55,13 +54,42 @@ const wide = (asked: { words: string; note: string }, classes: string): number =
 /** Each window's laying of a web, made once: the same marks in the same window lie the same. */
 const LAID = new Map<string, ReturnType<typeof laidOut>>();
 
-/** The fleet's names as said in `frame`, in `view`, with what they stand among. */
+/** What one drawing of the names hands the next: the spots kept, and the names that came closer. */
+interface Carried {
+  readonly kept: ReadonlyMap<string, number>;
+  readonly came?: Came | undefined;
+  /** The cell opened in this drawing, if one is. */
+  readonly open?: string | null;
+}
+
+/** What a drawing of the fleet's names is of: the window, the view, the keys' cell, the web. */
+interface Asking {
+  readonly frame: Frame;
+  readonly view: View;
+  readonly cursor: string | null;
+  readonly of: Web | undefined;
+}
+
+/**
+ * The fleet's names as said in `frame`, in `view`, with what they stand among, and what
+ * that drawing carries to the next (`told`).
+ */
 function said(
   frame: Frame,
   view: View = WHOLE,
   cursor: string | null = made.cursor,
   of: Web | undefined = web,
 ) {
+  return drawn({ frame, view, cursor, of }, { kept: new Map() });
+}
+
+/** The fleet's own names as `said`, where the drawing before this one `carried` what it told. */
+function carrying(frame: Frame, view: View, cursor: string | null, carried: Carried) {
+  return drawn({ frame, view, cursor, of: web }, carried);
+}
+
+/** A drawing of the names `asking` says, after one that `carried` its spots and its names. */
+function drawn({ frame, view, cursor, of }: Asking, carried: Carried) {
   assert.ok(of);
   const key = `${frame.width} ${frame.height} ${of === web}`;
   const places = LAID.get(key) ?? laidOut(bodiesOf(of, frame.phone), springsOf(of), frame);
@@ -71,15 +99,16 @@ function said(
     places,
     frame,
     view,
-    open: null,
+    open: carried.open ?? null,
     cursor,
     found: null,
     settled: true,
   };
   const shown = shownOf(scene);
   const lines = linesOf(scene, shown);
-  const { said: names } = saidOf(scene, { shown, lines, room: null, kept: new Map(), wide });
-  return { names, shown, lines, places, scene };
+  const { kept, came } = carried;
+  const told = saidOf(scene, { shown, lines, room: null, kept, came, wide });
+  return { names: told.said, shown, lines, places, scene, told };
 }
 
 /** `names` as their boxes and hairs, each called by its words. */
@@ -103,4 +132,18 @@ const marksUnder = (
     return mark.x + r > box.x0 && mark.x - r < box.x1 && mark.y + r > box.y0 && mark.y - r < box.y1;
   });
 
-export { DESK, DESKS, made, marksUnder, NARROW, PHONE, said, stoodOf, THINS, WIDE, web, wide };
+export {
+  carrying,
+  DESK,
+  DESKS,
+  made,
+  marksUnder,
+  NARROW,
+  PHONE,
+  said,
+  stoodOf,
+  THINS,
+  WIDE,
+  web,
+  wide,
+};

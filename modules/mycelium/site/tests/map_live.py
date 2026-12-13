@@ -441,6 +441,32 @@ def visiting_the_fleet(
         yield tab
 
 
+# Slows the page's own clock, and the timers set by it, while a case asks (`paced`): a glide
+# of 240 ms then lasts as long as the case needs to do something inside it, and ends as it
+# would. And counts each glide the map begins.
+PACED = """(() => {
+  const real = performance.now.bind(performance);
+  let [rate, at, base] = [1, real(), real()];
+  performance.now = () => at + (real() - base) * rate;
+  globalThis.paced = (next) => { at = performance.now(); base = real(); rate = next; };
+  const later = globalThis.setTimeout.bind(globalThis);
+  globalThis.setTimeout = (run, ms = 0, ...rest) => later(run, ms / rate, ...rest);
+  globalThis.glides = 0;
+  document.addEventListener("DOMContentLoaded", () => {
+    const web = document.querySelector("#web");
+    new MutationObserver((moves) => {
+      for (const move of moves) {
+        if (move.oldValue !== "gliding" && web.dataset.state === "gliding") {
+          globalThis.glides += 1;
+        }
+      }
+    }).observe(web, { attributes: true, attributeFilter: ["data-state"], attributeOldValue: true });
+  });
+})()"""
+# How many times slower the page's clock runs while a case does something inside a glide.
+SLOWED = 60
+
+
 def closer(page: Page, times: str | None) -> None:
     """Expect the map to say it is `times` times in and at rest, or the whole web for none."""
     web = page.locator("#web")

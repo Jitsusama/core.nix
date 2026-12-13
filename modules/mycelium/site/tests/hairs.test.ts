@@ -51,7 +51,7 @@ const standing = (id: string, box: Named["box"], lead?: Named["lead"]): Named =>
 const farOf = ([x, y]: readonly [number, number], box: Named["box"]): number =>
   Math.hypot(Math.max(box.x0 - x, 0, x - box.x1), Math.max(box.y0 - y, 0, y - box.y1));
 
-it("gives no hair past the longest a hair runs, and none at all where the nearest clear place is further", () => {
+it("gives no hair past the longest a hair runs, and lays a name by its mark where the nearest clear place is further", () => {
   const named = place(needing, among({ lines: knot }), []);
   assert.ok(named?.lead, "a clear place 80 px off its mark is taken, on a hair");
   assert.ok(longOf(named.lead) <= HAIR_MOST, `its hair runs ${longOf(named.lead)} px`);
@@ -59,7 +59,13 @@ it("gives no hair past the longest a hair runs, and none at all where the neares
   assert.ok(far <= HAIR_MOST, `its name stands ${far} px from its mark's middle`);
   // The same knot two lines wider each side: the nearest clear place is 122 px off.
   const wider = place(needing, among({ lines: lines(580, 820) }), []);
-  assert.equal(wider, undefined, "a place past a hair's reach is not taken");
+  assert.deepEqual(
+    [wider?.lead, (wider?.spot ?? 24) < 24],
+    [undefined, true],
+    "a place past a hair's reach is not taken: one that needs him is laid by its mark",
+  );
+  const quiet = place({ ...needing, ringed: false }, among({ lines: lines(580, 820) }), []);
+  assert.equal(quiet, undefined, "and a quiet name is not said");
   const own = cursorClear({ ...needing, here: true }, among({ lines: lines(580, 820) }), []);
   assert.equal(own.beside, undefined, "nor by the name the keys are on");
 });
@@ -162,19 +168,39 @@ it("takes a shorter cut by the mark before a longer one on a hair", () => {
   assert.deepEqual([named.cut, named.lead, named.spot], [1, undefined, 0], "short, by its mark");
 });
 
-it("gives a quiet name no hair, though it kept a place off its mark, nor any name on a phone", () => {
+it("gives a quiet name no hair, though it kept a place off its mark, but one that came closer with him, nor any name on a phone", () => {
   const named = place(needing, among({ lines: knot }), []);
   assert.ok(named?.lead && named.spot >= 24, "one that needs him stands off its mark");
   // It is answered and is one of the busiest still: asked for quietly, with the place it kept.
   const quiet = place({ ...needing, ringed: false }, among({ lines: knot }), [], named.spot);
   assert.equal(quiet, undefined, "a quiet name with no clear spot by its mark is not said");
+  // One that stood as he came closer, or any at the closest view, may stand off its mark.
+  const led = place({ ...needing, ringed: false, led: true }, among({ lines: knot }), []);
+  assert.ok(led?.lead, "a quiet name that is led stands on a hair, as one that needs him does");
+  assert.ok(longOf(led.lead) <= HAIR_MOST, `its hair runs ${longOf(led.lead)} px`);
+  assert.equal(
+    place({ ...needing, ringed: false, led: true }, among({ lines: lines(580, 820) }), []),
+    undefined,
+    "and where no hair reaches a clear place it is left out, being none that must be said",
+  );
+  const must = { ...needing, ringed: false, led: true, must: true };
+  const kept = place(must, among({ lines: lines(580, 820) }), []);
+  assert.deepEqual(
+    [kept?.lead, (kept?.spot ?? 24) < 24],
+    [undefined, true],
+    "one that stood as he came closer is laid by its mark sooner than go",
+  );
   const small = lines(100, 300, 300, 700);
   const phone = place(
     naming("A", [195, 500], { ringed: true }),
     among({ lines: small, frame: PHONE }),
     [],
   );
-  assert.equal(phone, undefined, "a phone stands no name off its mark");
+  assert.deepEqual(
+    [phone?.lead, (phone?.spot ?? 24) < 24],
+    [undefined, true],
+    "a phone stands no name off its mark: one that needs him is laid by it",
+  );
   const own = cursorClear(
     naming("A", [195, 500], { here: true }),
     among({ lines: small, frame: PHONE }),

@@ -25,18 +25,24 @@ from typing import TYPE_CHECKING
 import pytest
 from map_live import (
     FLEET_MARKS,
+    PACED,
     PHONE_SIZE,
+    RECEPTOR,
+    SLOWED,
     SOON_MS,
     at_rest,
     at_the_fleets_moment,
     closer,
     drawn_whole,
+    feeding,
     fleet,
     fleet_names,
     fleet_needs,
     fleet_picture,
     foot,
+    here,
     home,
+    mark,
     placed,
     serve_realm,
     visiting,
@@ -49,7 +55,6 @@ if TYPE_CHECKING:
 
     from fleet_live import Box, Reading
     from live_page import Served
-    from map_live import Record
     from stand_in_daemon import StandIn
 
 # How long before the fleet is told each of its pairs was last heard, once it has gone quiet.
@@ -82,37 +87,44 @@ ASIDE_NAME = 20
 TALK_NAMED = 2
 PLACE_PARTS = 2
 
-# Counts each frame asked for and taken back before it ran: a glide cut short and begun
-# again. And notes how the map stood each time the feed told the page something, which it
-# reads at once where its last reading is old enough, and when the last telling was.
+# Counts each frame taken back before it ran and asked for again in the same turn: a glide
+# cut short and begun again. A glide set where it was going by its own late timer takes its
+# frame back and asks for none, so it is none. And notes each reading handed over to the
+# page, which is seen as it is drawn, in what a mark says of its cell: when, by the page's
+# own clock, and whether the map was gliding.
 WATCHED = """(() => {
   const pending = new Set();
+  let taken = false;
   globalThis.glidesCut = 0;
   globalThis.readInGlide = 0;
   globalThis.lastRead = 0;
   const ask = globalThis.requestAnimationFrame.bind(globalThis);
   const drop = globalThis.cancelAnimationFrame.bind(globalThis);
   globalThis.requestAnimationFrame = (run) => {
+    globalThis.glidesCut += taken ? 1 : 0;
+    taken = false;
     const id = ask((at) => { pending.delete(id); run(at); });
     pending.add(id);
     return id;
   };
   globalThis.cancelAnimationFrame = (id) => {
-    if (pending.delete(id)) { globalThis.glidesCut += 1; }
+    if (pending.delete(id)) {
+      taken = true;
+      queueMicrotask(() => { taken = false; });
+    }
     drop(id);
   };
-  const Socket = globalThis.WebSocket;
-  globalThis.WebSocket = class extends Socket {
-    constructor(...args) {
-      super(...args);
-      this.addEventListener("message", () => {
+  document.addEventListener("DOMContentLoaded", () => {
+    new MutationObserver((moves) => {
+      if (moves.some((move) => move.target.getAttribute("aria-label") !== move.oldValue)) {
         globalThis.lastRead = performance.now();
-        if (document.querySelector("#web")?.dataset.state === "gliding") {
-          globalThis.readInGlide += 1;
-        }
-      });
-    }
-  };
+        const gliding = document.querySelector("#web").dataset.state === "gliding";
+        globalThis.readInGlide += gliding ? 1 : 0;
+      }
+    }).observe(document.querySelector("#cells"), {
+      subtree: true, attributes: true, attributeFilter: ["aria-label"], attributeOldValue: true,
+    });
+  });
 })()"""
 
 # Each name as the map draws it, where its words start on their baseline and how wide they
@@ -151,7 +163,8 @@ def quiet_served(tmp_path: Path) -> Iterator[Served]:
 
 
 def watched(page: Page) -> None:
-    """Have `page` count its glides cut short and note each telling, before it loads."""
+    """Have `page` count its glides cut short and note each reading, its clock paced."""
+    page.add_init_script(PACED)
     page.add_init_script(WATCHED)
 
 
@@ -396,13 +409,16 @@ def test_stepping_out_of_a_cell_out_of_the_view_he_had_is_one_glide(
 # The page takes a reading no sooner than this after the last, in ms (feeds.ts), so one told
 # sooner waits, and lands after the glide it was told in.
 FLOOR_MS = 2000
-# A change to a cell that moves no mark and no line: what its turn does.
-WORKING: Record = {"key": "cell:TERN01", "doing": "Splice the next line"}
-IDLE: Record = {"key": "cell:TERN01", "doing": "Whip the rope's end"}
+# The cell a reading renames, which moves no mark and no line, and each name it is given: a
+# reading handed over is seen as its mark says the new one.
+RENAMED = "TERN01"
+NAMES = ["Mend The Nets", "Whip The Rope", "Splice The Line"]
 
 
 # A reading lands whenever the node says, so in a glide as often as not: it draws the foot
-# and the marks it changed, and moves no view that a step is moving.
+# and the marks it changed, and moves no view that a step is moving. The glide is slowed,
+# so the reading is handed over inside it for certain, and each step ends with the keys'
+# mark in sight.
 def test_a_step_out_is_one_glide_though_a_reading_lands_in_it(
     browser: Browser, served: Served, node: StandIn
 ) -> None:
@@ -413,22 +429,34 @@ def test_a_step_out_is_one_glide_though_a_reading_lands_in_it(
         for times in TWO_STEPS:
             page.keyboard.press("+")
             closer(page, times)
-        landed = 0
-        for told, key, times in ((WORKING, "-", "1.5"), (IDLE, "+", "2.25"), (WORKING, "-", "1.5")):
-            # A reading told sooner than the page's floor after the last would wait out the
-            # glide: the page's own clock says when the floor has passed.
+        for name, key, times in zip(NAMES, "-+-", ("1.5", "2.25", "1.5"), strict=True):
+            # A reading told sooner than the page's floor after the last it took would wait
+            # out the glide: the page's own clock says when the floor has passed.
             page.wait_for_function(
                 "(floor) => performance.now() - globalThis.lastRead > floor", arg=FLOOR_MS + 100
             )
             before = glides_cut(page)
             reads: int = page.evaluate("() => globalThis.readInGlide")
+            page.evaluate("(slowed) => globalThis.paced(1 / slowed)", SLOWED)
             page.keyboard.press(key)
-            node.tell("cell", changed=[told])
+            expect(page.locator("#web"), f"{key} began no glide").to_have_attribute(
+                "data-state", "gliding", timeout=SOON_MS
+            )
+            window = f"\u03c0 - {name} - harbour"
+            node.tell("cell", changed=[{"key": f"cell:{RENAMED}", "window": window}])
+            expect(mark(page, RENAMED), "the reading was never handed over").to_have_attribute(
+                "aria-label", re.compile(f"^{name},"), timeout=SOON_MS
+            )
+            landed = page.evaluate("() => globalThis.readInGlide") - reads
+            page.evaluate("() => globalThis.paced(1)")
             closer(page, times)
+            assert landed == 1, f"{landed} readings were handed over while the view glided"
             cut = glides_cut(page) - before
             assert cut == 0, f"{key} began its glide {cut + 1} times as a reading landed"
-            landed += page.evaluate("() => globalThis.readInGlide") - reads
-        assert landed > 0, "no reading landed while the view glided, proving nothing"
+            width, height = page.evaluate("() => [innerWidth, innerHeight]")
+            x, y = placed(page)[here(page)]
+            inside = 0 <= x <= width and 0 <= y <= height
+            assert inside, f"after {key} the keys' mark stands at {x}, {y}, out of the window"
 
 
 # Plus with a cell open moved nothing, said nothing and took what the foot last said away.
@@ -545,19 +573,33 @@ def test_two_names_said_aside_read_as_a_list_each_as_wide_as_the_words_it_shows(
         assert list_faults(read) == [], f"{list_faults(read)}: {read['said']}"
 
 
-# Each thing at `found` that the page may cut: its words, those of them that are boxes of
-# their own, which a line hides whole, whether it is cut, and where its box stands.
+# Each thing at `found` that the page may cut: what it says, whether it is cut, where its
+# box stands, any words it holds outside a box of their own, and each of its words' boxes,
+# which a line hides whole: what it holds, how it is laid out, and whether the lines the
+# thing shows hold it whole.
 CUTS_READ = """(found) => [...document.querySelectorAll(found)].map((each) => {
   const lines = each.querySelector(":scope > .wrap") ?? each;
-  const box = each.getBoundingClientRect();
+  const [box, room] = [each, lines].map((one) => one.getBoundingClientRect());
   return {
-    words: each.textContent.trim().split(/\\s+/).filter(Boolean),
-    boxed: [...lines.querySelectorAll(":scope > .w")].map((word) => word.textContent.trim()),
+    said: each.textContent.trim().replace(/\\s+/g, " "),
     cut: lines.scrollWidth > lines.clientWidth + 1 || lines.scrollHeight > lines.clientHeight + 1,
-    left: box.left, right: box.right,
+    left: box.left, right: box.right, wide: room.width, lined: lines !== each,
+    bare: [...lines.childNodes].filter((node) => node.nodeType === 3 && node.data.trim())
+      .map((node) => node.data.trim()),
+    words: [...lines.querySelectorAll(":scope > .w")].map((word) => {
+      const at = word.getBoundingClientRect();
+      return {
+        said: word.textContent, laid: getComputedStyle(word).display, wide: at.width,
+        shown: at.right <= room.right + 1 && at.bottom <= room.bottom + 1,
+      };
+    }),
   };
 })"""
+# A stop a word may end in, which leads into what was cut off: no cut ends on one.
+STOP = (",", ";", ":")
 
+# Of those, what is kept to one line, and so is cut at every size.
+ONE_LINE = ("a row's name", "a plan's title")
 # What an opened cell and the list cut where it is too long, each by what finds it.
 CUT_AT_REST = {
     "a row's name": "#outline .node:not(.open) > .line > .name",
@@ -568,15 +610,28 @@ CUT_AT_REST = {
 
 
 def cut_faults(page: Page, what: str, found: str) -> tuple[int, list[str]]:
-    """Count the things at `found` that are cut, and say each cut where a word may be split."""
+    """Count the things at `found` that are cut, and say each not cut at a word's end.
+
+    Measured as laid out: every word of a cut thing is a box of its own that its line shows
+    whole or hides whole, only one wider than the line by itself is cut inside, the last
+    word shown is followed by one hidden, and on one line it ends in no stop.
+    """
     read: list[Reading] = page.evaluate(CUTS_READ, found)
     cut = [each for each in read if each["cut"]]
-    return len(cut), [
-        f'{what}, "{" ".join(each["words"])[:40]}", is cut wherever its line ends: '
-        f"{len(each['boxed'])} of its {len(each['words'])} words are boxes a line hides whole"
-        for each in cut
-        if each["boxed"] != each["words"]
-    ]
+    faults = []
+    for each in cut:
+        words: list[Reading] = each["words"]
+        said = f'{what}, "{str(each["said"])[:40]}"'
+        shown = [word for word in words if word["shown"]]
+        if each["bare"] or any(word["laid"] != "inline-block" for word in words):
+            faults.append(f"{said}, holds words in no box a line hides whole: {each['bare']}")
+        elif len(shown) == len(words):
+            faults.append(f"{said}, is cut though each of its {len(words)} words is shown")
+        elif not shown and float(str(words[0]["wide"])) <= float(str(each["wide"])):
+            faults.append(f"{said}, shows no word whole though its first fits its line")
+        elif shown and not each["lined"] and str(shown[-1]["said"]).rstrip().endswith(STOP):
+            faults.append(f'{said}, is cut after "{shown[-1]["said"]}", on a stop')
+    return len(cut), faults
 
 
 # "Ni…", "togethe…", "de…", "Dur…": a plan's title, what a cell is for, a row's name and
@@ -590,8 +645,10 @@ def test_what_a_row_and_an_opened_cell_cut_is_cut_at_a_words_end(
         faults: list[str] = []
         for what, found in CUT_AT_REST.items():
             cut, split = cut_faults(page, what, found)
-            held = cut > 0 or what not in ("a row's name", "a plan's title")
-            assert held, f"{what} is cut nowhere, proving nothing"
+            # What a row asks and what a cell is for have two lines, which a desk's hold
+            # whole: a phone's are held to cut them.
+            held = cut > 0 or (size != PHONE_SIZE and what not in ONE_LINE)
+            assert held, f"{what} is cut nowhere at {size}, proving nothing"
             faults += split
         assert faults == [], f"{faults}"
 
@@ -659,3 +716,59 @@ def test_a_phone_breaks_a_place_between_its_repository_and_its_tree_and_nowhere_
         # One too long for the line even so is cut at its start, where its end still tells.
         cut_at_end = [each for each in runs if each["cut"] and each["start"]]
         assert cut_at_end == [], f"a part too long for its line is cut at its end: {cut_at_end}"
+
+
+# What a cell fed by node.json's receptor asks, longer than two lines of the list hold.
+ASKS = " ".join(["Which thread should the sails be mended with, the waxed or the plain?"] * 6)
+# The rows inside the opened row at `found`: what each says, its tone, how many lines it
+# takes, whether it is cut, and the ink it is said in beside the ink of asking and of alarm.
+KIDS_READ = """(found) => [...document.querySelectorAll(`${found} .kid.cell`)].map((kid) => {
+  const says = kid.querySelector(".says");
+  const lines = says.querySelector(":scope > .wrap");
+  const probe = (ink) => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = `var(${ink})`;
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  };
+  return {
+    cell: kid.getAttribute("href"), tone: says.classList[1] ?? "", lined: lines !== null,
+    lines: Math.round(says.getBoundingClientRect().height
+      / Number.parseFloat(getComputedStyle(says).lineHeight)),
+    cut: lines !== null && lines.scrollHeight > lines.clientHeight + 1,
+    ink: getComputedStyle(says).color, asks: probe("--asks-words"), alert: probe("--alert-words"),
+  };
+})"""
+
+
+# No case held a receptor's row with a cell that asks or one stuck: in the list such a row
+# said what it asked on as many lines as it took, where every other row that asks has two.
+def test_a_receptors_cell_that_asks_and_one_stuck_say_so_on_two_lines_in_the_list(
+    page: Page, node: StandIn
+) -> None:
+    node.tell(
+        "cell",
+        changed=[
+            {"key": "cell:GULL01", "standing": "needs-you", "asks": ASKS},
+            {"key": "cell:HERON1", "standing": "stuck"},
+        ],
+    )
+    node.tell("fed", changed=[feeding("GULL01"), feeding("HERON1")])
+    page.locator("#web").focus()
+    page.keyboard.press(".")
+    expect(page.locator("#outline"), "the list never took the map's place").to_be_focused()
+    page.locator('#outline [role=treeitem][data-id="f:receptor"] > :first-child').click()
+    row = page.locator(f'#outline [role=treeitem][data-id="c:{RECEPTOR}"]')
+    expect(row, "the receptor has no row in the list").to_be_visible(timeout=SOON_MS)
+    row.locator(":scope > :first-child").click()
+    expect(row, "the receptor's row never opened").to_have_attribute("aria-expanded", "true")
+    expect(row.locator(".kid.cell"), "it lists the cells it fed").to_have_count(2, timeout=SOON_MS)
+    kids: list[Reading] = page.evaluate(KIDS_READ, f'#outline [data-id="c:{RECEPTOR}"]')
+    by_tone = {str(each["tone"]): each for each in kids}
+    assert set(by_tone) == {"asks", "alert"}, f"its rows say {kids}"
+    asks, stuck = by_tone["asks"], by_tone["alert"]
+    assert (asks["lines"], asks["cut"]) == (2, True), f"what it asks takes {asks}"
+    assert [asks["lined"], stuck["lined"]] == [True, True], f"not held to two lines: {kids}"
+    assert asks["ink"] == asks["asks"], f"what it asks is said in {asks['ink']}"
+    assert (stuck["lines"], stuck["ink"]) == (1, stuck["alert"]), f"that it is stuck: {stuck}"
