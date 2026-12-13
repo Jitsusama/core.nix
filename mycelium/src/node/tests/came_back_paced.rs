@@ -36,8 +36,8 @@ use super::*;
 // it couldn't take back, on a word the session's harness opens
 // nothing on, on a return noted of a carry begun before ones noted
 // already, on what the count keeps as a note is taken back and of
-// a carry dated ahead of the clock, and on the minute it says a
-// wait ends at.
+// a carry dated ahead of the clock, on the minute it says a wait
+// ends at, and on what it answers once the clock is set back.
 mod ahead;
 mod amid;
 mod among;
@@ -50,6 +50,7 @@ mod minute;
 mod older;
 mod owed;
 mod second;
+mod set_back;
 mod stopped;
 mod stuck;
 mod told;
