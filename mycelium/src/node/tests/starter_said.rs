@@ -658,19 +658,19 @@ async fn an_ordered_carrys_arrival_names_no_starter_where_its_line_kept_none() {
         starter, &None,
         "so the book names no starter of the hold it lands in"
     );
-    // The cell that asked ends it no more through this node, which
-    // sends an end on only for the starter its book names.
+    // The cell that asked ends it no more through this node, whose
+    // book names no starter of it to ask: the person alone ends it.
     let sessions = skiff.lock().state.sessions();
     let asker = hold::end::Asker::Session("KESTRL1".to_owned());
     let ending = skiff.end_away(held, asker, (None, None), &sessions);
     let ended = tokio::time::timeout(PATIENCE, ending).await;
-    let refused = ended
-        .expect("its end is answered")
-        .expect_err("nothing ends");
-    assert!(
-        refused.contains("didn't start it through this node"),
-        "its end is refused here and sent nowhere: {refused}"
+    let refused = ended.expect("it is answered").expect_err("nothing ends");
+    let told = format!(
+        "{held} was started, by this node's book, on tern, and KESTRL1 didn't start it \
+         through this node, whose book names no starter of it, nor is its end proved \
+         where both run: only the person ends it from here"
     );
+    assert_eq!(refused, told, "its end is refused, naming no starter");
 }
 
 // Our round on the change before this one (000011), and the keepers
