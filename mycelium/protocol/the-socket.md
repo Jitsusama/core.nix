@@ -7242,7 +7242,7 @@ on this side ended `refused` as the machine's own does, and what asks
 read every 65 as the machine in reach, which a machine out of reach
 would have been asked by every minute. On 77, 78, 76 and 64 nothing on
 this road will keep the record however often it is asked, so what
-asks falls back to the road it had before, a command run on the machine
+asks falls back to the road it had before, a command run on the room
 as the person's; on 69 and 75 it asks again, and on 65 it says why
 and asks no more.
 
