@@ -9378,13 +9378,13 @@ fn run_where_taken(
 /// asks the node's own as ever.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
     if let Some(worker) = below
-        && let Some(room) = sessions_room(&asked)
+        && let Some(machine) = sessions_room(&asked)
     {
         if asked.input {
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        return run_below(worker, &room, &asked.command);
+        return run_below(worker, &machine, &asked.command);
     }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
@@ -9723,20 +9723,20 @@ fn sessions_room(asked: &Running) -> Option<String> {
         && work.lasts.is_none()
         && asked.folder.is_none();
     match work.needs.as_slice() {
-        [Need::Machine(room)] if plain => Some(room.clone()),
+        [Need::Machine(machine)] if plain => Some(machine.clone()),
         _ => None,
     }
 }
 
-/// Asks the worker socket at `worker` to run `command` on `room`, as
+/// Asks the worker socket at `worker` to run `command` on `machine`, as
 /// a machine's session does of the machine beside its own: the node names
 /// the quest itself, as it lists the session that asks. It writes
 /// what the run writes as it comes and ends as it ended, or with
 /// [`DIDNT_RUN`], saying why, where the node asked that machine nothing,
 /// the machine ran nothing, or the node hung up before the run ended.
-fn run_below(worker: &Path, room: &str, command: &[String]) -> io::Result<ExitCode> {
+fn run_below(worker: &Path, machine: &str, command: &[String]) -> io::Result<ExitCode> {
     use std::io::BufRead as _;
-    let ask = serde_json::json!({"Run": {"on": room, "command": command}});
+    let ask = serde_json::json!({"Run": {"on": machine, "command": command}});
     let mut stream = std::os::unix::net::UnixStream::connect(worker).map_err(|error| {
         let why = format!("no node answers at {}: {error}", worker.display());
         io::Error::new(error.kind(), why)
