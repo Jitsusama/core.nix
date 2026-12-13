@@ -61,7 +61,6 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { removeTree } from "../files/remove-tree.ts";
 import { isOwnFolder, isPrivateFolder, makeFolder } from "./fence-folders.ts";
 import { PLAIN_SESSION } from "./fence-github.ts";
-import { FENCE_HIDDEN } from "./fence-hidden.ts";
 
 /** dev's settings folder, as a path from the home folder. */
 export const DEV_SETTINGS = join(".config", "dev");
@@ -128,16 +127,25 @@ export interface DevMaker {
 	readonly tell: (why: string) => void;
 }
 
-/** This pi process, as it makes copies. */
-const THIS_PI: DevMaker = {
+/** This pi process, as it makes copies, but for what the fence hides. */
+const THIS_PI: Omit<DevMaker, "hidden"> = {
 	made: new Map(),
 	pid: process.pid,
 	alive: running,
 	mounts: everyMount,
 	ns: pidNamespace(),
-	hidden: FENCE_HIDDEN.home,
 	tell: (why) => process.emitWarning(`pi-fence: ${why}`),
 };
+
+/**
+ * This pi process, making copies under a fence that hides `hidden`: the
+ * list its caller read for the command it wraps (`hiddenHome`), handed
+ * rather than read here, so the copies leave out what that fence hides
+ * and no other reading's. What it has made is kept across calls.
+ */
+export function thisPi(hidden: readonly string[]): DevMaker {
+	return { ...THIS_PI, hidden };
+}
 
 /** The global settings file in a session's git folder, for `GIT_CONFIG_GLOBAL`. */
 export function gitGlobalIn(folder: string): string {
@@ -147,8 +155,8 @@ export function gitGlobalIn(folder: string): string {
 /**
  * The session `session`'s copies of dev's and git's settings from the
  * home folder `home`, in pi's folder in the runtime folder `env` names:
- * made the first time this pi asks, kept while the person's files stay
- * as they were, and made afresh once they change, the set before kept
+ * made the first time this pi asks, kept while the person's files and what
+ * the fence hides stay as they were, and made afresh once they change, the set before kept
  * where a fresh one can't be made; or nothing without a runtime folder, a
  * session id naming one folder, or dev's settings, or when the first
  * can't be made, which isn't tried again, so the command runs as it did
@@ -164,7 +172,7 @@ export function fenceDevCopies(
 		readonly GIT_CONFIG_GLOBAL?: string;
 	},
 	session: string | undefined,
-	pi: DevMaker = THIS_PI,
+	pi: DevMaker,
 ): DevCopies | undefined {
 	const runtimeDir = env.XDG_RUNTIME_DIR;
 	if (!runtimeDir || !session || !PLAIN_SESSION.test(session)) return undefined;
@@ -175,7 +183,9 @@ export function fenceDevCopies(
 	const globals = env.GIT_CONFIG_GLOBAL
 		? [env.GIT_CONFIG_GLOBAL]
 		: [join(configHome, "git", "config"), join(home, GIT_GLOBAL)];
-	const source = sourceOf(home, globals);
+	// What the fence hides is part of what a set was made from: a place
+	// the machine hides since the last set mustn't stay copied.
+	const source = `${sourceOf(home, globals)}\n${pi.hidden.join("\n")}`;
 	if (
 		kept?.copies &&
 		kept.source === source &&

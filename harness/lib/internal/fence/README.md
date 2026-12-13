@@ -66,7 +66,16 @@ would miss what another binds over it.
   or name the keychain's helper, and are then emptied inside.
 - **`fence-hidden.ts`**: what the fence keeps from every command,
   read from `data/fence-hidden.json`, which core's secret asks read
-  too.
+  too, and after it the places this machine hides of its own
+  (`machineHidden`), read from its config each time a fence is laid
+  or a file tool's call is judged. A config that tried to name such
+  places and can't be read runs nothing fenced: a command's wrap,
+  `pi-fence`'s run, a file tool's call and the census each refuse in
+  the reader's words, naming the file, how it failed and that only a
+  session outside the fence or a new lay of the config mends it.
+  Sessions with no sandbox run as they did. The preflight's check of
+  the hidden files says how many of the machine's rows it read and
+  from which file.
 - **`grantArgs` in `fence.ts`**: what the machine grants the strict
   profile (`../sandbox/machine-grants.ts`), bound into the strict
   fence's root after its own `/dev` and emptied runtime folder, which

@@ -1,11 +1,13 @@
 /**
  * The fence's hidden list, read from the package's data file that core's
- * secret asks read too.
+ * secret asks read too, and the places a machine hides of its own, read
+ * from its config each time a fence is laid.
  */
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
 import { HIDDEN } from "../../../../lib/internal/fence/fence.ts";
 import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
 import {
@@ -16,6 +18,9 @@ import {
 import {
 	FENCE_HIDDEN,
 	FENCE_HIDDEN_FILE,
+	HiddenUnread,
+	hiddenHome,
+	machineHidden,
 	readFenceHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
 import { NPMRC } from "../../../../lib/internal/fence/fence-npmrc.ts";
@@ -46,10 +51,6 @@ describe("the fence's hidden list", () => {
 		expect(HIDDEN, "the host's raw heap snapshots are hidden whole").toContain(
 			".local/state/pi/agentic-harness.pi/host-service/heap-snapshots/.raw/",
 		);
-		expect(
-			HIDDEN,
-			"the work World's trees held by hand, saved as they are freed, is hidden whole",
-		).toContain(".local/state/pi/shopify-world-tree-provider/aside/");
 		expect(HIDDEN, "the login keyring is hidden whole").toContain(
 			".local/share/keyrings/",
 		);
@@ -85,6 +86,109 @@ describe("the fence's hidden list", () => {
 			() => readFenceHidden(JSON.stringify(noHome)),
 			"a file with no home paths is refused",
 		).toThrow(/needs home/);
+	});
+});
+
+describe("the places a machine hides of its own", () => {
+	/** Where the made-up machine keeps its config. */
+	const PATH = "/home/someone/.config/pi/tern/config.json";
+
+	/** A config that loaded, holding `workplace` as its section of that name. */
+	const holding = (workplace: unknown): ConfigLoadResult => ({
+		ok: true,
+		path: PATH,
+		config: { version: 1, sections: { workplace } },
+	});
+
+	const TOOL = { home: ".local/state/tideline/" };
+	const SAVED = {
+		home: ".local/state/shoal/aside/",
+		route: "It is work set aside, which the person brings back.",
+	};
+
+	it("are those its config names, with the file that named them", () => {
+		expect(machineHidden(() => holding({ hidden: [TOOL, SAVED] }))).toEqual({
+			places: [TOOL, SAVED],
+			from: PATH,
+		});
+	});
+
+	it("are none where the config names none or isn't there", () => {
+		const none = { places: [], from: PATH };
+		expect(machineHidden(() => holding({ ownMachine: "tern" }))).toEqual(none);
+		expect(
+			machineHidden(() => ({
+				ok: true,
+				path: PATH,
+				config: { version: 1, sections: {} },
+			})),
+			"a config with no such section, as a missing file loads",
+		).toEqual(none);
+	});
+
+	it("are read anew each time they're asked", () => {
+		let rows: unknown[] = [TOOL];
+		const load = () => holding({ hidden: rows });
+		const first = machineHidden(load);
+		rows = [TOOL, SAVED];
+		expect([first, machineHidden(load)]).toEqual([
+			{ places: [TOOL], from: PATH },
+			{ places: [TOOL, SAVED], from: PATH },
+		]);
+	});
+
+	it("refuse every fenced run where the config can't be read, naming the file, how it failed and who mends it", () => {
+		const unread = machineHidden(() => ({
+			ok: false,
+			path: PATH,
+			error: "Could not parse it: PRIVATE text of the file",
+		}));
+		expect(unread).toEqual({
+			refused: `this machine's package config couldn't be read (${PATH}), so what this machine hides of its own can't be told and nothing fenced runs. No fenced session can mend that file: a session outside the fence does, or the machine's config laid again. Sessions outside the fence run as they did.`,
+		});
+	});
+
+	it.each([
+		["a row whose path climbs out of the home", [{ home: "../tideline/" }]],
+		["two rows naming one place", [TOOL, { home: ".local/state/tideline" }]],
+		["a list that isn't one", ".local/state/tideline/"],
+	])(
+		"refuse where the config names %s, saying the shape and nothing of the file's",
+		(_what, hidden) => {
+			const unread = machineHidden(() => holding({ hidden }));
+			const said = "refused" in unread ? unread.refused : "";
+			expect(said, "it names the file and the shape read").toMatch(
+				new RegExp(
+					`isn't in the shape read, where hidden, spelt so, is a list of at most 16 rows.* \\(${PATH}\\), so what this machine hides of its own can't be told and nothing fenced runs\\.`,
+					"u",
+				),
+			);
+			expect(said, "nothing of the rows is said back").not.toContain(
+				"tideline",
+			);
+		},
+	);
+
+	it("ride after the package's own in what the fence hides, none said twice", () => {
+		const own = FENCE_HIDDEN.home[0] ?? "";
+		const hides = hiddenHome({
+			places: [TOOL, { home: own }, SAVED],
+			from: PATH,
+		});
+		expect(hides).toEqual([...FENCE_HIDDEN.home, TOOL.home, SAVED.home]);
+	});
+
+	it("throw where nothing could be refused in words, so no fence is laid by the package's list alone", () => {
+		expect(() => hiddenHome({ refused: "the rows can't be told" })).toThrow(
+			HiddenUnread,
+		);
+	});
+
+	it("name no place of any one machine in the package's own list", () => {
+		expect(
+			FENCE_HIDDEN.home.filter((path) => /tideline|shoal/u.test(path)),
+			"the made-up rows are the cases' own",
+		).toEqual([]);
 	});
 });
 

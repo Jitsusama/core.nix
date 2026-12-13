@@ -28,6 +28,11 @@ import {
 	type ConfigHomeReader,
 	judgedConfigHome,
 } from "../fence/fence-config-home.ts";
+import {
+	hiddenHome,
+	type MachineHidden,
+	machineHidden,
+} from "../fence/fence-hidden.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
 import {
 	MAC_PROGRAMS,
@@ -37,6 +42,7 @@ import {
 import { askedSandbox } from "../fence/fence-stage.ts";
 import { toolPath } from "../files/tool-path.ts";
 import { isRecord } from "../record.ts";
+import type { HiddenPlace } from "../workplace/hidden.ts";
 import { leadsTo } from "./leads-to.ts";
 import {
 	type GrantsReader,
@@ -157,6 +163,8 @@ interface FilePlace {
 	mac?: boolean;
 	/** What finds the config home's folders to keep, unless `judgedConfigHome`. */
 	configHome?: ConfigHomeReader;
+	/** What reads the places the machine hides of its own, unless `machineHidden`. */
+	hidden?: () => MachineHidden;
 }
 
 /**
@@ -197,17 +205,30 @@ export function fileToolRefusal(
 	// stray value included, so pi's file tools are fenced as they are.
 	const asked = askedSandbox(place.env, SANDBOX_NAMES, place.staged).name;
 	if (!asked) return undefined;
+	// Read once a call and handed to all that judges it, never once a
+	// path: a tool's call is judged by one reading of the machine's rows.
+	// Rows that can't be read refuse the call, as they refuse a command:
+	// a read judged by the package's list alone could open what the
+	// machine hides.
+	const machine = (place.hidden ?? machineHidden)();
+	if ("refused" in machine) {
+		return `${SANDBOX_VARIABLE}=${asked} didn't let ${call.toolName} run: ${machine.refused}`;
+	}
+	const hides = hiddenHome(machine);
 	if (asked === STRICT) {
 		// A folder holding its git folder is refused for what writing there
 		// would reach, which reading it doesn't, so a review that falls back
 		// to a plain clone still reads it. The home folder is refused both
 		// ways, and a folder lying in or holding what the fence hides, since
 		// reading there hands it over.
-		const unfenced = unfencedFolder(place.cwd, place.home);
+		const unfenced = unfencedFolder(place.cwd, place.home, undefined, {
+			hides,
+		});
 		if (unfenced && (tool.use === "write" || within(place.home, place.cwd))) {
 			return `${unfenced} pi's file tools don't ${tool.use} there either.`;
 		}
-		const hidden = unfenced && hiddenFolder(place.cwd, place.home);
+		const hidden =
+			unfenced && hiddenFolder(place.cwd, place.home, undefined, { hides });
 		if (hidden) return hidden;
 	}
 	const path = pathOf(call.input, tool.searches);
@@ -221,13 +242,18 @@ export function fileToolRefusal(
 		return `${SANDBOX_VARIABLE}=${asked} couldn't tell where ${path} leads, so ${call.toolName} didn't run.`;
 	}
 	return asked === FENCE
-		? fenceRefusal(call.toolName, tool.use, path, candidates, place)
+		? fenceRefusal(call.toolName, tool.use, path, candidates, place, {
+				hides,
+				places: machine.places,
+			})
 		: strictRefusal(call.toolName, tool.use, path, candidates, place);
 }
 
 /**
  * The agent fence's refusal: a write where a fenced command couldn't
  * write, or a read of another process's `/proc` or the runtime folder.
+ * `machine` is what the fence hides for this call, and the machine's own
+ * places among it, each with the way back it names.
  */
 function fenceRefusal(
 	toolName: string,
@@ -235,6 +261,10 @@ function fenceRefusal(
 	path: string,
 	candidates: readonly string[],
 	place: FilePlace,
+	machine: {
+		readonly hides: readonly string[];
+		readonly places: readonly HiddenPlace[];
+	},
 ): string | undefined {
 	const trees = brokerTrees(place.env.PI_SESSION_ID);
 	makeScratches();
@@ -252,6 +282,7 @@ function fenceRefusal(
 	const fence = {
 		home: place.home,
 		runtimeDir,
+		hidden: machine.hides,
 		cwd: place.cwd,
 		...(configHome.length > 0 ? { configHome } : {}),
 		...(inboxes ? { steerInboxes: inboxes } : {}),
@@ -285,7 +316,7 @@ function fenceRefusal(
 		led === place.home
 			? [fence]
 			: [fence, { ...fence, home: led, cwd: pastLinks(place.cwd) }];
-	const spelling = mac ? listSpelling(place.home) : undefined;
+	const spelling = mac ? listSpelling(place.home, machine.hides) : undefined;
 	const lists = mac ? macLists(place) : undefined;
 	for (const candidate of candidates) {
 		const reached = leadsTo(candidate);
@@ -323,7 +354,7 @@ function fenceRefusal(
 			return `${SANDBOX_VARIABLE}=${FENCE} keeps the settings and startup files that run as the person, the checkouts under ~/src and ~/world, the work tool's trees but the session's own, the folders the person browses in the home folder but the one the session works in, and other quests' scratch and shared folders read-only, and the runtime folder out of reach: ${path} leads to ${real}, so ${toolName} didn't run. That keeps text a stranger wrote, which the session may have read, from changing the person's own files or another session's work, or writing code where the person's shell runs it later. Work in a tree the work tool cuts (\`work tree\`), change settings through core and a switch, and another quest's files through its sessions.`;
 		}
 		if (fences.some((each) => fenceRefusesRead(real, each))) {
-			return `${SANDBOX_VARIABLE}=${FENCE} keeps other processes, the runtime folder and the files holding keys or registry tokens out of reach: ${path} leads to ${real}, so ${toolName} didn't run. ${readRoute(real, place)}`;
+			return `${SANDBOX_VARIABLE}=${FENCE} keeps other processes, the runtime folder and the files holding keys or registry tokens out of reach: ${path} leads to ${real}, so ${toolName} didn't run. ${readRoute(real, place, machine.places)}`;
 		}
 		// pi's grep and find run rg and fd in pi's own process, outside the
 		// fence, so a walk of a folder holding what the fence hides would
@@ -442,9 +473,12 @@ function macRefuses(
  * through. Closed paths nested in others are spelled after them, the
  * shortest first, so each part takes the list's own spelling.
  */
-function listSpelling(home: string): (path: string) => string {
-	const closed = closedPaths(home, true, false, true)
-		.concat(closedPaths(home, true, true, true))
+function listSpelling(
+	home: string,
+	hides: readonly string[],
+): (path: string) => string {
+	const closed = closedPaths(home, true, false, true, hides)
+		.concat(closedPaths(home, true, true, true, hides))
 		.map((entry) => entry.split("/"))
 		.sort((a, b) => a.length - b.length);
 	return (path) =>
@@ -474,20 +508,17 @@ function spelledOnDisk(path: string): string {
 }
 
 /**
- * Where the work package's tree provider saves what a World tree held
- * by hand, from the home folder: hidden whole by `data/fence-hidden.json`,
- * and no key, so its refusal names its own way back.
- */
-const SAVED_WORK = ".local/state/pi/shopify-world-tree-provider/aside";
-
-/**
  * The way to what a fenced read was refused, for the file it named: a
- * command reads npm's settings without their tokens, a World tree's
- * saved work comes back by the person or a session outside the fence,
- * and a key or token reaches one command through `secret_run`, which
- * asks the person.
+ * command reads npm's settings without their tokens, a place the
+ * machine hides of its own says its own way back where its row names
+ * one, since what it holds may be no key, and a key or token reaches
+ * one command through `secret_run`, which asks the person.
  */
-function readRoute(real: string, place: FilePlace): string {
+function readRoute(
+	real: string,
+	place: FilePlace,
+	places: readonly HiddenPlace[],
+): string {
 	const npmrcs = [place.home, pastLinks(place.home)].map((from) =>
 		join(from, ".npmrc"),
 	);
@@ -498,12 +529,14 @@ function readRoute(real: string, place: FilePlace): string {
 	if (real.startsWith("/proc/") || (runtime && inside(real, runtime))) {
 		return "Nothing inside reaches it; ask the person for what it holds.";
 	}
-	const saved = [place.home, pastLinks(place.home)].some((from) =>
-		inside(real, join(from, SAVED_WORK)),
+	const own = places.find(
+		(row) =>
+			row.route !== undefined &&
+			[place.home, pastLinks(place.home)].some((from) =>
+				inside(real, join(from, row.home)),
+			),
 	);
-	if (saved) {
-		return "It is work a World tree held by hand, saved as the tree was freed and hidden whole from a fenced session, where a command finds the folder empty. Nothing of it is lost: the person, or a session outside the fence, brings it back as the about.txt in its folder says.";
-	}
+	if (own?.route !== undefined) return own.route;
 	return "A command that needs the key or token it holds gets it through secret_run, which asks the person to release it to that one command.";
 }
 

@@ -993,6 +993,11 @@ A section that isn't an object tells neither, and the line says so. A `workplace
 takes nothing; where both are written, the line says a second
 `workplace` lies beside `sections`, where nothing reads it.
 
+The section's `hidden` names the places the machine hides from fenced
+commands of its own (`lib/internal/workplace/hidden.ts`), which the
+fence reads, not a spawn: unlike the keys above, one that can't be
+read runs nothing fenced on that machine (`lib/internal/fence`).
+
 ### A Room's Sessions Lie Beside the README
 
 On a room (a machine whose environment names mycelium's worker

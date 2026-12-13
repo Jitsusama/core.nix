@@ -79,6 +79,12 @@ export interface CensusPlace {
 	readonly sightings: Readonly<Record<string, number>>;
 	/** When this census runs, in ms. */
 	readonly now: number;
+	/**
+	 * What the fence hides in a home, from the home: the package's list
+	 * and the machine's own rows after it (`hiddenHome`). Handed, never
+	 * read here, so a census judges by the list its caller read once.
+	 */
+	readonly hidden: readonly string[];
 }
 
 /** How a session's commands are fenced, as the census can show it. */
@@ -549,7 +555,7 @@ function notProven(
  * see, as its own path, or nothing: a file in `~/.ssh` other than what
  * names hosts and keys and the fence's stand-in for gcloud's key
  * (`fence-gcloud-ssh.ts`), the session's bus, a token in gh's hosts file,
- * or anything in what `fence-hidden.json` empties.
+ * or anything in what the fence empties (`place.hidden`).
  */
 function hiddenSeen(root: string, place: CensusPlace): string | undefined {
 	const ssh = join(place.home, ".ssh");
@@ -565,7 +571,7 @@ function hiddenSeen(root: string, place: CensusPlace): string | undefined {
 	}
 	const hosts = join(place.home, ".config/gh/hosts.yml");
 	if (/oauth_token/.test(readText(join(root, hosts)) ?? "")) return hosts;
-	for (const hidden of FENCE_HIDDEN.home) {
+	for (const hidden of place.hidden) {
 		const path = join(place.home, hidden);
 		if (hidden.endsWith("/")) {
 			const inside = entriesOf(join(root, path))?.[0];

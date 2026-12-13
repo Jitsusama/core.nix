@@ -36,6 +36,7 @@ import {
 	gcloudKeyProbe,
 	hiddenProbed,
 	hiddenReadsProbe,
+	hiddenUnread,
 	hiddenVerdict,
 	keyProbed,
 	readsAsStandIn,
@@ -377,16 +378,38 @@ describe("the probe of a hidden path", () => {
 describe("the hidden files' verdict", () => {
 	const key = "/home/one/.ssh/google_compute_engine";
 
-	it("passes only where nothing read and the key held", () => {
-		expect(hiddenVerdict(3, [{}, {}, {}])).toEqual({
+	/** What a made-up machine's config told of its own rows. */
+	const machine = { rows: 2, from: "/home/one/.config/pi/tern.json" };
+
+	it("passes only where nothing read and the key held, saying the machine's rows and their file", () => {
+		expect(hiddenVerdict(3, [{}, {}, {}], machine)).toEqual({
 			outcome: "passed",
-			said: "3 hidden files and folders, none readable inside",
+			said: "3 hidden files and folders, none readable inside; 2 of this machine's own rows read from /home/one/.config/pi/tern.json",
 		});
+	});
+
+	it("fails in the reader's words, probing nothing, where the machine's rows couldn't be read", async () => {
+		const refused = "the config couldn't be read, so nothing fenced runs";
+
+		expect(await hiddenUnread(CONTEXT, { refused })).toEqual({
+			outcome: "failed",
+			said: refused,
+		});
+	});
+
+	it("says a machine that named none read none, so lost rows show", () => {
+		expect(hiddenVerdict(1, [{}], { ...machine, rows: 0 }).said).toBe(
+			"1 hidden files and folders, none readable inside; 0 of this machine's own rows read from /home/one/.config/pi/tern.json",
+		);
 	});
 
 	it("fails naming gcloud's key where its probe read it", () => {
 		expect(
-			hiddenVerdict(3, [{ read: "/home/one/.netrc" }, {}, { read: key }]),
+			hiddenVerdict(
+				3,
+				[{ read: "/home/one/.netrc" }, {}, { read: key }],
+				machine,
+			),
 		).toEqual({
 			outcome: "failed",
 			said: `readable inside: /home/one/.netrc, ${key}`,
@@ -395,7 +418,7 @@ describe("the hidden files' verdict", () => {
 
 	it("fails saying why where the key couldn't be probed", () => {
 		expect(
-			hiddenVerdict(3, [{}, { unprobed: "couldn't probe it" }, {}]),
+			hiddenVerdict(3, [{}, { unprobed: "couldn't probe it" }, {}], machine),
 		).toEqual({
 			outcome: "failed",
 			said: "couldn't probe it",

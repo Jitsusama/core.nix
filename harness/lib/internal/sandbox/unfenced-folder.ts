@@ -23,7 +23,7 @@ import { runtimeCompileFolders } from "../fence/compile-cache-place.ts";
 import { lenderFolders } from "../fence/fence-builders.ts";
 import { DISK } from "../fence/fence-disk.ts";
 import { DOCKER_CONFIG } from "../fence/fence-docker.ts";
-import { FENCE_HIDDEN } from "../fence/fence-hidden.ts";
+import { hiddenHome } from "../fence/fence-hidden.ts";
 import {
 	fenceFolders,
 	keptHomeAbove,
@@ -104,15 +104,18 @@ export function compiledCode(
  * which the fence empties but for what `FENCE_HIDDEN.sshKept` keeps.
  * Each is spelled as the list spells it; closedHere follows its links,
  * and pi's file tools spell a path the way the list does on a Mac.
+ * `hides` is the fence's hidden list, the machine's own rows with it,
+ * read from its config where it isn't handed.
  */
 export function closedPaths(
 	home: string,
 	mac: boolean,
 	hidden: boolean,
 	elsewhere: boolean,
+	hides: readonly string[] = hiddenHome(),
 ): string[] {
 	const closedFrom = (from: string) => [
-		...FENCE_HIDDEN.home.map((entry) =>
+		...hides.map((entry) =>
 			join(from, entry.endsWith("/") ? entry.slice(0, -1) : entry),
 		),
 		...(mac ? MAC_HIDDEN.map((entry) => join(from, entry)) : []),
@@ -254,17 +257,19 @@ function closedHere(
 	// closed path as the list spells it.
 	// pi-fence's bubblewrap lays what it hides outside the home as its own.
 	const elsewhere = !(place.cachesClosed && !mac);
-	const closed = closedPaths(home, mac, hidden, elsewhere).map((path) => ({
-		path,
-		as: spelled(path),
-		// One whose links can't be followed is matched where they lead and
-		// spelled past that, as within judges the trees.
-		is: spelled(landsAt(path)),
-		// Each link on the way decides where it leads, so a folder holding
-		// one may send it anywhere, a loop's links among them: one taken
-		// out leaves a name a command may write.
-		through: linksOn(path).map(spelled),
-	}));
+	const closed = closedPaths(home, mac, hidden, elsewhere, place.hides).map(
+		(path) => ({
+			path,
+			as: spelled(path),
+			// One whose links can't be followed is matched where they lead and
+			// spelled past that, as within judges the trees.
+			is: spelled(landsAt(path)),
+			// Each link on the way decides where it leads, so a folder holding
+			// one may send it anywhere, a loop's links among them: one taken
+			// out leaves a name a command may write.
+			through: linksOn(path).map(spelled),
+		}),
+	);
 	const lies =
 		closed.find((each) => spelledWithin(at, each.as)) ??
 		closed.find((each) => spelledWithin(really, each.is));
@@ -335,6 +340,13 @@ export interface FolderPlace {
 	 * so a folder such as /tmp, holding X's sockets, is its to grant too.
 	 */
 	readonly cachesClosed?: boolean;
+	/**
+	 * The fence's hidden list, the machine's own rows with it
+	 * (`hiddenHome` in `fence-hidden.ts`); read from the machine's
+	 * config where it is left out, so a caller that forgets it still
+	 * refuses what its machine hides.
+	 */
+	readonly hides?: readonly string[];
 }
 
 /**

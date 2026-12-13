@@ -353,6 +353,25 @@ describe("the session's copies of dev's and git's settings", () => {
 		).toBe(true);
 	});
 
+	it("makes a fresh set once what the fence hides changes, so a place hidden since is copied no longer", () => {
+		writeFileSync(join(home, ".config", "dev", "token"), "secret\n");
+		const before = copiesOf("s-1");
+		if (!before) throw new Error("no copies were made");
+		expect(existsSync(join(before.dev, "token")), "copied while shown").toBe(
+			true,
+		);
+
+		// This pi as its next command's wrap hands it: what it has made
+		// kept, the list read anew.
+		pi = { ...pi, hidden: [".config/dev/token"] };
+		const after = copiesOf("s-1");
+		if (!after) throw new Error("no copies were made");
+
+		expect(after.dev, "a set of its own").not.toBe(before.dev);
+		expect(existsSync(join(after.dev, "token")), "hidden since").toBe(false);
+		expect(copiesOf("s-1"), "and kept while the list stays").toEqual(after);
+	});
+
 	it("makes none in a runtime folder others can reach, and says why", () => {
 		chmodSync(runtime, 0o755);
 		expect(copiesOf("s-1")).toBeUndefined();

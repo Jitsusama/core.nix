@@ -9,7 +9,7 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
-import { FENCE_HIDDEN } from "./fence-hidden.ts";
+import { hiddenHome } from "./fence-hidden.ts";
 import {
 	NAMED_HOME_DEPTH,
 	namedRepositoryHomes,
@@ -187,7 +187,7 @@ export const READ_ONLY = [
 	// until the folder is looked over once from outside a fence, and a
 	// link at its name is said once a process (`tellHolderKept`). What
 	// he typed at its line and sought there is hidden besides, in two
-	// folders of it (`HIDDEN_WITHIN`).
+	// folders of it (`hiddenWithin`).
 	".local/state/portal",
 	".pi/agent",
 	".node_modules",
@@ -268,21 +268,23 @@ export function cachesWithin(home: string): string[] {
  * person's portal does for what he types at its line. A hidden folder
  * not there as a command starts isn't emptied for it, so one made
  * while the command runs would be read from then on. The rule is where
- * a folder lies, so the host's raw heap snapshots and the work World's
- * trees held by hand ride it beside the portal's two, made at a first
- * write outside every fence as well. A
+ * a folder lies, so the host's raw heap snapshots and any folder a
+ * machine's own rows hide there ride it beside the portal's two, made
+ * at a first write outside every fence as well. A
  * hidden folder under a top-level read-only entry (a key ring's, a
  * cloud tool's) is left out and stays open to the same late making:
  * nothing was read of what each of those programs takes an empty
  * folder found there to mean.
  */
-const HIDDEN_WITHIN = FENCE_HIDDEN.home.filter(
-	(hidden) =>
-		hidden.endsWith("/") &&
-		READ_ONLY.some(
-			(path) => path.includes("/") && hidden.startsWith(`${path}/`),
-		),
-);
+function hiddenWithin(hidden: readonly string[]): string[] {
+	return hidden.filter(
+		(entry) =>
+			entry.endsWith("/") &&
+			READ_ONLY.some(
+				(path) => path.includes("/") && entry.startsWith(`${path}/`),
+			),
+	);
+}
 
 /**
  * The folders made before the fence, in the home folder `home`, where
@@ -290,12 +292,17 @@ const HIDDEN_WITHIN = FENCE_HIDDEN.home.filter(
  * folder within one, and each folder among the caches. Inside, nothing
  * could make one, so a read-only path not yet there could otherwise be
  * made by a command, a hidden folder made outside meanwhile would be
- * read, and aws fails rather than skip a cache it can't write.
+ * read, and aws fails rather than skip a cache it can't write. `hidden`
+ * is the fence's list, the machine's own rows with it, read from its
+ * config where it isn't handed.
  */
-export function foldersMadeFirst(home: string): string[] {
+export function foldersMadeFirst(
+	home: string,
+	hidden: readonly string[] = hiddenHome(),
+): string[] {
 	return [
 		...READ_ONLY.filter((path) => path.includes("/")),
-		...HIDDEN_WITHIN,
+		...hiddenWithin(hidden),
 		...CACHES_WITHIN.filter((cache) => cache.endsWith("/")),
 	].map((path) => join(home, path.replace(/\/$/, "")));
 }

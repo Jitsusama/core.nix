@@ -56,12 +56,9 @@ describe("a strict session on a machine that grants more", () => {
 	// The package is installed on machines whose owners name their
 	// branches as they like, so the rule names no one's prefix.
 	it("is told which branches it may push, and that they go signed", () => {
+		// The sentence whole, so a prefix written into it fails here.
 		expect(said).toContain(
-			"Push only branches this session made, signed by the machine's key;",
-		);
-		expect(said).not.toMatch(/joel-gerber|jitsusama/u);
-		expect(said).toContain(
-			"never main, and never force a branch you didn't make",
+			" Push only branches this session made, signed by the machine's key; never main, and never force a branch you didn't make.",
 		);
 	});
 

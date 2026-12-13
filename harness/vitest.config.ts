@@ -305,9 +305,11 @@ export default defineConfig({
 					// A held session's variable, set before the setup files so
 					// xdg-sandbox.test.ts proves the setup drops it on any runner,
 					// not only one a node holds. A room's quest store, named the same
-					// way, proves the setup keeps a test out of it on any runner.
+					// way, proves the setup keeps a test out of it on any runner, and
+					// a config home proves it reads no machine's own config.
 					env: {
 						MYCELIUM_HELD: "planted-by-the-config",
+						XDG_CONFIG_HOME: "/planted-by-the-config/config",
 						PI_QUESTS_ROOT: "/planted-by-the-config/quests",
 						PI_QUEST_WORKSPACES: "/planted-by-the-config/workspaces",
 						PI_QUEUE_RECORD_COPY: "/planted-by-the-config/queue.json",

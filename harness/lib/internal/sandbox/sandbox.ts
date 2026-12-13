@@ -88,7 +88,7 @@ import {
 	type ConfigHomeReader,
 	keptConfigHome,
 } from "../fence/fence-config-home.ts";
-import { fenceDevCopies, gitGlobalIn } from "../fence/fence-dev.ts";
+import { fenceDevCopies, gitGlobalIn, thisPi } from "../fence/fence-dev.ts";
 import { DIRENV_VARIABLE, fencedDirenv } from "../fence/fence-direnv.ts";
 import type { Disk } from "../fence/fence-disk.ts";
 import { dockerHoldsCredentials } from "../fence/fence-docker.ts";
@@ -107,6 +107,11 @@ import {
 import { githubDoorFolder } from "../fence/fence-github.ts";
 import { offloadHidden } from "../fence/fence-grant-folder.ts";
 import { grantsTheFenceHides } from "../fence/fence-grants.ts";
+import {
+	hiddenHome,
+	type MachineHidden,
+	machineHidden,
+} from "../fence/fence-hidden.ts";
 import {
 	fenceFolders,
 	foldersMadeFirst,
@@ -878,10 +883,14 @@ function offLinux(
  * Makes each folder the fence keeps within a home entry, where that
  * entry is there: the deeper read-only paths, the hidden folders
  * within them and the caches within read-only entries, which nothing
- * inside could make.
+ * inside could make. `hidden` is the fence's list, read from the
+ * machine's config where it isn't handed.
  */
-export function makeFoldersFirst(home: string): void {
-	for (const path of foldersMadeFirst(home)) {
+export function makeFoldersFirst(
+	home: string,
+	hidden?: readonly string[],
+): void {
+	for (const path of foldersMadeFirst(home, hidden)) {
 		const entry = join(home, relative(home, path).split(sep)[0] ?? "");
 		if (!statSync(entry, { throwIfNoEntry: false })?.isDirectory()) continue;
 		try {
@@ -901,12 +910,16 @@ export function makeFoldersFirst(home: string): void {
  * The wrap a sandbox puts around each command, for the place it runs in,
  * or nothing when the session runs commands as they are. A command it
  * refuses leaves a line in the system's log first (`fence-log.ts`),
- * naming the session but never the command.
+ * naming the session but never the command. `hidden` reads what the
+ * machine hides of its own, from its config unless a test hands its
+ * own: a fence or a strict sandbox whose machine's rows can't be read
+ * runs nothing, and says which file and how.
  */
 export function wrapFor(
 	sandbox: Sandbox,
 	place: { cwd: string; env: NodeJS.ProcessEnv },
 	home: string,
+	hidden: () => MachineHidden = machineHidden,
 ): ((command: string) => string) | undefined {
 	const refused = (reason: string) =>
 		`${recordedInShell(
@@ -944,6 +957,11 @@ export function wrapFor(
 			const fenceEnv = { ...place.env, XDG_RUNTIME_DIR: runtimeDir };
 			const stopped = plantStopped(session);
 			if (stopped) return () => refused(stopped);
+			// Read once for this wrap, and handed to all that lays it, so the
+			// folders made first and the hides are of one reading.
+			const machine = hidden();
+			if ("refused" in machine) return () => refused(machine.refused);
+			const hides = hiddenHome(machine);
 			const worktrees = sessionWorktrees(place.cwd, session);
 			const watched = guardedFolders(worktrees, session, (root) =>
 				guardsGitFolder(root, real(home)),
@@ -960,7 +978,7 @@ export function wrapFor(
 			const direnv = fencedDirenv(home, fenceEnv, direnvTrusts());
 			// dev's setup writes its settings and git's global ones on every
 			// call, so the session writes copies of its own (fence-dev.ts).
-			const devCopies = fenceDevCopies(home, fenceEnv, session);
+			const devCopies = fenceDevCopies(home, fenceEnv, session, thisPi(hides));
 			const served = sandbox.served === true;
 			// gcloud's ssh writes its known hosts and wants its key's two
 			// halves in ~/.ssh, which the fence keeps read-only and empties of
@@ -1006,6 +1024,7 @@ export function wrapFor(
 			const fence = {
 				home,
 				runtimeDir,
+				hidden: hides,
 				...(configHome.length > 0 ? { configHome } : {}),
 				...(served ? { served } : {}),
 				...(workerSocket ? { workerSocket } : {}),
@@ -1030,7 +1049,7 @@ export function wrapFor(
 				// a language server's too, since it runs a repository's own code.
 				...(naming ? { naming } : {}),
 			};
-			makeFoldersFirst(home);
+			makeFoldersFirst(home, hides);
 			const offload = offloadHidden(home);
 			if ("refused" in offload) return () => refused(offload.refused);
 			setAsidePlanted();
@@ -1139,7 +1158,13 @@ export function wrapFor(
 			};
 		}
 		case "strict": {
-			const unfenced = unfencedFolder(place.cwd, home);
+			// Strict lays no hide of its own: it refuses a folder that holds
+			// or lies in a hidden place, so it too needs the machine's rows.
+			const machine = hidden();
+			if ("refused" in machine) return () => refused(machine.refused);
+			const unfenced = unfencedFolder(place.cwd, home, undefined, {
+				hides: hiddenHome(machine),
+			});
 			if (unfenced) return () => refused(unfenced);
 			const unmade = makeSandboxFolders(home, place.env);
 			if (unmade) return () => refused(unmade);

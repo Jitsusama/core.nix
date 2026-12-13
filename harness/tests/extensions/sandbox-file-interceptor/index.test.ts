@@ -26,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sandboxFileInterceptor from "../../../extensions/sandbox-file-interceptor/index.ts";
 import { type Host, installHost } from "../../../lib/core/session/host.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
+import type { MachineHidden } from "../../../lib/internal/fence/fence-hidden.ts";
 import type { Refusal } from "../../../lib/internal/fence/fence-log.ts";
 import { FENCE_UNSAID } from "../../../lib/internal/sandbox/fence-told.ts";
 import {
@@ -241,23 +242,116 @@ describe("a fenced session's reads of a hidden key", () => {
 	});
 });
 
-describe("a fenced session's read of a World tree's saved work", () => {
-	it("says what it is and who brings it back, and names no secret ask", () => {
-		const aside = join(
-			home,
-			".local/state/pi/shopify-world-tree-provider/aside",
-		);
-		const about = join(aside, "20261211T060000Z-w-example/about.txt");
-		mkdirSync(dirname(about), { recursive: true });
-		writeFileSync(about, "how to bring it back\n");
+describe("a session's read of a place its machine hides of its own", () => {
+	const ROUTE =
+		"It is work set aside and hidden whole from a fenced session. Nothing of it is lost: the person brings it back.";
 
-		const refused = refusal("read", { path: about }, { PI_SANDBOX: "fence" });
+	/** How often the machine's rows were read. */
+	let reads = 0;
+
+	/** A made-up machine's rows: one saying its own way back, one saying none. */
+	const names = (): MachineHidden => {
+		reads++;
+		return {
+			places: [
+				{ home: ".local/state/pi/shoal/aside/", route: ROUTE },
+				{ home: ".local/state/tideline/" },
+			],
+			from: join(home, ".config/pi/tern/config.json"),
+		};
+	};
+
+	/** Why `toolName` given `input` is refused on that machine, or on `hidden`'s. */
+	const refusedThere = (
+		toolName: string,
+		input: unknown,
+		env: NodeJS.ProcessEnv = { PI_SANDBOX: "fence" },
+		hidden: () => MachineHidden = names,
+	) =>
+		fileToolRefusal(
+			{ toolName, input },
+			{ cwd: work, env, home, grants: () => ({ read: [], write: [] }), hidden },
+		);
+
+	/** A file in the folder `row` names from the home, there to be read. */
+	const kept = (row: string): string => {
+		const file = join(home, row, "20261211T060000Z-w-example/about.txt");
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, "how to bring it back\n");
+		return file;
+	};
+
+	beforeEach(() => {
+		reads = 0;
+	});
+
+	it("says the way back its row names, and names no secret ask", () => {
+		const refused = refusedThere("read", {
+			path: kept(".local/state/pi/shoal/aside"),
+		});
 
 		expect(refused, "the read is refused").toContain("didn't run");
-		expect(refused, "what it is, and that it isn't lost").toContain(
-			"Nothing of it is lost: the person, or a session outside the fence, brings it back",
-		);
+		expect(refused, "the row's own way back, whole").toContain(ROUTE);
 		expect(refused, "no key lies there to ask for").not.toContain("secret_run");
+	});
+
+	it("names the secret ask where its row says no way back", () => {
+		const refused = refusedThere("read", {
+			path: kept(".local/state/tideline"),
+		});
+
+		expect(refused, "the read is refused").toContain("didn't run");
+		expect(refused, "as any key the fence hides").toContain("secret_run");
+	});
+
+	it("reads there on a machine that names no such row", () => {
+		const file = kept(".local/state/tideline");
+
+		expect(refusal("read", { path: file }, { PI_SANDBOX: "fence" })).toBe(
+			undefined,
+		);
+	});
+
+	it("reads the machine's rows once a tool call, however much the call walks, and never without a sandbox", () => {
+		kept(".local/state/tideline");
+		const walked = refusedThere("grep", { pattern: "x", path: "~" });
+		const once = reads;
+		refusedThere("read", { path: join(work, "notes.md") }, strict);
+		const twice = reads;
+		refusedThere("read", { path: "~/.npmrc" }, {});
+
+		expect(walked, "a walk of the home is refused").toContain("didn't walk it");
+		expect(
+			{ once, twice, unfenced: reads - twice },
+			"one reading a call, and none where nothing is fenced",
+		).toEqual({ once: 1, twice: 2, unfenced: 0 });
+	});
+
+	it.each(["fence", "strict"])(
+		"runs no file tool under %s where its rows can't be read, in the reader's own words",
+		(kind) => {
+			const unread = () => ({
+				refused: "the rows can't be told, so nothing fenced runs.",
+			});
+			const refused = refusedThere(
+				"read",
+				{ path: join(work, "notes.md") },
+				{ PI_SANDBOX: kind },
+				unread,
+			);
+
+			expect(refused).toBe(
+				`PI_SANDBOX=${kind} didn't let read run: the rows can't be told, so nothing fenced runs.`,
+			);
+		},
+	);
+
+	it("runs every file tool as it did, its rows unread, where nothing is fenced", () => {
+		const refused = refusedThere("read", { path: "~/.npmrc" }, {}, () => ({
+			refused: "the rows can't be told",
+		}));
+
+		expect(refused).toBeUndefined();
 	});
 });
 
