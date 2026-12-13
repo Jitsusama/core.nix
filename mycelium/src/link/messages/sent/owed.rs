@@ -75,6 +75,18 @@ impl<S: Store> End<S> {
         self.ahead.went(from, id);
     }
 
+    /// Whether `body` names a sayer, no node, whose presence this
+    /// link hasn't said or has said ended, living here or not: a far
+    /// end that hears this one as a worker lets such a line go, its
+    /// time waited out, for want of that presence. A reading of who
+    /// lives is asked nothing, since one that comes up short
+    /// ([`Self::went_ahead`]) would have a living sayer's line sent
+    /// and lost.
+    pub(super) fn sayer_is_unsaid(&self, body: &Value) -> bool {
+        let from = body.get("from").and_then(Value::as_str);
+        from.is_some_and(|from| !said_by_a_node(body) && !self.said_answering(from))
+    }
+
     /// Whether this link has said, and not said ended since, the
     /// presence of a session of this machine's own that answers to
     /// `from`.
