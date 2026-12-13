@@ -34,8 +34,7 @@ fn a_job() -> String {
 
 /// The sessions `skiff` counts as waiting on work of their own.
 fn waiting(skiff: &Shared<Memory>) -> HashSet<String> {
-    let waiting = skiff.waiting_here(jiff::Timestamp::now());
-    waiting.expect("the notes' folder lists")
+    skiff.waiting_here(jiff::Timestamp::now())
 }
 
 /// Skiff's node over `store`, its steer inboxes under `dir`, having
