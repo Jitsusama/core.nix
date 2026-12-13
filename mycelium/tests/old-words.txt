@@ -78,7 +78,9 @@ src/link/tests/weighed.rs 23
 src/link/weigh.rs 1
 src/machines.rs 118
 src/machines/tests/unanswered.rs 5
-src/made.rs 74
+src/made.rs 50
+src/made/agent_machines.rs 4
+src/made/tests/agent_machines.rs 12
 src/main.rs 109
 src/main/sharing.rs 3
 src/main/tests/share_flags.rs 6
