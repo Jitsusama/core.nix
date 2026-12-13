@@ -221,8 +221,9 @@ pi keeps its line. The mesh looks again each minute and takes the
 word back where the node holds the footer no more, answers
 nothing, or another node stands there (`lib/mesh/footer-laid.ts`).
 It has pi draw while a try of the line's tones runs, since a node
-from before tones drops the footer such a try says. A window that said no
-such thing brings pi's line back in the frame its joining draws.
+from before tones drops the footer such a try says. A window that
+said no such thing brings pi's line back in the frame its joining
+draws.
 `drawn` stays true for a plain pi, which has no host to ask, under
 a host from before the ask, and while a status that says the fence
 stands.
