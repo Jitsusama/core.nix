@@ -312,8 +312,8 @@ expect 0 from-note-open to-note-open "Tests that stood, changed: 0." \
 # in a file that stood. A comment past an attribute's first word parts
 # nothing.
 parted=0
-for apart in '#/* */[ignore]' $'#[ // why\n  ignore]' $'#\n[ignore]' $'#![\n  ignore]' \
-  '# [ignore]'; do
+for apart in '#/* */[ignore]' $'#[ // why\n  ignore]' $'#\n[ignore]' '# [ignore]' \
+  $'//! a page\n#![\n  ignore]'; do
   moves "apart$((parted += 1))" "${one}" "${one}" '' "${apart}"$'\n#[test]'
   expect 2 "from-apart${parted}" "to-apart${parted}" \
     "tests/to.rs holds an attribute whose hash, bracket and first word stand apart" \
