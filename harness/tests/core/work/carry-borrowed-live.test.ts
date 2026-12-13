@@ -235,11 +235,11 @@ describe("bundling a tree that views no remote, told its machine's store", () =>
 	// none. Only the second gets past a carry, which asks a tree's
 	// origin first.
 	it.each([
-		["unset", ["--unset", "remote.origin.url"]],
-		["written empty", ["remote.origin.url", ""]],
+		["unset", ["--unset", "remote.origin.url"], 1],
+		["written empty", ["remote.origin.url", ""], 0],
 	])(
 		"bundles what the store's view of a remote at no address holds where its tree's origin is %s",
-		async (_how, naming) => {
+		async (_how, naming, ends) => {
 			const { lender, store, tree, main } = await borrowing();
 			const ahead = await viewedBy(lender, "upstream", "");
 			// Listed as a key with no value, the remote would be passed over
@@ -252,10 +252,23 @@ describe("bundling a tree that views no remote, told its machine's store", () =>
 				"--list",
 				"-z",
 			]);
+			expect(listed.code, listed.stderr).toBe(0);
 			expect(listed.stdout, "the store names it, at no address").toContain(
 				"remote.upstream.url\n\0",
 			);
 			await git(tree, "config", ...naming);
+			// The two differ only in how the tree's git ends, asked its origin.
+			const named = await exec("git", [
+				"-C",
+				tree,
+				"config",
+				"--get",
+				"remote.origin.url",
+			]);
+			expect(
+				[named.code, named.stdout.trim()],
+				"its git names no origin, ending as its row says",
+			).toEqual([ends, ""]);
 			await git(tree, "reset", "-q", "--hard", ahead);
 			await commit(tree, "work");
 			const into = folder("handover");
@@ -547,7 +560,7 @@ describe("bundling a tree that views no remote, of a store git didn't finish rea
 	});
 
 	// Silence is on both streams: words where its answer goes are words.
-	// The reason says only how git ended, so its end is not held here.
+	// The reason says only how git ended, so its end is held only to be one.
 	it("refuses one whose store's git ended as one on no branch does, but with words where its answer goes", async () => {
 		const { store, outcome, written } = await refusedFor(
 			storeEndingAt("symbolic-ref", {
@@ -557,12 +570,13 @@ describe("bundling a tree that views no remote, of a store git didn't finish rea
 			}),
 		);
 
-		expect(outcome, "it said something, so it is not on no branch").toEqual({
-			kind: "refused",
-			reason: expect.stringContaining(
-				`git couldn't say which branch the store at ${store} is on, so what a bundle of topic may leave out isn't known: `,
-			),
-		});
+		const head = `git couldn't say which branch the store at ${store} is on, so what a bundle of topic may leave out isn't known: `;
+		const reason = outcome.kind === "refused" ? outcome.reason : "";
+		expect(
+			reason.slice(0, head.length),
+			"it said something, so it is not on no branch",
+		).toBe(head);
+		expect(reason.slice(head.length).trim(), "and it says why").not.toBe("");
 		expect(written, "and no bundle is written").toBe(false);
 	});
 

@@ -21,24 +21,30 @@ import {
 	folder,
 	STOPPED,
 	storeEndingAt,
+	viewedBy,
 } from "./support/borrowed-tree.ts";
 
 describe("bundling a tree that borrows its history and views a remote, at its ends", () => {
 	// The store names its own branch for the tree's head, and the tree
 	// another. A walk that failed says nothing of what the store holds,
-	// so the store is not asked and the tree's own view names it.
-	it("goes by its own views where git couldn't walk what no remote holds", async () => {
+	// so the store is asked nothing and the tree's own view names it:
+	// the tree gives up the store's say on what to leave out. With work
+	// of its own the walk is asked again for what its bundle stands on,
+	// and a second failure refuses it, so only a tree with none shows
+	// this end.
+	it("goes by its own views, with nothing to bundle, where git couldn't walk what no remote holds", async () => {
 		const { store, tree, main } = await borrowing();
 		await git(tree, "update-ref", "refs/remotes/origin/topic", main);
 		const into = folder("handover");
+		let asked = 0;
+		const stopped = (command: string, args: readonly string[]) => {
+			if (args[0]?.startsWith("--git-dir=") === true) asked += 1;
+			return args.includes("--boundary")
+				? Promise.resolve(STOPPED)
+				: exec(command, args);
+		};
 
-		const outcome = await bundleTree(
-			endingAt("--boundary", { ...STOPPED, stderr: "Terminated" }),
-			tree,
-			into,
-			"topic-tree",
-			store,
-		);
+		const outcome = await bundleTree(stopped, tree, into, "topic-tree", store);
 
 		expect(outcome, "its head is under the branch it views").toEqual(
 			expect.objectContaining({
@@ -46,57 +52,89 @@ describe("bundling a tree that borrows its history and views a remote, at its en
 				needs: [{ commit: main, on: "origin/topic" }],
 			}),
 		);
+		expect(asked, "and the store is asked nothing").toBe(0);
 	});
 
-	// A remote's HEAD names no branch to fetch, in the tree or in the
-	// store. A need only such a view holds goes under no branch, as it
-	// did before any store was asked: the store was not what left it
-	// out, so the tree is not refused for it.
-	it.each([
-		["holds it under no branch", false],
-		["views a remote's HEAD at it", true],
-	])(
-		"bundles one whose only view is a remote's HEAD, its need under no branch, where the store %s",
-		async (_how, viewed) => {
-			const { lender, store, tree } = await borrowing();
-			await git(lender, "checkout", "-q", "--detach");
-			const ahead = await commit(lender, "ahead");
-			await git(lender, "checkout", "-q", "main");
-			if (viewed) {
-				await git(lender, "update-ref", "refs/remotes/upstream/HEAD", ahead);
-			}
-			await git(tree, "update-ref", "refs/remotes/origin/HEAD", ahead);
-			await git(tree, "reset", "-q", "--hard", ahead);
-			await commit(tree, "work");
-			const into = folder("handover");
+	// A remote's HEAD names no branch to fetch. Here it is a plain ref
+	// where no branch stands, as a fetch of HEAD by name leaves it, and
+	// the store holds its commit under no ref. Such a need goes under no
+	// branch, as it did before any store was asked: the store was not
+	// what left it out, so the tree is not refused for it here. It may
+	// still be refused where it arrives, by a store that lacks it.
+	it("bundles one whose only view is a remote's HEAD at no branch, its need under no branch", async () => {
+		const { lender, store, tree } = await borrowing();
+		await git(lender, "checkout", "-q", "--detach");
+		const ahead = await commit(lender, "ahead");
+		await git(lender, "checkout", "-q", "main");
+		await git(tree, "update-ref", "refs/remotes/origin/HEAD", ahead);
+		await git(tree, "reset", "-q", "--hard", ahead);
+		await commit(tree, "work");
+		const into = folder("handover");
 
-			const outcome = await bundleTree(exec, tree, into, "topic-tree", store);
+		const outcome = await bundleTree(exec, tree, into, "topic-tree", store);
 
-			expect(outcome, "its one commit is bundled").toMatchObject({
-				kind: "bundled",
-				carried: { commits: 1 },
-			});
-			expect(
-				outcome.kind === "bundled" ? outcome.carried.needs : [],
-				"what it needs is named by no branch",
-			).toEqual([{ commit: ahead }]);
-		},
-	);
+		expect(outcome, "its one commit is bundled").toMatchObject({
+			kind: "bundled",
+			carried: { commits: 1 },
+		});
+		expect(
+			outcome.kind === "bundled" ? outcome.carried.needs : [],
+			"what it needs is named by no branch",
+		).toEqual([{ commit: ahead }]);
+	});
+
+	// As git writes it, a remote's HEAD points at one of its branches
+	// and so stands where that branch does. Asked of the store as a
+	// branch, the store's own view of a remote's HEAD would answer, by
+	// name before the branch beside it, and nothing can fetch a HEAD.
+	// The store is on another branch, so none of its own comes first.
+	it("names a need by the branch a remote's HEAD points at, not by that HEAD", async () => {
+		const { lender, store, tree } = await borrowing();
+		const ahead = await viewedBy(lender, "upstream", "https://example.com/u");
+		await git(
+			lender,
+			"symbolic-ref",
+			"refs/remotes/upstream/HEAD",
+			"refs/remotes/upstream/main",
+		);
+		await git(lender, "checkout", "-q", "-b", "other");
+		await git(tree, "update-ref", "refs/remotes/origin/main", ahead);
+		await git(
+			tree,
+			"symbolic-ref",
+			"refs/remotes/origin/HEAD",
+			"refs/remotes/origin/main",
+		);
+		await git(tree, "reset", "-q", "--hard", ahead);
+		await commit(tree, "work");
+		const into = folder("handover");
+
+		const outcome = await bundleTree(exec, tree, into, "topic-tree", store);
+
+		expect(
+			outcome.kind === "bundled" ? outcome.carried.needs : outcome,
+			"the branch is what a machine arriving can ask for",
+		).toEqual([{ commit: ahead, on: "origin/main" }]);
+	});
 });
 
-describe("bundling a tree that views no remote, at its ends", () => {
-	// A git stopped partway may have printed a number before it ended.
-	it("refuses one whose count of commits was stopped, though it printed a number", async () => {
-		const { store, tree } = await borrowing();
+describe("bundling a tree git didn't finish reading, at its ends", () => {
+	// A git that ended badly may still have answered: its end, not its
+	// words, says whether to believe it. Believed, this count of none
+	// would send the tree, told no store, as carried with its one
+	// commit left behind.
+	it("refuses one whose count of commits ended badly, though it printed a number", async () => {
+		const { tree, main } = await borrowing();
+		await git(tree, "update-ref", "refs/remotes/origin/main", main);
 		await commit(tree, "work");
 		const into = folder("handover");
 		const stopped = endingAt("--count", {
 			code: 143,
-			stdout: "1\n",
+			stdout: "0\n",
 			stderr: "Terminated",
 		});
 
-		const outcome = await bundleTree(stopped, tree, into, "topic-tree", store);
+		const outcome = await bundleTree(stopped, tree, into, "topic-tree");
 
 		expect(outcome, "a count that failed is no count").toEqual({
 			kind: "refused",
@@ -108,10 +146,14 @@ describe("bundling a tree that views no remote, at its ends", () => {
 			"and no bundle is written",
 		).toBe(false);
 	});
+});
 
+describe("bundling a tree that views no remote, at its ends", () => {
 	// With nothing to bundle its head is the need, and the store is the
-	// only word for it: answered with no branch, the tree would arrive
-	// needing a commit under no name.
+	// only word for it. A store that stood still would name the branch
+	// it had just said holds the head; one whose branch moved between
+	// the two readings names none, and the tree would arrive needing a
+	// commit under no name.
 	it("refuses one with nothing to bundle whose store named no branch holding its head", async () => {
 		const { store, tree, main } = await borrowing();
 		const into = folder("handover");
