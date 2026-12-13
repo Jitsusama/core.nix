@@ -7397,6 +7397,15 @@ before it drops it unread. It is one of three words today:
 | `book-unread` | the book couldn't be read: the same are named |
 | `book-torn` | a line of the book was passed over, as one cut short by a crash, so a make it kept may be hidden: each make the book could say is named |
 
+From 13 December 2026 the answer says both under later names too:
+the list as `machines` and the word beside it as `machines_short`,
+each letter for letter what `rooms` and `rooms_short` say, and
+left out where they are. A reader takes the later of each where an
+answer holds it and the earlier where it doesn't, so an answer
+from a node of either side of that day reads the same. The earlier
+pair is said until every reader reads the later; a later build
+says the later alone.
+
 The answer is never held longer than those two seconds for the
 book: the person's stop is done before the book is read, and a
 read past its time is left to end by itself. One read is out at a
