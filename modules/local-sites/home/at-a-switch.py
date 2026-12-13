@@ -6,8 +6,10 @@ or folder, which sessions write and no switch mends. So where the builder
 ends by the code it keeps for those, home.py's RECORD, this says in one line
 how the home stands and when it builds again, and ends 0. The home's service
 hasn't run, so nothing shows failed and the line is all a person is told:
-the last home still serves, and the path unit builds it again when sites.json
-next changes.
+that the last home still serves, where the builder kept it, or that one was
+built past what the builder said, and that the path unit builds it again
+when sites.json next changes. The builder says its own line, on standard
+output, only of a home it built, which is how the two are told apart.
 
 Any other end of the builder's, a traceback or its usage among them, is the
 machine's own fault, and a switch is where that should be seen: this ends as
@@ -18,6 +20,8 @@ what home.nix hands it for the home's service. It runs here, in this
 program's own Python, as it would alone.
 """
 
+import contextlib
+import io
 import runpy
 import sys
 from pathlib import Path
@@ -25,6 +29,8 @@ from pathlib import Path
 from home import RECORD
 
 USAGE = "usage: at-a-switch.py <builder> [<argument> ...]"
+BUILT = "the home was built past what is said above"
+KEPT = "the home wasn't built, so the last one still serves"
 AGAIN = "it builds again when sites.json next changes, and the switch goes on"
 
 if __name__ == "__main__":
@@ -34,10 +40,15 @@ if __name__ == "__main__":
     # itself, as a program run alone does, and ends by raising its code.
     sys.argv = sys.argv[1:]
     sys.path[0] = str(Path(sys.argv[0]).parent)
+    said, stands = io.StringIO(), ""
     try:
-        runpy.run_path(sys.argv[0], run_name="__main__")
+        with contextlib.redirect_stdout(said):
+            runpy.run_path(sys.argv[0], run_name="__main__")
     except SystemExit as ended:
         if ended.code != RECORD:
             raise
-        stands = "the home wasn't built, so the last one still serves"
+        stands = BUILT if said.getvalue().strip() else KEPT
+    finally:
+        print(said.getvalue(), end="", flush=True)
+    if stands:
         print(f"local-sites: {stands}; {AGAIN}", file=sys.stderr)

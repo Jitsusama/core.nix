@@ -38,10 +38,12 @@ own line, on standard output, counts the rows left out and names none. A record
 that isn't JSON, or holds no list of sites, stops the build, which leaves the
 last one serving. So does a record that can't be opened, or one with rows of
 which none can be read, and the build then fails, saying why in one line on
-standard error: a home that lists nothing is worse than a stale one. It fails
-by a code of its own, RECORD, since what is wrong is what sessions write and
-nothing of the machine's, which is how a switch tells the two apart
-(at-a-switch.py, beside this).
+standard error: a home that lists nothing is worse than a stale one. Where no
+home is built yet there is no last one to serve, so one is built all the same,
+of the rows Nix declares, and the build fails once it is. It fails by a code
+of its own, RECORD, since what is wrong is what sessions write and nothing of
+the machine's, which is how a switch tells the two apart (at-a-switch.py,
+beside this).
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -60,7 +62,7 @@ import re
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 from faults import DEEPEST, KINDS, PLAIN, deep, ours, quoted, unlisted, unwritable
 
@@ -421,27 +423,33 @@ def own_page(row: dict[str, Any], root: Path) -> str | None:
     return None
 
 
-def stays(why: str) -> NoReturn:
-    """End the build over what sessions wrote, saying why in one line, the last build serving."""
-    print(f"home: {why}, so the last build stays", file=sys.stderr)
-    sys.exit(RECORD)
+def without(why: str, root: Path) -> None:
+    """Say why the record gives the home no row, ending the build where a last one stands.
+
+    A home that lists nothing where the last one listed sites is worse than a
+    stale one, so where the home's page is there that build stays, and this
+    one ends by RECORD. With no home built yet there is none to keep, and the
+    live sites would have no home at all, so the build goes on without the
+    record, for whoever called to end it by RECORD once the home is written.
+    """
+    if (root / "index.html").is_file():
+        print(f"home: {why}, so the last build stays", file=sys.stderr)
+        sys.exit(RECORD)
+    none = "so this one is built with none of the record's rows"
+    print(f"home: {why}, and no home is built yet, {none}", file=sys.stderr)
 
 
 def recorded(record: Path) -> list[Any]:
-    """Read the record's rows, refusing a record that isn't JSON or holds no list of them.
+    """Read the record's rows, refusing one that can't be opened, isn't JSON or holds no list.
 
     No record yet is no rows. One that is no plain file is refused before it
     is read, since a pipe nobody writes to never ends; a folder is left for
-    the system to refuse in its own words. One that can't be opened ends the
-    build, failed, with the last one serving.
+    the system to refuse in its own words.
     """
     if record.exists() and not (record.is_file() or record.is_dir()):
-        stays(f"{record} can't be opened (it is no plain file)")
-    try:
-        text = record.read_text(encoding="utf-8") if record.exists() else '{"sites": []}'
-    except OSError as error:
-        reason = error.strerror or error
-        stays(f"{record} can't be opened ({reason})")
+        message = "it is no plain file"
+        raise OSError(message)
+    text = record.read_text(encoding="utf-8") if record.exists() else '{"sites": []}'
     found = json.loads(text)
     rows = found.get("sites") if isinstance(found, dict) else None
     if isinstance(rows, list):
@@ -533,18 +541,11 @@ def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left
     return placed
 
 
-def set_aside(placed: list[Site | Left], read: list[Site | Left]) -> list[Left]:
-    """Say each row the home leaves out, on a line of its own, and give them.
-
-    With no row of the record read, the home would list nothing where the last
-    build listed sites, so that build stays and this one fails, for its
-    service to show.
-    """
+def set_aside(placed: list[Site | Left]) -> list[Left]:
+    """Say each row the home leaves out, on a line of its own, and give them."""
     unread = [each for each in placed if isinstance(each, Left)]
     for each in unread:
         print(f"home: {each.why}: left out", file=sys.stderr)
-    if unread and not any(isinstance(each, Site) for each in read):
-        stays("no row of sites.json can be read")
     return unread
 
 
@@ -616,25 +617,31 @@ def strips(root: Path, sites: list[Site]) -> int:
     return len(pages)
 
 
-def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) -> str:
+def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) -> tuple[str, bool]:
     """Build the home in root from its sources, root's sites.json, the theme and declared rows.
 
-    It says what it did, or exits saying why the last build stays.
+    It says what it did, and whether what sessions write let it build the home
+    whole, or exits saying why the last build stays.
     """
     record = root / "sites.json"
     # With no record yet, the declared rows alone make the home, making the
     # sites' folder on a machine's first switch, before any document is there.
     if not record.exists():
         if not declared:
-            return "home: no sites.json yet, so nothing to build"
+            return "home: no sites.json yet, so nothing to build", True
         root.mkdir(parents=True, exist_ok=True)
     # A record caught half written, or broken by a slip, leaves the last good
     # build serving and says why, since the next change to it builds again.
-    # One nested past what Python's parser walks is such a slip too.
+    # One nested past what Python's parser walks is such a slip too. One that
+    # can't be opened is no slip the next write mends, so the build fails.
+    whole = True
     try:
         rows = recorded(record)
+    except OSError as error:
+        without(f"{record} can't be opened ({error.strerror or error})", root)
+        rows, whole = [], False
     except (ValueError, RecursionError) as error:
-        return f"home: sites.json can't be read ({error}), so the last build stays"
+        return f"home: sites.json can't be read ({error}), so the last build stays", True
     read = [
         Site.read(row, f"row {place} of sites.json", root)
         for place, row in enumerate(rows, start=1)
@@ -647,7 +654,11 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     # A row's path becomes the home's link to it, so one that would lead
     # anywhere but a page of the sites' own is among them. The home's own
     # line counts them, and names none a second time.
-    unread = set_aside(placed, read)
+    unread = set_aside(placed)
+    # With no row of the record read, the home would list nothing of it.
+    if unread and not any(isinstance(each, Site) for each in read):
+        without("no row of sites.json can be read", root)
+        whole = False
     sites = [each for each in placed if isinstance(each, Site)]
     # Only then, so a claim is said taken from a row the readers would see.
     sites, taken = leaving(sites, rows_declared)
@@ -675,7 +686,7 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     said += f"; scripts of their own in {', '.join(owning)}" if owning else ""
     said += f"; left out {len(unread)} row{'s' if len(unread) > 1 else ''}" if unread else ""
     left = ", ".join(f"{each['kind']!r} from {each['from']!r}" for each in taken)
-    return said + (f"; homes left to the declared sites: {left}" if taken else "")
+    return said + (f"; homes left to the declared sites: {left}" if taken else ""), whole
 
 
 if __name__ == "__main__":
@@ -691,4 +702,6 @@ if __name__ == "__main__":
         sys.exit(f"home: the theme {theme} isn't a stylesheet; {USAGE}")
     if not theme.exists():
         print(f"home: the theme {theme} isn't there, so no look is named", file=sys.stderr)
-    print(build(Path(sys.argv[1]), Path(sys.argv[2]), theme, rows))
+    said, whole = build(Path(sys.argv[1]), Path(sys.argv[2]), theme, rows)
+    print(said)
+    sys.exit(0 if whole else RECORD)

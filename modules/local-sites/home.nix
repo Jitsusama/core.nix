@@ -675,13 +675,15 @@ in
   # no file the path unit watches. A run that changes nothing writes nothing.
   # One that keeps the last build for a record it can't open, or can read no
   # row of, says so and fails by a code of its own, the builder's RECORD.
-  # The service below fails with it. The switch goes on past that code
-  # alone, saying in a line of its own that the last home still serves and
-  # builds again when the record next changes, since home-manager ends at
-  # the first step that fails, and the steps after this one, its units'
-  # reload among them, shouldn't wait on what sessions write. Any other
-  # failure of the builder's is the machine's own, and ends the switch here
-  # (home/at-a-switch.py).
+  # So does one that builds a first home without the record, there being
+  # no last build to keep. The service below fails with it. The switch goes
+  # on past that code alone, saying in a line of its own that the last home
+  # still serves, or that one was built past what the builder said, and
+  # that it builds again when the record next changes, since home-manager
+  # ends at the first step that fails, and the steps after this one, its
+  # units' reload among them, shouldn't wait on what sessions write. Any
+  # other failure of the builder's is the machine's own, and ends the
+  # switch here (home/at-a-switch.py).
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run ${atASwitch}
   '';
