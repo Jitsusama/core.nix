@@ -95,6 +95,44 @@ fn the_leader_s_f_floats_the_finder_over_the_cell_and_colon_q_takes_it_away() {
 }
 
 #[test]
+fn the_leader_s_i_floats_the_keys_it_takes_once_it_has_waited_and_a_key_takes_them_away() {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let led = Instant::now();
+    opened.pressed_at(KeyCode::Char(' '), led);
+    opened.pressed_at(KeyCode::Char('i'), led);
+    // Nothing is named until it has waited; then a float in the
+    // window's middle names its two keys, and the line holds still.
+    let rested = opened.rows();
+    assert_eq!(rested[1..13], [""; 12], "the leader's i drew at once");
+    opened
+        .window
+        .hear(Told::Woke(led + language::which_key()))
+        .expect("it hears");
+    let rows = opened.rows();
+    let named: Vec<&str> = rows[5..7].iter().map(|row| row.trim()).collect();
+    let takes = [
+        "n  notes  what the line said before",
+        "k  keys   every key here",
+    ];
+    assert_eq!(named, takes, "what floats after Space i has waited");
+    assert_eq!(
+        (&rows[4], &rows[7]),
+        (&rested[4], &rested[7]),
+        "more floats"
+    );
+    assert_eq!((&rows[0], &rows[13]), (&rested[0], &rested[13]), "the line");
+    // A key that is neither takes the float away, and is told so
+    // under the line with the two that are.
+    opened.pressed_at(KeyCode::Char('x'), led + Duration::from_secs(1));
+    let rows = opened.rows();
+    assert_eq!(rows[5..7], [""; 2], "the float outlived the key");
+    let said = "Space i x not here \u{b7} n notes \u{b7} k keys";
+    assert_eq!(rows[14], said, "what the key was told");
+}
+
+#[test]
 fn the_keys_that_page_his_editor_move_the_finder_s_choice_by_the_float_s_page() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 25));
     opened.until("ready");

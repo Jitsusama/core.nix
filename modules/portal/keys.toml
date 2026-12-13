@@ -2054,16 +2054,23 @@ says = "every key here"
 # before, where his shows its notifications so far, and k every key,
 # where his finds one (his portal's journal of 11 and 12 December 2026
 # holds "Space i not here" five times). Any other key after Space i
-# says it isn't here and names the two.
+# says it isn't here and names the two. Each says its verb and what
+# the float says of it, as the leader's own do: once Space i has
+# waited the float names these two, as his editor's list of keys goes
+# on to a group's.
 [[key]]
 chord = "Space i n"
 does = "Show what the line said before, as :messages does"
 group = "commands"
+verb = "notes"
+says = "what the line said before"
 
 [[key]]
 chord = "Space i k"
 does = "Show every key here"
 group = "commands"
+verb = "keys"
+says = "every key here"
 
 [[key]]
 chord = "F1"
