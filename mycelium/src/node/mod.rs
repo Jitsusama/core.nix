@@ -26377,10 +26377,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
     }
 }
 
-/// Keeps `why` a run was refused in the node's log, as one line, since
-/// it names a folder the asker chose.
+/// Keeps `why` a run was refused in the node's log, in the words its
+/// asker heard and on one line, as each line said is: it names a folder.
 fn refused(why: &str) {
-    said!("a run is refused: {}", why.escape_debug());
+    said!("a run is refused: {why}");
 }
 
 /// The log's line for `asked`, a held start an agent shown unfenced asks,
