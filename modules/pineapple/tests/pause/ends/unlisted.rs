@@ -86,13 +86,17 @@ fn a_pause_that_reads_as_a_stops_own_in_a_folder_unlisted_is_undone_once_the_fol
                 ", which a look undoes once it reads and the folder lists unless another stop "
             )
             && unlisted[0].contains(
-                " by hand; what the stop holds on any other machine holds on, and nothing \
-                 read here names those other machines; "
+                " by hand; what the stop holds on a machine the daemon's note of what it \
+                 gave doesn't name holds on until its record there is resumed, or dropped \
+                 where the machine's own node keeps its stops, and any starts the stop \
+                 itself refused there are let go, and nothing read here names such a \
+                 machine; "
             ),
         "a stop whose own pause went unread, minded with nothing read as kept, is \
          told in a folder that won't list that a record taken away undoes what a \
          record left unread proves to keep only once that reads and the folder \
-         lists, and that what it holds on other machines holds on: {untried:#?} \
+         lists, and until when what it holds on a machine the daemon's note \
+         doesn't name holds on: {untried:#?} \
          {unlisted:#?}"
     );
     assert!(

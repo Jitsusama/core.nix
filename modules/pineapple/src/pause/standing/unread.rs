@@ -13,14 +13,20 @@ use crate::resume::Missed;
 /// A record that will never read can be taken away, which a look
 /// finds; one in a folder that won't list can't be found gone, so
 /// taking it away is no way out of that, though the carrier, which
-/// goes by the record's own path, ends the copies it gave all the
-/// same (src/pause/carry/kept.rs), so the line says that too. What
+/// goes by the record's own path, ends the copies it gave where it
+/// can tell the record is gone, as in a folder that can be searched
+/// and not where a file stands in the folder's place
+/// (src/pause/carry/kept.rs), so the line says that too. What
 /// a look undoes of a record gone waits while another stop stands
 /// or is unread, where a look reads something kept of what that one
 /// pauses here: `held` in `tend_minding` (src/pause/mod.rs) goes by
 /// the pauses a look read, one it kept afresh among them, so a stop
 /// with none kept that the look couldn't keep afresh, or none that
-/// reads, holds no undo back, and the line says which.
+/// reads, holds no undo back. The line says so of what a look
+/// reads as kept; of a pause the look itself kept afresh, which
+/// holds an undo back at that look as well, it says nothing, and
+/// that look's own line tells of the pause kept afresh
+/// (src/pause/afresh.rs).
 ///
 /// [`settle`]: super::super::settle
 pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
@@ -61,6 +67,18 @@ const REACHED: &str = "a machine named for this stop in the daemon's note of wha
     took no write, is given its end from here, and what the stop holds on any other machine \
     holds on until its record there is resumed, or dropped where the machine's own node \
     keeps its stops, and any starts the stop itself refused there are let go";
+
+/// What stays, of a stop whose record is taken away from a folder
+/// that won't list, on a machine no note of the daemon's names, and
+/// until when, as [`REACHED`] says it of a record a look finds
+/// gone. It names such a machine by the note: [`LISTED`] tells
+/// before it of one the note does name, and what stays here comes
+/// between the two, so "any other machine" would read there as
+/// every machine but this one.
+const UNNOTED: &str = "what the stop holds on a machine the daemon's note of what it gave \
+    doesn't name holds on until its record there is resumed, or dropped where the machine's \
+    own node keeps its stops, and any starts the stop itself refused there are let go, and \
+    nothing read here names such a machine";
 
 /// What ends the wait on a folder of stops that didn't list, and
 /// what taking the record away brings about all the same: the
@@ -138,8 +156,7 @@ pub(in super::super) fn unread_unkept(
         Missed::Folder(_) => format!(
             "{LISTED}; a record taken away meanwhile undoes nothing here{but}: {rest} its \
              press froze, stopped or refused here stays so until each is let go by hand; \
-             what the stop holds on any other machine holds on, and nothing read here \
-             names those other machines"
+             {UNNOTED}"
         ),
     };
     Unheld {

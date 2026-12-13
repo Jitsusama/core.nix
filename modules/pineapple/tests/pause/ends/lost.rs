@@ -708,7 +708,8 @@ fn a_record_taken_away_is_undone_past_a_stop_with_nothing_kept_and_past_no_other
             (wanted, says.is_none(), true),
             "what a look undoes of a record taken away waits while another stop \
              stands with something read as kept of what it pauses here, as the line \
-             of a record unread says, one this look kept afresh among them; past \
+             of a record unread says, or kept afresh by this look, of which that \
+             line says nothing and the look's own line of what it kept does; past \
              one that stands with nothing kept, which no look could keep afresh, \
              and past one whose pause is there and doesn't read, it is undone at \
              once: no look holds anything here for such a stop, as the line told \
