@@ -11,6 +11,11 @@ const APART = 2000;
 // Whatever breaks a line, or pads one, in why a clock went unread.
 const SPACES = /\s+/g;
 
+// The most of why a clock went unread that a line says, in characters:
+// what is thrown is as long as a clock to come makes it (a council,
+// 2026-12-12).
+const WHY_MOST = 120;
+
 // Whether a notice is due a knock: only one the notices daemon says
 // chimes, a message to Joel himself, or alarms, someone stopping his
 // agents with his safe word; and only with a sound set. Asked apart from
@@ -78,15 +83,39 @@ function free(now, sort, last) {
     return bursts.every(one => begins(now, last[one]));
 }
 
+// `words` on one line: each control character a space, and each run of
+// spaces one. The check's own reader of the journal stops at a control
+// character, so one left in was a line read shorter than it was said.
+function plain(words) {
+    const shown = words
+        .split("")
+        .map(one => (one < " " || (one >= "\u007f" && one <= "\u009f") ? " " : one));
+    return shown.join("").replace(SPACES, " ").trim();
+}
+
+// `words` cut at `WHY_MOST` characters, saying so, and one short of
+// that where the cut would fall inside a character written as two.
+function cut(words) {
+    if (words.length <= WHY_MOST) {
+        return words;
+    }
+    const last = words.charCodeAt(WHY_MOST - 1);
+    const most = last >= 0xd800 && last <= 0xdbff ? WHY_MOST - 1 : WHY_MOST;
+    return `${words.slice(0, most)} (cut at ${WHY_MOST} characters)`;
+}
+
 // Why a read of the knock's clock threw `error`, on one line: its
 // message, else the thing itself as a word, else that nothing says.
 // Anything may be thrown, nothing among it, and a thing with no words
 // throws in its turn as it is made one: read bare, either threw out of
-// the knock the line was for (a council, 2026-12-12).
+// the knock the line was for (a council, 2026-12-12). A nought, a no
+// and a no-number are things with a word, and were said as nothing
+// where whatever read as no was passed over. The whole is cut at
+// `WHY_MOST` characters, and says so (a later council, that day).
 function why(error) {
     try {
-        const words = String(error?.message || error || "");
-        return words.replace(SPACES, " ").trim() || "nothing says why";
+        const words = plain(String((error?.message || undefined) ?? error ?? ""));
+        return cut(words) || "nothing says why";
     } catch (_wordless) {
         return "nothing says why";
     }
@@ -95,9 +124,12 @@ function why(error) {
 // The journal's line for a knock whose clock went unread, `reason`
 // being why. It says what the knock is taken as and not that it
 // sounds: a knock held makes no sound, and the line stood above the
-// one saying it was held (a council, 2026-12-12).
+// one saying it was held (a council, 2026-12-12). It said "a burst's
+// first", which is true of whether it knocks and not of what follows:
+// with no moment to keep it begins no burst, so with none standing
+// the next knocks too (a later council, that day).
 function untimed(reason) {
-    const taken = "so this knock is taken as a burst's first";
+    const taken = "so this knock is inside no burst and begins none";
     return `notices: couldn't read the knock's clock (${reason}), ${taken}`;
 }
 
@@ -115,10 +147,17 @@ function timed(moment) {
     return Number.isFinite(moment?.ran) && Number.isFinite(moment?.wall);
 }
 
-// What the journal says where the clock answered and gave no such
-// moment.
-function timeless() {
-    return untimed("it answered no time");
+// What the journal says where the clock answered `moment` and it is no
+// such moment, naming the clock that gave no time where the other
+// gave one: said the same of both, a line told nobody which half to
+// look at (a council, 2026-12-12).
+function timeless(moment) {
+    const ran = Number.isFinite(moment?.ran);
+    const wall = Number.isFinite(moment?.wall);
+    if (ran === wall) {
+        return untimed("it answered no time");
+    }
+    return untimed(`its ${ran ? "wall" : "running"} clock answered no time`);
 }
 
 // What becomes of a knock that is due: "knocked" where it sounds, else

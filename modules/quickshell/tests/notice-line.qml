@@ -196,9 +196,10 @@ QtObject {
         // Only an Error with a message was ever thrown at it, so one
         // that read `error.message` bare passed, and threw in its turn
         // at a thrown nothing, out of the knock (a council, 2026-12-12).
-        // It says no sound was made, since a knock held makes none.
+        // It claims no sound, since a knock held makes none, and no
+        // burst begun, since a knock with no moment begins none.
         const unread = why => `notices: couldn't read the knock's clock (${why}), so this `
-            + "knock is taken as a burst's first";
+            + "knock is inside no burst and begins none";
         Expect.same("a clock that went unread is said with why, whatever was thrown: its "
             + "message, the thing itself, its name where the message is empty, and that "
             + "nothing says why for nothing or what has no words, all on one line",
@@ -208,6 +209,34 @@ QtObject {
                 Knock.timeless()],
             [unread("no clock"), unread("gone"), unread("Error"), unread("nothing says why"),
                 unread("nothing says why"), unread("nothing says why"), unread("a b c"),
+                unread("it answered no time")]);
+        // A nought, a no and a no-number were passed over with
+        // whatever else read as no, and said as nothing; a word with
+        // a bell or an escape in it was said whole, where the check's
+        // reader of the journal stops at one; and a word of any length
+        // was said whole (a council, 2026-12-12).
+        const long = "tick".repeat(40);
+        const bell = "\ud83d\udd14";
+        Expect.same("a thrown nought, no and no-number are said as the words they are, an "
+            + "empty word as nothing, a control character as a space, and a word past "
+            + "120 characters is cut there and says so, one short where that would cut "
+            + "a character written as two in half",
+            [0, false, NaN, "", "a\u0007b\u001b[1mc\u009fd", long, `a${bell.repeat(60)}`]
+                .map(thrown => Knock.unread(thrown)),
+            [unread("0"), unread("false"), unread("NaN"), unread("nothing says why"),
+                unread("a b [1mc d"), unread(`${long.slice(0, 120)} (cut at 120 characters)`),
+                unread(`a${bell.repeat(59)} (cut at 120 characters)`)]);
+        // Said the same of both, the line told nobody which clock to
+        // look at (a council, 2026-12-12).
+        Expect.same("a clock that answered a time on one clock alone is said by the clock "
+            + "that gave none, and one with none on either as answering no time",
+            [{ ran: 1 }, { ran: 1, wall: NaN }, { wall: 1 }, { ran: "1", wall: 1 }, {},
+                { ran: NaN, wall: Infinity }, undefined, null]
+                .map(moment => Knock.timeless(moment)),
+            [unread("its wall clock answered no time"), unread("its wall clock answered no time"),
+                unread("its running clock answered no time"),
+                unread("its running clock answered no time"), unread("it answered no time"),
+                unread("it answered no time"), unread("it answered no time"),
                 unread("it answered no time")]);
         Expect.same("a moment is one only with a number on both clocks",
             [at(1, 2), at(0, 0), at(NaN, 2), at(1, Infinity), at("1", 2), { ran: 1 }, undefined,

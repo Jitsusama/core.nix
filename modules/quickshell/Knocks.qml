@@ -49,10 +49,14 @@ Singleton {
     property var clock: () => ({ ran: KeyTimes.now(), wall: Date.now() })
 
     // The moment by `clock`, or none where its read throws or answers
-    // no time on both clocks, each said in the journal: none knocks
-    // (Knock.js's begins). Thrown out of the knock it left no sound and
-    // no line of the knock's own, and what the notice does after its
-    // knock undone (a council, 2026-12-12). It guards a clock to come:
+    // no time on either clock, each said in the journal: none knocks
+    // (Knock.js's begins). Each clock's time is read once, inside the
+    // guard, and kept as read: judged and then read again from what
+    // the clock answered, a time that changed between, or threw at
+    // its second read, was outside it (a council, 2026-12-12). Thrown
+    // out of the knock it left no sound and no line of the knock's
+    // own, and what the notice does after its knock undone (a
+    // council, 2026-12-12). It guards a clock to come:
     // on a desktop today the notices' line is read on the plugin's
     // clock before it reaches here (Daemon.qml's said), so a throw
     // there stops the notice before its knock, and nothing a desktop
@@ -60,14 +64,15 @@ Singleton {
     function moment() {
         let now;
         try {
-            now = root.clock();
+            const read = root.clock();
+            now = { ran: read?.ran, wall: read?.wall };
         } catch (error) {
             console.warn(Knock.unread(error));
             return undefined;
         }
         if (Knock.timed(now))
             return now;
-        console.warn(Knock.timeless());
+        console.warn(Knock.timeless(now));
         return undefined;
     }
 
@@ -90,9 +95,11 @@ Singleton {
             return;
         // A knock with no moment leaves the burst that stood: stamped
         // with none, one failed read wiped it, and the good read behind
-        // it knocked a third time (a council, 2026-12-12). A clock that
-        // is never read so knocks every message, each with its line,
-        // the knock being the side to fail on.
+        // it knocked a third time (a council, 2026-12-12). It begins
+        // none either, so with no burst standing the message behind it
+        // knocks too, and a clock that is never read knocks every
+        // message, each behind its line, with no bound: the knock is
+        // the side to fail on, and a knock held is held all the same.
         if (now !== undefined)
             root.last = Object.assign({}, root.last, { [kind]: now });
         const played = 'exec "$2" --volume=0.4 "$3"';

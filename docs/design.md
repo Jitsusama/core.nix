@@ -2409,10 +2409,13 @@ works the same way everywhere.
   itself. A sleep the wall's clock was set back across by its length,
   or wasn't moved on by at the wake, still does, and a wall's clock
   stepped inside a burst knocks a second time. A knock whose clock
-  can't be read, its read throwing or answering no time, is taken as a
-  burst's first, the journal says so, and the burst that stood is left
-  as it was, so a good read behind it is held as before; a knock held
-  is still held. That guards a clock to come: the notices' line is read
+  can't be read, its read throwing or answering no time on either
+  clock, is inside no burst and begins none: it knocks, the journal
+  says so with why, and the burst that stood is left as it was, so a
+  good read behind it is held as before where one stood, and knocks
+  too where none did. A clock that is never read so knocks for every
+  message, with no bound, each behind its line; a knock held is still
+  held. That guards a clock to come: the notices' line is read
   on the same clock first today, and a throw there stops the notice
   before its knock. The desktop
   makes one other sound, softly, and it means something needs him now: when a

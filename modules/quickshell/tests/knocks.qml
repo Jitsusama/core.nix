@@ -19,10 +19,14 @@
 // to him, or no sound set, makes none and spends no burst; and a burst
 // is what both clocks call one, so a sleep, a wall clock set back, a
 // running clock gone back or stood still, a clock that answers nothing
-// and one whose read throws each knock, the last two behind a line
-// that says the clock went unread, and neither moves the burst that
-// stood, so a good read behind one is still held to it; and a message
-// held while the clock's read throws says that line and then its own.
+// or a time on one clock alone, and one whose read throws, as it is
+// called or as a time is read from it, each knock, those behind a line
+// that says the clock went unread, and none moves the burst that
+// stood, of his safe word, of a message that sounded or of one held,
+// so a good read behind one is still held to it, each clock's time
+// being read once a knock; with no burst standing the good read behind
+// a failed one knocks too; and a message held while the clock's read
+// throws says that line and then its own.
 // The `the-knock-is-held-as-the-bell-is` check reads the lines this
 // shell says after it, in the order the cases make them
 // (knocks-said.sh).
@@ -61,6 +65,24 @@ ShellRoot {
     // The clock the cases say the time on, once the first knock is made.
     readonly property var stood: () => ({ ran: root.time, wall: root.time + root.ahead })
 
+    // A clock whose read throws.
+    readonly property var failing: () => {
+        throw new Error("no clock");
+    }
+
+    // The most turns ownClock gives the wall's clock to step in.
+    readonly property int most: 10000000
+
+    // What a knock spawns `after` the one before it with `clock` as the
+    // knock's clock, the cases' own put back behind it: his safe
+    // word's, or a `message`'s.
+    function on(clock, after, message) {
+        Knocks.clock = clock;
+        const spawned = tried(() => chimed(message === true, message !== true, after));
+        Knocks.clock = root.stood;
+        return spawned;
+    }
+
     // What `run` answers, or what it threw as a word, so a row whose
     // knock throws names what it held and the knocks after it in the
     // row are still made.
@@ -92,23 +114,30 @@ ShellRoot {
     // again. The wall's half is held to move on too: one read once as
     // the singleton is made passed (a council, 2026-12-12). It steps in
     // whole milliseconds, so the case turns until the wall's own clock
-    // has stepped, however long that takes, and never until a time: a
-    // slow machine only turns fewer times.
+    // has stepped, ten million turns at most and never until a time: a
+    // slow machine only turns fewer times, and a wall's clock that
+    // steps in none of them is said as that, where the check's own
+    // minute ended the case with no word. The wall's half is held to
+    // be read anew and not to have gone on, since the wall's clock is
+    // set, back as well as on (a later council, that day).
     function ownClock() {
         const before = [KeyTimes.now(), Date.now()];
         const spawned = chimed(true, false);
         const began = Knocks.last.knock ?? {};
         let turns = 0;
-        while (Date.now() === began.wall)
+        while (Date.now() === began.wall && turns < root.most)
             turns += 1;
+        Expect.same("the wall's own clock stepped inside the ten million turns this case "
+            + "gives it, as it must before the knock's clock is read again",
+            Date.now() !== began.wall, true);
         const after = Knocks.clock() ?? {};
         Expect.same("on the clocks a desktop runs a message knocks, and its burst is kept "
-            + "from that moment on the shell's running clock and on the wall's, both "
-            + "moving on after",
+            + "from that moment on the shell's running clock and on the wall's, the "
+            + "running one gone on when read again and the wall's read anew",
             [spawned, began.ran >= before[0] && began.ran <= KeyTimes.now(),
                 began.wall >= before[1] && began.wall <= Date.now(), after.ran > began.ran,
-                after.wall > began.wall, turns >= 0],
-            [[root.knock], true, true, true, true, true]);
+                after.wall !== began.wall],
+            [[root.knock], true, true, true, true]);
     }
 
     // The two clocks, one against the other. A burst is what both call
@@ -166,26 +195,98 @@ ShellRoot {
         // Thrown out of the knock, a clock's fault left no sound and no
         // line of the knock's own, and what the notice does after its
         // knock went undone (a council, 2026-12-12).
-        const throws = () => {
-            throw new Error("no clock");
-        };
         const began = chimed(false, true);
-        Knocks.clock = throws;
-        const thrown = tried(() => chimed(false, true, 100));
-        Knocks.clock = root.stood;
         Expect.same("and so does one whose read throws, the burst a good read began "
             + "standing through it",
-            [began, thrown, chimed(false, true, 100)], [[alarm], [alarm], []]);
-        // A knock held makes no sound, so the line for the clock may
-        // not say one was made: it said "this knock sounds" above the
-        // line that said it was held (a council, 2026-12-12). Only
-        // knocks-said.sh tells the two lines.
+            [began, on(root.failing, 100), chimed(false, true, 100)], [[alarm], [alarm], []]);
+        halves();
+        once();
+        kinds();
+        heldUnread();
+    }
+
+    // A time on one clock alone, which is all a desktop's clock can
+    // answer of no time: it answers both halves always, so one of them
+    // no number is the fault it has. Driven with nothing alone, a
+    // knock that asked only whether the clock answered passed every
+    // case, kept the half moment as the burst's, and every knock
+    // behind it sounded (a council, 2026-12-12). knocks-said.sh reads
+    // which clock each line says gave no time.
+    function halves() {
+        const alarm = root.alarm;
+        const began = chimed(false, true);
+        const made = [on(() => ({ ran: root.time }), 1),
+            on(() => ({ ran: NaN, wall: root.time + root.ahead }), 1), on(() => ({}), 1)];
+        Expect.same("a clock that answers a time on one clock alone, or on neither, knocks "
+            + "as one that answers nothing does, and a good read a moment behind the "
+            + "three is still inside the burst that stood",
+            [began].concat(made, [chimed(false, true, 1)]),
+            [[alarm], [alarm], [alarm], [alarm], []]);
+    }
+
+    // Each clock's time is read once a knock. Judged and then read
+    // again from what the clock answered, a time that threw at a later
+    // read threw out of the knock, and one that changed between was
+    // kept as it had not been judged (a council, 2026-12-12).
+    function once() {
+        const alarm = root.alarm;
+        let reads = 0;
+        const counted = () => ({
+            get ran() {
+                reads += 1;
+                return root.time;
+            },
+            get wall() {
+                reads += 1;
+                return root.time + root.ahead;
+            }
+        });
+        const read = on(counted);
+        const fails = () => ({
+            get ran() {
+                throw new Error("no running clock");
+            },
+            wall: root.time + root.ahead
+        });
+        Expect.same("a knock reads each clock's time once, and a time that throws as it "
+            + "is read knocks behind its line, the burst standing through it",
+            [read, reads, on(fails, 1), chimed(false, true, 1)], [[alarm], 2, [alarm], []]);
+    }
+
+    // The burst a failed read leaves is each kind's own. Only his safe
+    // word's was read behind one, so a knock that kept it for that
+    // kind alone passed (a council, 2026-12-12). And with no burst
+    // standing a failed read begins none: the good read behind it
+    // knocks too, two sounds a moment apart, which is what failing on
+    // the knock's side costs, and no case counted it.
+    function kinds() {
+        const knock = root.knock;
+        const alarm = root.alarm;
+        const began = chimed(true, false);
+        Expect.same("a message whose read throws knocks, the calls program asked, and one "
+            + "a moment behind it is inside the burst the message before both began",
+            [began, on(root.failing, 1, true), chimed(true, false, 1)], [[knock], [knock], []]);
+        Knocks.last = ({});
+        Expect.same("with no burst standing a read that throws knocks and begins none, so "
+            + "the good read a moment behind it knocks too, and one behind that makes "
+            + "no second",
+            [on(root.failing), chimed(false, true, 1), chimed(false, true, 1)],
+            [[alarm], [alarm], []]);
+    }
+
+    // A knock held makes no sound, so the line for the clock may not
+    // say one was made: it said "this knock sounds" above the line
+    // that said it was held (a council, 2026-12-12). A held burst is
+    // of its line, so only knocks-said.sh tells these three apart: the
+    // first says it was held, the second the clock's line and then its
+    // own, and the third none, inside the burst the first began.
+    function heldUnread() {
         Sessions.behindTheLock = true;
-        Knocks.clock = throws;
-        const held = tried(() => chimed(true, false));
-        Knocks.clock = root.stood;
+        const made = [chimed(true, false), on(root.failing, 100, true), chimed(true, false, 100)];
         Sessions.behindTheLock = false;
-        Expect.same("a message held while the clock's read throws makes no sound", held, []);
+        Expect.same("a message held while the clock's read throws makes no sound, and "
+            + "neither does one held before it or behind it",
+            made, [[], [], []]);
     }
 
     function cases() {
