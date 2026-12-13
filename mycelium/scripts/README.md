@@ -370,6 +370,14 @@ Programs run beside the repository rather than built into the command:
   change that adds no pin never reaches the reader, so
   `merge-gate-fits-the-tree` asks it of the whole tree, under each
   awk.
+  Asked as `red-first.sh --pins BASE HEAD` it builds nothing: it reads
+  as the whole run does as far as its first build and ends as that run
+  would wherever it ends before one. Where a commit that says it pins
+  has a test judged as any test is, it ends 1, since such a test has
+  to fail on main's code and a pin passes there, so the run that
+  builds refuses it unless it fails there in truth, and then its
+  commit is not to say it pins; else it ends 0. `writers-gate.sh` asks
+  it before any step.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
@@ -377,8 +385,11 @@ Programs run beside the repository rather than built into the command:
   200 commits that are not merges bear: a head that doesn't, one
   with a commit that bears none, or a main the run can't tell an
   address by, ends the run in a line that opens `ADDRESS IS RED`,
-  says no address and names the call that does. Then, beside one
-  another and each at the head:
+  says no address and names the call that does. Then, where the
+  head's `red-first.sh` has the word, `red-first.sh --pins`: a no ends
+  the run, nothing built, in a line that opens `AHEAD IS RED`, with
+  red-first's words above it. Then, beside one another and each at
+  the head:
   `red-first.sh`, the library's tests, and the rest of the tests with
   the doc tests after them. The lints, clippy, the type-check for a
   Mac and every build in nix are checks of the flake at the
@@ -459,6 +470,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
   says nothing, with a stand-in cargo that stays, or says a line a
   second and then nothing for less than the bound, run beside them
+- `writers-gate-pins-test.sh`: its cases of what a head's red-first
+  reads ahead of a build, the head's own red-first a stand-in that
+  says and ends as a case orders, run beside them
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-names-test.sh`: its cases of a test whose function's line
