@@ -40,10 +40,12 @@ last one serving. So does a record that can't be opened, or one with rows of
 which none can be read, and the build then fails, saying why in one line on
 standard error: a home that lists nothing is worse than a stale one. Where no
 home is built yet there is no last one to serve, so one is built all the same,
-of the rows Nix declares, and the build fails once it is. It fails by a code
-of its own, RECORD, since what is wrong is what sessions write and nothing of
-the machine's, which is how a switch tells the two apart (at-a-switch.py,
-beside this).
+of the rows Nix declares, and the build fails once it is. So does one whose
+folder holds a link that leads a declared row to a file of the home's own: the
+row is listed, no strip is written through the link, and the link is said. It
+fails by a code of its own, RECORD, since what is wrong is what sessions write
+and nothing of the machine's, which is how a switch tells the two apart
+(at-a-switch.py, beside this).
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -111,6 +113,9 @@ class Left:
     path: str = ""
     # Its path as a failed build quotes it, where a declared row led off the sites.
     stray: str = ""
+    # The first link in the sites' folder on the way to a page of its that is a
+    # file of the home's own, or none: with one, the fault is the folder's.
+    link: str = ""
 
 
 @dataclass(frozen=True)
@@ -130,13 +135,14 @@ class Site:
     row: dict[str, Any] = field(compare=False, repr=False)
 
     @classmethod
-    def read(cls, row: object, where: str, root: Path) -> Site | Left:
+    def read(cls, row: object, where: str, root: Path | None) -> Site | Left:
         """Read a row as sites.json writes it, an absent field taken as empty.
 
         A row the home can't list is judged here, once, into why it is left
         out, so nothing that builds from a site meets a field it can't read.
         A row goes by where it is in its file until it has a path of ours,
-        and its pages are found under root, the sites' folder.
+        and its pages are found under root, the sites' folder; with no root
+        the folder isn't looked in, and the caller judges its pages there.
         """
         if deep(row):
             reader = "deeper than a strict reader of rows.json takes"
@@ -149,9 +155,9 @@ class Site:
         if not ours(row["path"]):
             astray = f"{where} has the path {quoted(row['path'])}, no path of ours ({PLAIN})"
             return Left(astray, path, repr(row["path"]))
-        if why := unlisted(row) or unwritable(row) or own_page(row, root):
+        if why := unlisted(row) or unwritable(row):
             return Left(f"the row {quoted(path)} {why}", path)
-        return cls(
+        site = cls(
             path=path,
             name=str(row["name"]),
             what=str(row.get("what") or ""),
@@ -163,6 +169,7 @@ class Site:
             pages=dict(row.get("pages", {})),
             row=row,
         )
+        return (own_page(site, root) if root else None) or site
 
     @property
     def kept(self) -> bool:
@@ -422,20 +429,32 @@ def lands(path: str, page: str | None = None) -> str:
     return path + page
 
 
-def own_page(row: dict[str, Any], root: Path) -> str | None:
-    """Say a page of a row's that is a file of the home's own, or None.
+def linked(root: Path, page: str) -> str:
+    """Name the first link on the way to a page under the sites' folder, or nothing."""
+    way = root
+    for step in Path(page).parts:
+        way /= step
+        if way.is_symlink():
+            return way.relative_to(root).as_posix()
+    return ""
+
+
+def own_page(site: Site, root: Path) -> Left | None:
+    """Say a page of a site's that is a file of the home's own, as why its row is left out.
 
     Its own page and each it names are judged as the very file their strips
     would be written to (lands, then inside), links followed, so no spelling
-    of the way to one of the home's files gets by.
+    of the way to one of the home's files gets by. A link in the sites' folder
+    on the way there is named too, for a declared row, which Nix wrote right.
     """
     own = {(root / name).resolve(): name for name in OWN}
-    path = str(row["path"])
-    for page in (None, *row.get("pages", {})):
-        file = inside(root, lands(path, page))
+    for page in (None, *site.pages):
+        at = lands(site.path, page)
+        file = inside(root, at)
         if file and (name := own.get(file)):
             named = "" if page is None else f" {quoted(page)}"
-            return f"has the home's own {name} for its page{named}"
+            why = f"the row {quoted(site.path)} has the home's own {name} for its page{named}"
+            return Left(why, site.path, link=linked(root, at))
     return None
 
 
@@ -515,20 +534,36 @@ def write(path: Path, text: str) -> None:
         fresh.replace(path)
 
 
-def live(declared: Path, root: Path) -> list[Site]:
-    """Read the rows Nix declares, refusing one that leads off the sites or can't be listed."""
+def live(declared: Path, root: Path) -> tuple[list[Site], bool]:
+    """Read the rows Nix declares, refusing one that leads off the sites or can't be listed.
+
+    A row that only a link in the sites' folder leads to a file of the home's
+    own is no fault of Nix's, which declared it right, but of the folder,
+    which sessions write. It is listed all the same, since its site is served
+    from its mount whatever the folder holds, with no strip to write through
+    the link, and said, naming the link. The second value says whether no row
+    was such a one.
+    """
     rows = json.loads(declared.read_text(encoding="utf-8"))["sites"]
+    # The folder isn't looked in as a row is read, since what it holds is judged below.
     read = [
-        Site.read(row, f"declared row {place}", root) for place, row in enumerate(rows, start=1)
+        Site.read(row, f"declared row {place}", None) for place, row in enumerate(rows, start=1)
     ]
     left = [row for row in read if isinstance(row, Left)]
     if strays := [row.stray for row in left if row.stray]:
         message = f"declared rows {', '.join(strays)} lead off the sites"
         raise ValueError(message)
+    sites = [row for row in read if isinstance(row, Site)]
+    owned = {site.path: own for site in sites if (own := own_page(site, root))}
+    left += [own for own in owned.values() if not own.link]
     if left:
         message = f"the declared rows can't be listed: {'; '.join(row.why for row in left)}"
         raise ValueError(message)
-    return [row for row in read if isinstance(row, Site)]
+    listed = "listed all the same, as Nix declares it, with no strip written"
+    for own in owned.values():
+        by = f"by the link {quoted(own.link)} in the sites' folder"
+        print(f"home: {own.why}, {by}: {listed}", file=sys.stderr)
+    return [replace(site, strip=False) if site.path in owned else site for site in sites], not owned
 
 
 def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left]:
@@ -661,8 +696,9 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
         Site.read(row, f"row {place} of sites.json", root)
         for place, row in enumerate(rows, start=1)
     ]
-    # Nix wrote the declared rows, so a fault in them is the build's, and fails it.
-    rows_declared = live(declared, root) if declared else []
+    # Nix wrote the declared rows, so a fault in them is the build's, and fails
+    # it, but for a link in the sites' folder that misleads one, which is said.
+    rows_declared, unlinked = live(declared, root) if declared else ([], True)
     placed = declaring(read, rows_declared) if declared else read
     # A row the home can't read is left out, and said on a line of its own,
     # so the rest are built and whoever wrote it can find why it isn't there.
@@ -674,6 +710,7 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     if unread and not any(isinstance(each, Site) for each in read):
         without("no row of sites.json can be read", root)
         whole = False
+    whole = whole and unlinked
     sites = [each for each in placed if isinstance(each, Site)]
     # Only then, so a claim is said taken from a row the readers would see.
     sites, taken = leaving(sites, rows_declared)
