@@ -106,31 +106,31 @@ RETRY_MS = 35000
 # A clock time, which moves each minute, and so never in a live region a reader hears.
 CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json's two machines at hand and the
-# parts across them, as measured once the kit drew the list of keys as a sheet: 31 files, 489.1 KB
-# (500,819 bytes) and 195 elements, where the page before it, on which minus goes up to his sites,
-# was held to 31 files, 486 KB and 195 elements and cost 485.9 KB (497,589 bytes), the page whose
-# row going moved no row that stays to 31 files, 485 KB and 195 elements and cost 485.0 KB (496,610
-# bytes), the page that first set a reading in place to the same and cost 484.8 KB (496,486 bytes),
-# the page that first said and drew the room a machine has left to 31 files, 481 KB and 195 elements
-# and cost 480.4 KB (491,938 bytes), the outline that said what it read to 30 files, 475 KB and 182
-# elements, and the page before it, of bridges and boxes, to 26 files, 462 KB and 420 elements. The
-# 3,230 bytes more are the kit's: 2,439 in the sheet every redrawn page links, which draws the list
-# of keys once for them all, and 791 in keys.js, which closes the list at a press outside it. Of the
-# 979 before them, 968 are what minus costs, the kit's step out of what is open, or up the way home,
-# and the page's asking of it, and 11 came after it. The 124 before them are page.js: what is drawn
-# no more taken out before anything moves, a row and a way out known again by name and anything else
-# by its kind and class, and a reorder moving the fewest, less the lines that found a way out again
-# to give it back its focus, which it now keeps. The 4,548 before them are the page's own modules
-# and sheets: 1,802 of them the outline set in place, node by node, where it was written whole, so a
-# reading takes no selection and no press with it; the rest a machine kept in the row the reader
-# holds it in, at hand or in the cloud, a part's ground counted over its machines in reach and said
-# in words on a phone, a machine's fullest reading said only where it is filling, a link to the
-# launcher held to its row's name, and words made safe wherever a drawing says them. The files are
-# the page, three faces, the theme's two sheets, the kit's two and the page's two, eight of the
-# kit's modules, the page's twelve and the sprig. Four of them are what every outline reads of the
-# kit: its outline.ts and walk.ts, the steps.ts the walk steps by, and the sprig the head and the
-# cursor are masked with, a file since a site carried off as a folder loads no data: address. The
-# kilobytes are those files' bodies, 332 of them the three faces, with 941 bytes of room. The
+# parts across them, as measured once its list of keys held focus: 31 files, 489.7 KB (501,417
+# bytes) and 195 elements, where the page before it, on which minus goes up to his sites, was held
+# to 31 files, 486 KB and 195 elements and cost 485.9 KB (497,589 bytes), the page whose row going
+# moved no row that stays to 31 files, 485 KB and 195 elements and cost 485.0 KB (496,610 bytes),
+# the page that first set a reading in place to the same and cost 484.8 KB (496,486 bytes), the page
+# that first said and drew the room a machine has left to 31 files, 481 KB and 195 elements and cost
+# 480.4 KB (491,938 bytes), the outline that said what it read to 30 files, 475 KB and 182 elements,
+# and the page before it, of bridges and boxes, to 26 files, 462 KB and 420 elements. The 3,828
+# bytes more are the list of keys': 2,673 in the kit's sheet, which draws it for every redrawn page,
+# 1,145 in keys.js, which closes it at a press outside and gives it focus, and 10 in markup that
+# asks. Of the 979 before them, 968 are what minus costs, the kit's step out of what is open, or up
+# the way home, and the page's asking of it, and 11 came after it. The 124 before them are page.js:
+# what is drawn no more taken out before anything moves, a row and a way out known again by name and
+# anything else by its kind and class, and a reorder moving the fewest, less the lines that found a
+# way out again to give it back its focus, which it now keeps. The 4,548 before them are the page's
+# own modules and sheets: 1,802 of them the outline set in place, node by node, where it was written
+# whole, so a reading takes no selection and no press with it; the rest a machine kept in the row
+# the reader holds it in, at hand or in the cloud, a part's ground counted over its machines in
+# reach and said in words on a phone, a machine's fullest reading said only where it is filling, a
+# link to the launcher held to its row's name, and words made safe wherever a drawing says them. The
+# files are the page, three faces, the theme's two sheets, the kit's two and the page's two, eight
+# of the kit's modules, the page's twelve and the sprig. Four of them are what every outline reads
+# of the kit: its outline.ts and walk.ts, the steps.ts the walk steps by, and the sprig the head and
+# the cursor are masked with, a file since a site carried off as a folder loads no data: address.
+# The kilobytes are those files' bodies, 332 of them the three faces, with 343 bytes of room. The
 # elements are the list of keys and its switch, the document's head, the page's head, the outline's
 # three rows with their drawings, each of a machine's three bars in a group with its words and what
 # is heard of them, and the foot's two parts, the one seen and the one heard, with none of room.

@@ -15,7 +15,7 @@ a site's compiled imports land.
 | `home.ts`     | the home's cursor over the sites, its keys and its switch     |
 | `keyed.ts`    | a list drawn by record key, so an update touches only its rows |
 | `known.ts`    | how a keyed list knows a focused control again in its new drawing |
-| `keys.ts`     | the keys a page answers, its list of them on `?`, shut by a press outside |
+| `keys.ts`     | the keys a page answers, its list of them on `?`, where focus rests in it, shut by a press outside |
 | `outline.ts`  | an outline's rows: each found, the cursor's marked, one opening in place |
 | `records.ts`  | a daemon's records, held as its watch tells them              |
 | `status.ts`   | the line saying how live a page is and since when             |
@@ -41,6 +41,26 @@ an outline's rows and a window standing in for a page's, each row answering
 a selector as a browser's does; the walk's two walk `walked.ts`, a page
 drawing those rows as the walk says they stand. Node runs them as the kit
 builds.
+
+## Where Focus Rests in an Open List of Keys
+
+A redrawn page's list of keys is opened to be read, so while it is open the
+list itself holds focus and nothing in it wears the ring. The page asks for
+that in its markup, `<dialog class="keypanel" id="keys" autofocus>`, and
+`keys.ts` does it: as it opens the list on `?`, and when the browser says it
+opened the list itself, at a press of the head's Keys. Firefox reads the
+attribute on a dialog without help; Chromium gives focus to the list's first
+control whatever the list asks, and scrolls the list to it, so the script
+also puts the list back at its top. The sheet draws no ring of its own
+(`quiet-head.css`): it is modal, and its edge says where focus is.
+
+Tab goes from the list to its first control, which is ringed as any is.
+Shift+Tab is the browser's to answer, as it is from the first control of
+any modal dialog: Chromium leaves the page at it, and comes in at the list's
+last control at the next. Escape, `?` and a press outside close the list,
+and focus goes back to what held it. A list that doesn't ask, as the home's
+and a document's, keeps the browser's choice. `heads-are-the-kits` reads
+every redrawn page's markup for the attribute.
 
 ## A Page Drawn as an Outline
 
