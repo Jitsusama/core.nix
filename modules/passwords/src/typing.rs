@@ -1083,14 +1083,15 @@ fn aside_words(title: &str, app: &str, outcome: &str, why: &str) -> String {
 /// time held, and a line that waited held every later type off.
 pub fn tell(journal: &std::path::Path, title: &str, app: &str, outcome: &str, why: &str) {
     let line = journal_line(title, app, outcome, why);
-    if let Err(lost) = secret_asks::told::send(journal, &line) {
-        let said = secret_asks::told::lost(
+    let aside = secret_asks::aside::standard_error();
+    match secret_asks::told::send(journal, &line) {
+        Ok(()) => aside.owed(journal),
+        Err(lost) => aside.say(&secret_asks::told::lost(
             "passwords",
             &aside_words(title, app, outcome, why),
             "",
             &lost.to_string(),
-        );
-        secret_asks::aside::standard_error(|aside| aside.say(&said));
+        )),
     }
 }
 

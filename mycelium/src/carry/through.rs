@@ -4091,13 +4091,13 @@ mod tests {
         // A folder where the listing would be kept.
         let marks = places.state.join("siblings").join("tern").join(quest);
         fs::create_dir_all(marks.join("asked-back.json")).expect("a folder in its place");
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("tern", &facts::Sources::nowhere())
         };
 
-        let refused = listing_kept(&places, (quest, "tern"), Some(&room))
+        let refused = listing_kept(&places, (quest, "tern"), Some(&machine))
             .expect_err("a worker isn't asked where what the ask lists can't be kept");
         assert!(
             refused.contains("isn't asked back from tern")
@@ -5096,7 +5096,7 @@ mod tests {
         fs::create_dir_all(&notes).expect("a handover");
         fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
         // Lent by a provider's link, as a room is, and named by its node.
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             declared: Some(Declared {
@@ -5105,7 +5105,7 @@ mod tests {
             }),
             ..facts::measure("osprey", &facts::Sources::nowhere())
         };
-        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), room];
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), machine];
         let mut hands = Through::new(
             dir.path().join("work.sock"),
             places.clone(),
@@ -5566,7 +5566,7 @@ mod tests {
             home: dir.path().join("home"),
             state: dir.path().join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -5587,8 +5587,8 @@ mod tests {
         // that began it, as any other room is, this leg fails.
         shared(harbour);
         places.give("osprey", harbour).expect("given to read");
-        let gave =
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])).expect("seated");
+        let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]))
+            .expect("seated");
         assert!(
             format!("{gave:?}") == "false"
                 && places.given_a_seat("osprey", harbour)
@@ -5607,8 +5607,8 @@ mod tests {
             eprintln!("skipped: a folder locked 0o000 is looked into here, as it is by root");
             return;
         }
-        let gave = seat_for_asked(&places, (beacon, "tern"), &room, &Guarded::of(&[]));
-        let read = seat_for_asked(&places, (anchor, "tern"), &room, &Guarded::of(&[]));
+        let gave = seat_for_asked(&places, (beacon, "tern"), &machine, &Guarded::of(&[]));
+        let read = seat_for_asked(&places, (anchor, "tern"), &machine, &Guarded::of(&[]));
         fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
         // By hand: with the marks looked at whatever the room was
         // given, this leg fails.
@@ -5654,7 +5654,7 @@ mod tests {
             home: dir.path().join("home"),
             state: dir.path().join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -5665,7 +5665,7 @@ mod tests {
         let mark = || fs::read(places.state.join("given/osprey").join(harbour)).ok();
         let (carried, by_hand) = (b"seat for a carry\n".to_vec(), b"seat\n".to_vec());
         let seated = || {
-            let gave = seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+            let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
             format!("{gave:?}")
         };
 
@@ -5724,7 +5724,7 @@ mod tests {
             home: dir.join("home"),
             state: dir.join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -5734,7 +5734,7 @@ mod tests {
         let plover = places.state.join("begun").join("plover");
         fs::create_dir_all(&plover).expect("what a worker began");
         fs::write(plover.join(harbour), "").expect("its mark");
-        (places, room)
+        (places, machine)
     }
 
     // A row #1195 left: the mark a carry made of a room as beginning
@@ -5746,9 +5746,9 @@ mod tests {
     fn a_carry_asked_that_lands_nowhere_takes_back_the_begun_mark_it_made() {
         use super::{Owed, seat_for_asked, settled};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
-        let asked = || seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+        let asked = || seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
         // As the node settles a carry refused: by hand, with its mark
         // as asked taken before the seat is settled, each leg that
         // takes the begun mark fails.
@@ -5848,10 +5848,10 @@ mod tests {
     fn the_folders_a_carrys_marks_lay_in_stay_once_they_are_empty() {
         use super::{Owed, seat_for_asked, settled};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         let said = settled(&places, (harbour, "tern"), "osprey", (Owed::Nowhere, true));
@@ -5874,9 +5874,9 @@ mod tests {
     fn a_carry_asked_takes_back_its_session_only_holding_the_gifts_as_a_persons_word_does() {
         use super::{Owed, seat_after, seat_for_asked};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
-        let gave = seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+        let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
         assert_eq!(gave, Ok(true), "the carry's seat is given");
         let lock = places.state.join("given.lock");
         let held = fs::OpenOptions::new().create(true).append(true).open(&lock);
@@ -5928,9 +5928,9 @@ mod tests {
 
         use super::{Owed, seat_after, seat_for_asked};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
-        let gave = seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+        let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
         assert_eq!(gave, Ok(true), "the carry's seat is given");
         let lock = fs::File::open(places.state.join("given.lock")).expect("the lock is there");
         flock(&lock, FlockOperation::LockExclusive).expect("held as by another");
@@ -5997,7 +5997,7 @@ mod tests {
     fn a_node_started_on_a_carry_says_the_begun_mark_that_carry_left() {
         use super::{asked_as_stopped, seat_for_asked};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
         let left = || {
             let said = crate::lines::said().into_iter();
@@ -6008,7 +6008,7 @@ mod tests {
         // By hand: with the carry's mark taken away unsaid, this leg
         // fails.
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         asked_as_stopped(&places);
@@ -6027,7 +6027,7 @@ mod tests {
         // as the carry's, this leg fails.
         places.take_back("osprey", harbour).expect("taken back");
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         asked_as_stopped(&places);
@@ -6042,7 +6042,7 @@ mod tests {
         places.take_back("osprey", harbour).expect("taken back");
         places.began_no_more("osprey", harbour).expect("taken away");
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         assert!(places.began("osprey", harbour), "the carry marks it again");
@@ -6072,7 +6072,7 @@ mod tests {
             home: dir.path().join("home"),
             state: dir.path().join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -6083,7 +6083,7 @@ mod tests {
         };
         // The carry is asked whatever the seat comes to.
         let seated = |quest: &str| {
-            seat_for_asked(&places, (quest, "tern"), &room, &Guarded::of(&[])).expect("asked");
+            seat_for_asked(&places, (quest, "tern"), &machine, &Guarded::of(&[])).expect("asked");
             places.given("osprey", quest)
         };
         let anchor = "QEST-20261115-ANCHOR";

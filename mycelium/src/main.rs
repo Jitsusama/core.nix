@@ -4264,8 +4264,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         if let (Tree::End(id, tree), Some(_)) = (&asked, roomed) {
             return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
         }
-        // Nor has it a socket that says what its node keeps.
-        if let (Tree::HoldsKept, Some(_)) = (&asked, roomed) {
+        // Nor, under another account's node, a socket that says what it keeps.
+        if let (Tree::HoldsKept, Some(_)) = (&asked, roomed.filter(|at| taken::anothers(at))) {
             let machine = place::machine(None, &place::state())?;
             tell!("mycelium: {}", taken::holds_kept(&machine));
             return Ok(ExitCode::from(Exit::Refused.code()));

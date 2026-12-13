@@ -8,7 +8,6 @@
 //! day, yeses given faster than a line can be read, the same command
 //! asked again, and asks a minted token would have spared him.
 
-use std::io::Write;
 use std::os::fd::AsFd;
 use std::path::Path;
 
@@ -144,14 +143,15 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
 /// with the asks held, and either that took no more would hold them
 /// all.
 pub fn send(journal: &Path, line: &str) {
-    aside::standard_error(|aside| send_by(journal, line, aside));
+    send_by(journal, line, aside::standard_error());
 }
 
 /// As `send` does, with `aside` where standard error would be, so
 /// what a refused reading comes to can be read.
-pub fn send_by<W: Write + AsFd>(journal: &Path, line: &str, aside: &mut Aside<W>) {
-    if let Err(why) = told::send(journal, line) {
-        aside.say(&lost(line, &why.to_string()));
+pub fn send_by<W: AsFd>(journal: &Path, line: &str, aside: &Aside<W>) {
+    match told::send(journal, line) {
+        Ok(()) => aside.owed(journal),
+        Err(why) => aside.say(&lost(line, &why.to_string())),
     }
 }
 
