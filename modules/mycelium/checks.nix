@@ -934,7 +934,8 @@ onLinux {
   # would end a Mac's sessions at each change to the harness. Read from
   # the derivations themselves, as files (tests/built-reading.sh), so
   # nothing of a Mac's is built here. What a Linux node is started from
-  # does read both, which shows the reading sees them.
+  # does read both, which shows the reading sees them
+  # (tests/a-mac-starts-from-no-fence.sh).
   mycelium-a-mac-starts-its-node-from-no-fence =
     pkgs.runCommandLocal "mycelium-a-mac-starts-its-node-from-no-fence"
       {
@@ -942,23 +943,7 @@ onLinux {
         linux = writtenFrom linuxStartsFrom;
       }
       ''
-        fences() {
-          bash ${./tests/built-reading.sh} '-pi-(fence|harness-programs)\.drv$' "$@"
-        }
-        # Each a path of the store, so split as the words they are.
-        seen=$(fences $linux)
-        if [[ $seen != *-pi-fence.drv* || $seen != *-pi-harness-programs.drv* ]]; then
-          echo "what a Linux node is started from is built reading, of pi-fence and the" \
-            "harness's programs: ''${seen:-neither}; so this reading can't be seen to see them" >&2
-          exit 1
-        fi
-        named=$(fences $mac)
-        if [[ -n $named ]]; then
-          echo "what a Mac's node is started from is built reading:" >&2
-          echo "$named" >&2
-          echo "so a change to the harness would start a Mac's node again" >&2
-          exit 1
-        fi
+        bash ${./tests/a-mac-starts-from-no-fence.sh} ${./tests/built-reading.sh} "$linux" "$mac"
         touch "$out"
       '';
 
