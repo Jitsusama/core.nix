@@ -49451,8 +49451,8 @@ exec sleep 30 >/dev/null 2>&1
     #[tokio::test(start_paused = true)]
     async fn a_node_that_stopped_taking_clients_passes_no_build_on() {
         let window = crate::take::passed::WITHIN + Duration::from_secs(1);
-        let cut = "its node stopped before the passing was over, so a room it had yet to ask \
-                   is asked by no node, until one is asked to take the build";
+        let cut = "its node stopped before the passing was over, so a machine it had yet to \
+                   ask is asked by no node, until one is asked to take the build";
         let cut_short = || {
             let mut said = crate::lines::said();
             said.retain(|line| line.ends_with(cut));
@@ -49592,7 +49592,7 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.ends_with(
                 "which this node proved: the 5 minutes after its proof are over, and no ask \
-                 of the 2 rooms it found in them left this node"
+                 of the 2 machines it found in them left this node"
             ),
             "the node counts them apart from rooms asked: {said}"
         );
@@ -49698,9 +49698,9 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.ends_with(
                 "which this node proved: the 5 minutes after its proof are over, and no ask \
-                 of the 1 room it found in them left this node; 1 look in them asked no \
-                 room, since what skiff declares can't be read (it isn't a plain file), so \
-                 whether it is a room, which alone passes a build on, can't be said"
+                 of the 1 machine it found in them left this node; 1 look in them asked no \
+                 machine, since what skiff declares can't be read (it isn't a plain file), so \
+                 whether it is a worker machine, which alone passes a build on, can't be said"
             ),
             "a room that couldn't read what it declares says that, and why: {said}"
         );
@@ -49870,7 +49870,7 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.ends_with(
                 "which this node proved: skiff doesn't declare itself a worker, and only a \
-                 room passes a build on to the rooms beside it"
+                 worker machine passes a build on to the worker machines beside it"
             ),
             "a lasting machine's node says why it passes its build to none: {said}"
         );
@@ -49916,8 +49916,8 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             said.contains(
                 "which this node proved: the 5 minutes after its proof are over, and no ask \
-                 of the 1 room it found in them left this node; 1 look in them asked no \
-                 room, since which machine made skiff can't be read, so any machine in \
+                 of the 1 machine it found in them left this node; 1 look in them asked no \
+                 machine, since which machine made skiff can't be read, so any machine in \
                  reach may be it: "
             ),
             "it says what a look couldn't read: {said}"
@@ -50424,10 +50424,10 @@ exec sleep 30 >/dev/null 2>&1
             assert_eq!(
                 ask(socket.clone(), asked.expect("a take reads")).await,
                 Err(
-                    "a harness goes onward to no machine: a room passes on only a build of \
-                     mycelium, which its own health proves, so ask each machine to take this \
-                     one"
-                    .to_owned()
+                    "a harness goes onward to no machine: a worker machine passes on only a \
+                     build of mycelium, which its own health proves, so ask each machine to \
+                     take this one"
+                        .to_owned()
                 ),
                 "asked of {machine}, saying {word}"
             );

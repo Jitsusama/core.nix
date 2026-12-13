@@ -83,7 +83,7 @@ fn a_take_asked_onward_to_all_says_so_to_its_node() {
         "the node heard that the take asks for a passing: {answered}{ended}"
     );
     assert!(
-        ended.contains(", to go onward to every room, by "),
+        ended.contains(", to go onward to every worker machine, by "),
         "and heard that every room is meant, which only these words say: {ended}"
     );
 }
@@ -103,8 +103,8 @@ fn a_bare_onward_is_refused_where_it_is_typed_and_says_to_name_the_rooms() {
     let said = String::from_utf8_lossy(&asked.stderr);
     assert!(
         !asked.status.success()
-            && said.contains("names the rooms it may reach, and this names none")
-            && said.contains("`--onward ROOM,ROOM`")
+            && said.contains("names the machines it may reach, and this names none")
+            && said.contains("`--onward MACHINE,MACHINE`")
             && said.contains("`--onward-to-all`"),
         "it ends {} and says: {said}",
         asked.status
@@ -145,6 +145,42 @@ fn onward_said_before_the_machine_ends_where_it_is_typed() {
         !asked.status.success() && said.contains("invalid value") && said.contains("<KIND>"),
         "it ends {} and says: {said}",
         asked.status
+    );
+}
+
+// A person reads the word's help before saying it, so the help says
+// what the word's refusal does: what it names are machines. The help
+// is read as its words alone, since it is wrapped to the terminal.
+#[test]
+fn the_help_of_a_take_names_what_onward_takes_as_machines() {
+    let home = tempfile::tempdir().expect("a home");
+    let asked = mycelium(home.path(), &["take", "--help"])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("the help is asked");
+    // A help that never ends fails the case with that said, where it
+    // would hang it.
+    let (done, killed) = bounded(rustix::process::Pid::from_child(&asked));
+    let asked = asked.wait_with_output().expect("the help ends");
+    drop(done);
+    let said = String::from_utf8_lossy(&asked.stdout);
+    let ended = format!(
+        "{}, killed by this case's bound: {}",
+        asked.status,
+        killed.load(Ordering::SeqCst)
+    );
+    assert!(
+        said.contains("--onward [<MACHINES>]"),
+        "the help names what the word takes as machines; it ended {ended} and says: {said}"
+    );
+    let words = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("Said with no machines it is refused."),
+        "the help says what the word said bare comes to: {said}"
+    );
+    assert!(
+        words.contains("onward to every worker machine in reach of each machine that takes it"),
+        "the help says whom the wider word reaches: {said}"
     );
 }
 

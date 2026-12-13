@@ -46265,10 +46265,10 @@ mod tests {
         let (mut lines, _far_writing, asks) =
             skiff_a_room_asking_tern(dir.path(), dialled_by_a_line).await;
         let bare = || a_take_worded(&json!({"onward": true}));
-        let unnamed = "a take that goes onward names the rooms it may reach, and this names \
-                       none: say `--onward ROOM,ROOM`, each a machine's name, or \
-                       `--onward-to-all` to have every room in reach of each room that takes \
-                       it asked; so tern is asked nothing";
+        let unnamed = "a take that goes onward names the machines it may reach, and this \
+                       names none: say `--onward MACHINE,MACHINE`, each a machine's name, or \
+                       `--onward-to-all` to have every worker machine in reach of each machine \
+                       that takes it asked; so tern is asked nothing";
         let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
         for passed in [false, true] {
             let asked = async {

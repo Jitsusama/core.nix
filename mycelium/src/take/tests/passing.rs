@@ -152,7 +152,7 @@ fn a_workers() -> Declared {
 }
 
 /// A build of mycelium, spelled as a store path is, whose take said
-/// to go onward to every room.
+/// to go onward to every worker machine.
 fn a_build() -> Take {
     let mut take = mycelium_at(&Path::new("/nix/store").join(entry("mycelium")));
     take.onward = Onward::All;
@@ -260,16 +260,16 @@ fn only_a_room_passes_a_build_on_and_only_one_of_mycelium() {
     let passed = |take: &Take, declared: Option<&Declared>, maker| {
         whom(take, declared, maker, (&others, &reached))
     };
-    let no_room = "skiff doesn't declare itself a worker, and only a room passes a build on to \
-                   the rooms beside it";
+    let no_worker = "skiff doesn't declare itself a worker, and only a worker machine passes a \
+                   build on to the worker machines beside it";
     assert_eq!(
         passed(&a_build(), Some(&Declared::default()), Ok(None)),
-        Err(no_room.to_owned()),
+        Err(no_worker.to_owned()),
         "a lasting machine"
     );
     assert_eq!(
         passed(&a_build(), None, Ok(None)),
-        Err(no_room.to_owned()),
+        Err(no_worker.to_owned()),
         "a machine that declares nothing"
     );
     // Our council 000122: a room whose declaration failed to read was
@@ -278,8 +278,8 @@ fn only_a_room_passes_a_build_on_and_only_one_of_mycelium() {
     assert_eq!(
         whom_unread(&a_build(), (&others, &["tern"])),
         Err(format!(
-            "what skiff declares can't be read ({UNREAD}), so whether it is a room, which \
-             alone passes a build on, can't be said"
+            "what skiff declares can't be read ({UNREAD}), so whether it is a worker machine, \
+             which alone passes a build on, can't be said"
         )),
         "a machine that can't read what it declares says why it can't"
     );
@@ -289,7 +289,9 @@ fn only_a_room_passes_a_build_on_and_only_one_of_mycelium() {
     };
     assert_eq!(
         passed(&harness, Some(&a_workers()), Ok(None)),
-        Err("a room passes on only a build of mycelium, and this is a harness".to_owned()),
+        Err(
+            "a worker machine passes on only a build of mycelium, and this is a harness".to_owned()
+        ),
     );
     assert_eq!(
         passed(
@@ -361,7 +363,7 @@ async fn a_mark_beside_the_link_holds_a_proved_build_to_its_room() {
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this room",
+             and holds the build to this machine",
             path.display(),
             mark.display()
         )]
@@ -486,7 +488,7 @@ async fn a_build_is_passed_once_to_each_room_that_comes_into_reach_within_five_m
         // And what it came to, as the window ends.
         format!(
             "take passed on no further: mycelium at {path}, which this node proved: the 5 \
-             minutes after its proof are over, and it asked 4 rooms in them"
+             minutes after its proof are over, and it asked 4 machines in them"
         ),
     ]);
     each.sort();
@@ -513,7 +515,7 @@ async fn a_proof_that_finds_no_room_to_ask_says_so_as_its_five_minutes_end() {
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {path}, which this node proved: the 5 \
-             minutes after its proof are over, and it found no room to ask in them"
+             minutes after its proof are over, and it found no machine to ask in them"
         )]
     );
     // A node that is going says nothing of a window it never saw end.
@@ -568,7 +570,7 @@ async fn a_room_whose_ask_never_left_is_asked_again_as_the_machines_move() {
         Some(
             format!(
                 "take passed on no further: mycelium at {path}, which this node proved: the \
-                 5 minutes after its proof are over, and it asked 1 of the 2 rooms it found \
+                 5 minutes after its proof are over, and it asked 1 of the 2 machines it found \
                  in them, and no ask of the other left this node"
             )
             .as_str()
@@ -597,7 +599,7 @@ async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_roo
         Some(
             format!(
                 "take passed on no further: mycelium at {path}, which this node proved: the \
-                 5 minutes after its proof are over, and no ask of the 1 room it found in \
+                 5 minutes after its proof are over, and no ask of the 1 machine it found in \
                  them left this node"
             )
             .as_str()
@@ -789,7 +791,7 @@ async fn a_proof_that_asked_one_room_says_one_as_its_five_minutes_end() {
         Some(
             format!(
                 "take passed on no further: mycelium at {path}, which this node proved: the \
-                 5 minutes after its proof are over, and it asked 1 room in them"
+                 5 minutes after its proof are over, and it asked 1 machine in them"
             )
             .as_str()
         )
