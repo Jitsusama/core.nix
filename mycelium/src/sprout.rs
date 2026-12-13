@@ -1008,8 +1008,8 @@ const IN_HOME: &str = "mycelium sprout: that machine has no such folder, so this
 const LINGER: u32 = 10;
 
 /// The variable a sprouted session reads its seed from as data, so its
-/// harness makes the quest and ties it itself rather than asking the
-/// model to, as the first words do.
+/// harness makes the quest itself rather than asking the model to, as
+/// the first words do.
 const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
 
 /// The shape of a seed its session makes a quest from.
