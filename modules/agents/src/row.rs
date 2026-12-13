@@ -1065,9 +1065,9 @@ mod tests {
     /// A session whose record says a mission is noted by what it is
     /// for, its own line, where what it works on is its quest's and the
     /// same on every session of one. Its machine still leads where it
-    /// is elsewhere and what it asks him leads all. A presence's own
-    /// mission is its writing before the node judged it, so it is
-    /// never noted.
+    /// is elsewhere, one out of reach says only that, and what it asks
+    /// him leads all. A presence's own mission is its writing before
+    /// the node judged it, so it is never noted.
     #[test]
     fn a_mission_is_noted_before_what_its_quest_is_about() {
         let mission = json!({"purpose": "Keep the reef whole", "end": {"standing": "keeper"},
@@ -1078,10 +1078,12 @@ mod tests {
         assert_eq!(noted(&record), "mends the reef", "an unjudged one");
         record["mission"] = mission;
         assert_eq!(noted(&record), "Keep the reef whole");
-        record["here"] = json!(false);
-        record["machine"] = json!("skiff");
-        assert_eq!(noted(&record), "on skiff \u{b7} Keep the reef whole");
-        record["here"] = json!(true);
+        let mut far = record.clone();
+        far["here"] = json!(false);
+        far["machine"] = json!("skiff");
+        assert_eq!(noted(&far), "on skiff \u{b7} Keep the reef whole");
+        far["state"] = json!("unreachable");
+        assert_eq!(noted(&far), "skiff, out of reach");
         record["presence"]["wants"] = json!({"kind": "approval", "said": "May I push?"});
         assert_eq!(noted(&record), "May I push?");
     }

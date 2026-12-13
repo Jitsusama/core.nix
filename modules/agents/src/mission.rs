@@ -19,14 +19,16 @@ use crate::session::Session;
 /// The purpose of `session`'s mission on one line, or "" where its
 /// record says no mission. The node has judged the line already; it is
 /// spaced again here as the kit holds any words from outside to one
-/// line, so a record from a node that judges less never bends a row.
+/// line, so a break or a mark that hides or turns a line never bends a
+/// row, whatever node listed it. Its length is the node's alone to
+/// hold, as what a quest is about has none here either.
 pub fn purpose(session: Session) -> String {
     let said = session
         .0
         .pointer("/mission/purpose")
         .and_then(serde_json::Value::as_str)
         .unwrap_or("");
-    terminal_kit::layout::spaced(said).trim().to_owned()
+    terminal_kit::layout::spaced(said)
 }
 
 #[cfg(test)]
@@ -37,7 +39,7 @@ mod tests {
 
     #[test]
     fn a_records_mission_says_what_its_session_is_for() {
-        let record = json!({"mission": {"purpose": "Keep the reef  whole,\nreach by reach",
+        let record = json!({"mission": {"purpose": "Keep the \u{202e}reef  whole,\nreach by reach",
             "end": {"standing": "keeper"}, "by": "cell",
             "at": "2026-12-12T15:56:00.000Z", "changes": 0}});
         assert_eq!(
@@ -55,7 +57,7 @@ mod tests {
             json!({"mission": null}),
             json!({"mission": "Keep the reef"}),
             json!({"mission": {"purpose": 7}}),
-            json!({"mission": {"purpose": " \n "}}),
+            json!({"mission": {"purpose": " \n \u{200b} "}}),
             json!({"presence": {"mission": {"purpose": "Keep the reef"}}}),
         ] {
             assert_eq!(purpose(Session(&record)), "", "{record}");
