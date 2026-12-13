@@ -198,12 +198,14 @@ def lay(path: Path, text: str | None) -> bool:
 def stay(passed: int) -> None:
     """Say, of a build that passed files over, that each stays so and what builds it again.
 
-    Nothing the path unit watches changes when the folder is cleared, so
-    the next build is one a person starts.
+    Nothing the path unit watches changes when what was in a file's way
+    is moved, so the next build is one a person starts. The line names
+    what is in the way and never the folder, which holds the record and
+    every document, so nobody reads it as a word to empty that.
     """
     if passed:
-        cleared = "and each stays so until the folder is cleared"
-        print(f"home: {passed} passed over, {cleared}; then {START}.", file=sys.stderr)
+        moved = "and each stays so until what is in its way is moved"
+        print(f"home: {passed} passed over, {moved}; then {START}.", file=sys.stderr)
 
 
 def barred(root: Path) -> None:

@@ -622,7 +622,7 @@ in_folder() {
 # build ends by the record's code, which a switch goes on past. What stands
 # there is said in the home's own words, which every system says alike, and
 # the last line says that it stays so, and what builds the home again.
-stays="home: 1 passed over, and each stays so until the folder is cleared; then"
+stays="home: 1 passed over, and each stays so until what is in its way is moved; then"
 stays+=" \`systemctl --user start local-sites-home\` builds it again."
 folder="in the sites' folder"
 mkdir -p "$work/a list that is a folder/wren" "$work/a list that is a folder/llms.txt"

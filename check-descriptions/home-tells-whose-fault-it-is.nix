@@ -2,9 +2,9 @@
   the local sites' home tells a fault of what stands at a name in the sites' folder, which is
   the sessions', from a fault of the disk, which is the machine's: it leaves an old script
   standing while a folder stands where its page goes, says each file in the way in its own
-  words, a folder stands there, and last how many it passed over, that each stays so until the
-  folder is cleared and the command that builds it again, ending by the code a switch goes on
-  past; never waits on a page that is a pipe, saying its strip unwritten as no plain file
+  words, a folder stands there, and last how many it passed over, that each stays so until
+  what is in its way is moved and the command that builds it again, ending by the code a switch
+  goes on past; never waits on a page that is a pipe, saying its strip unwritten as no plain file
   stands there, nor on one it reads for its scripts; writes over a list that is a pipe or a
   link to a device with no end, reading neither; makes its copy new and through no link, so a
   link planted at the copy's name leads nothing elsewhere, a file there that can't be opened is

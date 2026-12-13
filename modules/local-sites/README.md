@@ -66,7 +66,8 @@ is named, the row listed with no strip written through it; whatever
 in the documents stands in the way of a file of the home's own, a folder
 of its name among them, which is named and passed over, every other file
 written, the builder saying in its own words what stands there and, last,
-how many it passed over, that each stays so until the folder is cleared,
+how many it passed over, that each stays so until what is in its way is
+moved,
 and that `systemctl --user start local-sites-home` then builds it again;
 and documents this account may not write at all, which are said in one
 line, nothing written. A file of the home's own that isn't UTF-8, or that

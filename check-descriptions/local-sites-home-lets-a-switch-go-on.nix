@@ -4,8 +4,9 @@
   and the last one still serves, or, where none was built yet, that one was built past what the
   builder said, and each time the command that builds the home again once what the builder
   said is mended, and lets the step after it run; goes on likewise past a folder standing
-  where a list of the home's goes, which the builder says stays until the folder is cleared;
-  says no such line on a sound record, whose builder's own line reaches the switch's output;
+  where a list of the home's goes, which the builder says stays until what is in its way is
+  moved; says no such line on a sound record, whose builder's own line reaches the switch's
+  output;
   and ends the switch, saying no such line, at a builder that ends 1 in the real one's place,
   which leaves a mark that it ran, and at the real builder on rows the machine declares
   wrongly and with no sources to build from

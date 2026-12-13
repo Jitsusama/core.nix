@@ -122,7 +122,7 @@ in
   # own with the command that builds the home again once that is mended,
   # and the step after it still runs. So it does where a folder stands in
   # the documents in the way of a file of the home's own, which the builder
-  # says stays until the folder is cleared. On a sound record the step says
+  # says stays until what is in its way is moved. On a sound record the step says
   # no such line and the builder's own reaches the switch's output. On a
   # builder that ends 1, which is the machine's own fault, the switch ends
   # there, as it does on the real builder with rows declared wrongly or no
