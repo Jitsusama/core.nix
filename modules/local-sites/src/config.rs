@@ -234,6 +234,33 @@ mod tests {
     }
 
     #[test]
+    fn a_feed_names_how_long_its_daemon_may_hold_a_connection_unanswered() {
+        let node = |silent: &str| {
+            let named = format!(r#""node": {{"silent": {silent}, "#);
+            Config::from_json(
+                &WHOLE.replace(r#""node": {"#, &named),
+                Some(Path::new("/run")),
+            )
+            .map(|config| config.feeds["node"].clone())
+        };
+        assert_ne!(
+            node("100"),
+            node("200"),
+            "a feed's silent isn't read: two times make the same feed"
+        );
+        let unnamed = Config::from_json(WHOLE, Some(Path::new("/run"))).expect("it reads");
+        assert_eq!(
+            node("null").as_ref(),
+            Ok(&unnamed.feeds["node"]),
+            "null says what absence does"
+        );
+        for wrong in ["0", "-1", "2.5", "\"soon\""] {
+            let why = node(wrong).err().unwrap_or_default();
+            assert!(why.contains("silent isn't a count"), "{wrong} gave {why:?}");
+        }
+    }
+
+    #[test]
     fn an_address_other_machines_reach_is_refused() {
         let open = WHOLE.replace("127.0.0.1:8484", "0.0.0.0:8484");
         let why = Config::from_json(&open, Some(Path::new("/run"))).expect_err("refused");
