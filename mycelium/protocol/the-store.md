@@ -57,11 +57,11 @@ The node's record of the session names those machines, least first,
 as `twice`, only where the session is held here, and nothing acts on
 it. A stub a home node passes on is counted as that node's own word,
 so a machine named may be one that only passed a stub on, where the
-stub says the session lives on the machine it names. Where two rooms
+stub says the session lives on the machine it names. Where two worker machines
 that link only their home both hold a session, home keeps the word of
 the first to say it and may pass the second a stub of it: only where
 it does, and the first's word says the session lives there, does the
-second room's record name home, and neither the first room's record
+second worker machine's record name home, and neither the first worker machine's record
 nor home's names any machine. A stub that waits behind its machine's
 own word, of a session not held here, is counted among a link's 64
 too where it says the session lives, though no record says it.
@@ -95,7 +95,7 @@ over it, another of its own given that name, or nothing. The copy goes
 as the presence is let go, and the file in `presence/` with it where
 that is the account's still; another's is left where it lies. Both
 files are staged before either is put in place, so a write that fails
-for want of room in either folder replaces nothing. The copy is put in
+for want of space in either folder replaces nothing. The copy is put in
 place first, so whoever is told of the change in `presence/` reads the
 copy that goes with it; where the file in `presence/` can't then be
 put in place, the write is told as failed and the copy is put back
@@ -243,7 +243,7 @@ folder of the account's alone, stands there, since nothing then says the
 clock is right; one name stamped far ahead says so for any clock, as it
 does for the tidy. So for its week a message the account put is on disk
 twice, once in the node's account's own state beside the claims, which
-must have room for a week of messages; each listing reads the names in
+must have space for a week of messages; each listing reads the names in
 both folders; and what is owed hourly is done on the thread that listed,
 put or took. Whether `messages/` is closed is judged at each opening, as
 for `presence/`, and the log says so when it is first found closed.
@@ -384,7 +384,7 @@ under another name, in a folder that is no day's, in a day that is not
 its own or stamped further ahead is left as it is, and is judged as any
 file laid is once it stands as a message, a presence or a holding: so
 nothing kept aside then can be given words later and brought in as the
-account's. Nothing a room held then goes unread. The log says how many
+account's. Nothing a worker machine held then goes unread. The log says how many
 it took and how many it couldn't, which are judged as any file laid is.
 `presence.first-closed`, `leases.first-closed` and
 `messages.first-closed` beside the claims keep it from being done again,
@@ -405,7 +405,7 @@ anything else of the node's is read or written in that folder, what it
 reads or writes in the other closed folders waits on it too, and the log
 says when it begins. What another account wrote into a file before that
 opening is read as the node's account's word, as it was until then: that
-closes with the opening. So for their week the messages a room held then
+closes with the opening. So for their week the messages a worker machine held then
 are on disk twice, as those the account puts are.
 
 What other accounts laid in `messages/` is taken apart from the
@@ -506,7 +506,7 @@ account's file is taken only where all of these hold:
 
 So a harness's line for its own session is read, and it speaks as no
 session held elsewhere and as nobody. It can speak as any session held
-on its own machine, since every seat of a room is one account: that is
+on its own machine, since every session of a worker machine is one account: that is
 open, and closes when no harness lays a message of its own. Its `pid`,
 `at`, `hosted` and `proposes`, and any field the mesh does not name, are
 read as the file says them, where a worker's socket writes a message
@@ -540,7 +540,7 @@ are cleared from the folder or go by their week. A file that couldn't be
 read or judged this once is left for the next ask: where the presences
 can't be listed, or the copy of one, or of a message the file answers,
 can't be read. So is one no copy could be kept of, which is never taken
-with none: a read of a file with no copy needs room to write one. The
+with none: a read of a file with no copy needs space to write one. The
 log says each at most hourly while it lasts, and those watching the
 store are told of each file left so again, at once and then at most once
 a minute while it is left, as any folder of the mesh's is next opened,
@@ -560,7 +560,7 @@ the mark above a listing judges first and leaves out where it is left
 unread. Put in the very words its file holds, it is kept as that file's
 copy and is not new, so nobody is told of it a second time, a session by
 a wake or a watcher of the socket by a telling, until each lists again:
-what a room held before its folder was closed, sent again after, wakes
+what a worker machine held before its folder was closed, sent again after, wakes
 no session. Such a file under the mark is written over besides, so the
 node is told of a file it reads, and still wakes none: the end from
 before that wrote it woke its sessions then. A `session` at the top of
@@ -690,21 +690,21 @@ that account, so a fenced start it declares no launcher for is refused
 in one line before anything begins, never started as the node's own
 account under pi's fence alone.
 
-A room's parked seat is woken by its own node. Its park marker is its
+A worker machine's parked session is woken by its own node. Its park marker is its
 own account's and names no wake, the folder of its holds is the
-node's alone, and a line a seat sends on its own room passes no link,
+node's alone, and a line a session sends on its own worker machine passes no link,
 so neither a sender nor a link can wake it. Where a node's sessions
 run as an account of their own, and nowhere else, it judges each line
 that lands in its store, by a link or by its own worker socket,
 against the sessions of its machine as a session's sender judges one
 at home: a pivot reaching it, a question or hold to its own address,
 such an answer to a line it sent, or such word from a session it
-leads, on this room or another. A question to a named group wakes a
-parked seat on a room only from a session that leads it, by the
-seat's own presence: its `orchestratedBy` says the line's sender, in
+leads, on this worker machine or another. A question to a named group wakes a
+parked session on a worker machine only from a session that leads it, by the
+parked session's own presence: its `orchestratedBy` says the line's sender, in
 any case, or another name, the id or an address, of one session held
 here that goes by both: one that runs or parked on a machine in
-reach or, where none such goes by the name the seat says, one out
+reach or, where none such goes by the name the parked session says, one out
 of reach. Out of reach is a session whose machine is, and one whose
 park this machine wrote in an earlier boot, where the machine and
 the park both name a boot: its hold went with that boot, and its
@@ -712,7 +712,7 @@ node may begin it again. A session out of reach, by either, lends no
 name a session in reach goes by, nor one it left: a name a session
 that ended went by, in any case, where that one's presence says a
 later `at` than its own, each read as a time. A name it left it
-holds for no seat that says it, and what it says of who leads it is
+holds for no session that says it, and what it says of who leads it is
 not read where the one that ended lists the name letter for letter,
 as news finds its sender: what is read there is then the word of
 whoever else lists those letters, ranked as below: one in reach,
@@ -723,21 +723,21 @@ Only a session out of reach has left a name, since only it
 may have ended unseen: one in reach holds each name it lists whatever
 an ended one says, since its `at` may stand still while it waits, so
 an older one tells of nothing left. Where
-either `at` reads as no time nothing is left, so a seat may be woken
+either `at` reads as no time nothing is left, so a session may be woken
 for a name its leader left and sleeps by no time that can't be read.
 A session that ended goes by no name here, also one
 whose presence says it ended on a machine since out of reach, so its
 other names are none of a later session that takes its address up,
 and an empty word, one of more than 64 bytes or one with white space
-in it names no leader. A seat that says its leader anew, or
+in it names no leader. A session that says its leader anew, or
 whose leader this node comes to hold, is judged again for a question
 the node still holds to judge: each in its first five minutes after a
 start, each while readings of the presences come up short, and
 otherwise each until a judgement of its sessions that began after the
 question landed has ended. Word the other way, news from a session a
-seat leads, is matched as at home: its sender is found by an address
+parked session leads, is matched as at home: its sender is found by an address
 its presence lists, letter for letter, and the leader it names is the
-seat only by an address of the seat's, in any case. Where sessions
+parked session only by an address of its own, in any case. Where sessions
 list one address, what the one in nearest reach says of who leads it
 is read, also where it says none does: one that runs or parked on a
 machine in reach, then one out of reach, by its machine or by such
@@ -784,7 +784,7 @@ listed its address and ended reads as having left that address,
 until its machine is in reach. And a session says its own `at`, by
 its own machine's clock: by a late one, or a clock that runs ahead,
 a session that ended takes from one out of reach the names it listed
-itself. A seat that says one of them is then lent none of that
+itself. A parked session that says one of them is then lent none of that
 session's names, and news of one the ended one listed letter for
 letter is read by the word of whoever else lists those letters,
 ranked as above, in place of that session's; news of one under
@@ -837,19 +837,19 @@ rank above, which lends none
 of its names and, where its `at` reads as a time, counts it
 among the ends. At
 home a question to a named group wakes each member.
-That home and rooms differ here is a known
+That home and worker machines differ here is a known
 difference, kept until a link marks a
-worker's line: a seat on a room may ask a named group, a node can't
-say which line is such a seat's, and the count below paces a node's
+worker's line: a session on a worker machine may ask a named group, a node can't
+say which line is such a session's, and the count below paces a node's
 wakes and denies no sender. Nor is the narrowing surer than a line's
-sender is: a seat of a room may send as an address no session living
+sender is: a session of a worker machine may send as an address no session living
 or parked holds here, an ended leader's among them, and a file laid on
-a room speaks as any session held on it, so a seat may ask as a
-leader so named or so held, and wake that leader's parked seats by
+a worker machine speaks as any session held on it, so a session may ask as a
+leader so named or so held, and wake that leader's parked sessions by
 one question to their group, which buys what a question to each
 one's own address does. Until 10 December 2026 a node judged as
-a worker's link does, and a seat parked on a room slept on its
-leader's pivot and on its leader's question to its group. A seat is
+a worker's link does, and a session parked on a worker machine slept on its
+leader's pivot and on its leader's question to its group. A session is
 woken where the node keeps its presence for a
 parked hold: the node writes `{"session", "messageId", "at"}` whole
 as that hold's wake file, the one its own mark beside the hold names
@@ -857,38 +857,38 @@ for the session, in its own folder of holds. Nothing a line or a
 presence says chooses the file, and one that stands already is left
 for the holder that takes it.
 
-A seat may park before it took a line that landed a moment earlier:
+A session may park before it took a line that landed a moment earlier:
 its harness weighs a line it heard for some seconds before it holds
 it as handed over, past which no park passes it. So such a line is
-owed to the seat from when it landed here, by the node's own clock
+owed to the session from when it landed here, by the node's own clock
 and never the stamp its sender gave it, until a judgement of the
-sessions begun 30 seconds after that still reads the seat running. A
-seat the node comes to keep parked with a line owed is woken at once,
+sessions begun 30 seconds after that still reads the session running. A
+session the node comes to keep parked with a line owed is woken at once,
 as the node marks its park, at the cost of one start for nothing
 where it had taken the line and parked sooner. A session read as
 ended is owed nothing; one a reading of the presences left out keeps
 what it is owed until a reading holds every presence, and of the
 lines that land while readings come up short the newest 256 are
-kept and judged again once one holds them all. A seat is owed
+kept and judged again once one holds them all. A session is owed
 its newest 64 lines, an older one being kept as settled as it is
-let go. A node wakes at most 6 seats a minute this way,
-the seat owed longest first, one count whoever sent the lines, since
+let go. A node wakes at most 6 sessions a minute this way,
+the session owed longest first, one count whoever sent the lines, since
 it can't say which link a line came by as it lands, where a link
 counts for each far machine. A wake past the count is owed, not
 dropped: the journal says once how many wait, and each is woken as
 the count allows, with no new line. The count bounds how fast
-seats start on a room, so a start of its node begins no new one:
-when each seat of the last minute was woken is kept in `woken`
+sessions start on a worker machine, so a start of its node begins no new one:
+when each session of the last minute was woken is kept in `woken`
 beside the holds, one line of times in milliseconds, and a node
-started within a minute of a wake counts it as its own. A seat
+started within a minute of a wake counts it as its own. A session
 woken reads as parked
 until its holder starts it, so for 5 minutes, or until its hold's
 record says it started or the node keeps a new park of it, a further
 line for it is settled with no second wake. A look that can't list
-the folder of holds wakes none and forgets no seat being started,
+the folder of holds wakes none and forgets no session being started,
 since a folder that can't be read says nothing of its holds.
 
-What a node settled, each seat's line that woke it or that it was
+What a node settled, each session's line that woke it or that it was
 read running long enough after, is kept in `roused` beside its
 holds, the newest 1024 of them, under a first line `until` and the
 node's clock at its last look, in milliseconds, held back to the
@@ -897,18 +897,18 @@ a node's first minutes, as below. A node that
 starts judges, of the lines its store holds, only those whose ids
 say they were sent no more than 10 minutes before that floor and
 no more than a minute after its own clock, and those against what
-was settled: so it wakes a seat for a line that landed while none
+was settled: so it wakes a session for a line that landed while none
 ran and for none settled before, and reads no older line however
-many its store holds. A seat that ran across the start reads as
+many its store holds. A session that ran across the start reads as
 ended until it presents to the node started after, since its
 presence was the node before's. So until 5 minutes after a node
 has read the lines its store held as it started, while which it
 takes a session's presence and no word that reads those lines
 (below), each line it holds, one read then or one
 that landed since, stays to be judged, among the 256 kept, and is
-owed a seat from when the seat is first read, not from when the
+owed a session from when the session is first read, not from when the
 line landed. Where more than 256 wait so, the first to reach this
-room are let go, and the journal says so once, with how many went
+worker machine are let go, and the journal says so once, with how many went
 then. A line that landed while the node ran reached it when it
 landed, by the node's own clock. One its store held as the node
 started reached it when its id says it was sent, and before both
@@ -919,16 +919,16 @@ it as that read listed the store. So no stamp a sender chose holds
 a line here past one that landed after it, and one long on its way
 is as new as any that lands beside it.
 Past those 5 minutes each is a line as any other, owed from when
-it landed, so a seat that presents later is read as having run on
+it landed, so a session that presents later is read as having run on
 it. In those 5 minutes a line yet to be judged holds the floor
 back no further than where the node before left it, and as far as
 that however long ago it was: a node started within them so reads
 as far back as this one did and judges that line again, where a
 floor held back to the line would have each such start read 10
-minutes further back than the last. A line owed a seat holds the
+minutes further back than the last. A line owed a session holds the
 floor so too in those 5 minutes, and by the hour where that is
-further back, since what a seat is owed is kept in the node's
-memory alone: seats owed lines from a long stop that the minute's
+further back, since what a session is owed is kept in the node's
+memory alone: sessions owed lines from a long stop that the minute's
 count left unwoken are owed them again by a node started then. A
 line sent more than 10 minutes before that floor which this node
 took all the same, long on its way, is passed over by such a
@@ -937,7 +937,7 @@ A line stamped further ahead would be sent
 after every floor to come, so it is passed over, and the journal
 says how many were. A line the node's watch lost while it ran,
 found when it next reads its store whole, is judged whenever it
-was sent, since no node judged it. The file says which seats the
+was sent, since no node judged it. The file says which sessions the
 node after wakes, so it is read and written only where the folder
 of holds is the node's account's alone: in any other, or where the
 file doesn't open with its floor, the node says so and starts as
@@ -945,9 +945,9 @@ one with none. A node with no such file
 starts its floor at its own clock, and wakes nobody for what its
 store held, which its journal says once; the node started after it
 judges by that floor as any does, so a line sent in the 10 minutes
-before a first start may wake its seat at the next. A line sent
+before a first start may wake its session at the next. A line sent
 more than 10 minutes before it landed, landing while no node ran,
-wakes nobody; past 1024 settled lines a seat may be started once
+wakes nobody; past 1024 settled lines a session may be started once
 for nothing; and a node that can't read the file starts as one with
 none.
 
@@ -1027,14 +1027,14 @@ and no more than 64 of them, and as «a line that names no word»
 else, since the name is the asker's own writing; the first ask let
 go; and, as the read ends, how many waited and were answered and
 how many were let go. What a presence taken so starts is a judgement of the
-sessions and a look at what the room's parked seats are owed, which
+sessions and a look at what the worker machine's parked sessions are owed, which
 judges the lines that landed since the node watched and, of those
 its store held, none before the read hands them over. Until 11
-December 2026 a node took no client before that read ended. A room's
+December 2026 a node took no client before that read ended. A worker machine's
 sessions try its socket again 1, 3, 7, 15 and 31 seconds after its
 node went, each to say its presence, and the machine that made the
-room carries a session's end out 20 seconds after it hears it: a
-room that read 50,000 messages for 28.8 seconds answered the try at
+worker machine carries a session's end out 20 seconds after it hears it: a
+worker machine that read 50,000 messages for 28.8 seconds answered the try at
 15 seconds after 29, so its rows ended there and came back, at each
 start of its node.
 
@@ -1127,7 +1127,7 @@ Nor is a mark laid where the store can't say whether the claim is
 held, since it may be.
 A node hands a link it dialled on to a newer one before the way under
 it grows old, where the way is one that something ends by age: a way
-through a provider's program is, since a tunnel into a room may end at
+through a provider's program is, since a tunnel into the machine it reaches may end at
 an hour its provider sets, as one does at its twelfth, and the link
 with it, and a way over SSH alone is not, so its link is never handed
 on and nothing that crosses it is dropped to move it. Once the link of
@@ -1364,7 +1364,7 @@ rest are let go. While a link stands it touches each file it carried
 once a minute, and a mark keeps the file's time, so a copy whose time
 has stopped moving is one no link still vouches for. A machine whose
 record is gone, taken away by something other than the node as for a
-room long deleted, may never link again to settle them, so each minute
+worker machine long deleted, may never link again to settle them, so each minute
 the node lets go, under its claim, each of its sessions out of reach
 over a day, kept among those gone; a machine a link claims is left, and
 any link puts its record back as it comes up.
