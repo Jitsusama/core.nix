@@ -74,6 +74,7 @@ mod asked_carry;
 mod asker;
 mod asking_hold;
 mod asks_carry;
+mod at_home;
 pub use asker::Processes;
 mod before_read;
 mod begins_again;
@@ -10040,12 +10041,9 @@ fn names_a_session(word: &str) -> bool {
 /// goes through the launcher, since each loads code or loosens pi
 /// before its fence holds.
 fn runs_pi(words: &[String], agent: &str) -> bool {
-    let Some((program, arguments)) = words.split_first() else {
+    let Some(arguments) = at_home::the_agents(words, agent) else {
         return false;
     };
-    if program != agent && program != "pi" {
-        return false;
-    }
     if let Some(forks) = forks_pi(arguments, &place::logs()) {
         return forks;
     }
@@ -21080,9 +21078,7 @@ impl<S: Store> Shared<S> {
             .to_str()
             .ok_or("its copy's path isn't text")?
             .to_owned();
-        let agent = crate::declared::kept(&self.declared)
-            .and_then(|declared| declared.agents.get(&self.realm).cloned())
-            .unwrap_or_else(|| "pi".to_owned());
+        let agent = self.agent();
         let mut command = Vec::new();
         if let Some(quest) = source.quest.as_deref().filter(|quest| plain(quest)) {
             command.extend([
@@ -21885,9 +21881,7 @@ impl<S: Store> Shared<S> {
     /// and one resuming waits for its turn, parked, and starts by
     /// itself ([`hold::turn`]).
     fn shows_a_session(&self, command: &[String]) -> bool {
-        let agent = crate::declared::kept(&self.declared)
-            .and_then(|declared| declared.agents.get(&self.realm).cloned())
-            .unwrap_or_else(|| "pi".to_owned());
+        let agent = self.agent();
         starts_the_agent(command, &agent)
             && crate::carry::arrives(command).is_none()
             && hold::turn::resumed(command).is_none()
@@ -24985,7 +24979,7 @@ impl<S: Store> Shared<S> {
             if bounds && temporary.is_none() {
                 return Err(begins_nowhere(&from, started["untemporary"].as_str()));
             }
-            let named = asked.folder.as_deref();
+            let named = self.folder_named(by, &asked, temporary.as_deref())?;
             let folder = self.run_begins_in(by, named, temporary.as_deref(), &home, bounds)?;
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             if bounds && !run_beside::stands_in(ground.as_ref(), temporary.as_deref()) {
@@ -28398,7 +28392,7 @@ mod tests {
             lend: None,
             worker: None,
             gates: None,
-            builds: crate::take::Given::here(Path::new("/nowhere"), Arc::new(|| ())),
+            builds: crate::take::Given::here(Path::new("/nowhere"), "", Arc::new(|| ())),
             secret_asks: Vec::new(),
             recalls: Vec::new(),
             entries: Vec::new(),
@@ -30698,7 +30692,7 @@ mod tests {
     // 53 seconds. Of two rooms beside each other the name that sorts
     // first dials, and the other rests on that link.
     #[tokio::test(start_paused = true)]
-    async fn a_room_rests_on_the_dial_of_a_room_beside_it_whose_name_sorts_first() {
+    async fn a_machine_rests_on_the_dial_of_a_machine_beside_it_whose_name_sorts_first() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Wrentit sorts after wren, whose own dial of it stands.
         let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
@@ -30730,7 +30724,7 @@ mod tests {
     // The rest is the greater name's alone: the room whose name sorts
     // first dials whoever carries the other, so a pair has one rule.
     #[tokio::test(start_paused = true)]
-    async fn a_room_whose_name_sorts_first_dials_the_room_beside_it_whoever_carries_it() {
+    async fn a_machine_whose_name_sorts_first_dials_the_machine_beside_it_whoever_carries_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
         assert_eq!(
@@ -30747,7 +30741,7 @@ mod tests {
     // laid at the making until 7 December, when no room of the pool
     // was found to hold one.
     #[tokio::test(start_paused = true)]
-    async fn only_a_room_beside_is_rested_on_and_never_a_maker_or_its_room() {
+    async fn only_a_machine_beside_is_rested_on_and_never_a_maker_or_the_machine_it_made() {
         for wren in [
             Wren::Made,
             Wren::ItsWorker,
@@ -30776,7 +30770,7 @@ mod tests {
     // each kept it on home's first word or kept none, and a rest that
     // asked for a laid record rested no room there.
     #[tokio::test(start_paused = true)]
-    async fn a_room_rests_on_a_room_beside_it_though_its_maker_was_kept_on_a_first_word() {
+    async fn a_machine_rests_on_a_machine_beside_it_though_its_maker_was_kept_on_a_first_word() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut room = room_beside(dir.path(), "wrentit", Wren::MakerSaidFirst);
         assert_eq!(
@@ -30871,7 +30865,7 @@ mod tests {
     // rest, so a read of it that fails later ends no rest over a link
     // that stands.
     #[tokio::test(start_paused = true)]
-    async fn a_rest_stands_though_what_said_a_room_is_beside_cant_be_read_later() {
+    async fn a_rest_stands_though_what_said_a_machine_is_beside_cant_be_read_later() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
         assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 0);
@@ -30909,7 +30903,7 @@ mod tests {
     // The swap the rest leaves: the dial a room made while the other's
     // was down is taken over when the other's comes again, the once.
     #[tokio::test(start_paused = true)]
-    async fn a_dial_made_while_the_other_room_s_was_down_is_taken_over_once_and_rests_after() {
+    async fn a_dial_made_while_the_other_machine_s_was_down_is_taken_over_once_and_rests_after() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
         room.theirs = None;
@@ -36701,7 +36695,7 @@ esac
     // of the session is that machine's, and no other session stands
     // here in the hold.
     #[tokio::test]
-    async fn a_room_lets_a_carried_sessions_parked_hold_go_once_it_is_held_there() {
+    async fn a_machine_lets_a_carried_sessions_parked_hold_go_once_it_is_held_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut stand_ins = LetGo::default();
         a_desk_names_no_hold_in_its_carry(dir.path(), &mut stand_ins).await;
@@ -38780,7 +38774,7 @@ esac
     // of the person's carry, and a room another's make booked are
     // each refused as before.
     #[tokio::test]
-    async fn an_arrival_takes_no_booked_room_but_the_one_its_kept_carry_was_judged_for() {
+    async fn an_arrival_takes_no_booked_machine_but_the_one_its_kept_carry_was_judged_for() {
         let agent = By::Agent(crate::declared::Kind::Fence);
         let now = jiff::SignedDuration::ZERO;
         let hours = jiff::SignedDuration::from_hours(3);
@@ -39071,7 +39065,7 @@ esac
     // time, and the carry then refused it unless agent-rooms names
     // it. The look leaves it out, in the carry's own words.
     #[tokio::test]
-    async fn a_look_chooses_no_room_made_for_another_asker_that_agent_rooms_doesnt_name() {
+    async fn a_look_chooses_no_machine_made_for_another_asker_that_agent_machines_doesnt_name() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, _) = easing_skiff_over(&socket).await;
@@ -39113,7 +39107,7 @@ esac
     // refused at the act in the floor's words, before anything is
     // kept.
     #[tokio::test]
-    async fn a_nodes_own_carry_to_a_room_made_for_another_asker_is_refused_before_it_is_kept() {
+    async fn a_nodes_own_carry_to_a_machine_made_for_another_asker_is_refused_before_it_is_kept() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, _handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -39139,7 +39133,7 @@ esac
     // this node holds them, say its queue lent it whole is left out
     // by the node's look, and chosen once they say so no longer.
     #[tokio::test]
-    async fn a_nodes_look_leaves_out_a_room_whose_queue_lent_it_whole() {
+    async fn a_nodes_look_leaves_out_a_machine_whose_queue_lent_it_whole() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, _) = easing_skiff_over(&socket).await;
@@ -39257,7 +39251,7 @@ esac
     // is kept, both in placement's words; with room for one more it
     // is chosen.
     #[tokio::test]
-    async fn a_node_easing_itself_carries_none_to_a_room_holding_all_the_sessions_it_may() {
+    async fn a_node_easing_itself_carries_none_to_a_machine_holding_all_the_sessions_it_may() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, _handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -39342,7 +39336,7 @@ esac
     // no test held that: with the node's own carry refused tern as
     // full, the same carry asked is judged and not refused.
     #[tokio::test]
-    async fn an_asked_carry_to_a_room_holding_all_it_may_is_judged_as_it_was() {
+    async fn an_asked_carry_to_a_machine_holding_all_it_may_is_judged_as_it_was() {
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -42828,7 +42822,7 @@ esac
     // stood whatever came of the carry, so a room kept a seat on a
     // quest no session of which ever went to it.
     #[tokio::test]
-    async fn a_carry_asked_that_lands_nowhere_takes_back_the_seat_it_gave() {
+    async fn a_carry_asked_that_lands_nowhere_takes_back_the_session_it_gave() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = dir.path().join("skiffs");
@@ -42923,7 +42917,7 @@ esac
     // so did the seat a second ask of the same carry, begun as the
     // first waited, had found standing and landed its sessions on.
     #[tokio::test]
-    async fn a_carry_asked_takes_back_no_seat_given_anew_or_asked_for_beside_it() {
+    async fn a_carry_asked_takes_back_no_session_given_anew_or_asked_for_beside_it() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");
@@ -43000,7 +42994,7 @@ esac
     // so one read alone, refused before any start, could take the seat
     // from under the session an ask beside it landed or may have.
     #[tokio::test]
-    async fn the_asks_of_a_carry_settle_its_seat_on_what_they_all_found() {
+    async fn the_asks_of_a_carry_settle_its_session_on_what_they_all_found() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");
@@ -43096,7 +43090,7 @@ esac
     // carry's; and a refusal that left the seat told the person how
     // to take back a gift they had made since.
     #[tokio::test]
-    async fn a_carry_asked_takes_back_no_seat_a_person_gave_since_by_any_word() {
+    async fn a_carry_asked_takes_back_no_session_a_person_gave_since_by_any_word() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");
@@ -43459,7 +43453,7 @@ esac
     // the node alone, so one stopped as it waited settled nothing,
     // and nothing on disk said the seat had an ask out.
     #[tokio::test]
-    async fn a_carry_asked_is_marked_as_out_from_before_its_seat_until_its_last_answer() {
+    async fn a_carry_asked_is_marked_as_out_from_before_its_session_until_its_last_answer() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");
@@ -43532,7 +43526,7 @@ esac
     // was stopped waiting on, so the seat that ask gave stood for
     // good, unsaid, on a room no session may ever have gone to.
     #[tokio::test]
-    async fn a_node_started_on_a_carry_it_was_asking_says_once_the_seat_it_leaves() {
+    async fn a_node_started_on_a_carry_it_was_asking_says_once_the_session_it_leaves() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");
@@ -43828,7 +43822,7 @@ esac
     // run in. So the start is taken here off the leaving node's own
     // link, a session's and the quest's own trees'.
     #[tokio::test]
-    async fn a_carrys_arrival_as_its_node_sends_it_on_is_one_a_sibling_room_takes() {
+    async fn a_carrys_arrival_as_its_node_sends_it_on_is_one_a_sibling_machine_takes() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -47536,7 +47530,7 @@ exec sleep 30 >/dev/null 2>&1
     // a secret ask's answer over a real link into its room's inbox, and
     // an answer its room couldn't be given just then was dropped.
     #[tokio::test]
-    async fn a_secret_asks_answer_lands_in_its_rooms_inbox_once_it_can() {
+    async fn a_secret_asks_answer_lands_in_its_machines_inbox_once_it_can() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let far_socket = dir.path().join("kestrel").join("work.sock");
         let near_socket = dir.path().join("skiff").join("work.sock");
@@ -48839,7 +48833,7 @@ exec sleep 30 >/dev/null 2>&1
     // beside it that it reaches to take the build, as its own node's
     // ask.
     #[tokio::test]
-    async fn a_room_passes_the_build_it_proved_on_to_the_room_beside_it() {
+    async fn a_machine_passes_the_build_it_proved_on_to_the_machine_beside_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (socket, builds, _node, mut lines) =
             skiff_beside_tern(dir.path(), &Memory::default()).await;
@@ -48973,7 +48967,7 @@ exec sleep 30 >/dev/null 2>&1
     // room held back, pointed back from or never proved. A room's
     // node asks a room beside it only what it proved itself.
     #[tokio::test]
-    async fn a_take_asked_at_a_rooms_socket_goes_to_no_room_beside_it() {
+    async fn a_take_asked_at_a_machines_socket_goes_to_no_machine_beside_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (socket, builds, _node, mut lines) =
             skiff_beside_tern(dir.path(), &Memory::default()).await;
@@ -49179,7 +49173,7 @@ exec sleep 30 >/dev/null 2>&1
     // such a room's ask never left, and asks it again as the machines
     // move.
     #[tokio::test]
-    async fn a_room_whose_link_took_no_ask_is_said_so_by_the_passing_and_asked_again() {
+    async fn a_machine_whose_link_took_no_ask_is_said_so_by_the_passing_and_asked_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), None, &["tern"]);
         let take = crate::take::Take {
@@ -49232,7 +49226,7 @@ exec sleep 30 >/dev/null 2>&1
     // next only once the first's `taken` fact says how its take
     // ended.
     #[tokio::test(start_paused = true)]
-    async fn a_node_passes_the_build_it_proved_to_one_room_at_a_time_saying_it_proved_it() {
+    async fn a_node_passes_the_build_it_proved_to_one_machine_at_a_time_saying_it_proved_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), None, &[]);
         let mut tern = a_machine_taking(&shared, "tern");
@@ -49402,7 +49396,7 @@ exec sleep 30 >/dev/null 2>&1
     // machine that made a room, a worker in reach as a room is, is
     // passed nothing, and the room beside it is asked.
     #[tokio::test]
-    async fn a_room_passes_its_build_to_the_room_beside_it_and_not_to_its_maker() {
+    async fn a_machine_passes_its_build_to_the_machine_beside_it_and_not_to_its_maker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), Some("heron"), &["heron", "tern"]);
         let take = crate::take::Take {
@@ -49434,7 +49428,7 @@ exec sleep 30 >/dev/null 2>&1
     // fourth, and as the five minutes end the node says that no ask
     // of the rooms it found left it.
     #[tokio::test(start_paused = true)]
-    async fn rooms_whose_links_take_no_ask_are_asked_three_times_and_said_so_at_the_end() {
+    async fn machines_whose_links_take_no_ask_are_asked_three_times_and_said_so_at_the_end() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), None, &["tern", "wren"]);
         let take = crate::take::Take {
@@ -49475,7 +49469,7 @@ exec sleep 30 >/dev/null 2>&1
     // it a take at its socket by its link's own mark, and a machine
     // no such link reached is asked nothing.
     #[tokio::test]
-    async fn a_worker_a_room_dialled_is_asked_a_take_by_its_links_own_mark() {
+    async fn a_worker_a_machine_dialled_is_asked_a_take_by_its_links_own_mark() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let far_socket = dir.path().join("kestrel").join("work.sock");
         let near_socket = dir.path().join("skiff").join("work.sock");
@@ -49536,7 +49530,7 @@ exec sleep 30 >/dev/null 2>&1
     // can't read, reads again as the machines move, and says as the
     // five minutes end what a look couldn't read, and why.
     #[tokio::test(start_paused = true)]
-    async fn a_room_that_cant_read_what_it_declares_asks_nobody_until_a_look_reads_it() {
+    async fn a_machine_that_cant_read_what_it_declares_asks_nobody_until_a_look_reads_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), None, &["tern"]);
         let declaration = dir.path().join("declared.json");
@@ -49587,7 +49581,7 @@ exec sleep 30 >/dev/null 2>&1
     // machine at its socket's word only where its own link said that
     // machine is its worker.
     #[tokio::test]
-    async fn a_room_asks_a_take_at_its_socket_only_of_a_worker_of_its_own() {
+    async fn a_machine_asks_a_take_at_its_socket_only_of_a_worker_of_its_own() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (socket, _builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;
@@ -59564,7 +59558,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[test]
-    fn a_node_started_again_names_an_agents_standing_make_a_room() {
+    fn a_node_started_again_names_an_agents_standing_make_a_machine() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
         for (name, asker) in [("skiff", "ASKER1"), ("wren", made::PERSON)] {
@@ -59590,7 +59584,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_room_released_is_a_room_no_longer() {
+    async fn a_machine_released_is_a_machine_no_longer() {
         use crate::wire::AgentMachinesAct;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
@@ -59624,7 +59618,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_granted_session_names_a_room_only_as_itself() {
+    async fn a_granted_session_names_a_machine_only_as_itself() {
         use crate::wire::AgentMachinesAct;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -60287,7 +60281,7 @@ exec sleep 30 >/dev/null 2>&1
     // counted the node's own answer stale. What is kept of a run is the
     // machines as it was judged over them.
     #[tokio::test]
-    async fn a_run_weighed_over_a_room_that_lacks_is_replayed_as_it_was_answered() {
+    async fn a_run_weighed_over_a_machine_that_lacks_is_replayed_as_it_was_answered() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
         let mut wren = saying_two_of_eight("wren");
@@ -60572,7 +60566,7 @@ exec sleep 30 >/dev/null 2>&1
     // says no runs in hand, say nothing of cores that come free,
     // whatever can or can't be counted of them.
     #[test]
-    fn a_room_away_or_with_no_runs_in_hand_tells_no_run_to_ask_again() {
+    fn a_machine_away_or_with_no_runs_in_hand_tells_no_run_to_ask_again() {
         let osprey = with_a_run_that_said_no_cores(two_taken_of("osprey", 8));
         assert_eq!(
             told_first(std::slice::from_ref(&osprey), vec![cores_free(7)]),
@@ -60599,7 +60593,7 @@ exec sleep 30 >/dev/null 2>&1
     // by runs that end all the same, so its miss tells a run to ask
     // again as a counted one's does.
     #[test]
-    fn a_room_that_cant_count_its_cores_taken_tells_a_run_to_ask_again() {
+    fn a_machine_that_cant_count_its_cores_taken_tells_a_run_to_ask_again() {
         use placement::Because;
         let uncounted = [with_a_run_that_said_no_cores(two_taken_of("osprey", 8))];
         assert_eq!(
@@ -61155,7 +61149,7 @@ exec sleep 30 >/dev/null 2>&1
     // booked goes there saying the person asked it, so the room runs it
     // plain, and the record of runs keeps who asked beside how it ran.
     #[tokio::test]
-    async fn the_persons_run_recast_for_a_room_says_who_asked_there_and_in_the_record() {
+    async fn the_persons_run_recast_for_a_machine_says_who_asked_there_and_in_the_record() {
         use crate::declared::{Declared, Kind};
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut shared = made_for(dir.path(), &[("osprey", "P9R1KI")]);
@@ -61253,7 +61247,7 @@ exec sleep 30 >/dev/null 2>&1
     // makes told theirs, is read as an agent's both where the node marks
     // the machine a worker and where it recasts the person's run.
     #[tokio::test]
-    async fn a_room_booked_at_no_askers_word_is_an_agents_where_listed_and_recast() {
+    async fn a_machine_booked_at_no_askers_word_is_an_agents_where_listed_and_recast() {
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
@@ -61695,7 +61689,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_room_made_for_agents_takes_another_agents_carry_in_the_agent_fence() {
+    async fn a_machine_made_for_agents_takes_another_agents_carry_in_the_agent_fence() {
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", "P9R1KI"), ("osprey", "P9R1KI")]);
@@ -63015,7 +63009,7 @@ exec sleep 30 >/dev/null 2>&1
     // fence, as the worker, on a Mac room and a Linux one alike, and one
     // where sessions don't run apart starts as ever, in no launcher.
     #[tokio::test]
-    async fn an_unfenced_start_on_a_room_runs_in_its_agent_fence() {
+    async fn an_unfenced_start_on_a_machine_runs_in_its_agent_fence() {
         for fences_held in [true, false] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (link, theirs) = skiff_apart(dir.path(), fences_held);
@@ -63073,7 +63067,7 @@ exec sleep 30 >/dev/null 2>&1
     // says the fence it started each hold in beside the hold, where only
     // its own account writes.
     #[tokio::test]
-    async fn a_start_on_a_room_says_the_fence_it_started_in_beside_its_hold() {
+    async fn a_start_on_a_machine_says_the_fence_it_started_in_beside_its_hold() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         link.held = dir.path().join("held");
@@ -63101,7 +63095,7 @@ exec sleep 30 >/dev/null 2>&1
     // names no plain path within a checkout, or a room declaring no way
     // to cut one, begins as ever.
     #[tokio::test]
-    async fn a_zoned_start_on_a_room_declaring_a_cut_begins_in_a_tree_cut_for_it() {
+    async fn a_zoned_start_on_a_machine_declaring_a_cut_begins_in_a_tree_cut_for_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, _) = skiff_apart(dir.path(), false);
         declares_agent_fence(&link.declared, |_| {});
@@ -63443,7 +63437,7 @@ exec sleep 30 >/dev/null 2>&1
     // rather than naming a fence its caller never asked for: a Mac room
     // as its launcher's lookup says, a Linux one as it declares none.
     #[tokio::test]
-    async fn a_room_declaring_no_agent_fence_refuses_an_unfenced_start() {
+    async fn a_machine_declaring_no_agent_fence_refuses_an_unfenced_start() {
         for (fences_held, lacks) in [
             (
                 true,
@@ -64271,7 +64265,7 @@ exec sleep 30 >/dev/null 2>&1
     // node that asked sees none of the room's sessions it wasn't told.
     // The room that holds it ends it: its own node sees its own.
     #[tokio::test]
-    async fn a_room_ends_a_sprouts_lane_no_session_of_which_ever_shows() {
+    async fn a_machine_ends_a_sprouts_lane_no_session_of_which_ever_shows() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         link.held = dir.path().join("held");
@@ -64346,7 +64340,7 @@ exec sleep 30 >/dev/null 2>&1
     // proven link, the room keeps the agent fence each declares, rather
     // than starting it strict for a command it couldn't tell.
     #[tokio::test]
-    async fn a_room_keeps_the_agent_fence_a_new_pi_relayed_to_it_declares() {
+    async fn a_machine_keeps_the_agent_fence_a_new_pi_relayed_to_it_declares() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64418,7 +64412,7 @@ exec sleep 30 >/dev/null 2>&1
     // sessions run as an account of their own, so none of them can tell
     // its node a link proved what it didn't.
     #[tokio::test]
-    async fn a_room_opening_nothing_starts_a_proven_relay_in_the_fence_it_declares() {
+    async fn a_machine_opening_nothing_starts_a_proven_relay_in_the_fence_it_declares() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64502,7 +64496,7 @@ exec sleep 30 >/dev/null 2>&1
     // the agent fence where it declared none, past the person's stop on
     // agents' starts, and counted toward no cell.
     #[tokio::test]
-    async fn a_room_takes_a_proven_relay_by_its_own_process_as_an_agents() {
+    async fn a_machine_takes_a_proven_relay_by_its_own_process_as_an_agents() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64543,7 +64537,7 @@ exec sleep 30 >/dev/null 2>&1
     // which may run pi, starts strict. Apart from the test above, since
     // a cell starts at most 8 an hour.
     #[tokio::test]
-    async fn a_room_starts_a_proven_relay_strict_where_what_it_opens_is_untold() {
+    async fn a_machine_starts_a_proven_relay_strict_where_what_it_opens_is_untold() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64599,7 +64593,7 @@ exec sleep 30 >/dev/null 2>&1
     // fence. Apart from the tests above, since a cell starts at most 8 an
     // hour.
     #[tokio::test]
-    async fn a_room_starts_a_bare_pi_strict() {
+    async fn a_machine_starts_a_bare_pi_strict() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64634,7 +64628,7 @@ exec sleep 30 >/dev/null 2>&1
     // proven relay declaring the agent fence. Apart from the tests above,
     // since a cell starts at most 8 an hour.
     #[tokio::test]
-    async fn a_room_reopens_a_session_no_looser_than_its_book_started_it() {
+    async fn a_machine_reopens_a_session_no_looser_than_its_book_started_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64667,7 +64661,7 @@ exec sleep 30 >/dev/null 2>&1
     // Each other room the ruling names starts that relay strict. Apart
     // from the tests above, since a cell starts at most 8 an hour.
     #[tokio::test]
-    async fn a_room_that_may_open_something_starts_a_proven_relay_strict() {
+    async fn a_machine_that_may_open_something_starts_a_proven_relay_strict() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64728,7 +64722,7 @@ exec sleep 30 >/dev/null 2>&1
     // goes within the launcher that runs it as the worker, as one held
     // in the agent fence does.
     #[tokio::test]
-    async fn a_room_whose_pi_fences_itself_starts_a_strict_start_within_its_launcher() {
+    async fn a_machine_whose_pi_fences_itself_starts_a_strict_start_within_its_launcher() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -64784,7 +64778,7 @@ exec sleep 30 >/dev/null 2>&1
     // start no launcher here takes is refused in one line before anything
     // begins, never left to pi's own fence as the node's account.
     #[tokio::test]
-    async fn a_room_running_sessions_apart_refuses_a_fence_it_has_no_launcher_for() {
+    async fn a_machine_running_sessions_apart_refuses_a_fence_it_has_no_launcher_for() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, fenced) = a_machine_opening_nothing(dir.path());
         link.fences_held = false;
@@ -64911,7 +64905,7 @@ exec sleep 30 >/dev/null 2>&1
     // machine over a link its key proved, it keeps the agent fence it
     // declares, as a new pi does, no looser than the session ran here.
     #[tokio::test]
-    async fn a_room_keeps_the_fence_a_carried_sessions_arrival_declares() {
+    async fn a_machine_keeps_the_fence_a_carried_sessions_arrival_declares() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
@@ -68658,7 +68652,7 @@ esac
     // it is believed only of a carry bound for the machine this one's
     // `made-by` record names, where that one says a person works.
     #[tokio::test]
-    async fn a_room_tells_a_carry_its_links_end_says_a_key_proved_the_person_asked() {
+    async fn a_machine_tells_a_carry_its_links_end_says_a_key_proved_the_person_asked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
@@ -73032,7 +73026,7 @@ esac
     // only the test of the time running out says a time shorter than
     // the node's own, so a stall fails none of the rest.
     #[tokio::test]
-    async fn a_start_a_room_was_started_again_for_waits_for_it_to_be_fed() {
+    async fn a_start_a_machine_was_started_again_for_waits_for_it_to_be_fed() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -73073,7 +73067,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_start_a_room_was_started_again_for_goes_on_once_it_is_fed() {
+    async fn a_start_a_machine_was_started_again_for_goes_on_once_it_is_fed() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73120,7 +73114,7 @@ esac
     // A start that tolerates what the room lacks needs none of it, so
     // it waits for nothing.
     #[tokio::test]
-    async fn a_start_tolerating_what_a_room_lacks_waits_for_no_feeding() {
+    async fn a_start_tolerating_what_a_machine_lacks_waits_for_no_feeding() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73196,7 +73190,7 @@ esac
     // that something else keeps off the room too is refused with no
     // wait, since no feed mends that. Both held; these pin them.
     #[tokio::test]
-    async fn a_start_tolerating_the_lack_is_asked_at_once_beside_a_room_in_its_wait() {
+    async fn a_start_tolerating_the_lack_is_asked_at_once_beside_a_machine_in_its_wait() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73220,7 +73214,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_start_a_need_keeps_off_too_is_refused_at_once_beside_a_room_in_its_wait() {
+    async fn a_start_a_need_keeps_off_too_is_refused_at_once_beside_a_machine_in_its_wait() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73252,7 +73246,7 @@ esac
     // each such start to a machine of its own, beside a room minutes
     // from being fed. It waits beside the start the room linked for.
     #[tokio::test]
-    async fn a_start_a_lack_alone_keeps_off_a_room_in_its_wait_waits_beside_it() {
+    async fn a_start_a_lack_alone_keeps_off_a_machine_in_its_wait_waits_beside_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73296,7 +73290,7 @@ esac
     // a third still waits beside, told the longer time; the second's
     // asker gone, a fourth waits beside none.
     #[tokio::test]
-    async fn a_room_two_starts_linked_for_is_waited_beside_until_the_last_ends() {
+    async fn a_machine_two_starts_linked_for_is_waited_beside_until_the_last_ends() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -73508,7 +73502,7 @@ esac
     // the start beside goes on once the room's machine is stopped,
     // where no feed reaches it.
     #[tokio::test]
-    async fn a_start_beside_a_room_that_stopped_goes_on_as_it_stands() {
+    async fn a_start_beside_a_machine_that_stopped_goes_on_as_it_stands() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73627,7 +73621,7 @@ esac
     // first, so either may be; and the placements' log keeps heron's
     // start once, and of the other only where it went once fed.
     #[tokio::test]
-    async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_room() {
+    async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_machine() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let kept = dir.path().join("placements");
@@ -73792,7 +73786,7 @@ esac
     // machine it names, is refused at once. All three held; these pin
     // them.
     #[tokio::test]
-    async fn a_start_asked_once_the_start_a_room_linked_for_was_answered_waits_beside_none() {
+    async fn a_start_asked_once_the_start_a_machine_linked_for_was_answered_waits_beside_none() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73826,7 +73820,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_start_asked_once_the_start_a_room_linked_for_was_dropped_waits_beside_none() {
+    async fn a_start_asked_once_the_start_a_machine_linked_for_was_dropped_waits_beside_none() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -74009,7 +74003,7 @@ esac
     // for what it lacks, and the start was refused for being out of
     // reach; the room was fed later and stood empty.
     #[tokio::test]
-    async fn a_start_waiting_for_a_room_to_be_fed_waits_through_a_link_that_drops() {
+    async fn a_start_waiting_for_a_machine_to_be_fed_waits_through_a_link_that_drops() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -74050,7 +74044,7 @@ esac
     // had at once before. One given its time that stayed unfed is not
     // given it again while it lacks the same.
     #[tokio::test]
-    async fn a_room_given_its_time_and_left_unfed_is_waited_for_once() {
+    async fn a_machine_given_its_time_and_left_unfed_is_waited_for_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -74137,7 +74131,7 @@ esac
     // hour is passed on the node's own clock, stopped for the moment,
     // so no time is waited.
     #[tokio::test]
-    async fn a_room_left_unfed_is_waited_for_again_once_the_hour_is_up() {
+    async fn a_machine_left_unfed_is_waited_for_again_once_the_hour_is_up() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74154,7 +74148,7 @@ esac
     }
 
     #[tokio::test]
-    async fn nothing_is_kept_of_a_room_out_of_reach_as_its_time_ran_out() {
+    async fn nothing_is_kept_of_a_machine_out_of_reach_as_its_time_ran_out() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74203,7 +74197,7 @@ esac
     // what a machine made under the name of one kept as unfed is
     // given. All held; these pin them.
     #[tokio::test]
-    async fn a_room_left_unfed_is_kept_so_until_its_hour_is_up() {
+    async fn a_machine_left_unfed_is_kept_so_until_its_hour_is_up() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74232,7 +74226,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_room_left_unfed_that_falls_silent_is_kept_so() {
+    async fn a_machine_left_unfed_that_falls_silent_is_kept_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74286,7 +74280,7 @@ esac
     // handed the thing in between. Seen to say another thing, it is
     // given its time again.
     #[tokio::test]
-    async fn a_room_seen_fed_since_its_time_ran_out_is_waited_for_again() {
+    async fn a_machine_seen_fed_since_its_time_ran_out_is_waited_for_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74307,7 +74301,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_room_seen_fed_in_part_since_its_time_ran_out_is_waited_for_again() {
+    async fn a_machine_seen_fed_in_part_since_its_time_ran_out_is_waited_for_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74352,7 +74346,7 @@ esac
     // made machine paid for meanwhile, and was then told its room
     // wasn't handed the thing. It waits no longer, and says why.
     #[tokio::test]
-    async fn a_start_waits_no_longer_for_a_room_stopped_again() {
+    async fn a_start_waits_no_longer_for_a_machine_stopped_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         {
@@ -74448,7 +74442,7 @@ esac
     // room lacked", which nothing showed. It is told what the room
     // says no longer.
     #[tokio::test]
-    async fn a_room_that_stops_saying_what_it_lacks_is_not_said_to_be_fed() {
+    async fn a_machine_that_stops_saying_what_it_lacks_is_not_said_to_be_fed() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -74485,7 +74479,7 @@ esac
     // the machine made for it. Only a record that says it left ends
     // the wait; none is waited through, as a link that dropped is.
     #[tokio::test]
-    async fn a_start_waits_on_for_a_room_whose_record_cannot_be_read() {
+    async fn a_start_waits_on_for_a_machine_whose_record_cannot_be_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -74527,7 +74521,7 @@ esac
     // order; the next start each linked for then waited a quarter of
     // an hour for a thing never held. Only a name gone shows a feed.
     #[tokio::test]
-    async fn a_room_left_unfed_that_lacks_more_since_is_kept_so() {
+    async fn a_machine_left_unfed_that_lacks_more_since_is_kept_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74544,7 +74538,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_room_left_unfed_that_says_the_same_in_another_order_is_kept_so() {
+    async fn a_machine_left_unfed_that_says_the_same_in_another_order_is_kept_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74664,7 +74658,7 @@ esac
     // takes the room out, nor once the node stopped. All held; these
     // pin them.
     #[tokio::test]
-    async fn a_room_kept_as_unfed_anew_is_watched_by_the_task_that_watched_it() {
+    async fn a_machine_kept_as_unfed_anew_is_watched_by_the_task_that_watched_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74703,7 +74697,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_room_kept_as_unfed_anew_is_kept_so_past_the_hour_of_the_first() {
+    async fn a_machine_kept_as_unfed_anew_is_kept_so_past_the_hour_of_the_first() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74735,7 +74729,7 @@ esac
     }
 
     #[tokio::test]
-    async fn what_watches_a_room_left_unfed_ends_once_the_node_stopped() {
+    async fn what_watches_a_machine_left_unfed_ends_once_the_node_stopped() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74760,7 +74754,7 @@ esac
     // beside, and whichever of the start and what watches the room has
     // its turn first: here the start has it. Held; this pins it.
     #[tokio::test]
-    async fn a_room_left_unfed_that_links_lacking_a_name_less_is_waited_for() {
+    async fn a_machine_left_unfed_that_links_lacking_a_name_less_is_waited_for() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74782,7 +74776,7 @@ esac
     // again, for a thing the room was given its time for and never
     // handed. It is judged at once, and told which it lacks still.
     #[tokio::test]
-    async fn a_room_left_unfed_that_links_lacking_more_is_judged_at_once() {
+    async fn a_machine_left_unfed_that_links_lacking_more_is_judged_at_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74855,7 +74849,7 @@ esac
     // ended well, so the next start it would take shared that answer
     // and waited five minutes for a link nothing brought.
     #[tokio::test]
-    async fn a_room_stopped_after_it_linked_is_started_again_for_the_next_start() {
+    async fn a_machine_stopped_after_it_linked_is_started_again_for_the_next_start() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         {
@@ -75038,7 +75032,7 @@ esac
     // every name or none. One that minds any of them was given its
     // time for that already. Held; this pins it.
     #[tokio::test]
-    async fn a_room_left_unfed_is_judged_at_once_for_a_start_minding_one_name_kept() {
+    async fn a_machine_left_unfed_is_judged_at_once_for_a_start_minding_one_name_kept() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -75070,7 +75064,7 @@ esac
     // a thread of its own and the test keeps the mark anew from this
     // one. Held; this pins it.
     #[test]
-    fn a_room_kept_as_unfed_anew_as_its_watch_judges_it_is_judged_anew() {
+    fn a_machine_kept_as_unfed_anew_as_its_watch_judges_it_is_judged_anew() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let node = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -75143,7 +75137,7 @@ esac
     // wait was mended to keep from a machine merely unread, and not
     // what happened. The log is told once, and the refusal says it.
     #[tokio::test]
-    async fn a_room_whose_record_cannot_be_read_as_its_time_runs_out_is_said_so() {
+    async fn a_machine_whose_record_cannot_be_read_as_its_time_runs_out_is_said_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -75598,7 +75592,7 @@ esac
     // out, of a machine in reach and fed. What that look sees is what
     // the wait ends by, whichever it is.
     #[tokio::test]
-    async fn a_room_fed_untold_as_its_time_ran_out_is_not_said_to_be_out_of_reach() {
+    async fn a_machine_fed_untold_as_its_time_ran_out_is_not_said_to_be_out_of_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -75679,7 +75673,7 @@ esac
     // node alone knows too, as that a room takes no more sessions,
     // which no feed mends.
     #[tokio::test]
-    async fn a_start_a_full_room_refuses_too_waits_for_no_feeding() {
+    async fn a_start_a_full_machine_refuses_too_waits_for_no_feeding() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();

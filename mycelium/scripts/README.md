@@ -483,6 +483,8 @@ Programs run beside the repository rather than built into the command:
   compiled built nothing of this tree, so its tests are an earlier
   build's, of this tree or of another that built in the same target
   folder: a red, `STALE IS RED`, the half's tests run all the same.
+  The line is the crate's where it names the folder the run builds
+  in, as cargo does of each crate it compiles from a folder.
   Cargo is told to say its lines unhushed and plain, whatever the
   shell that asked, so the line is there to read. Known wrong: cargo
   says that line once a package and not once a test program, so a
@@ -505,13 +507,16 @@ Programs run beside the repository rather than built into the command:
   the run itself is, so no head is judged by its own copy of it,
   and the log names it under the program's line, as `rule` and the
   id git gives main's file. A main that holds none, one where a
-  link or a folder stands in its place, or one whose copy is no
-  whole script or ends before its last line, judges no head, and the
-  run ends in that line too. Known wrong: a rule on main that is a
-  whole script and ends in its last line is run as it stands, so one
-  that judges nothing passes every head, and only the read of a head
-  that moves that file stands against it; and nothing that takes a
-  run as a pass reads the `rule` line yet.
+  link, a folder or another repository's commit stands in its place,
+  or one whose copy is no whole script or ends before its last line,
+  judges no head, and the run ends in that line too. Known wrong: a
+  rule on main that is a whole script and ends in its last line is
+  run as it stands, so one that judges nothing passes every head,
+  and only the read of a head that moves that file stands against
+  it. `merge-net ready`, which takes a run as a pass before a head
+  merges, holds the `rule` line to the copies of that file main has
+  held from the head's merge base on; a log that names no rule still
+  passes there, told as holding none.
 
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.

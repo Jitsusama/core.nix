@@ -247,11 +247,11 @@ impl Settled {
 /// one link's leaving from the next ([`End::watch_left`]). It leads
 /// the clock, then, by a millisecond for each link that left in one
 /// already said, until the clock passes it: a link let in inside that
-/// lead after its machine's drop reads as dropped since
-/// ([`link_stands`]; council 000024 on the test that met it: F4, F9,
-/// F16).
+/// lead after its machine's drop is let in just past the drop where
+/// that is less than a keep ahead, so it reads as standing
+/// ([`past_each_drop`]).
 ///
-/// [`link_stands`]: crate::link::link_stands
+/// [`past_each_drop`]: crate::link::leaving::past_each_drop
 pub(in crate::link) fn left_now() -> i64 {
     static LAST: std::sync::Mutex<i64> = std::sync::Mutex::new(i64::MIN);
     let mut last = LAST

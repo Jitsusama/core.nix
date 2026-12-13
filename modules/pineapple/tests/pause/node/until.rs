@@ -194,7 +194,7 @@ fn a_machine_whose_node_answers_and_whose_run_keeps_failing_is_asked_later_less_
         look(&mut carrier, &named, &state, at, &mut here);
         if runs_on(&here, "odd") > before {
             asked_at.push(minute);
-            waits.push(carrier.again_in("odd", Gift::Stop, ALL));
+            waits.push(carrier.again_in(("odd", None), Gift::Stop, ALL));
         }
     }
 
@@ -223,8 +223,8 @@ fn a_machine_whose_node_answers_and_whose_run_keeps_failing_is_asked_later_less_
     );
     assert_eq!(
         (
-            carrier.again_at("odd", Gift::Stop, ALL),
-            carrier.again_at("odd", Gift::Resume, ALL),
+            carrier.again_at(("odd", None), Gift::Stop, ALL),
+            carrier.again_at(("odd", None), Gift::Resume, ALL),
         ),
         (Some(1_000 + 15 * AGAIN_MS), Some(1_000 + 8 * AGAIN_MS)),
         "the longer wait is the road's alone: a resume or an end the carrier \
@@ -243,7 +243,7 @@ fn a_machine_whose_node_answers_and_whose_run_keeps_failing_is_asked_later_less_
     assert_eq!(
         (
             gives,
-            carrier.again_at("odd", Gift::Stop, ALL),
+            carrier.again_at(("odd", None), Gift::Stop, ALL),
             unreached(&state, ALL)
         ),
         (
@@ -266,7 +266,7 @@ fn a_machine_whose_run_keeps_failing_waits_an_hour_at_most_to_be_asked_later() {
     let asked_at = run_at(&mut carrier, &state, &mut here, 124);
 
     assert_eq!(
-        (asked_at, carrier.again_in("odd", Gift::Stop, ALL)),
+        (asked_at, carrier.again_in(("odd", None), Gift::Stop, ALL)),
         (vec![0, 1, 3, 7, 15, 31, 63, 123], Some(AGAIN_MOST_MS)),
         "a wait that has doubled past the hour is an hour, so a machine whose \
          run is mended is stopped within the hour of it, however long it \
@@ -283,7 +283,7 @@ fn a_machine_whose_run_keeps_failing_waits_an_hour_at_most_to_be_asked_later() {
     );
 
     assert_eq!(
-        carrier.again_in("odd", Gift::Stop, ALL),
+        carrier.again_in(("odd", None), Gift::Stop, ALL),
         Some(AGAIN_MS),
         "a stop kept here no longer has its longer wait forgotten, so one \
          kept again under its name starts from the minute"
@@ -314,7 +314,7 @@ fn a_longer_wait_grown_under_a_clock_since_stepped_back_lasts_no_longer_than_its
         (
             back,
             runs_on(&here, "odd"),
-            carrier.again_at("odd", Gift::Stop, ALL)
+            carrier.again_at(("odd", None), Gift::Stop, ALL)
         ),
         (vec![], 3, Some(1_000 + 4 * AGAIN_MS)),
         "a failure stamped ten hours ahead of the clock as it reads now is read \
@@ -363,7 +363,7 @@ fn a_look_that_finds_the_machine_out_of_reach_ends_its_longer_wait() {
         (
             slowed,
             runs_on(&here, "odd"),
-            carrier.again_in("odd", Gift::Stop, ALL)
+            carrier.again_in(("odd", None), Gift::Stop, ALL)
         ),
         (vec![0, 1, 3], 4, Some(AGAIN_MS)),
         "a machine no link reaches, as one asleep, says nothing of what its \
@@ -375,7 +375,7 @@ fn a_look_that_finds_the_machine_out_of_reach_ends_its_longer_wait() {
 }
 
 #[test]
-fn a_machine_whose_run_fails_in_two_realms_in_one_look_has_failed_once() {
+fn a_machine_whose_run_fails_in_two_realms_waits_longer_in_each_by_itself() {
     let state = scratch("node-until-once-a-look");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let realms = Plan {
@@ -385,6 +385,10 @@ fn a_machine_whose_run_fails_in_two_realms_in_one_look_has_failed_once() {
     };
     here.refusing = Some("--need machine=builder");
     let mut waits = Vec::new();
+    let waits_in = |carrier: &Carrier, realm| {
+        let builder = ("builder", Some(realm));
+        carrier.again_in(builder, Gift::Stop, ALL)
+    };
 
     for minute in 0..2 {
         let gives = look(
@@ -395,18 +399,38 @@ fn a_machine_whose_run_fails_in_two_realms_in_one_look_has_failed_once() {
             &mut here,
         );
         let failed = gives.iter().filter(|one| one.failed.is_some()).count();
-        waits.push((failed, carrier.again_in("builder", Gift::Stop, ALL)));
+        let in_each = ["work", "personal"].map(|realm| waits_in(&carrier, realm));
+        waits.push((failed, in_each));
     }
 
+    let (first, second) = (Some(AGAIN_MS), Some(2 * AGAIN_MS));
     assert_eq!(
         (waits, unreached(&state, ALL)),
         (
-            vec![(2, Some(AGAIN_MS)), (2, Some(2 * AGAIN_MS))],
+            vec![(2, [first, first]), (2, [second, second])],
             vec!["builder".to_owned()]
         ),
-        "a machine asked in two realms whose run fails in both has failed once \
-         that look, so its wait grows once: a minute, then two, not two and \
-         then eight; and Joel's row names it once, lacking the stop in both"
+        "a machine asked in two realms whose run fails in both waits in each \
+         by itself, each wait growing once a look, a minute and then two, \
+         neither taking the other's growth; and Joel's row names it once, \
+         lacking the stop in both"
+    );
+    here.refusing = Some("run --realm work --need machine=builder");
+
+    look(
+        &mut carrier,
+        &realms,
+        &state,
+        1_000 + 3 * AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        ["work", "personal"].map(|realm| waits_in(&carrier, realm)),
+        [Some(4 * AGAIN_MS), None],
+        "and the realm that then takes the stop ends its own waits alone: \
+         those of the realm that failed ahead of it in the look stand, grown \
+         to four minutes"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -443,10 +467,10 @@ fn a_machine_out_of_reach_in_one_realm_whose_run_fails_in_its_other_waits_longer
     assert_eq!(
         asked_at,
         vec![0, 1, 3, 7],
-        "a machine whose node answers in one realm, where its run begins and its \
-         link drops each time, is in reach, so no link reaching it in its other \
-         realm from the second look on ends no longer wait: its run is asked a \
-         minute on, then two, then four"
+        "the longer wait a machine's failing run set in one realm, where its \
+         node answers, its run begins and its link drops each time, is that \
+         realm's, so no link reaching it in its other realm from the second \
+         look on ends it: its run is asked a minute on, then two, then four"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -468,7 +492,7 @@ fn a_machine_that_takes_the_stop_after_another_failed_in_the_look_waits_on_nothi
                 .iter()
                 .map(|one| (one.machine.as_str(), one.failed.is_some()))
                 .collect::<Vec<_>>(),
-            carrier.again_at("odd", Gift::Stop, ALL),
+            carrier.again_at(("odd", None), Gift::Stop, ALL),
         ),
         (vec![("bare", true), ("odd", false)], None),
         "a machine that takes the stop waits on nothing, whatever another machine \
@@ -531,7 +555,7 @@ fn a_run_that_lands_for_another_stop_ends_the_longer_wait_of_the_stop_on_everyth
             &mut here,
         );
     }
-    let slowed = carrier.again_at("odd", Gift::Stop, ALL);
+    let slowed = carrier.again_at(("odd", None), Gift::Stop, ALL);
     here.refusing = Some("run --need machine=oddest");
     keep(&state, NAME, &heard("slack:C1:1.000000"));
 
@@ -558,8 +582,8 @@ fn a_run_that_lands_for_another_stop_ends_the_longer_wait_of_the_stop_on_everyth
         (
             slowed,
             to_odd,
-            carrier.again_at("odd", Gift::Stop, ALL),
-            carrier.again_at("oddest", Gift::Stop, ALL)
+            carrier.again_at(("odd", None), Gift::Stop, ALL),
+            carrier.again_at(("oddest", None), Gift::Stop, ALL)
         ),
         (
             Some(1_000 + 7 * AGAIN_MS),

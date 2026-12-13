@@ -18,9 +18,10 @@ again as the clock moves; name the crates a narrowed window leaves room for,
 and again those a wider one does; say broken when the daemon stops while
 keeping what it drew
 and live once it's back, stale when the server goes, a daemon it never
-reached as unheard, a socket that isn't there as that and a socket that
+heard as unheard, a socket that isn't there as that and a socket that
 refuses as a daemon not answering, with why and no path, following a socket
-that comes to refuse and goes again; say a record it
+that comes to refuse and goes again, and a daemon that takes the connection
+and never answers as that, once; say a record it
 can't read and name the disk it shows beside one, or that it could read none;
 walk nothing of an outline nobody can see; draw a record's words as
 words and no path an older daemon tells; show a second disk as a place to go
@@ -148,6 +149,12 @@ ONE_WILL = (
 # of a socket that refuses: why, as the server said it, less its socket's path.
 UNANSWERING = "Not hearing the disk's account. Its daemon isn't answering on this machine."
 REFUSED = "Not reaching its daemon: Connection refused (os error 111)."
+# What the foot says of a daemon that took the connection and gave no answer: the server's
+# reason, said once, as a sentence of the page's own and short enough to stand at rest.
+SILENT = "Connected, and its daemon hasn't answered."
+# How long the case's feed has its daemon hold a connection unanswered before the server tells
+# its pages: the server's own five seconds are no test's to wait out (config.rs's `silent`).
+SILENT_MS = 1000
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # The page's address made to name the disk at a mount, as a link to it does.
@@ -324,11 +331,12 @@ PRESSED_AT = """(nth) => {
 # the store past its line, a class's folders past the thirty drawn, a drive's first day, and a
 # daemon whose only record went unread. One more is since when the disk has been past the guard's
 # budget, said where the budget is. Three more are the kit's list of keys, its sheet and its script.
-# One more is room and no feature's cost: the visit fits 475 KB with 100 bytes to spare, and a
-# merge of main that touched no file of this page's own has moved it by tens of bytes, so a kit
-# change elsewhere would fail this page's check. With the kilobyte it has 1,124 bytes of room: a
-# line more in a kit module passes, and a module or a face more doesn't.
-# As measured with them: 32 files, 474.9 KB (486,300 bytes) and 245 elements.
+# One more is room but for its first 65 bytes, which the foot's sentence for a daemon that took
+# the connection and hasn't answered took: a merge of main that touched no file of this page's
+# own has moved the visit by tens of bytes, so with no room a kit change elsewhere would fail
+# this page's check. It has 959 bytes of room: a line more in a kit module passes, and a module
+# or a face more doesn't.
+# As measured with them: 32 files, 475.1 KB (486,465 bytes) and 245 elements.
 BUDGET = Budget(files=32, kilobytes=476, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
@@ -1714,27 +1722,37 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
         opened.close()
 
 
-def never_reached(page: Page) -> None:
-    """Read the page broken with nothing heard, as a daemon never reached leaves it."""
+def never_heard(page: Page) -> None:
+    """Read the page broken with nothing heard, as a daemon never heard leaves it."""
     the_page_stands(page, "broken")
-    the_page_says(page, "Not hearing the disk's account.", "a daemon never reached wasn't said")
+    the_page_says(page, "Not hearing the disk's account.", "a daemon never heard wasn't said")
 
 
 @contextmanager
 def unheard_at(
-    browser: Browser, folder: Path, asked: Path, size: tuple[int, int]
+    browser: Browser,
+    folder: Path,
+    asked: Path,
+    size: tuple[int, int],
+    silent: int | None = None,
 ) -> Iterator[tuple[Opened, Served]]:
     """Open the page at `size` on a feed asking at `asked`, where no daemon answers.
 
     Given with the server it is served by, once the page stands broken with nothing
-    heard, and closed after.
+    heard, and closed after. `silent` is the feed's own time, in milliseconds, for a
+    daemon that holds a connection unanswered; none leaves the server's.
     """
-    feed = {"socket": str(asked), "kinds": json.loads(os.environ["DISK_KINDS"])}
+    feed: dict[str, object] = {
+        "socket": str(asked),
+        "kinds": json.loads(os.environ["DISK_KINDS"]),
+    }
+    if silent is not None:
+        feed["silent"] = silent
     with serving(folder, {"disk": os.environ["DISK_SITE"]}, {"disk": feed}) as served:
         root, _ = served
         opened = Opened(browser, f"{root}disk/", size, "light")
         try:
-            opened.first(never_reached)
+            opened.first(never_heard)
             page = opened.page
             expect(page.locator("#outline"), "a disk was drawn that no daemon told").to_be_hidden()
             yield opened, served
@@ -1831,6 +1849,44 @@ def test_a_page_that_never_heard_keeps_what_it_said_while_the_sites_server_is_aw
 
 
 @pytest.mark.parametrize("size", SIZES)
+def test_a_daemon_that_takes_the_connection_and_never_answers_is_said_so_once(
+    browser: Browser, tmp_path: Path, size: tuple[int, int], day: Record
+) -> None:
+    # A socket listened on and never accepted from, as systemd holds a unit's while its
+    # daemon doesn't come to answer: the connection is taken and nothing is said on it.
+    # The server tells the page so once the feed's time is out, and the page says a daemon
+    # that isn't answering, with the server's reason at the foot once, as a sentence of
+    # its own, and no word of a socket that isn't there or of where to look for one.
+    held = tmp_path / "held.sock"
+    listening = socket.socket(socket.AF_UNIX)
+    listening.bind(str(held))
+    listening.listen(8)
+    try:
+        with unheard_at(browser, tmp_path, held, size, SILENT_MS) as (opened, _):
+            page = opened.page
+            expect(
+                page.locator("#lede"), "the page didn't say its daemon isn't answering"
+            ).to_have_text(UNANSWERING)
+            expect(
+                page.locator("#asof"), "the foot didn't say the silent daemon once"
+            ).to_have_text(SILENT)
+            expect(
+                page.locator("#waiting"), "the page stopped promising the account a daemon tells"
+            ).to_have_text(ONE_WILL)
+            opened.holds_every_pixel()
+            opened.passes_the_skills_checks(fed=False)
+            # The silent holder goes and a daemon comes to answer where it stood: closing a
+            # listener resets the connection it never accepted, as Linux does, which ends the
+            # server's try. The answer that comes at last on the held connection itself is
+            # the server's own case (modules/local-sites/tests/serve.rs), and no page reads it.
+            listening.close()
+            held.unlink()
+            heard_once_told(page, held, day)
+    finally:
+        listening.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
 def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_its_path(
     browser: Browser, tmp_path: Path, size: tuple[int, int], day: Record
 ) -> None:
@@ -1884,8 +1940,9 @@ def test_a_page_open_where_the_socket_isnt_there_follows_it_to_refusing_and_gone
     # there, told late: the server holds back a reason that changes again inside ten
     # seconds of the last it told. This is not a unit started whose daemon doesn't answer:
     # systemd holds that unit's socket and takes the connection, the server's try doesn't
-    # end while it is held, and the server tells the page so after five seconds in words
-    # of its own, which no case here reads (modules/local-sites/src/upstream.rs).
+    # end while it is held, and the server tells the page so once its time for a silent
+    # daemon is out, in words of its own (modules/local-sites/src/upstream.rs); a case above
+    # this one reads the page's line for them.
     comes = tmp_path / "comes.sock"
     with unheard_at(browser, tmp_path, comes, size) as (opened, _):
         page = opened.page

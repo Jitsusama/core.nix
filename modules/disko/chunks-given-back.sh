@@ -60,17 +60,23 @@
 # too: with that much or more in no chunk a night packs only the
 # chunks up to 40% full, since a disk with room to spare gains little
 # from what the fuller ones hand back for their writes. It is judged
-# as each step of chunks up to 40% full is about to start, so after
-# any wait for someone, which may be hours of their writes and has
-# the room read again; the night says which way it went, and again
-# where a later judging differs. Once a fuller step has begun, the
-# night packs on to 70%. A room no larger than packing itself wants
-# in no chunk, a tenth of the disk and 50 GiB at the most, never
-# packs the fuller chunks, as 0 never does: with less in no chunk a
-# night packs nothing. A disk that stops at 40% may be left chunks
-# that hold empty more than begins packing, so the next night begins
-# again and finds little to move: that is how such a disk rests. A
-# unit that names none packs up to 70% full whatever is in no chunk.
+# as each step of chunks up to 40% full is about to start, one run
+# again as much as its first run, by the room read again after any
+# wait for someone, which may be hours of their writes, and after
+# any step, which hands what it empties back into no chunk; the
+# night says which way it went, and again where a later judging
+# differs. Once a step of chunks over 40% full has begun it is
+# judged no more, nor read after a step, and the night packs on to
+# 70%. A reading after a step is held to what packing wants in no
+# chunk as one after a wait is: with less, the night says so and
+# goes to the data chunks. So a room no
+# larger than packing itself wants, a tenth of the disk and 50 GiB
+# at the most, never packs the fuller chunks, as 0 never does, which
+# the night says of such a room. A disk that stops at 40% may be
+# left chunks that hold empty more than begins packing, so the next
+# night begins again and finds little to move: that is how such a
+# disk rests. A unit that names none reads the room after no step
+# and packs up to 70% full whatever is in no chunk.
 #
 #   chunks-given-back MOUNT   MOUNT a Btrfs file system's mount point
 #
@@ -568,8 +574,11 @@ step_ends() {
 # since a step moves a few chunks and a tenth of a GiB would round
 # most of one away. The night's own line sums the steps; a step's
 # says what a GiB handed back cost at its fullness, which the room
-# the fuller chunks are packed under is set from. A count that
-# couldn't be read is said so with no figure, as the night's is.
+# the fuller chunks are packed under is set from. The writes are
+# everything's, as the night's are, and the line says so: a step
+# another wrote beside would else read as costing more than it did.
+# A count that couldn't be read is said so with no figure, as the
+# night's is.
 say_step() {
   local full=$1 was=$2 chunks
   if [ "$held" -gt "$was" ]; then
@@ -582,7 +591,8 @@ say_step() {
     echo "$chunks, and what the device under $mount was written during it couldn't be read"
     return
   fi
-  echo "$chunks, and the device under $mount was written $((step_wrote / 2048)) MiB during it"
+  echo "$chunks, and the device under $mount was written $((step_wrote / 2048)) MiB during it," \
+    "by the step and by whatever else wrote"
 }
 
 # Says, as the night ends however it does, what the device was
@@ -985,14 +995,17 @@ balance_step() {
 # came, and failed when no step finished or the last didn't. The
 # chunks left are 40% full instead where the unit names the GiB in no
 # chunk under which fuller ones are packed and as much is there as a
-# step up to 40% full is about to start, which the night says where
-# it differs from the last such judging and as it ends. It comes
-# back only where a wait for someone left too little in no chunk: less
-# than is wanted once they have gone, or under the floor with them
-# still there, which data chunks don't wait under.
+# step up to 40% full is about to start, read again after a wait or
+# a step and held to what packing wants either way, which the night
+# says where it differs from the last such judging and as it ends.
+# It comes back only where too little is left in no chunk: less than
+# is wanted, as a wait for someone or such a reading after a step
+# found it, or under the floor with them still there, which data
+# chunks don't wait under.
 pack_metadata() {
   local empty spare keep full onward again before was reread ran=0 last=finished
-  local fullest=70 judged="" far="which is as far as they're packed"
+  local fullest=70 judged="" far="which is as far as they're packed" stepped=0 judges reads
+  local never
   read_metadata
   empty=$((held - filled))
   spare=$((filled * over_percent / 100))
@@ -1032,20 +1045,39 @@ pack_metadata() {
       fi
       # A wait may be hours of someone's writes: packing goes on only
       # with enough still in no chunk, and else data chunks are balanced.
-      # Read apart: a reading btrfs doesn't give leaves the room as last read.
-      if [ "$waited" -eq 1 ]; then
+      # A step hands what it empties back into no chunk, and whatever
+      # else wrote may have taken more: where the room is to be judged
+      # it is read again once a step has run, and held to the same.
+      # Read apart: a reading btrfs doesn't give ends the night here,
+      # as it does after a wait, with the room left as last read.
+      judges=0
+      if [ -n "$fuller_under" ] && [ "$full" -le 40 ]; then
+        judges=1
+      fi
+      reads=$waited
+      if [ "$judges" -eq 1 ] && [ "$stepped" -eq 1 ]; then
+        reads=1
+      fi
+      if [ "$reads" -eq 1 ]; then
         reread=$(usage "Device unallocated")
         free=$reread
         if [ "$free" -lt "$want" ]; then
+          # Said where no wait's lines say why packing was left: the
+          # night's last word of it may have been that it goes on.
+          if [ "$waited" -eq 0 ]; then
+            echo "$((free / gib)).$((free * 10 / gib % 10)) GiB is in no chunk after a step," \
+              "under the $((want / gib)).$((want * 10 / gib % 10)) packing wants, so" \
+              "packing gives way to the data chunks"
+          fi
           return
         fi
       fi
-      # Whether the fuller chunks are packed too, by the room as last
-      # read, which only a wait reads again: judged here and not as
-      # packing begins, since the first wait may be the longest. Not
-      # judged once a fuller step has begun, which the night then
-      # finishes.
-      if [ -n "$fuller_under" ] && [ "$full" -le 40 ]; then
+      # Whether the fuller chunks are packed too: judged here and not
+      # as packing begins, since the first wait may be the longest,
+      # and before a step run again as before its first run, which
+      # finished nothing. Not judged once a step of chunks over 40%
+      # full has begun: the night finishes at 70%.
+      if [ "$judges" -eq 1 ]; then
         fullest=70
         if [ "$free" -ge $((fuller_under * gib)) ]; then
           fullest=40
@@ -1053,9 +1085,21 @@ pack_metadata() {
         if [ "$fullest" != "$judged" ]; then
           judged=$fullest
           if [ "$fullest" -eq 40 ]; then
+            # A room no larger than packing wants is never gone under
+            # where the room is judged, each reading being held to
+            # that: said, or the line would read as though a fuller
+            # night might. To a tenth of a GiB, rounded down, as the
+            # floor is: in whole ones a small disk's reads less than
+            # it is. Not of 0, which names no room to go under.
+            never=""
+            if [ "$fuller_under" -gt 0 ] && [ $((fuller_under * gib)) -le "$want" ]; then
+              never="; a night packs only with $((want / gib)).$((want * 10 / gib % 10)) GiB"
+              never+=" or more in no chunk, so with $fuller_under named the fuller chunks"
+              never+=" are never packed here"
+            fi
             echo "$((free / gib)) GiB is in no chunk, not under the $fuller_under below" \
               "which metadata chunks over 40% full are packed too, so packing stops at" \
-              "those up to 40% full"
+              "those up to 40% full$never"
           else
             echo "$((free / gib)) GiB is in no chunk, under the $fuller_under below which" \
               "metadata chunks over 40% full are packed too, so packing goes on to those" \
@@ -1072,6 +1116,7 @@ pack_metadata() {
       step_begins
       balance_step metadata "$full" "$onward" 4 1
       step_ends
+      stepped=1
       read_metadata
       empty=$((held - filled))
       if [ "$went" = finished ]; then
@@ -1117,7 +1162,9 @@ pack_metadata() {
   # The chunks left are at least 70% full, and packing fuller ones moves
   # most of the metadata to free little; or over 40% full on a disk
   # with the room in no chunk its unit names.
-  if [ "$fullest" -eq 40 ]; then
+  # Not of a room no larger than packing wants: with less in no chunk
+  # nothing is packed, so no night there goes further.
+  if [ "$fullest" -eq 40 ] && [ $((fuller_under * gib)) -gt "$want" ]; then
     far+=" while $fuller_under GiB or more is in no chunk"
   fi
   echo "$((empty / gib)) GiB is empty in metadata chunks after chunks up to $fullest% full," \

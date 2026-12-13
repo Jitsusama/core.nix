@@ -86,8 +86,11 @@
   # write, the builder says whether the last build stays or a first home
   # is built without the record, the step says the same in a line of its
   # own with when the home builds again, and the step after it still runs.
-  # On a builder that ends 1, which is the machine's own fault, the switch
-  # ends there. The step is the one a machine in a realm switches by, its
+  # So it does where a folder stands in the documents in the way of a file
+  # of the home's own. On a sound record the step says no such line and the
+  # builder's own reaches the switch's output. On a builder that ends 1,
+  # which is the machine's own fault, the switch ends there. The step is
+  # the one a machine in a realm switches by, its
   # documents moved into the build's own folder, where a record can be
   # planted (tests/home-lets-a-switch-go-on.sh).
   local-sites-home-lets-a-switch-go-on =

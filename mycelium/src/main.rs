@@ -5241,14 +5241,14 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     mycelium::guarded::says_at_start(&node.guards);
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
-    let mut builds = builds_given(&node, &state, &realm);
+    // The node names its machine for every command there: what it was
+    // given, else the system's, recorded as its realm is settled, below.
+    let machine = place::node_machine(node.here.machine.as_deref())?;
+    let mut builds = builds_given(&node, &state, &realm, &machine);
     let (queue_record, stops) = (node.queue_record()?, node.stops_kept()?);
     let (holds_kept, builders, copies) = (holds_kept_said(&node), node.builders(), node.copies());
     queue_unlooked_said(queue_record.is_none());
     let (socket, former) = node_sockets(&realm, named);
-    // The node names its machine for every command there: what it was
-    // given, else the system's, recorded as its realm is settled, below.
-    let machine = place::node_machine(node.here.machine.as_deref())?;
     let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
@@ -5270,7 +5270,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // A file of SSH links beside the file its ways are written to is
     // the one written from them: its names are weighed by the ways.
     let discovery = discovery.weighed_by(node.ways.as_deref(), &shares);
-    (builds.linked, builds.machine) = (linked_by(&store, &membership.machine), machine.clone());
+    builds.linked = linked_by(&store, &membership.machine);
     let trees = place::trees(node.harness_state.as_deref(), &machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
@@ -5357,12 +5357,12 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     ran
 }
 
-/// What the node `node` asks for takes builds with, its records kept in
-/// `state`: by the keys it was given, its start counted or not as it was
-/// told, its unit's own build where it was told one, and linked with no
-/// machine until its store says with which.
-fn builds_given(node: &Node, state: &Path, realm: &str) -> mycelium::take::Given {
-    let mut builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
+/// What the node `node` asks for, of `machine`, takes builds with, its
+/// records kept in `state`: by the keys it was given, its start counted
+/// or not as it was told, its unit's own build where it was told one,
+/// and linked with no machine until its store says with which.
+fn builds_given(node: &Node, state: &Path, realm: &str, machine: &str) -> mycelium::take::Given {
+    let mut builds = mycelium::take::Given::here(state, machine, Arc::new(restart_as_stopped));
     builds.realm = Some(realm.to_owned());
     builds.keys = keys_given(&node.take_key);
     builds.counted = node.start_counted;
@@ -14651,7 +14651,7 @@ mod tests {
     }
 
     #[test]
-    fn starts_names_a_room_whose_starts_are_asked_and_its_help_says_each_ending() {
+    fn starts_names_a_machine_whose_starts_are_asked_and_its_help_says_each_ending() {
         let stops = |words: &[&str]| {
             let words = [["mycelium", "starts"].as_slice(), words].concat();
             match Command::try_parse_from(words.clone()).map(|asked| asked.action) {
@@ -15918,7 +15918,7 @@ mod tests {
         // its bare name, with a wait of its own and none of what its
         // node says: it is asked in a word of its own.
         #[test]
-        fn a_room_a_program_reaches_is_asked_in_the_word_a_plain_command_serves() {
+        fn a_machine_a_program_reaches_is_asked_in_the_word_a_plain_command_serves() {
             let program = Program::parse("moorage-link:sandbox-1").expect("a program and a place");
 
             let opened = through(&stands(Some(joins_over(&program))), "s-tern");
@@ -16050,7 +16050,7 @@ mod tests {
         // a machine is asked in is no person's, and typed at a shell it
         // took that shell's terminal, so no help lists it.
         #[test]
-        fn the_word_a_room_is_asked_in_is_listed_by_no_help() {
+        fn the_word_a_machine_is_asked_in_is_listed_by_no_help() {
             let mut command = <Command as clap::CommandFactory>::command();
             let attach = command
                 .find_subcommand_mut("attach")
@@ -16073,7 +16073,7 @@ mod tests {
         }
 
         #[test]
-        fn a_session_no_link_reaches_is_opened_by_the_way_its_node_says_to_a_room_beside() {
+        fn a_session_no_link_reaches_is_opened_by_the_way_its_node_says_to_a_machine_beside() {
             let opened = through(&stands(Some(joins_over(&to_skiff()))), "s-tern");
 
             assert_eq!(
@@ -16174,7 +16174,7 @@ mod tests {
         }
 
         #[test]
-        fn a_room_this_node_joins_no_hold_on_says_no_way_through_it() {
+        fn a_machine_this_node_joins_no_hold_on_says_no_way_through_it() {
             let joins = joins_over(&to_skiff());
             let unwrapped = hold::start::attach_here("work", "11111111");
             let another = to_skiff().joins("skiff", &hold::start::attach_here("work", "22222222"));
@@ -16413,7 +16413,7 @@ mod tests {
         }
 
         #[test]
-        fn a_room_says_which_of_the_hold_and_the_link_it_lacks() {
+        fn a_machine_says_which_of_the_hold_and_the_link_it_lacks() {
             let missed = |why: String| Err(Unopened::Missed(why));
             let unread = |machine: &str, id: &str| {
                 missed(format!(
@@ -16466,7 +16466,7 @@ mod tests {
         // aren't either. A hold that is an id, eight digits of hex
         // or not, is answered by its link's words as before.
         #[test]
-        fn a_room_blames_no_link_for_a_hold_that_is_no_holds_id() {
+        fn a_machine_blames_no_link_for_a_hold_that_is_no_holds_id() {
             let to_tern = Ssh {
                 destination: "worker@192.0.2.7".to_owned(),
                 options: words("HostKeyAlias=tern"),
@@ -16544,7 +16544,7 @@ mod tests {
         }
 
         #[test]
-        fn a_cell_is_asked_through_a_room_by_its_name_and_by_no_other_way_at_once() {
+        fn a_cell_is_asked_through_a_machine_by_its_name_and_by_no_other_way_at_once() {
             let parsed = |said: &str| {
                 let line = ["mycelium", "--realm", "work"];
                 Command::try_parse_from(line.into_iter().chain(said.split(' ')))
@@ -16641,7 +16641,7 @@ mod tests {
         }
 
         #[test]
-        fn a_join_through_a_room_asks_nothing_of_what_answers_as_another_account() {
+        fn a_join_through_a_machine_asks_nothing_of_what_answers_as_another_account() {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (socket, heard) = hearing(dir.path());
 

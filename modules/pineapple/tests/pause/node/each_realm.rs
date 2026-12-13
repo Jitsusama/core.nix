@@ -6,7 +6,7 @@
 
 use std::fs;
 
-use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Gift, Looking, unreached};
+use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Gift, Looking, WAITS, unreached};
 use pineapple::pause::{self, Plan};
 use serde_json::Value;
 
@@ -25,6 +25,14 @@ fn in_two_realms() -> Plan {
         machines: vec!["builder".to_owned()],
         realms: vec!["work".to_owned(), "personal".to_owned()],
         ..plan()
+    }
+}
+
+/// The same plan while this machine joins `work` alone.
+fn in_work() -> Plan {
+    Plan {
+        realms: vec!["work".to_owned()],
+        ..in_two_realms()
     }
 }
 
@@ -219,6 +227,24 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
          way, is told nothing more within its hour: the give its other realm took \
          between didn't start that hour afresh"
     );
+    let mut later = Vec::new();
+    for minute in 2..=63 {
+        let at = 1_000 + minute * AGAIN_MS;
+        later.extend(of_builder(journalled(
+            &mut looking,
+            &realms,
+            &state,
+            at,
+            &mut here,
+        )));
+    }
+    let hourly =
+        format!("<4>couldn't give builder (in work) the stop {ALL}, tried again in an hour");
+    assert!(
+        later.len() == 1 && later[0].starts_with(&hourly),
+        "past that hour it is told again, with the wait its failures in that \
+         realm have grown to since: {later:#?}"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -377,12 +403,8 @@ fn a_realm_a_cut_off_press_left_unsaid_is_asked_once_the_machine_holds_the_stop_
         cut_off.to_string(),
     )
     .expect("the record as a press cut off leaves it");
-    let in_work = Plan {
-        realms: vec!["work".to_owned()],
-        ..in_two_realms()
-    };
 
-    look(&mut carrier, &in_work, &state, 1_000, &mut here);
+    look(&mut carrier, &in_work(), &state, 1_000, &mut here);
     let between = (
         entry(&state, "builder", "personal"),
         holding(&state),
@@ -415,6 +437,90 @@ fn a_realm_a_cut_off_press_left_unsaid_is_asked_once_the_machine_holds_the_stop_
          record no longer names does in its own, its other realm is said not to, \
          named in Joel's row, and asked when it is listed there, where it takes \
          the stop"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_realms_wait_is_its_own_and_a_restart_takes_it_up_in_that_realm() {
+    let state = scratch("node-each-realm-waits");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.refusing = Some("run --realm work --need machine=builder");
+    look(&mut carrier, &in_two_realms(), &state, 1_000, &mut here);
+    let waits = |carrier: &Carrier| {
+        [Some("work"), Some("personal"), None]
+            .map(|realm| carrier.again_in(("builder", realm), Gift::Stop, ALL))
+    };
+
+    assert_eq!(
+        waits(&carrier),
+        [Some(AGAIN_MS), None, None],
+        "a machine waits in the realm its give failed in alone: its name in \
+         another realm, or in none, may be another machine's"
+    );
+    carrier.keep(&state).expect("the waits are kept");
+    let kept = json(&state.join(WAITS));
+
+    assert_eq!(
+        (
+            kept["realms"]["work"]["builder"].is_object(),
+            kept["machines"]["builder"].is_null(),
+            waits(&Carrier::kept(&state, 2_000).expect("the waits are read")),
+        ),
+        (true, true, [Some(AGAIN_MS), None, None]),
+        "and the file keeps the wait under its realm, where a restart takes \
+         it up: {kept}"
+    );
+    let before = serde_json::json!({
+        "machines": { "builder": kept["realms"]["work"]["builder"] }
+    });
+    fs::write(state.join(WAITS), before.to_string()).expect("a file as it was kept before");
+
+    assert_eq!(
+        waits(&Carrier::kept(&state, 2_000).expect("the waits are read")),
+        [None, None, Some(AGAIN_MS)],
+        "a wait kept before any was kept by realm reads as one of no realm, so \
+         the machine is tried at once in the realm it is listed in"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_realm_listed_after_a_machines_other_failed_is_asked_at_once() {
+    let state = scratch("node-each-realm-listed-after");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.refusing = Some("run --realm work --need machine=builder");
+    look(&mut carrier, &in_work(), &state, 1_000, &mut here);
+
+    let gives = look(&mut carrier, &in_two_realms(), &state, 2_000, &mut here);
+
+    assert_eq!(
+        (gives, (runs_in(&here, "work"), runs_in(&here, "personal"))),
+        (
+            vec![gave_in(ALL, "builder", "personal", Gift::Stop)],
+            (1, 1)
+        ),
+        "the minute a failure set in one realm holds nothing back in another: \
+         the machine is asked where it is newly listed within that minute, and \
+         where it failed not before it is out: {:?}",
+        here.asked
+    );
+    let within = look(&mut carrier, &in_two_realms(), &state, 3_000, &mut here);
+    let asked = runs_in(&here, "work");
+    look(
+        &mut carrier,
+        &in_two_realms(),
+        &state,
+        1_000 + AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (within, asked, runs_in(&here, "work")),
+        (Vec::new(), 1, 2),
+        "and the stop it took in the other realm ends no wait where it \
+         failed: it is asked there no sooner than its minute is out, and \
+         then"
     );
     let _ = fs::remove_dir_all(&state);
 }

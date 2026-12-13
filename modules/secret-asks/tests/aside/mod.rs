@@ -352,7 +352,7 @@ fn what_is_said_of_a_long_line_the_journal_didnt_take_keeps_its_reason_and_both_
     let said = told::lost("passwords", &message, "", "no room");
     assert!(
         said.starts_with(
-            "<4>passwords: the journal didn't take a line: no room; the line said \"typed \u{e9}"
+            "<4>passwords: the journal didn't take a line: no room; the line said \"typed \\u{e9}"
         ) && said.ends_with(" into kitty: a reason of its own\"")
             && said.contains("\" (cut ")
             && said.len() <= told::MOST,

@@ -3144,10 +3144,10 @@ and `disk-filling` (its `disk_band` past `healthy`; work tolerating
 than the new key knows only the old one), and `room-unsaid` (its
 `room` says a `lacks_unsaid`, its `why` the room's word after
 `its room doesn't say what a session there would lack`: a start, a
-carry or an eased session goes to a room that says what it lacks
+carry or an eased session goes to a machine that says what it lacks
 where one will take it and lands there still where none will, so it
 refuses nothing, nothing waits for it and keepers stopped on every
-room at once cost no start; a node older than the key lays none),
+machine at once cost no start; a node older than the key lays none),
 each
 `prefer_not`, and `low-battery` (on its battery below 20%, when it is
 let sleep), `disk-full` (its `disk_band`
@@ -3158,23 +3158,23 @@ fail in its first minute),
 each
 `never`. Work may tolerate `disk-full` by its key, as a cleanup run on
 a full machine would; tolerating `disk-filling` doesn't lift it. A
-start that needs none of a thing a room lacks may tolerate that taint
+start that needs none of a thing a machine lacks may tolerate that taint
 by its key. A run is kept off by no `lacks-` taint a room's word
 laid and weighed by no `room-unsaid`, tolerating nothing: it starts
 no session, and a run asked of a
-room beside may name no toleration. What is set aside is the room's
-own word and never the key, so a `lacks-` taint a machine declares,
-or is given, keeps a run off as any taint does; and what a node
-keeps of a run's placement says no room's `lacks` or
+worker machine beside may name no toleration. What is set aside is the
+room's own word and never the key, so a `lacks-` taint a machine
+declares, or is given, keeps a run off as any taint does; and what a
+node keeps of a run's placement says no room's `lacks` or
 `lacks_unsaid`, as the run was
 judged, so deciding it again answers as the node did. An ask of
 where is answered as a run only where its work names cores or
 memory, as below; one that names neither is answered as a start is,
-and so is refused a room that lacks a thing. A machine stopped or out of reach
-carries none of them and no `room-unsaid`, whatever its room last
-said: it says nothing of
+and so is refused a machine that lacks a thing. A machine stopped or out
+of reach carries none of them and no `room-unsaid`, whatever its room
+last said: it says nothing of
 the machine once it is back, so it is no reason beside its being
-away. Where a room lacks several things each taint's `why` says how
+away. Where a machine lacks several things each taint's `why` says how
 many more, since what shows one refusal of a machine shows the first,
 and each `why` says that no run is kept off, within the 120
 characters a row keeps of it for eight names of 24 letters. A lone
@@ -3296,27 +3296,27 @@ one naming no kit after every one that does and a refused kit last;
 then one not `cordoned`; then the most headroom, then by name. Work
 needing `"cloud"` weighs every machine's kit, so it goes to the
 newest kit's machines alone, spreading only among them. A start that
-needs none weighs a kit among the rooms this node holds for agents
-that declare `costs_money`, whose kit says which image each was made
-from, so it lands on no image left behind while a room of a newer one,
-ranked alike with it and meeting the same preferences, qualifies: the
-tier and the preferences are weighed before the kit. A kit that one
-room alone carries, heard last, takes each such start that room has
-room for. A
-machine that is no such room is weighed as the newest of those rooms
-that qualify, are ranked alike with it and meet the same preferences,
-so it stands among them as it stood among all. A run that needs no
-`"cloud"` weighs no kit and goes where the most room is. The node
-keeps when it first heard each kit in `kits.tsv` beside `runs.jsonl`,
-a line of a time and a path each, up to 1024 kits, so a restart ties
-none it had heard; removing the file hears each afresh. First heard
-is the node's word and not the kit's: a room made again on an older
-image carries a kit heard before the newer one and stays as old as it
-was, but a kit of an older image first heard after a newer one, as
-once the file is removed, is weighed as the newer where neither says
-when it was made. A kit that says it is weighed by that and by no
-hearing, and as newer than every kit that doesn't, since kits come to
-say it at some change of their builder's. A `made` more than a day
+needs none weighs a kit among the worker machines this node holds for
+agents that declare `costs_money`, whose kit says which image each was
+made from, so it lands on no image left behind while a worker machine of
+a newer one, ranked alike with it and meeting the same preferences,
+qualifies: the tier and the preferences are weighed before the kit. A
+kit that one worker machine alone carries, heard last, takes each such
+start that machine has room for. A
+machine that is no such worker machine is weighed as the newest of those
+that qualify, are ranked alike with it and meet the same
+preferences, so it stands among them as it stood among all. A run that
+needs no `"cloud"` weighs no kit and goes where the most room is. The
+node keeps when it first heard each kit in `kits.tsv` beside
+`runs.jsonl`, a line of a time and a path each, up to 1024 kits, so a
+restart ties none it had heard; removing the file hears each afresh.
+First heard is the node's word and not the kit's: a worker machine made
+again on an older image carries a kit heard before the newer one and
+stays as old as it was, but a kit of an older image first heard after a
+newer one, as once the file is removed, is weighed as the newer where
+neither says when it was made. A kit that says it is weighed by that and
+by no hearing, and as newer than every kit that doesn't, since kits come
+to say it at some change of their builder's. A `made` more than a day
 past now is read as none: believed, a clock wrong where the kit was
 built would rank it the newest until that date came. Nothing bounds
 it behind, so kits that say the same second, as a builder laying one
@@ -3327,9 +3327,9 @@ hearing, so kits made the same second tie in it. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
 so asks alike spread rather than herd. Where the first and each within
-0.05 of it are rooms this node holds for agents (`agent-rooms`) that
-declare `costs_money`, the choice is instead among such rooms as good
-but for headroom that have room of every kind:
+0.05 of it are worker machines this node holds for agents
+(`agent-rooms`) that declare `costs_money`, the choice is instead among
+such machines as good but for headroom that have room of every kind:
 the one with the least headroom and each within 0.05 above it, so the
 machine chosen may be the one with the least headroom of those and its
 `chance` one in as many as that draw was among. A machine has room of
@@ -3338,20 +3338,20 @@ would rather not have the work, its headroom before this start is 1.0
 or more (`KEEPS_WEIGHT`), a quarter or more of its memory is available
 and of its processors idle (`KEEPS_PART`), and fewer than four starts
 this node placed on it are ones its room doesn't yet show
-(`PACKS_AT_ONCE`). Such a room is paid for by being up, so work fills
-one and leaves another to empty and be let go. Where no room has such
-room, or a machine that is no such room is within 0.05 of the first,
-one is chosen as above, among those with the most, so a machine of the
-person's own keeps the share of the draw it had: one of the person's
-in the cloud costs money too and is never let go, so it is never
-filled, and a node whose `agent-rooms` names none fills nothing. A run
-(`"Run"`) fills nothing either and goes among those with the most: no
-start is kept for a run, so nothing would move a burst of them on from
-the tightest room, and its decision's weights say no `keeps`. A
+(`PACKS_AT_ONCE`). Such a machine is paid for by being up, so work fills
+one and leaves another to empty and be let go. Where none of them has
+such room, or a machine that is none of them is within 0.05 of the
+first, one is chosen as above, among those with the most, so a machine
+of the person's own keeps the share of the draw it had: one of the
+person's in the cloud costs money too and is never let go, so it is
+never filled, and a node whose `agent-rooms` names none fills nothing. A
+run (`"Run"`) fills nothing either and goes among those with the most:
+no start is kept for a run, so nothing would move a burst of them on
+from the tightest machine, and its decision's weights say no `keeps`. A
 `"Place"` is weighed as a start is, as it is refused a full machine as
-one is, so among rooms being filled it may name a tighter room than the
-run of that work goes to; but one whose work names `cores`, needed or
-preferred, asks where a run would go, since a start is refused for
+one is, so among machines being filled it may name a tighter one than
+the run of that work goes to; but one whose work names `cores`, needed
+or preferred, asks where a run would go, since a start is refused for
 naming them, so it is weighed as that run is: it fills nothing, is
 refused no machine for the sessions it holds, and is drawn among the
 machines the run of that work would be. The run is weighed again as it
@@ -3361,7 +3361,7 @@ nothing. A node older than this weighs such an ask as a start, which
 shows as a `full` miss, one a run is never given. A `"PlaceToStart"`
 answered with another
 machine counts nothing until its `"Start"` arrives, so asks answered
-before the first of their starts arrives are all told the same room,
+before the first of their starts arrives are all told the same machine,
 past the four. A node
 places by the weights it was built with; going back to the machine
 with the most room is a change to them. Headroom is one sum, its weights
@@ -3651,8 +3651,8 @@ home), since the work it's for is there and home won't do. Home once
 stood in for such a folder, for a checkout kept at the same place
 under its asker's own home on each machine, and two callers still
 lean on that, so each is left it until it names none: a start begun
-under its asker's own home, as a harness's spawn to a machine that is
-no room is, and the person's own start in no fence, as their
+under its asker's own home, as a harness's spawn to a machine other than
+a worker machine is, and the person's own start in no fence, as their
 launcher's start of a session on a machine is. So it is refused today
 where `strict` is true, and where the start came in a fence, as a
 cell's always does and the person's own only where they ask one, and
@@ -3730,10 +3730,18 @@ home, as `src/reef`, is found under that account's home as
 `/etc/passwd` gives it, where the checkouts it works in are, not the
 node's own, which is closed to it; with no home recorded, the node's
 own is used. An agent's `"Run"` there reads the same home: a folder
-it names from home is found under it, and one naming no folder, and
-told no scratch of its quest, begins in it. The person's run sent to
-a room not booked here for him is run there as an agent's, so his
-plain run naming no folder begins in that home too.
+it names from home is found under it. One naming no folder, and told
+no scratch of its quest, begins in it where it is taken at the plain
+fence, or where its command's first word names the realm's agent or
+`pi` bare. Taken strict with any other command it is refused by the
+machine that would run it, before anything runs, since that fence
+won't let a command write home, as `` tern would begin this run at
+home, which its strict fence won't let it write, so the run must
+name the folder of the work it's for: `mycelium run --folder DIR --
+COMMAND` ``; the log keeps it after `a run is refused:`. The
+person's run sent to a worker machine not booked here for him is run
+there as an agent's, so his plain run naming no folder begins in
+that home too.
 A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
@@ -3777,10 +3785,10 @@ and one that would begin in what is no folder, as a home the
 machine's records name that isn't there, is refused as `` tern can't
 begin this in /home/worker, which is no folder there; ask again
 naming a folder that is: --folder /var/empty names one ``.
-A room beside's run, which may name no folder, is told neither: it
-begins in the scratch of its quest or is refused as beginning
-nowhere. Where the account its launcher runs it as can't enter that
-scratch, a run a machine beside hands on is refused before anything
+A run a worker machine beside asked, which may name no folder, is told
+neither: it begins in the scratch of its quest or is refused as
+beginning nowhere. Where the account its launcher runs it as can't enter
+that scratch, a run a machine beside hands on is refused before anything
 runs, in words that name no folder to ask with: `` tern can't begin
 this in /srv/scratch/QEST-20261206-TIDING/tmp, since its launcher
 runs it as account 1001 (worker), which can't enter /srv/scratch; a
@@ -4078,14 +4086,14 @@ that, that it isn't the person's to do by hand, and that its asker
 tells its orchestrator, as a finding, naming the machine. Every other
 is refused in the first words alone. Four of them the asking node
 reads whole or by how they end and answers in its own: an ask how a
-session stands, of a room's starts, of a stop's record, and for a
-quest by no view's name. The rest a node or the person asks, or may,
-and the person has no orchestrator to tell: an update, a take, a stay,
-how a take went, whether an arrival began a session, how a start
-weighs, what a room senses, a start or a reopening its node counted as
-the person's, a run the person asked, an end of a hold by the person's
-own login, and those that say nothing of a cell: a start no node
-counted, a steer, a carry, a lend, a session's entries, a quest's
+session stands, of a worker machine's starts, of a stop's record, and
+for a quest by no view's name. The rest a node or the person asks, or
+may, and the person has no orchestrator to tell: an update, a take, a
+stay, how a take went, whether an arrival began a session, how a start
+weighs, what a worker machine senses, a start or a reopening its node
+counted as the person's, a run the person asked, an end of a hold by the
+person's own login, and those that say nothing of a cell: a start no
+node counted, a steer, a carry, a lend, a session's entries, a quest's
 view, and a run, whatever it says of who asks it, since a node says an
 agent asks one wherever it can't tell who does.
 
@@ -4271,29 +4279,29 @@ it links, a start or run is placed there only when that asker asks, so
 another agent's work goes elsewhere or waits. A machine whose book
 line names no asker, as one written before makes told askers, is read
 as an agent's whose asker is unknown, as its worker mark reads it, so
-no asker's start or run goes there, nor is it named a room, below:
-releasing it and making another is what serves. The person's own
+no asker's start or run goes there, nor is it named a shared machine,
+below: releasing it and making another is what serves. The person's own
 starts go only to a machine booked for the person, never to one an
 agent's make booked, whose worker home that agent wrote. A
 preview is held to it as its run would be, and an ordered carry there
-of another's session is refused but to a room, below; only a start
-pinned to the machine
+of another's session is refused but to a shared machine, below; only a
+start pinned to the machine
 made for it is not held to it. The booking is the making node's, kept
 while it runs and made again as it redials its book. Like the judging
 of a run, this fences habit, not an agent set on passing as another,
 which runs as the same account; an agent's process left with no agent
 above it is judged the person's. A machine named in `agent-rooms`,
 beside the node's book of makes, a name a line, past blank lines and
-what follows a `#` on any line, is a room made for agents to share:
-already up and paid for by being so. The node writes it as
+what follows a `#` on any line, is a shared machine, one made for agents
+to share: already up and paid for by being so. The node writes it as
 `mycelium rooms add` and `rooms remove` ask, though placement
 trusts every line, one written by hand included, holding
 `agent-rooms.lock` beside it, giving up after 20 tries 50 ms apart,
 and putting the new file in place whole: every other line kept as it
 stood, its line endings too, synced before it is renamed in, mode
 0644, and never written through a link. A name is letters, digits,
-`.`, `-` and `_`, at most 253 of them. It names a machine a room only
-where its own realm's lines in the book hold it made and standing
+`.`, `-` and `_`, at most 253 of them. It names a machine a shared one
+only where its own realm's lines in the book hold it made and standing
 for an agent, refusing one made for the person, or before makes said
 for whom, and one another node made or nobody did, since naming one
 lets every agent's work go there. Only that make's own asker or the
@@ -4305,8 +4313,8 @@ judged on, and an add whose second judgement refuses takes out
 only a name it wrote. Anyone may take one out, which only sends work
 back to the machines it would go to anyway; whoever asks, the node
 says on its log who. A file past the most read is never written again.
-The node names a machine it made for a proven agent a room itself, as
-that make's asker would, once the start it was made for lands there,
+The node names a machine it made for a proven agent a shared one itself,
+as that make's asker would, once the start it was made for lands there,
 and again for each such make standing when it starts, so every agent's
 work may take its free places rather than ask for another machine. One
 made for the person or for `unknown` stays as booked, as does one whose
@@ -4318,33 +4326,33 @@ its booking says who pays for it and may let it go,
 not who may use it; the person's own go there only where it is booked
 for the person, never where its book line names no asker, nor into a
 worker home an agent's make wrote. Any run the person asks naming one
-machine alone, a room not booked here for the person (an agent's make
-booked it, or its book line names no asker, read as an agent's as its
-worker mark is, or this node never booked it but its link reached it
-as a worker, since each node keeps its own bookings), runs there as an
-agent's, in the agent fence. So the person's safe word reaches every
-room though no session asks it, and the person's own login still
-never runs in a worker home an agent wrote. Such a run is placed as
-an agent's run is,
+machine alone, a worker machine not booked here for the person (an
+agent's make booked it, or its book line names no asker, read as an
+agent's as its worker mark is, or this node never booked it but its link
+reached it as a worker, since each node keeps its own bookings), runs
+there as an agent's, in the agent fence. So the person's safe word
+reaches every worker machine though no session asks it, and the person's
+own login still never runs in a worker home an agent wrote. Such a run
+is placed as an agent's run is,
 and a `"Place"` the person asks of it the same way, so where it is told
 the run would go is where it runs: the asking machine must declare the
-agent fence and the room must say it runs commands in it, or the run is
-refused, its refusal saying the person asked it and it was sent as an
-agent's, and, where no booking on this node names the room, that none
-does, and why none will come: a node books its own makes again as it
-starts, before it dials them, so the room was made by another node, or
+agent fence and that machine must say it runs commands in it, or the run
+is refused, its refusal saying the person asked it and it was sent as an
+agent's, and, where no booking on this node names that machine, that
+none does, and why none will come: a node books its own makes again as
+it starts, before it dials them, so it was made by another node, or
 by this one in a line of its book that can't be read, names no realm
-or names a provider it no longer asks. A refusal the room itself sends
-back reads as an agent's, and names the room, so it isn't taken as the
-asking node's own: `osprey refused the run:` and its why. A room
-whose hello doesn't say `plain_runs` would drop who asked and run the
-person's command through its login shell, profile and all, so the run
-is never sent there: it is refused before it goes, saying the room's
-mycelium is too old to run the person's command without its home's
-profile and tools. The
+or names a provider it no longer asks. A refusal that machine itself
+sends back reads as an agent's, and names it, so it isn't taken as the
+asking node's own: `osprey refused the run:` and its why. A worker
+machine whose hello doesn't say `plain_runs` would drop who asked and
+run the person's command through its login shell, profile and all, so
+the run is never sent there: it is refused before it goes, saying that
+machine's mycelium is too old to run the person's command without its
+home's profile and tools. The
 run says `"asked_by": "Person"`, which only a node says: one an asker
-puts there without naming a machine it comes from is cleared. The room
-runs it through `/bin/sh -c`, never the login
+puts there without naming a machine it comes from is cleared. That
+machine runs it through `/bin/sh -c`, never the login
 shell, so no profile of the home the agent wrote runs before it, and
 takes every folder of that home off its path, by name or by where it
 leads, before the kit's tools go first, so nothing the home holds
@@ -4413,10 +4421,10 @@ make booked, and even then that machine is full one session short of
 the most it holds, kept for the person, where it says or was promised
 a most. A start of its that no machine takes goes on to a make. A
 carry asks as its session, which never says whether it is the
-person's, so a room another's make booked takes any session carried
-there in the agent fence at least, as it takes the person's run: one
-that ran unfenced comes back fenced, and the person's own login still
-never runs in that worker home. A carry asks each session's start
+person's, so a worker machine another's make booked takes any session
+carried there in the agent fence at least, as it takes the person's run:
+one that ran unfenced comes back fenced, and the person's own login
+still never runs in that worker home. A carry asks each session's start
 once that session has ended, though, and a node asks it with no
 client where it carries a carry on, so who asks it then reads as the
 person, as whoever ordered the carry or as nobody a make knows. So a
@@ -4468,23 +4476,22 @@ asked before the trees' began nowhere, the trees' is asked of no
 machine (A Machine Easing Itself). While the trees'
 start runs, its machine's node counts it among the sessions it
 holds, so a start asked there meanwhile may be refused as full. The
-room a
-session's own make booked so takes the start of that session
-carried there, and of its quest's trees, and no start besides; a
-room for agents that another's make booked is opened by no such
-line. A carry to a room its session's own make booked and
+worker machine a session's own make booked so takes the start of that
+session carried there, and of its quest's trees, and no start besides; a
+worker machine that another's make booked is opened by no such
+line. A carry to a worker machine its session's own make booked and
 agent-rooms doesn't name, that the person or an orchestrator asks,
 is still refused at its look, before anything is kept; the
 node's own is kept, as the session's own is. That places the start
-alone: a room
-stopped meanwhile is started again, and a machine made, only for
+alone: a worker
+machine stopped meanwhile is started again, and a machine made, only for
 who asks. The log says each start that may be placed so, before
 placement decides. The record of carries
 is the node's own, which any session on its account can write, so
 this fences habit as the booking does.
 `agent-rooms` is written by whatever
-keeps the rooms, and any session on the node can write it, so it
-fences habit as the booking does; a writer puts a new file beside it
+keeps the shared machines, and any session on the node can write it, so
+it fences habit as the booking does; a writer puts a new file beside it
 and renames it into place, so a placement never reads one half
 written. A file that isn't there names none, and so does one that
 can't be read or isn't a plain file, said in the node's journal once
@@ -4492,11 +4499,11 @@ each time that changes; only its first 64 KiB is read. That file is
 to be `agent-machines`, and the name moves readers first: a node
 reads the file by both names, a machine either names being one,
 each read and said of as above; it names a machine in `agent-rooms`,
-which every build before it and whatever else keeps the rooms reads;
-and it takes a machine out of each that is there, `agent-machines`
-under `agent-machines.lock`, making neither file for a name to be
-taken out of. It names a machine in `agent-machines` only once
-nothing runs that reads `agent-rooms` alone. A start relayed
+which every build before it and whatever else keeps the shared machines
+reads; and it takes a machine out of each that is there,
+`agent-machines` under `agent-machines.lock`, making neither file for a
+name to be taken out of. It names a machine in `agent-machines` only
+once nothing runs that reads `agent-rooms` alone. A start relayed
 from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
@@ -4506,23 +4513,23 @@ dials it as it would `--via PROGRAM:PLACE`, waits up to five minutes
 for it to link, places the work again by the machine's own facts, and
 starts it there. It lets the machine go, with `PROGRAM release PLACE`,
 at `until`, at once when nothing started on it, and once its work has
-handed over, but for a machine named in `agent-rooms`. A room is a
-shared machine cells are packed onto up to the most it holds, so its
+handed over, but for a machine named in `agent-rooms`. A shared machine
+is one cells are packed onto up to the most it holds, so its
 first work handing over before the last ten minutes of its time lets
-nothing go: its link is dialled again, and the room is let go once it
+nothing go: its link is dialled again, and the machine is let go once it
 has stood empty for 20 minutes, a while long enough that one cell's
 work following another's finds it still there. It stands empty while
 no session there runs a turn, no start the node placed there is on its
-way, no run it handed on there still runs, and the room's own facts
+way, no run it handed on there still runs, and its own facts
 say in `holds` that it holds no program, such as a build, but its idle
-sessions. A room whose facts say nothing of what it holds never stands
-empty; a session that ended, is parked, idles unheld or is out of
-reach is no work. A start
-whose needs a room with room meets goes to it before any make. Each
-make and release is kept as a JSON line in `made.jsonl` in mycelium's
-folder, `{"at", "made", "realm"}` with the machine, its place, shape,
-provider, `until`, hourly cost, the `sessions_at_most` its offer's
-`declared` promised, where it promised any, and its `marks`, the
+sessions. A shared machine whose facts say nothing of what it holds
+never stands empty; a session that ended, is parked, idles unheld or is
+out of reach is no work. A start
+whose needs a shared machine with room meets goes to it before any make.
+Each make and release is kept as a JSON line in `made.jsonl` in
+mycelium's folder, `{"at", "made", "realm"}` with the machine, its
+place, shape, provider, `until`, hourly cost, the `sessions_at_most` its
+offer's `declared` promised, where it promised any, and its `marks`, the
 `reach` and `taints` that `declared` named, and
 `{"at", "released", "realm"}` with why, so what was made and for how
 long can be summed. Every realm's node on the machine keeps the one
@@ -4575,24 +4582,24 @@ it; a taint only narrows where work goes, so the file can't widen it,
 and a line naming a machine alone gives nothing. It is given after the
 maker's marks, which it never changes. A machine the file names that
 said nothing of itself is held out of reach instead, taking no work
-while the file names it, since a carry takes a room that says something
-as the person's own. The file is refused as `--vias-file` is: where it
-isn't a plain file, a user other than the node's or root owns it, or
-its group or anyone may write it, judged on the file it opened. What a
-read adds holds at once, but a taint lifts only once two reads running
-don't give it, whatever else changed, as a links file's line goes.
-Placements may read it moments apart, so that guards little against a
-file written in place: write it whole, by renaming a new file into its
-place, so no read finds it short. A file refused, or one that can't be
-read, keeps the taints held, so a slip keeps work where it was kept;
-before any read of it could be taken, as when the node starts on one
-refused, no work goes to another machine, and none is made, until one
-can. A file taken away gives none, which is how its taints are lifted,
-so its folder is held to the same owners, and may be written by others
-only where it is sticky; a file gone from any other folder is refused,
-as is a link left pointing nowhere. Each change in that, and a file not
-there, is said in the node's journal once. A node older than the flag
-refuses to start with it.
+while the file names it, since a carry takes a machine that says
+something as the person's own. The file is refused as `--vias-file` is:
+where it isn't a plain file, a user other than the node's or root owns
+it, or its group or anyone may write it, judged on the file it opened.
+What a read adds holds at once, but a taint lifts only once two reads
+running don't give it, whatever else changed, as a links file's line
+goes. Placements may read it moments apart, so that guards little
+against a file written in place: write it whole, by renaming a new file
+into its place, so no read finds it short. A file refused, or one that
+can't be read, keeps the taints held, so a slip keeps work where it was
+kept; before any read of it could be taken, as when the node starts on
+one refused, no work goes to another machine, and none is made, until
+one can. A file taken away gives none, which is how its taints are
+lifted, so its folder is held to the same owners, and may be written by
+others only where it is sticky; a file gone from any other folder is
+refused, as is a link left pointing nowhere. Each change in that, and a
+file not there, is said in the node's journal once. A node older than
+the flag refuses to start with it.
 
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may
@@ -4628,9 +4635,9 @@ toward the agents of no known cell, who share one cell's number, as
 on a Mac, whose `ps` won't say it. An agent sets its own environment,
 so one on a host may name another of its sessions and charge that cell
 instead. A claim on the node's own process counts for none of this,
-and marks no asker as running below a session: a room's node writes
-each seat's presence and names itself its owner, though no seat
-started what the node starts, a link it dials among them.
+and marks no asker as running below a session: a worker machine's node
+writes each session's presence and names itself its owner, though no
+session started what the node starts, a link it dials among them.
 A start another machine's node relayed for an agent no cell is
 charged for counts beside that machine's relays alone, a cell's
 number of their own, where the link's key proved the relay and the
@@ -4644,7 +4651,7 @@ machine its asker chose, so it counts with the agents of no known
 cell, as does a line that says `relay_proven` of no machine, and so
 does every relay where sessions run as the node's own account or
 the kernel's own folder doesn't tell the machine's processes. So one
-busy room spends no other room's number, though three may spend
+busy worker machine spends no other's number, though three may spend
 what a fourth would start by. Every start no cell is charged for,
 the relays counted by machine and the agents of no known cell
 alike, is held to 480 an hour together, three cells' whole numbers:
@@ -4653,8 +4660,8 @@ started` through the node, `counting those each machine beside it
 relayed`, and that `together they start at most 480 an hour`. So of
 the 640 that bound them all a cell's number is left for the cells
 that live on the machine, which until 8 December 2026 four busy
-rooms beside it could spend between them, or three and the agents
-of no known cell.
+worker machines beside it could spend between them, or three and the
+agents of no known cell.
 In any hour a cell starts at most 160, the agents no cell is
 charged for at most 480 together
 and every agent together at most 640, and one past any is refused,
@@ -4742,9 +4749,9 @@ act, `mycelium starts stop`, which holds through a restart till
 an agent asking either, or the list, is refused. The stop is
 `starts.stopped` in the node's state folder, so an agent able to
 write there could lift it, as it could stop the node. The stop and
-its resume go on to each room a link there reaches (`"StartsOf"`,
-below): the asks are begun as the word is done there, and the
-person's answer waits on none of them, naming each as `rooms`
+its resume go on to each worker machine a link there reaches
+(`"StartsOf"`, below): the asks are begun as the word is done there, and
+the person's answer waits on none of them, naming each as `rooms`
 and how the stop stands with it. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
@@ -4869,14 +4876,14 @@ A start
 dated up to an hour ahead of an ask counts, as a clock set back leaves
 it; one further ahead doesn't. `mycelium starts` prints whether
 starts are stopped, the newest 100 and, where the person's stop
-there has to do with any, each room and how it stands with it
+there has to do with any, each worker machine and how it stands with it
 (`rooms`, under `"StartsOf"`). A start counts on the node an
 agent asks, wherever it is placed, and only that node's book says who
-started it, so each machine's node is stopped on its own, a room's
-at the word the person's stop where they work sends it. A start
-relayed from another machine's node through the person's link is that
-node's to count, book and stop, so the machine it runs on does none of
-these again; one relayed by an agent is counted, booked and stopped
+started it, so each machine's node is stopped on its own, a worker
+machine's at the word the person's stop where they work sends it. A
+start relayed from another machine's node through the person's link is
+that node's to count, book and stop, so the machine it runs on does none
+of these again; one relayed by an agent is counted, booked and stopped
 there as that agent's own start.
 
 A session an orchestrator's carry takes to another machine begins no

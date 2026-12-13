@@ -5,9 +5,13 @@
 //! locked screen, and while another ask is put under the id of the one
 //! the yes is for (swapped/mod.rs); and so the lines it says to the
 //! journal can be read as it says them (journal/mod.rs), and what
-//! becomes of one the journal didn't take (aside/mod.rs). Long because
-//! the stand-in releaser, the engine stood on it and each helper the
-//! modules of cases share are here, beside the cases of the clock.
+//! becomes of one the journal didn't take (aside/mod.rs). How one of
+//! an ask's fields is written on such a line is held here too, by
+//! cases that use no engine and no clock (fields/mod.rs): the cases
+//! that read whole lines work what they expect from the same. Long
+//! because the stand-in releaser, the engine stood on it and each
+//! helper the modules of cases share are here, beside the cases of
+//! the clock.
 
 mod aside;
 mod fields;
@@ -314,6 +318,17 @@ impl Stood {
                  filesystem that holds modes",
             )
             .to_string()
+    }
+
+    /// Each line the journal was told that holds `words`.
+    fn told_holding(&self, words: &str) -> Vec<String> {
+        self.told
+            .lock()
+            .expect("the lines told are held by a thread that failed")
+            .iter()
+            .filter(|line| line.contains(words))
+            .cloned()
+            .collect()
     }
 
     /// Has `then` happen once, as the next yes has read its ask.

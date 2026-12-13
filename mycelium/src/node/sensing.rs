@@ -3349,7 +3349,7 @@ mod tests {
     // is over at a gathering that raises nothing, not only at one
     // that takes the cell that waited.
     #[test]
-    fn a_cell_gone_from_the_rooms_wait_holds_back_no_look_line() {
+    fn a_cell_gone_from_the_machines_wait_holds_back_no_look_line() {
         let said = [&format!("{SKIFF}/3")[..]];
         let sessions = [
             cell("AAAAAA", "skiff", "idle", &said),
@@ -4769,7 +4769,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_room_lanes_pi_is_judged_strictly_fenced_though_its_lane_names_a_looser_level() {
+    async fn a_machine_lanes_pi_is_judged_strictly_fenced_though_its_lane_names_a_looser_level() {
         // A lane on a room: its pi sees mounts of its own, and the level
         // its environment names is the lane's own word, of an account
         // every lane there shares, so it is told no more for a looser one.
@@ -6402,7 +6402,7 @@ mod tests {
     // over the five minutes past the ten, so they don't come back to
     // it together then, nor at each ten minutes after.
     #[tokio::test(start_paused = true)]
-    async fn rooms_refused_a_unit_in_one_instant_ask_of_it_again_apart() {
+    async fn machines_refused_a_unit_in_one_instant_ask_of_it_again_apart() {
         let twelve = format!("{TERN}/12");
         let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
         let shut = std::slice::from_ref(&twelve);

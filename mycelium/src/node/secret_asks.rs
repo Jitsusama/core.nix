@@ -1392,7 +1392,7 @@ mod tests {
     }
 
     #[test]
-    fn an_ask_stops_once_its_session_is_gone_from_a_room_a_link_reaches() {
+    fn an_ask_stops_once_its_session_is_gone_from_a_machine_a_link_reaches() {
         let asking = Asking::new(shell("true")).expect("a command");
         let (_, mut stopped) = asking
             .moved(&asked(
@@ -3071,7 +3071,7 @@ mod tests {
     // had said its own, so the book alone showed it let go and its
     // ask stayed before the person an hour.
     #[tokio::test]
-    async fn an_ask_from_a_room_whose_make_ended_is_taken_back_though_it_said_its_leaving() {
+    async fn an_ask_from_a_machine_whose_make_ended_is_taken_back_though_it_said_its_leaving() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = crate::made::Book::at(dir.path().join("made.jsonl")).of_realm("work");
         let shared = asking_node_booking(dir.path(), r#"{"state":"ran"}"#, book);
@@ -3111,7 +3111,7 @@ mod tests {
     // room let go is linked no more, so its session was never heard to
     // end and its ask stayed before the person an hour.
     #[tokio::test]
-    async fn an_ask_from_a_room_let_go_is_taken_back() {
+    async fn an_ask_from_a_machine_let_go_is_taken_back() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
         let asking = shared.secret_asks.clone().expect("it asks for secrets");

@@ -1225,6 +1225,10 @@ in no hold at all it marks nothing and says so.
 A joined terminal sends frames of a tag byte, a two-byte big-endian
 length and what it carries: tag 0 is bytes typed, and tag 1 is its size,
 rows then columns, two bytes each, sent on joining and on each change.
+A terminal that knows a new size as bytes typed wait says the size
+first, so a program that reads its size at a key typed after the
+terminal changed reads the new one; one from before this says the two
+in either order.
 Tag 2 is the window the terminal is, as JSON in a session's `window`
 shape, once on joining when it can say: `mycelium holds <id> attach` in a kitty
 window says its id and kitty's socket.
