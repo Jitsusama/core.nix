@@ -127,7 +127,7 @@ pub fn open(mac: &str) -> Result<Option<Kept>, Unopened> {
 }
 
 /// The text sealed in `file` under `name`: none where there's no file.
-/// A HomeKit pairing is kept this way too (homekit/kept.rs).
+/// A `HomeKit` pairing is kept this way too (homekit/kept.rs).
 pub fn open_text(file: &Path, name: &str) -> Result<Option<String>, Unopened> {
     // Only a file that isn't there is a TV never allowed: one that can't
     // be looked at fails, so its pin is never silently dropped.

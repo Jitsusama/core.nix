@@ -69,7 +69,7 @@ fn devices() -> Help {
         .subcommand(thermostat())
 }
 
-/// Pair a HomeKit accessory with this machine, by the code on its screen.
+/// Pair a `HomeKit` accessory with this machine, by the code on its screen.
 fn pair() -> Help {
     Help::new(
         "pair",

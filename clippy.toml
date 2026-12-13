@@ -10,7 +10,6 @@ doc-valid-idents = [
   "ErgoDox",
   "GStreamer",
   "GeoClue",
-  "HomeKit",
   "MSCHAPv2",
   "NVMe",
   "OpenVINO",

@@ -1,4 +1,4 @@
-//! Where a HomeKit accessory listens, asked of the accessory itself.
+//! Where a `HomeKit` accessory listens, asked of the accessory itself.
 //!
 //! An accessory picks a new port each time it starts (an ecobee moved from
 //! one to another on a restart), and says it only over mDNS. Asking the
@@ -11,7 +11,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
-/// The service every HomeKit accessory on IP advertises.
+/// The service every `HomeKit` accessory on IP advertises.
 const SERVICE: &str = "_hap._tcp.local";
 
 /// What an accessory says of itself: its port, its pairing name, and

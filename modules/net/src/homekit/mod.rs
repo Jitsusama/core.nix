@@ -1,4 +1,4 @@
-//! HomeKit accessories on the home network, paired with this machine
+//! `HomeKit` accessories on the home network, paired with this machine
 //! directly rather than through an Apple home: the ecobee thermostat first.
 //!
 //! - `discover`: where an accessory listens, asked of it over mDNS.

@@ -1,4 +1,4 @@
-//! SRP-6a as HomeKit's pair-setup asks it: the 3072-bit group of RFC 5054
+//! SRP-6a as `HomeKit`'s pair-setup asks it: the 3072-bit group of RFC 5054
 //! with SHA-512, the user `Pair-Setup` and the accessory's setup code as
 //! the password. Both sides prove they know the code without saying it,
 //! and end holding one shared key that nobody listening can work out.
@@ -31,7 +31,7 @@ const G: u32 = 5;
 /// The group's size in bytes, which padded numbers fill.
 pub const LENGTH: usize = 384;
 
-/// The user every HomeKit pair-setup proves the code as.
+/// The user every `HomeKit` pair-setup proves the code as.
 pub const USER: &[u8] = b"Pair-Setup";
 
 pub fn n() -> BigUint {
@@ -138,7 +138,7 @@ pub fn proof(salt: &[u8], a: &[u8], b: &[u8], key: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    /// The accessory's side, as HomeKit's accessories work it: its
+    /// The accessory's side, as `HomeKit`'s accessories work it: its
     /// verifier v = g^x, B = k*v + g^b, and S = (A * v^u)^b.
     #[expect(
         clippy::many_single_char_names,

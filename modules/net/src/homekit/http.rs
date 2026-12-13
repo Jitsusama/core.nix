@@ -1,4 +1,4 @@
-//! The HTTP/1.1 a HomeKit accessory speaks, both in the clear while
+//! The HTTP/1.1 a `HomeKit` accessory speaks, both in the clear while
 //! pairing and inside the encrypted session after: a request written
 //! whole, and a response read from whatever bytes arrive next until its
 //! body is in, by its length or its chunks.

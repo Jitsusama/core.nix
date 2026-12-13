@@ -1,4 +1,4 @@
-//! TLV8, the form every HomeKit pairing message takes: a type byte, a
+//! TLV8, the form every `HomeKit` pairing message takes: a type byte, a
 //! length byte and that many bytes of value. A value longer than 255 bytes
 //! goes as several items of the same type in a row, each full but the
 //! last, which a reader joins back into one; two values of one type that

@@ -1,4 +1,4 @@
-//! A thermostat as HomeKit describes it: the `/accessories` answer's
+//! A thermostat as `HomeKit` describes it: the `/accessories` answer's
 //! Thermostat service read into what it is now and what it's set to, its
 //! room sensors beside it, and the writes that change a set point or the
 //! mode. Every type is HAP's own short UUID (its chapter 8): Apple's long
@@ -119,7 +119,7 @@ pub struct At {
     pub iid: u64,
 }
 
-/// A thermostat as HomeKit says it now.
+/// A thermostat as `HomeKit` says it now.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Thermostat {
     pub name: Option<String>,

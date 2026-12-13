@@ -1,4 +1,4 @@
-//! HomeKit's two pairing exchanges, as the controller says them.
+//! `HomeKit`'s two pairing exchanges, as the controller says them.
 //!
 //! Pair-setup runs once, with the eight-digit code the accessory shows:
 //! SRP proves both sides know the code (srp.rs), and under the key it
@@ -26,7 +26,7 @@ use ring::signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey};
 use super::srp;
 use super::tlv::{Items, kind};
 
-/// This machine as a HomeKit controller: the name it pairs under and its
+/// This machine as a `HomeKit` controller: the name it pairs under and its
 /// long-term Ed25519 key, as PKCS#8.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Controller {

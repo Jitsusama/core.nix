@@ -1,4 +1,4 @@
-//! A HomeKit pairing, kept sealed as a TV's token is (television/kept.rs):
+//! A `HomeKit` pairing, kept sealed as a TV's token is (television/kept.rs):
 //! this machine's long-term key lets anything holding it act as a paired
 //! controller, so it's never written in the clear, and opens only here and
 //! only for this account. Each accessory has its own file, by its hardware address,
