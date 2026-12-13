@@ -262,22 +262,33 @@ fn writing_of(path: &Path) -> PathBuf {
     path.with_file_name(format!(".{}.writing", name.unwrap_or_default()))
 }
 
-/// Whether a folder stands where the file at `path` is put, or
+/// The folder that stands where the file at `path` is put, or
 /// where it is written from, which fails the writing of it whole
-/// (`write_whole`). Read from what stands rather than from why the
-/// writing failed: a file where the file's own folder should be
-/// fails in the same words as a folder where the file should be.
-fn folder_in_the_way(path: &Path) -> bool {
-    let is_folder = |at: &Path| std::fs::symlink_metadata(at).is_ok_and(|it| it.is_dir());
-    is_folder(path) || is_folder(&writing_of(path))
+/// (`write_whole`), where one does. Read from what stands rather
+/// than from why the writing failed: a file where the file's own
+/// folder should be fails in the same words as a folder where the
+/// file should be.
+fn folder_in_the_way(path: &Path) -> Option<PathBuf> {
+    let is_folder = |at: &PathBuf| std::fs::symlink_metadata(at).is_ok_and(|it| it.is_dir());
+    [path.to_path_buf(), writing_of(path)]
+        .into_iter()
+        .find(is_folder)
 }
 
 /// What the journal is told of an answer something stands in the
 /// way of, which is the end of it. Said as an end: in the words of
 /// a try that failed, the last try read as one more (a council,
-/// 2026-12-13).
-fn in_the_way_said(id: &str, why: &str) -> String {
-    format!("can't answer {id}: {why}; a folder stands in its way, so the answer is let go")
+/// 2026-12-13). It names the folder found, `at`, by its name in
+/// the asks' folder, and says the ask's file went with the answer:
+/// the system's words name no place, the folder stays for whoever
+/// reads this to take away, and the asker waits out its own limit
+/// from here.
+fn in_the_way_said(id: &str, why: &str, at: &Path) -> String {
+    let name = at.file_name().unwrap_or_default().to_string_lossy();
+    format!(
+        "can't answer {id}: {why}; a folder stands in its way at {name}, so the answer is let \
+         go and the ask's file taken away"
+    )
 }
 
 /// Whether the session in front, the account's display, is locked, as
@@ -760,8 +771,8 @@ impl Engine {
         match write_whole(&path, said) {
             Ok(()) => self.forget(id),
             Err(why) => {
-                if folder_in_the_way(&path) {
-                    self.tell(3, &in_the_way_said(id, &why.to_string()));
+                if let Some(at) = folder_in_the_way(&path) {
+                    self.tell(3, &in_the_way_said(id, &why.to_string(), &at));
                     self.forget(id);
                 } else {
                     self.tell(3, &format!("can't answer {id}: {why}"));
@@ -786,10 +797,15 @@ impl Engine {
     /// is an ask put up again under the id, which taken away with
     /// the mark was never read. The journal is told the answer is
     /// let go, its last word on the ask being that it couldn't be
-    /// answered (a council, 2026-12-13). Answers the id of each
-    /// that was owed,
-    /// written since or not: none is a new ask to the look that
-    /// called.
+    /// answered (a council, 2026-12-13). A mark that can't be taken
+    /// away is said, for any reason but there being none: the line
+    /// above read as a clean end, while the mark left has the next
+    /// daemon to start answer the gone ask as ended by a restart.
+    ///
+    /// Answers the id of each that was owed, written since or not,
+    /// since none is a new ask to the look that called, and of
+    /// those the id of each let go for an ask gone, which is one
+    /// to the looks after.
     ///
     /// An answer is tried no sooner than [`LOOKS_AGAIN_MS`] after
     /// its last try. A try that fails once its file is made closes
@@ -803,16 +819,28 @@ impl Engine {
     /// way, as [`Engine::answer`] weighs it at the first: put there
     /// once the answer was owed, it kept it owed for good. That end
     /// is said whatever its words, being the last of the answer.
-    fn answer_owed(&self, ids: &[String], now: i64) -> Vec<String> {
+    fn answer_owed(&self, ids: &[String], now: i64) -> (Vec<String>, Vec<String>) {
         let mut owed = self.owed();
         let were: Vec<String> = owed.keys().cloned().collect();
+        let mut gone = Vec::new();
         owed.retain(|id, one| {
             if !ids.contains(id) {
-                let _ = std::fs::remove_file(self.mark_path(id));
+                if let Err(why) = std::fs::remove_file(self.mark_path(id))
+                    && why.kind() != std::io::ErrorKind::NotFound
+                {
+                    self.tell(
+                        4,
+                        &format!(
+                            "can't take {id}'s mark away: {why}; the next daemon to start \
+                             will say a restart ended that ask"
+                        ),
+                    );
+                }
                 self.tell(
                     6,
                     &format!("{id}'s ask is gone, so the answer owed it is let go"),
                 );
+                gone.push(id.clone());
                 return false;
             }
             if (0..LOOKS_AGAIN_MS).contains(&(now - one.tried_ms)) {
@@ -827,8 +855,8 @@ impl Engine {
                 }
                 Err(why) => why.to_string(),
             };
-            if folder_in_the_way(&path) {
-                self.tell(3, &in_the_way_said(id, &why));
+            if let Some(at) = folder_in_the_way(&path) {
+                self.tell(3, &in_the_way_said(id, &why, &at));
                 self.forget(id);
                 return false;
             }
@@ -839,7 +867,7 @@ impl Engine {
             one.tried_ms = now;
             true
         });
-        were
+        (were, gone)
     }
 
     /// Tells the journal how an ask ended, for the machine's health.
@@ -969,6 +997,14 @@ impl Engine {
     /// the folder takes none; the tidy names a time soon to look
     /// again by, and a look that lists tries each answer owed whose
     /// turn has come.
+    ///
+    /// A row whose answer owed was let go, its ask's file gone, no
+    /// longer holds its id: the row stays its five minutes to be
+    /// read, and a file listed under the id since is an ask put up
+    /// again, taken in as any new one. Held to the row, it was
+    /// passed over by every look until the row went and by the look
+    /// at that moment, after which nothing woke another, so its
+    /// asker waited out its own limit (a council, 2026-12-13).
     pub fn look(self: &Arc<Self>) {
         let ids = match self.listed() {
             Ok(ids) => ids,
@@ -977,11 +1013,17 @@ impl Engine {
         self.lists(None);
         (self.once_listed)();
         let now = self.now();
-        let owed = self.answer_owed(&ids, now);
+        let (owed, gone) = self.answer_owed(&ids, now);
         let known: Vec<String> = {
             let mut held = self.held();
             held.retain(|id, one| one.state != State::Waiting || ids.contains(id));
-            held.keys().cloned().chain(owed).collect()
+            for id in &gone {
+                if let Some(one) = held.get_mut(id) {
+                    one.freed = !matches!(one.state, State::Waiting | State::Releasing);
+                }
+            }
+            let holds = held.iter().filter(|(_, one)| !one.freed);
+            holds.map(|(id, _)| id.clone()).chain(owed).collect()
         };
         let mut fresh = Vec::new();
         for id in ids.into_iter().filter(|id| !known.contains(id)) {
@@ -1008,6 +1050,7 @@ impl Engine {
                 tree,
                 state: State::Waiting,
                 since_ms: now,
+                freed: false,
             };
             if one.tree.landed == Some(true) && self.mark(&id) {
                 self.release_by_grant(&mut one, now);
@@ -1094,12 +1137,29 @@ impl Engine {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .is_some();
-        // The time is read again: an ask ended above whose answer the
-        // folder didn't take is stamped by a later reading than this
-        // tidy's first, and five seconds from the first is inside
-        // that answer's pause, which had its first retry wait ten (a
-        // council, 2026-12-13).
-        let again = (unlisted || !self.owed().is_empty()).then(|| self.now() + LOOKS_AGAIN_MS);
+        // The earliest turn among what is owed, each five seconds
+        // past its own last try: named five seconds from this tidy,
+        // any wake inside an answer's pause, a yes or another ask,
+        // put the look after up to five seconds past the turn, and
+        // the tidy that owed an answer named a time inside its
+        // pause, stamped as it is by a later reading than the
+        // tidy's first (a council, 2026-12-13). A try the clock has
+        // gone back behind is one a look makes at once, so its turn
+        // is now. A folder that can't be listed has nothing tried,
+        // so five seconds from now is soon enough.
+        let read = self.now();
+        let turn = |one: &Owed| {
+            if one.tried_ms > read {
+                read
+            } else {
+                one.tried_ms + LOOKS_AGAIN_MS
+            }
+        };
+        let again = if unlisted {
+            Some(read + LOOKS_AGAIN_MS)
+        } else {
+            self.owed().values().map(turn).min()
+        };
         held.values()
             .filter_map(|one| match one.state {
                 State::Waiting => Some(one.ask.ends_ms()),
