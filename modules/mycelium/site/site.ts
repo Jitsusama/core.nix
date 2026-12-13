@@ -131,8 +131,10 @@ function draw(arrived = false): void {
     return;
   }
   // The view follows the keys (follow.ts) where they have just `arrived` out of sight, and
-  // where a reading or a resized window took their mark out of it: never where his hands did.
-  const followed = (arrived || inSight() !== undefined) && hands.hold(cursor);
+  // where a reading or a resized window took their mark out of it: never where his hands
+  // did, nor while it glides, when a reading would aim again a view a hand has since moved.
+  const seen = arrived || !(glide.moving || inSight() === undefined);
+  const followed = seen && hands.hold(cursor);
   if (!(followed || glide.moving)) {
     show(false);
   }
@@ -261,15 +263,17 @@ function stepOut(): void {
 
 /** Goes a step closer about the keys' mark, where in sight, or `by` back out, or says why not. */
 function nearer(by = STEP): void {
-  // A step lets go of what the foot last said; one the closest view refuses is said instead.
-  say(hands.step(by, inSight()) || !hands.closest ? "" : atClosest(note));
+  // A step lets go of what the foot last said; one the closest view, or an opened cell,
+  // refuses is said instead.
+  const refused = open !== null || hands.closest;
+  say(hands.step(by, inSight()) || !refused ? "" : atClosest(note, open !== null));
   map.focus({ preventScroll: true });
 }
 
-/** Shows the whole web again, stepping out of the cell that is open. */
+/** Shows the whole web again, stepping out of the cell that is open: in one glide. */
 function whole(): void {
-  stepOut();
   hands.whole();
+  stepOut();
   map.focus({ preventScroll: true });
 }
 
