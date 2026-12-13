@@ -76,7 +76,7 @@ fn whom_unread(
 /// Why the mark beside the link in `links` holds a proved build to its
 /// room, if one stands there.
 fn alone(links: &Path) -> Option<String> {
-    passed::alone(links)
+    passed::alone(links, "tern")
 }
 
 /// The take `given`'s node was told its own health proved, if it was

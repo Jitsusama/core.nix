@@ -178,7 +178,7 @@ const UNASKED: &str =
 /// nothing. The node is told the take as it was said, the word with
 /// it, so the rooms it asks pass the build on as this one does.
 pub fn proved(given: &Given, take: &Take, stray: Option<&str>) {
-    let why = match (alone(&given.links), stray) {
+    let why = match (alone(&given.links, &given.machine), stray) {
         (Some(held), _) => held,
         (None, _) if take.onward.passes() => return given.proved.tell(take.clone()),
         (None, Some(stray)) => stray.to_owned(),
@@ -191,9 +191,10 @@ pub fn proved(given: &Given, take: &Take, stray: Option<&str>) {
 /// Why the mark beside the link in `links` holds a proved build to its
 /// room, if one stands there ([`ALONE`]). A hold fails closed: a mark
 /// that is no file, or that can't be looked at, holds as one that is.
+/// It names the machine held, `machine`, as a log read elsewhere must.
 #[must_use]
-pub fn alone(links: &Path) -> Option<String> {
-    marked(links, ALONE, "holds the build to this machine")
+pub fn alone(links: &Path, machine: &str) -> Option<String> {
+    marked(links, ALONE, &format!("holds the build to {machine}"))
 }
 
 /// Why the mark beside the link in `links` has this room take no
@@ -201,12 +202,15 @@ pub fn alone(links: &Path) -> Option<String> {
 /// stands there ([`STAYS`]). It fails closed as [`alone`] does, and
 /// holds nothing the machine that made the room asks of it, nor what
 /// is asked at its own socket: each of those chose the room, and the
-/// first is who lays the mark.
+/// first is who lays the mark. It names the machine kept, `machine`:
+/// whoever passed the build on, or asked the mark laid, reads it on
+/// another machine.
 #[must_use]
-pub fn stays(links: &Path) -> Option<String> {
-    let keeps =
-        "keeps this machine on the build it runs until its maker or its own socket asks one of it";
-    marked(links, STAYS, keeps)
+pub fn stays(links: &Path, machine: &str) -> Option<String> {
+    let keeps = format!(
+        "keeps {machine} on the build it runs until its maker or its own socket asks one of it"
+    );
+    marked(links, STAYS, &keeps)
 }
 
 /// Why `take` isn't taken here where a room beside this one `passed`
@@ -214,8 +218,10 @@ pub fn stays(links: &Path) -> Option<String> {
 /// ([`stays`]), in the words that room and this one's log are given.
 /// A take its maker or its own socket asks is held by nothing here.
 #[must_use]
-pub fn held_here(links: &Path, take: &Take, passed: bool) -> Option<String> {
-    let stays = passed.then(|| stays(links)).flatten()?;
+pub fn held_here(given: &Given, take: &Take, passed: bool) -> Option<String> {
+    let stays = passed
+        .then(|| stays(&given.links, &given.machine))
+        .flatten()?;
     let path = take.path.display();
     Some(format!("{path} is passed on and not taken: {stays}"))
 }
@@ -229,8 +235,8 @@ pub fn held_here(links: &Path, take: &Take, passed: bool) -> Option<String> {
 /// # Errors
 ///
 /// When the mark holds the take.
-pub fn held_since(links: &Path, take: &Take, passed: bool, before: &str) -> Result<(), String> {
-    held_here(links, take, passed).map_or(Ok(()), |stays| {
+pub fn held_since(given: &Given, take: &Take, passed: bool, before: &str) -> Result<(), String> {
+    held_here(given, take, passed).map_or(Ok(()), |stays| {
         Err(format!("{stays}; nothing held the build before {before}"))
     })
 }
