@@ -99,6 +99,7 @@ git checkout -q main
 git init -q -b main "${work}/few-origin"
 into "${work}/few-origin"
 gate_laid
+rule_laid
 run_of 18 "${ours}" "a short main"
 git checkout -q -b side
 by "${ours}" "${ours}" "a commit beside a short main" > /dev/null
@@ -112,6 +113,7 @@ git checkout -q main
 git init -q -b main "${work}/split-origin"
 into "${work}/split-origin"
 gate_laid
+rule_laid
 run_of 10 "${ours}" "a main of two addresses, the one"
 run_of 10 "${theirs}" "a main of two addresses, the other"
 cut split
