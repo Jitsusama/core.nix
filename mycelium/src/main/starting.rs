@@ -16,7 +16,7 @@ pub(super) struct Starting {
     /// the machine it starts on when it is under this one's; if none,
     /// that machine's home. One that machine hasn't is refused where the
     /// start is asked in a fence, as a cell's is, of a machine that
-    /// begins sessions under another account's home, as a room does;
+    /// begins sessions under another account's home, as a worker machine does;
     /// any other begins in that machine's home.
     #[arg(long)]
     folder: Option<PathBuf>,
