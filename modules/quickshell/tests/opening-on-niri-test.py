@@ -2133,8 +2133,9 @@ def test_a_place_searched_after_its_frame_is_kept_as_it_was_searched(shell: Shel
         # wl-copy stays behind to serve the copy, so it's given nothing to hold open.
         with shell.told(f"heard copy {copied}"):
             shell.as_account(f"printf %s {shlex.quote(copied)} | wl-copy > /dev/null 2>&1")
+        timed = latest(openings(shell))
         shell.as_account(shell.ipc("collection", "clipboard"))
-        shell.launcher_ready()
+        found = filled_after(shell, timed)
         drawn_until(shell, lambda texts: copied in texts, "drew the copy made while it was shut")
         left = settled(shell)
         shell.close_launcher()
@@ -2143,6 +2144,7 @@ def test_a_place_searched_after_its_frame_is_kept_as_it_was_searched(shell: Shel
         shell.as_account(shell.ipc("collection", "clipboard"))
         opening = filled_after(shell, timed)
         shell.close_launcher()
+    assert found.get("filledFoundBy") == "slice", f"no slice found the copy: {found}"
     assert opening["shown"]["keys"] == left["keys"], (
         f"its chord drew the place as kept before its last search: {left} to {opening}"
     )

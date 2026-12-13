@@ -1406,6 +1406,10 @@ Scope {
         // each source still waiting to wake follows the open first (a
         // round's finding, 2026-12-08).
         followRest("a walk");
+        // One before a fill's slice leaves the place it filled, as a
+        // chord does, so the slice searches nothing under that place's
+        // name where the walk went.
+        fillFound("walk");
         // Put somewhere from outside, it's no landing a leave guessed.
         guessed = Held.unguessed();
         const came = placeLeft();
@@ -13089,7 +13093,7 @@ Scope {
         // A plain place's fill leaves its search, with its joining, to the
         // slice after its frame (fillFound), the card showing the place as
         // its chord drew it until then, as home's shows home as kept.
-        if (fillingPlace && fillFindsPlace !== "") {
+        if (fillingPlace && fillFinding && fillFindsPlace === name) {
             openedHere();
             return;
         }
@@ -13460,6 +13464,7 @@ Scope {
             // Nor is home found for a fill that's shut before its slice,
             // whose rows are said as the card showed them.
             fillFinding = false;
+            fillFindsPlace = "";
             refreshesAgain();
             fillSaidLate();
             // What waits on a frame runs, since no frame of the launcher's
@@ -13947,8 +13952,8 @@ Scope {
             unfilled: opening && !open, finding: fillFinding });
         if (how === "find") {
             fillFound("share");
-            if (fillFoundHome && !fillFoundThrew)
-                console.info(`launcher: home found at once, as ${sharedWhy()}`);
+            if ((fillFoundHome || fillFoundPlace) && !fillFoundThrew)
+                console.info(`launcher: ${fillFoundWhat} found at once, as ${sharedWhy()}`);
             return;
         }
         if (how !== "fill")
@@ -15081,6 +15086,8 @@ Scope {
     property string fillFoundBy: ""
     property bool fillFoundHome: false
     property bool fillFoundPlace: false
+    // Which it was to find, for what's said of it, a throw's words too.
+    property string fillFoundWhat: "home"
     property real fillFoundFrom: 0
     property real fillFoundTook: 0
     property int fillFoundJoined: 0
@@ -15094,6 +15101,7 @@ Scope {
         fillFinding = false;
         const place = fillFindsPlace;
         fillFindsPlace = "";
+        fillFoundWhat = place === "" ? "home" : "the place";
         fillFoundBy = by;
         const began = KeyTimes.now();
         const joinedBefore = choicesJoined;
@@ -15128,7 +15136,7 @@ Scope {
             // One line, where the journal's other warnings are one each.
             const at = (error.stack ?? "").split("\n")[0];
             const said = String(error.message).split("\n")[0];
-            console.warn(`launcher: finding home after the fill threw: ${said}`
+            console.warn(`launcher: finding ${fillFoundWhat} after the fill threw: ${said}`
                 + (at === "" ? "" : ` at ${at}`));
         } finally {
             // Timed with the fill's record it makes, as that's this slice's
@@ -15136,8 +15144,8 @@ Scope {
             fillFoundJoined = choicesJoined - joinedBefore;
             fillSaidLate();
             fillFoundTook = KeyTimes.now() - began;
-            feltSpan(fillFoundThrew ? "a throw finding home" : fillFoundHome ? "finding home"
-                : fillFoundPlace ? "finding the place" : "joining", began);
+            feltSpan(fillFoundThrew ? `a throw finding ${fillFoundWhat}`
+                : fillFoundHome || fillFoundPlace ? `finding ${fillFoundWhat}` : "joining", began);
         }
     }
     // Whether a refresh came while home was still to be found, which is
@@ -15269,9 +15277,9 @@ Scope {
             : one.woke.map(each => `${each.name} ${Math.round(each.took)}`).join(", "))
             .join("; ");
         const foundSaid = fillFoundBy === "" ? ""
-            : `, ${fillFoundThrew ? "threw finding home"
-                : fillFoundHome ? "home found again"
-                : fillFoundPlace ? "the place found again" : "joined again"} in`
+            : `, ${fillFoundThrew ? `threw finding ${fillFoundWhat}`
+                : fillFoundHome || fillFoundPlace ? `${fillFoundWhat} found again`
+                : "joined again"} in`
                 + ` ${Math.round(fillFoundTook)} ms`
                 + (fillFoundBy === "slice" ? " in a slice of its own" : ` for a ${fillFoundBy}`);
         // The find and a held refresh are slices of their own, as wakeTimes counts them.

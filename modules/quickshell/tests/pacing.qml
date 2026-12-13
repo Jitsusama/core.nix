@@ -1770,13 +1770,15 @@ QtObject {
         check(failures, "where the open wouldn't find home, it's only joined",
             Wanted.findsAgain("slice", Object.assign({}, stands, { home: false })), false);
         // A place its fill left unsearched is searched as home is, by all
-        // but a chord, until a step past it or a word finds its own.
+        // but a chord or a walk, which may leave a step as deep as the
+        // place's own, until a step past it or a word finds its own.
         const left = { home: false, place: true, held: 0, typed: "" };
         for (const by of ["slice", "key", "click", "share"])
             check(failures, `found by a ${by}, the place is searched`,
                 Wanted.findsAgain(by, left), true);
-        check(failures, "found by a chord, the place is only joined",
-            Wanted.findsAgain("chord", left), false);
+        for (const by of ["chord", "walk"])
+            check(failures, `found by a ${by}, the place is only joined`,
+                Wanted.findsAgain(by, left), false);
         check(failures, "found after a step past it, the place is only joined",
             Wanted.findsAgain("key", Object.assign({}, left, { held: 1 })), false);
         check(failures, "found after a word, the place is only joined",

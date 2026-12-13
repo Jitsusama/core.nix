@@ -104,9 +104,8 @@ def drawers_walked(shell: Shell, count: int) -> None:
 def opened_on(shell: Shell) -> None:
     """Open On, as its chord does, and wait until its keys are drawn, in normal mode."""
     shell.as_account(shell.ipc("collection", "on"))
-    shell.launcher_until(
-        lambda shown: bool(shown["open"] and shown["keys"] and shown["held"][-1:] == ["now"])
-    )
+    shell.launcher_ready()
+    shell.launcher_until(lambda shown: shown["held"][-1:] == ["now"])
     shell.normal()
 
 

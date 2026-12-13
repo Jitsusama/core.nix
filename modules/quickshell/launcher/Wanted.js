@@ -460,14 +460,14 @@ function sharedMidOpening(opening) {
     return opening.finding === true ? "find" : "";
 }
 
-// Whether that slice, or a key, a click, a chord or a share run before it, searches
-// home again rather than only joining: only where the open would have
-// found home, or the place its fill left unsearched (`place`), and never
-// for a chord, which steps away from it at once, or once a step taken
-// past where it opened (`held`) or a word typed has found its own.
+// Whether that slice, or a key, a click, a chord, a walk or a share run before it,
+// searches home again rather than only joining: only where the open would
+// have found home, or the place its fill left unsearched (`place`), and
+// never for a chord or a walk, which steps away from it at once, or once a
+// step taken past where it opened (`held`) or a word typed has found its own.
 function findsAgain(by, stands) {
-    return (stands.home || stands.place === true) && by !== "chord" && stands.held === 0
-        && stands.typed === "";
+    return (stands.home || stands.place === true) && by !== "chord" && by !== "walk"
+        && stands.held === 0 && stands.typed === "";
 }
 
 // How a kept opening's sources woke: the longest slice, and the longest
