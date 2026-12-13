@@ -370,5 +370,137 @@ async fn what_waits_is_owed_the_log_once_in_ten_minutes_with_how_many_wait_and_a
     );
 }
 
+/// Holds `id` back for a machine a reach holds.
+fn holds_for_a_hold(held: &mut HeldBack, id: String) {
+    held.hold(id, None);
+}
+
+/// Holds `id`, held as from a worker, for a machine a reach holds
+/// instead, where one more may be held so.
+fn turns_to_a_hold(held: &mut HeldBack, id: &str) {
+    let _held = held.holds(id);
+}
+
+/// What the log is owed now of the lines held for a machine a
+/// reach holds: how many, and how many more came past the most.
+fn held_owed(held: &mut HeldBack) -> Option<(usize, usize)> {
+    held.waits_owed(Instant::now())
+}
+
+// A line a worker's end holds from a machine a reach holds may
+// wait longer than its hour for the answer that judges that
+// machine, and what an hour sets aside no record names: a link
+// that ended after it, or an end killed, would lose the line to a
+// machine that may be the person's own. No hour sets such a line
+// aside, and each record names it, however old, where one held
+// beside it as from a worker is set aside and named no more. It
+// is read with the minute alone, as one kept whole is, and held
+// no more once it is sent.
+#[test]
+fn no_hour_sets_aside_a_line_held_for_a_machine_a_reach_holds_and_each_record_names_it() {
+    let hour = SENT + 1;
+    let mut held = HeldBack::default();
+    holds_for_a_hold(&mut held, word(SENT, 0));
+    held.hold(word(SENT, 1), None);
+    assert_eq!(
+        held.judged_at_a_move(),
+        Vec::<String>::new(),
+        "neither is judged again as a presence moves"
+    );
+    held.age(hour, 0, &mut set_aside::Gathered::default());
+    let kept = held.to_keep().expect("what is held moved");
+    assert!(
+        kept.contains(&word(SENT, 0)),
+        "a line held for a machine a reach holds is kept past its hour: {kept:?}"
+    );
+    assert!(
+        !kept.contains(&word(SENT, 1)),
+        "one held as from a worker is set aside by its hour, as before: {kept:?}"
+    );
+    held.changed = false;
+    held.age(hour + 1, 0, &mut set_aside::Gathered::default());
+    assert!(
+        held.holds(&word(SENT, 0)) && held.to_keep().is_none(),
+        "it stays held at the keep after, and a record that names it is written no more \
+         than once"
+    );
+    held.release(&word(SENT, 0));
+    assert!(held.is_empty(), "and is held no more once it is sent");
+
+    // One an hour set aside comes back to be judged with no record
+    // written for it, and is held as from a worker again with none.
+    held.judge_aged_again();
+    held.hold(word(SENT, 1), None);
+    assert!(
+        held.to_keep().is_none(),
+        "one set aside and held again as from a worker is named by no record, as before"
+    );
+    turns_to_a_hold(&mut held, &word(SENT, 1));
+    let kept = held.to_keep().expect("what is held for a hold moved");
+    assert!(
+        kept.contains(&word(SENT, 1)),
+        "and by the next once it is held for a machine a reach holds instead: {kept:?}"
+    );
+}
+
+// The lines held for a machine a reach holds are counted by
+// themselves: a word heard over a link that waits takes none of
+// their places, and they take none of its. As many are held so as
+// a minute reads again, the first to come: one that comes while so
+// many are held is held as from a worker, set aside by its hour
+// and kept for no link, and counted for the log, and takes a place
+// once one is let go.
+#[tokio::test(start_paused = true)]
+async fn lines_held_for_a_hold_are_counted_apart_and_those_past_the_most_are_a_workers() {
+    let hour = SENT + 2;
+    let mut held = HeldBack::default();
+    assert_eq!(
+        held_owed(&mut held),
+        None,
+        "the log is owed nothing where none is held"
+    );
+    for n in 0..MOST {
+        waits(&mut held, word(SENT, n));
+    }
+    for n in 0..=MOST {
+        holds_for_a_hold(&mut held, word(SENT + 1, n));
+    }
+    assert_eq!(
+        held_owed(&mut held),
+        Some((MOST, 1)),
+        "as many are held for the hold as may be, beside as many words that wait, and one \
+         more came past them"
+    );
+    assert_eq!(
+        held_owed(&mut held),
+        None,
+        "which the log is owed no more until ten minutes have gone"
+    );
+    assert_eq!(
+        owed(&mut held),
+        Some((MOST, 0)),
+        "and no word that waits gave up its place to them"
+    );
+    turns_to_a_hold(&mut held, &word(SENT + 1, MOST));
+    held.age(hour, 0, &mut set_aside::Gathered::default());
+    let kept = held.to_keep().expect("what is held moved");
+    assert!(
+        (0..MOST).all(|n| kept.contains(&word(SENT + 1, n))),
+        "the first to come are kept, however old"
+    );
+    assert!(
+        !kept.contains(&word(SENT + 1, MOST)),
+        "and the last, which came past the most and may not be turned to one of them, is \
+         set aside by its hour as a worker's is"
+    );
+    held.let_go(&word(SENT + 1, 0));
+    holds_for_a_hold(&mut held, word(SENT + 1, MOST + 1));
+    held.age(hour, 0, &mut set_aside::Gathered::default());
+    assert!(
+        held.holds(&word(SENT + 1, MOST + 1)),
+        "one that comes once a place is free takes it, and no hour sets it aside"
+    );
+}
+
 /// The most that wait at once, as the ruling names it.
 const MOST: usize = 4096;
