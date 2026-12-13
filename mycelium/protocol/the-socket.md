@@ -3684,11 +3684,18 @@ where its group is the account's primary group or one naming it in
 the account and the first folder that stops it, as `` tern can't begin
 this in /home/kestrel/src, since its launcher runs it as account 1001
 (worker), which can't enter /home/kestrel; ask again naming a folder
-that account can enter: --folder /tmp names one on every machine ``.
+that account can enter. Where the work lies in none, or the start
+named none and tern chose this one, what mends it is /home/kestrel
+opened to that account on tern, which is for whoever keeps tern to
+bring about: a session that meets this tells its orchestrator, as a
+finding ``.
 An account its machine's records don't
 hold is never judged so, since its groups are unknown, and a node
 given no worker account, or its own, judges no folder. An agent's
-`"Run"` there is held to the same. And one naming a `folder` that
+`"Run"` there is held to the same, its refusal ending instead on a
+folder that works, whether it named one or none: `` ask again naming
+a folder that account can enter: --folder /var/empty names one ``.
+And one naming a `folder` that
 machine hasn't, or its node can't look at, is refused before anything
 runs, as `tern has no folder /srv/reef, which the run names`, or of
 one named from home as `tern has no folder src/reef under
@@ -3706,11 +3713,11 @@ account can't enter is refused before anything runs, that account
 judged before its launcher's, as `` tern can't begin this in
 /home/worker, since its node starts it as account 1000 (mycelium),
 which can't enter /home/worker; ask again naming a folder that
-account can enter too: --folder /tmp names one on every machine ``;
+account can enter too: --folder /var/empty names one ``;
 and one that would begin in what is no folder, as a home the
 machine's records name that isn't there, is refused as `` tern can't
 begin this in /home/worker, which is no folder there; ask again
-naming a folder that is: --folder /tmp names one on every machine ``.
+naming a folder that is: --folder /var/empty names one ``.
 A room beside's run, which may name no folder, is told neither: it
 begins in the scratch of its quest or is refused as beginning
 nowhere. Where the account its launcher runs it as can't enter that
@@ -3729,7 +3736,11 @@ its folder, as the kernel answers the node, a list of who may enter a
 folder counted with its bits: `` tern can't begin this in
 /home/worker, since its node holds it as account 1000 (mycelium),
 which can't enter /home/worker; ask again naming a folder that
-account can enter too: --folder /tmp names one on every machine ``.
+account can enter too. Where the work lies in none, or the start
+named none and tern chose this one, what mends it is /home/worker
+opened to that account on tern, which is for whoever keeps tern to
+bring about: a session that meets this tells its orchestrator, as a
+finding ``.
 A worker machine opens its worker's home to
 the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
@@ -8980,8 +8991,9 @@ starts in the folder opened, not by its path again, so a link
 swapped since leads it nowhere else, and the record of runs keeps
 that folder as `entered` and the quests as a list, `spared`. Any
 other agent's run from another machine starting in a work tree, or
-in a folder the node can't open or its account may not enter, is
-refused, saying why there and in the node's log, and runs nothing.
+in a folder the node can't open, or its account may not enter, or of
+which that can't be asked, is refused, saying why there and in the
+node's log, and runs nothing.
 The folder is opened by its path alone, which asks nothing of the folder
 itself, and once open it is asked whether the node's account may enter
 it, as a worker machine's node may enter its worker's home and may not

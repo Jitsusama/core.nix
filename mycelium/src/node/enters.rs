@@ -65,13 +65,52 @@ pub(super) fn bars_the_node(folder: &Path) -> Option<PathBuf> {
 /// `barred` stops the node's own account, which its holder runs as, on
 /// its way there.
 pub(super) fn held_refusal(machine: &str, folder: &Path, barred: &Path) -> String {
-    barred_refusal(machine, folder, barred, "holds")
+    barred_refusal(machine, folder, barred, Begin::Start)
+}
+
+/// What a machine won't begin in a folder an account can't enter: a
+/// run, which may name a folder every account can enter, or a start,
+/// which names the folder its work lies in.
+#[derive(Clone, Copy)]
+pub(super) enum Begin {
+    Run,
+    Start,
+}
+
+impl Begin {
+    /// How the refusal of what `machine` won't begin ends, `barred`
+    /// stopping an account on its way: for a run, on the call that
+    /// works whether it named a folder or none; for a start, on what
+    /// it may name, then on what mends it where that is nothing,
+    /// whose that is and who is told ([`crate::acts::TELLS`]). The
+    /// account is the node's own `too`, beside the launcher's, where
+    /// it is the one stopped.
+    fn mends(self, machine: &str, barred: &Path, too: &str) -> String {
+        match self {
+            Self::Run => format!(
+                "ask again naming a folder that account can enter{too}: --folder /var/empty \
+                 names one"
+            ),
+            Self::Start => format!(
+                "ask again naming a folder that account can enter{too}. Where the work lies \
+                 in none, or the start named none and {machine} chose this one, what mends it \
+                 is {} opened to that account on {machine}, which is for whoever keeps \
+                 {machine} to bring about: {}",
+                barred.display(),
+                crate::acts::TELLS
+            ),
+        }
+    }
 }
 
 /// What `machine` answers what it won't begin in `folder`, since
 /// `barred` stops the node's own account on its way there: a start,
-/// which its node `does` as it holds it, or a run, which it starts.
-fn barred_refusal(machine: &str, folder: &Path, barred: &Path, does: &str) -> String {
+/// which its node holds, or a run, which it starts, as `begin` says.
+fn barred_refusal(machine: &str, folder: &Path, barred: &Path, begin: Begin) -> String {
+    let does = match begin {
+        Begin::Run => "starts",
+        Begin::Start => "holds",
+    };
     let uid = rustix::process::geteuid().as_raw();
     let account = match Account::of(uid).and_then(|own| own.name) {
         Some(name) => format!("{uid} ({name})"),
@@ -79,10 +118,10 @@ fn barred_refusal(machine: &str, folder: &Path, barred: &Path, does: &str) -> St
     };
     format!(
         "{machine}{CANT_BEGIN_IN}{}, since its node {does} it as account {account}, which \
-         can't enter {}; ask again naming a folder that account can enter too: --folder /tmp \
-         names one on every machine",
+         can't enter {}; {}",
         folder.display(),
-        barred.display()
+        barred.display(),
+        begin.mends(machine, barred, " too")
     )
 }
 
@@ -97,12 +136,12 @@ fn barred_refusal(machine: &str, folder: &Path, barred: &Path, does: &str) -> St
 fn run_stands_in(machine: &str, folder: PathBuf) -> Result<PathBuf, String> {
     let barred = bars_the_node(&folder).filter(|barred| *barred != folder || folder.is_dir());
     if let Some(barred) = barred {
-        return Err(barred_refusal(machine, &folder, &barred, "starts"));
+        return Err(barred_refusal(machine, &folder, &barred, Begin::Run));
     }
     if !folder.is_dir() {
         return Err(format!(
             "{machine}{CANT_BEGIN_IN}{}, which is no folder there; ask again naming a folder \
-             that is: --folder /tmp names one on every machine",
+             that is: --folder /var/empty names one",
             folder.display()
         ));
     }
@@ -235,14 +274,20 @@ impl Account {
         None
     }
 
-    /// What `machine` answers a start or a run it won't begin in `folder`,
-    /// since `barred` stops this account, which its launcher runs it as,
-    /// on its way there.
-    pub(super) fn refusal(&self, machine: &str, folder: &Path, barred: &Path) -> String {
+    /// What `machine` answers a start or a run, as `begin` says, that
+    /// it won't begin in `folder`, since `barred` stops this account,
+    /// which its launcher runs it as, on its way there.
+    pub(super) fn refusal(
+        &self,
+        machine: &str,
+        folder: &Path,
+        barred: &Path,
+        begin: Begin,
+    ) -> String {
         format!(
-            "{}; ask again naming a folder that account can enter: --folder /tmp names one on \
-             every machine",
-            self.stopped(machine, folder, barred)
+            "{}; {}",
+            self.stopped(machine, folder, barred),
+            begin.mends(machine, barred, "")
         )
     }
 
@@ -534,18 +579,61 @@ mod tests {
         );
     }
 
+    /// What skiff answers a run, then a start, it won't begin in
+    /// `folder` as the worker's account, which `barred` stops.
+    fn refusals(folder: &Path, barred: &Path) -> [String; 2] {
+        [Begin::Run, Begin::Start].map(|begin| worker().refusal("skiff", folder, barred, begin))
+    }
+
+    // No one folder suits every start, and a call a session's
+    // harness refuses to type mends nothing: a run is told the folder
+    // that works whether it named one or none, and a start what mends
+    // it where no folder it may name does, and whose that is.
     #[test]
     fn a_refusal_names_the_folder_the_account_and_what_stops_it() {
-        let said = worker().refusal(
-            "skiff",
-            Path::new("/home/kestrel/src"),
-            Path::new("/home/kestrel"),
+        let (folder, barred) = (Path::new("/home/kestrel/src"), Path::new("/home/kestrel"));
+        let [run, start] = refusals(folder, barred);
+        let stopped = "skiff can't begin this in /home/kestrel/src, since its launcher runs it \
+                       as account 1001 (worker), which can't enter /home/kestrel";
+        assert_eq!(
+            run,
+            format!(
+                "{stopped}; ask again naming a folder that account can enter: --folder \
+                 /var/empty names one"
+            ),
+            "a run is told the call that works"
         );
         assert_eq!(
-            said,
-            "skiff can't begin this in /home/kestrel/src, since its launcher runs it as account \
-             1001 (worker), which can't enter /home/kestrel; ask again naming a folder that \
-             account can enter: --folder /tmp names one on every machine"
+            start,
+            format!(
+                "{stopped}; ask again naming a folder that account can enter. Where the work \
+                 lies in none, or the start named none and skiff chose this one, what mends it \
+                 is /home/kestrel opened to that account on skiff, which is for whoever keeps \
+                 skiff to bring about: {}",
+                crate::acts::TELLS
+            ),
+            "a start is told what mends it and whose that is"
+        );
+    }
+
+    // The folder a start's refusal says must be opened is the one
+    // that stops the node's account, not the one the start named.
+    #[test]
+    fn a_start_the_node_cant_enter_is_told_which_folder_stops_it_to_have_opened() {
+        let (folder, barred) = (Path::new("/home/worker/src"), Path::new("/home/worker"));
+        let said = held_refusal("skiff", folder, barred);
+        let opens = "skiff can't begin this in /home/worker/src, since its node holds it as \
+                     account ";
+        let ends = format!(
+            ", which can't enter /home/worker; ask again naming a folder that account can \
+             enter too. Where the work lies in none, or the start named none and skiff chose \
+             this one, what mends it is /home/worker opened to that account on skiff, which \
+             is for whoever keeps skiff to bring about: {}",
+            crate::acts::TELLS
+        );
+        assert!(
+            said.starts_with(opens) && said.ends_with(&ends),
+            "it names the folder that stops the account: {said}"
         );
     }
 }
