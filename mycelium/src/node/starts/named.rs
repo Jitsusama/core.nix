@@ -36,7 +36,11 @@ impl Starters {
     /// name it that hold's starter: who ends the hold from here. The
     /// book names another, never said to a cell that isn't it, or
     /// names none, and then no starter is left for the cell to ask,
-    /// nor any whose end could be proved.
+    /// nor any whose end could be proved. Where it names another the
+    /// words say when that starter ends it, since it is refused too
+    /// while more than one session claims the hold, and say it of
+    /// every such hold alike: a cell that isn't the starter is told
+    /// nothing of who claims this one.
     /// `by_book` says no session shows the hold there, so where it is
     /// said to be is where the book says it was started.
     #[must_use]
@@ -53,13 +57,14 @@ impl Starters {
         };
         let named = match self.of(machine, held) {
             Some(_) => {
-                "who did, nor is its end proved where both run: only the person or its starter"
+                "who did, nor is its end proved where both run: only the person ends it from \
+                 here, or its starter where no other session there claims it"
             }
-            None => "no starter of it: only the person",
+            None => "no starter of it: only the person ends it from here",
         };
         format!(
             "{held} {stands} {machine}, and {address} didn't start it through this node, whose \
-             book names {named} ends it from here"
+             book names {named}"
         )
     }
 }
