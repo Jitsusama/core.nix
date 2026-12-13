@@ -4,14 +4,17 @@
 //! The harness comes into this repository under `harness/` with a
 //! gate of its own, `harness/scripts/merge-gate.sh`, which runs the
 //! harness's programs from that folder with its packages installed
-//! there. This repository's checks build from a part of the folder
-//! alone: the copy `modules/pi/fence-run/harness.nix` lays for the
-//! fence program and the reader of sessions' logs. A head moving that
-//! part is named those checks by changed-checks and builds them before
-//! it merges; one moving the rest would merge on what changed-checks
-//! names, which judges none of it
-//! (`tools/merge-net/harness-gate.txt`), and the gate would be kept
-//! only by a writer remembering it.
+//! there. Few of this repository's checks build from the folder: the
+//! fence program's and the reader of sessions' logs', from the copy
+//! `modules/pi/fence-run/harness.nix` lays of a part of it. A head
+//! moving that part is named them by changed-checks, and builds the
+//! ordinary ones before it merges; of the VM tests among them `ready`
+//! asks no pass, and the net runs them after. Of the rest of the folder
+//! changed-checks names only checks that read the whole tree
+//! (`tools/merge-net/harness-gate.txt`), which run none of its
+//! programs, so a head moving it would merge with the harness's own
+//! tests unrun, and the gate would be kept only by a writer
+//! remembering it.
 //!
 //! The gate leaves what mycelium's writers' gate does (`writers.rs`),
 //! in the folder its `HARNESS_GATE_OUT` named: `gate-HEAD8.log`, whose
