@@ -47,6 +47,7 @@
 import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { runningMirrors } from "./mirrors-running.ts";
 import { readStamped, readStampedOff, type Stamped } from "./stamped-read.ts";
 
 /**
@@ -174,16 +175,14 @@ export interface FolderMirror<T> {
 	put(path: string, value: T | undefined): void;
 	/** A file this process removed. */
 	drop(path: string): void;
-	/** Put its poll, watch and feed down now; the next ask takes them up. */
-	rest(): void;
 }
 
 /**
  * One mirror a folder for files of one kind, made on first ask and kept
  * for the life of the module: a mirror nobody asks stops its poll and
  * its watch, so what it keeps is one listing of small files. Each copy
- * of a module a host loads keeps its own, so a copy a reload left
- * behind, which nobody asks, stops reading within its idle spell.
+ * of a module a host loads keeps its own: a copy a reload left behind
+ * stops reading at its session's end (mirrors-running.ts), or idle.
  */
 export function folderMirrors<T>(
 	kind: MirroredFiles<T>,
@@ -280,7 +279,6 @@ export function folderRead<T>(
 		},
 		// The disk is read at each ask, so a write is seen there.
 		put: nothing,
-		rest: nothing,
 		drop: (path) => {
 			kept.delete(path);
 		},
@@ -701,11 +699,13 @@ function mirrorOf<T>(
 		} else if (now >= feedAgainAt) askFeed();
 	};
 	const rest = (): void => {
+		runningMirrors().delete(rest);
 		clearInterval(clock);
 		clock = undefined;
 		unwatch();
 		unfeed();
 	};
+	// Named for a host's proof of one copy running, which counts its timers.
 	const mirrorOnTheClock = (): void => {
 		if (Date.now() - asked > idleMs) {
 			rest();
@@ -740,6 +740,7 @@ function mirrorOf<T>(
 			else void refresh().catch(nothing);
 			clock = setInterval(mirrorOnTheClock, pollMs);
 			clock.unref();
+			runningMirrors().add(rest);
 			follow();
 			rewatch();
 		}
@@ -756,7 +757,6 @@ function mirrorOf<T>(
 			return kept.get(path)?.value;
 		},
 		refresh,
-		rest,
 		put(path, value) {
 			writes += 1;
 			written.set(path, { at: writes, value, gone: false });

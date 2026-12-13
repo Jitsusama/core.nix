@@ -165,13 +165,15 @@ export interface Presence {
 	/**
 	 * The quest it has loaded, by id, so a reader such as the machine's
 	 * mycelium node says which quest a session is on without picking it
-	 * out of what it owns. Missing while it has none, or from an older one.
+	 * out of what it owns. Missing while it has none, and from an older
+	 * presence.
 	 */
 	readonly quest?: string;
 	/**
 	 * Since when, as an ISO time, it has signed with its quest's address,
 	 * so two that both do leave it to the one that has longer (see
-	 * address.ts). Missing while it signs with none, or from an older one.
+	 * address.ts). Missing while it signs with none, and from an older
+	 * presence.
 	 */
 	readonly signsSince?: string;
 	/** Whether it is in the middle of a run, as of when it last said. */
@@ -494,7 +496,8 @@ export interface Presence {
 	 * `lineage`: `split_from`, the cell that sprouted its quest, by address
 	 * (see internal/quest/fields/split-from.ts). Kept once its quest is
 	 * sealed or its session has ended, since where work came from stays
-	 * true; missing while its quest split from none, or from an older one.
+	 * true; missing while its quest split from none, and from an older
+	 * presence.
 	 */
 	readonly lineage?: Lineage;
 	/**
@@ -575,8 +578,6 @@ export interface Presences {
 	expire(before: number): void;
 	/** Write now every publish a host still has on its way, as one ends. */
 	settle(): void;
-	/** Put the folder's mirror down now, as a session ends (FolderMirror). */
-	rest(): void;
 }
 
 /**
@@ -927,7 +928,6 @@ export function createPresences(
 			}
 		},
 		settle: () => writes.settle(),
-		rest: () => folder().rest(),
 	};
 }
 
