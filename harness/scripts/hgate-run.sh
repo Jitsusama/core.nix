@@ -114,10 +114,12 @@ PACKAGE=${HGATE_PACKAGE-harness}
 # where it was told none.
 if [[ -n ${HGATE_PACKAGE+said} ]]; then
   WHERE="where the run was told the package is"
-  told() { echo "the run was told $1 (HGATE_PACKAGE)"; }
+  TOLD="the run was told"
+  TOLD_BY="(HGATE_PACKAGE)"
 else
   WHERE="where the package is for a run told no HGATE_PACKAGE (an empty one names the top)"
-  told() { echo "the run was told no HGATE_PACKAGE, which means $1 (an empty one names the top)"; }
+  TOLD="the run was told no HGATE_PACKAGE, which means"
+  TOLD_BY="(an empty one names the top)"
 fi
 here=${HGATE_FOLDER:-$(dirname "$(readlink -f "$0")")}
 # Run by its path in a checkout with no folder named, it would clone
@@ -269,11 +271,11 @@ reads=
 if word=$(git cat-file blob "$laying:scripts/gate-objects.sh" 2>> ../out/clone.log); then
   reads=$(sed -n 's/^GATE_FOLDER=//p' <<< "$word" | head -n 1)
 elif [[ -n $PACKAGE ]]; then
-  say "stopped: main's ${from} holds no gate-objects.sh among its gate's scripts, so its gate reads no folder, and $(told "the package is in $PACKAGE")"
+  say "stopped: main's ${from} holds no gate-objects.sh among its gate's scripts, so its gate reads no folder, and $TOLD the package is in $PACKAGE $TOLD_BY"
   ended 96
 fi
 [[ $reads == "$PACKAGE" ]] || {
-  say "stopped: main's gate reads the package from '$(tr -d '\000-\037\177' <<< "$reads" | cut -c1-80)' (GATE_FOLDER in its gate-objects.sh), and $(told "'$PACKAGE'")"
+  say "stopped: main's gate reads the package from '$(tr -d '\000-\037\177' <<< "$reads" | cut -c1-80)' (GATE_FOLDER in its gate-objects.sh), and $TOLD '$PACKAGE' $TOLD_BY"
   ended 96
 }
 
@@ -499,11 +501,18 @@ fi
 # line where the gate closed it, or that the gate left none.
 if [[ -n $pass ]]; then
   left=$pass/gate-${HEAD_SHA:0:8}.log
+  # Each read alone, so none fails unseen inside another: a log that
+  # isn't there, or can't be read, closes on nothing.
+  closed=$(tail -n 1 "$left" 2> /dev/null) || closed=
+  first=$(head -n 1 "$left" 2> /dev/null) || first=
+  first=$(plain <<< "$first")
   if [[ $worst != 0 ]]; then
-    gone=$(find "$pass" -maxdepth 1 \( -name 'gate-*.log' -o -name 'rc.txt' -o -name 'rc.txt.*' \) -print -delete 2> /dev/null | wc -l)
+    took=$(find "$pass" -maxdepth 1 \( -name 'gate-*.log' -o -name 'rc.txt' -o -name 'rc.txt.*' \) -print -delete 2> /dev/null) || true
+    gone=0
+    [[ -z $took ]] || gone=$(wc -l <<< "$took")
     say "pass: none, since the run ends $worst; $gone file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
-  elif [[ -f $left && $(tail -n 1 "$left" | plain) == "rc=0" ]]; then
-    say "pass gate-${HEAD_SHA:0:8}.log: $(head -n 1 "$left" | plain | cut -c1-160)"
+  elif [[ $closed == "rc=0" ]]; then
+    say "pass gate-${HEAD_SHA:0:8}.log: ${first:0:160}"
   else
     say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
   fi

@@ -48,4 +48,4 @@ fi
 # The folder named for a pass goes on to the gate: gate-objects.sh,
 # read above for the package's folder, took it out of the environment,
 # so no test a gate starts writes a pass by accident.
-HARNESS_GATE_OUT=$gate_out exec bash "$here/merge-gate.sh" "$rev"
+HARNESS_GATE_OUT=${gate_out?gate-objects.sh, read above, sets it} exec bash "$here/merge-gate.sh" "$rev"

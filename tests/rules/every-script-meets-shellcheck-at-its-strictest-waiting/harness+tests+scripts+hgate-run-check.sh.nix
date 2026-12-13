@@ -1,1 +1,1 @@
-{ "harness/tests/scripts/hgate-run-check.sh" = 5; }
+{ "harness/tests/scripts/hgate-run-check.sh" = 4; }
