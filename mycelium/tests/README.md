@@ -216,6 +216,14 @@ reader.
   what the weaving adds, and within 30 MB with none woven, in time
   that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
+- `old-words.txt`: how many words that hold «room» or «seat» each
+  Rust file may hold outside its prose, a path and a count a line,
+  each held to its file by `sources/old.rs` and their sum, which only
+  falls, to main's by `nix/counts.sh --name-raised`, so a head that
+  moves such a word between files lowers one line and raises another
+- `old-words-kept.txt`: the words among those that stay, a file, one
+  word and why a line, which `sources/old.rs` counts for no file that
+  keeps them; a new line waits on the lead's yes by sha
 - `own_hold.rs`: `holds self end`, `holds self park` and
   `holds self again` asked where no worker socket is named, as in a
   hold on the person's own machine: the end asked of the node for the

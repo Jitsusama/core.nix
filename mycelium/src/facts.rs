@@ -659,18 +659,18 @@ pub struct RunsBeside {
 }
 
 impl RunsBeside {
-    /// The most rooms another machine's word of them is kept for,
-    /// more than a node of this build runs for at once.
-    const MOST_ROOMS: usize = 16;
+    /// The most machines that asked which another machine's word is
+    /// kept for, more than a node of this build runs for at once.
+    const MOST_MACHINES: usize = 16;
 
-    /// The longest name a room in another machine's word is kept by.
-    const LONGEST_ROOM: usize = 64;
+    /// The longest name another machine's word keeps such a machine by.
+    const LONGEST_MACHINE: usize = 64;
 
     /// The word as another machine's node said it, bounded where it
-    /// is read: a room with none going, one not named as a machine is
-    /// (letters, digits, `-`, `_` and `@`) and any past
-    /// [`Self::MOST_ROOMS`] are left out, and a word that doesn't read
-    /// as this build's is none, so that a newer node's word costs its
+    /// is read: a machine with none going, one not named as a machine
+    /// is (letters, digits, `-`, `_` and `@`) and any past
+    /// [`Self::MOST_MACHINES`] are left out, and a word that doesn't
+    /// read as this build's is none, so that a newer node's word costs its
     /// record only this, never the whole machine.
     ///
     /// # Errors
@@ -681,14 +681,14 @@ impl RunsBeside {
         let Ok(Some(mut heard)) = serde_json::from_value::<Option<Self>>(said) else {
             return Ok(None);
         };
-        let named = |room: &str| {
-            !room.is_empty()
-                && room.len() <= Self::LONGEST_ROOM
-                && (room.bytes())
+        let named = |machine: &str| {
+            !machine.is_empty()
+                && machine.len() <= Self::LONGEST_MACHINE
+                && (machine.bytes())
                     .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'@'))
         };
-        (heard.going).retain(|room, going| *going > 0 && named(room));
-        while heard.going.len() > Self::MOST_ROOMS {
+        (heard.going).retain(|machine, going| *going > 0 && named(machine));
+        while heard.going.len() > Self::MOST_MACHINES {
             heard.going.pop_last();
         }
         Ok(Some(heard))
