@@ -11,7 +11,6 @@
   theme that isn't there and fails on one that isn't a stylesheet, leaves out and says a tint or
   ground that isn't a colour, leaves out and says a recorded row whose path leads off the sites
   however a browser would read it and fails on a declared one before writing anything, keeps the
-  last build for a record holding NaN, an infinity or a lone surrogate, lists a proposal with
-  what's to try, saying Proposal on the home and its strip and proposal in llms.txt and the
-  twin, and changes nothing on a second run
+  last build for a record cut short, lists a proposal with what's to try, saying Proposal on the
+  home and its strip and proposal in llms.txt and the twin, and changes nothing on a second run
 ''

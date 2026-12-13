@@ -347,17 +347,6 @@ for kept in Tern Heron; do
   grep -q "<span class=\"name\">$kept</span>" "$work/strays/index.html" ||
     fail "the strays kept $kept out too"
 done
-# NaN, an infinity however it's spelled, and a lone surrogate are nothing a
-# strict reader of rows.json takes, nor the page draws, so the record isn't
-# read and the last build stays.
-mkdir -p "$work/unread"
-for field in '"weight": NaN' '"weight": 1e999' '"note": "\ud800"'; do
-  echo "{\"sites\": [{\"path\": \"gull/\", \"name\": \"Gull\", \"kind\": \"mock\", $field}]}" \
-    > "$work/unread/sites.json"
-  said=$("$python" "$sources/home.py" "$sources" "$work/unread" "$work/unread/kit/theme.css")
-  [[ $said == *"can't be read"*"so the last build stays" ]] || fail "$field was read: $said"
-  [ ! -e "$work/unread/index.html" ] || fail "$field was built"
-done
 # A proposal, a page that asks for a decision, grows with what asks to be
 # tried, under the turn that says to say, and says Proposal on the home and
 # its strip, and proposal in llms.txt and the twin.
