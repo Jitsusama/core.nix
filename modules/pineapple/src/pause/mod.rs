@@ -376,8 +376,8 @@ fn tend_minding(
             tended.unread.push(id);
         } else if held {
             // No try reads its resume yet, so the look notes one.
-            undoing::resume_noted(state, paused);
-        } else if paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
+            minded.undone.resume_noted(state, paused);
+        } else if minded.undone.due(paused, at) {
             // A record its undo couldn't write fails that undo's last
             // step and no more of the look: the stops after are undone too.
             if let Some(tried) = minded.undone.undo(plan, state, paused, host, at, runs) {

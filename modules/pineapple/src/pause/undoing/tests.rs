@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{NO_MYCELIUM, NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
 use super::{
     Plan, RETRY_MOST_MS, RETRY_MS, Reached, Took, UNTIL_NOTED, UNTIL_REACHED, Unmarked, beyond,
-    no_record, rested, resume_noted, undo, wait, waits,
+    no_record, rested, undo, wait, waits,
 };
 use crate::pause::{Runs, System};
 
@@ -447,8 +447,14 @@ fn a_look_held_back_notes_a_resume_only_of_a_stop_that_reads_resumed() {
             Some(r#"{"id": "stop-all-1", "resumed": {"at": 5}}"#),
             true,
         ),
+        ("nameless", Some(r#"{"resumed": {"at": 5}}"#), true),
         ("standing", Some(r#"{"id": "stop-all-1"}"#), false),
         ("torn", Some(r#"{"id": "stop-all-1", "resu"#), false),
+        (
+            "anothers",
+            Some(r#"{"id": "stop-all-9", "resumed": {"at": 5}}"#),
+            false,
+        ),
         ("gone", None, false),
     ];
     for (name, left, noted) in rows {
@@ -458,18 +464,90 @@ fn a_look_held_back_notes_a_resume_only_of_a_stop_that_reads_resumed() {
         if let Some(left) = left {
             write(&file, left);
         }
-        let mut paused = json!({"id": "stop-all-1", "undone": null});
-        resume_noted(&state, &mut paused);
-        let kept = state.join("paused/stop-all-1.json").exists();
+        let paused = json!({"id": "stop-all-1", "undone": null});
+        Unmarked::default().resume_noted(&state, &paused);
+        let kept = std::fs::read_to_string(state.join("paused/stop-all-1.json")).ok();
+        let kept: Option<Value> = kept.map(|kept| serde_json::from_str(&kept).expect("it reads"));
+        let mut want = paused.clone();
+        want["resume_read"] = json!(true);
         assert_eq!(
-            (!paused["resume_read"].is_null(), kept),
-            (noted, noted),
-            "{name}: a look that undoes nothing of a stop yet notes that it read \
-             the stop resumed, and writes the note, only where it did: of one \
-             standing, torn or gone no resume was read, and nothing is written"
+            kept,
+            noted.then_some(want),
+            "{name}: a look that undoes nothing of a stop yet writes that it read \
+             the stop resumed only where it did, by its id or its file's name: of \
+             one standing, torn, another's or gone no resume was read, and nothing \
+             is written"
         );
         let _ = std::fs::remove_dir_all(&state);
     }
+    let state = resumed("noted-already");
+    let paused = json!({"id": "stop-all-1", "undone": null, "resume_read": true});
+    Unmarked::default().resume_noted(&state, &paused);
+    assert!(
+        !state.join("paused").exists(),
+        "a pause that notes a resume read already is written at no look after"
+    );
+    let _ = std::fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_resume_a_held_look_read_is_noted_in_what_is_minded_of_its_pause() {
+    let read = json!({"id": "stop-all-1", "undone": null});
+    let (plan, mut runs) = (Plan::default(), Nowhere(0));
+    // Whether the undo of the pause `read`, its stop's record gone
+    // since, is one no resume asked.
+    let mut unasked = |minded: &mut Unmarked, state: &std::path::Path, read: &Value| {
+        std::fs::remove_file(state.join("stops/stop-all-1.json")).expect("the stop's record goes");
+        let one = minded.undo(&plan, state, &mut read.clone(), "here", 7, &mut runs);
+        one.map(|tried| tried.recordless)
+    };
+    // A file where the pause's folder would be takes no record.
+    let state = resumed("noted-unwritten");
+    write(&state.join("paused"), "");
+    let mut minded = Unmarked::default();
+    minded.resume_noted(&state, &read);
+    let unwritten = unasked(&mut minded, &state, &read);
+    let _ = std::fs::remove_dir_all(&state);
+    // The stop found standing, its pause noting a resume read whose
+    // strike can't be written, and then resumed under another's hold.
+    let state = resumed("noted-beside-a-strike");
+    write(&state.join("paused"), "");
+    let noted = json!({"id": "stop-all-1", "undone": null, "resume_read": true});
+    let mut minded = Unmarked::default();
+    minded.rested(&state, &mut noted.clone(), 6);
+    minded.resume_noted(&state, &noted);
+    let struck = unasked(&mut minded, &state, &noted);
+    let _ = std::fs::remove_dir_all(&state);
+    assert_eq!(
+        (unwritten, struck),
+        (Some(false), Some(false)),
+        "a resume a held look read is minded where its note can't be written, and \
+         noted in a strike minded of the pause over the note that strike left on \
+         disk: the undo after, the stop's record gone, is that resume's"
+    );
+    // An undo whole, its mark alone unwritten, and the folder open
+    // to write again at the held look.
+    let state = resumed("noted-beside-an-undo");
+    write(&state.join("paused"), "");
+    let mut minded = Unmarked::default();
+    let whole = minded.undo(&plan, &state, &mut read.clone(), "here", 6, &mut runs);
+    std::fs::remove_file(state.join("paused")).expect("the folder's place is cleared");
+    minded.resume_noted(&state, &read);
+    let again = minded.undo(&plan, &state, &mut read.clone(), "here", 7, &mut runs);
+    assert!(
+        whole.is_some() && !state.join("paused").exists() && again.is_none(),
+        "a held look writes no note over the record of a pause undone whole and \
+         unmarked, so what is minded of it stands and its minute is waited still"
+    );
+    // The record written since by another hand, as a resume typed.
+    let since = json!({"id": "stop-all-1", "undone": null, "froze": ["a.service"]});
+    minded.resume_noted(&state, &since);
+    assert!(
+        state.join("paused/stop-all-1.json").exists(),
+        "what is minded of a record that reads otherwise since stands for it no \
+         longer, so the note of that one is written"
+    );
+    let _ = std::fs::remove_dir_all(&state);
 }
 
 /// Writes `text` in a record's place at `file`.

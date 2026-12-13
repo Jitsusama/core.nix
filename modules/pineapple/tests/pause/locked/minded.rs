@@ -413,14 +413,73 @@ fn an_undo_a_typed_resume_began_is_a_resumes_still_once_its_stops_record_goes() 
 }
 
 #[test]
+fn a_look_held_back_leaves_what_is_minded_of_an_undo_unmarked_as_it_is() {
+    let Some((state, mut here, mut tending, first)) = unmarked("held-back-minded") else {
+        return;
+    };
+    // The folder writes again, so the held look could write a note.
+    pause::stop(&plan(), &state, "stop-all-2", "here", 7, &mut here).expect("stops again");
+    let (_, standing) = minded(&mut tending, &state, 8, &mut here);
+    let record = json(&state.join("paused/stop-all-1.json"));
+    resumed(&state, 9);
+    let (_, second) = minded(&mut tending, &state, 10, &mut here);
+    let (marked, marks) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    assert!(
+        first == WHOLE
+            && standing[..2] == [0, 0]
+            && record["resume_read"].is_null()
+            && second == WHOLE
+            && marks == [0; 3]
+            && marked == ["resuming every session on here"],
+        "a look held back by a newer stop writes nothing over the record of a \
+         stop undone and unmarked, which it minds: once the newer is resumed it \
+         alone is undone, and a minute on from the older's undo only its mark is \
+         written: {first:?} {standing:?} {record} {second:?} {marks:?} {marked:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_strike_that_cant_be_written_is_minded_for_the_resume_to_come() {
+    let (state, mut here, [kept, aside]) = alone("locked-read-only-struck");
+    // The pause notes a resume read and a try an hour off, as an
+    // undo that left a machine out of reach does, and its stop
+    // stands again, as after a power loss took the resume back.
+    let paused = state.join("paused/stop-all-1.json");
+    let mut record = json(&paused);
+    record["resume_read"] = serde_json::json!(true);
+    record["retry_at"] = serde_json::json!(3_600_000);
+    record["retry_wait"] = serde_json::json!(1_800_000);
+    fs::write(&paused, record.to_string()).expect("the record, noting a resume read");
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let mut tending = Tending::default();
+    let _ = minded(&mut tending, &state, 6, &mut here);
+    fs::rename(&kept, &aside).expect("the stop's record set aside");
+    let fresh = minded(&mut Tending::default(), &state, 7, &mut here);
+    let (lines, undone) = minded(&mut tending, &state, 7, &mut here);
+    drop(shut);
+    assert!(
+        fresh == (Vec::new(), [0; 3])
+            && undone[..2] == [1, 1]
+            && lines.len() == 1
+            && lines[0].starts_with(UNASKED),
+        "a stop found standing has the resume and the try its pause notes struck, \
+         and the daemon minds the strike it couldn't write: its record gone at \
+         the next look, the undo is tried then, the hour not waited out, and \
+         says no resume was read; a daemon started since minds nothing and waits \
+         for the try the record names: {fresh:?} {undone:?} {lines:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_resume_read_while_another_stop_held_its_undo_back_is_a_resumes_once_its_record_goes() {
-    let state = scratch("held-back-then-lost");
-    let mut here = machine();
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let (state, mut here, [kept, _]) = alone("held-back-then-lost");
     pause::stop(&plan(), &state, "stop-all-2", "here", 2, &mut here).expect("stops again");
     // The first alone is resumed, as where a copy of it another
     // machine resumed is brought here.
-    let kept = state.join("stops/stop-all-1.json");
     let mut record = json(&kept);
     record["resumed"] = serde_json::json!({"at": 3, "by": "joel"});
     fs::write(&kept, record.to_string()).expect("the first, resumed");
@@ -433,14 +492,12 @@ fn a_resume_read_while_another_stop_held_its_undo_back_is_a_resumes_once_its_rec
     assert!(
         held[..2] == [0, 0]
             && noted == true
-            && !undone.is_empty()
-            && !undone
-                .iter()
-                .any(|line| line.contains("no resume of the stop")),
+            && undone.len() == 2
+            && undone.contains(&"resuming every session on here".to_owned()),
         "a stop resumed while another stands is undone by no look yet, so the look \
          notes the resume it read; its record lost before the other is resumed, \
-         its undo is that resume's, and no line says no resume was read of a stop \
-         Joel resumed: {held:?} {noted} {undone:?}"
+         its undo is that resume's, said as one, and no line says no resume was \
+         read of a stop Joel resumed: {held:?} {noted} {undone:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
