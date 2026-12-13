@@ -45,7 +45,9 @@ areas sharing one would hide one from a reader:
   end, and so does one that hangs up while the command reads
   nothing. An act, a second command, too many bytes, a run that
   says it came from another machine and one placed on another
-  start nothing.
+  start nothing. One placed on a machine that dialled this node,
+  whose link here carries no input, is refused in words that name
+  which machine dialled which, and that link is handed nothing.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
