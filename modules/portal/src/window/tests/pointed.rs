@@ -14,6 +14,7 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
     // look has come until the node has listed them.
     runs(&mut opened, "Looks");
     assert_eq!(opened.gathers(), 1, ":Looks asked the node for none");
+    assert_eq!(opened.recalls(), [""; 0], ":Looks had logs read");
     let said = |opened: &Opened, words: &str| {
         let rows = opened.rows();
         rows.iter().any(|row| row.trim() == words)
@@ -443,6 +444,7 @@ fn return_on_a_look_that_offers_choices_lists_them_and_a_pick_tells_its_session(
     let titled = opened.starting("The plan L30");
     assert!(titled.ends_with("  3 of 3"), "titled by the look: {titled}");
     assert_eq!(opened.rested_on(), "Open it");
+    assert_eq!(opened.recalls(), [""; 0], "a look gone in to had logs read");
     opened.returns(went + Duration::from_secs(2));
     assert_eq!(opened.browsed.try_iter().count(), 1, "it wasn't opened");
     assert_eq!(told(&opened), [], "opening it answered it");

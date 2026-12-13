@@ -102,15 +102,19 @@ impl<Out: Write> Window<Out> {
     /// the same answer holds: each time he comes to one of them,
     /// and as the node's cells change under them. Asked on a
     /// thread of its own, what's asked gives way to what's asked
-    /// after it, so a node that is slow is waited on once.
+    /// after it, so a node that is slow is waited on once. The
+    /// lists of what cells point him at have no log read: nothing
+    /// they show is in one, and a process's first read of this
+    /// machine's logs is of every one of them whole.
     pub(in crate::window) fn read_lines(&mut self) {
         // A finder put away is forgotten, and so lists neither.
-        if matches!(
-            self.finding.lists,
-            Lists::Search | Lists::All | Lists::Quest | Lists::Looks | Lists::Look
-        ) {
+        let lists = self.finding.lists;
+        let searches = matches!(lists, Lists::Search | Lists::All | Lists::Quest);
+        if searches || matches!(lists, Lists::Looks | Lists::Look) {
             // A thread that has gone leaves the lines as last read.
             let _ = self.gathers.send(Asked::Lines);
+        }
+        if searches {
             // What the cells wrote is searched beside what they say,
             // and read as often: each log from where it was left.
             let sessions = wrote::sessions(&cells::sessions(&self.held));
