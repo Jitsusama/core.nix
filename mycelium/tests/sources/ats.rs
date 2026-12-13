@@ -196,6 +196,11 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
         "whether a presence left saying it runs was written within a day",
     ),
     (
+        "link/presence/told/parks.rs",
+        "whether a park of this machine's own that names no wake was written within the \
+         hold it parked in, which has ended",
+    ),
+    (
         "mesh.rs",
         "lays it on the session from what its presence says",
     ),

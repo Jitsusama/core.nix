@@ -1,9 +1,12 @@
 # The Link's Tests, by Area
 
 The link's tests past those in `../mod.rs`, one file to an area, each
-a module of its `tests` that shares its helpers, so that file's tests
-grow no further. An area of more than one file is a folder, and
-`../README.md` says which file is its module:
+a module of its `tests` that shares its helpers.
+Many entries because each area is kept out of `../mod.rs`, so that
+file's tests grow no further, and has a file of its own, so two
+areas sharing one would hide one from a reader. An area of more than
+one file is a folder, and `../README.md` says which file is its
+module:
 
 - `copies_alone.rs`: a link with the machine that keeps copies of the
   quests this machine shares. Nothing crosses it either way but a
@@ -221,6 +224,10 @@ grow no further. An area of more than one file is a folder, and
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link
   that has stood an hour of the runtime's clock.
+- `parks_ended.rs`: a park of this machine's own that names no wake,
+  told ended once the hold it parked in has ended and it has written
+  nothing since, its last word saying no park; and a park written
+  after its hold ended, or one naming a wake, left standing.
 - `person_ends.rs`: the person's end of a hold held here, asked over
   a link its key proved. Asked under a name that is a path it ends
   nothing and takes away nothing beside the held sessions. Asked of
