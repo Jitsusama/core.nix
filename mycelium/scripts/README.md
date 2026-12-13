@@ -485,6 +485,16 @@ Programs run beside the repository rather than built into the command:
   as `lib.threads`. A process a test started in a group of its own
   is not ended and stays on the machine. It is a fail-safe, and the
   cure is the test's own.
+  A half whose build ended well and said no line of the crate
+  compiled built nothing of this tree, so its tests are an earlier
+  build's, of this tree or of another that built in the same target
+  folder: a red, `STALE IS RED`, the half's tests run all the same.
+  Cargo is told to say its lines unhushed and plain, whatever the
+  shell that asked, so the line is there to read. Known wrong: cargo
+  says that line once a package and not once a test program, so a
+  build that made some of a half's programs and held others fresh
+  passes; and a second run of one head over a target it built in
+  before builds nothing and is red, its line saying how to ask again.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
