@@ -35,6 +35,9 @@ use crate::common::{KEEPING, Running, program, program_copied, until};
 use crate::holds_no_secret;
 use serde_json::{Value, json};
 
+#[path = "../../../secret-asks/tests/pipes/mod.rs"]
+mod pipes;
+
 /// The window the stand-in niri says has the keys, by its id.
 const WINDOW: u64 = 7;
 
@@ -584,6 +587,96 @@ fn a_type_the_journal_didnt_take_is_said_aside_with_its_title_by_its_length_alon
     assert!(
         !logged.contains("hunter2"),
         "the secret was logged: {logged}"
+    );
+}
+
+/// That daemon with GitHub listed, both of its doors shut: a pipe
+/// for its standard error, filled until it takes no more, and no
+/// stand-in for its journal bound. Answers the pipe's reading end
+/// and how many bytes filled it.
+fn stuffed(test: &str, desk: &Desk) -> (Running, std::io::PipeReader, usize) {
+    let (reads, writes) = std::io::pipe().expect("a pipe is made");
+    let spare = writes.try_clone().expect("a pipe's end is held twice");
+    Running::logs_to(Stdio::from(writes));
+    let running = started(test, desk, &[]);
+    running
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "asked": true}));
+    let filled = pipes::fill(&spare);
+    (running, reads, filled)
+}
+
+/// What is said of `lines` that went unsaid, in this daemon's name.
+fn unsaid(lines: usize) -> String {
+    format!("passwords: {lines} lines the journal didn't take went unsaid on standard error")
+}
+
+#[test]
+fn a_type_with_both_of_the_daemons_doors_shut_is_typed_and_counted_in_the_daemons_name() {
+    // That a line aside waits on nothing was shown of the engine's
+    // door alone. This daemon's own standard error is the shell's
+    // pipe, and a type's line said there with the pipe full held
+    // the type, and every one after it, until the shell read. The
+    // count of what went unsaid was said in the engine's name,
+    // which this daemon's lines aren't (a council, 2026-12-13).
+    let mut desk = Desk::new("typed-doors-shut");
+    let window = desk.plain();
+    desk.focus(WINDOW, window, "firefox");
+    let (running, reads, filled) = stuffed("typed-doors-shut", &desk);
+    for _ in 0..2 {
+        let typed = type_github(&running);
+        assert_eq!(typed["typed"], true, "{typed}");
+    }
+    assert_eq!(
+        pipes::drained(&reads),
+        ".".repeat(filled),
+        "what the daemon's full standard error holds after two types the journal didn't take"
+    );
+    // The pipe takes again, and the next line said there brings
+    // the count before it: a type tells its line before it answers.
+    let typed = type_github(&running);
+    assert_eq!(typed["typed"], true, "{typed}");
+    let heard = pipes::drained(&reads);
+    let said: Vec<&str> = heard.lines().collect();
+    assert!(
+        said.len() == 2
+            && said[0] == format!("<4>{}", unsaid(2))
+            && said[1].starts_with("<4>passwords: the journal didn't take a line: ")
+            && said[1].ends_with(
+                "; the line said \"typed an entry with a title of 6 bytes into firefox\""
+            ),
+        "what a daemon says on a pipe that takes again, two types' lines gone unsaid: {said:?}"
+    );
+}
+
+#[test]
+fn a_daemon_that_ends_tells_the_journal_how_many_lines_went_unsaid() {
+    // Said only before a later line, the count was never said by a
+    // daemon that had no later line: one the shell ended (a
+    // council, 2026-12-13). Told on its way out, where the journal
+    // takes it by then.
+    let mut desk = Desk::new("typed-way-out");
+    let window = desk.plain();
+    desk.focus(WINDOW, window, "firefox");
+    let (running, reads, filled) = stuffed("typed-way-out", &desk);
+    for _ in 0..2 {
+        let typed = type_github(&running);
+        assert_eq!(typed["typed"], true, "{typed}");
+    }
+    let journal = running.journal();
+    running.close();
+    assert_eq!(
+        told(&journal),
+        format!(
+            "PRIORITY=4\nSYSLOG_IDENTIFIER=passwords\nMESSAGE={}\n",
+            unsaid(2).trim_start_matches("passwords: ")
+        ),
+        "what the journal is told as a daemon ends with two lines gone unsaid"
+    );
+    assert_eq!(
+        pipes::drained(&reads),
+        ".".repeat(filled),
+        "what the daemon's full standard error holds once the journal was told the count"
     );
 }
 
