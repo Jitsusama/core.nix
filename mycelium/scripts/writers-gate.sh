@@ -618,8 +618,9 @@ rule_call="git show 'refs/remotes/origin/main:${rule_at}'"
 rule=$(git show "refs/remotes/origin/main:${rule_at}" 2>> "${L}") ||
   address_red "git could not read the rule of a head's address under origin's main, so nothing" \
     "reads what address the commits of ${H:0:12} bear and nothing was run; what git said stands" \
-    "above this line. \`${rule_call}\` in this checkout says it again: mend what it names, then" \
-    "run this again."
+    "above this line. \`${rule_call}\` in this checkout says it again: where main holds no such" \
+    "file, whoever keeps main's merge rules says how it is mended; else mend what git names," \
+    "then run this again."
 # The log names the rule as it names the program, by the id git gives
 # its text, for whoever holds a pass to main's copy.
 rule_id=$(printf '%s\n' "${rule}" | git hash-object --stdin 2>> "${L}") || rule_id="no id"
