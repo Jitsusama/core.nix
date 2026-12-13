@@ -53,6 +53,24 @@ pub(super) fn main_on(cut: &Cut, from: &str, files: &[(&str, &str)]) -> String {
     laid(&cut.repo, files)
 }
 
+/// A head and two mains, each main moving the head's file far from
+/// the head's line: the one a run was made with, and the one read.
+pub(super) fn far(name: &str) -> (Cut, String, String) {
+    let stood = [(30, "fn kept() {}")];
+    let cut = cut(name, &stood, &[(30, "fn kept() { more(); }")]);
+    let ran = main_on(
+        &cut,
+        &cut.base,
+        &[(BOTH, &text(&[stood[0], (2, "// two")]))],
+    );
+    let main = main_on(
+        &cut,
+        &ran,
+        &[(BOTH, &text(&[stood[0], (2, "// two"), (10, "// ten")]))],
+    );
+    (cut, ran, main)
+}
+
 /// What `cut`'s head is told against `main`, `ran` named as the main
 /// its run was made with, a fourth term that is run passing in seven
 /// seconds.
@@ -71,18 +89,7 @@ fn told(cut: &Cut, main: &str, ran: Option<&str>) -> Option<String> {
 
 #[test]
 fn a_run_main_moved_past_far_from_the_heads_lines_stands_by_each_term() {
-    let stood = [(30, "fn kept() {}")];
-    let cut = cut("past-far", &stood, &[(30, "fn kept() { more(); }")]);
-    let ran = main_on(
-        &cut,
-        &cut.base,
-        &[(BOTH, &text(&[stood[0], (2, "// two")]))],
-    );
-    let main = main_on(
-        &cut,
-        &ran,
-        &[(BOTH, &text(&[stood[0], (2, "// two"), (10, "// ten")]))],
-    );
+    let (cut, ran, main) = far("past-far");
     let said = told(&cut, &main, Some(&ran)).unwrap_or_default();
     fs::remove_dir_all(&cut.repo).unwrap();
     assert!(

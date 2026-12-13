@@ -412,10 +412,10 @@ fn closes(
         ),
         Some(Checked::Failed { seconds, said }) => {
             return Err(format!(
-                "(4) FAILED: {ASKED} ended with a target that doesn't compile, after \
-                 {seconds} s in {JUDGED} on the tree {}, in the tree's own shell: {}; a \
-                 merge that doesn't compile is a red at main, so no yes is said of it, and \
-                 {REMADE}",
+                "(4) FAILED: {ASKED} ended 101, as a target that doesn't compile or a \
+                 manifest cargo can't read does, after {seconds} s in {JUDGED} on the tree \
+                 {}, in the tree's own shell: {}; a merge that doesn't compile is a red at \
+                 main, so no yes is said of it, and {REMADE}",
                 short(tree),
                 plainly(said)
             ));

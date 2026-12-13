@@ -90,10 +90,13 @@ pub fn ran(merge: &Merge) -> Checked {
 
 /// The command that runs [`SCRIPT`] in the shell of the flake `at`,
 /// stopped at the bound and killed ten seconds on where it doesn't
-/// stop.
+/// stop: it and all it started, as one group, so nothing a fetch or
+/// a build left running holds the read of what it said past the
+/// bound. A Ctrl-C at ready's terminal leaves it its bound at most
+/// (`own/asks.rs`).
 fn shell(at: &str) -> Command {
     let mut nix = Command::new("timeout");
-    nix.args(["--foreground", "-k", "10", &WITHIN.to_string()])
+    nix.args(["-k", "10", &WITHIN.to_string()])
         .args(["nix", "develop", at, "-c", "sh", "-c", SCRIPT]);
     nix
 }
@@ -135,7 +138,7 @@ pub(super) fn over(
         .output();
     let seconds = began.elapsed().as_secs();
     let ended = ended.map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => "this machine has no `timeout` to end it by".to_owned(),
+        io::ErrorKind::NotFound => "this machine has no timeout program to end it by".to_owned(),
         _ => format!("it didn't start: {error}"),
     })?;
     let said = String::from_utf8_lossy(&ended.stderr);

@@ -7,28 +7,10 @@ use std::cell::RefCell;
 use std::ffi::OsString;
 use std::fs;
 
-use super::tests::{BOTH, Cut, cut, main_on, text};
+use super::tests::{BOTH, Cut, far, main_on, text};
 use super::{Checked, Merge, RAN_WITH, over};
 use crate::state::short;
 use crate::tests::git_in;
-
-/// A head and two mains, each main moving the head's file far from
-/// the head's line: the one a run was made with, and the one read.
-fn far(name: &str) -> (Cut, String, String) {
-    let stood = [(30, "fn kept() {}")];
-    let cut = cut(name, &stood, &[(30, "fn kept() { more(); }")]);
-    let ran = main_on(
-        &cut,
-        &cut.base,
-        &[(BOTH, &text(&[stood[0], (2, "// two")]))],
-    );
-    let main = main_on(
-        &cut,
-        &ran,
-        &[(BOTH, &text(&[stood[0], (2, "// two"), (10, "// ten")]))],
-    );
-    (cut, ran, main)
-}
 
 /// What `cut`'s head hears against `main`, `ran` named as the main
 /// its run was made with and a fourth term that is run ending as
@@ -81,11 +63,11 @@ fn a_merge_whose_tree_does_not_compile_is_owed_and_says_what_cargo_said() {
             && owed.ends_with(&format!(
                 "; (3) passed: none of the 0 names and 0 quoted strings the head takes out \
                  is in one of the 1 line main added since; (4) FAILED: `cargo check \
-                 --all-targets --locked` ended with a target that doesn't compile, after 31 \
-                 s in mycelium/ on the tree {}, in the tree's own shell: error[E0425]: \
-                 cannot find value `gone`; --> src/a.rs:3:5; a merge that doesn't compile \
-                 is a red at main, so no yes is said of it, and the head is remade on main \
-                 and gated again",
+                 --all-targets --locked` ended 101, as a target that doesn't compile or a \
+                 manifest cargo can't read does, after 31 s in mycelium/ on the tree {}, in \
+                 the tree's own shell: error[E0425]: cannot find value `gone`; --> \
+                 src/a.rs:3:5; a merge that doesn't compile is a red at main, so no yes is \
+                 said of it, and the head is remade on main and gated again",
                 short(&tree)
             )),
         "what a merge that doesn't compile owes didn't say each term, the tree, cargo's \

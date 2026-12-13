@@ -287,14 +287,16 @@ again 43, and one with its `lib.rs` changed 195. A lock file beside
 them lets one ask at a time in. The shell, the fetch of the crates and
 the check have 900 seconds between them. A check that passed is said with its
 seconds, and a run that stands then lands on it. One that ran and
-failed, cargo ending 101 at a target that doesn't compile, withholds the
-yes: a merge that doesn't compile is a red at main the minute it lands.
-It is said with the last 8 lines cargo wrote of an error or where one
-lies, each cut to 200 bytes, and it ends as the head is remade on main
-and gated again. One that couldn't run withholds nothing and stays the
-writer's, said with its why: no nix or no `timeout`, a shell nix
-couldn't make, crates that couldn't be fetched, the 900 seconds passed,
-or a folder another ask holds
+failed, cargo ending 101 as a target that doesn't compile or a manifest
+cargo can't read does, withholds the yes: a merge that doesn't compile
+is a red at main the minute it lands. It is said with the last 8 lines
+cargo wrote of an error or where one lies, each cut to 200 bytes, and it
+ends as the head is remade on main and gated again. A writer who doubts
+a failure removes `fourth/target` under the net's state, and the next
+ask judges from nothing. One that couldn't run withholds nothing and
+stays the writer's, said with its why: no nix or no timeout program, a
+shell nix couldn't make, crates that couldn't be fetched, the 900
+seconds passed, or a folder another ask holds
 (`tools/merge-net/src/ready/which/past/check.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the
