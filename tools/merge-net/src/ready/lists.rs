@@ -60,8 +60,10 @@
 //! not red, it moved. No yes is said over a main that moved
 //! (`stands.rs`), and the weighing made again asks the counts over the
 //! newer, so nothing goes by unjudged. So where no yes was said of
-//! the head, nothing refuses it, and main as the script fetched it is
-//! past the main asked over, that is what is told.
+//! the head, no refusal judged it, and main as the script fetched it
+//! is past the main asked over, that is what is told: a no that
+//! learnt nothing of the head would there bid its writer wait on the
+//! mend of a main that is only gone.
 //!
 //! Asking main is no control for a build: main raises nothing, so the
 //! script builds no reader for it. A machine that builds none of the
@@ -364,10 +366,12 @@ pub fn judged(
 /// [`judged`], of a main that may move while it is asked, `moved`
 /// saying the main the script fetched where that is past `main`. A
 /// yes of the head stands as told, since the script says it only of a
-/// commit that holds main as it fetched it, and so does every
-/// refusal. What else is told, that nothing is held, is told as said
-/// of a main that moved where it did, and never as main's own red
-/// (see the header).
+/// commit that holds main as it fetched it, and so does a refusal
+/// that judged the head, or one said beside a yes of main. What else
+/// is told, that nothing is held or a no that learnt nothing of the
+/// head, is told as said of a main that moved where it did, and
+/// never as main's own red (see the header): such a no bids the
+/// writer wait for a mend of a main that is only gone.
 pub fn over(
     commit: &str,
     main: &str,
@@ -393,7 +397,8 @@ pub fn over(
         },
         builds,
     );
-    if kept.get() || !matches!(told, Ok(Some(_))) {
+    let unjudged = matches!(told, Ok(Some(_)) | Err(No { judged: false, .. }));
+    if kept.get() || !unjudged {
         return told;
     }
     let Some(newer) = moved() else {
@@ -564,3 +569,6 @@ pub fn here(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod unjudged;

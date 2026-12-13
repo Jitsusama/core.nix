@@ -15,13 +15,13 @@ use crate::tests::{commit, git_in, scratch};
 const HEAD: &str = "19d3faf735635eaed94dbe97c44b0450d4a92668";
 
 /// Main's whole name.
-const MAIN: &str = "414af48a954e7b837326d3226147aac810f8873b";
+pub(super) const MAIN: &str = "414af48a954e7b837326d3226147aac810f8873b";
 
 /// What the head lands as.
-const LANDS: &str = "5f0c1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d";
+pub(super) const LANDS: &str = "5f0c1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d";
 
 /// The script's yes.
-const KEEPS: &str = "merge-gate: it keeps the counts";
+pub(super) const KEEPS: &str = "merge-gate: it keeps the counts";
 
 /// A change to each of `files`.
 fn change(files: &[&str]) -> Vec<String> {
@@ -29,7 +29,7 @@ fn change(files: &[&str]) -> Vec<String> {
 }
 
 /// An end 1 on `line`, with nothing said above it.
-fn not(line: &str) -> Said {
+pub(super) fn not(line: &str) -> Said {
     Said::Not {
         line: line.to_owned(),
         above: String::new(),
@@ -212,7 +212,7 @@ fn a_yes_of_what_the_head_lands_as_is_told_and_main_is_asked_nothing() {
 /// next of `of_main`, the last of each standing for every ask after,
 /// on a machine that `builds` or doesn't; and how many asks were made
 /// of each.
-fn weighed(
+pub(super) fn weighed(
     of_head: &[&Said],
     of_main: &[&Said],
     builds: bool,
@@ -240,7 +240,7 @@ fn weighed(
 }
 
 /// How a refusal opens.
-const MOVES: &str = "19d3faf73563 moves mycelium/, whose counts only fall, and main's copy of \
+pub(super) const MOVES: &str = "19d3faf73563 moves mycelium/, whose counts only fall, and main's copy of \
                      mycelium/scripts/merge-gate.sh";
 
 #[test]
@@ -329,54 +329,6 @@ fn mains_own_line_and_an_end_that_judged_neither_hold_nothing() {
         (1, 1),
         "an ask that could tell nothing more was made again"
     );
-}
-
-#[test]
-fn nothing_judged_of_the_head_beside_mains_own_line_is_asked_once_more_and_gets_no_yes() {
-    let refuses = |sha: &str| not(&format!("merge-gate: counts.sh refuses {}", &sha[..NAMED]));
-    let yes = Said::Yes(KEEPS.to_owned());
-    let rose = not("merge-gate: a count rose");
-    let lost = Said::Nothing("it ended 4".to_owned());
-    // A head whose second ask judges is told what that ask said.
-    let (told, asks) = weighed(&[&lost, &yes], &[&refuses(MAIN)], true);
-    assert!(
-        matches!(&told, Ok(Some(told)) if told.ends_with(KEEPS)),
-        "a head the script says yes of at its second ask, beside main's own line, wasn't \
-         told so: {told:?}"
-    );
-    assert_eq!(asks, (2, 1), "the head wasn't asked of exactly once more");
-    let (told, _) = weighed(&[&lost, &rose], &[&refuses(MAIN)], true);
-    assert!(
-        told.as_ref().is_err_and(|no| no.judged
-            && no
-                .why
-                .contains("where of main itself it ends 1 on another line")),
-        "a rise at the head's second ask, beside another line of main's, wasn't refused \
-         as judged: {told:?}"
-    );
-    let (told, _) = weighed(&[&lost, &refuses(LANDS)], &[&refuses(MAIN)], true);
-    assert!(
-        matches!(&told, Ok(Some(told)) if told.contains("so that is main's own")),
-        "a head that ends on main's own line at its second ask was held for it: {told:?}"
-    );
-    // A head that can end the script with nothing judged gets no yes
-    // by it while main is red by its own counts.
-    let (told, asks) = weighed(&[&lost], &[&refuses(MAIN)], true);
-    assert_eq!(
-        told,
-        Err(No {
-            why: format!(
-                "{MOVES} judged nothing of what 19d3faf73563 lands as (it ended 4), twice, \
-                 where it ended 1 of main itself, saying «merge-gate: counts.sh refuses \
-                 414af48a954e»: nothing is judged of the head, and main's own line is no \
-                 yes of it, so ask once more, from another machine or once main is mended"
-            ),
-            judged: false,
-        }),
-        "a head the script twice judged nothing of, beside main's own line, was let by \
-         unjudged or refused as judged"
-    );
-    assert_eq!(asks, (2, 1), "the head wasn't asked of exactly twice");
 }
 
 #[test]
@@ -475,9 +427,24 @@ fn what_is_said_over_a_main_that_moved_is_told_as_that_and_never_as_mains_own_re
     };
     // A line of the script's that main itself ends 1 on.
     let refuses = |sha: &str| not(&format!("merge-gate: counts.sh refuses {}", short(sha)));
+    // Nothing judged of the head beside a line of main's own, and a
+    // line of the head's beside nothing judged of main: each a no
+    // that learnt nothing of the head, over a main that stands.
+    let lost = Said::Nothing("it ended 4".to_owned());
+    let rose = not("merge-gate: a count rose");
+    for (of_head, of_main) in [(&lost, &refuses(MAIN)), (&rose, &lost)] {
+        let stood = told_over(of_head, of_main, false);
+        assert!(
+            stood.as_ref().is_err_and(|no| !no.judged),
+            "a no that learnt nothing of the head, over a main that stands, wasn't said \
+             as that: {stood:?}"
+        );
+    }
     for (of_head, of_main) in [
         (behind(LANDS), behind(MAIN)),
         (refuses(LANDS), refuses(MAIN)),
+        (lost.clone(), refuses(MAIN)),
+        (rose, lost),
     ] {
         let gone = told_over(&of_head, &of_main, true);
         assert!(
