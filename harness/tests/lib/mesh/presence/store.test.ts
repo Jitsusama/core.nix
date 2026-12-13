@@ -1010,6 +1010,11 @@ describe("presences on a host", () => {
 
 		presences.forget("s-1");
 		expect(presences.of("s-1"), "its own forget").toBeUndefined();
+		// One whose file is a folder, which no forget removes, reads gone too.
+		mkdirSync(join(root, "s-2.json"), { recursive: true });
+		presences.publish(presence({ session: "s-2" }));
+		presences.forget("s-2");
+		expect(presences.of("s-2"), "one it can't remove").toBeUndefined();
 	});
 
 	it("see another process's publish within 2 s, never reading on the caller's turn", async () => {
@@ -1074,14 +1079,10 @@ describe("presences on a host", () => {
 
 		// The publish that was out lands late, as a rename stuck in a stall.
 		held.go(0);
-		await vi.waitFor(() => {
-			expect(held.calls.length, "its removal written after it").toBe(2);
-		});
+		await vi.waitFor(() => expect(held.calls.length, "its removal").toBe(2));
 		expect(held.calls[1]?.wanted).toBe(null);
 		held.go(1);
-		expect(existsSync(path), "the publish out never brought it back").toBe(
-			false,
-		);
+		expect(existsSync(path), "never brought back").toBe(false);
 		expect(presences.of("s-1")).toBeUndefined();
 	});
 

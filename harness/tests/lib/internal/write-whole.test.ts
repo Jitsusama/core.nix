@@ -438,11 +438,14 @@ describe("a peer's whole writes", () => {
 		expect(readFileSync(file, "utf8")).toBe("ended");
 	});
 
-	it("tell its writer a file once its latest lands, on the thread and off it", async () => {
+	it("tell its writer a file once its latest lands, on the thread and off it, failing no write where the telling throws", async () => {
 		const file = join(dir, "a.json");
 		const held = heldWrites();
-		const onDisk = vi.fn();
-		const writes = wholeWrites({ write: held.write, onDisk });
+		const onDisk = vi.fn(() => {
+			throw new Error("its reader threw");
+		});
+		const failed = vi.fn();
+		const writes = wholeWrites({ write: held.write, onDisk, failed });
 
 		writes.ask(file, "one");
 		writes.ask(file, "two");
@@ -465,6 +468,7 @@ describe("a peer's whole writes", () => {
 				[file, null],
 			]);
 		});
+		expect(failed, "a telling that threw failed none").not.toHaveBeenCalled();
 	});
 
 	// On a reload a conversation's old runtime settles and its new one
