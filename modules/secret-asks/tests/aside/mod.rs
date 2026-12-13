@@ -16,7 +16,7 @@
 //! a file, a device and a folder.
 
 use std::fs::{File, Permissions};
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::os::fd::{AsFd, AsRawFd};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixDatagram, UnixStream};
@@ -52,6 +52,33 @@ fn a_reading() -> String {
         from: None,
     };
     reading::line(&ask, Outcome::Released, Some(300))
+}
+
+/// Waits until nothing reads what `to` writes to any longer: until
+/// the last description of a pipe's reading end, or of a stream's far
+/// end, is closed. A case that drops its own is not there yet: a
+/// program another case starts holds a copy of every description in
+/// this process from its fork until its exec, and a line said in
+/// between is taken, so on a machine under load a case counted no
+/// line unsaid where it wanted one (seen 2026-12-13). No time is
+/// waited out: the kernel says when the last is closed.
+fn read_by_nobody(to: &impl AsFd) {
+    let mut asked = libc::pollfd {
+        fd: to.as_fd().as_raw_fd(),
+        events: 0,
+        revents: 0,
+    };
+    while asked.revents & (libc::POLLERR | libc::POLLHUP) == 0 {
+        // SAFETY: `asked` is one entry that lives through the call,
+        // given with a count of one, and its descriptor is held open
+        // by `to`. The call keeps nothing past its return.
+        let found = unsafe { libc::poll(&raw mut asked, 1, -1) };
+        assert!(
+            found >= 0 || std::io::Error::last_os_error().kind() == ErrorKind::Interrupted,
+            "the wait for a pipe's last reader to go failed: {}",
+            std::io::Error::last_os_error()
+        );
+    }
 }
 
 /// What `then` answers, on a thread of its own.
@@ -339,9 +366,11 @@ fn a_line_said_where_nobody_reads_any_longer_is_counted_and_ends_nothing() {
     // the line is counted and the one who said it carries on.
     let (from, to) = std::io::pipe().expect("a pipe is made");
     drop(from);
+    read_by_nobody(&to);
     let pipe = Aside::new("secret-asks", to);
     let (to, from) = UnixStream::pair().expect("a pair of sockets is made");
     drop(from);
+    read_by_nobody(&to);
     let stream = Aside::new("secret-asks", to);
     for said in 1..=2 {
         pipe.say("a line");
@@ -363,10 +392,12 @@ fn a_pipe_whose_reader_goes_once_its_door_is_made_counts_each_later_line() {
     // being ignored: no case wrote to such a pipe (a council,
     // 2026-12-13).
     let (from, to) = std::io::pipe().expect("a pipe is made");
+    let ours = to.try_clone().expect("the writing end is held twice");
     let aside = Aside::new("secret-asks", to);
     aside.say("while read");
     let read = drained(&from);
     drop(from);
+    read_by_nobody(&ours);
     for said in 1..=2 {
         aside.say("a line");
         assert_eq!(
@@ -376,6 +407,39 @@ fn a_pipe_whose_reader_goes_once_its_door_is_made_counts_each_later_line() {
              what was read"
         );
     }
+}
+
+#[test]
+fn a_pipe_is_read_by_nobody_only_once_each_copy_of_its_reader_is_closed() {
+    // The cases here that drop their reader took the pipe for unread
+    // at once, and a copy of the reader held elsewhere for a moment,
+    // as a program started by another case holds one from its fork to
+    // its exec, had a line taken that was wanted counted. Here another
+    // thread holds the copy until it is told: a line said under it is
+    // taken, and one said after the wait for it is counted.
+    let (from, to) = std::io::pipe().expect("a pipe is made");
+    let copy = from.try_clone().expect("the reading end is held twice");
+    let ours = to.try_clone().expect("the writing end is held twice");
+    let aside = Aside::new("secret-asks", to);
+    drop(from);
+    aside.say("while a copy is held");
+    let held = aside.unsaid();
+    let (go, told) = mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            let _ = told.recv();
+            drop(copy);
+        });
+        go.send(()).expect("the thread that holds the copy is told");
+        read_by_nobody(&ours);
+        aside.say("a line");
+    });
+    assert_eq!(
+        (held, aside.unsaid()),
+        (0, 1),
+        "the lines counted unsaid while a copy of the pipe's reader was held elsewhere, and \
+         once the wait for it to close was over and one more was said"
+    );
 }
 
 /// A pipe with a name, in a folder of the case's own: its reading
@@ -520,6 +584,7 @@ fn lines_said_by_many_threads_at_once_are_each_counted() {
     // said lines from two threads (a council, 2026-12-13).
     let (from, to) = std::io::pipe().expect("a pipe is made");
     drop(from);
+    read_by_nobody(&to);
     let aside = Aside::new("secret-asks", to);
     std::thread::scope(|scope| {
         for _ in 0..8 {
@@ -691,6 +756,7 @@ fn a_count_of_lines_unsaid_is_told_to_the_journal_once_it_takes_a_line_again() {
     let path = folder("journal-back").join("journal.sock");
     let (from, to) = std::io::pipe().expect("a pipe is made");
     drop(from);
+    read_by_nobody(&to);
     let aside = Aside::new("passwords", to);
     told::say_by(&path, 6, "one the journal wasn't there for", &aside);
     reading::send_by(&path, &a_reading(), &aside);
