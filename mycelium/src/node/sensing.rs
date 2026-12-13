@@ -1882,6 +1882,7 @@ mod tests {
     use crate::store::memory::Memory;
 
     mod parked;
+    mod waited;
     mod waits;
 
     const TERN: &str = "changes/git.example/jsama/tern";
@@ -2686,11 +2687,8 @@ mod tests {
         assert!(!sensing.behind(), "and nothing waits any longer");
         assert_eq!(
             sensing.keep(judged(&untold), 32_000),
-            [
-                format!("mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"),
-                waits.to_owned(),
-            ],
-            "a look that stops telling lowers it at once, and it waits anew"
+            [waits.to_owned(),],
+            "a look that stops telling lowers it at once, said as one that waits anew"
         );
 
         let sensing = Sensing::at(None);
@@ -5699,17 +5697,22 @@ mod tests {
              cell and no more"
         );
         let said = crate::lines::said();
-        for line in [
-            format!("mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"),
-            format!("mycelium: EVIL senses {TERN}/7 (sense@0)"),
-        ] {
-            assert!(said.contains(&line), "{line} is said: {said:?}");
-        }
-        let kept = format!("no longer senses {TERN}/12");
+        let line = format!("mycelium: EVIL senses {TERN}/7 (sense@0)");
+        assert!(said.contains(&line), "{line} is said: {said:?}");
+        let waits = "didn't tell the fence of AAAAAA, with 1 sense waiting on it";
         assert!(
-            !said.iter().any(|line| line.contains(&kept)),
-            "and neither takes the other's place: {said:?}"
+            said.iter().any(|line| line.contains(waits)),
+            "its own sense the twin's fence shuts waits on a look: {said:?}"
         );
+        for kept in [
+            format!("no longer senses {TERN}/12"),
+            format!("no longer senses {SKIFF}/3"),
+        ] {
+            assert!(
+                !said.iter().any(|line| line.contains(&kept)),
+                "and neither takes the other's place, nor is a wait said as a lowering: {said:?}"
+            );
+        }
     }
 
     #[tokio::test]
