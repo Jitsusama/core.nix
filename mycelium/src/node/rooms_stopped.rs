@@ -35,7 +35,6 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
-use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
@@ -44,6 +43,16 @@ use crate::starts_of::{Ended, Reached, Short, Stands};
 use crate::store::Store;
 use crate::take::told;
 use crate::wire::StartsAct;
+
+// Beside this file and not below it: a folder named for this file
+// would give the new one a path that holds a word the crate is
+// leaving.
+#[path = "stop_record.rs"]
+mod stop_record;
+use stop_record::Unkept;
+
+/// How a write of the record ended: whole, or short ([`Unkept`]).
+type Written = Result<(), Unkept>;
 
 /// Whose word a room's starts stand by, as this node keeps it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,7 +190,9 @@ pub(super) struct Rooms {
     /// where the person's stop said here stands, then a line for
     /// each room, `ours MACHINE` or `theirs MACHINE`. A program able
     /// to write there could have a resume pass a room over or lift
-    /// one, as it could lift the stop itself.
+    /// one, as it could lift the stop itself. The record is read
+    /// from the name a later build keeps it under where that stands
+    /// ([`stop_record::read`]), and written under this one alone.
     file: PathBuf,
     kept: Mutex<Kept>,
     /// One turn a room, so a room is asked what it is owed, and a
@@ -206,13 +217,15 @@ fn named_plainly(machine: &str) -> bool {
 }
 
 impl Rooms {
-    /// The record kept in `file`, read back: a line it can't read
-    /// is passed over alone, and a file it can't read at all leaves
-    /// it empty, saying why once ([`Self::unread`]).
+    /// The record kept in `file`, read back, or the one kept under
+    /// its later name where that stands ([`stop_record::read`]): a
+    /// line it can't read is passed over alone, and a file it can't
+    /// read at all leaves it empty, saying which and why once
+    /// ([`Self::unread`]).
     pub(super) fn at(file: PathBuf) -> Self {
         let mut kept = Kept::default();
-        match std::fs::read_to_string(&file) {
-            Ok(lines) => {
+        match stop_record::read(&file) {
+            Ok(Some(lines)) => {
                 for line in lines.lines() {
                     match line.split_once(' ') {
                         None if line == "stop" => kept.reaching = true,
@@ -226,8 +239,8 @@ impl Rooms {
                     }
                 }
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => kept.unread = Some(error.to_string()),
+            Ok(None) => {}
+            Err(why) => kept.unread = Some(why),
         }
         if !kept.reaching {
             // A room is the person's by name only while the stop said
@@ -257,13 +270,14 @@ impl Rooms {
     }
 
     /// Writes the record whole, beside its file and then over it, or
-    /// takes the file away where nothing is left to keep.
-    fn write(&self, kept: &Kept) -> io::Result<()> {
+    /// takes the file away where nothing is left to keep. Either
+    /// way the one under the later name is taken away after
+    /// ([`stop_record::later_gone`]), so what is read back is never
+    /// older than this, but by a node stopped between the two.
+    fn write(&self, kept: &Kept) -> Written {
         if !kept.reaching && kept.rooms.is_empty() {
-            return match std::fs::remove_file(&self.file) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            };
+            stop_record::gone(&self.file)?;
+            return stop_record::later_gone(&self.file);
         }
         let mut lines = String::new();
         if kept.reaching {
@@ -274,11 +288,12 @@ impl Rooms {
         }
         let beside = self.file.with_extension("rooms.new");
         std::fs::write(&beside, lines)?;
-        std::fs::rename(&beside, &self.file)
+        std::fs::rename(&beside, &self.file)?;
+        stop_record::later_gone(&self.file)
     }
 
-    /// Why the record couldn't be read as this node started, said
-    /// once.
+    /// Which file of the record couldn't be read as this node
+    /// started, and why, said once.
     fn unread(&self) -> Option<String> {
         self.lock().unread.take()
     }
@@ -289,7 +304,7 @@ impl Rooms {
     /// stop said twice, changes nothing here but this: a room whose
     /// last ask ended unknown is asked once more for it, and no
     /// other room is.
-    fn reach(&self, stands: bool) -> io::Result<()> {
+    fn reach(&self, stands: bool) -> Written {
         let mut kept = self.lock();
         if kept.reaching == stands {
             kept.asked.retain(|_, put| put.fared.known());
@@ -410,7 +425,7 @@ impl Rooms {
     }
 
     /// Keeps `machine` as stopped by this node's word.
-    fn ours(&self, machine: &str) -> io::Result<()> {
+    fn ours(&self, machine: &str) -> Written {
         let mut kept = self.lock();
         if kept.rooms.insert(machine.to_owned(), Whose::Ours) == Some(Whose::Ours) {
             return Ok(());
@@ -419,7 +434,7 @@ impl Rooms {
     }
 
     /// Keeps nothing of `machine` any more, where it was this node's.
-    fn let_go(&self, machine: &str) -> io::Result<()> {
+    fn let_go(&self, machine: &str) -> Written {
         let mut kept = self.lock();
         if kept.rooms.get(machine) != Some(&Whose::Ours) {
             return Ok(());
@@ -446,11 +461,7 @@ impl Rooms {
     /// on none: an ask of such a room out as this runs may keep it
     /// again where the room answered before its link went, and the
     /// next answer lets that go.
-    fn forget(
-        &self,
-        gone: &BTreeSet<String>,
-        reached: &[(String, u64)],
-    ) -> (Vec<String>, io::Result<()>) {
+    fn forget(&self, gone: &BTreeSet<String>, reached: &[(String, u64)]) -> (Vec<String>, Written) {
         let mut kept = self.lock();
         let linked = |machine: &str| reached.iter().any(|(one, _)| one == machine);
         let forgotten: BTreeSet<String> = (kept.rooms.keys())
@@ -475,7 +486,7 @@ impl Rooms {
     /// name: theirs while the stop said here stands, and otherwise
     /// owed no resume of it any more. What that changed, and whether
     /// it was written down.
-    fn by_name(&self, machine: &str) -> (Option<ByName>, io::Result<()>) {
+    fn by_name(&self, machine: &str) -> (Option<ByName>, Written) {
         let mut kept = self.lock();
         if !named_plainly(machine) {
             return (None, Ok(()));
@@ -723,15 +734,24 @@ impl<S: Store> Shared<S> {
     }
 
     /// Says where the record of the rooms reached couldn't be
-    /// written down. What this node does goes on from what it holds,
-    /// so only a restart reads the older record.
-    fn rooms_kept(&self, written: io::Result<()>) {
-        if let Err(error) = written {
-            said!(
+    /// written down, or was and the file under its later name
+    /// couldn't be taken away after. What this node does goes on
+    /// from what it holds, so only a restart reads the older record.
+    fn rooms_kept(&self, written: Written) {
+        match written {
+            Ok(()) => {}
+            Err(Unkept::Unwritten(error)) => said!(
                 "the rooms {}'s stop of agents' starts reached couldn't be written down, so \
                  a node started again here reads them as they were written last: {error}",
                 self.machine
-            );
+            ),
+            Err(Unkept::Stands(later, error)) => said!(
+                "the machines {}'s stop of agents' starts reached were written down, but {} \
+                 beside them couldn't be taken away, so a node started again here reads that \
+                 in their place: {error}",
+                self.machine,
+                later.display()
+            ),
         }
     }
 }
