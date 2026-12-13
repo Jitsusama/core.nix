@@ -19,9 +19,12 @@
   # list is the file's list after, whole, so a row a hand added leaves,
   # and declaring an empty list takes every row out, which is the mend
   # the option names for a row the harness refuses. A machine declaring
-  # rows has its switch stop where the file doesn't hold them after: the
-  # activation is run as it is laid, over a config the test names, with
-  # stand-ins for the two words Home Manager gives it, under its `set`.
+  # rows has its switch fail where the file doesn't hold them after, by
+  # an entry of its own sorted after every other, so the stop loses none
+  # of them: the two entries are run as they are laid, over a config the
+  # test names, with stand-ins for the two words Home Manager gives them,
+  # under its `set`, and with this system's builds of the two programs
+  # they name, since the workstation is always Linux.
   pi-harness-takes-its-settings =
     let
       settings.sections = {
@@ -53,14 +56,33 @@
           forgets = false;
         }
       );
-      script = home.home.activation.piHarnessTakesItsSettings.data or "";
+      entries = home.home.activation;
+      script = entries.piHarnessTakesItsSettings.data or "";
+      asked = entries.${holds}.data or "";
+      holds = "piHarnessHoldsItsRows";
+      others = lib.remove holds (lib.attrNames entries);
+      # The entries the stop isn't sorted after, and those sorted after it.
+      unawaited = lib.subtractLists (entries.${holds}.after or [ ]) others;
+      later = lib.filter (name: lib.elem holds entries.${name}.after) others;
       laid = pkgs.writeText "pi-harness-takes-its-settings-laid.sh" (
         ''
           set -eu
           run() { "$@"; }
           errorEcho() { echo "$@" >&2; }
         ''
-        + lib.replaceStrings [ "/home/someone${file}" ] [ "\"$1\"" ] script
+        +
+          lib.replaceStrings
+            [
+              "/home/someone${file}"
+              (builtins.unsafeDiscardStringContext activated)
+              (builtins.unsafeDiscardStringContext (lib.getExe workstation.pkgs.jq))
+            ]
+            [
+              "\"$1\""
+              program
+              (lib.getExe pkgs.jq)
+            ]
+            (builtins.unsafeDiscardStringContext (script + asked))
       );
       rowless =
         (account (
@@ -72,7 +94,7 @@
               }
             ];
           }
-        )).home.activation.piHarnessTakesItsSettings.data or "";
+        )).home.activation;
       # A Mac builds its own program, so only the file it names is held.
       mac = account (bareDarwin [
         self.darwinModules.workstation
@@ -87,9 +109,26 @@
     assert lib.assertMsg (
       lib.hasInfix "pi-settings" macScript && lib.hasInfix "/Users/someone${file}" macScript
     ) "A Mac's activation doesn't run the settings program over the harness's config file.";
-    assert lib.assertMsg (lib.hasInfix "|| :" script && lib.hasInfix "/home/someone${file}" script)
+    assert lib.assertMsg
+      (
+        lib.hasInfix "|| :" script
+        && lib.hasInfix "/home/someone${file}" script
+        && lib.hasInfix "/home/someone${file}" asked
+        && lib.hasInfix "exit 1" asked
+      )
       "A harness config left not JSON would stop the rest of the switch before it is asked whether it holds the machine's rows, or the activation names another file than the check runs it over. Keep the settings program's failure skipped in modules/pi/harness-settings.nix, and the file it is given the home's own.";
-    assert lib.assertMsg (lib.hasInfix "|| :" rowless && !lib.hasInfix "errorEcho" rowless)
+    assert lib.assertMsg
+      (unawaited == [ ] && later == [ ] && (entries.${holds}.before or [ "" ]) == [ ])
+      "A switch failing over its harness config would lose a step of the account's switch: Home Manager runs its entries as one script that ends at the first to fail, and ${holds} ${
+        if unawaited != [ ] then
+          "isn't sorted after ${toString unawaited}"
+        else
+          "is sorted before another (${toString later}), by that entry's word or its own"
+      }. Sort it after every other entry in modules/pi/harness-settings.nix, and sort none after it.";
+    assert lib.assertMsg (mac.home.activation ? ${holds})
+      "A Mac declaring places it hides isn't asked whether its harness config holds them after its switch. Lay ${holds} on a Mac too in modules/pi/harness-settings.nix.";
+    assert lib.assertMsg
+      (lib.hasInfix "|| :" (rowless.piHarnessTakesItsSettings.data or "") && !(rowless ? ${holds}))
       "A machine declaring settings and no hidden place has its switch stopped by its harness config, or isn't given the settings program. Ask whether the rows took only where rows are declared, in modules/pi/harness-settings.nix.";
     assert lib.assertMsg (
       !(account workstation).home.activation ? piHarnessTakesItsSettings

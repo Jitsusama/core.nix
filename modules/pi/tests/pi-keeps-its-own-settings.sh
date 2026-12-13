@@ -46,6 +46,13 @@ if "$program" "$file"; then
 fi
 [ "$(cat "$file")" = '{"theme":' ] || fail "a file that isn't JSON was changed: $(cat "$file")"
 
+# jq merges each of two objects, so the pair would be written as two.
+echo '{} {}' > "$file"
+if "$program" "$file"; then
+  fail "a file holding two objects was taken"
+fi
+[ "$(cat "$file")" = '{} {}' ] || fail "a file holding two objects was changed: $(cat "$file")"
+
 rm "$file"
 "$program" "$file"
 holds '.compaction.reserveTokens == 64000' "a missing file wasn't made with core's settings"

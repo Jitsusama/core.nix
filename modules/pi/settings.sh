@@ -12,16 +12,17 @@ pi-settings  put the settings declared for pi in pi's file
   Keeps every key pi wrote and gives the declared ones
   their values. A setting declared last time and not now
   goes, unless pi's file holds another value for it. A
-  file that isn't JSON is left for a person to look at;
-  one of blanks alone is written as an empty one is.
-  Every switch runs it.
+  file that isn't one JSON object, as one that isn't
+  JSON, holds two or holds a list, is left for a person
+  to look at; one of blanks alone is written as an empty
+  one is. Every switch runs it.
 
 EXAMPLES
   pi-settings ~/.pi/agent/settings.json
 
 EXIT
   0   done, or nothing to change
-  1   the file isn't JSON, so it's left as it is
+  1   the file isn't one JSON object, so it's left as it is
   64  asked wrongly
 EOF
   exit 0
@@ -49,6 +50,14 @@ if [ -s "$file" ]; then
   # reads none from it and says so of nothing, so it would be left as
   # it is, unsaid.
   [[ $current =~ [^[:space:]] ]] || current='{}'
+fi
+# Asked before anything is made beside the file. jq merges each of two
+# objects and writes both, so a file of two would be written over as two
+# and said as done.
+if ! jq -se 'length == 1 and (.[0] | type == "object")' <<< "$current" > /dev/null 2>&1; then
+  printf '%s\n' "pi-settings: $file isn't one JSON object, so it's left as it is." \
+    "  Mend it by hand or move it aside, then switch again." >&2
+  exit 1
 fi
 before='{}'
 if [ "$forgets" = yes ] && [ -s "$ledger" ] &&
@@ -82,7 +91,8 @@ forget='
   | . * $now'
 if ! jq --slurpfile declared "$DECLARED" --argjson before "[$before]" "$forget" \
   <<< "$current" > "$merged"; then
-  echo "pi-settings: $file isn't JSON, so it's left as it is" >&2
+  printf '%s\n' "pi-settings: $file couldn't be merged with what is declared, so it's left" \
+    "  as it is. jq's line above says why; mend what it names, then switch again." >&2
   exit 1
 fi
 # The record first names what was declared and what is now, then pi's file

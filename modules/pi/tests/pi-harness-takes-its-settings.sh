@@ -7,8 +7,10 @@
 # machine's hidden places leaves, and a program declaring an empty list
 # takes every row out. Then runs the activation a machine declaring rows
 # is laid, a script taking the config's path: it ends well where the file
-# holds the rows after, a file of blanks alone among them, and stops, said,
-# where the file isn't JSON, holds two configs or can't be written.
+# holds the rows after, among them a file of blanks alone, one of no
+# bytes, none at all and none in a folder not yet made, and stops, said,
+# where the file isn't JSON, holds two configs or a list, each left as
+# it stood, or can't be written.
 # usage: pi-harness-takes-its-settings.sh <the program>
 #   <one declaring an empty list> <the activation as laid>
 set -euo pipefail
@@ -28,7 +30,7 @@ stops() {
       "this machine declares: stop it in modules/pi/harness-settings.nix"
     exit 1
   fi
-  grep -q 'then switch again\.$' "$work/said" || {
+  grep -q '^pi-harness: .*then switch again\.$' "$work/said" || {
     said=$(< "$work/said")
     echo "a switch stopped over a config that $2 without ending by what" \
       "mends it: $said"
@@ -77,30 +79,56 @@ left=$(find "$work" -name 'config.json.*')
   exit 1
 }
 
-rows='.sections.workplace.hidden == [{"home": ".local/state/tideline/"}]'
-for before in '{"version":1}' '   ' ''; do
-  printf '%s\n' "$before" > "$file"
-  bash "$laid" "$file" 2> "$work/said" || {
+# Holds that the activation, run over the config at $1, which $2, ends
+# well and leaves the declared rows in it.
+lays() {
+  bash "$laid" "$1" 2> "$work/said" || {
     said=$(< "$work/said")
-    echo "a switch stopped over a config it could lay the rows in ($before): $said"
+    echo "a switch stopped over a config it could lay the rows in, one that" \
+      "$2: $said"
     exit 1
   }
-  jq -e "$rows" "$file" > /dev/null || {
-    written=$(< "$file")
-    echo "a switch ended as done and the config holds no declared row: $written"
+  jq -e '.sections.workplace.hidden == [{"home": ".local/state/tideline/"}]' \
+    "$1" > /dev/null || {
+    written=$(< "$1")
+    echo "a switch ended as done over a config that $2, and it holds no" \
+      "declared row: $written"
     exit 1
   }
-done
-
-echo 'not json' > "$file"
-stops "$file" "isn't JSON"
-[ "$(< "$file")" = 'not json' ] || {
-  echo "a config that isn't JSON was written over rather than left to be read"
-  exit 1
 }
 
-echo '{} {}' > "$file"
-stops "$file" 'holds two configs'
+echo '{"version":1}' > "$file"
+lays "$file" 'holds no section'
+echo '   ' > "$file"
+lays "$file" 'holds blanks alone'
+: > "$file"
+lays "$file" 'holds no byte'
+rm -f "$file"
+lays "$file" "isn't there"
+lays "$work/new/pi/config.json" "isn't there, nor its folder"
+
+# Holds that the activation stops over a config holding $1, which $2,
+# and leaves it as it stood.
+leaves() {
+  printf '%s\n' "$1" > "$file"
+  stops "$file" "$2"
+  [ "$(< "$file")" = "$1" ] || {
+    written=$(< "$file")
+    echo "a config that $2 was written over rather than left to be read:" \
+      "$written"
+    exit 1
+  }
+  grep -q "isn't one JSON object" "$work/said" || {
+    said=$(< "$work/said")
+    echo "a switch stopped over a config that $2 and the settings program" \
+      "didn't say so above the stop, which sends the person to its line: $said"
+    exit 1
+  }
+}
+
+leaves 'not json' "isn't JSON"
+leaves '{} {}' 'holds two configs'
+leaves '[]' 'holds a list'
 
 mkdir "$work/shut"
 chmod 0500 "$work/shut"

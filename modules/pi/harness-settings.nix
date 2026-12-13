@@ -18,7 +18,9 @@ let
   file = "${config.xdg.configHome}/pi/agentic-harness.pi/config.json";
   # Whether the file is one config holding the declared list, whole.
   took = "length == 1 and .[0].sections.workplace.hidden == $rows";
-  unlaid = "pi-harness: ${file} doesn't hold the places this machine declares it hides of its own (${toString (builtins.length rows)}) after its settings were laid, so the harness would hide none of them, or run nothing fenced, and the switch stops here. Mend the file by hand, outside the fence, where the line above says it isn't JSON, or see that this account can write it and its folder, then switch again.";
+  unlaid = "pi-harness: ${file} doesn't hold the places this machine declares it hides of its own (${toString (builtins.length rows)}) after its settings were laid, so the harness would hide none of them, or run nothing fenced, and the switch ends as failed, its other steps done. Mend the file by hand, outside the fence, where pi-settings said above that it isn't one JSON object, or see that this account can write it and its folder, then switch again.";
+  # The entry that asks whether the file holds the rows.
+  holds = "piHarnessHoldsItsRows";
 in
 {
   options.jitsusama.pi.harness.settings = lib.mkOption {
@@ -62,9 +64,11 @@ in
       the next switch of a machine that declares settings may write the
       config there again.
 
-      A folder a row names is made before a fenced command runs, where the
-      folder above it stands and a command could write there, so that none
-      can lay a file or a link in its place first. A file
+      A folder a row names is made before a fenced command runs where a
+      command could write there, which is below a hidden folder of the
+      home's top and outside every read-only path, so that none can lay a
+      file or a link in its place first. It is made only where each folder
+      above it stands, none of them a link. A file
       a row names is never made: a fenced command that makes a folder or a
       link at its place stops fenced work until that is taken away outside
       the fence.
@@ -75,10 +79,12 @@ in
       a generation that declares no list leaves the file's as it was, so
       going back to one doesn't take a refused row out: declare the row
       mended, or an empty list, or mend the file itself outside the fence.
-      A switch of a machine that declares rows stops, saying so, where the
-      file doesn't hold them once its settings are laid, as where the file
-      isn't JSON or can't be written, rather than end as done with a place
-      left shown.
+      A switch of a machine that declares rows ends as failed, saying so,
+      where the file doesn't hold them once its settings are laid, as where
+      the file isn't one JSON object or can't be written, rather than end
+      as done with a place left shown. It is asked after every other step
+      of the account's switch, so none of them is lost to it, and fails
+      so at each switch and boot until the file is mended.
 
       They hide a place from the harness's fenced commands and file tools
       alone. A command a secret ask releases reads the harness's published
@@ -104,12 +110,8 @@ in
       }
     ];
 
-    # A file left not JSON is said and skipped rather than stopping the rest
-    # of the switch, since a person edits it by hand. Where this machine
-    # declares places it hides, a file that doesn't hold them after stops
-    # the switch there instead, said: the harness would hide none of them,
-    # or run nothing fenced, and a switch ending as done would say neither.
-    # Kept in Nix as a splice of the program, the file and the rows.
+    # A file left not one JSON object is said and skipped rather than
+    # stopping the rest of the switch, since a person edits it by hand.
     home.activation.piHarnessTakesItsSettings = lib.mkIf (settings != { }) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${
@@ -120,12 +122,22 @@ in
             }
           )
         } ${lib.escapeShellArg file} || :
-        ${lib.optionalString namesHidden ''
-          run ${lib.getExe pkgs.jq} -se --argjson rows ${lib.escapeShellArg (builtins.toJSON rows)} ${lib.escapeShellArg took} ${lib.escapeShellArg file} > /dev/null 2>&1 || {
-            errorEcho ${lib.escapeShellArg unlaid}
-            exit 1
-          }
-        ''}
+      ''
+    );
+
+    # Where this machine declares places it hides, a file that doesn't hold
+    # them once its settings are laid fails the switch, said: the harness
+    # would hide none of them, or run nothing fenced, and a switch ending
+    # as done would say neither. Home Manager runs its entries as one
+    # script that ends at the first to fail, so this one is sorted after
+    # every other, and its stop loses none of them. Kept in Nix as a
+    # splice of the file and the rows.
+    home.activation.${holds} = lib.mkIf namesHidden (
+      lib.hm.dag.entryAfter (lib.remove holds (lib.attrNames config.home.activation)) ''
+        run ${lib.getExe pkgs.jq} -se --argjson rows ${lib.escapeShellArg (builtins.toJSON rows)} ${lib.escapeShellArg took} ${lib.escapeShellArg file} > /dev/null 2>&1 || {
+          errorEcho ${lib.escapeShellArg unlaid}
+          exit 1
+        }
       ''
     );
   };
