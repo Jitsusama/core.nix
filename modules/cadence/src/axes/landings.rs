@@ -36,7 +36,10 @@ use super::readings::count;
 use super::{Bar, Reading, shown};
 use crate::records::{self, Look};
 use crate::{DAY, command};
-pub use mirror::{IN_CORE, gather_harness, harness_mirror, harness_of_core, in_core, in_core_at};
+pub use mirror::{
+    IN_CORE, commit_of, gather_harness, harness_mirror, harness_of_core, in_core, in_core_at,
+    installed_from,
+};
 
 /// How many days back the changes and the bill are read: the newest
 /// settled day and the seven before it, with a day to spare for the bill's

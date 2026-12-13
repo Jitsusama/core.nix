@@ -57,8 +57,8 @@ fn held(
     unrun_at(&changes, &repos, "", &revs, kept.path())
 }
 
-/// Why a judging holds each of core's `changes`, as [`held`] judges
-/// them, on a machine running the pi `hosts` and no conversation, and
+/// Why a judging holds each of `changes`, as [`held`] judges them, on
+/// a machine running the pi `hosts` and no conversation, and
 /// the first installs it keeps: the judging is given the hosts, so it
 /// reads none of this machine's.
 fn held_with(
@@ -77,14 +77,15 @@ fn held_with(
         firsts: BTreeMap::new(),
         now_firsts: std::cell::RefCell::default(),
         in_core: std::cell::OnceCell::new(),
+        installed_in_core: std::cell::OnceCell::new(),
         hosts: std::cell::OnceCell::from(Some(hosts.to_vec())),
         talks: std::cell::OnceCell::from(Some(Vec::new())),
         services: std::cell::OnceCell::new(),
     };
-    let path = core.0.to_string_lossy();
+    // Each change is asked of its own repository, as the hour asks it.
     let whys = changes
         .iter()
-        .map(|change| judging.why(change, &path))
+        .map(|change| judging.why(change, &repos[&change.repo].to_string_lossy()))
         .collect();
     (whys, judging.now_firsts.into_inner())
 }
@@ -235,7 +236,7 @@ fn a_core_change_to_the_harness_alone_runs_by_the_install_with_no_switch_read() 
 }
 
 #[test]
-fn a_mirror_that_isnt_cores_yet_holds_a_core_change_as_the_hours_own() {
+fn an_install_that_isnt_cores_yet_holds_a_change_as_the_hours_own() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let (core, merges) = merged(
         root.path(),
@@ -264,18 +265,6 @@ fn a_mirror_that_isnt_cores_yet_holds_a_core_change_as_the_hours_own() {
          said to wait on a fetch, or was asked of core's checkout, which has no revision \
          of the install's"
     );
-    // Nothing an owner or a later hour does mends either, so each is
-    // the hour's own and lasts, and a passing wait for a fetch doesn't.
-    for lasting in [NOT_TURNED, OLD_HISTORY] {
-        assert!(
-            lasting.starts_with(UNSEEN) && LASTING.contains(&lasting),
-            "«{lasting}» was its owner's to mend, or passed with the hour"
-        );
-    }
-    assert!(
-        NOT_FETCHED.starts_with(UNSEEN) && !LASTING.contains(&NOT_FETCHED),
-        "a change waiting on a fetch was its owner's to mend, or held for good"
-    );
     // A change of the harness's own repository is found by its number
     // there, and never in a mirror that is core's, whose #1 is core's.
     let old = [change("harness", 1)];
@@ -284,10 +273,83 @@ fn a_mirror_that_isnt_cores_yet_holds_a_core_change_as_the_hours_own() {
         BTreeMap::new(),
         "a change of the harness's own repository wasn't found in its own mirror"
     );
+    // The mirror once pi-packages fetches core into it: its main is
+    // core's, and it holds the old history still, which the install is a
+    // commit of until a version from core builds.
+    let mirror = root.path().join("pi/mirror.git");
+    std::fs::create_dir_all(&mirror).expect("the mirror's folder");
+    git(&mirror, &["init", "-q", "--bare", "-b", "main"]);
+    git(
+        &mirror,
+        &["fetch", "-q", &core.to_string_lossy(), "main:main"],
+    );
+    git(
+        &mirror,
+        &["fetch", "-q", &own.to_string_lossy(), "main:old"],
+    );
+    let both = [change("core", 1), change("harness", 1)];
     assert_eq!(
-        held(&old, (&core, &merges[1]), (&core, &merges[1])),
-        BTreeMap::from([(change("harness", 1), OLD_HISTORY)]),
-        "an old harness change was read as core's change of the same number, or said as a \
-         merge a later hour might find"
+        held(&both, (&core, &merges[1]), (&mirror, &olds[0])),
+        BTreeMap::from([
+            (change("core", 1), NOT_TURNED),
+            (change("harness", 1), NOT_TURNED),
+        ]),
+        "a core change was said to wait on a fetch, or an old harness change read as \
+         core's of the same number, where the mirror's main turned and the install hasn't"
+    );
+}
+
+/// Core's folder was brought in as the old repository's last main, so an
+/// install from core carries every change that repository merged, and a
+/// reply naming one waits on nothing but the hosts started before it.
+#[test]
+fn an_old_harness_change_runs_once_the_install_is_cores() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let (core, merges) = merged(root.path(), "core", &PROGRAM, &[&["harness/docs/a.md"]]);
+    let mirror = root.path().join("pi/mirror.git");
+    std::fs::create_dir_all(&mirror).expect("the mirror's folder");
+    git(&mirror, &["init", "-q", "--bare", "-b", "main"]);
+    git(
+        &mirror,
+        &["fetch", "-q", &core.to_string_lossy(), "main:main"],
+    );
+    let installed = merges[0].as_str();
+    std::os::unix::fs::symlink(
+        format!("versions/{installed}"),
+        root.path().join("pi/current"),
+    )
+    .expect("the install's link");
+    let now = jiff::Timestamp::now().as_second();
+    let old = [change("harness", 1)];
+    let at = (core.as_path(), Some(installed));
+    let (whys, firsts) = held_with(
+        &[host(None, Some(now - 3600))],
+        &old,
+        at,
+        (&mirror, installed),
+    );
+    assert_eq!(
+        whys,
+        [Some(
+            "a pi host or conversation runs the harness from before it"
+        )],
+        "an old harness change, which may have reached the hosts' program, didn't wait on \
+         a host started before the harness installed from core"
+    );
+    assert!(
+        firsts.contains_key("harness #1"),
+        "the install that first carried an old harness change wasn't kept: {firsts:?}"
+    );
+    let (whys, _) = held_with(
+        &[host(None, Some(now + 3600))],
+        &old,
+        at,
+        (&mirror, installed),
+    );
+    assert_eq!(
+        whys,
+        [None],
+        "an old harness change was held for good where the install, a commit of core's, \
+         carries it"
     );
 }

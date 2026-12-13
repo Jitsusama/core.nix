@@ -14,6 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
+use crate::axes::landings::commit_of;
 use crate::command;
 
 /// The pi host's programs, from which every file it loads is imported:
@@ -191,12 +192,6 @@ pub fn left_since(mirror: &Path, at: i64) -> Option<Vec<String>> {
         }
     }
     Some(left)
-}
-
-/// The commit a version's folder, or its mark, is named by: pi-packages
-/// names a rebuild of the same commit `<commit>+<seconds>`.
-pub fn commit_of(folder: &str) -> &str {
-    folder.split_once('+').map_or(folder, |(commit, _)| commit)
 }
 
 #[cfg(test)]
