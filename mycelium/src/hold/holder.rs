@@ -2020,12 +2020,22 @@ async fn serve(
         };
         // It leaves the record's count as its window does.
         let mut sat = None;
+        // What its viewer draws, counted with it at its first size.
+        let mut names = Vec::new();
         while let Ok(Some(said)) = Said::read(&mut reading).await {
             let done = match said {
                 Said::Typed(bytes) => typed(&terminal, &shown, bytes).await,
                 Said::Size(size) => {
-                    sat.get_or_insert_with(|| Sat::at(&record));
+                    sat.get_or_insert_with(|| Sat::at(&record, std::mem::take(&mut names)));
                     terminal.resize(size, std::mem::take(&mut joining)).await
+                }
+                // Names said once it is counted are passed over: what a
+                // viewer draws is said as it joins and stands while it stays.
+                Said::Viewers(said) => {
+                    if sat.is_none() {
+                        names = said;
+                    }
+                    Ok(())
                 }
                 Said::Window(said) => {
                     window.is(said);
@@ -3482,15 +3492,15 @@ mod tests {
             crate::lines::said().into_iter().filter(ours).collect()
         };
         let said = |words: &str| ours().iter().filter(|line| line.contains(words)).count();
-        record.sits();
+        let first = record.sits(Vec::new());
         assert_eq!(read().joined, Some(1), "one joined, and written");
 
         // Nothing can be written where a folder stands in the staged
         // file's place.
         fs::create_dir(&record.staged).expect("a folder in its way");
-        record.rises();
-        record.sits();
-        record.rises();
+        record.rises(first);
+        let second = record.sits(Vec::new());
+        record.rises(second);
         assert_eq!(read().joined, Some(1), "the file says what it last did");
         assert_eq!(
             said("couldn't be written"),
@@ -3518,13 +3528,13 @@ mod tests {
         // says its command names another session.
         fs::create_dir(&record.staged).expect("a folder in its way again");
         record.names_another();
-        record.sits();
+        let last = record.sits(Vec::new());
         assert_eq!(said("couldn't be written"), 2, "said again, once");
         // And a hold that ends behind says nothing of a record that
         // is gone, whatever leaves it after.
         record.end();
         fs::remove_dir(&record.staged).expect("out of its way");
-        record.rises();
+        record.rises(last);
         assert!(!record.path.exists(), "no record is written back");
         let behind: Vec<bool> = ours()
             .iter()
@@ -3564,13 +3574,14 @@ mod tests {
             joined_at: None,
         };
         let command = ["pi".to_owned()];
+        let sat = std::cell::Cell::new(0);
         let changes: [(&str, &dyn Fn()); 7] = [
             ("a window joins", &|| {
                 record.joined(window());
             }),
             ("a window leaves", &|| record.left(0)),
-            ("a terminal joins", &|| record.sits()),
-            ("a terminal leaves", &|| record.rises()),
+            ("a terminal joins", &|| sat.set(record.sits(Vec::new()))),
+            ("a terminal leaves", &|| record.rises(sat.get())),
             ("its command names another", &|| record.names_another()),
             ("it parks", &|| record.parks()),
             ("it runs", &|| record.runs(3, &command)),

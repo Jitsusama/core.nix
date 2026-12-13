@@ -710,7 +710,7 @@ mod tests {
             .iter()
             .flat_map(|one| match one {
                 Said::Typed(bytes) => bytes.clone(),
-                Said::Size(_) | Said::Window(_) => Vec::new(),
+                Said::Size(_) | Said::Window(_) | Said::Viewers(_) => Vec::new(),
             })
             .collect();
         assert_eq!(

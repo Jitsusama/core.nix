@@ -1,11 +1,14 @@
 //! What a joined terminal says to its holder, and the frames it is
 //! sent as.
 
+use std::ffi::OsStr;
 use std::io;
+use std::os::unix::ffi::OsStrExt as _;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use super::Size;
+use crate::hosted_attach::viewer;
 use crate::record::Window;
 
 /// What a joined terminal says to its holder.
@@ -17,11 +20,17 @@ pub enum Said {
     Size(Size),
     /// The window the terminal is, once on joining, if it can say.
     Window(Window),
+    /// The names of what the terminal's viewer draws, once on joining
+    /// and before its size, where it has a viewer that says. Only a
+    /// holder whose record says `viewers_say` is sent it: one that
+    /// doesn't know the frame stops reading the terminal that said it.
+    Viewers(Vec<String>),
 }
 
 const TYPED: u8 = 0;
 const SIZE: u8 = 1;
 const WINDOW: u8 = 2;
+const VIEWERS: u8 = 3;
 
 impl Said {
     /// The frame this is sent as: a tag, a length of two bytes, and what
@@ -50,11 +59,23 @@ impl Said {
                 frames.extend_from_slice(&length(&body).to_be_bytes());
                 frames.extend_from_slice(&body);
             }
+            Self::Viewers(names) => {
+                // As the viewer's own variable has them, a comma between:
+                // eight names of 32 bytes at most, far under a frame's length.
+                let body = names.join(",").into_bytes();
+                frames.push(VIEWERS);
+                frames.extend_from_slice(&length(&body).to_be_bytes());
+                frames.extend_from_slice(&body);
+            }
         }
         frames
     }
 
     /// The next frame from `reading`, or nothing once it has closed.
+    /// Names that break the shape a viewer's list has are read as none
+    /// said ([`viewer::named`]), not as an error: the terminal that
+    /// said them is served all the same, and no name of a list its
+    /// viewer got wrong is kept.
     pub async fn read(reading: &mut (impl AsyncRead + Unpin)) -> io::Result<Option<Self>> {
         let mut head = [0u8; 3];
         match reading.read_exact(&mut head).await {
@@ -73,6 +94,10 @@ impl Said {
             (WINDOW, _) => serde_json::from_slice(&body)
                 .map(|window| Some(Self::Window(window)))
                 .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error)),
+            (VIEWERS, _) => {
+                let names = viewer::named(Some(OsStr::from_bytes(&body)));
+                Ok(Some(Self::Viewers(names.unwrap_or_default())))
+            }
             (tag, _) => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("a terminal sent a frame this holder doesn't know, tagged {tag}"),

@@ -1,7 +1,7 @@
 //! The record a holder keeps beside its socket: what it holds, the
-//! terminals joined to it and the windows they said they are,
-//! written whole again at each change and taken away as the holder
-//! ends.
+//! terminals joined to it, what their viewers draw and the windows
+//! they said they are, written whole again at each change and taken
+//! away as the holder ends.
 
 use std::fs;
 use std::io;
@@ -24,11 +24,22 @@ pub(super) struct Record {
 pub(super) struct Kept {
     pub(super) held: Held,
     windows: Vec<(u64, Window)>,
+    /// Each terminal joined now by its key, the one joined longest
+    /// first, with the names it said its viewer draws. The record's
+    /// count is how many these are, so the two can't come apart.
+    sat: Vec<(u64, Vec<String>)>,
     next: u64,
     ended: bool,
     /// Whether a change couldn't be written and none has been written
     /// whole since, so the file says what an earlier one did.
     stale: bool,
+}
+
+impl Kept {
+    /// How many terminals are joined now.
+    fn joined(&self) -> u32 {
+        u32::try_from(self.sat.len()).unwrap_or(u32::MAX)
+    }
 }
 
 /// What the log says as a record is first left unwritten. `id` is
@@ -47,6 +58,18 @@ fn rewritten_line(id: &str) -> String {
     format!("mycelium: {id}'s record is written again, whole")
 }
 
+/// The names every terminal in `sat` said its viewer draws, in the
+/// order the one joined longest said them: none where one of them
+/// said none, or where none is joined. So whoever draws for a held
+/// session leaves out only what every window on it draws itself.
+fn said_by_all(sat: &[(u64, Vec<String>)]) -> Vec<String> {
+    let Some(((_, longest), rest)) = sat.split_first() else {
+        return Vec::new();
+    };
+    let by_all = |name: &&String| rest.iter().all(|(_, said)| said.contains(*name));
+    longest.iter().filter(by_all).cloned().collect()
+}
+
 impl Record {
     pub(super) fn write(dir: &Path, held: &Held) -> io::Result<Self> {
         let record = Self {
@@ -55,6 +78,7 @@ impl Record {
             kept: Mutex::new(Kept {
                 held: held.clone(),
                 windows: Vec::new(),
+                sat: Vec::new(),
                 next: 0,
                 ended: false,
                 stale: false,
@@ -82,10 +106,8 @@ impl Record {
                 .collect(),
             ..kept.held.clone()
         };
-        fs::write(
-            &self.staged,
-            super::super::passed::record(&held).map_err(io::Error::other)?,
-        )?;
+        let written = super::super::passed::record(&held, &said_by_all(&kept.sat));
+        fs::write(&self.staged, written.map_err(io::Error::other)?)?;
         fs::rename(&self.staged, &self.path)
     }
 
@@ -149,21 +171,29 @@ impl Record {
         self.changes(|kept| kept.windows.retain(|(each, _)| *each != key));
     }
 
-    /// Counts a terminal that joined, said which window it is or not.
-    pub(super) fn sits(&self) {
+    /// Counts a terminal that joined, said which window it is or not,
+    /// with the `names` it said its viewer draws, answering its key.
+    /// Both go in the one writing, so the record never says a terminal
+    /// joined whose names it has yet to say.
+    pub(super) fn sits(&self, names: Vec<String>) -> u64 {
+        let mut key = 0;
         self.changes(|kept| {
-            kept.held.joined = Some(kept.held.joined.unwrap_or_default().saturating_add(1));
+            key = kept.next;
+            kept.next += 1;
+            kept.sat.push((key, names));
+            kept.held.joined = Some(kept.joined());
             kept.held.unjoined_since = None;
         });
+        key
     }
 
-    /// Counts a terminal that joined as gone, and says since when none
-    /// is joined where it was the last.
-    pub(super) fn rises(&self) {
+    /// Counts the terminal keyed `key` as gone, its names with it, and
+    /// says since when none is joined where it was the last.
+    pub(super) fn rises(&self, key: u64) {
         self.changes(|kept| {
-            let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
-            kept.held.joined = Some(left);
-            if left == 0 {
+            kept.sat.retain(|(each, _)| *each != key);
+            kept.held.joined = Some(kept.joined());
+            if kept.sat.is_empty() {
                 kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
             }
         });
@@ -229,20 +259,25 @@ impl Drop for Record {
 
 /// A joined terminal in the record's count, taken out of it when
 /// dropped: counted once it says its size, the first thing a terminal
-/// joining says, so what only asks whether the holder answers, as an
-/// end's look and the node's do, is never counted as somebody there.
-pub(super) struct Sat<'a>(&'a Record);
+/// joining says but for what its viewer draws, so what only asks
+/// whether the holder answers, as an end's look and the node's do, is
+/// never counted as somebody there.
+pub(super) struct Sat<'a> {
+    record: &'a Record,
+    key: u64,
+}
 
 impl<'a> Sat<'a> {
-    pub(super) fn at(record: &'a Record) -> Self {
-        record.sits();
-        Self(record)
+    /// Counts a terminal that said its viewer draws `names`.
+    pub(super) fn at(record: &'a Record, names: Vec<String>) -> Self {
+        let key = record.sits(names);
+        Self { record, key }
     }
 }
 
 impl Drop for Sat<'_> {
     fn drop(&mut self) {
-        self.0.rises();
+        self.record.rises(self.key);
     }
 }
 
