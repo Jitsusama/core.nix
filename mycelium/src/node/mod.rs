@@ -7709,11 +7709,12 @@ enum Relays {
 /// Fields of a session that change while it lives, as hello names them
 /// to a reader that keeps a record by its lasting words. What its
 /// node's book names of it, its title among them, comes once its
-/// start's line is kept and goes with the line, and what its holder
-/// counts of the terminals joined to it moves as they join and leave.
+/// start's line is kept and goes with the line, what its holder
+/// counts of the terminals joined to it moves as they join and leave,
+/// and its mission is judged anew each time its presence states one.
 /// It is no whole list: what else follows a hold joined later (`held`,
 /// `window`, `attach`) and `since` move too and aren't among them yet.
-const SESSION_LIVE: [&str; 19] = [
+const SESSION_LIVE: [&str; 20] = [
     "state",
     "step",
     "title",
@@ -7733,6 +7734,7 @@ const SESSION_LIVE: [&str; 19] = [
     "standing",
     "told",
     "fence_shown",
+    "mission",
 ];
 
 /// The node in the daemon interface: the realm's sessions, wherever they
