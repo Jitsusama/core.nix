@@ -181,7 +181,9 @@ debug = "line-tables-only"
 # 884 s to build alone on 88 cores and the five benches 3109 s; in
 # sixteen they take 179 s and 598 s, the binary is 21 percent larger
 # (36.8 MB to 44.5 MB), and no row of the benches is more than 8 percent
-# slower by the median of three runs.
+# slower by the median of three runs. The static command took 924 s in
+# one unit and 212 s in sixteen, one run of each, and is 32 percent
+# larger (43.3 MB to 57.0 MB).
 [profile.release]
 lto = "thin"
 codegen-units = 16
