@@ -16,6 +16,11 @@ area, each a module of its `tests` that shares its helpers:
   knows, showing no more than its first 80 letters. A word that
   holds backticks is said back with each as its code point, by that
   refusal and by the one of a cell that is none.
+- `guard.rs`: the guard a sprout's command stands behind. Its shell
+  words letter for letter, which a node of another build knows a
+  sprout's command by; that a command a letter off a guard, or
+  behind none, is no sprout's; and that a shell says each guard's
+  words as they are written.
 - `tolerated.rs`: a sprout that says what it tolerates. The start
   it hands on tolerates each key it said and needs no more than the
   machine it named, its keys go on the wire, and one that says none
