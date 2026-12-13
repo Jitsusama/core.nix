@@ -28,7 +28,8 @@ name in sites.json.
 
 A row of sites.json the home can't read is left out alone, and every other row
 is built: one that is no object, has no path, name or kind, says a kind the home
-has no word for, of its own or of a page, or holds what no strict reader of
+has no word for, of its own or of a page, has pages that are no object or a
+page that is a file of the home's own, or holds what no strict reader of
 rows.json takes. Each is said on standard error, on a line of its own naming the
 row, by its path or by its place in the file where it has none, and why. A page
 that can't take its strip is said there too, and keeps the one it had. A record
@@ -78,6 +79,10 @@ STATUS = {"withdrawn": "turned down, kept", "settled": "settled", "growing": ""}
 # What the home serves of its own, copied in since the server follows no
 # link out of its root.
 FILES = ("home.css", "strip.css")
+# Every file of the home's own in the sites' folder, written or read, none of
+# which a row's page may be: a strip there would be the home writing over its
+# own work, and a row there would list the home's file as a site.
+OWN = ("index.html", "index.md", "llms.txt", "rows.json", "sites.json", "favicon.svg", *FILES)
 # What the home served of its own before its keys and switch were the kit's,
 # taken away so no page can go on loading a copy that won't learn.
 GONE = ("home.js", "theme.js")
@@ -132,12 +137,13 @@ class Site:
     row: dict[str, Any] = field(compare=False, repr=False)
 
     @classmethod
-    def read(cls, row: object, where: str) -> Site | Left:
+    def read(cls, row: object, where: str, root: Path) -> Site | Left:
         """Read a row as sites.json writes it, an absent field taken as empty.
 
         A row the home can't list is judged here, once, into why it is left
         out, so nothing that builds from a site meets a field it can't read.
-        A row goes by where it is in its file until it has a path of ours.
+        A row goes by where it is in its file until it has a path of ours,
+        and its pages are found under root, the sites' folder.
         """
         if deep(row):
             reader = "deeper than a strict reader of rows.json takes"
@@ -150,7 +156,7 @@ class Site:
         if not ours(row["path"]):
             astray = f"{where} has the path {quoted(row['path'])}, no path of ours ({PLAIN})"
             return Left(astray, path, repr(row["path"]))
-        if why := unlisted(row) or unwritable(row):
+        if why := unlisted(row) or unwritable(row) or own_page(row, root):
             return Left(f"the row {quoted(path)} {why}", path)
         return cls(
             path=path,
@@ -161,7 +167,7 @@ class Site:
             kind=row["kind"],
             status=str(row.get("status") or "growing"),
             strip=bool(row.get("strip")),
-            pages=dict(row.get("pages") or {}),
+            pages=dict(row.get("pages", {})),
             row=row,
         )
 
@@ -480,7 +486,22 @@ def unlisted(row: dict[str, Any]) -> str | None:
         return "has no kind"
     if fault := wordless(row["kind"]):
         return f"has {fault}"
-    return unpaged(row.get("pages") or {})
+    return unpaged(row["pages"]) if "pages" in row else None
+
+
+def own_page(row: dict[str, Any], root: Path) -> str | None:
+    """Say a page of a row's that is a file of the home's own, or None.
+
+    Its own page and each it names are found as their strips would be, links
+    followed, so no spelling of the way to one of the home's files gets by.
+    """
+    own = {(root / name).resolve(): name for name in OWN}
+    path = str(row["path"])
+    for page in ("", *row.get("pages", {})):
+        opens = page or ("index.html" if path.endswith("/") else "")
+        if name := own.get((root / (path + opens)).resolve()):
+            return f"has the home's own {name} for its page" + (f" {quoted(page)}" if page else "")
+    return None
 
 
 def unwritable(row: dict[str, Any]) -> str | None:
@@ -559,10 +580,12 @@ def write(path: Path, text: str) -> None:
         fresh.replace(path)
 
 
-def live(declared: Path) -> list[Site]:
+def live(declared: Path, root: Path) -> list[Site]:
     """Read the rows Nix declares, refusing one that leads off the sites or can't be listed."""
     rows = json.loads(declared.read_text(encoding="utf-8"))["sites"]
-    read = [Site.read(row, f"declared row {place}") for place, row in enumerate(rows, start=1)]
+    read = [
+        Site.read(row, f"declared row {place}", root) for place, row in enumerate(rows, start=1)
+    ]
     left = [row for row in read if isinstance(row, Left)]
     if strays := [row.stray for row in left if row.stray]:
         message = f"declared rows {', '.join(strays)} lead off the sites"
@@ -683,9 +706,12 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
         rows = recorded(record)
     except (ValueError, RecursionError) as error:
         return f"home: sites.json can't be read ({error}), so the last build stays"
-    read = [Site.read(row, f"row {place} of sites.json") for place, row in enumerate(rows, start=1)]
+    read = [
+        Site.read(row, f"row {place} of sites.json", root)
+        for place, row in enumerate(rows, start=1)
+    ]
     # Nix wrote the declared rows, so a fault in them is the build's, and fails it.
-    rows_declared = live(declared) if declared else []
+    rows_declared = live(declared, root) if declared else []
     placed = declaring(read, rows_declared) if declared else read
     # A row the home can't read is left out, and said on a line of its own,
     # so the rest are built and whoever wrote it can find why it isn't there.
