@@ -222,11 +222,12 @@ async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
 // run that link's process can't carry in a few words of its own,
 // knowing neither machine's name as its asker would say it; the
 // node says them to the asker naming both. That process is run by
-// the program the dialled machine's key line names, which may run
-// an older build than its node's: dialling again mends it only
-// where that program now runs a build that feeds such a run, so the
-// words say which act is whose. Any other refusal of a link's is
-// the asker's as it came.
+// whatever starts the dialling machine's link on the dialled one,
+// which may run an older build than its node's: what mends it is
+// that running a newer one, and a link that sees its build replaced
+// ends by itself for its dialler to dial again, so the words say
+// which act is whose and that asking again changes nothing before.
+// Any other refusal of a link's is the asker's as it came.
 #[test]
 fn a_fed_run_for_a_link_an_older_build_runs_is_refused_saying_whose_act_mends_it() {
     assert_eq!(
@@ -234,12 +235,12 @@ fn a_fed_run_for_a_link_an_older_build_runs_is_refused_saying_whose_act_mends_it
         format!(
             "the link kestrel dialled to skiff is run on skiff by a build from before one fed \
              a run over a link another machine dialled, so nothing was started and none of \
-             its input was sent: the line of skiff's authorized keys that lets kestrel in \
-             names the program that runs that link; where that program now runs a build \
-             that feeds such a run, kestrel dialling skiff again mends it, which is for \
-             whoever keeps kestrel to bring about; where it doesn't, it running one that \
-             does comes first, which is for whoever keeps skiff; no call of mycelium's does \
-             either: {}",
+             its input was sent: what mends it is what starts kestrel's link on skiff \
+             running a build that feeds such a run, which is for whoever keeps skiff to \
+             bring about; a link that sees its build replaced ends by itself and kestrel \
+             dials again unasked, and where this is still answered then, kestrel dialling \
+             skiff again is for whoever keeps kestrel; asking the run again changes nothing \
+             until then: {}",
             crate::acts::TELLS
         ),
         "the words of a link an older build runs, each machine in its place"
@@ -252,6 +253,22 @@ fn a_fed_run_for_a_link_an_older_build_runs_is_refused_saying_whose_act_mends_it
         "kestrel refused the run: no",
         "any other refusal is said as it came"
     );
+}
+
+// Two roads start a link's process on the dialled machine by no line
+// of its authorized keys: a key that machine doesn't pin, and a
+// provider's program. The node sees one hello on every road, so the
+// words it makes for the asker send nobody to such a line.
+#[test]
+fn a_fed_run_for_a_link_an_older_build_runs_is_refused_naming_no_key_line() {
+    let said = afar(FROM_AN_OLDER_LINK.to_owned(), ("tern", "skiff"));
+    for word in ["authorized", "key", "line of"] {
+        assert!(
+            !said.contains(word),
+            "two roads start a link's process by no line of a machine's authorized keys, \
+             so the words say {word:?} nowhere: {said}"
+        );
+    }
 }
 
 // A word of the feed this build doesn't know would change what the

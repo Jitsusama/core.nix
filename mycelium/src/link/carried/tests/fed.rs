@@ -136,7 +136,8 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
     assert_eq!(
         refused,
         Err(
-            "the link that machine dialled was made before this build fed a run over such a link"
+            "the link that machine dialled is run here by a build from before one fed a run \
+             over such a link"
                 .to_owned()
         ),
         "the node's end of the link answers it, in the words its node reads"
@@ -707,8 +708,9 @@ async fn a_runs_input_crosses_whole_to_the_end_of_a_link_its_machine_dialled() {
 // A node says a piece only against the link's word that it takes
 // one, so the link's process holds one at most. A piece said with
 // no word before it would be a second: the link lets its run go,
-// and the run's asker is told why, as where a piece crosses a link
-// out of turn.
+// and the run's asker is told why, in words that say which end
+// spoke out of turn: the node that asked, and not the end that runs
+// the run.
 #[tokio::test]
 async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -747,8 +749,8 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
     assert_eq!(
         why,
         format!(
-            "the run was stopped: a piece of its input was sent before the end that runs \
-             it said it takes one: {}",
+            "the run was stopped: the asking machine's node sent a piece of its input \
+             before its link's process said it takes one: {}",
             crate::acts::TELLS
         ),
         "its asker reads why"

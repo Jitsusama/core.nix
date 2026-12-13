@@ -186,23 +186,25 @@ pub fn from_an_older_end(machine: &str) -> String {
 
 /// What the node's end of a link another machine dialled answers a
 /// fed run where that link's process didn't say it carries a run's
-/// input. That process is run by the program this machine's key line
-/// names for the other machine, so its build may be older than this
-/// node's, and one already dialled keeps the build it began with.
-/// No asker reads these words as they stand: its node says them
-/// naming both machines ([`afar`]).
-pub const FROM_AN_OLDER_LINK: &str =
-    "the link that machine dialled was made before this build fed a run over such a link";
+/// input. That process is run by whatever starts the other
+/// machine's link here, so its build may be older than this node's,
+/// and one already dialled keeps the build it began with. No asker
+/// reads these words as they stand: its node says them naming both
+/// machines ([`afar`]).
+pub const FROM_AN_OLDER_LINK: &str = "the link that machine dialled is run here by a build from \
+                                      before one fed a run over such a link";
 
 /// Why the node of `here` sent a fed run to `machine` no further, as
 /// its asker reads it: `why`, the link's own words, but where they
 /// are those of a link `machine` dialled whose process on `here` is
 /// an older build's ([`FROM_AN_OLDER_LINK`]). The node of `here` is
-/// new enough, and can't tell which build the program its key line
-/// names would run now. So they say both mends and whose each is:
-/// `machine` dialling again where that program runs a build that
-/// feeds such a run, and that program running one first where it
-/// doesn't. No call makes `machine` dial or moves that program.
+/// new enough, and can't tell what started that process: a line of
+/// its authorized keys, a key it doesn't pin or a provider's
+/// program, so the words name none of them. They say what mends it
+/// and whose each act is: what starts that link on `here` running a
+/// build that feeds such a run, after which a link that sees its
+/// build replaced ends by itself for `machine` to dial again, and
+/// `machine` dialling again where it doesn't.
 #[must_use]
 pub fn afar(why: String, (machine, here): (&str, &str)) -> String {
     if why != FROM_AN_OLDER_LINK {
@@ -211,12 +213,12 @@ pub fn afar(why: String, (machine, here): (&str, &str)) -> String {
     format!(
         "the link {machine} dialled to {here} is run on {here} by a build from before one \
          fed a run over a link another machine dialled, so nothing was started and none of \
-         its input was sent: the line of {here}'s authorized keys that lets {machine} in \
-         names the program that runs that link; where that program now runs a build that \
-         feeds such a run, {machine} dialling {here} again mends it, which is for whoever \
-         keeps {machine} to bring about; where it doesn't, it running one that does comes \
-         first, which is for whoever keeps {here}; no call of mycelium's does either: \
-         {UNMENDED}"
+         its input was sent: what mends it is what starts {machine}'s link on {here} \
+         running a build that feeds such a run, which is for whoever keeps {here} to bring \
+         about; a link that sees its build replaced ends by itself and {machine} dials \
+         again unasked, and where this is still answered then, {machine} dialling {here} \
+         again is for whoever keeps {machine}; asking the run again changes nothing until \
+         then: {UNMENDED}"
     )
 }
 
@@ -230,14 +232,25 @@ pub fn not_for_a_worker_beside(here: &str) -> String {
     )
 }
 
-/// What stops a fed run a piece of whose input was sent before the
-/// end that runs it said it takes one, whether the piece came over a
-/// link or this machine's own node wrote it.
+/// What stops a fed run a piece of whose input came over a link
+/// before the end that runs it said it takes one.
 #[must_use]
 pub fn out_of_turn() -> String {
     format!(
         "the run was stopped: a piece of its input was sent before the end that runs it said \
          it takes one: {UNMENDED}"
+    )
+}
+
+/// What stops a fed run a piece of whose input the asking machine's
+/// node wrote to its link's process before that process said it
+/// takes one. The process knows the far machine's name and not its
+/// own machine's, so the words name neither.
+#[must_use]
+pub fn out_of_the_nodes_turn() -> String {
+    format!(
+        "the run was stopped: the asking machine's node sent a piece of its input before its \
+         link's process said it takes one: {UNMENDED}"
     )
 }
 
@@ -248,9 +261,9 @@ pub fn out_of_turn() -> String {
 #[must_use]
 pub fn not_by_a_worker_socket() -> String {
     format!(
-        "a run asked through a worker socket of one machine by name is fed nothing yet, so \
-         nothing was asked and nothing started: a worker socket carries no run's input, so \
-         no call of mycelium's feeds a run asked through one: {UNMENDED}"
+        "a run that names one machine and nothing else would be asked through a worker \
+         socket, which carries no run's input, so nothing was asked and nothing started: no \
+         call of mycelium's feeds a run asked through one: {UNMENDED}"
     )
 }
 

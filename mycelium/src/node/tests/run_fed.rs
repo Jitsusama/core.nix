@@ -649,11 +649,11 @@ async fn a_fed_run_for_a_machine_whose_link_here_carries_no_input_names_who_dial
         Err(format!(
             "the link tern dialled to skiff is run on skiff by a build from before one fed a \
              run over a link another machine dialled, so nothing was started and none of its \
-             input was sent: the line of skiff's authorized keys that lets tern in names the \
-             program that runs that link; where that program now runs a build that feeds such \
-             a run, tern dialling skiff again mends it, which is for whoever keeps tern to \
-             bring about; where it doesn't, it running one that does comes first, which is \
-             for whoever keeps skiff; no call of mycelium's does either: {}",
+             input was sent: what mends it is what starts tern's link on skiff running a \
+             build that feeds such a run, which is for whoever keeps skiff to bring about; a \
+             link that sees its build replaced ends by itself and tern dials again unasked, \
+             and where this is still answered then, tern dialling skiff again is for whoever \
+             keeps tern; asking the run again changes nothing until then: {}",
             crate::acts::TELLS
         )),
         "the asker reads tern as the machine that dialled and skiff as where its link runs"
