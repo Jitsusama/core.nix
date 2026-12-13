@@ -11,6 +11,8 @@
 //! - `words`: Asks' words, from the launcher's vocabulary.
 //! - `reading`: how each ask ended, told to the journal as fields alone.
 //! - `told`: the engine's own lines for the journal, each with its level.
+//! - `aside`: standard error, for a line the journal didn't take, told
+//!   only what it takes at once.
 //! - `grant`: a yes that lasts a week, for one item, one command and
 //!   one repository, held in the daemon alone.
 //! - `releaser`: what a daemon decides of its own, and the value it
@@ -19,6 +21,7 @@
 //!   whatever a daemon may release.
 //! - `daemon`: the experiment's engine, served over its own socket.
 
+pub mod aside;
 pub mod ask;
 pub mod daemon;
 pub mod engine;

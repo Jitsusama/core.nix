@@ -6,7 +6,8 @@
    list of keys with a drawn "?"; the title; and one sentence saying what
    the page is for and how it's used. No bar across the top, no line above
    the title, no standing line: when the page was read is one small line at
-   its foot (.foot, below). A page wearing it draws its own way home, so
+   its foot (.foot, below), and its list of keys is a quiet sheet (.keypanel,
+   last). A page wearing it draws its own way home, so
    site.sh writes no strip over it. The page's sheet sets its column; the
    head only fills it. A page links this sheet in place of head.css, so no
    page is sent the rules of a head it doesn't wear, and once every page
@@ -187,4 +188,159 @@
 .foot:is(:has([data-state="stale"], [data-state="broken"])) .dot {
   border-color: var(--alert);
   background: transparent;
+}
+
+/* ---- The list of keys a redrawn page opens on "?": a quiet sheet on the
+   page's own ground, with one hairline round it, over the page dimmed by
+   its ground's colour. It is as wide as its words need, up to a measure
+   that reads well, and as tall as the window less the page's margin, so
+   its rows scroll inside it and the page behind stays where it was. Its
+   rules are here and not in panel.css, which the home's sheet of the
+   first head ends with too, since the home draws its own list. ----
+
+   The sheet is one grid, so every row of both groups shares its two
+   columns: the keys' is as wide as the widest key, held to two keys' room
+   where each is a finger's target, and the words take the rest. The two
+   columns of no width at its edges hold the sheet's name and its way out,
+   each down every row: what sticks stays inside its place in a grid, so a
+   place the sheet's whole height keeps both in sight while the rows
+   scroll under them. */
+.keypanel[open] {
+  display: grid;
+  grid-template-columns: 0 fit-content(6.5rem) 1fr 0;
+  max-inline-size: min(36rem, calc(100% - 2 * var(--inset)));
+  max-block-size: calc(100% - 2 * var(--inset));
+  padding: 0 var(--inset) var(--groups);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+
+.keypanel::backdrop {
+  background: color-mix(in oklab, var(--background) 70%, transparent);
+}
+
+/* The name and the way out: one line with a target's room, on a band of
+   the ground the sheet's whole width, drawn as the name's shadow and cut
+   to its height, so a row scrolling under it ends at one edge. */
+.keypanel > :is(h2, form) {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  grid-row: 1 / span 99;
+  display: grid;
+  align-items: center;
+  block-size: calc(var(--target) + var(--items));
+  padding-block-start: var(--mark);
+}
+
+/* The name is the sheet's eyebrow, small and soft, never a headline, and
+   one line whatever it says, since its column has no width to wrap in. */
+.keypanel > h2 {
+  grid-column: 1;
+  box-shadow: 0 0 0 100vmax var(--background);
+  clip-path: inset(0 -100vmax);
+  color: var(--muted);
+  font: var(--label-weight) var(--step-small) / 1 var(--label-face);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The way out is the markup's Close, a button still and named so to a
+   screen reader, drawn as the key that closes the list: its word takes no
+   room, and a keycap stands in its place, edged as panel.css edges every
+   key that is pressed. A browser that can be told so gives the keycap no
+   name of its own, so a screen reader says Close and never Esc Close. The
+   button is a whole target with the keycap at its far edge, on the
+   sheet's. */
+.keypanel > form {
+  grid-column: 4;
+  justify-self: end;
+}
+
+.keypanel .close {
+  display: grid;
+  place-content: center end;
+  min-inline-size: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0;
+}
+
+.keypanel .close::before {
+  content: "Esc";
+  color: var(--muted);
+  font: var(--step-small) / 1.4 var(--mono);
+}
+
+@supports (content: "Esc" / "") {
+  .keypanel .close::before {
+    content: "Esc" / "";
+  }
+}
+
+/* Everything else stands in the two columns between them. */
+.keypanel > :is(h3, dl, .look) {
+  grid-column: 2 / 4;
+}
+
+/* A group's heading is a quiet label over its rows, in the voice, a clear
+   step under the group before it; the first stands clear of the name's
+   line, which takes no room of its own. */
+.keypanel > h3 {
+  --soft: var(--voice-soft);
+  --wonk: var(--voice-wonk);
+
+  margin-block: var(--frames) var(--apart);
+  color: var(--muted);
+  font: italic var(--voice-weight) var(--step-body) / 1.2 var(--voice-face);
+}
+
+.keypanel > h2 + h3 {
+  margin-block-start: calc(var(--target) + var(--items) + var(--mark));
+}
+
+/* A key and what it does are one row: the key in the first column, its
+   meaning beside it, wrapping under itself. Rows are parted by space. A
+   browser with no subgrid gives each row the keys' widest room instead. */
+.keypanel dl {
+  display: grid;
+  row-gap: var(--mark);
+  margin: 0;
+}
+
+.keypanel dl > div {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .keypanel :is(dl, dl > div) {
+    grid-template-columns: subgrid;
+  }
+}
+
+/* Keys in one row stand a tie apart, down as well as along, so two
+   lines of them under a finger never touch. */
+.keypanel dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tie);
+}
+
+.keypanel dd {
+  margin: 0;
+  margin-inline-start: var(--items);
+}
+
+/* A key here is the size a key is on the ways out and in the head. */
+.keypanel[open] kbd {
+  font-size: var(--step-small);
 }

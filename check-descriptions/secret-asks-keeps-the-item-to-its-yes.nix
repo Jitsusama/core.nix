@@ -20,6 +20,10 @@
   says, each field of an ask it names said in quotes and held to a share of its own, both
   ends of a long one kept, so none reads as another's and a long one leaves the rest said, a
   value unread said at warning in its releaser's fixed words for a fault of the machine's,
-  and at notice with no why for none; a full journal refuses a line rather than holds it, and
-  what is said of a line it didn't take holds that line's message
+  and at notice with no why for none; a line the journal didn't take waits on neither the
+  journal nor a standard error that takes no more, where it is counted, as one is that
+  nobody reads any longer, and the count said with the next line taken, each line there
+  whole or not at all, and what is said of it is
+  the journal's reason, then the line's message in quotes, a long one's ends kept, and for a
+  reading each field it is counted from
 ''

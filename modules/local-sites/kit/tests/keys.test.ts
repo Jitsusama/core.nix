@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test as it } from "node:test";
-import { type Actions, answerControl, chosen, type Press } from "../keys.ts";
+import { type Actions, answerControl, chosen, listen, type Press } from "../keys.ts";
 
 const down = (): void => undefined;
 const actions: Actions = { j: down, ArrowDown: down };
@@ -36,7 +36,7 @@ it("a key pressed where Joel types is the field's", () => {
   assert.equal(chosen(press("?", { typing: true }), actions), undefined);
 });
 
-it("head.css draws no line of keys, and makes a key in the list a whole target on touch", () => {
+it("head.css draws no line of keys, and a key in the list's column is a whole target on touch", () => {
   // This proves the sheet and pressable name the same marks and that the
   // rule sits inside the touch query; what a phone shows is proved by
   // checks.md's touch run in a browser.
@@ -51,11 +51,28 @@ it("head.css draws no line of keys, and makes a key in the list a whole target o
   // The query ends at the first brace back at the start of a line after it.
   const ends = panel.indexOf("\n}", touch);
   assert.ok(touch >= 0, "panel.css has no touch query");
-  const whole = panel.indexOf('.keypanel kbd:is([data-tap], [role="button"])');
+  // Only in the keys' column: a key named inside a meaning is pressed as
+  // one too on the map, and a target tall there would part its words' lines.
+  const whole = panel.indexOf('.keypanel dt kbd:is([data-tap], [role="button"])');
   assert.ok(
     whole > touch && whole < ends,
-    "a key that acts in the list of keys isn't a whole target on touch",
+    "a key that acts in the list's column of keys isn't a whole target on touch",
   );
+  const out = panel.indexOf(".keypanel .close::before", touch);
+  assert.ok(out > touch && out < ends, "the list's way out isn't a whole target on touch");
+});
+
+it("the list's sheet is the redrawn pages', and the home's own list is left as it draws it", () => {
+  // panel.css ends the first head's sheet too, which the home links, and the
+  // home draws its own list (home.css): a rule for the sheet there would
+  // redraw it. What a browser makes of the rules is the machines' page's
+  // live test's to measure.
+  const panel = readFileSync(new URL("../panel.css", import.meta.url), "utf8");
+  const redrawn = readFileSync(new URL("../quiet-head.css", import.meta.url), "utf8");
+  for (const rule of [".keypanel[open] {", ".keypanel::backdrop {", ".keypanel .close {"]) {
+    assert.ok(redrawn.includes(`\n${rule}`), `quiet-head.css has no rule ${rule}`);
+    assert.equal(panel.includes(rule), false, `panel.css, the home's too, has a rule ${rule}`);
+  }
 });
 
 /** A page's element standing in a browser's, inside the button `closest` finds. */
@@ -116,6 +133,75 @@ it("nothing answers the control where the browser does, or the list would open a
   tap("keys");
   assert.equal(heard.size, 0, "the page listens for a press the browser answers");
   assert.equal(list.open, false, "the script opened a list the browser opens");
+});
+
+/** Where a press lands in the window, and on what. */
+type Landing = readonly [across: number, down: number, on?: unknown];
+
+/**
+ * A page listening with an open list of keys whose sheet stands from 100 to
+ * 500 across and 50 to 450 down, and a press told to the list as a browser
+ * tells one: where a pointer went down, then the click it ends as.
+ */
+function listening() {
+  const heard = new Map<string, (press: unknown) => void>();
+  Object.assign(globalThis, {
+    // A browser with the invoker commands, so nothing here answers the "?".
+    HTMLButtonElement: { prototype: { commandForElement: null } },
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  });
+  const list = {
+    id: "keys",
+    open: true,
+    close(): void {
+      this.open = false;
+    },
+    getBoundingClientRect: () => ({ left: 100, right: 500, top: 50, bottom: 450 }),
+    addEventListener: (kind: string, listener: (press: unknown) => void) => {
+      heard.set(kind, listener);
+    },
+    removeEventListener: (kind: string) => heard.delete(kind),
+  };
+  const end = listen({ help: list as unknown as HTMLDialogElement, actions: {} });
+  const tell = (kind: string, [clientX, clientY, target = list]: Landing): void =>
+    heard.get(kind)?.({ target, clientX, clientY, defaultPrevented: false });
+  const land = (began: Landing, ended: Landing = began): void => {
+    tell("pointerdown", began);
+    tell("click", ended);
+  };
+  return { list, heard, tell, land, end };
+}
+
+it("a press outside the list's sheet closes it, as Escape does", () => {
+  for (const [where, at] of [
+    ["left of", [20, 200]],
+    ["right of", [520, 200]],
+    ["above", [300, 10]],
+    ["below", [300, 470]],
+  ] as const) {
+    const { list, land } = listening();
+    land(at);
+    assert.equal(list.open, false, `a press ${where} the sheet left the list open`);
+  }
+});
+
+it("a press on the list's sheet leaves it open, on its edge, on a row, or dragged off one", () => {
+  const { list, tell, land, heard, end } = listening();
+  const row = { name: "a row of the list" };
+  assert.equal(heard.has("click"), true, "the page hears no press on its list to tell apart");
+  land([110, 60]);
+  assert.equal(list.open, true, "a press on the sheet's own edge closed the list");
+  land([300, 200, row]);
+  assert.equal(list.open, true, "a press on a row closed the list");
+  land([300, 200, row], [20, 200]);
+  assert.equal(list.open, true, "a drag from a row's words to off the sheet closed the list");
+  tell("click", [20, 200]);
+  assert.equal(list.open, true, "a click no pointer began, as a key makes one, closed the list");
+  end();
+  assert.equal(heard.size, 0, "the list is still listened on once the page has ended");
+  land([20, 200]);
+  assert.equal(list.open, true, "a press outside closed the list once the page had ended");
 });
 
 it("a key the page doesn't name is nothing, even one every object answers to", () => {

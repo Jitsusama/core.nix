@@ -290,6 +290,24 @@ ShellRoot {
             Sessions.notReached(find("OUTRCH")) === 0 && !Sessions.riding
                 && !Sessions.wanting.some(session => session.address === "OUTRCH"),
             JSON.stringify([Sessions.notReached(find("OUTRCH")), Sessions.riding]));
+        // His node came back: it dates the mark from when the machine was last linked, here
+        // 55 s before it saw the machine gone, and says that sight beside the mark. Weighed
+        // 59 s after the sight the want waits on him still, and 61 s after it has left. The
+        // sight is set on the session as the lists hold it, as the mark is below.
+        const outPresence = find("OUTRCH").presence;
+        outPresence.unreachableSeen = markedAt + 55000;
+        Sessions.redialClock = () => markedAt + 55000 + 59000;
+        Sessions.redialTick();
+        const seenRode = listed();
+        Sessions.redialClock = () => markedAt + 55000 + 61000;
+        Sessions.redialTick();
+        const seenLeft = listed();
+        delete outPresence.unreachableSeen;
+        expect("a want rides a minute from its node's sight of the machine gone, its mark older",
+            JSON.stringify([seenRode, seenLeft]) === JSON.stringify([
+                [60, true, false, "OUTSHW", true, 0, [0, 60]],
+                [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
+            JSON.stringify([seenRode, seenLeft]));
         // One whose first rides nothing, only showing him something, asks a question beside
         // it and was marked later: thirty seconds after that mark the question rides, by
         // the words that joined its session, so the lists are weighed each ten seconds for

@@ -4,10 +4,12 @@
 //! the releaser serves has changed under an ask already drawn, at a
 //! locked screen, and while another ask is put under the id of the one
 //! the yes is for (swapped/mod.rs); and so the lines it says to the
-//! journal can be read as it says them (journal/mod.rs). Long because
+//! journal can be read as it says them (journal/mod.rs), and what
+//! becomes of one the journal didn't take (aside/mod.rs). Long because
 //! the stand-in releaser, the engine stood on it and each helper the
 //! modules of cases share are here, beside the cases of the clock.
 
+mod aside;
 mod fields;
 mod journal;
 mod piped;

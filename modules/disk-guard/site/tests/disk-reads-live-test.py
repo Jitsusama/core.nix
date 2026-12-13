@@ -314,23 +314,22 @@ PRESSED_AT = """(nth) => {
   addEventListener("click", () => { window.rowAtThePress = row.scrollLeft; }, kept);
   return [row.scrollLeft, (place.left + shown.right) / 2, (place.top + place.bottom) / 2];
 }"""
-# What a first visit to the page may cost, drawn from the day's account at rest: eight
-# rows and their drawings are most of its elements, and its two sheets, twelve modules
-# and the kit's nine most of its files, with the sprig the head and the cursor mask with.
-# Two of the nine are the kit's outline.ts and walk.ts, every outline's rows and walk, which
-# the page read from its own page.ts and site.ts before they were the kit's. Four of its
-# kilobytes are what the page says and does where a disk is not as the day's: classes held
-# to no line apart from those within theirs, or not judged where the lines went unread, the
-# reader's row kept through a reading that regroups them, the store past its line, a
-# class's folders past the thirty drawn, a drive's first day, and a daemon whose only
-# record went unread. One more is since when the disk has been past the guard's budget,
-# said where the budget is. One more is room and no feature's cost: the visit fits 472 KB
-# with 258 bytes to spare, and a merge of main that touched no file of this page's own has
-# moved it by tens of bytes, so a kit change elsewhere would fail this page's check. With
-# the kilobyte it has 1,282 bytes of room: a line more in a kit module passes, and a
-# module or a face more doesn't.
-# As measured on 13 December 2026: 32 files, 471.7 KB (483,070 bytes) and 245 elements.
-BUDGET = Budget(files=32, kilobytes=473, elements=250)
+# What a first visit to the page may cost, drawn from the day's account at rest: eight rows and
+# their drawings are most of its elements, and its two sheets, twelve modules and the kit's nine
+# most of its files, with the sprig the head and the cursor mask with. Two of the nine are the kit's
+# outline.ts and walk.ts, every outline's rows and walk, which the page read from its own page.ts
+# and site.ts before they were the kit's. Four of its kilobytes are what the page says and does
+# where a disk is not as the day's: classes held to no line apart from those within theirs, or not
+# judged where the lines went unread, the reader's row kept through a reading that regroups them,
+# the store past its line, a class's folders past the thirty drawn, a drive's first day, and a
+# daemon whose only record went unread. One more is since when the disk has been past the guard's
+# budget, said where the budget is. Three more are the kit's list of keys, its sheet and its script.
+# One more is room and no feature's cost: the visit fits 475 KB with 100 bytes to spare, and a
+# merge of main that touched no file of this page's own has moved it by tens of bytes, so a kit
+# change elsewhere would fail this page's check. With the kilobyte it has 1,124 bytes of room: a
+# line more in a kit module passes, and a module or a face more doesn't.
+# As measured with them: 32 files, 474.9 KB (486,300 bytes) and 245 elements.
+BUDGET = Budget(files=32, kilobytes=476, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)

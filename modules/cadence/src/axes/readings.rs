@@ -637,7 +637,7 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
         root: state_home.join("pi/agentic-harness.pi"),
     };
     let runtime = runtime_dir();
-    let (messages, landings, harness, machine, plans, counted) = std::thread::scope(|s| {
+    let (messages, (landings, harness), machine, plans, counted) = std::thread::scope(|s| {
         let messages = s.spawn(|| {
             messages::read(
                 &mesh.root,
@@ -645,8 +645,7 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
                 Some(&cache_home().join("cadence/mesh-notes.json")),
             )
         });
-        let landings = s.spawn(|| landings::gather(folder, &runtime, now));
-        let harness = s.spawn(|| landings::gather_harness(now));
+        let landings = s.spawn(|| landings::gather_both(folder, &runtime, now));
         let machine =
             s.spawn(|| repository::gather(now, &cache_home().join("cadence/repository.json")));
         let plans = s.spawn(plans::gather);
@@ -654,7 +653,6 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
         (
             joined(messages),
             joined(landings),
-            joined(harness),
             joined(machine),
             joined(plans),
             joined(counted),

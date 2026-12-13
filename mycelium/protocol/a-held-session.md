@@ -1803,12 +1803,13 @@ its node's account's alone, which the node judges anew at each ask.
 All three say that no call of mycelium's mends them and that a
 session that meets it tells its orchestrator, as a finding.
 A session on a worker machine reaches only its worker socket, which
-doesn't answer the ask, and is told so.
+doesn't answer the ask, and is told so and where they are read.
 It ends 0 with a line for each session told, and with none where
 nothing is kept or unkept; 69 where no node answers at the socket it
 looked for, which it names on stderr; 77, with nothing asked, where
 what answers there runs as an account that is neither the asker's
-own nor root's, or as none the system says; and 1 for a refusal of
+own nor root's, or as none the system says, or where a session has
+only a worker socket to ask; and 1 for a refusal of
 the node's. Root alone asks a node of another account, and only at
 a place it chose, a socket named with `--socket` or one in a runtime
 folder it was given, never one looked for in the temporary folder:

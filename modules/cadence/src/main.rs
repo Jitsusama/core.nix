@@ -716,7 +716,7 @@ impl Core {
         for (mut merge, main, branch) in records::parse_merges(&log) {
             merge.last_commit = self.commit_time(&branch);
             merge.files = self
-                .git(&["diff", "--name-only", &main, &merge.sha])?
+                .git(&records::changed(&main, &merge.sha))?
                 .lines()
                 .map(str::to_owned)
                 .collect();

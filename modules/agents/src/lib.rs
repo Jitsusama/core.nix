@@ -91,6 +91,7 @@ pub mod receipts;
 pub mod recent;
 pub mod reopen;
 pub mod returning;
+pub mod ride;
 pub mod row;
 pub mod said;
 pub mod seen;

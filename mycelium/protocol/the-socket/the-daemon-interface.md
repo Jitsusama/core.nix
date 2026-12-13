@@ -56,8 +56,9 @@ is still there to wake it only that machine says, as a wake is asked
 of it, and one whose machine has gone out of reach is `parked` by the
 last it said, though a link tells a park naming no `wake` as ended
 once the hold it parked in has ended and its session has written
-nothing since, so such a park is `parked` nowhere; `closed` here,
-ended this boot unparked; and no `standing` for one passed over.
+nothing since, so a link that stands tells such a park as `parked`
+to no end; `closed` here, ended this boot unparked; and no
+`standing` for one passed over.
 Its `told` is a digest of what a shut launcher reads of the record, so
 a change whose records carry no new `told` tells a shut one nothing it
 reads. Of its `presence` the digest holds these fields and no other:

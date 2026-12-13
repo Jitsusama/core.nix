@@ -27,10 +27,15 @@
 /* A key in the list of keys that acts when pressed (steps.ts's pressable
    marks it) wears a keycap's edge, as the head's keycaps did, so the list
    says which of its keys a finger or a pointer can press and which, as
-   Return and Escape, only name a key. It is a whole target for a finger,
-   since the list is where a phone taps a key now that no keycap stands in
-   the head. */
-.keypanel kbd[role="button"] {
+   Return and Escape, only name a key. The key a redrawn page's list draws
+   for its way out (quiet-head.css) is pressed too, and wears the same. In
+   the keys' column each is a whole target for a finger, since the list is
+   where a phone taps a key now that no keycap stands in the head. A key
+   named inside a meaning, pressed on the map, stays the size of its words,
+   so their lines keep their measure: the same key in the column is the
+   finger's. */
+.keypanel kbd[role="button"],
+.keypanel .close::before {
   padding: 0 0.3em;
   border: var(--border) solid var(--rule);
   border-radius: var(--radius);
@@ -38,7 +43,8 @@
 }
 
 @media (hover: none) and (pointer: coarse) {
-  .keypanel kbd:is([data-tap], [role="button"]) {
+  .keypanel dt kbd:is([data-tap], [role="button"]),
+  .keypanel .close::before {
     display: inline-grid;
     place-items: center;
     min-inline-size: var(--target);

@@ -105,7 +105,15 @@ onLinux {
   # every part drawn and the whole counted, a part turning and a machine
   # going, broken while the daemon is away and live once it's back, stale
   # once the server goes, the web-design skill's page checks passing at two
-  # widths in both looks, and nothing logged. Chromium builds only on Linux.
+  # widths in both looks, and nothing logged. Beside it, the page's list of
+  # keys held to the sheet the kit draws for every redrawn page
+  # (keys-live-test.py), so one page's list measured is every page's: the
+  # page's ground under one hairline over the page dimmed, a key and its
+  # meaning on one line in two columns at a desk and a phone, its name and
+  # its groups' headings quiet and apart, its way out the Esc key in its
+  # corner, a button still and a whole target, its rows scrolling inside it
+  # and never the page behind, and a press outside it closing it. Chromium
+  # builds only on Linux.
   system-site-reads-live =
     let
       page = sites.localSite {
@@ -114,12 +122,13 @@ onLinux {
         inherit webKit;
         tint = "person";
       };
+      tests = ../system/site/tests;
     in
     readsLive "system-site-reads-live" {
       SYSTEM_SITE = "${page}";
       SYSTEM_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.system.kinds;
       PLAYWRIGHT_BROWSERS_PATH = pkgsBrowsers;
-    } "${../system/site/tests}/reads-live-test.py";
+    } "${tests}/reads-live-test.py ${tests}/keys-live-test.py";
   # The home, built by its own builder from three recorded sites and served
   # with the kit, read in headless Chromium (tests/home-answers-its-keys-test.py):
   # j, k and the arrows step its cursor and hold at the ends, g twice but not

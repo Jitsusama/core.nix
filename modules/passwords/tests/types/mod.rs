@@ -449,13 +449,18 @@ fn listening_as_kitty() -> std::io::Result<()> {
     }
 }
 
-/// The daemon with the keeping manager and the desk's stand-ins, GitHub
-/// listed, and its journal's stand-in bound.
-fn running(test: &str, desk: &Desk, also: &[(&str, &str)]) -> (Running, UnixDatagram) {
+/// The daemon with the keeping manager and the desk's stand-ins, and
+/// no stand-in for its journal bound.
+fn started(test: &str, desk: &Desk, also: &[(&str, &str)]) -> Running {
     let env = desk.env();
     let mut set: Vec<(&str, &str)> = env.iter().map(|(n, v)| (n.as_str(), v.as_str())).collect();
     set.extend_from_slice(also);
-    let running = Running::with_env(test, &[("keeping", KEEPING)], &set);
+    Running::with_env(test, &[("keeping", KEEPING)], &set)
+}
+
+/// That daemon with GitHub listed, and its journal's stand-in bound.
+fn running(test: &str, desk: &Desk, also: &[(&str, &str)]) -> (Running, UnixDatagram) {
+    let running = started(test, desk, also);
     let journal = running.journal();
     running
         .client()
@@ -541,6 +546,44 @@ fn the_password_is_typed_into_the_window_on_the_typists_input_alone() {
     assert!(
         !running.logged().contains("hunter2"),
         "the secret was logged"
+    );
+}
+
+#[test]
+fn a_type_the_journal_didnt_take_is_said_aside_with_its_title_by_its_length_alone() {
+    // No stand-in for the journal is bound, so the type's line is
+    // refused and said on the daemon's standard error: in this
+    // daemon's name, the journal's reason first and the line's own
+    // words after it in quotes, with the entry's title by its length
+    // alone. The shell reads that pipe and says each line again as a
+    // warning of its own, where a title had no place; and said in
+    // the engine's name with the two reasons run together it read as
+    // another program's line (a council, 2026-12-13).
+    let mut desk = Desk::new("typed-unheard");
+    let window = desk.plain();
+    desk.focus(WINDOW, window, "firefox");
+    let running = started("typed-unheard", &desk, &[]);
+    running
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "asked": true}));
+    let typed = type_github(&running);
+    assert_eq!(typed["typed"], true, "{typed}");
+    let logged = running.logged();
+    let lost: Vec<&str> = logged
+        .lines()
+        .filter(|line| line.contains("the journal didn't take"))
+        .collect();
+    assert!(
+        lost.len() == 1
+            && lost[0].starts_with("<4>passwords: the journal didn't take a line: ")
+            && lost[0].ends_with(
+                "; the line said \"typed an entry with a title of 6 bytes into firefox\""
+            ),
+        "what is said of the one type the journal didn't take: {lost:?}"
+    );
+    assert!(
+        !logged.contains("hunter2"),
+        "the secret was logged: {logged}"
     );
 }
 
