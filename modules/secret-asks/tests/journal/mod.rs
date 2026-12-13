@@ -366,6 +366,58 @@ fn a_session_past_a_fields_most_is_cut_and_its_line_still_names_the_rest() {
 }
 
 #[test]
+fn an_item_a_command_and_a_tree_past_a_fields_most_are_each_cut_on_their_own() {
+    // The session is one of four an ask's line names, and each is
+    // its asker's to write at any length: one left whole pushes what
+    // follows it past the line's own cut as the session did.
+    let stood = Stood::with_an_ask("long-fields");
+    let first: Value =
+        serde_json::from_str(&std::fs::read_to_string(stood.file()).expect("the ask reads"))
+            .expect("the ask is JSON");
+    let text = |field: &str| first[field].as_str().unwrap_or_default().to_owned();
+    let (session, item, tree) = (text("session"), text("item"), text("tree"));
+    let words: Vec<&str> = first["argv"]
+        .as_array()
+        .expect("the ask names a command")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let argv = format!("{words:?}");
+    let padded = "S".repeat(3000);
+    let kept = |ahead: usize| "S".repeat(MOST_PART - " (cut)".len() - ahead);
+    for (id, field, said) in [
+        (
+            "e".repeat(32),
+            "item",
+            format!("{session} for {} (cut) to run {argv} in {tree}", kept(0)),
+        ),
+        (
+            "f".repeat(32),
+            "argv",
+            format!("{session} for {item} to run [\"{} (cut) in {tree}", kept(2)),
+        ),
+        (
+            "9".repeat(32),
+            "tree",
+            format!("{session} for {item} to run {argv} in {} (cut)", kept(3)),
+        ),
+    ] {
+        stood.put_saying(&id, |ask| {
+            ask[field] = if field == "argv" {
+                json!([padded])
+            } else {
+                json!(padded)
+            };
+        });
+        assert_eq!(
+            stood.told_of(&id),
+            [format!("<6>secret-asks: {id} asked by {said}")],
+            "the journal's line for an ask whose {field} is past a field's most"
+        );
+    }
+}
+
+#[test]
 fn the_fields_the_journal_is_sent_hold_an_askers_words_on_their_own_line() {
     // The cases above read each line as standard error carries it,
     // which is how a line goes only where the journal can't be told.
