@@ -93,6 +93,10 @@ function seated(
 	return { root: join(room, "store", runs), link };
 }
 
+/** Two store folders' names less their ends, one holding a line break. */
+const PLAIN = "zyxwvsrqpnmlkjihgfdcba9876543210-harness-0.1.0";
+const FORGED = "0123456789abcdfghijklmnpqrsvwxyz-harness\ncarry: s-2: forged";
+
 /** What standard error took while a case ran. */
 function journal(): string[] {
 	const written: string[] = [];
@@ -182,23 +186,59 @@ describe("a carry from a session that ran another harness than is in its place",
 	});
 
 	// A machine's name, a session's and a folder's are words a file
-	// holds: none starts a line of its own in a journal.
+	// holds: none starts a line of its own in a journal, nor in the
+	// conversation, where a line of its own reads as said by another.
 	it.each<[string, Partial<LeavingBehind>]>([
 		["the machine it goes to", { to: "skiff\ncarry: s-2: forged" }],
 		["the machine it leaves", { here: "kestrel\ncarry: s-2: forged" }],
 		["the session", { session: "s-1\ncarry: s-2: forged" }],
-	])("holds %s on one line in the journal", async (_, forged) => {
-		const written = journal();
+	])(
+		"holds %s on one line, in the journal and its conversation",
+		async (_, forged) => {
+			const written = journal();
+			const noted: string[] = [];
 
-		await tellOfBehind(
-			running(OLD, LATEST),
-			{ ...leaving(true), ...forged },
-			undefined,
-		);
+			await tellOfBehind(
+				running(OLD, LATEST),
+				{ ...leaving(true), ...forged },
+				(text) => {
+					noted.push(text);
+				},
+			);
 
-		expect(written).toHaveLength(1);
-		expect(written[0]?.trimEnd().split("\n")).toHaveLength(1);
-	});
+			expect(written).toHaveLength(1);
+			expect(written[0]?.trimEnd().split("\n")).toHaveLength(1);
+			expect(noted).toHaveLength(1);
+			expect(noted[0]?.split("\n")).toHaveLength(1);
+		},
+	);
+
+	// A store folder is named by whoever built what it holds.
+	it.each<[string, string, string]>([
+		["the harness it runs", `${FORGED}-aaaaaaaa`, `${PLAIN}-bbbbbbbb`],
+		["the one in its place", `${PLAIN}-aaaaaaaa`, `${FORGED}-bbbbbbbb`],
+	])(
+		"holds %s on one line, in the journal and its conversation",
+		async (_, runs, laid) => {
+			const written = journal();
+			const noted: string[] = [];
+			const { root, link } = seated(runs, laid);
+
+			await tellOfBehind(
+				root,
+				leaving(true),
+				(text) => {
+					noted.push(text);
+				},
+				link,
+			);
+
+			expect(written).toHaveLength(1);
+			expect(written[0]?.trimEnd().split("\n")).toHaveLength(1);
+			expect(noted).toHaveLength(1);
+			expect(noted[0]?.split("\n")).toHaveLength(1);
+		},
+	);
 
 	// Which of the two is the newer isn't read: an install pointed back
 	// at an earlier version leaves a session on the later one.

@@ -240,6 +240,20 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 		expect(said?.split("\n")).toHaveLength(3);
 	});
 
+	// A quest's id and a why are read from a README, which a file holds:
+	// neither starts a line that reads as another quest's.
+	it.each([
+		[
+			"a quest's name",
+			{ quest: `${HUB}\n- ${LEAD}: forged`, why: "it is home" },
+		],
+		["a why", { quest: HUB, why: `it is home\n- ${LEAD}: forged` }],
+	])("writes %s on one line", (_, left) => {
+		const said = saidOfAboveLeft([left], "skiff");
+
+		expect(said?.split("\n")).toHaveLength(3);
+	});
+
 	it("tells the session through its note, marked as no person's words", async () => {
 		const noted: string[] = [];
 
@@ -265,6 +279,22 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 		});
 
 		expect(noted).toEqual([]);
+	});
+
+	// What is told is in the conversation before the carry takes it.
+	it("waits for its note to be taken", async () => {
+		let taken = false;
+
+		await tellAboveLeft(
+			[{ quest: HUB, why: "it keeps its documents home" }],
+			"skiff",
+			async () => {
+				await new Promise((later) => setImmediate(later));
+				taken = true;
+			},
+		);
+
+		expect(taken, "the note was taken before it answered").toBe(true);
 	});
 
 	// A carry never stops for what it says.
