@@ -60,6 +60,30 @@ async fn skiff_guarding_in(
     (lines, far, starting, ended)
 }
 
+/// As [`skiff_in`], tern let in by a worker's way, behind a node that
+/// never answers.
+async fn skiff_reached_by_a_worker(
+    dir: &std::path::Path,
+    store: &Memory,
+) -> (FarLines, WriteHalf<DuplexStream>, Ended) {
+    let starting = skiff_starting(dir, costs(), &Arc::new(AtomicBool::new(false)));
+    let (home, store) = (top_and_child(dir, None), store.clone());
+    let (near, far) = tokio::io::duplex(1 << 20);
+    let (reading, writing) = tokio::io::split(near);
+    let ended = tokio::spawn(async move {
+        let end = Connection {
+            worker: true,
+            ..connection(reading, writing)
+        };
+        run(store, &realm("skiff"), end, Some(home), Some(starting)).await
+    });
+    let (far_reading, mut far) = tokio::io::split(far);
+    says(&mut far, &opening("tern")).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    (lines, far, ended)
+}
+
 /// Says `id` on `store` to a group no session of tern's hears, and
 /// after it a line to nobody, and gives what tern hears until that
 /// second line, which is sent to any end.
@@ -464,5 +488,60 @@ async fn a_line_whose_sayer_a_held_machine_isnt_told_of_is_held_until_it_is_told
         told.is_some() && told < at(&|frame| message_of(frame, &line)),
         "once skiff's node guards nothing tern is told {last}, and then sent the line \
          held from it: {late:?}"
+    );
+}
+
+// A worker by its way in is sent to as a worker whatever it says it
+// reaches, and no hold of its reach holds a line for it any longer:
+// one it can't use is held an hour and kept for no link after, as
+// before. So a line two hours old that skiff held from tern, let in
+// by a worker's way and saying a reach skiff's node gives no answer
+// of, is named by no record as the link ends.
+#[tokio::test]
+async fn a_line_held_from_a_worker_by_its_way_in_is_kept_an_hour_whatever_reach_it_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    tide_speaks(&store);
+    let (mut lines, mut far, ended) = skiff_reached_by_a_worker(dir.path(), &store).await;
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    heard_until(&mut lines, answers_the_steer).await;
+    let old = recent(TWO_HOURS, "TIDE01", 1);
+    let early = says_to_the_crew(&store, &mut lines, &old, 2).await;
+    assert!(
+        !went(&early, &[&old]),
+        "a worker by its way in is sent no line a worker can't use: {early:?}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("is held by its reach"),
+        Vec::<String>::new(),
+        "and the log says of no hold that it began"
+    );
+    leaves_in_order(lines, far, ended).await;
+    let kept = store.held_back("tern", 0);
+    assert!(
+        !kept.contains(&old),
+        "the link keeps it for no link after, two hours old, as any held from a worker: \
+         {kept:?}"
+    );
+}
+
+// Only a hold has a line wait for its sayer to be told. An end yet
+// to say its machine is told few of a worker's sessions too, and
+// is sent the line of one it is left untold of as before: what it
+// does with the line is its own.
+#[tokio::test]
+async fn a_line_whose_sayer_an_end_no_reach_holds_isnt_told_of_goes_to_it_as_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let last = one_more_than_few(&store);
+    let (mut lines, _far, _starting, _ended) =
+        skiff_in(dir.path(), "first", &store, &answers).await;
+    let mut told = heard_until(&mut lines, |frame| presence_of(frame, "tide063")).await;
+    let line = recent(0, "TIDE064", 1);
+    says_as(&store, &line, &last);
+    told.extend(hears_each(&mut lines, &[&line]).await);
+    assert!(
+        !told.iter().any(|frame| presence_of(frame, &last)),
+        "tern, yet to say its machine, is told nothing of {last} and sent its line: {told:?}"
     );
 }
