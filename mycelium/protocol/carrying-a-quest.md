@@ -2119,21 +2119,64 @@ fails with nothing started closes
 its session, and the session comes back by a start no limit on new
 work counts or by its own holder, so until this was asked nothing
 bounded how often an agent could have that done to one session. A
-carry is counted by when it began, on either road back, where the
-node carried it on as an agent's and brought the session back: it
-saw the session run here again inside the wait it gives it, or
-started it itself. Where it did neither, as where a hold still named
-the session as that wait ended, the carry is counted for nothing,
-whenever the session runs after. The return of a session its own
-holder took back is noted only once the node has seen that session
-run: it looks for it every half second, judges the sessions anew
-before it believes what it saw, and brings back the sessions of one
-failed carry one after another. One the node starts itself is noted
-once that start is answered. So an agent's carry of a session, asked
-after its own holder took it back from a third failed carry and
-before the node noted that return, is let past the count, and where
-the node never notes that return the failed carry is counted for
-nothing. The person's carry is counted
+carry is counted by when it began, where the node carried it on as
+an agent's. The node notes a return for each session that left for
+the carry, ahead of the word it leaves in the handover, one that
+still ran here or that it couldn't judge as it first waited among
+them, since the word is said of each: once that word stands the
+session's own holder may have it run again, and a carry asked of it
+from then finds the return counted. The note is taken back, and that
+carry counted for nothing, in three places: as the carry failed the
+node said no word of the session; the node, its wait for the session
+over, takes its word back or finds it gone, and the session's done
+file still stands; or the node asks the session's start itself and
+is refused, though the word of that start stands. A start so refused
+that the node makes later, once the person's stop is let go or the
+limits have room, is noted as it is made. Else the note stays.
+Whether it
+said a word the node knows by what it answered as it said it, and
+reads no file after for: it says the words one after another,
+waiting before each for the hold on its done file, so a session may
+run again on the first while the node is still at the last. A
+harness sets a session's done file aside as its log opens, so a done
+file gone once the node's wait is over is read as a session its own
+holder ran on the word, unseen, and the note stays, whether the node
+then leaves the word or takes it back. A done file that stands is
+read as a word nothing ran the session on, which rests on the harness
+and on nothing the node reads: a harness that sets the done file
+aside later than the node looks, or never, ran the session on the
+word and has that return's note taken back. The node looks at the
+done file after it takes the word away, and before it finds a word
+gone, so one that opens the session's log in between is missed too.
+The note stays too where the
+word couldn't be taken back, and where the word is left standing and
+the node starts nothing: the session still ran here as the node's
+first wait of a minute ended, a hold still named it a minute on, the
+sessions weren't judged anew in time, or the harness the session
+last ran under opens no log on the word of a start that never left.
+Such a session's own holder may yet
+run it on that word, and run or not, that carry counts toward the
+three for an hour from when it began: an agent has one carry fewer
+of that session in that hour for a return that may never come, and a
+session its person starts by hand in that hour is counted as one the
+word brought back. Some roads back are noted by nothing, these two
+among them. The word of a start the node was refused stands, until
+the node makes that start or for good where it was refused for a
+cause the node asks no more, and a session its person starts by hand
+on it is uncounted. And the node says its word of
+every session in the handover whose newest carry it keeps as failed
+with no start asked and whose done file nothing has started from,
+so a session of another failed carry of the quest may be given its
+word as this one fails, and run again on it uncounted. And the note
+and each take-back are judged from what the handover holds and what
+the sessions' presence says, which the sessions counted may write
+too: the count holds for an agent that leaves both as its harness
+wrote them, and a done file laid in the handover for a session that
+never left reads as one slow to close, whose carry is counted.
+Until the note was laid ahead of the word, an agent's carry asked
+after a session's own holder took it back from a third failed carry,
+and before the node saw it run, was let past the count and closed it
+again, as often as that was done. The person's carry is counted
 for nothing, and the node's own carry to ease its machine is counted,
 since it asks as an agent. The node's look to ease its machine is
 asked nothing here and is held by its own count, which passes over a
@@ -2143,8 +2186,11 @@ earliest of the last three such carries began, said as the whole
 minute at or after that in UTC, with its `Z` and no day, so one that
 ends past midnight reads as an earlier time than now. The count is
 the session's own, by its id, kept in the node's memory alone, so a
-node started again has counted nothing. The person's carry of such a
-session is asked nothing.
+node started again has counted nothing, and one stopped between a
+note and its word left no note: where its record keeps the failure
+as told to nobody, the node started again does of the carry what its
+failing did, and notes the return as it does. The person's carry of
+such a session is asked nothing.
 A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](the-socket/the-worker-socket.md#the-worker-socket)).
