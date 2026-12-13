@@ -1307,8 +1307,9 @@ areas sharing one would hide one from a reader:
   sessions says it with their rows there.
 - `before_the_read.rs`: what a node answers while it still reads
   the messages its store held as it started. A seat's presence, a
-  process counted present and a link end's asks of who started its
-  sessions and how their returns stand are answered; every other
+  process counted present and a link end's asks of what its node
+  keeps and guards, who started its sessions and how their returns
+  stand are answered; every other
   word waits and is answered once the read ends, a worker's later
   word that reads no message among them, a line of two keys
   whatever its first is, and an asker that only ended its saying.
