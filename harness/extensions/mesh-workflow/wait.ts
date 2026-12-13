@@ -194,10 +194,11 @@ export interface WaitParams {
 export interface WaitOutcome {
 	readonly text: string;
 	/**
-	 * What it answers instead where the item it kept reached nobody: on a
-	 * machine no launcher reads, with the person's steward told nothing.
+	 * What it answers instead on a machine no launcher reads: where the
+	 * person's steward was told of the item as it stands, and where
+	 * nobody was.
 	 */
-	readonly unreached?: string;
+	readonly far?: { readonly relayed: string; readonly unreached: string };
 	readonly items: readonly WaitingItem[];
 	readonly written: boolean;
 	/** The item it kept, and whether one of its name waited before it. */
@@ -236,8 +237,13 @@ export function markOwnerRunning(waiting: Waiting, running: boolean): void {
  * launcher read and no steward was told of, for six hours, each
  * answered "The launcher shows it in Needs You now".
  */
-const UNREACHED =
-	"It is kept on this machine alone, where no launcher reads it, and nothing told the person's steward of it, so it has reached nobody: lay it with show_person and its choices, which reaches their list from here. Settle this one with done: true.";
+function unreachedSaid(ready: boolean): string {
+	return `It is kept on this machine alone, where no launcher reads it, and the person's steward was told nothing of it as it now stands, so it has reached nobody: ${ready ? "" : "once it is ready, "}lay it with show_person and its choices, in one look with all else that is open, since their list shows one look of a session at a time. Settle this one with done: true.`;
+}
+
+/** What an item's answer says where its steward's line is its one road. */
+const RELAYED =
+	"No launcher reads this machine, so it reaches the person only through their steward, who was told of it. Settle it with done: true once it no longer waits.";
 
 /** Add, replace or settle one item. */
 export function waitOnPerson(
@@ -377,7 +383,10 @@ export function waitOnPerson(
 	const head = `${replaced ? "Replaced" : "Kept"} ${id} as waiting on the person: ${item.title} (${item.minutes} min).`;
 	return {
 		text: `${head} The launcher shows it${item.ready ? " in Needs You now, since it is ready" : " under Later until it is ready"}, and it clears itself once ${saidOf(doneWhen)}. Settle it sooner with done: true.${unjudged}`,
-		unreached: `${head} ${UNREACHED}`,
+		far: {
+			relayed: `${head} ${RELAYED}${unjudged}`,
+			unreached: `${head} ${unreachedSaid(item.ready)}`,
+		},
 		items,
 		written: true,
 		kept: { item, again: replaced },

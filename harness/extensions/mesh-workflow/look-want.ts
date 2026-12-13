@@ -546,9 +546,16 @@ function copyOf(carried: Carried | undefined): LookCopy | undefined {
  */
 function coversSaid(covers: readonly Raised[]): string {
 	if (covers.length === 0) return "";
-	const titles = covers.flatMap((one) => one.title ?? []).join("; ");
-	const which = covers.length === 1 ? "the look" : `the ${covers.length} looks`;
-	return ` Their list shows one look of a session at a time, so this one stands over ${which} raised before it, shown again once it is answered or taken back${titles ? `: ${titles}` : ""}.`;
+	const titles = covers.flatMap((one) => one.title ?? []);
+	const one = covers.length === 1;
+	const named =
+		titles.length === 0
+			? ""
+			: `${titles.length === covers.length ? "" : ", among them"}: ${titles.join("; ")}`;
+	const again = one
+		? "It shows again once every look over it is"
+		: "They show again one at a time, as each look over them is";
+	return ` Their list shows one look of a session at a time, so this one stands over the ${one ? "look" : `${covers.length} looks`} raised before it${named}. ${again} answered or taken back.`;
 }
 
 /**
@@ -609,7 +616,11 @@ function raised(
 	);
 	// Raised anew before the old is lowered, so the want never ends between.
 	lowerWhere(wants, (one) => before.includes(one));
-	const others = [...raisedOn(wants)];
+	// Only those whose wants still stand: one ended whole, as his answer
+	// to a gate ends its kind, is beneath nothing.
+	const others = raisedOn(wants).filter(
+		(one) => wants.relook?.(one.lower, (same) => same) ?? true,
+	);
 	raisedOn(wants).push({
 		kind: look.kind,
 		target: look.target,

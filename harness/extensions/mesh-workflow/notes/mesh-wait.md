@@ -12,9 +12,10 @@ It is kept in
 file the launcher's Needs You reads, so it outlives the session.
 On a worker machine no launcher reads that file, so an item reaches
 the person only by the line its session sends the steward above its
-quest; where none was told (no steward, or one that stopped it) the
-answer says it reached nobody and names `show_person` with its
-choices, rather than that the launcher shows it (13 December: two
+quest. Its answer there says which: that the steward was told, or,
+where none was told of the item as it stands (no steward, one that
+stopped the session, words changed since), that it reached nobody,
+naming `show_person` with its choices in one look (13 December: two
 items lay six hours on such a machine, each answered as shown).
 It is no want in presence, since the session carries on and is
 still free to answer its peers. Every item

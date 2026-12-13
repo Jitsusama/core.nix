@@ -655,7 +655,8 @@ export async function looksTakenBack(
  * Tell the steward what mesh_wait just did, where it kept or settled
  * an item: answers what to add to the tool's answer, which is nothing
  * unless a line couldn't go as it should, and whether an item it kept
- * reached the steward, by this line or by one that stands from before.
+ * reached the steward as it stands, by this line or by one from before
+ * that says the same.
  */
 export async function waitTold(
 	at: Local,
@@ -682,10 +683,12 @@ export async function waitTold(
 					closes(at, of(settled), { settles: true }, settled.title),
 				)
 			: {};
+	// An ask that stands for other words is not this item's: its change
+	// could not be sent, so the steward holds what it said before.
+	const stands = (item: WaitingItem) =>
+		at.asks !== undefined &&
+		standingAsk(at, at.asks, of(item))?.said === saidAs(toDoSaid(item));
 	const reached =
-		kept !== undefined &&
-		(said.message !== undefined ||
-			(at.asks !== undefined &&
-				standingAsk(at, at.asks, of(kept.item)) !== undefined));
+		kept !== undefined && (said.message !== undefined || stands(kept.item));
 	return { note: said.note ? ` ${said.note}` : "", reached };
 }
