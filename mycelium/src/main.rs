@@ -760,17 +760,17 @@ enum Action {
         kind: mycelium::take::Kind,
         /// The build's store path.
         path: PathBuf,
-        /// Has the build go onward to these rooms and no others, as
-        /// `--onward wren,osprey`: once the machine proves it, its
+        /// Has the build go onward to these machines and no others,
+        /// as `--onward wren,osprey`: once the machine proves it, its
         /// node asks those of them beside it to take it too, and each
-        /// that does asks those beside itself. Said with no rooms it
-        /// is refused. Without this the take is of the one machine.
-        /// A room asks a room beside it only so, naming it: `take
-        /// wren mycelium PATH --onward wren,osprey`.
-        #[arg(long, value_name = "ROOMS", num_args = 0..=1, value_delimiter = ',')]
+        /// that does asks those beside itself. Said with no machines
+        /// it is refused. Without this the take is of the one machine.
+        /// A worker machine asks one beside it only so, naming it:
+        /// `take wren mycelium PATH --onward wren,osprey`.
+        #[arg(long, value_name = "MACHINES", num_args = 0..=1, value_delimiter = ',')]
         onward: Option<Vec<String>>,
-        /// Has the build go onward to every room in reach of each
-        /// room that takes it, whichever they are.
+        /// Has the build go onward to every worker machine in reach
+        /// of each machine that takes it, whichever they are.
         #[arg(long, conflicts_with = "onward")]
         onward_to_all: bool,
     },
