@@ -15,7 +15,8 @@
 //! moved his install to a commit holding it, whether it merged to the
 //! harness's own main or, now the harness is a folder of core's, to
 //! core's (`mirror`). No update brings that folder to a session, so a
-//! core change that moved nothing else is no core change here. The bill
+//! core change that moved nothing else is no core change here, and one
+//! that moved the rest of core too is counted once, as a core change. The bill
 //! stays per core change, the figure its owner agreed, since the bill
 //! pays for both.
 
@@ -47,8 +48,9 @@ pub struct Sources {
     /// `git log --first-parent --format='%H %ct %s' main`, newest first.
     pub main: String,
     /// The commits of `main` that are another source's changes, though a
-    /// look may name one as the commit it built: core's merges that moved
-    /// the harness alone.
+    /// look may name one as the commit it built: of core's merges, those
+    /// that moved the harness alone, and of the harness's in core's
+    /// mirror, those that moved the rest of core too.
     pub beside: BTreeSet<String>,
     /// The bodies of main's commits that say "This reverts commit".
     pub reverts: String,
@@ -90,7 +92,10 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     let ((main, beside), reverts, journal) = side_by_side(
         || {
             let main = core_main(folder, now);
-            let beside = mirror::harness_alone(&main, &mirror::core_outside(folder, now));
+            let beside = mirror::harness_alone(
+                &mirror::harness_of_core(folder, now),
+                &mirror::core_outside(folder, now),
+            );
             (main, beside)
         },
         || {

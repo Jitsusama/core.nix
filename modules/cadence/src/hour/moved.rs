@@ -100,6 +100,25 @@ fn changed_since(clone: &Path, origin: &str, merge: &str, witness: &str) -> io::
     }
 }
 
+/// Removes the clone of the harness's own repository the hour kept
+/// beside core's `clone`, and one left half made. Nothing reads either
+/// now that the harness's changes are core's, and nothing else would
+/// remove them: that repository's whole history, on every machine an
+/// hour ran on.
+pub(super) fn forget_the_harnesss(clone: &Path) {
+    for left in ["harness.git", "harness.making"] {
+        let at = clone.with_file_name(left);
+        if at.exists()
+            && let Err(error) = fs::remove_dir_all(&at)
+        {
+            eprintln!(
+                "cadence: rounds: couldn't remove {}, a clone nothing reads: {error}",
+                at.display()
+            );
+        }
+    }
+}
+
 /// Where a fetch puts its origin's main in a clone.
 pub(super) const MAIN: &str = "+refs/heads/main:refs/remotes/cadence/main";
 
@@ -400,6 +419,21 @@ pub(super) mod tests {
         );
         let fresh = &root.path().join("fresh");
         assert_eq!(moved(fresh, url, merge, read), Some(false), "a clone made");
+        // The harness's old clone beside core's goes, and nothing else.
+        let core = root.path().join("core.git");
+        for left in ["harness.git", "harness.making", "harness.kept"] {
+            std::fs::create_dir_all(root.path().join(left).join("objects")).expect("a clone");
+        }
+        forget_the_harnesss(&core);
+        let stands = |name: &str| root.path().join(name).exists();
+        assert!(
+            !stands("harness.git") && !stands("harness.making"),
+            "the harness's old clone, or one half made, was left"
+        );
+        assert!(
+            stands("harness.kept") && fresh.exists(),
+            "a folder that isn't the harness's old clone was removed with it"
+        );
         let half = &root.path().join("half");
         let left = half.with_extension("making");
         std::fs::create_dir(&left).expect("a folder");

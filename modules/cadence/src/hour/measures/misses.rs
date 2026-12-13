@@ -134,6 +134,17 @@ fn walks(wanted: &[(Named, i64)], known: &BTreeSet<Named>) -> BTreeMap<String, i
     since
 }
 
+/// Whether `repo`'s changes can't be told by number on the main at
+/// `path`: the harness's, once its mirror is core's. The harness's own
+/// repository numbered its changes apart from core's, so a number there
+/// names core's change, another one, and reading it would call a harness
+/// change merged, or say when, by a change that isn't it. A change not
+/// known merged by then stays unmerged, which asks its owner: that
+/// repository takes no more merges, so the check wants another change.
+fn renumbered(repo: &str, path: &Path) -> bool {
+    repo == "harness" && axes::landings::in_core(path) == Some(true)
+}
+
 /// The changes of `wanted` merged, `known` among them, and the repositories
 /// whose main couldn't be read: each repository still wanting one has its
 /// main's first-parent subjects read once, from its main as `main_of` finds
@@ -146,7 +157,7 @@ fn merged(
     let mut found = known.clone();
     let mut unread = BTreeSet::new();
     for (repo, since) in walks(wanted, known) {
-        let Some(path) = repos.get(&repo) else {
+        let Some(path) = repos.get(&repo).filter(|path| !renumbered(&repo, path)) else {
             continue;
         };
         let path = path.to_string_lossy();
@@ -377,6 +388,12 @@ fn merged_at(
         let Some(path) = repos.get(&repo) else {
             continue;
         };
+        // When a change known merged did so can be read no more, so its
+        // replies are left unjudged, as with a main that doesn't read.
+        if renumbered(&repo, path) {
+            unlogged.insert(repo);
+            continue;
+        }
         let path = path.to_string_lossy();
         let main = main_of(&path);
         let log = match command(
@@ -1367,6 +1384,42 @@ mod tests {
             open.behind,
             ["the cat waits · XY9H5C, though cadence couldn't read world's main to see its check"],
             "an open miss blamed its owner for a main the hour itself couldn't read"
+        );
+    }
+
+    /// The harness's own repository numbered its changes apart from
+    /// core's, so once its mirror is core's a number there is core's
+    /// change, which neither merges a harness change nor says when.
+    #[test]
+    fn a_harness_change_isnt_read_by_its_number_in_cores_mirror() {
+        use crate::axes::landings::mirror::tests::merged as history;
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (own, _) = history(root.path(), "own", &[("a", "")], &[&["b"]]);
+        let (core, _) = history(root.path(), "core", &[("harness/a", "")], &[&["b"]]);
+        let wanted = [(change("harness", 1), jiff::Timestamp::now().as_second())];
+        let said = [("harness #1".to_owned(), wanted[0].1 - DAY)];
+        let known = BTreeSet::from([change("harness", 1)]);
+        let at = |mirror: &Path| Checkouts::from([("harness".to_owned(), mirror.to_owned())]);
+        assert_eq!(
+            merged(&wanted, &at(&own), &BTreeSet::new()),
+            (known.clone(), BTreeSet::new()),
+            "a change merged in the harness's own repository wasn't found there"
+        );
+        assert_eq!(
+            merged(&wanted, &at(&core), &BTreeSet::new()),
+            (BTreeSet::new(), BTreeSet::new()),
+            "a harness change was found merged by core's change of its number"
+        );
+        let (found, unlogged) = merged_at(&said, &at(&own), &known);
+        assert!(
+            found.contains_key(&change("harness", 1)) && unlogged.is_empty(),
+            "when a harness change merged wasn't read from its own repository"
+        );
+        assert_eq!(
+            merged_at(&said, &at(&core), &known),
+            (BTreeMap::new(), BTreeSet::from(["harness".to_owned()])),
+            "when a harness change merged was read from core's change of its number, or its \
+             replies weren't left unjudged"
         );
     }
 

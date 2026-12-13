@@ -30,21 +30,28 @@ pub fn harness_mirror() -> PathBuf {
 }
 
 /// Whether the repository at `mirror` is core's, its main holding the
-/// harness as a folder, rather than the harness's own. One git can't read
-/// counts as the harness's own, whose every merge is a harness change.
+/// harness as a folder, rather than the harness's own; `None` where git
+/// couldn't read its main. One answer of git's says all three, since a
+/// main that reads and names no such folder is an answer too: a guess
+/// either way would, for the hour git failed in, read core's every merge
+/// as a harness change, or find an old harness change by core's number.
 #[must_use]
-pub fn in_core(mirror: &Path) -> bool {
+pub fn in_core(mirror: &Path) -> Option<bool> {
     let mirror = mirror.to_string_lossy();
-    let folder = format!("main:{IN_CORE}");
-    command("git", &["-C", &mirror, "cat-file", "-t", &folder])
-        .is_ok_and(|kind| kind.trim() == "tree")
+    let held = command("git", &["-C", &mirror, "ls-tree", "main", "--", IN_CORE]).ok()?;
+    Some(held.split_whitespace().nth(1) == Some("tree"))
 }
 
 /// What of the main at `mirror` is the harness's, as [`main_of`] takes
 /// it: the folder where the mirror is core's, and all of it while it is
-/// the harness's own.
-fn folder_of(mirror: &Path) -> &'static [&'static str] {
-    if in_core(mirror) { &[IN_CORE] } else { &[] }
+/// the harness's own; `None` where git couldn't say which it is.
+fn folder_of(mirror: &Path) -> Option<&'static [&'static str]> {
+    in_core(mirror).map(|core| if core { &[IN_CORE][..] } else { &[] })
+}
+
+/// Everything outside the harness's folder, as git's pathspec.
+fn outside() -> String {
+    format!(":(exclude){IN_CORE}")
 }
 
 /// Core's merges that moved the harness's folder, from core's mirror in
@@ -58,24 +65,43 @@ pub fn harness_of_core(folder: &Path, now: i64) -> String {
 /// Core's merges that moved anything outside the harness's folder, from
 /// core's mirror in `folder`.
 pub(super) fn core_outside(folder: &Path, now: i64) -> String {
-    let outside = format!(":(exclude){IN_CORE}");
-    main_of(&folder.join("core.git"), now, &[&outside])
+    main_of(&folder.join("core.git"), now, &[&outside()])
 }
 
-/// The merges of core's `main` that moved the harness's folder alone,
-/// those its log `outside` the folder lacks: an update brings a session
-/// none of the folder, so each reaches him as a harness change, at his
-/// install's move, and is no core change an update brought. With no log
-/// outside it, as when git couldn't say, none is known to be one.
-pub(super) fn harness_alone(main: &str, outside: &str) -> BTreeSet<String> {
-    let commit = |line: &str| line.split(' ').next().map(str::to_owned);
-    let outside: BTreeSet<String> = outside.lines().filter_map(commit).collect();
+/// The commits a log names, each line's first word.
+fn commits(log: &str) -> BTreeSet<String> {
+    log.lines()
+        .filter_map(|line| line.split(' ').next())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The merges that moved the harness's folder alone: those of the log
+/// `inside` it that the log `outside` it lacks. An update brings a
+/// session none of the folder, so each reaches him as a harness change,
+/// at his install's move, and is no core change an update brought. With
+/// no log outside it, as when git couldn't say, none is known to be one;
+/// a merge that moved nothing is in neither log, and so stays core's.
+pub(super) fn harness_alone(inside: &str, outside: &str) -> BTreeSet<String> {
+    let outside = commits(outside);
     if outside.is_empty() {
         return BTreeSet::new();
     }
-    main.lines()
-        .filter_map(commit)
+    commits(inside)
+        .into_iter()
         .filter(|sha| !outside.contains(sha))
+        .collect()
+}
+
+/// The merges that moved the harness's folder and the rest of core too:
+/// those the logs `inside` and `outside` it both hold. An update brings
+/// each, so it is counted once, as a core change, and his install's move
+/// past it counts nothing more.
+fn core_too(inside: &str, outside: &str) -> BTreeSet<String> {
+    let outside = commits(outside);
+    commits(inside)
+        .into_iter()
+        .filter(|sha| outside.contains(sha))
         .collect()
 }
 
@@ -83,8 +109,23 @@ pub(super) fn harness_alone(main: &str, outside: &str) -> BTreeSet<String> {
 /// pi-packages last fetched it, and each move of his install from
 /// pi-packages's journal, as a look that built the commit it moved to.
 pub fn gather_harness(now: i64) -> Sources {
-    let mirror = harness_mirror();
-    let only = folder_of(&mirror);
+    gathered(&harness_mirror(), now)
+}
+
+/// [`gather_harness`], of the mirror at `mirror`. Where git can't say
+/// whose the mirror is, nothing is read, so the day is short of the
+/// harness's changes rather than holding core's every merge as one.
+fn gathered(mirror: &Path, now: i64) -> Sources {
+    let Some(only) = folder_of(mirror) else {
+        if mirror.exists() {
+            eprintln!(
+                "cadence: can't tell whether {} is the harness's own repository or core's, so \
+                 the harness's changes go unread",
+                mirror.display()
+            );
+        }
+        return Sources::default();
+    };
     let at = mirror.to_string_lossy();
     let since = format!("--since=@{}", now - DAYS * DAY);
     let reverts = || {
@@ -103,8 +144,16 @@ pub fn gather_harness(now: i64) -> Sources {
         }
         command("git", &args).unwrap_or_default()
     };
-    let (main, reverts, journal) = side_by_side(
-        || main_of(&mirror, now, only),
+    let ((main, beside), reverts, journal) = side_by_side(
+        || {
+            let main = main_of(mirror, now, only);
+            let beside = if only.is_empty() {
+                BTreeSet::new()
+            } else {
+                core_too(&main, &main_of(mirror, now, &[&outside()]))
+            };
+            (main, beside)
+        },
         reverts,
         || {
             command(
@@ -125,7 +174,7 @@ pub fn gather_harness(now: i64) -> Sources {
     );
     Sources {
         main,
-        beside: BTreeSet::new(),
+        beside,
         reverts,
         looks: moves(&journal),
         bills: String::new(),
@@ -182,29 +231,42 @@ pub(crate) mod tests {
         String::from_utf8_lossy(&out.stdout).trim().to_owned()
     }
 
-    /// A repository in `root` named `name`, its main holding `first`, and
-    /// then a change to each of `files` merged in turn, giving its place
-    /// and each merge's commit.
-    fn merged(root: &Path, name: &str, first: &str, files: &[&str]) -> (PathBuf, Vec<String>) {
+    /// A repository in `root` named `name`, its main holding each file
+    /// of `first` with its text, and then a change to each of `changes`'
+    /// files merged in turn, as pull requests numbered from one, giving
+    /// its place and each merge's commit.
+    pub(crate) fn merged(
+        root: &Path,
+        name: &str,
+        first: &[(&str, &str)],
+        changes: &[&[&str]],
+    ) -> (PathBuf, Vec<String>) {
         let dir = root.join(name);
-        let write = |file: &str| {
+        let write = |file: &str, text: &str| {
             let at = dir.join(file);
             std::fs::create_dir_all(at.parent().expect("a folder")).expect("a folder made");
-            std::fs::write(at, file).expect("a file written");
+            std::fs::write(at, text).expect("a file written");
             git(&dir, &["add", file]);
         };
         std::fs::create_dir(&dir).expect("a repository folder");
         git(&dir, &["init", "-q", "-b", "main"]);
-        write(first);
+        for (file, text) in first {
+            write(file, text);
+        }
         git(&dir, &["commit", "-q", "-m", "the first"]);
-        let merges = files
+        let merges = changes
             .iter()
-            .map(|file| {
-                git(&dir, &["checkout", "-q", "-b", file, "main"]);
-                write(file);
-                git(&dir, &["commit", "-q", "-m", file]);
+            .zip(1..)
+            .map(|(files, number)| {
+                let branch = format!("b{number}");
+                let subject = format!("Merge pull request #{number} from J/{branch}");
+                git(&dir, &["checkout", "-q", "-b", &branch, "main"]);
+                for file in *files {
+                    write(file, file);
+                }
+                git(&dir, &["commit", "-q", "-m", &branch]);
                 git(&dir, &["checkout", "-q", "main"]);
-                git(&dir, &["merge", "-q", "--no-ff", "-m", file, file]);
+                git(&dir, &["merge", "-q", "--no-ff", "-m", &subject, &branch]);
                 git(&dir, &["rev-parse", "HEAD"])
             })
             .collect();
@@ -228,14 +290,15 @@ pub(crate) mod tests {
         let (own, merges) = merged(
             root.path(),
             "own",
-            "scripts/first.mjs",
-            &["extensions/a.ts", "docs/b.md"],
+            &[("scripts/first.mjs", "")],
+            &[&["extensions/a.ts"], &["docs/b.md"]],
         );
-        assert!(
-            !in_core(&own),
+        assert_eq!(
+            in_core(&own),
+            Some(false),
             "the harness's own repository, which holds no such folder, read as core's"
         );
-        let log = main_of(&own, now(), folder_of(&own));
+        let log = main_of(&own, now(), folder_of(&own).expect("a main that reads"));
         assert_eq!(
             named(&log)[..2],
             [merges[1].as_str(), merges[0].as_str()],
@@ -249,18 +312,24 @@ pub(crate) mod tests {
         let (core, merges) = merged(
             root.path(),
             "core",
-            "harness/scripts/first.mjs",
+            &[("harness/scripts/first.mjs", "")],
             &[
-                "harness/extensions/a.ts",
-                "modules/cadence/b.rs",
-                "harnesses/c",
+                &["harness/extensions/a.ts"],
+                &["modules/cadence/b.rs"],
+                &["harnesses/c"],
+                &["harness/extensions/d.ts", "modules/pi/d.nix"],
             ],
         );
-        assert!(
+        assert_eq!(
             in_core(&core),
+            Some(true),
             "a main holding the harness as a folder read as the harness's own"
         );
-        let log = main_of(&core, now(), folder_of(&core));
+        let log = main_of(&core, now(), folder_of(&core).expect("a main that reads"));
+        assert!(
+            named(&log).contains(&merges[3].as_str()),
+            "a core merge that moved the folder and the rest was left out: {log}"
+        );
         assert!(
             named(&log).contains(&merges[0].as_str()),
             "a core merge that moved the harness's folder was left out: {log}"
@@ -274,38 +343,47 @@ pub(crate) mod tests {
                 "a core merge that moved only {what} read as a harness change: {log}"
             );
         }
+        let nowhere = root.path().join("nowhere");
+        assert_eq!(
+            in_core(&nowhere),
+            None,
+            "a mirror git can't read was taken for the one repository or the other"
+        );
         assert!(
-            !in_core(&root.path().join("nowhere")),
-            "a mirror git can't read counted as core's, which would leave its merges out"
+            gathered(&nowhere, now()).main.is_empty(),
+            "a mirror git can't read gave the harness changes"
+        );
+        // His install's move past a merge an update brought counts nothing
+        // more, since core's side counts it.
+        assert_eq!(
+            gathered(&core, now()).beside,
+            BTreeSet::from([merges[3].clone()]),
+            "the harness's merges an update brings weren't those that moved the rest too"
         );
         // The hour and the days read core's own mirror, `core.git` in
         // cadence's folder, the same two ways.
         std::fs::rename(&core, root.path().join("core.git")).expect("the mirror moved");
         let inside = harness_of_core(root.path(), now());
         let outside = core_outside(root.path(), now());
-        let whole = super::super::core_main(root.path(), now());
-        let alone = harness_alone(&whole, &outside);
+        let alone = harness_alone(&inside, &outside);
         assert!(
-            alone.contains(&merges[0])
-                && !alone.contains(&merges[1])
-                && !alone.contains(&merges[2]),
-            "the merges that moved the harness alone weren't those main holds past the rest: \
-             {alone:?}"
+            alone.contains(&merges[0]) && !merges[1..].iter().any(|merge| alone.contains(merge)),
+            "the merges that moved the harness alone weren't those that moved the folder and \
+             nothing beside it: {alone:?}"
         );
         assert_eq!(
-            harness_alone(&whole, ""),
+            harness_alone(&inside, ""),
             BTreeSet::new(),
-            "a log git couldn't give made every core merge the harness's"
+            "a log git couldn't give made every merge to the folder the harness's alone"
         );
-        assert!(
-            named(&inside).contains(&merges[0].as_str())
-                && !named(&inside).contains(&merges[1].as_str()),
+        assert_eq!(
+            named(&inside)[..2],
+            [merges[3].as_str(), merges[0].as_str()],
             "the hour's harness merges weren't those that moved the folder: {inside}"
         );
-        assert!(
-            !named(&outside).contains(&merges[0].as_str())
-                && named(&outside).contains(&merges[1].as_str())
-                && named(&outside).contains(&merges[2].as_str()),
+        assert_eq!(
+            named(&outside)[..3],
+            [merges[3].as_str(), merges[2].as_str(), merges[1].as_str()],
             "a merge that moved the harness alone counted as a core change an update brings, \
              or one that moved the rest didn't: {outside}"
         );

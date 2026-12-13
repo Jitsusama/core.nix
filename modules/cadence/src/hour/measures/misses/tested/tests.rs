@@ -22,7 +22,7 @@ fn a_test_is_named_by_its_repository_path_and_name() {
         test_of("Jitsusama/core.nix modules/x/src/a.rs the_cat_never_waits mid-air"),
         Some(Test {
             repo: "core".to_owned(),
-            path: "modules/x/src/a.rs",
+            path: "modules/x/src/a.rs".into(),
             name: "the_cat_never_waits mid-air",
         }),
         "a test's repository, path or name was read wrongly"
@@ -118,9 +118,50 @@ fn a_ledger_not_read_whole_judges_none() {
 fn test(path: &'static str, name: &'static str) -> Test<'static> {
     Test {
         repo: "core".to_owned(),
-        path,
+        path: path.into(),
         name,
     }
+}
+
+/// A miss's line names a harness test from the harness's own top, where
+/// its mirror held it; once the mirror is core's, the same file is under
+/// the harness's folder there.
+#[test]
+fn a_harness_test_is_found_under_the_harnesss_folder_in_cores_mirror() {
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let repo = scratch.path().join("mirror");
+    std::fs::create_dir_all(repo.join("harness/tests")).expect("a scratch history");
+    git(&repo, &["init", "-q", "-b", "main"]);
+    std::fs::write(
+        repo.join("harness/tests/a.test.ts"),
+        "test(\"the cat never waits\", () => {});\n",
+    )
+    .expect("a test");
+    git(&repo, &["add", "."]);
+    git(
+        &repo,
+        &["commit", "-q", "-m", "core, the harness a folder of it"],
+    );
+    let named = Test {
+        repo: "harness".to_owned(),
+        path: "tests/a.test.ts".into(),
+        name: "the cat never waits",
+    };
+    assert_eq!(
+        found(&repo, "main", &from_top(&named, true)),
+        Look::Runs,
+        "a harness test wasn't found under the harness's folder in core's mirror"
+    );
+    assert_eq!(
+        found(&repo, "main", &from_top(&named, false)),
+        Look::Missing,
+        "a test named from the harness's top was found from core's"
+    );
+    assert_eq!(
+        from_top(&named, false),
+        named,
+        "in the harness's own mirror a test's path was changed"
+    );
 }
 
 /// What git says in `repo`, run as no one's config would change it.

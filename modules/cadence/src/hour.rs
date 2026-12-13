@@ -1240,6 +1240,7 @@ fn gather(
 /// worked on, whose cell answers for it.
 fn rounds_per_merge(state_home: &Path, core_git: &Path, core: &str, now: i64) -> Vec<Measure> {
     use measures::rounds::{BEFORE, Main, rounds};
+    moved::forget_the_harnesss(core_git);
     let core_moved = |merge: &str, witness: &str| moved(core_git, crate::CORE, merge, witness);
     let since = u64::try_from(now - DAY - BEFORE).map_or(std::time::UNIX_EPOCH, |s| {
         std::time::UNIX_EPOCH + std::time::Duration::from_secs(s)
