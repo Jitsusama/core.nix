@@ -11,13 +11,18 @@
 // working outside every session he had no session to tell, so the mark
 // he could see was one he couldn't take off (a council, 2026-12-12). The
 // press runs the machine's door for one (say-back.sh, the harness's
-// pi-here.ts), and is offered only where that door is there to run.
+// pi-here.ts), and is offered only where that door is there to run. It
+// is his own Return alone: the door takes his word that someone is at
+// the keys, and say-back marks the desk so before it asks, which a
+// walk from outside, asked by a program of his with nobody there, must
+// never have done for it (a council, 2026-12-12).
 import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "AwayMark.js" as AwayMark
 import "Drawers.js" as Drawers
+import "../launcher/Sprouting.js" as Sprouting
 
 Piece {
     id: piece
@@ -26,6 +31,9 @@ Piece {
     // a machine sets whole may not: the piece still says the mark stands.
     readonly property var said: Words.of("on:away").said ?? ({})
     readonly property var tells: Words.of("on:away").tells ?? ({})
+    // What the press's own thing says of it, beside the other acts a walk
+    // from outside is refused: what such a walk is told.
+    readonly property var pressSaid: Words.of("verb:on:away:back").said ?? ({})
     // Whether the node that says the mark hasn't answered this watch
     // whole: its socket gone, its hello said and its answer not yet here,
     // or no node at all. The mark is kept as last read through each of
@@ -102,9 +110,16 @@ Piece {
     // runs, since the answer is the machine's and won't change under it.
     property bool never: false
     // Whether a press is being asked, and what the last became (AwayMark
-    // .js's pressed), none before one and once the mark has come off.
+    // .js's pressed), none before one and once the mark it was made over
+    // is gone: come off, or said again with another time (`askedOver`,
+    // the time of the mark a press was made over). The door takes the
+    // mark off by a file the node reads, so the node's word may come
+    // before the door has ended; a press kept then, or kept through a
+    // mark said again while the node was unheard, opened the next mark as
+    // said back with no press offered (a council, 2026-12-12).
     property bool asking: false
     property var press: null
+    property real askedOver: 0
     // What a press being asked has ended with so far: its exit and each
     // of its streams, told in whichever order Quickshell tells them.
     property var heard: ({})
@@ -136,13 +151,31 @@ Piece {
 
     // Says he is back, where the press is offered and only there: a
     // second press while one is asked, or one a walk makes of a row that
-    // offers none, does nothing.
-    function say() {
+    // offers none, does nothing. It is asked only at his own Return in
+    // `launcher` (launcher/Sprouting.js's fromJoel, which fails closed):
+    // a walk from outside is told why and what does take the mark off,
+    // and a press given no launcher, as a row wired wrongly would give
+    // it, is written in the journal, nothing on the screen telling why
+    // Return did nothing. The piece never arrives (Piece.qml's `arrives`
+    // stays false), and must not while this is its guard: a notice's
+    // chosen act is run with the launcher and outside any walk
+    // (Arrivals.qml), so there the guard reads his Return whoever chose
+    // it (HBZALA, 2026-12-12).
+    function say(launcher) {
         const words = door.says ?? [];
         if (!offered || words.length === 0)
             return;
+        if (!Sprouting.fromJoel(launcher)) {
+            if (launcher)
+                launcher.walkRefused?.(AwayMark.own(pressSaid, "outside"));
+            else
+                console.warn("launcher: Say You're Back came with no launcher to say whose "
+                    + "Return it was, so the door wasn't asked");
+            return;
+        }
         heard = {};
         press = null;
+        askedOver = Sessions.markedSince;
         asking = true;
         sayer.command = words;
         sayer.running = true;
@@ -174,7 +207,8 @@ Piece {
     }
     // What the press became is kept for the row and its drawer, and
     // written in the journal, which is all that tells afterwards why a
-    // mark still stood: the row forgets a press as the mark comes off.
+    // mark still stood: the row forgets a press as the mark comes off,
+    // and keeps none that ends once its mark is gone.
     function concluded(code, said) {
         const became = AwayMark.pressed(code, said);
         if (became.kind === "back")
@@ -183,7 +217,7 @@ Piece {
             console.warn(`launcher: the press to say he's back ended ${code}: ${became.line}`);
         never = never || became.kind === "never";
         asking = false;
-        press = became;
+        press = active && Sessions.markedSince === askedOver ? became : null;
     }
 
     onActiveChanged: {
@@ -193,6 +227,13 @@ Piece {
             press = null;
     }
     onReadAtChanged: look()
+    // A mark said again with another time is another mark.
+    Connections {
+        target: Sessions
+        function onMarkedSinceChanged() {
+            piece.press = null;
+        }
+    }
     Component.onCompleted: look()
 
     active: Sessions.markedAway
@@ -205,7 +246,7 @@ Piece {
         name: Words.name("verb:on:away:back"),
         verb: Words.verb("verb:on:away:back"),
         stays: true,
-        run: () => piece.say()
+        run: shell => piece.say(shell?.launcher)
     }] : []
     // The whole day it has stood since and how it comes off, under Now's
     // row, which says what it holds as the row's note (Drawers.js). A

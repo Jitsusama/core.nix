@@ -250,7 +250,8 @@
   # tests/now-pieces-have-a-way-in.sh says, since a piece saying a state with
   # nothing to engage is the miss Joel found on the Work Network; and each of
   # its acts that goes to a place of the launcher's own says which, so the
-  # launcher steps into it with the card up. The rule is first seen to name
+  # launcher steps into it with the card up; one that stays and only asks
+  # whose Return it was goes nowhere and says none. The rule is first seen to name
   # the pieces planted wrong and pass the one planted right, as
   # tests/now-pieces-have-a-way-in-planted.sh says.
   every-piece-in-now-has-a-way-in =

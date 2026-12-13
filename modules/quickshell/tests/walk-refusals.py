@@ -45,6 +45,7 @@ MUST = {
     "verb:on:look:read": "outside",
     "verb:on:look:pick": "outside",
     "verb:on:look:answer": "outside",
+    "verb:on:away:back": "outside",
 }
 # The vocabulary's lists, each of entries that may hold a `said`.
 KINDS = ("things", "categories", "commands")

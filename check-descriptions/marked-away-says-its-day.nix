@@ -8,11 +8,15 @@
   where the machine sets no knock sound, as the shell is given it or as none at all, the note
   says his safe word makes none either; over a vocabulary whose mark bears no words the piece
   says its own; why a mark's day can't be said is written in the journal once the mark has
-  settled, and never for a time that arrives a moment after its mark; and its row offers the
+  settled, never for a time that arrives a moment after its mark, and not once the day can be
+  said again or no mark stands; and its row offers the
   press that says he is back only once the machine's door for one is found there, says a press
   being asked and offers no second, says the door's own line where it refused, that the fault
   is the launcher's where the door was asked wrongly or the press couldn't be started, and
   that he is said back where the door took it, offers no press again on a machine that keeps
-  no mark, forgets the press as the mark comes off, and writes each press's end in the
-  journal, in the order they were made
+  no mark, forgets the press as the mark comes off or is said again with another time, keeps
+  none whose door ends after its mark came off or was said again, and writes each press's
+  end in the journal, in the order they were made; the press is his own Return alone, so one
+  a walk from outside makes asks nothing of the door and tells the walk why, and one given
+  no launcher is written in the journal
 ''
