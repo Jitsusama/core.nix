@@ -139,6 +139,54 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		expect(passNames(on), "what is left under a pass's names").toEqual([]);
 	});
 
+	it("takes out an rc.txt left half-written beside the pass of a check that then failed", async () => {
+		const on = await holding();
+		const sha = await pushed(on, {
+			...CHANGE,
+			ends: "1\n",
+			passes: "\n",
+			halves: "\n",
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(1);
+		expect(result).toContain(tookOut(1, 3));
+		expect(passNames(on), "what is left under a pass's names").toEqual([]);
+	});
+
+	it("says no pass was left where the log the gate left doesn't close on rc=0", async () => {
+		const on = await holding();
+		const sha = await pushed(on, {
+			...CHANGE,
+			passlog: "head of a log\nrc=1\n",
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain(
+			"pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why\n",
+		);
+		expect(result).not.toContain("\npass gate-");
+	});
+
+	it("says the pass's first line with no control character of the head's, cut at 160 characters", async () => {
+		const on = await holding();
+		const long = "a".repeat(200);
+		const sha = await pushed(on, {
+			...CHANGE,
+			passlog: `head \u001b${long}\nrc=0\n`,
+		});
+
+		const { code, result } = await ran(on, sha, IN);
+
+		expect(code).toBe(0);
+		expect(result).toContain(
+			`pass gate-${sha.slice(0, 8)}.log: ${`head ${long}`.slice(0, 160)}\n`,
+		);
+	});
+
 	it("takes out the pass of a run whose gate was written to while it ran", async () => {
 		const on = await holding();
 		const sha = await pushed(on, { ...CHANGE, spoils: "line\n" });
