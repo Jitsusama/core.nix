@@ -606,8 +606,9 @@ fi
 # The one address the head's commits bear is main's own, or nothing
 # is run. The rule is a file of its own, read here from origin's main
 # as this run was, so no head is held to its own copy of it. A main
-# that holds none, or one that isn't a whole script or ends before
-# its last line, judges nothing: nothing is run.
+# that holds none, one where no plain file stands in its place, or
+# one that isn't a whole script or ends before its last line, judges
+# nothing: nothing is run.
 address_red() {
   echo "ADDRESS IS RED: $*" >> "${L}"
   end 1
@@ -621,10 +622,18 @@ rule=$(git show "refs/remotes/origin/main:${rule_at}" 2>> "${L}") ||
     "above this line. \`${rule_call}\` in this checkout says it again: where main holds no such" \
     "file, whoever keeps main's merge rules says how it is mended; else mend what git names," \
     "then run this again."
+# What git shows of a link is where it points, and of a folder the
+# names of what it holds: words that are no rule, and none is run.
 # The log names the rule as it names the program, by the id git gives
-# its text, for whoever holds a pass to main's copy.
-rule_id=$(printf '%s\n' "${rule}" | git hash-object --stdin 2>> "${L}") || rule_id="no id"
-echo "rule ${rule_id}" >> "${L}"
+# main's file, for whoever holds a pass to main's copy.
+rule_lists="git ls-tree --full-tree 'refs/remotes/origin/main' -- '${rule_at}'"
+rule_is=$(git ls-tree --full-tree refs/remotes/origin/main -- "${rule_at}" 2>> "${L}")
+[[ ${rule_is} =~ ^100(644|755)\ blob\ ([0-9a-f]+) ]] ||
+  address_red "the rule of a head's address under origin's main is no plain file as git lists" \
+    "it, so the address the commits of ${H:0:12} bear is judged by nothing and nothing was run." \
+    "\`${rule_lists}\` in this checkout shows what stands there, and whoever keeps main's merge" \
+    "rules says how it is mended."
+echo "rule ${BASH_REMATCH[2]}" >> "${L}"
 cut_short() {
   address_red "the rule of a head's address under origin's main is not whole, as bash reads it" \
     "or by its last line, so the address the commits of ${H:0:12} bear is judged by nothing and" \
