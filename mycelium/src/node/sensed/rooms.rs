@@ -4,7 +4,7 @@
 //! outside source. The machine that made it does, and the end of its
 //! link to the room asks this node, for the room, what moved of the
 //! units the room's cells sense
-//! ([`Request::RoomSenses`](crate::wire::Request::RoomSenses)). The
+//! ([`Request::MachineSenses`](crate::wire::Request::MachineSenses)). The
 //! ask proves nothing of who sends it, so it is answered only to the
 //! node's own process, where the end of a link this node dialled
 //! runs, as its link to a room it made does: any other client of
@@ -489,7 +489,7 @@ fn answered(
 ) -> Response {
     // What the answer costs before any line, its count written as
     // long as one can be.
-    let bare = Response::RoomSensed {
+    let bare = Response::MachineSensed {
         lines: Vec::new(),
         count: u64::MAX,
         shut: shut.clone(),
@@ -516,7 +516,7 @@ fn answered(
     if lines.len() == all {
         count = seq;
     }
-    Response::RoomSensed { lines, count, shut }
+    Response::MachineSensed { lines, count, shut }
 }
 
 impl Tray {
@@ -763,7 +763,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             let answer = self.room_senses((room, source), units, after, fences);
             let quiet = matches!(
                 &answer,
-                Ok(Response::RoomSensed { lines, count, shut })
+                Ok(Response::MachineSensed { lines, count, shut })
                     if lines.is_empty() && shut.is_empty() && *count >= after
             );
             if !quiet {

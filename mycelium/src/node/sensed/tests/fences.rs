@@ -33,7 +33,7 @@ async fn a_unit_asked_at_the_fence_its_machines_cell_runs_in_is_judged_at_it() {
 
     let answer = asks_fenced(&shared, &[SKIFF, OSPREY], &json!({SKIFF: "none"}));
 
-    let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+    let Ok(Response::MachineSensed { lines, shut, .. }) = answer else {
         panic!("a room's ask is answered what it senses: {answer:?}");
     };
     assert_eq!(
@@ -64,7 +64,7 @@ async fn a_unit_home_reads_is_told_to_a_machines_cell_whatever_fence_it_runs_in(
 
     let answer = asks_fenced(&shared, &[SKIFF], &json!({SKIFF: "fence"}));
 
-    let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+    let Ok(Response::MachineSensed { lines, shut, .. }) = answer else {
         panic!("a room's ask is answered what it senses: {answer:?}");
     };
     assert_eq!(
@@ -94,7 +94,7 @@ async fn a_unit_asked_for_a_machines_strict_cell_is_told_only_where_open_to_ever
     let fences = json!({SKIFF: "strict", OSPREY: "strict"});
     let answer = asks_fenced(&shared, &[SKIFF, OSPREY], &fences);
 
-    let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+    let Ok(Response::MachineSensed { lines, shut, .. }) = answer else {
         panic!("a room's ask is answered what it senses: {answer:?}");
     };
     assert_eq!(
@@ -120,7 +120,7 @@ async fn a_unit_home_names_nowhere_is_shut_to_a_machines_cell_however_loose() {
     for fence in ["fence", "none"] {
         let answer = asks_fenced(&shared, &[KAYAK], &json!({KAYAK: fence}));
 
-        let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+        let Ok(Response::MachineSensed { lines, shut, .. }) = answer else {
             panic!("a room's ask is answered what it senses: {answer:?}");
         };
         assert_eq!(
@@ -146,7 +146,7 @@ async fn a_unit_open_to_a_fence_is_told_to_a_machines_fenced_or_unfenced_cell() 
     for fence in ["fence", "none"] {
         let answer = asks_fenced(&shared, &[OSPREY], &json!({OSPREY: fence}));
 
-        let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+        let Ok(Response::MachineSensed { lines, shut, .. }) = answer else {
             panic!("a room's ask is answered what it senses: {answer:?}");
         };
         let told = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}, "ends": false});

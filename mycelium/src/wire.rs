@@ -853,26 +853,29 @@ pub enum Request {
     /// machine it reads as its maker, and no other. A variant of its
     /// own: a node too old to know it refuses it whole.
     EntriesFor(EntriesFor),
-    /// What the room `room`, a machine this node made or holds as a
+    /// What the machine `machine`, one this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
     /// there, said whole in place of all it said of that source
-    /// before, answered [`Response::RoomSensed`] with what moved of
+    /// before, answered [`Response::MachineSensed`] with what moved of
     /// them after the count `after`, at once or once something does.
-    /// Only the end of the link to that room is to ask it, naming
-    /// `room` as its way in pinned it: the request proves nothing of
-    /// who asks, so a node is to take it only from a process it reads
-    /// as a link's end. `ask` and `opened` tell a later ask of one
-    /// room and source from an earlier one, whichever reaches the
-    /// node first: the later came over the link that opened later,
+    /// Only the end of the link to that machine is to ask it, naming
+    /// `machine` as its way in pinned it: the request proves nothing
+    /// of who asks, so a node is to take it only from a process it
+    /// reads as a link's end. `ask` and `opened` tell a later ask of
+    /// one machine and source from an earlier one, whichever reaches
+    /// the node first: the later came over the link that opened later,
     /// or over one link bears the greater number. That holds of the
     /// asks a node holds at once and no further, so a node is to
     /// keep neither word past the ask that said it: a clock set back
     /// makes a later link read as the earlier, and two links that
     /// opened within a millisecond, as an end built before the
-    /// words, say nothing that tells their asks apart.
-    RoomSenses {
-        /// The room, as its link's way in names it.
-        room: String,
+    /// words, say nothing that tells their asks apart. It is written
+    /// in its older words, which every node reads, and read in either.
+    #[serde(rename = "RoomSenses", alias = "MachineSenses")]
+    MachineSenses {
+        /// The machine, as its link's way in names it.
+        #[serde(rename = "room", alias = "machine")]
+        machine: String,
         /// The source, as a unit opens with it.
         source: String,
         /// The units its cells sense of that source.
@@ -2863,8 +2866,10 @@ pub enum Response {
     },
     /// What a cell is told of what it senses, a record a sense.
     Sensed(Vec<serde_json::Value>),
-    /// What a room is told of the units it said its cells sense.
-    RoomSensed {
+    /// What a machine is told of the units it said its cells sense,
+    /// written in its older word, which every node reads.
+    #[serde(rename = "RoomSensed", alias = "MachineSensed")]
+    MachineSensed {
         /// What each unit that moved holds, a line each.
         lines: Vec<serde_json::Value>,
         /// The count to ask after next.
@@ -3484,8 +3489,8 @@ mod tests {
     // link.
     #[test]
     fn a_rooms_senses_say_their_asks_number_and_when_their_link_opened() {
-        let asked = Request::RoomSenses {
-            room: "tern".to_owned(),
+        let asked = Request::MachineSenses {
+            machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec!["threads/harbour/channels/1".to_owned()],
             after: 7,
@@ -3512,8 +3517,8 @@ mod tests {
         let older = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[]}}"#;
         assert_eq!(
             serde_json::from_str::<Request>(older).expect("an older end's reads"),
-            Request::RoomSenses {
-                room: "tern".to_owned(),
+            Request::MachineSenses {
+                machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: Vec::new(),
                 after: 0,
@@ -3535,8 +3540,8 @@ mod tests {
             ("threads/harbour/channels/1".to_owned(), Kind::None),
             ("threads/harbour/channels/2".to_owned(), Kind::Strict),
         ]);
-        let asked = |fences: BTreeMap<String, Kind>| Request::RoomSenses {
-            room: "tern".to_owned(),
+        let asked = |fences: BTreeMap<String, Kind>| Request::MachineSenses {
+            machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec!["threads/harbour/channels/1".to_owned()],
             after: 7,

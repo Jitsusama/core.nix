@@ -2891,7 +2891,7 @@ mod tests {
     /// link, and its answer.
     fn senses_handed() -> (Value, Reply) {
         let asked = json!({"source":"threads","units":["threads/harbour/channels/1"],"after":7});
-        let answer = Response::RoomSensed {
+        let answer = Response::MachineSensed {
             lines: vec![json!({"unit": "threads/harbour/channels/1"})],
             count: 9,
             shut: Vec::new(),
