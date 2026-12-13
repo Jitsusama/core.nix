@@ -50,6 +50,7 @@ mod placed;
 mod placing;
 mod registered;
 mod rows;
+mod scrolled;
 mod selecting;
 mod suggests;
 mod wheel;
@@ -57,6 +58,7 @@ mod yanking;
 
 pub use jumping::Jump;
 pub(crate) use keyed::named;
+use scrolled::scrolls;
 pub use selecting::{Object, Of, Span};
 pub use suggests::{Row, Suggested};
 pub use yanking::Taken;
@@ -1908,38 +1910,6 @@ fn placed(at: Option<Put>, count: Option<u32>) -> Vec<Does> {
 fn controlled(key: &KeyEvent) -> bool {
     key.modifiers == KeyModifiers::CONTROL
 }
-
-/// Where a key that moves normal's view moves it, as Vim's own do,
-/// or takes the cursor to in the view as it stands: to a row a count
-/// names from its first or its last. A count before `G` names a line
-/// of the screen's, as one before `g g` does, and one before Ctrl+E
-/// or Ctrl+Y is that many lines. One before Ctrl+F or Ctrl+B is
-/// that many screens, and one before Ctrl+D or Ctrl+U the lines half
-/// a screen is, then and after.
-fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
-    let lines = i32::try_from(count.unwrap_or(1)).unwrap_or(i32::MAX);
-    let control = key.modifiers == KeyModifiers::CONTROL;
-    let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
-    match key.code {
-        KeyCode::Char('G') if plain => Some(count.map_or(Move::Bottom, Move::Line)),
-        KeyCode::Char('e') if control => Some(Move::Lines(-lines)),
-        KeyCode::Char('y') if control => Some(Move::Lines(lines)),
-        KeyCode::Char('d') if control => Some(count.map_or(HALF_ON, |_| Move::Along(-lines))),
-        KeyCode::Char('u') if control => Some(count.map_or(HALF_BACK, |_| Move::Along(lines))),
-        KeyCode::Char('f') if control => Some(Move::Screens(-lines)),
-        KeyCode::Char('b') if control => Some(Move::Screens(lines)),
-        KeyCode::PageDown => Some(Move::Screens(-lines)),
-        KeyCode::PageUp => Some(Move::Screens(lines)),
-        // His editor's Ctrl+Home is its `g g`.
-        KeyCode::Home if control => Some(Move::first(count)),
-        KeyCode::Char(row) if plain => Put::of(row).map(|row| Move::Onto(row, count.unwrap_or(1))),
-        _ => None,
-    }
-}
-
-/// Half a screen on, and back, where no count says how many lines.
-const HALF_ON: Move = Move::Half { back: false };
-const HALF_BACK: Move = Move::Half { back: true };
 
 fn parts(words: &[&str]) -> Vec<String> {
     words.iter().map(|part| (*part).to_owned()).collect()
@@ -3919,7 +3889,7 @@ mod tests {
         let mut counted = pressed(&mut modes, &paged);
         counted.extend(pressed(&mut modes, &halved));
         let screens = [Move::Screens(-2), Move::Screens(3), Move::Screens(1)];
-        let along = [Move::Along(-7), HALF_ON, Move::Along(4)];
+        let along = [Move::Along(-7), scrolled::HALF_ON, Move::Along(4)];
         assert_eq!(counted[..3], screens.map(Does::Scroll));
         assert_eq!(counted[3..], along.map(Does::Scroll));
         // The keys a screen is named by take a count as Ctrl+F and
