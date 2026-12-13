@@ -13,7 +13,10 @@
 # parts cut again are each a page; neither a heading in a fence of
 # code that bears a part's name nor two named alike under a part that
 # isn't cut again names a page twice; and the refusal says a control
-# byte of a heading as «?».
+# byte of a heading as «?». And the run AGENTS.md tells a head under
+# which main moved pages alone names each reader of a page that the
+# crate's tests, its scripts and its checks show, these cases among
+# them, and no test program that reads none.
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -46,6 +49,91 @@ if said=$(bash "${pages}" links "${crate}" 2>&1); then
   echo "PASS every link of the crate's PROTOCOL.md and its pages reaches what it names"
 else
   fail "a link of the crate's PROTOCOL.md or its pages reaches nothing: ${said}"
+fi
+
+# The run AGENTS.md tells a head under which main moved pages alone
+# is held to the readers of a page this tree shows, so one that comes
+# is named there or fails here. A test program reads a page where its
+# own Rust, the file of its name under tests/ or one under its folder
+# there, holds a string that is a page's path, whatever folders lead
+# to it, on a line that is no comment alone. A script here reads one
+# where a line of it that is no comment names one: the run names it,
+# and holds whole each line of nix/checks.nix that opens by running
+# it, so what a writer runs is what the check does. What walks the
+# crate's folder and names no page, as the counts and the tree's
+# rules do, neither reading sees.
+told=""
+if [[ -r ${crate}/AGENTS.md ]]; then
+  told=$(tr '\n' ' ' < "${crate}/AGENTS.md" | tr -s ' ')
+fi
+opens="Where the only files of the head main moved are \`PROTOCOL.md\`, a page under "
+opens+="\`protocol/\` or \`RETRIES.md\`, that run is "
+closes="on the newest merge's tree"
+names_a_page='"([^" ]*/)?(PROTOCOL\.md|RETRIES\.md|protocol(/[^" ]+)?)"'
+# red-first-test.sh lays a PROTOCOL.md of its own in the repositories
+# it makes, and reads none of the crate's.
+lays_its_own="red-first-test.sh"
+if [[ ${told} != *"${opens}"*"${closes}"* ]]; then
+  fail "AGENTS.md tells no run of pages alone where its case reads one, from «${opens}»" \
+    "as far as «${closes}»"
+else
+  run=${told#*"${opens}"}
+  run=${run%%"${closes}"*}
+  left=""
+  programs=" "
+  found=$(cd "${crate}" && grep -rnE --include='*.rs' -- "${names_a_page}" tests |
+    grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' | cut -d: -f1 | LC_ALL=C sort -u || true)
+  while IFS= read -r file; do
+    [[ -n ${file} ]] || continue
+    name=${file#tests/}
+    if [[ ${name} != */* ]]; then
+      name="--test ${name%.rs}"
+    elif [[ -e ${crate}/tests/${name%%/*}/main.rs ]]; then
+      name="--test ${name%%/*}"
+    else
+      # A file more than one program may take in: no run names it.
+      name=${file}
+    fi
+    [[ ${programs} == *" ${name} "* ]] || programs+="${name} "
+    [[ ${run} == *"${name}"[!a-z0-9_]* ]] || left+=" ${name}, by ${file};"
+  done <<< "${found}"
+  scripts=""
+  for script in "${crate}"/scripts/*.sh; do
+    name=${script##*/}
+    [[ " ${lays_its_own} " != *" ${name} "* ]] || continue
+    opened=$(grep -E 'PROTOCOL\.md|RETRIES\.md|protocol/' "${script}" |
+      grep -vE '^[[:space:]]*#' || true)
+    if [[ -n ${opened} ]]; then
+      scripts+="${name} "
+      [[ ${run} == *"scripts/${name}"* ]] || left+=" scripts/${name};"
+      ran=$(sed -n "s|^[[:space:]]*\(bash scripts/${name} .*\)$|\1|p" \
+        "${crate}/nix/checks.nix" | LC_ALL=C sort -u)
+      while IFS= read -r asked; do
+        [[ -z ${asked} || ${run} == *"${asked}"* ]] ||
+          left+=" «${asked}», as nix/checks.nix runs it;"
+      done <<< "${ran}"
+    fi
+  done
+  if grep -qE '^[[:space:]]*rumdl check ' "${crate}/nix/checks.nix" && [[ ${run} != *rumdl* ]]; then
+    left+=" rumdl, which nix/checks.nix runs over every page;"
+  fi
+  unread=""
+  named=$(grep -oE -- '--test [a-z0-9_]+' <<< "${run}" || true)
+  while IFS= read -r name; do
+    [[ -z ${name} || ${programs} == *" ${name} "* ]] || unread+=" ${name}"
+  done <<< "${named}"
+  if [[ ${programs} == " " || -z ${scripts} ]]; then
+    fail "no test program or no script was read as a reader of a page, which would pass any" \
+      "run: programs${programs}and scripts ${scripts}"
+  elif [[ -z ${left} && -z ${unread} ]]; then
+    echo "PASS the run AGENTS.md tells of pages alone names each reader of a page, and no" \
+      "test program that reads none"
+  fi
+  [[ -z ${left} ]] ||
+    fail "the run AGENTS.md tells of pages alone leaves out a reader of a page:${left%;}"
+  [[ -z ${unread} ]] ||
+    fail "the run AGENTS.md tells of pages alone names a test program that opens no" \
+      "page:${unread}"
 fi
 
 # A page made here: an opening, a part with a link into The Socket's
