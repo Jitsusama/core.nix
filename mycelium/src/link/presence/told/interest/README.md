@@ -4,11 +4,11 @@
 kept beside it so the file that says what a worker reads stays short:
 which sessions a worker and a room beside work with, what each
 reading cuts of a session's body, what a stub holds and says of the
-code its session runs, and that a body moved only in what is cut
-away gives the cut before.
+code its session runs and when it ended, and that a body moved only
+in what is cut away gives the cut before.
 
 What a worker is told of a session on a quest kept home is held
-whole here, by the case that says the eighteen fields such a stub
+whole here, by the case that says the nineteen fields such a stub
 keeps. Over a running link it is compared with a row by three cases
 of the end's file, `mod.rs` three folders above, and a fourth for
 words that name no quest: their rows are `row_on`, what the session

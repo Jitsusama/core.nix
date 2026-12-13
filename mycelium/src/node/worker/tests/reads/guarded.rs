@@ -16,7 +16,7 @@ fn guarding(mut room: Shared<Memory>) -> Shared<Memory> {
 // answered on a room's worker socket too, since a seat's commands
 // judge as a command beside the node does.
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_reads_the_networks_its_node_guards() {
+async fn a_fenced_hold_on_a_machine_reads_the_networks_its_node_guards() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = guarding(room(dir.path(), Some("\"fence\"")));
     let mut reader = client_of(&room);

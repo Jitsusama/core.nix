@@ -1,13 +1,16 @@
-//! What the engine says to the journal in lines of its own. The
-//! journal reads its unit's standard error a line at a time and takes
-//! each line's level from the mark it begins with, and an asker writes
-//! its ask's file: whatever of that a line says could begin a line of
-//! its own, at any level, in the daemon's name. A releaser's words for
+//! What the engine says to the journal in lines of its own, read here
+//! as its standard error would carry each. The journal takes a field
+//! to end at its line's end, reads a unit's standard error a line at
+//! a time, and takes each such line's level from the mark it begins
+//! with, and an asker writes its ask's file: whatever of that a line
+//! says could begin a line of its own, at any level, in the daemon's
+//! name. A releaser's words for
 //! a value it didn't read may be its manager's, which the manager keeps
 //! out of every log, so no line says them either.
 
 use std::sync::atomic::Ordering;
 
+use secret_asks::told;
 use serde_json::{Value, json};
 
 use super::{Fault, MANAGERS, Stood};
@@ -286,5 +289,162 @@ fn a_yes_for_another_line_of_the_ask_held_is_said_as_no_ask_taken_in() {
         asked.len(),
         1,
         "the journal is told of an ask held and unchanged other than once: {asked:?}"
+    );
+}
+
+/// The most bytes of one line the journal is told on standard error:
+/// its mark and the daemon's name, then what it says.
+const MOST_LINE: usize = "<6>secret-asks: ".len() + 2048;
+
+#[test]
+fn a_field_past_the_most_a_line_says_is_cut_and_begins_no_line_of_its_own() {
+    // The journal cuts a line it reads at 48 KiB and takes what
+    // follows as a line of its own, mark and all, and an ask's file
+    // may hold 64 KiB with no field bounded: a session or a name
+    // padded to the cut began a line of the asker's words with no
+    // line break in it (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("long-line");
+    let forged = HELD.trim_start();
+    let id = "d".repeat(32);
+    let padded = format!("{}{forged}", "S".repeat(49_200));
+    stood.put_saying(&id, |ask| ask["given"] = json!(padded));
+    let told = stood.told_of(&id);
+    assert!(
+        !told.is_empty(),
+        "the journal is told nothing of an ask whose given name is past a line's most"
+    );
+    for line in told {
+        assert!(
+            line.len() <= MOST_LINE && !line.contains(forged),
+            "a line saying an ask's given name past a line's most is {} bytes, or holds its end",
+            line.len()
+        );
+        assert!(
+            line.ends_with(" (cut)"),
+            "a line cut short doesn't say it was cut: {:?}",
+            &line[line.len().saturating_sub(40)..]
+        );
+    }
+}
+
+/// The most bytes of one field of an ask where a line names several,
+/// as the engine has it.
+const MOST_PART: usize = 384;
+
+#[test]
+fn a_session_past_a_fields_most_is_cut_and_its_line_still_names_the_rest() {
+    // The cut was of the whole line alone, which falls wherever its
+    // bytes run out: an asker that padded its session, said first,
+    // had the item, the command and the tree left out of the journal,
+    // and a grant's release says them in words nowhere else (a
+    // council, 2026-12-13). The session's characters are of two bytes
+    // after its first, so the cut falls inside one and is made at the
+    // end of the one before.
+    let stood = Stood::with_an_ask("long-field");
+    let id = "c".repeat(32);
+    let forged = HELD.trim_start();
+    let padded = format!("x{}{forged}", "\u{e9}".repeat(30_000));
+    let ask = stood.put_saying(&id, |ask| ask["session"] = json!(padded));
+    let argv: Vec<&str> = ask["argv"]
+        .as_array()
+        .expect("the ask names a command")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let (item, tree) = (
+        ask["item"].as_str().expect("the ask names an item"),
+        ask["tree"].as_str().expect("the ask names a tree"),
+    );
+    let kept = format!("x{}", "\u{e9}".repeat((MOST_PART - " (cut)".len() - 1) / 2));
+    assert_eq!(
+        stood.told_of(&id),
+        [format!(
+            "<6>secret-asks: {id} asked by {kept} (cut) for {item} to run {argv:?} in {tree}"
+        )],
+        "the journal's line for an ask whose session is past a field's most"
+    );
+}
+
+#[test]
+fn an_item_a_command_and_a_tree_past_a_fields_most_are_each_cut_on_their_own() {
+    // The session is one of four an ask's line names, and each is
+    // its asker's to write at any length: one left whole pushes what
+    // follows it past the line's own cut as the session did.
+    let stood = Stood::with_an_ask("long-fields");
+    let first: Value =
+        serde_json::from_str(&std::fs::read_to_string(stood.file()).expect("the ask reads"))
+            .expect("the ask is JSON");
+    let text = |field: &str| first[field].as_str().unwrap_or_default().to_owned();
+    let (session, item, tree) = (text("session"), text("item"), text("tree"));
+    let words: Vec<&str> = first["argv"]
+        .as_array()
+        .expect("the ask names a command")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let argv = format!("{words:?}");
+    let padded = "S".repeat(3000);
+    let kept = |ahead: usize| "S".repeat(MOST_PART - " (cut)".len() - ahead);
+    for (id, field, said) in [
+        (
+            "e".repeat(32),
+            "item",
+            format!("{session} for {} (cut) to run {argv} in {tree}", kept(0)),
+        ),
+        (
+            "f".repeat(32),
+            "argv",
+            format!("{session} for {item} to run [\"{} (cut) in {tree}", kept(2)),
+        ),
+        (
+            "9".repeat(32),
+            "tree",
+            format!("{session} for {item} to run {argv} in {} (cut)", kept(3)),
+        ),
+    ] {
+        stood.put_saying(&id, |ask| {
+            ask[field] = if field == "argv" {
+                json!([padded])
+            } else {
+                json!(padded)
+            };
+        });
+        assert_eq!(
+            stood.told_of(&id),
+            [format!("<6>secret-asks: {id} asked by {said}")],
+            "the journal's line for an ask whose {field} is past a field's most"
+        );
+    }
+}
+
+#[test]
+fn the_fields_the_journal_is_sent_hold_an_askers_words_on_their_own_line() {
+    // The cases above read each line as standard error carries it,
+    // which is how a line goes only where the journal can't be told.
+    // The journal is sent fields, one a line, where a line break in
+    // what an asker wrote would begin a field of its own: a level,
+    // or other words in the daemon's name (a council, 2026-12-13).
+    assert_eq!(
+        told::fields(4, "x\nPRIORITY=2\nMESSAGE=forged"),
+        "PRIORITY=4\nSYSLOG_IDENTIFIER=secret-asks\nMESSAGE=x PRIORITY=2 MESSAGE=forged\n",
+        "the fields sent for a line whose words hold line breaks and fields of their own"
+    );
+    for level in 3..=6 {
+        let sent = told::fields(level, "said");
+        assert!(
+            sent.starts_with(&format!("PRIORITY={level}\n")),
+            "the fields sent for a line at level {level} say another: {sent:?}"
+        );
+    }
+    let sent = told::fields(6, &"\u{e9}".repeat(2000));
+    let message = sent
+        .lines()
+        .find_map(|field| field.strip_prefix("MESSAGE="))
+        .unwrap_or_default();
+    assert!(
+        sent.lines().count() == 3 && message.len() <= 2048 && message.ends_with(" (cut)"),
+        "the fields sent for words past a line's most aren't three, or their message is {} \
+         bytes and isn't said to be cut",
+        message.len()
     );
 }

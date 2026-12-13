@@ -109,15 +109,15 @@ async fn a_node_started_again_wakes_for_what_landed_while_none_ran_and_for_nothi
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     lands(&shared, &sent(2_000, &["@3WRKR5"])).await;
     tokio::time::advance(Duration::from_secs(30)).await;
     shared.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&shared).await;
     assert!(!wake.exists(), "a line it ran on long after woke it");
 
@@ -196,7 +196,7 @@ async fn a_node_started_again_judges_no_line_stamped_far_ahead_of_its_clock() {
 // no node judged it: it wakes its seat whenever it was sent, as one
 // the watch told of does. The ten minutes are for a start alone.
 #[tokio::test]
-async fn a_line_a_running_nodes_watch_lost_wakes_its_seat_whenever_it_was_sent() {
+async fn a_line_a_running_nodes_watch_lost_wakes_its_session_whenever_it_was_sent() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = parked_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -241,7 +241,7 @@ async fn a_node_started_again_judges_no_line_sent_long_before_the_one_before_las
 // This node's first look is where it starts from, so here the hour
 // bounds it from the first.
 #[tokio::test(start_paused = true)]
-async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_seats_not_at_all() {
+async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_sessions_not_at_all() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -249,8 +249,8 @@ async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_sea
     shared.read_messages();
     looked(&shared).await;
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     let now = || jiff::Timestamp::now().as_millisecond();
     assert!(floor_kept(&shared) > now() - 60_000, "nothing is owed");
@@ -286,7 +286,7 @@ async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_sea
 // line kept for those five minutes holds the floor back no further
 // than where the node before left it, here a moment ago.
 #[tokio::test]
-async fn a_line_kept_for_a_seat_yet_to_present_holds_no_floor_back() {
+async fn a_line_kept_for_a_session_yet_to_present_holds_no_floor_back() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = parked_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -329,7 +329,8 @@ async fn a_line_kept_for_a_seat_yet_to_present_holds_no_floor_back() {
 // held back by at most would have the second start pass over a
 // line from a stop of more than seventy minutes.
 #[tokio::test(start_paused = true)]
-async fn a_line_from_a_long_stop_is_read_again_by_a_node_started_twice_before_its_seat_is_back() {
+async fn a_line_from_a_long_stop_is_read_again_by_a_node_started_twice_before_its_session_is_back()
+{
     for (floor, landed) in [(1_200_000, 900_000), (7_200_000, 5_400_000)] {
         let woken = woken_after_a_stop_and_two_starts(floor, landed).await;
         assert!(
@@ -355,8 +356,8 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&before, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&before, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     before.read_sessions();
     let roused = before.held.join("roused");
     let said = fs::read_to_string(&roused).expect("what it settled is kept");
@@ -376,12 +377,12 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     // The seat presents to the third node, and parks before it can
     // have taken the line.
     let holdings = Holdings::default();
-    let seat = connects(&third, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present again, idle");
+    let session = connects(&third, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present again, idle");
     third.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&third).await;
     let woken = woken_for(&wake);
     assert!(
@@ -447,7 +448,7 @@ async fn a_line_yet_to_be_judged_holds_the_floor_back_once_a_nodes_first_minutes
 // and in the node started after, which wakes the second for it and
 // the first for nothing.
 #[tokio::test]
-async fn a_line_settled_for_one_seat_is_still_owed_another_in_the_node_started_after() {
+async fn a_line_settled_for_one_session_is_still_owed_another_in_the_node_started_after() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = parked_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -475,7 +476,7 @@ async fn a_line_settled_for_one_seat_is_still_owed_another_in_the_node_started_a
 // that read every presence, and holds none of a session, says it
 // has gone, and it is owed nothing after.
 #[tokio::test]
-async fn a_seat_a_short_reading_left_out_keeps_what_it_is_owed() {
+async fn a_session_a_short_reading_left_out_keeps_what_it_is_owed() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = parked_room(room.path()).await;
     let (_, wake, mark) = hold_of(&shared);
@@ -546,7 +547,7 @@ async fn a_seat_a_short_reading_left_out_keeps_what_it_is_owed() {
 // again; and it moves the seat no further back among those to wake,
 // or whoever keeps sending to a seat would keep it waiting.
 #[tokio::test(start_paused = true)]
-async fn a_seat_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_its_place() {
+async fn a_session_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_its_place() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = parked_room(room.path()).await;
     let (_, wake, mark) = hold_of(&shared);
@@ -639,14 +640,14 @@ async fn a_node_keeps_the_newest_lines_to_judge_again_and_the_newest_it_settled(
 // twenty-nine seconds before it began is still owed the seat, which
 // is woken as it parks, however long the judgement took.
 #[tokio::test(start_paused = true)]
-async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_seat_began() {
+async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_session_began() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = reads::room(room.path(), None);
     let holdings = Holdings::default();
     let (hold, wake, _) = hold_of(&shared);
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     let asked = lands(&shared, &line(1, "@3WRKR5", "question")).await;
     tokio::time::advance(Duration::from_secs(29)).await;
@@ -660,9 +661,9 @@ async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_seat_began()
     drop(reads_held);
     judged.await.expect("the judgement ends");
 
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&shared).await;
     assert_eq!(woken_for(&wake), Some(asked));
 }

@@ -141,7 +141,7 @@ fn a_sprout_naming_a_quest_says_it_to_its_nodes_own_socket() {
 }
 
 #[test]
-fn a_sprout_naming_a_quest_says_it_to_a_worker_socket_below_its_hold_and_on_a_room_beside() {
+fn a_sprout_naming_a_quest_says_it_to_a_worker_socket_below_its_hold_and_on_a_machine_beside() {
     let (home, rows) = checkout_on_tern();
     for (n, where_named) in [&[][..], &["--on", "wren", "--in", "areas/rows"]]
         .into_iter()

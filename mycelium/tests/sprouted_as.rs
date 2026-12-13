@@ -500,7 +500,7 @@ fn a_sprout_asked_for_no_repository_says_last_what_opens_it() {
 /// asker is told so in words that are true of it: the folder asked
 /// wasn't one that machine lacked, and no guard ends the session.
 #[test]
-fn a_sprout_with_no_repository_begun_in_a_rooms_home_is_told_so_plainly() {
+fn a_sprout_with_no_repository_begun_in_a_machines_home_is_told_so_plainly() {
     let (home, rows) = checkout_on_tern();
     let socket = home.path().join("room.sock");
 
@@ -583,6 +583,45 @@ fn a_sprout_begun_in_a_tree_cut_for_it_says_the_tree_and_judges_no_folder() {
         assert!(
             !said.iter().any(|line| line.contains("its guard ends it")),
             "and nothing of a guard: {said:?}"
+        );
+    }
+}
+
+/// A start placed on another machine is answered by that machine's
+/// node before its cut runs, and the node asked here passes the
+/// answer on: the tree it says is the one asked for, which the cut
+/// may not have made. The sprout said it as cut. It says it as asked
+/// for, of a machine other than the one it was asked on, and still
+/// judges no folder.
+#[test]
+fn a_sprout_begun_on_another_machine_says_its_tree_as_asked_for_and_not_as_cut() {
+    let (home, rows) = checkout_on_tern();
+    let cut_from = Path::new("/home/worker/checkout");
+    let tree = Some(("sprout-0badcafe", "areas/tools"));
+    let joined = "; join it with: mycelium --realm work attach 5e55";
+    for (address, name, after) in [
+        (Some("TEA001"), "afar.sock", ""),
+        (None, "afar-before.sock", joined),
+    ] {
+        let socket = home.path().join(name);
+        let mut answer = launched_in(cut_from, tree, address);
+        answer["Ok"]["Started"]["machine"] = "skiff".into();
+
+        let said = said_of(home.path(), &rows, &socket, answer);
+
+        assert_eq!(
+            before_last(&said),
+            format!(
+                "mycelium sprout: started on skiff, which was asked to cut it a tree \
+                 sprout-0badcafe for areas/tools{after}"
+            ),
+            "the line before the last says the tree as asked of skiff, not as cut: {said:?}"
+        );
+        assert!(
+            !said
+                .iter()
+                .any(|line| line.contains("not the folder asked")),
+            "no line says it began elsewhere than asked: {said:?}"
         );
     }
 }

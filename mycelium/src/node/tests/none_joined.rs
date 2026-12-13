@@ -7,7 +7,7 @@
 //! that stands up a node and asserts the whole line its log says.
 
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
-use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine, declaring_none, relayed_as};
 use super::starter_said::{arriving, ends_link_with};
 use super::*;
 
@@ -215,9 +215,9 @@ async fn an_arrival_sent_afar_never_says_none_joined_as_the_ask_says() {
 // machine over a link a key proved. Each of the rest begins as it did,
 // its holder told nothing, so its session is listed from its arrival.
 #[tokio::test]
-async fn a_room_tells_no_holder_none_joined_of_any_other_relay() {
+async fn a_machine_tells_no_holder_none_joined_of_any_other_relay() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     let said =
         |session: &str, from: &str| saying_none_joined(&arriving(&fenced, session, from, None));
@@ -278,9 +278,9 @@ async fn a_room_tells_no_holder_none_joined_of_any_other_relay() {
 // hold kept here says a terminal left, which is listed whatever
 // another machine says of it.
 #[tokio::test]
-async fn a_room_tells_no_holder_none_joined_unclaimed_or_against_a_hold_it_kept() {
+async fn a_machine_tells_no_holder_none_joined_unclaimed_or_against_a_hold_it_kept() {
     let bare = tempfile::tempdir().expect("a temporary folder");
-    let (unclaimed, fenced) = a_room(bare.path(), Keeps::AsAWorker, false);
+    let (unclaimed, fenced) = a_machine(bare.path(), Keeps::AsAWorker, false);
     let start = saying_none_joined(&arriving(&fenced, "s-lark", MAKER, None));
     let began = relayed_as(&unclaimed, bare.path(), (MAKER, true, true), start).await;
     assert!(began.is_ok(), "an unclaimed end's begins: {began:?}");
@@ -289,7 +289,7 @@ async fn a_room_tells_no_holder_none_joined_unclaimed_or_against_a_hold_it_kept(
         "an end holding no claim on its maker has its holder told nothing"
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     link.held = dir.path().join("held");
     fs::create_dir_all(&link.held).expect("its folder of holds");
@@ -365,9 +365,9 @@ async fn an_arrival_sent_afar_says_none_ever_joined_a_session_whose_hold_here_sa
 // it keeps a starter said by: its holder is told none ever joined, so
 // the session's record says no time it lost a terminal it never had.
 #[tokio::test]
-async fn a_room_tells_the_holder_none_joined_where_a_proved_end_says_so_of_an_arrival() {
+async fn a_machine_tells_the_holder_none_joined_where_a_proved_end_says_so_of_an_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     ends_link_with(&mut link, dir.path(), BESIDE);
     // The room keeps how two holds ended: another session's, which a
@@ -582,7 +582,7 @@ async fn the_log_says_of_an_arrival_sent_afar_what_it_says_of_its_joins_and_why(
 // word dropped, since no carry takes it anywhere. Neither had a test
 // (000102, F18 and F25).
 #[tokio::test]
-async fn the_log_says_of_an_arrival_out_of_its_seat_or_landing_here_that_it_says_nothing() {
+async fn the_log_says_of_an_arrival_out_of_its_session_or_landing_here_that_it_says_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
@@ -644,7 +644,7 @@ const AS_ITS_NODE: &str = "this machine's sessions run as its node's own account
 #[tokio::test]
 async fn the_log_says_of_a_relay_saying_none_joined_whether_it_is_kept_or_what_dropped_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     link.held = dir.path().join("held");
     fs::create_dir_all(&link.held).expect("its folder of holds");
@@ -754,7 +754,7 @@ async fn the_log_says_of_a_relay_saying_none_joined_whether_it_is_kept_or_what_d
 #[tokio::test]
 async fn the_log_says_which_gate_of_the_persons_relay_dropped_none_joined() {
     let bare = tempfile::tempdir().expect("a temporary folder");
-    let (unclaimed, fenced) = a_room(bare.path(), Keeps::AsAWorker, false);
+    let (unclaimed, fenced) = a_machine(bare.path(), Keeps::AsAWorker, false);
     let start = saying_none_joined(&arriving(&fenced, "s-lark", MAKER, None));
     let past = crate::lines::said().len();
     let began = relayed_as(&unclaimed, bare.path(), (MAKER, true, true), start).await;
@@ -765,7 +765,7 @@ async fn the_log_says_which_gate_of_the_persons_relay_dropped_none_joined() {
         (false, vec![relayed_line(MAKER, "s-lark", Some(unclaimed))])
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut makerless, fenced) = a_room(dir.path(), Keeps::None, true);
+    let (mut makerless, fenced) = a_machine(dir.path(), Keeps::None, true);
     ends_link_with(&mut makerless, dir.path(), MAKER);
     let start = saying_none_joined(&arriving(&fenced, "s-teal", MAKER, None));
     let past = crate::lines::said().len();

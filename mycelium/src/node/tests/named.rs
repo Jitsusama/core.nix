@@ -76,7 +76,7 @@ fn skiff(dir: &Path) -> Shared<Memory> {
 /// run as an account of their own, sharing the same store, as it
 /// answers process 31 of this account ([`processes`]): the end of a
 /// link another machine dialled.
-fn a_room(dir: &Path) -> Shared<Memory> {
+fn a_machine(dir: &Path) -> Shared<Memory> {
     let kernel = Processes::Folder(processes(dir)).unattended();
     let mut room = holding_skiff(dir, Memory::default(), Some(sharing(dir)), kernel);
     room.starts_apart = true;
@@ -392,10 +392,10 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
 // agent's: the end of a link another machine dialled is a process SSH
 // started that nothing marks, and a session's is marked by its fence.
 #[test]
-fn a_rooms_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
+fn a_machines_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
     reading_on_one().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut room = a_room(dir.path());
+        let mut room = a_machine(dir.path());
         let named = line(&room, &format!(", for \"5e551011\" of \"tern\" {WORD}"));
         let answer = asked(&room, None, TERNS).await;
         assert!(

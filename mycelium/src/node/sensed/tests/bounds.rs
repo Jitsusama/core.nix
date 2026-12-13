@@ -28,15 +28,15 @@ fn of_two_sources(dir: &Path) -> Shared<Memory> {
 
 /// `count` rooms a link in `shared`'s process reaches, by name.
 fn reached(shared: &Shared<Memory>, count: u32) -> Vec<String> {
-    let rooms: Vec<String> = (1..=count).map(|room| format!("room{room:02}")).collect();
-    for room in &rooms {
+    let machines: Vec<String> = (1..=count).map(|room| format!("room{room:02}")).collect();
+    for room in &machines {
         drop(shared.asks.taking_a_run(room));
     }
-    rooms
+    machines
 }
 
 #[tokio::test(start_paused = true)]
-async fn each_room_past_its_share_is_said_once_an_hour_whatever_another_asks() {
+async fn each_machine_past_its_share_is_said_once_an_hour_whatever_another_asks() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
@@ -95,10 +95,10 @@ async fn each_room_past_its_share_is_said_once_an_hour_whatever_another_asks() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
+async fn the_sixteenth_machine_past_its_share_in_an_hour_is_said_as_the_last() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
-    let rooms = reached(&shared, 17);
+    let machines = reached(&shared, 17);
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     // `room` asks of a thread, then of 1,024 changes, past its share.
@@ -109,7 +109,7 @@ async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
     };
     let before = crate::lines::said().len();
 
-    for room in &rooms {
+    for room in &machines {
         refused(room);
     }
 
@@ -130,7 +130,7 @@ async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
         "which no line before it says: {said:?}"
     );
     tokio::time::advance(Duration::from_secs(60 * 60)).await;
-    refused(&rooms[16]);
+    refused(&machines[16]);
     let said = said_of(before, "asked what a room senses");
     assert!(
         said.len() == 17 && said[16].contains("room17") && !said[16].contains("the last"),
@@ -140,7 +140,7 @@ async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
 }
 
 #[tokio::test]
-async fn a_room_past_its_share_and_the_rooms_bound_at_once_is_told_its_share() {
+async fn a_machine_past_its_share_and_the_machines_bound_at_once_is_told_its_share() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
@@ -166,24 +166,24 @@ async fn a_room_past_its_share_and_the_rooms_bound_at_once_is_told_its_share() {
 }
 
 #[tokio::test]
-async fn the_rooms_bound_names_the_sixteen_rooms_that_ask_of_most_and_counts_the_rest() {
+async fn the_machines_bound_names_the_sixteen_machines_that_ask_of_most_and_counts_the_rest() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
-    let rooms = reached(&shared, 18);
+    let machines = reached(&shared, 18);
     let many = terns(241);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     // Sixteen rooms ask of 240 each and the seventeenth of 241:
     // 4,081 between them.
-    for room in &rooms[..16] {
+    for room in &machines[..16] {
         told_to(&shared, room, &many[..240], 0);
     }
-    told_to(&shared, &rooms[16], &many, 0);
+    told_to(&shared, &machines[16], &many, 0);
     let before = crate::lines::said().len();
 
-    asks_as(&shared, &rooms[17], "changes", &many[..16], 0).expect_err("one too many");
+    asks_as(&shared, &machines[17], "changes", &many[..16], 0).expect_err("one too many");
 
     let said = said_of(before, "room18 asked");
-    let most = rooms[..15].iter().map(|room| format!("{room} 240"));
+    let most = machines[..15].iter().map(|room| format!("{room} 240"));
     let named: Vec<String> = std::iter::once("room17 241".to_owned())
         .chain(most)
         .collect();
@@ -196,7 +196,7 @@ async fn the_rooms_bound_names_the_sixteen_rooms_that_ask_of_most_and_counts_the
 }
 
 #[tokio::test]
-async fn the_rooms_bound_says_what_of_the_ask_is_open_and_whose_place_it_would_take() {
+async fn the_machines_bound_says_what_of_the_ask_is_open_and_whose_place_it_would_take() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many = terns(1024);
@@ -228,7 +228,7 @@ async fn the_rooms_bound_says_what_of_the_ask_is_open_and_whose_place_it_would_t
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_ask_refused_leaves_its_rooms_last_of_that_source_standing_until_it_lapses() {
+async fn an_ask_refused_leaves_its_machines_last_of_that_source_standing_until_it_lapses() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
@@ -273,7 +273,7 @@ async fn an_ask_refused_leaves_its_rooms_last_of_that_source_standing_until_it_l
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_ask_refused_at_the_rooms_bound_leaves_its_rooms_last_standing_until_it_lapses() {
+async fn an_ask_refused_at_the_machines_bound_leaves_its_machines_last_standing_until_it_lapses() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many = terns(1034);

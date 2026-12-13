@@ -118,6 +118,30 @@ let
   # switch that moves it moves the program at once. Share pacing names it the
   # same way, in settings the account keeps, which pace.nix argues for.
   callIsOn = "/etc/profiles/per-user/${config.home.username}/bin/${callIsOnPackage.meta.mainProgram}";
+  fenceRunPackage = pkgs.callPackage ../pi/fence-run/package.nix { };
+  # A Mac names pi-fence by that same link. pi-fence is the harness as
+  # this repository holds it, so its store path moves with every change
+  # under the harness's lib, and a Mac's launch agent starts its node
+  # again whenever the declared file it is told moves: named by its store
+  # path, each such change would end every session on a Mac at the switch
+  # that brought it. By the link the declared file stays as it was, and the
+  # fence a run is laid by moves at the switch, under a node that goes on
+  # running. The node follows the link each time it reads its launcher and
+  # takes it only where it leads into the store. It judges where the link
+  # leads, never who may write the way there: that only root writes it is
+  # the system's to hold, as it does under /etc/profiles, and the node
+  # holds none of it. Linux keeps the store path: no switch starts a node
+  # again there, so its fence moves with its node, at the node's next
+  # start, and a home with no such link still fences its runs. A Mac's
+  # home with no system to link its packages is refused below, as it would
+  # run nothing fenced. A node a Mac names for itself (`nodeFrom`) must be
+  # a build that follows such a link, as the one core holds does; no check
+  # here builds an older one to tell what it would do with the name.
+  fenceRun =
+    if isDarwin then
+      "/etc/profiles/per-user/${config.home.username}/bin/${fenceRunPackage.meta.mainProgram}"
+    else
+      lib.getExe fenceRunPackage;
   declaration = import ./declaration.nix {
     inherit lib callIsOn;
     # The system's, where this home is a machine's and is the account
@@ -489,6 +513,12 @@ let
   # The file the home realm's node reads taints from
   # (placement/taints.nix).
   taints = import ./placement/taints.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
+  # Where the machine says its sessions' harness keeps its work
+  # (harness-state.nix).
+  harnessState = import ./harness-state.nix {
     inherit config lib;
     mycelium = nodeFrom;
   };
@@ -1024,19 +1054,26 @@ in
     fenceRuns = lib.mkOption {
       type = lib.types.nullOr (lib.types.listOf lib.types.str);
       default = [
-        (lib.getExe (pkgs.callPackage ../pi/fence-run/package.nix { }))
+        fenceRun
         "--kind"
         "strict"
         "--"
       ];
-      defaultText = lib.literalExpression ''[ "\''${pi-fence}/bin/pi-fence" "--kind" "strict" "--" ]'';
+      defaultText = lib.literalExpression ''
+        [ "\''${pi-fence}/bin/pi-fence" "--kind" "strict" "--" ] on Linux; on a Mac
+        [ "/etc/profiles/per-user/\''${config.home.username}/bin/pi-fence" "--kind" "strict" "--" ]
+      '';
       internal = true;
       description = ''
         The words an agent's `mycelium run` is put after to run in its
-        fence here, the first a program in the Nix store, as each fenced
-        and strict fence the machine declares says them: pi's own fence,
+        fence here, as each fenced and strict fence the machine declares
+        says them: pi's own fence,
         strict, on Linux and on a Mac, whose strict reads the home folder
-        but what it hides, where Linux's reads only what it lists. A held
+        but what it hides, where Linux's reads only what it lists. The
+        first is a program in the Nix store, named by its path there or,
+        as a Mac's default is, by the system profile's link to it. The
+        node holds a link only by where it leads, so name none whose way
+        anyone but root may write. A held
         fenced or strict start goes after them too, except, on Linux and on a
         Mac declaring `declares.piFencesItself`, the realm's agent program,
         as `agents` names it or else pi, told its fence, fenced as it
@@ -1059,6 +1096,7 @@ in
   // taints.options
   // guards.options
   // pace.options
+  // harnessState.options
   // tells.options;
 
   config = lib.mkMerge [
@@ -1071,6 +1109,7 @@ in
     { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
+    { inherit (harnessState) warnings; }
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
@@ -1114,10 +1153,17 @@ in
     {
       assertions = [
         {
-          # The call probe's link exists only where the system links the
-          # account's packages; without it the node would ask a missing file.
-          assertion = osConfig.home-manager.useUserPackages or true;
-          message = "jitsusama.mycelium names a-call-is-on under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
+          # The call probe's link, and a Mac's to pi-fence, exist only where
+          # the system links the account's packages; without them the node
+          # would ask a missing file, and a Mac would run nothing fenced. So
+          # a Mac's system must say it links them, where a Linux home with
+          # no system to ask is let by, missing its call probe alone.
+          assertion = osConfig.home-manager.useUserPackages or (!isDarwin);
+          message =
+            "jitsusama.mycelium names a-call-is-on, and on a Mac pi-fence, under"
+            + " /etc/profiles/per-user, which only a system that sets"
+            + " home-manager.useUserPackages writes: set it to true in the system this home"
+            + " is a module of; a Mac's home that no system holds runs nothing fenced.";
         }
         {
           # The node reads desks from the table the sources are said in,
@@ -1246,7 +1292,11 @@ in
         completion
         # Where the declared probe finds it, whatever else the machine imports.
         callIsOnPackage
-      ];
+      ]
+      # Where a Mac's declared launcher finds it; Linux names its store path.
+      # Ahead of any other package holding a program of its name, so the
+      # link the launcher names is never another's unsaid.
+      ++ lib.optional isDarwin (lib.hiPrio fenceRunPackage);
       # Every realm's kit holds the shared tools; a machine adds its own.
       jitsusama.mycelium.kit = shared;
 

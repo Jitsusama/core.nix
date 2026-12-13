@@ -29,7 +29,7 @@ use crate::wire::Maker;
 /// file answered, beside the book of its starts. A session is present
 /// in the hold each test has tern, wren and kestrel begin a lane in
 /// ([`lane_present`]), so a sprout there is answered at once.
-pub(in crate::node::worker) fn skiff_beside_rooms(
+pub(in crate::node::worker) fn skiff_beside_machines(
     dir: &Path,
 ) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
@@ -116,7 +116,7 @@ pub(super) fn lane_present(store: &Memory, machine: &str, held: &str, parked: bo
 /// this process below that hold's program, and a link's end that SSH
 /// started asks it as process 31. What it starts goes through a
 /// stand-in holder that writes what it was given to the file answered.
-pub(super) fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBuf) {
+pub(super) fn a_machine(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (mut node_given, given) = sprouting(dir, &socket, None);
     declares_agent_fence(&node_given.declared, |_| {});
@@ -194,9 +194,9 @@ pub(super) async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Start
 // d29c68d1: a room's image starts no session strict, so the start
 // declares the agent fence, which the room asked keeps or refuses.
 #[tokio::test]
-async fn a_session_sprouts_a_lane_on_a_room_beside_its_own_at_its_fence_level() {
+async fn a_session_sprouts_a_lane_on_a_machine_beside_its_own_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, book) = skiff_beside_rooms(dir.path());
+    let (room, given, book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let kestrel = room.asks.starting_as("kestrel", "0f0f0f0f");
     let words = "Look at why the lent builder answered slowly";
@@ -288,7 +288,7 @@ async fn a_session_sprouts_a_lane_on_a_room_beside_its_own_at_its_fence_level() 
 async fn a_sprout_beside_is_asked_only_from_a_hold_the_node_itself_says_is_looser_than_strict() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _book) = skiff_beside_rooms(dir.path());
+    let (mut room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let beside = || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     let said = room.held.join("5e551011.fenced");
@@ -345,7 +345,7 @@ async fn a_sprout_beside_is_asked_only_from_a_hold_the_node_itself_says_is_loose
 #[tokio::test]
 async fn a_sprout_beside_names_no_machine_that_doesnt_say_no_person_works_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let mut record = (room.store.machines().into_iter())
         .find(|one| one.name == "tern")
@@ -380,9 +380,9 @@ async fn a_sprout_beside_names_no_machine_that_doesnt_say_no_person_works_there(
 // the person's; refused, nothing begun, anywhere else, since strict it
 // would begin at home (9R6RA6, 23 November).
 #[tokio::test]
-async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_level() {
+async fn a_machine_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, _, _) = skiff_beside_rooms(dir.path());
+    let (skiff, _, _) = skiff_beside_machines(dir.path());
     let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     sprouts(&skiff, asked).await.expect("it sprouts on tern");
@@ -401,7 +401,7 @@ async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_le
         "and no sweep here would end it"
     );
     let far = tempfile::tempdir().expect("a temporary folder");
-    let (tern, given, cut) = a_room(far.path(), "tern");
+    let (tern, given, cut) = a_machine(far.path(), "tern");
     let refused = |answered: Result<Response, String>, why: &str| match answered {
         Err(said) => assert!(
             said.contains(start::AT_HOME_STRICTLY),
@@ -464,9 +464,9 @@ async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_le
 // agent fence opens something of the person's, it is strict as it
 // was; and a hold started strict sprouts strict whatever the machine.
 #[tokio::test]
-async fn a_sprout_below_its_hold_on_a_room_begins_at_the_rooms_fence_level() {
+async fn a_sprout_below_its_hold_on_a_machine_begins_at_the_machines_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_room(dir.path(), "skiff");
+    let (mut room, given, _) = a_machine(dir.path(), "skiff");
     let book = dir.path().join("mycelium").join("starts.jsonl");
     let below = || json!({"words": ["hello"]});
     let sprouted = sprouts(&room, below()).await.expect("it sprouts here");
@@ -528,7 +528,7 @@ async fn a_sprout_below_its_hold_on_a_room_begins_at_the_rooms_fence_level() {
 #[tokio::test]
 async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let kestrel = room.asks.starting_as("kestrel", "0f0f0f0f");
     let osprey = room.asks.starting_as("osprey", "05050505");
@@ -605,7 +605,7 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
 #[tokio::test]
 async fn a_sprout_beside_asked_again_under_its_name_begins_one_lane() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let asked =
         || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": "01J-mine"});
@@ -639,7 +639,7 @@ async fn a_sprout_beside_asked_again_under_its_name_begins_one_lane() {
 #[tokio::test]
 async fn a_sprout_beside_under_a_name_another_cell_said_begins_its_own_lane() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let asked =
         || json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "once": "01J-mine"});
@@ -670,7 +670,7 @@ async fn a_sprout_beside_under_a_name_another_cell_said_begins_its_own_lane() {
 #[tokio::test]
 async fn a_sprout_beside_under_no_name_a_start_takes_asks_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     for (name, why) in [
         (String::new(), "a name of no bytes"),
@@ -730,13 +730,13 @@ fn cut_then_ran(given: &Path, cut: &Path, began: &Path) -> (bool, String, String
 #[tokio::test]
 async fn a_lane_from_beside_whose_cut_fails_runs_no_command() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, _, _) = skiff_beside_rooms(dir.path());
+    let (skiff, _, _) = skiff_beside_machines(dir.path());
     let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     sprouts(&skiff, asked).await.expect("it sprouts on tern");
     let start = sent.lock().expect("what tern was asked")[0].clone();
     let far = tempfile::tempdir().expect("a temporary folder");
-    let (tern, given, cut) = a_room(far.path(), "tern");
+    let (tern, given, cut) = a_machine(far.path(), "tern");
     crate::stand_in::program(&cut, "#!/bin/sh\necho 'no room for a tree' >&2\nexit 3\n");
     match tern.relayed_over("skiff", start.clone(), true).await {
         Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),

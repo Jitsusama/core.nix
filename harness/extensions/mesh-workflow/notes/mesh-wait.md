@@ -10,6 +10,13 @@ telling such a row from one they need is a reading of prose.
 It is kept in
 `~/.local/state/mission/waiting/<ADDRESS>.json` (version 2), the
 file the launcher's Needs You reads, so it outlives the session.
+On a worker machine no launcher reads that file, so an item reaches
+the person only by the line its session sends the steward above its
+quest. Its answer there says which: that the steward was told, or,
+where none was told of the item as it stands (no steward, one that
+stopped the session, words changed since), that it reached nobody,
+naming `show_person` with its choices in one look (13 December: two
+items lay six hours on such a machine, each answered as shown).
 It is no want in presence, since the session carries on and is
 still free to answer its peers. Every item
 says how it will be known done (`doneWhen`: a check, a signal

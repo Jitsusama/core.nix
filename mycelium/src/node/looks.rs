@@ -17,8 +17,17 @@
 //! place is kept by a look given up on, one begun would only wait
 //! behind them, so an ask is refused at once. The log says the
 //! first look given up on, that every place is so kept, and, at the
-//! first look begun once none is out, that all have answered.
+//! first look begun once none is out, that all have answered. It
+//! counts the asks turned away as no place came to them, said at
+//! the first and as the count doubles, which is what there is to
+//! judge [`AT_ONCE`] by.
 //! Nothing here asks a look again: whoever was refused does.
+//!
+//! A refusal is of two kinds ([`Refused`]). The look's own word is
+//! handed on as it is. The node's own why is told an ask with when
+//! asking again works after it ([`Looks::answered`]), and is told
+//! without that where nobody asked, as in a line of the log
+//! ([`Looks::answered_or_why`]).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -72,6 +81,8 @@ struct Kept {
     /// Whether the log was told of a look given up on, and not yet
     /// that all have answered.
     said: bool,
+    /// How many asks were turned away as no place came to them.
+    turned_away: u64,
 }
 
 impl Kept {
@@ -119,6 +130,24 @@ impl Drop for Waiting<'_> {
     }
 }
 
+/// Why a look handed no answer up, in the two kinds that are told
+/// apart: one is the look's to say and the other the node's.
+enum Refused {
+    /// The look's own word: what it refused with, or that its
+    /// thread ended before it answered.
+    Look(String),
+    /// The node's own why, after what couldn't be told: that it
+    /// began no look, that no place came to it, or that it waits
+    /// for it no longer.
+    Node(String),
+}
+
+/// That `what` couldn't be told, and `why`: how every refusal of a
+/// look opens, the look's own word apart.
+fn untold(what: &str, why: impl std::fmt::Display) -> String {
+    format!("{what} couldn't be told: {why}")
+}
+
 /// What `kept` holds, whatever a thread that held it did.
 fn locked(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
     kept.lock().unwrap_or_else(PoisonError::into_inner)
@@ -149,11 +178,51 @@ impl Looks {
         T: Send + 'static,
         L: FnOnce() -> Result<T, String> + Send + 'static,
     {
+        self.looked(what, look)
+            .await
+            .map_err(|refused| match refused {
+                Refused::Look(word) => word,
+                Refused::Node(why) => self.refusal(&why),
+            })
+    }
+
+    /// What `look` answers, asked for `what`, as [`Self::answered`]
+    /// has it and by the same bounds, places and count, for one
+    /// that tells no ask: a refusal of the node's own ends at its
+    /// why, with nothing of when asking again works or what a
+    /// session does, since a line of the log that nobody asked for
+    /// has no asker to tell that.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::answered`], letter for letter up to the end of
+    /// why.
+    pub(super) async fn answered_or_why<T, L>(&self, what: &str, look: L) -> Result<T, String>
+    where
+        T: Send + 'static,
+        L: FnOnce() -> Result<T, String> + Send + 'static,
+    {
+        self.looked(what, look)
+            .await
+            .map_err(|refused| match refused {
+                Refused::Look(word) | Refused::Node(word) => word,
+            })
+    }
+
+    /// What `look` answers, asked for `what`, on a thread of its
+    /// own, by the bounds this module says; or why none was handed
+    /// up, in its kind.
+    async fn looked<T, L>(&self, what: &str, look: L) -> Result<T, Refused>
+    where
+        T: Send + 'static,
+        L: FnOnce() -> Result<T, String> + Send + 'static,
+    {
         let by = Instant::now() + ANSWERS_WITHIN;
-        self.may_begin(what)?;
+        self.may_begin(what).map_err(Refused::Node)?;
         let place = Arc::clone(&self.places).acquire_owned();
         let Ok(place) = tokio::time::timeout_at(by, place).await else {
-            return Err(refusal(what, &self.none_free()));
+            self.turned_away();
+            return Err(Refused::Node(untold(what, self.none_free())));
         };
         let id = self.begun(what);
         let place = Place {
@@ -171,9 +240,9 @@ impl Looks {
             by,
         };
         match tokio::time::timeout_at(by, looking).await {
-            Ok(Ok(answered)) => answered,
-            Ok(Err(ended)) => Err(format!("{what} couldn't be told: {ended}")),
-            Err(_) => Err(refusal(what, &self.unanswered())),
+            Ok(Ok(answered)) => answered.map_err(Refused::Look),
+            Ok(Err(ended)) => Err(Refused::Look(untold(what, ended))),
+            Err(_) => Err(Refused::Node(untold(what, self.unanswered()))),
         }
     }
 
@@ -186,9 +255,18 @@ impl Looks {
         kept.out.values().any(|out| out.left && out.what == what)
     }
 
+    /// How many looks are out, given up on or not, each keeping
+    /// its thread and its place: none is counted once its thread
+    /// has ended.
+    #[cfg(test)]
+    pub(super) fn out(&self) -> usize {
+        locked(&self.kept).out.len()
+    }
+
     /// Refuses a look for `what` while every place is kept by a
-    /// look given up on. Tells the log, at the first look asked
-    /// once none given up on is out, that all have answered.
+    /// look given up on, in the node's own why. Tells the log, at
+    /// the first look asked once none given up on is out, that all
+    /// have answered.
     fn may_begin(&self, what: &str) -> Result<(), String> {
         let machine = &self.machine;
         let mut kept = locked(&self.kept);
@@ -204,7 +282,7 @@ impl Looks {
             "none of the {AT_ONCE} looks {machine} takes at once at its sessions' processes \
              has answered, each given up on, so it begins no more until one does"
         );
-        Err(refusal(what, &why))
+        Err(untold(what, why))
     }
 
     /// Keeps a look for `what` as out, and answers the number it
@@ -272,16 +350,37 @@ impl Looks {
             ANSWERS_WITHIN.as_secs()
         )
     }
-}
 
-/// The refusal of a look asked for `what`, for `why`: when asking
-/// again works, that no call brings it about, and what a session
-/// that meets it does.
-fn refusal(what: &str, why: &str) -> String {
-    format!(
-        "{what} couldn't be told: {why}; asking again works once such a look answers, which \
-         no call of a session's brings about: {TELLS}"
-    )
+    /// Counts an ask turned away as no place came to it, and tells
+    /// the log of the first and again each time the count doubles:
+    /// what whoever keeps the machine has to judge by whether
+    /// [`AT_ONCE`] is too few for what it is asked, in lines that
+    /// grow rarer however many asks are turned away.
+    fn turned_away(&self) {
+        let machine = &self.machine;
+        let mut kept = locked(&self.kept);
+        kept.turned_away += 1;
+        let turned = kept.turned_away;
+        if turned.is_power_of_two() {
+            said!(
+                "{machine} turned an ask away for want of a place among the {AT_ONCE} looks \
+                 it takes at once at its sessions' processes, {turned} since it began: the \
+                 log says so again each time that count doubles"
+            );
+        }
+    }
+
+    /// The refusal an ask is told, of what couldn't be told and
+    /// the node's own why, `untold`: after it, when asking again
+    /// works, whose that is to bring about, since no call of a
+    /// session's does, and what a session that meets it does.
+    fn refusal(&self, untold: &str) -> String {
+        format!(
+            "{untold}; asking again works once such a look answers, which is for whoever \
+             keeps {} to bring about, as no call of a session's does: {TELLS}",
+            self.machine
+        )
+    }
 }
 
 impl<S: Store> Shared<S> {

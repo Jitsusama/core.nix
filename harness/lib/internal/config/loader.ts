@@ -2,6 +2,7 @@
  * Shared loader for the single package configuration file.
  */
 
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { packageConfigPath } from "../paths.ts";
 import { isRecord } from "../record.ts";
@@ -43,7 +44,19 @@ export type ConfigLoadResult =
 			strays?: readonly string[];
 			strayValues?: Readonly<Record<string, unknown>>;
 	  }
-	| { ok: false; path: string; error: string };
+	| {
+			ok: false;
+			path: string;
+			error: string;
+			/**
+			 * Which step failed: opening the file, reading it as JSON, or
+			 * its root's shape. For a reader that says how in words of its
+			 * own, since `error` may quote the file.
+			 */
+			how?: "read" | "parse" | "envelope";
+			/** The system's code where opening failed, such as `EACCES`. */
+			code?: string;
+	  };
 
 /** Load and validate the package configuration file. */
 export async function loadPackageConfig(
@@ -53,15 +66,46 @@ export async function loadPackageConfig(
 	try {
 		text = await readFile(path, "utf8");
 	} catch (error) {
-		if (isNodeError(error) && error.code === "ENOENT") {
-			return { ok: true, path, config: { ...EMPTY_CONFIG } };
-		}
-		return {
-			ok: false,
-			path,
-			error: `Could not read package config at ${path}: ${errorMessage(error)}`,
-		};
+		return unopened(path, error);
 	}
+	return configIn(text, path);
+}
+
+/**
+ * The same file read at once, for a caller that can't wait: the fence
+ * is laid by code that answers in one step, and reads what its machine
+ * hides of its own each time it lays one.
+ */
+export function loadPackageConfigSync(
+	path: string = packageConfigPath(),
+): ConfigLoadResult {
+	let text: string;
+	try {
+		text = readFileSync(path, "utf8");
+	} catch (error) {
+		return unopened(path, error);
+	}
+	return configIn(text, path);
+}
+
+/** What a file that couldn't be opened loads as: empty where none is there. */
+function unopened(path: string, error: unknown): ConfigLoadResult {
+	if (isNodeError(error) && error.code === "ENOENT") {
+		return { ok: true, path, config: { ...EMPTY_CONFIG } };
+	}
+	return {
+		ok: false,
+		path,
+		error: `Could not read package config at ${path}: ${errorMessage(error)}`,
+		how: "read",
+		...(isNodeError(error) && typeof error.code === "string"
+			? { code: error.code }
+			: {}),
+	};
+}
+
+/** The config `text` holds, as the file at `path` said it. */
+function configIn(text: string, path: string): ConfigLoadResult {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
@@ -70,6 +114,7 @@ export async function loadPackageConfig(
 			ok: false,
 			path,
 			error: `Could not parse package config at ${path}: ${errorMessage(error)}`,
+			how: "parse",
 		};
 	}
 	const envelope = validateEnvelope(parsed);
@@ -78,6 +123,7 @@ export async function loadPackageConfig(
 			ok: false,
 			path,
 			error: `Invalid package config at ${path}: ${envelope.error}`,
+			how: "envelope",
 		};
 	}
 	const root = isRecord(parsed) ? parsed : {};

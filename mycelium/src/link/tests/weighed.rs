@@ -137,7 +137,7 @@ async fn an_arrival_weighed_that_would_be_refused_is_refused_in_the_arrivals_own
 }
 
 #[tokio::test]
-async fn only_a_room_besides_arrival_is_weighed() {
+async fn only_a_machine_besides_arrival_is_weighed() {
     let made = || MadeBy::Kept("kestrel");
     let unweighed = "only the arrival of a carried session is weighed, and only for a room \
                      beside this one once both have said what they declare";

@@ -244,13 +244,15 @@ pub fn out_of_turn() -> String {
 
 /// What stops a fed run a piece of whose input the asking machine's
 /// node wrote to its link's process before that process said it
-/// takes one. The process knows the far machine's name and not its
-/// own machine's, so the words name neither.
+/// takes one, for a link that reaches `machine`. The process knows
+/// the far machine's name and not its own machine's, so the words
+/// name the link by the machine it reaches.
 #[must_use]
-pub fn out_of_the_nodes_turn() -> String {
+pub fn out_of_the_nodes_turn(machine: &str) -> String {
     format!(
-        "the run was stopped: the asking machine's node sent a piece of its input before its \
-         link's process said it takes one: {UNMENDED}"
+        "the run was stopped: the node of the machine that asked it sent a piece of its \
+         input to its link to {machine} before that link's process said it takes one: \
+         {UNMENDED}"
     )
 }
 
@@ -261,9 +263,9 @@ pub fn out_of_the_nodes_turn() -> String {
 #[must_use]
 pub fn not_by_a_worker_socket() -> String {
     format!(
-        "a run that names one machine and nothing else would be asked through a worker \
-         socket, which carries no run's input, so nothing was asked and nothing started: no \
-         call of mycelium's feeds a run asked through one: {UNMENDED}"
+        "this run would be asked through a worker socket, which carries no run's input, so \
+         nothing was asked and nothing started: no call of mycelium's feeds a run asked \
+         through one: {UNMENDED}"
     )
 }
 

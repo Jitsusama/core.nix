@@ -14,7 +14,7 @@ use crate::store::memory::Memory;
 
 /// How the node of `shared` says `session` stands, its sessions
 /// judged anew: null where its record says nothing of it.
-fn stands_as(shared: &Shared<Memory>, session: &str) -> Value {
+pub(super) fn stands_as(shared: &Shared<Memory>, session: &str) -> Value {
     shared.read_sessions();
     let records = crate::daemon::Holds::records(shared, "session").unwrap_or_default();
     let record = records.get(&format!("session:{session}"));
@@ -32,7 +32,7 @@ fn stands_as(shared: &Shared<Memory>, session: &str) -> Value {
 // node keeps that seat's presence for the hold it parked in and
 // marks which it kept: its own word, and enough to say it is parked.
 #[tokio::test]
-async fn a_seat_kept_for_a_parked_hold_stands_parked_by_what_its_node_kept() {
+async fn a_session_kept_for_a_parked_hold_stands_parked_by_what_its_node_kept() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();

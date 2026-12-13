@@ -384,13 +384,13 @@ it("the swap files open on their fullest days as bars, and what was written and 
   const [says, figure] = lines(drawn).get("Fullest") ?? ["", ""];
   assert.equal(figure, "71.4 GiB");
   assert.equal([...says.matchAll(/<rect class="plain"/gu)].length, 7, "a bar a day kept");
-  assert.ok(says.endsWith('<span class="quiet">on 8 Dec</span>'));
+  assert.ok(says.endsWith('<span class="quiet">on 8 Dec UTC</span>'));
   assert.deepEqual(lines(drawn).get("At its line")?.[1], "");
   assert.deepEqual(pairs(drawn).slice(0, 2), [
-    ["the most written to the disk", "26.3 GiB, on 8 Dec"],
+    ["the most written to the disk", "26.3 GiB, on 8 Dec UTC"],
     [
       "programs' memory at its most",
-      "78.2 GiB, on 8 Dec, which a hibernation has the swap file hold",
+      "78.2 GiB, on 8 Dec UTC, which a hibernation has the swap file hold",
     ],
   ]);
 });
@@ -434,14 +434,14 @@ it("the drive opens on what it was written each day as bars, its rated life, and
     "the newest, still open, hollow",
   );
   assert.ok(written.indexOf("hollow") > written.lastIndexOf("plain"), "and it is the last");
-  assert.ok(written.endsWith('<span class="quiet">1 to 10 Dec</span>'));
+  assert.ok(written.endsWith('<span class="quiet">1 to 10 Dec UTC</span>'));
   assert.equal(said.get("Rated life used")?.[1], "11 in 100");
   assert.match(said.get("Rated life used")?.[0] ?? "", A_TENTH);
-  assert.deepEqual(said.get("Swapped out"), ["on 10 Dec", "111.8 GiB"]);
+  assert.deepEqual(said.get("Swapped out"), ["on 10 Dec UTC", "111.8 GiB"]);
   assert.deepEqual(pairs(drawn), [
     ["written in all", "63.3 TiB, in 1,161 hours on"],
-    ["the most in a day", "2.2 TiB, on 8 Dec"],
-    ["as the drive said", "10 Dec"],
+    ["the most in a day", "2.2 TiB, on 8 Dec UTC"],
+    ["as the drive said", "10 Dec UTC"],
   ]);
 });
 
@@ -462,7 +462,7 @@ it("a drive whose one day is still being written draws it hollow and says no mea
     [1, 0],
     "the day is still open, so its bar is hollow",
   );
-  assert.ok(bar.endsWith('<span class="quiet">on 10 Dec, the one day kept</span>'));
+  assert.ok(bar.endsWith('<span class="quiet">on 10 Dec UTC, the one day kept</span>'));
   assert.deepEqual(
     pairs(drawn).map(([label]) => label),
     ["written in all", "as the drive said"],
@@ -472,7 +472,7 @@ it("a drive whose one day is still being written draws it hollow and says no mea
   assert.ok(card, "a drive first seen today is a drive of the log");
   assert.ok(
     driveInside(card).includes(
-      '<span class="quiet">written on 10 Dec, the one day kept that held it</span>',
+      '<span class="quiet">written on 10 Dec UTC, the one day kept that held it</span>',
     ),
     "beside a drive kept longer, it is said by its name and its one day",
   );

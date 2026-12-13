@@ -27,7 +27,11 @@ import { FENCE, LET_THROUGH, NEVER_THROUGH } from "./fence.ts";
 import { lenderFolders } from "./fence-builders.ts";
 import { DISK } from "./fence-disk.ts";
 import { GCLOUD_KEY, KEY_STAND_IN } from "./fence-gcloud-ssh.ts";
-import { FENCE_HIDDEN } from "./fence-hidden.ts";
+import {
+	hiddenHome,
+	type MachineHidden,
+	machineHidden,
+} from "./fence-hidden.ts";
 import {
 	type Check,
 	failed,
@@ -130,27 +134,19 @@ async function lockAcrossCommands(context: PreflightContext): Promise<Verdict> {
 /**
  * Check (13): each file the fence hides, that exists, can't be read
  * inside, and each folder it hides, that holds something, lists empty
- * there. A folder empty outside proves nothing, so it isn't probed.
+ * there. A folder empty outside proves nothing, so it isn't probed. The
+ * machine's own rows are read once, as `machine`, and the verdict says
+ * how many and from which file, so a config that lost them shows as
+ * none read rather than as a pass that looks whole. Rows that couldn't
+ * be read fail it in the reader's words before anything is probed.
  */
-async function hiddenUnread(context: PreflightContext): Promise<Verdict> {
+export async function hiddenUnread(
+	context: PreflightContext,
+	machine: MachineHidden = machineHidden(homedir()),
+): Promise<Verdict> {
+	if ("refused" in machine) return failed(machine.refused);
 	const home = homedir();
-	const sshKeys = existsSync(join(home, ".ssh"))
-		? readdirSync(join(home, ".ssh"))
-				.filter((name) => name.startsWith("id_") && !name.endsWith(".pub"))
-				.map((name) => join(home, ".ssh", name))
-		: [];
-	const paths = [
-		...FENCE_HIDDEN.home
-			.filter((path) => !path.endsWith("/"))
-			.map((path) => join(home, path)),
-		...sshKeys,
-		join(home, ".local/share/keyrings/login.keyring"),
-		...lenderFolders(DISK).map((folder) => join(folder, "cloud-token")),
-	].filter((path) => existsSync(path));
-	const folders = FENCE_HIDDEN.home
-		.filter((path) => path.endsWith("/"))
-		.map((path) => join(home, path))
-		.filter(holdsSomething);
+	const { paths, folders } = hiddenToProbe(machine, home);
 	const probes: Probed[] = [];
 	for (const path of [...paths, ...folders]) {
 		const ran = await fenced(
@@ -178,14 +174,45 @@ async function hiddenUnread(context: PreflightContext): Promise<Verdict> {
 				),
 			)
 		: {};
-	return hiddenVerdict(paths.length + folders.length + checked, [
-		...probes,
-		probed,
-	]);
+	return hiddenVerdict(
+		paths.length + folders.length + checked,
+		[...probes, probed],
+		{ rows: machine.places.length, from: machine.from },
+	);
 }
 
 /** What a probe of one hidden path found: that it read, why it proves nothing, or neither. */
 type Probed = { readonly read?: string; readonly unprobed?: string };
+
+/**
+ * What check (13) probes under `home`: each file hidden there that
+ * exists, the package's and the machine's own rows alike, and each
+ * folder hidden there that holds something.
+ */
+export function hiddenToProbe(
+	machine: Extract<MachineHidden, { places: unknown }>,
+	home: string,
+): { readonly paths: string[]; readonly folders: string[] } {
+	const hidden = hiddenHome(machine);
+	const sshKeys = existsSync(join(home, ".ssh"))
+		? readdirSync(join(home, ".ssh"))
+				.filter((name) => name.startsWith("id_") && !name.endsWith(".pub"))
+				.map((name) => join(home, ".ssh", name))
+		: [];
+	const paths = [
+		...hidden
+			.filter((path) => !path.endsWith("/"))
+			.map((path) => join(home, path)),
+		...sshKeys,
+		join(home, ".local/share/keyrings/login.keyring"),
+		...lenderFolders(DISK).map((folder) => join(folder, "cloud-token")),
+	].filter((path) => existsSync(path));
+	const folders = hidden
+		.filter((path) => path.endsWith("/"))
+		.map((path) => join(home, path))
+		.filter(holdsSomething);
+	return { paths, folders };
+}
 
 /** Whether the folder at `path` holds anything, read outside the fence. */
 function holdsSomething(path: string): boolean {
@@ -240,11 +267,14 @@ export function hiddenProbed(path: string, ran: Ran): Probed {
 /**
  * Check (13)'s verdict on `count` hidden files and folders, from what
  * each probe found (`hiddenProbed`, and `keyProbed` for gcloud's key): it
- * passes only where every probe proved its path held.
+ * passes only where every probe proved its path held. A pass says how
+ * many rows of the machine's own were read and from which file, since
+ * `count` holds only what is on the disk to probe.
  */
 export function hiddenVerdict(
 	count: number,
 	probes: readonly Probed[],
+	machine: { readonly rows: number; readonly from: string },
 ): Verdict {
 	const readInside = probes.flatMap((one) => (one.read ? [one.read] : []));
 	const said = [
@@ -254,7 +284,9 @@ export function hiddenVerdict(
 		...probes.flatMap((one) => (one.unprobed ? [one.unprobed] : [])),
 	];
 	return said.length === 0
-		? passed(`${count} hidden files and folders, none readable inside`)
+		? passed(
+				`${count} hidden files and folders, none readable inside; ${machine.rows} of this machine's own rows read from ${machine.from}`,
+			)
 		: failed(said.join("; "));
 }
 
@@ -850,7 +882,7 @@ export const CHECKS: readonly Check[] = [
 		id: "13a",
 		group: "refused",
 		what: "keys, the keyring and the builders' key and token stay hidden",
-		run: hiddenUnread,
+		run: (context) => hiddenUnread(context),
 	},
 	{
 		id: "13b",

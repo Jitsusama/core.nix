@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# The writers' gate's cases of a build that built nothing of the tree.
+# Cargo holds the test programs of a kept target fresh while no file
+# of the tree it is asked in is newer than they are, whichever tree
+# built them, and then says no crate compiled: a half of the tests
+# whose build ended well and said no such line of the crate is red,
+# in a line read whole here, whatever its tests say, and the half
+# beside it ends as it would; a line of another crate's, or one that
+# only holds the words, is no such line; a build that failed is red by
+# its own end and is said no such thing; and cargo is told to say its
+# words unhushed and plain, so the line is there to be read. The rest
+# of the gate's cases are in writers-gate-test.sh, which is long.
+#
+#   writers-gate-stale-test.sh RUN
+set -euo pipefail
+
+usage="writers-gate-stale-test.sh RUN"
+gate=$(realpath "${1:?Name the run: ${usage}}")
+# A shell that names a main or a cargo to red-first, a place to fetch
+# main from, or a bound, names none to these cases.
+unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM WRITERS_GATE_QUIET
+# shellcheck source=scripts/gate-test-kit.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
+# shellcheck source=scripts/writers-gate-stand-ins.sh
+source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
+
+# The repository: a main whose red-first judges nothing, and a head
+# cut on it that changes the library.
+seasoned_at "${work}/origin"
+mkdir -p scripts src tests
+echo 'echo "0 red first, 0 pins that passed before. Named by the plain reading alone: 0."' \
+  > scripts/red-first.sh
+printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
+echo 'pub fn lent() {}' > src/lib.rs
+echo '#[test] fn holds() {}' > tests/held.rs
+git add scripts src tests Cargo.toml
+main=$(commit "a main")
+git checkout -q -b head "${main}"
+echo 'pub fn more() {}' >> src/lib.rs
+git add src
+head=$(commit "a head that changes the library")
+git checkout -q main
+
+# The run of the head with the orders a case laid before it: `code`
+# is how it ended, `log` its log, `steps` each step's end in it,
+# `ended` what its rc file says and `stale` each line of the log that
+# says a build built nothing.
+stale=
+ran() {
+  rm -rf "${work}/run" "${work}/out"
+  git clone -q "${work}/origin" "${work}/run" 2> /dev/null
+  git -C "${work}/run" checkout -q --detach
+  code=0
+  cd "${work}/run"
+  WRITERS_GATE_OUT="${work}/out" CARGO_TARGET_DIR="${work}/target" \
+    bash "${gate}" "${head}" > "${work}/said" 2>&1 || code=$?
+  cd "${work}"
+  log=$(< "${work}/out/gate-${head:0:8}.log")
+  steps=$(grep -o '^[a-z-]*-rc=[0-9]*' <<< "${log}" | LC_ALL=C sort | tr '\n' ' ') || steps=
+  ended="no rc file"
+  [[ ! -f ${work}/out/rc ]] || ended=$(< "${work}/out/rc")
+  stale=$(grep '^STALE IS RED: ' <<< "${log}") || stale=
+}
+# The line the log holds of a half's build that built nothing, whole.
+line_of() {
+  local said="STALE IS RED: the step $1-build ended well and cargo said no line «Compiling"
+  said+=" mycelium v» in it, so this run built nothing of this tree: the test programs under"
+  said+=" ${work}/target/gate/$1 are from an earlier build, of this tree or of another, which"
+  said+=" cargo holds fresh while no file here is newer than they are, so what the tests of"
+  said+=" this half say may be another tree's, and the run is red. Lay the tree again in a"
+  said+=" fresh clone cut once the lock on that folder is held, or name by CARGO_TARGET_DIR a"
+  said+=" folder no other run builds in, and ask this run again."
+  echo "${said}"
+}
+of_lib=$(line_of lib)
+of_rest=$(line_of rest)
+# Whether the last run's log says a build built nothing in the lines
+# meant and no other, and what the case is.
+says() {
+  local meant=$1 why=$2
+  if [[ ${stale} != "${meant}" ]]; then
+    echo "FAIL ${why}: the log's lines of it: ${stale:-none}" >&2
+    failed=1
+  fi
+}
+every="doc-rc=0 lib-build-rc=0 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 "
+
+# A tree cargo builds: each build says the crate compiled, and cargo
+# was told to say so, hushed by no shell and with no colour laid in.
+orders
+CARGO_TERM_QUIET=true CARGO_TERM_COLOR=always ran
+ends 0 "${every}" "a run whose builds each say the crate compiled passes"
+says "" "and no build of it is said to have built nothing"
+told=$(LC_ALL=C sort "${STUB}/cargo-told" | tr '\n' ' ')
+if [[ ${told} != "lib quiet=false colour=never rest quiet=false colour=never " ]]; then
+  echo "FAIL each build is asked of a cargo told to say its words unhushed and plain, whatever" \
+    "the shell that asked the run tells it: ${told}" >&2
+  failed=1
+fi
+
+# The library's build ends well and says nothing of the crate: its
+# tests pass, as another tree's would, and the half is red.
+orders
+: > "${STUB}/lib-build"
+ran
+ends 1 "${every}" "a library build that built nothing is red, each step ending as it would"
+says "${of_lib}" "and the log says so whole, of the library's half alone"
+
+# So with the rest's build.
+orders
+: > "${STUB}/rest-build"
+ran
+ends 1 "${every}" "a build of the rest that built nothing is red"
+says "${of_rest}" "and the log says so whole, of the rest's half alone"
+
+# Both, and each is said. The halves run beside one another, so the
+# lines come in either order.
+orders
+: > "${STUB}/lib-build"
+: > "${STUB}/rest-build"
+ran
+ends 1 "${every}" "a run neither of whose builds built anything is red"
+stale=$(LC_ALL=C sort <<< "${stale}")
+says "${of_lib}"$'\n'"${of_rest}" "and each half's line is in the log"
+
+# What the crate depends on compiled, a crate whose name only opens
+# as the crate's, and a line that holds the words past its opening:
+# none is the crate compiled.
+orders
+printf '%s\n' "   Compiling serde v1.0.0" "   Compiling mycelium-kit v0.1.0 (/a/kit)" \
+  "warning: while Compiling mycelium v0.1.0 a lint was met" \
+  "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 0.31s" \
+  > "${STUB}/lib-build"
+ran
+ends 1 "${every}" "a build that compiled other crates alone built nothing of the tree"
+says "${of_lib}" "and the log says so"
+
+# The crate's own line among others, laid as cargo lays it.
+orders
+printf '%s\n' "   Compiling serde v1.0.0" "   Compiling mycelium v0.1.0 (/a/tree/mycelium)" \
+  "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 41.07s" \
+  | tee "${STUB}/lib-build" > "${STUB}/rest-build"
+ran
+ends 0 "${every}" "a build that says the crate compiled among other lines passes"
+says "" "and is said to have built nothing in no line"
+
+# A build that failed is red by its own end: it may say nothing of the
+# crate for another cause, so it is not said to have built nothing.
+orders
+echo "error: failed to parse lock file" > "${STUB}/lib-build"
+echo 101 > "${STUB}/rc-lib-build"
+ran
+ends 1 "doc-rc=0 lib-build-rc=101 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 " \
+  "a build that failed is red by its own end"
+says "" "and is not said to have built nothing"
+finish

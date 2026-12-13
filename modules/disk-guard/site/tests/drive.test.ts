@@ -23,7 +23,7 @@ it("one drive is written a day the mean of the days before its newest, which is 
     "the day it was written most is one of those nine",
   );
   assert.equal(drive.open, true, "its newest day is the newest kept, and still being written");
-  assert.equal(log.span, "1 to 10 Dec", "the days drawn are said as one span");
+  assert.equal(log.span, "1 to 10 Dec UTC", "the days drawn are said as one span, UTC's");
 });
 
 it("a drive's wear is all three parts from the newest day that says them all", () => {
@@ -85,7 +85,7 @@ it("a drive whose one day is the newest kept has no day's writes yet, and that d
     ["2026-12-10", "661.2 GiB"],
     "what it has been written that day is kept as that day's",
   );
-  assert.equal(first?.span, "10 Dec");
+  assert.equal(first?.span, "10 Dec UTC");
   // A drive first seen today, beside one kept ten days.
   const log = logOf(read(told({ written: withDrive("sda", 3 * GIB, ["2026-12-10"]) })).days, NOW);
   const card = log?.drives[1];
@@ -112,7 +112,7 @@ it("what the machine swapped out is said once, of the newest day, where it swapp
 it("a day after today is left unsaid, and no day kept is no log", () => {
   const early = at("2026-12-08T14:05");
   const log = logOf(read().days, early);
-  assert.equal(log?.span, "1 to 8 Dec", "the clock's today ends the span, whatever is kept");
+  assert.equal(log?.span, "1 to 8 Dec UTC", "the clock's today ends the span, whatever is kept");
   assert.equal(log?.drives[0]?.days.length, 8);
   assert.equal(logOf(read(told({ written: [] })).days, NOW), undefined, "no day, no row");
   const months = withDrive("sda", GIB).map((day, at_) =>
@@ -120,7 +120,7 @@ it("a day after today is left unsaid, and no day kept is no log", () => {
   );
   assert.equal(
     logOf(read(told({ written: months })).days, NOW)?.span,
-    "28 Nov to 10 Dec",
+    "28 Nov to 10 Dec UTC",
     "a span across two months names both",
   );
 });

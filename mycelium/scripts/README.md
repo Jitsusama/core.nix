@@ -485,23 +485,56 @@ Programs run beside the repository rather than built into the command:
   as `lib.threads`. A process a test started in a group of its own
   is not ended and stays on the machine. It is a fail-safe, and the
   cure is the test's own.
+  A half whose build ended well and said no line of the crate
+  compiled built nothing of this tree, so its tests are an earlier
+  build's, of this tree or of another that built in the same target
+  folder: a red, `STALE IS RED`, the half's tests run all the same.
+  Cargo is told to say its lines unhushed and plain, whatever the
+  shell that asked, so the line is there to read. Known wrong: cargo
+  says that line once a package and not once a test program, so a
+  build that made some of a half's programs and held others fresh
+  passes; and a second run of one head over a target it built in
+  before builds nothing and is red, its line saying how to ask again.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
   says the rest.
+
+  THE ADDRESS. Before any step, the head's commits bear one address,
+  author's and committer's alike, and that one is the address most
+  of main's last commits bear, or the run ends in a line that opens
+  `ADDRESS IS RED`, says no address and names the call that does.
+
+  WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
+  build in nix's sandbox are checks of the flake at the checkout's top.
+  Whatever builds that flake's checks for a head builds them, and
+  nothing here does: a pass of this run says nothing of them.
+
+  WHAT IT CAN'T SEE. Nix runs the tests with git, openssh and
+  util-linux alone on its path, a home it can't write, no node's socket
+  and no network, where this run has the dev shell's programs and the
+  machine's home; so a test leaning on either passes here and may fail
+  in the flake's check. The tests run at the head, so they hold no
+  test main gained since it was cut. And the tests under tests/ run
+  while the library's test program still builds beside them, so a
+  test holding a bar of time may fail here and nowhere else.
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs
 - `writers-gate-stand-ins.sh`: those stand-ins, sourced by each suite
   of the writers' gate's cases once the kit has named its folder,
-  with what empties a case's orders and a repository whose main holds
-  the twenty commits the run tells main's address by
+  with what empties a case's orders, a repository whose main holds
+  the twenty commits the run tells main's address by, and what
+  judges a run's end by its rc, its rc file and its steps
 - `writers-gate-address-test.sh`: its cases of the address a head's
   commits bear, each refusal read whole, in repositories and with a
   stand-in git of their own, run beside them
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
   says nothing, with a stand-in cargo that stays, or says a line a
   second and then nothing for less than the bound, run beside them
+- `writers-gate-stale-test.sh`: its cases of a build that built
+  nothing of the tree, the stand-in cargo saying at a build what a
+  case orders in place of the crate compiled, run beside them
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them
@@ -548,8 +581,10 @@ Programs run beside the repository rather than built into the command:
   listed or listed but not laid. A writer cuts again, after joining,
   only to move a part between pages; its opening comment says the rest
 - `protocol-pages-test.sh`: its cases, over the crate's own pages and a
-  page made for them, which `nix/checks.nix` runs as
-  `protocol-reads-as-one` under both awks
+  page made for them, and the case that holds the run `AGENTS.md`
+  tells of pages alone to each reader of a page the tree shows, which
+  `nix/checks.nix` runs as `protocol-reads-as-one` under both awks and
+  a head under which main moved pages alone runs again
 
 The gate, the red-first check and the writers' gate each hold, as a
 word of their own near their top, the folder the crate lies in,

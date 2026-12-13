@@ -1225,10 +1225,18 @@ The lines are:
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined`, `cwd`, `signsSince` and `code`: what
-   mesh and need routing, pivots, hubs from use, the node's hubs,
-   carries, wakes and a start bringing it back read, who it is,
-   and which build of its harness it runs. Of `code`, an object,
+   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended` and
+   `code`: what mesh and need routing, pivots, hubs from use, the
+   node's hubs, carries, wakes and a start bringing it back read,
+   who it is, whether it ended, and which build of its harness it
+   runs. Of `ended`, a time the node holding a park sets where the
+   park ended, which the link's last word of it says in place of
+   its `state`, a stub says the instant it names, as of `code`'s
+   times below, and nothing where it names none. A sending node
+   of an older build cuts it away, and the far end then reads that
+   word as a session running; a far end of an older build keeps it
+   with the rest and reads the word as running all the same. Of
+   `code`, an object,
    a stub says four keys, each where it is of its shape, and no
    other: `runs`, the build, 203 characters at most, each a
    visible ASCII one or a space; `follow`, one of `following`,
@@ -1255,8 +1263,9 @@ The lines are:
    goes to a worker as a stub of `session`, `machine`, `addresses`,
    `groups`, `stops`, `driven`, `wake`, `state`, `busy`, `since`,
    `at`, `quest`, `owns`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined` and `signsSince` alone: who it is and
-   where a word reaches it, and nothing in its own words, so no
+   `orchestrates`, `joined`, `signsSince` and `ended` alone: who
+   it is, where a word reaches it and whether it ended, and nothing
+   in its own words, so no
    `title`, `worksOn` or `subjects`, in each of which a session
    says what its quest is called, and no `wants`, `cwd` or
    `code`. The
@@ -2123,8 +2132,8 @@ The lines are:
     lender names the borrowing machine by the link's other end, never
     by what the lend says. A room takes it as well from a room beside
     it that a pinned key or a line of its SSH file proved, and lends
-    it of what it was handed alone (A Room Lends a Room Beside It).
-    It answers
+    it of what it was handed alone (A Worker Machine Lends One Beside
+    It). It answers
     `{"Lent": {"ask", "lent"}}` a line for each `Lent`, the last its
     `"Done"` or `"Refused"`, at most four ahead of `{"Taken": {"ask"}}`,
     which the asking end sends as its asker takes each, as for a run.

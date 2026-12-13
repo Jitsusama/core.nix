@@ -2358,8 +2358,8 @@ async fn a_kept_line_that_names_no_quest_brings_none_back_at_the_look() {
         panic!("its starter is told once: {told:?}");
     };
     let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
-                 the line this node keeps of its carry names no quest or no session it can \
-                 look for here.";
+                 the line skiff's node keeps of its carry names no quest or no session it \
+                 can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
         !dir.path().join("given").exists(),
@@ -2970,7 +2970,7 @@ async fn a_carry_judged_the_persons_left_untold_across_a_stop_brings_its_session
 /// of who asked that doesn't read as the node writes it.
 const UNREAD: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
                       skiff: skiff's node was stopped before it brought it back, and \
-                      what its record keeps of who asked its carry doesn't read as this node \
+                      what its record keeps of who asked its carry doesn't read as that node \
                       writes it.";
 
 // What the node keeps of who asked is read whole or not at all: a
@@ -3186,8 +3186,8 @@ async fn a_cells_line_that_names_no_quest_brings_none_back_whatever_judgement_is
         panic!("its orderer is told once: {told:?}");
     };
     let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
-                 the line this node keeps of its carry names no quest or no session it can \
-                 look for here.";
+                 the line skiff's node keeps of its carry names no quest or no session it \
+                 can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
         !dir.path().join("given").exists(),
@@ -4186,11 +4186,11 @@ async fn a_carry_s_line_keeps_the_folder_its_session_ran_in() {
     let socket = dir.path().join("skiff").join("work.sock");
     let mut also = parked_off();
     also["cwd"] = json!("/basin/trees/harbour-lane");
-    let rooms = (
+    let machines = (
         paid_room("skiff", &["remote", "big"]),
         paid_room("tern", &["remote"]),
     );
-    let (shared, _handover) = easing_a_room_beside(&socket, &also, rooms).await;
+    let (shared, _handover) = easing_a_room_beside(&socket, &also, machines).await;
     let _stops = Stops(shared.stopped.clone());
     let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
     assert_eq!(acted["refused"], Value::Null, "the carry is made: {acted}");

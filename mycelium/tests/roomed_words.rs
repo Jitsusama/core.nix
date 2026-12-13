@@ -106,7 +106,7 @@ fn read(dir: &Path, socket: &Path, words: &[&str]) -> (std::process::Output, Str
 // them answered through the worker socket. They are asked there too,
 // each as a node's own socket is asked it.
 #[test]
-fn the_words_a_rooms_node_holds_are_read_through_its_worker_socket() {
+fn the_words_a_machines_node_holds_are_read_through_its_worker_socket() {
     let dir = tempfile::tempdir().expect("a folder");
     let (socket, asked) = worker(dir.path(), true);
     let (ran, printed, _) = read(dir.path(), &socket, &["messages", "--limit", "5"]);

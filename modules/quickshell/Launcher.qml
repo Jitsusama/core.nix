@@ -8044,10 +8044,15 @@ Scope {
         // Timed to its frame as a step in is, named by the arrow and the
         // place left: Joel's - out of Agents and For You took 61 to 67 ms
         // to their frames, 40 to 48 of it its own work, with no line timing
-        // the step (his journal, 2026-11-16 18:11:04 and 19:40:19). Words
-        // asked for are never timed (Trials.qml), so nor is a step out of
-        // an ask.
-        const timed = pressedOut === true && !asking;
+        // the step (his journal, 2026-11-16 18:11:04 and 19:40:19). A -
+        // out of an ask is timed the same, named by the row that asked:
+        // the place a link's ask passed through is listed first by that
+        // step (into). Untimed, a - out of a link's new work was said as
+        // a key of no letters, the field's change back to the place's
+        // words (a run, 2026-12-13), and one with no words to change was
+        // said by no line. The words asked for stay untimed (searchedNow),
+        // and a secret's line steps nowhere by any key (Prompt.qml).
+        const timed = pressedOut === true;
         const began = Date.now();
         const heard = KeyTimes.now();
         const pressed = KeyTimes.pressed();
@@ -12701,8 +12706,11 @@ Scope {
     // Agents first, 12 and 15 and 15 ms of the 91, 71 and 78 its three
     // openings took to their frames (Joel's journal, 2026-12-12, 21:45 to
     // 22:05). His way out of the ask, by - or Ctrl+O, searches the place
-    // then and stands on its first row, where it opened before: a step
-    // out of an ask is timed by no line (back), so that search is in none.
+    // then and stands on its first row, where it opened before: his -
+    // is timed as any step out, that search in its line (back). A jump
+    // by Ctrl+O is named by no line: where the field's words change back
+    // it is said as that change's key, of no letters, and otherwise by
+    // none.
     // The ask's own work is the opening's now, not its settling's, so its
     // parts read against those of 12 December only by their totals. The
     // place isn't kept by it, since it listed none: kept with the ask, its

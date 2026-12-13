@@ -278,7 +278,7 @@ it("a drive whose one day is still being written says that day's writes, and no 
   assert.ok(first, "the first day the guard runs is a day of the log");
   assert.equal(
     driveSaid(first),
-    "661.2 GiB on 10 Dec, the one day kept · 11 in 100 of its life",
+    "661.2 GiB on 10 Dec UTC, the one day kept · 11 in 100 of its life",
     "part of a day is said as that day's, never as what the drive is written a day",
   );
   const card = logOf(read(told({ written: withDrive("sda", 3 * GIB, ["2026-12-10"]) })).days, NOW);
@@ -294,7 +294,7 @@ it("a drive whose one day is still being written says that day's writes, and no 
   }));
   const none = logOf(read(told({ written: both })).days, NOW);
   assert.ok(none, "two drives on the one day kept are drives of the log");
-  assert.equal(driveSaid(none), "2 drives · 664.2 GiB on 10 Dec, the one day kept");
+  assert.equal(driveSaid(none), "2 drives · 664.2 GiB on 10 Dec UTC, the one day kept");
 });
 
 it("what keeps the Nix store is a row of its own only where no class is the store's", () => {

@@ -1,12 +1,13 @@
 //! Where a pass says its seconds went beside its takes, and what it took
-//! and never measured: the batches it settled, how long settling took,
-//! and the listed size of a last batch it ended before measuring. Apart
+//! and never measured: the times it settled, how long settling took,
+//! and the listed size of what it took and ended before measuring. Apart
 //! from `pass`'s scenarios so neither file passes 800 lines.
 
-use crate::pass::{FakeDisk, FakeReclaimer, Shared, temps, thresholds};
+use crate::pass::{FakeDisk, temps};
+use crate::pass_settles::passed;
 use disk_guard::band::Band;
 use disk_guard::journal::{Beside, Journal, Line, Passed};
-use disk_guard::pass::{Acted, End, Goal, Learned, Outcome, Report, Spent, pass};
+use disk_guard::pass::{Acted, End, Goal, Outcome, Report, Spent};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -16,30 +17,16 @@ const GIB: u64 = 1 << 30;
 /// What an upkeep pass over four 1 GiB temp files on `disk` reports,
 /// stopped once it has taken `stops_after` where that says.
 fn upkeep(disk: FakeDisk, stops_after: Option<usize>) -> Report {
-    let disk = std::cell::RefCell::new(disk);
-    let mut reclaimer = FakeReclaimer {
-        disk: &disk,
-        frees: BTreeMap::new(),
-        kept: Vec::new(),
-        taken: Vec::new(),
-        stops_after,
-        waits: false,
-        held: 0,
-    };
-    pass(
-        &mut Shared(&disk),
-        &mut reclaimer,
-        &temps(4, GIB),
-        &thresholds(),
-        Band::Healthy,
-        Goal::Upkeep,
-        &mut Learned::default(),
-    )
+    let over = temps(4, GIB);
+    passed(disk, &over, Goal::Upkeep, stops_after, BTreeMap::new()).report
 }
 
 // On 11 December a healthy laptop's pass took one 682 MB install in 568
 // seconds, and its row said the seconds and nothing of where they went:
-// a pass that can wait waits out the filesystem's commit for each batch.
+// a pass that can wait waits out the filesystem's commit at each measure.
+// These takes are a gigabyte each, so every batch here is measured: a
+// routine pass of smaller ones settles once for many, as
+// `pass_settles.rs` has it.
 #[test]
 fn a_pass_says_how_many_batches_it_settled_and_how_long_that_took() {
     let mut disk = FakeDisk::new(50 * GIB);
@@ -85,7 +72,8 @@ fn a_pass_that_fails_as_it_settles_says_what_its_batch_took_unmeasured() {
     );
 }
 
-// What went unmeasured is the last batch's alone: a pass that measured
+// What went unmeasured is what was taken since the last measure alone,
+// here one batch, since each predicts a gigabyte: a pass that measured
 // one batch and ended in the next says the first as freed and only the
 // second as unmeasured, or a long pass cut at its end would say the
 // same bytes twice.
@@ -141,6 +129,8 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         unmeasured: 12,
         batches: 3,
         settled: 4.5,
+        due: 5,
+        unmeasured_for: None,
         actions: vec![acted("/tmp/one"), acted("/tmp/other")],
     };
     let spent = Spent {
@@ -174,11 +164,12 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         "rested",
         "judged",
         "offered",
+        "due",
     ];
     let said: Vec<_> = names.iter().map(|name| row[name].as_f64()).collect();
     assert_eq!(
         said,
-        [11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 2.0, 7.0].map(Some),
+        [11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 2.0, 7.0, 5.0].map(Some),
         "a pass's row said a figure of its report or its seconds as another's: {row}"
     );
     assert_eq!(

@@ -13,7 +13,7 @@ use super::*;
 // whose link would rest while the carry was in flight. The node holds
 // each ask it has no answer to, and tells it; that is weighed.
 #[tokio::test]
-async fn a_carry_asked_that_laid_no_mark_keeps_both_its_rooms_till_it_is_answered() {
+async fn a_carry_asked_that_laid_no_mark_keeps_both_its_machines_till_it_is_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _claims) = linking(dir.path(), &ROOMS);
     for room in ["tern", "wren"] {
@@ -52,7 +52,7 @@ async fn a_carry_asked_that_laid_no_mark_keeps_both_its_rooms_till_it_is_answere
 // both rooms read as ones whose link would rest while it was in
 // flight.
 #[tokio::test]
-async fn a_carry_a_room_answers_as_handed_to_its_node_is_told_on_and_keeps_its_rooms() {
+async fn a_carry_a_machine_answers_as_handed_to_its_node_is_told_on_and_keeps_its_machines() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _claims) = linking(dir.path(), &ROOMS);
     let carry = ("QEST-20261209-HARBOR", "tern", "wren");
@@ -101,7 +101,7 @@ async fn a_carry_a_room_answers_as_handed_to_its_node_is_told_on_and_keeps_its_r
 // placed it and sent it over the very link judged. It is counted from
 // its placing.
 #[tokio::test]
-async fn a_run_placed_on_a_room_keeps_it_before_the_room_answers() {
+async fn a_run_placed_on_a_machine_keeps_it_before_the_room_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut shared, _claims) = linking(dir.path(), &ROOMS);
     // Where the stand-in for the end of wren's link is kept.

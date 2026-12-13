@@ -264,6 +264,7 @@ export function onRuns(
 		clearInterval(m.lookClock);
 		m.lookClock = undefined;
 		m.tones?.trier.stop();
+		m.tones?.laid.stop();
 		m.tones = undefined;
 		m.hub?.stop();
 		m.hub = undefined;

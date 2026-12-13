@@ -2,7 +2,7 @@
 //! tree fails: whose start runs nothing for want of a folder to begin
 //! in, and whose begins where it would have.
 
-use super::makers::{BESIDE, Keeps, MAKER, a_room, relayed_as};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine, relayed_as};
 use super::*;
 
 // KP0L6A ac362be4 (6 December): an agent's start that names a zone and
@@ -13,9 +13,9 @@ use super::*;
 // have, as it always has, whatever fence it declares; and an agent's
 // whose folder is there begins in it whatever the cut does.
 #[tokio::test]
-async fn a_room_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
+async fn a_machine_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let theirs = dir.path().join("worker");
     fs::create_dir_all(&theirs).expect("the sessions' home is made");
     link.launches_as = Some(rustix::process::geteuid().as_raw());

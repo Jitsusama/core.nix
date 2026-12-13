@@ -67,6 +67,7 @@ impl Given {
                 root: PathBuf::from("/nowhere/trees"),
                 records: PathBuf::from("/nowhere/cut"),
                 sessions: PathBuf::from("/nowhere/sessions"),
+                told: None,
             },
         }
     }

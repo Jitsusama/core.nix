@@ -69,21 +69,26 @@ async fn waiting(
     ask: &Value,
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
 ) -> Client {
-    let mut seat = client_of(room);
-    seat.say(ask);
+    let mut session = client_of(room);
+    session.say(ask);
     let read = handed_nothing(lines, asked(room, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
-    assert!(unanswered(&seat), "it waits its turn");
-    seat
+    assert!(unanswered(&session), "it waits its turn");
+    session
 }
 
 /// Answers ask `ask` over the link `writing` is the far end of with
 /// `reply`, and holds that `seat`, whose ask that was, hears it.
-async fn answered(writing: &mut OwnedWriteHalf, ask: u64, reply: &Value, seat: JoinHandle<Value>) {
+async fn answered(
+    writing: &mut OwnedWriteHalf,
+    ask: u64,
+    reply: &Value,
+    session: JoinHandle<Value>,
+) {
     said(writing, &json!({"ask": ask, "reply": reply})).await;
-    assert_eq!(&seat.await.expect("the seat's run"), reply);
+    assert_eq!(&session.await.expect("the seat's run"), reply);
 }
 
 /// How many of the node's log lines read `line`.
@@ -98,7 +103,7 @@ fn times_said(line: &str) -> usize {
 // hold was refused that room's word for a link's wait apiece. A
 // hold has two of the four, and one refused takes no place.
 #[tokio::test]
-async fn a_hold_with_two_asks_of_a_room_in_hand_is_refused_a_third_and_another_hold_is_taken() {
+async fn a_hold_with_two_asks_of_a_machine_in_hand_is_refused_a_third_and_another_hold_is_taken() {
     let (ours, theirs) = (
         tempfile::tempdir().expect("a temporary folder"),
         tempfile::tempdir().expect("a temporary folder"),
@@ -174,7 +179,7 @@ async fn a_hold_with_two_asks_of_a_room_in_hand_is_refused_a_third_and_another_h
 // And each that waits is answered in the order it asked, which each
 // reply's own count shows (F12).
 #[tokio::test]
-async fn a_room_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_they_are() {
+async fn a_machine_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_they_are() {
     let dirs: Vec<_> = (0..3)
         .map(|_| tempfile::tempdir().expect("a temporary folder"))
         .collect();
@@ -222,16 +227,16 @@ async fn a_room_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_th
     );
     // The first hold's second over its link, then the second hold's
     // two over theirs, each answered by a count of its own.
-    let mut seats: Vec<JoinHandle<Value>> = Vec::new();
-    for ((ask, restarts), seat) in [(1, 1), (0, 2), (1, 3)].into_iter().zip(behind) {
-        let mut seat = next(seat);
+    let mut sessions: Vec<JoinHandle<Value>> = Vec::new();
+    for ((ask, restarts), session) in [(1, 1), (0, 2), (1, 3)].into_iter().zip(behind) {
+        let mut session = next(session);
         let (link, to_link) = if restarts == 1 {
             (&mut lines, &mut writing)
         } else {
             (&mut seconds, &mut to_seconds)
         };
         assert_eq!(
-            handed(link, &mut seat).await,
+            handed(link, &mut session).await,
             json!({"ask": ask, "asked": "Stood"}),
             "the next that waited has its turn"
         );
@@ -240,11 +245,11 @@ async fn a_room_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_th
             &json!({"ask": ask, "reply": went_after("garganey", restarts)}),
         )
         .await;
-        seats.push(seat);
+        sessions.push(session);
     }
-    for (restarts, seat) in (1..).zip(seats) {
+    for (restarts, session) in (1..).zip(sessions) {
         assert_eq!(
-            seat.await.expect("the seat's run"),
+            session.await.expect("the seat's run"),
             went_after("garganey", restarts),
             "each hears its own ask's answer, in the order it asked"
         );
@@ -259,13 +264,13 @@ async fn a_room_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_th
 // lines are said out of a memory of its own: 64 within the minute,
 // and that more were left unsaid once.
 #[tokio::test]
-async fn a_hold_that_asks_of_many_rooms_has_its_lines_bounded_and_pushes_no_other_holds_out() {
+async fn a_hold_that_asks_of_many_machines_has_its_lines_bounded_and_pushes_no_other_holds_out() {
     // What a hold's memory keeps lapses a minute after it was said,
     // so a run that took most of one shows nothing of it: such a run
     // is made again, by holds and of rooms of its own, and not judged
     // (council 000017, F3, F12, F18 and F19).
     for run in 0..3 {
-        if many_rooms_asked_inside_the_minute(run).await {
+        if many_machines_asked_inside_the_minute(run).await {
             return;
         }
     }
@@ -277,7 +282,7 @@ async fn a_hold_that_asks_of_many_rooms_has_its_lines_bounded_and_pushes_no_othe
 /// above, and holds what the log said of each. False, having held
 /// nothing past the first line, where the run took most of the
 /// minute a line is remembered for.
-async fn many_rooms_asked_inside_the_minute(run: u32) -> bool {
+async fn many_machines_asked_inside_the_minute(run: u32) -> bool {
     let started = std::time::Instant::now();
     let (ours, theirs) = (
         tempfile::tempdir().expect("a temporary folder"),
@@ -295,11 +300,11 @@ async fn many_rooms_asked_inside_the_minute(run: u32) -> bool {
     for room in 0..66 {
         let machine = format!("smew{run}n{room}");
         let (mut lines, mut writing) = carried(&other, &beside(&machine)).await;
-        let mut seat = asked(&other, json!({"Stood": {"machine": machine}}));
-        let handed = handed(&mut lines, &mut seat).await;
+        let mut session = asked(&other, json!({"Stood": {"machine": machine}}));
+        let handed = handed(&mut lines, &mut session).await;
         let reply = json!({"ask": handed["ask"], "reply": went(&machine)});
         said(&mut writing, &reply).await;
-        assert_eq!(seat.await.expect("the seat's run"), went(&machine));
+        assert_eq!(session.await.expect("the seat's run"), went(&machine));
     }
     let again = asked(&own, of_skiff).await.expect("the seat's run");
     assert_eq!(again["Ok"]["Stood"]["machine"], "skiff", "{again}");

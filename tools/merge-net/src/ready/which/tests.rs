@@ -58,8 +58,21 @@ fn a_head_whose_files_main_left_alone_runs_nothing_again_and_hears_the_main_read
     );
 }
 
+/// Each reader of a page that the run of pages alone names, as
+/// `mycelium/AGENTS.md` tells that run. The crate's own case, in
+/// `mycelium/scripts/protocol-pages-test.sh`, holds that line to the
+/// readers its tree shows. No case holds these to that line: each
+/// crate's checks are built without the other's files, so a reader
+/// named there is written here by hand.
+const READERS: [&str; 4] = [
+    "--test written",
+    "--test mission_written",
+    "`bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/",
+    "rumdl",
+];
+
 #[test]
-fn pages_alone_moved_leave_the_four_programs_that_read_them_and_rumdl_to_run() {
+fn pages_alone_moved_leave_each_reader_of_a_page_to_run_and_no_other_program() {
     let pages = [
         shared(
             "mycelium/PROTOCOL.md",
@@ -78,14 +91,31 @@ fn pages_alone_moved_leave_the_four_programs_that_read_them_and_rumdl_to_run() {
         ),
     ];
     let said = said(5, &pages, Some(TREE));
+    let (_, run) = said
+        .split_once("made since main last moved one of them: ")
+        .expect("what is still to run is told last");
+    let (run, _) = run
+        .split_once(", main having moved pages alone")
+        .expect("the run of pages alone says that it is");
+    let left: Vec<&str> = (READERS.iter().copied())
+        .filter(|reader| !run.contains(reader))
+        .collect();
+    assert!(
+        left.is_empty(),
+        "a head of which main moved pages alone wasn't left each reader of a page to run: \
+         {left:?} left out of: {run}"
+    );
+    let programs = (READERS.iter()).filter(|reader| reader.starts_with("--test "));
+    assert_eq!(
+        run.matches("--test ").count(),
+        programs.count(),
+        "the run of pages alone names a test program that reads no page: {run}"
+    );
     assert!(
         said.contains("and with it 3 of the 5 files 19d3faf73563 moves under mycelium/;")
             && said.contains("as the tree 498949af634f")
             && said.contains("mycelium/protocol/the-socket.md bbbbbbbbbbbb")
-            && said.contains(
-                "`cargo test --test written --test mission_written --test sources --test pinned` \
-                 and rumdl"
-            )
+            && said.contains("in the crate's shell and rumdl, main having moved pages alone,")
             && said.contains("where an earlier merge's tree was run, that tree's id, its main")
             && said.contains(
                 "and with them, where the head touches the crate's code and no earlier merge's \
@@ -93,8 +123,8 @@ fn pages_alone_moved_leave_the_four_programs_that_read_them_and_rumdl_to_run() {
             )
             && said.contains("unless it ran on a merge's tree made since main last moved one")
             && said.contains("so a gate and a second step that passed stand;"),
-        "a head of which main moved pages alone wasn't left the pages' programs to run on \
-         the merge's tree, its ids said: {said}"
+        "a head of which main moved pages alone wasn't left the pages' run on the merge's \
+         tree, its ids said: {said}"
     );
 }
 
@@ -113,7 +143,7 @@ fn only_the_two_pages_and_what_the_protocols_folder_holds_are_pages() {
     let read = asked.map(|(file, _)| (file, page(file)));
     assert_eq!(
         read, asked,
-        "a file was read as a page that the four programs don't read, or one they read wasn't"
+        "a file was read as a page that the pages' run doesn't read, or one it reads wasn't"
     );
 }
 

@@ -76,10 +76,6 @@ git checkout -q main
 # The run of the head under the bound named, with the orders a case
 # laid before it: `code` is how it ended, `log` its log, `steps` each
 # step's end in it, and `ended` what its rc file says.
-code=0
-log=
-steps=
-ended=
 ran() {
   rm -rf "${work}/run" "${work}/out"
   git clone -q "${work}/origin" "${work}/run" 2> /dev/null
@@ -93,15 +89,6 @@ ran() {
   steps=$(grep -o '^[a-z-]*-rc=[0-9]*' <<< "${log}" | LC_ALL=C sort | tr '\n' ' ') || steps=
   ended="no rc file"
   [[ ! -f ${work}/out/rc ]] || ended=$(< "${work}/out/rc")
-}
-# Whether the last run ended as meant, by its end and its rc file
-# alike, with the steps named.
-ends() {
-  local meant=$1 stepped=$2 why=$3
-  if [[ "${code} ${ended}" != "${meant} rc=${meant}" || ${steps} != "${stepped}" ]]; then
-    echo "FAIL ${why}: it ended ${code} and ${ended}, its steps ${steps}, and its log: ${log}" >&2
-    failed=1
-  fi
 }
 every="doc-rc=0 lib-build-rc=0 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 "
 

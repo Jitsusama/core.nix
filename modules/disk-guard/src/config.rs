@@ -143,6 +143,8 @@ impl Bands {
 /// How a pass that can wait paces its deletes: a rest after every `files`
 /// unlinks of at least `rest`. The default rest outlasts Btrfs's commit
 /// interval of thirty seconds, so each batch goes in a commit of its own.
+/// The rest is the only spacing a routine pass has: it waits out a commit
+/// to measure once in a gigabyte, not after every batch.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Pacing {

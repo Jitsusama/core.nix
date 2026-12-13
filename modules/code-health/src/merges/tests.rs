@@ -1,10 +1,10 @@
 use super::*;
 
-fn change(merge: &str, first: i64, landed: i64) -> Merged {
+fn change(merge: &str, written: i64, landed: i64) -> Merged {
     Merged {
         merge: merge.to_owned(),
         title: format!("Merge {merge}"),
-        first,
+        written,
         landed,
         files: Vec::new(),
     }

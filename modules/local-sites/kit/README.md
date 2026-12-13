@@ -132,8 +132,10 @@ This is all the kit reads of a page's markup:
   folded away by its block-size, so a box and not `display: contents`. The
   rows a row holds are drawn inside it, which is how the kit knows a row's
   holders.
-- A row's ways out are a `.ways`, a child of its block, the last thing an
-  opening scrolls to show. Each way is an `a[data-way]` wearing its key.
+- A row's ways out are a `.ways`, a child of its block: the last thing an
+  opening scrolls to show where they are the last thing in the block, and
+  where a page sets more after them the opening scrolls to the block's
+  end. Each way is an `a[data-way]` wearing its key.
 - `deepest` marks the row open deepest, whose ways out the keys follow.
 - `fold` marks a row handed to `unfold`, where the page gives one.
 - `--arrive` and `--ease` on the root say how long a block and a strength

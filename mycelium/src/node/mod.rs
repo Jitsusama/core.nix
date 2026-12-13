@@ -99,6 +99,8 @@ pub use cell::{KIND as CELL_KIND, records as cell_records};
 mod crossing;
 mod cut;
 pub mod demand;
+mod eases_a_day;
+use eases_a_day::eases_said;
 mod eases_onto;
 use eases_onto::EasesOnto;
 mod end_how;
@@ -6067,25 +6069,25 @@ const UNREAD_KEPT: usize = 256;
 /// that one look tells of ([`Shared::tell_failed_untold`]).
 const TOLD_STOPPED_EACH: usize = 16;
 
-/// Why a node started again brings back no session of a failed carry
-/// a stopped run left untold that it didn't make itself, where the
-/// failure's line keeps no judgement of who asked it, as one kept
-/// before 9 December 2026 ([`Shared::stopped_here`]). What it
-/// gives: no session starts again as an asker nobody judged.
+/// How [`Shared::stopped_here`] ends its why where a node started
+/// again brings back no session of a failed carry a stopped run left
+/// untold that it didn't make itself: the failure's line keeps no
+/// judgement of who asked it, as one an older build kept doesn't.
+/// What it gives: no session starts again as an asker nobody judged.
 const ASKER_UNKEPT: &str = "who asked its carry, as whom it would start again, was judged as \
                             that ran and isn't kept";
 
-/// Why it brings back none where the failure's line keeps something
-/// of who asked that doesn't read whole as this node writes it
+/// How it ends its why where the failure's line keeps something of
+/// who asked that doesn't read whole as the node writes it
 /// ([`Vouched::of_kept`]): said apart from a line that keeps
-/// nothing, since of this one "isn't kept" would be untrue (a
-/// keeper's row of 9 December 2026). What it gives: whoever is told
-/// knows the record itself is what to look at.
-const ASKER_UNREAD: &str = "what its record keeps of who asked its carry doesn't read as this \
+/// nothing, since of this one "isn't kept" would be untrue. The
+/// node is "that node", the one the why's opening names. What it
+/// gives: whoever is told knows the record itself is what to look at.
+const ASKER_UNREAD: &str = "what its record keeps of who asked its carry doesn't read as that \
                             node writes it";
 
-/// Why it brings back none whose kept asker would start looser than
-/// the strict fence ([`Vouched::starts_loose`]), where an account
+/// How it ends its why of one whose kept asker would start looser
+/// than the strict fence ([`Vouched::starts_loose`]), where an account
 /// other than this node's could write its record of carries
 /// ([`record_own`]). What it gives: a line another account wrote
 /// there starts no session as the person, as an agent in no fence,
@@ -6119,15 +6121,6 @@ fn record_own(file: &Path) -> bool {
     fs::symlink_metadata(file).is_ok_and(|found| found.is_file() && ours(&found))
         && fs::metadata(folder).is_ok_and(|found| found.is_dir() && ours(&found))
 }
-
-/// Why it brings back none whose kept line names no quest or no
-/// session by a name of one ([`Shared::stopped_here`]).
-const UNNAMED_KEPT: &str = "the line this node keeps of its carry names no quest or no \
-                            session it can look for here";
-
-/// Why it brings back none where no task can be started to wait on
-/// the session ([`Shared::tell_failed_untold`]).
-const NO_TASK: &str = "this machine's node could start no task to bring it back on";
 
 /// Why a session whose carry failed before any start isn't started
 /// here once its done file is no longer one nothing has started from.
@@ -6726,20 +6719,6 @@ struct Eased {
     fence: Option<crate::declared::Kind>,
     /// Whether it carries its quest's own trees too.
     whole: bool,
-}
-
-/// What a node says in its log once it eases: how many sessions its
-/// looks carry away in a day at most, `daily`, and whether it makes the
-/// carries they choose, `carries`, or only says which.
-fn eases_said(daily: usize, carries: bool) -> String {
-    if carries {
-        format!("to ease its machine this node carries at most {daily} sessions away in a day")
-    } else {
-        format!(
-            "to ease its machine this node would carry at most {daily} sessions away in a day, \
-             and only says which"
-        )
-    }
 }
 
 /// Names a machine `made` for a proven agent a room, as its asker would
@@ -18351,8 +18330,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// The quest `asked` runs for, kept in its record `started`: that of
-    /// the `session` proved to ask it here, as pi's record of it says, or
-    /// the one its node said where it was asked from another machine.
+    /// the `session` proved to ask it here ([`spares::quest_asked_here`]),
+    /// or the one its node said where it was asked from another machine.
     async fn quest(
         &self,
         asked: &mut Run,
@@ -18362,11 +18341,9 @@ impl<S: Store> Shared<S> {
         if asked.from.is_none() {
             let proved = match session {
                 Some(id) => {
-                    let sessions = self.runs.trees.sessions.clone();
+                    let (trees, machine) = (self.runs.trees.clone(), self.machine.clone());
                     tokio::task::spawn_blocking(move || {
-                        spares::quest_of(&id, &sessions)
-                            .map(Some)
-                            .ok_or_else(|| format!("pi keeps no quest for {id:?}"))
+                        spares::quest_asked_here(&id, &trees, &machine).map(Some)
                     })
                     .await
                     .unwrap_or_else(|error| Err(format!("its quest couldn't be read: {error}")))
@@ -19967,12 +19944,11 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|start| serde_json::to_value(start).ok())
             .collect();
-        let (rooms, rooms_short) = self.rooms_listed().await;
+        let named = self.rooms_listed().await.into();
         Ok(Response::Starts {
             stopped: self.starts.stopped(),
             newest,
-            rooms,
-            rooms_short,
+            named,
         })
     }
 
@@ -21014,7 +20990,7 @@ impl<S: Store> Shared<S> {
         match present {
             Ok(address) => {
                 started.address = self.its_own(&started, address);
-                Ok(Response::Started(Box::new(started)))
+                Ok(Response::Started(Box::new(self.entered(started))))
             }
             Err(ended_first) => Err(self.never_present(&started, patience, ended_first).await),
         }
@@ -27780,6 +27756,10 @@ mod tests {
     // And the stand-ins for nix a node's takes are asked of.
     mod nix_stood_in;
     use nix_stood_in::stand_in_nix;
+    // And where a test machine's node keeps things beside its socket.
+    mod kept_beside;
+    pub(super) use kept_beside::runs_of;
+    use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
     mod run_fed;
     // And what a node does as its machine's own addresses move.
@@ -27856,6 +27836,7 @@ mod tests {
     // And what that stop keeps of a room whose machine is gone.
     mod rooms_gone;
     mod stood_asked;
+    mod stop_names;
     // And a carry's start asked under a name left unanswered before.
     mod named_before;
     // And a carry's start the person's stop refused where it was asked.
@@ -28022,6 +28003,8 @@ mod tests {
     mod never_answered;
     // And a sprout asked for no repository, begun in a folder it makes.
     mod no_repository;
+    // And a look that can start no task to bring a session back on.
+    mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
     // And a secret's value handed to a node.
@@ -29212,45 +29195,6 @@ mod tests {
             Err("no session goes by NOPE now".to_owned()),
             "a steer for nobody is refused"
         );
-    }
-
-    /// The steer inboxes of the test machine whose node's socket is
-    /// `socket`.
-    fn inboxes(socket: &Path) -> PathBuf {
-        socket.with_file_name("steer")
-    }
-
-    /// Where the harness marks the sessions it parks for a node on
-    /// `socket`, beside it.
-    fn parks_of(socket: &Path) -> PathBuf {
-        socket.with_file_name("parked")
-    }
-
-    /// The held sessions' folder of a node on `socket`, beside it.
-    fn held_of(socket: &Path) -> PathBuf {
-        socket.with_file_name("work.held")
-    }
-
-    /// Where a node on `socket` is told who its clients are, a stand-in
-    /// for `/proc` beside it: the tests run as an agent, so the machine's
-    /// own would refuse every steer they make as the person.
-    fn procs_of(socket: &Path) -> PathBuf {
-        socket.with_file_name("proc")
-    }
-
-    /// Where a node on `socket` keeps its runs, beside it, trusting this
-    /// account and root to say how a fenced run starts. A build's sandbox
-    /// shows root as nobody, 65534.
-    pub(super) fn runs_of(socket: &Path) -> run::Given {
-        run::Given {
-            journal: socket.with_file_name("runs.jsonl"),
-            declarers: vec![0, 65534, rustix::process::getuid().as_raw()],
-            trees: Trees {
-                root: socket.with_file_name("trees"),
-                records: socket.with_file_name("cut"),
-                sessions: socket.with_file_name("sessions"),
-            },
-        }
     }
 
     /// Tells the stand-in for /proc beside `socket` that the client, this

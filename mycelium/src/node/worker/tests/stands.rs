@@ -25,8 +25,10 @@ mod filed;
 mod held_back;
 mod kept;
 mod left_unsaid;
+mod let_go_said;
 mod named_here;
 mod outlived;
+mod path_named;
 mod raced;
 mod refused;
 mod restarts;
@@ -38,6 +40,7 @@ mod roused;
 mod seated;
 mod stopped;
 mod told_why;
+mod unheld;
 mod unsaid;
 
 /// Waits until the node has taken the hang-up of the connection that
@@ -305,7 +308,7 @@ async fn what_stands_is_said_at_its_own_pace_and_no_let_go_is_hidden_by_it() {
     let holdings = Holdings::default();
     let stood = "stands past its connection's close";
     let presented = "presents in the hold it ran in";
-    let ended = "the hold it ran in has ended or parked";
+    let ended = "is let go: the hold it ran in, 5e551011, has ended";
     for (session, address) in [("05f6", "3WRKR5"), ("06a7", "2WRKR6"), ("05f6", "3WRKR5")] {
         let present = connects(&shared, &holdings, Some(500));
         let answer = present.be(presence(session, address));
@@ -324,6 +327,7 @@ async fn what_stands_is_said_at_its_own_pace_and_no_let_go_is_hidden_by_it() {
     );
     assert_eq!(says(presented), 1, "and the next is counted");
     fs::remove_file(shared.held.join("5e551011.json")).expect("its hold's record goes");
+    fs::remove_file(crate::hold::socket(&shared.held, "5e551011")).expect("and its socket");
     holdings.let_go_ended(&shared);
     assert_eq!(says(ended), 1, "one let go with its hold is said each time");
 

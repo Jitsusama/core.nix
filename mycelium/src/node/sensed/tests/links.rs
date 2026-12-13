@@ -97,7 +97,7 @@ async fn wren_refused(shared: &Shared<Memory>) -> Option<String> {
 }
 
 #[tokio::test]
-async fn a_room_only_a_link_another_process_carries_reaches_is_told_and_kept_nothing() {
+async fn a_machine_only_a_link_another_process_carries_reaches_is_told_and_kept_nothing() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let _carried = carried_to(&shared, "gannet").await;
@@ -124,7 +124,7 @@ async fn a_room_only_a_link_another_process_carries_reaches_is_told_and_kept_not
 }
 
 #[tokio::test]
-async fn a_room_whose_kept_link_ended_is_refused_though_a_carried_link_reaches_it() {
+async fn a_machine_whose_kept_link_ended_is_refused_though_a_carried_link_reaches_it() {
     let dir = tempfile::tempdir().expect("a folder");
     let (skiff, far) = keeping_wren(dir.path()).await;
     let _carried = carried_to(&skiff, "wren").await;
@@ -159,7 +159,7 @@ async fn a_room_whose_kept_link_ended_is_refused_though_a_carried_link_reaches_i
 }
 
 #[tokio::test]
-async fn a_room_stays_answered_though_a_client_took_its_links_asks_and_hung_up() {
+async fn a_machine_stays_answered_though_a_client_took_its_links_asks_and_hung_up() {
     let dir = tempfile::tempdir().expect("a folder");
     let (skiff, _far) = keeping_wren(dir.path()).await;
 
@@ -181,7 +181,7 @@ async fn a_room_stays_answered_though_a_client_took_its_links_asks_and_hung_up()
 }
 
 #[tokio::test]
-async fn a_room_of_two_links_is_answered_as_the_newer_goes_and_refused_once_both_went() {
+async fn a_machine_of_two_links_is_answered_as_the_newer_goes_and_refused_once_both_went() {
     let dir = tempfile::tempdir().expect("a folder");
     let (skiff, far) = keeping_wren(dir.path()).await;
     // A second link the node keeps to wren, as one opened anew beside
@@ -217,7 +217,7 @@ async fn a_room_of_two_links_is_answered_as_the_newer_goes_and_refused_once_both
 }
 
 #[tokio::test]
-async fn a_room_of_two_links_is_answered_as_the_older_goes_and_refused_once_both_went() {
+async fn a_machine_of_two_links_is_answered_as_the_older_goes_and_refused_once_both_went() {
     let dir = tempfile::tempdir().expect("a folder");
     let (skiff, store) = opening_tern(dir.path());
     // A link the node keeps to wren, then one opened anew beside it,

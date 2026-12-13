@@ -84,14 +84,14 @@ async fn presented(skiff: &Shared<Memory>, fence: &'static str) -> Client {
 async fn presented_as(skiff: &Shared<Memory>, says: Value) -> Client {
     let (room, lanes) = (skiff.clone(), lanes_of(skiff));
     tokio::task::spawn_blocking(move || {
-        let mut seat = client_with(&room, &lanes);
-        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        let mut session = client_with(&room, &lanes);
+        let said = session.ask(&json!({"Presence": {"presence": says}}));
         assert_eq!(
             said,
             json!({"Ok": "Present"}),
             "its node keeps its presence"
         );
-        seat
+        session
     })
     .await
     .expect("it presents")
@@ -110,7 +110,7 @@ async fn sensed(skiff: &Shared<Memory>, open: &Open) -> Vec<String> {
 async fn a_hold_tells_no_lanes_fence_where_starts_are_not_kept_apart() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, open) = skiff(dir.path(), Kind::None, false);
-    let _seat = presented(&skiff, "none").await;
+    let _session = presented(&skiff, "none").await;
     assert_eq!(
         sensed(&skiff, &open).await,
         [format!("wanted:{TERN}")],
@@ -125,7 +125,7 @@ async fn a_hold_tells_no_lanes_fence_where_starts_are_not_kept_apart() {
 async fn a_lane_that_says_it_runs_strict_senses_as_a_strict_cell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, open) = skiff(dir.path(), Kind::None, true);
-    let _seat = presented(&skiff, "strict").await;
+    let _session = presented(&skiff, "strict").await;
     assert_eq!(
         sensed(&skiff, &open).await,
         [format!("wanted:{TERN}")],
@@ -146,7 +146,7 @@ async fn a_lane_that_says_it_runs_strict_senses_as_a_strict_cell() {
 async fn a_hold_tells_no_fence_while_two_presences_name_one_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, open) = skiff(dir.path(), Kind::None, true);
-    let _seat = presented(&skiff, "none").await;
+    let _session = presented(&skiff, "none").await;
     let mut second = lane("none");
     second["addresses"] = json!(["8SCND1"]);
     skiff.store.start_here("02c3", second, true);
@@ -167,7 +167,7 @@ async fn a_presence_naming_a_lane_that_says_no_want_is_told_no_fence_by_that_lan
     let (skiff, open) = skiff(dir.path(), Kind::None, true);
     let mut quiet = lane("none");
     quiet["wanting"] = json!([]);
-    let _seat = presented_as(&skiff, quiet).await;
+    let _session = presented_as(&skiff, quiet).await;
     let mut second = lane("none");
     second["addresses"] = json!(["8SCND1"]);
     skiff.store.start_here("02c3", second, true);
@@ -186,7 +186,7 @@ async fn a_presence_naming_a_lane_that_says_no_want_is_told_no_fence_by_that_lan
 async fn a_lane_one_presence_names_is_told_by_its_hold_while_another_is_named_twice() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, open) = skiff(dir.path(), Kind::None, true);
-    let _seat = presented(&skiff, "none").await;
+    let _session = presented(&skiff, "none").await;
     for (file, address) in [("03d4", "9THRD1"), ("04e5", "9FRTH1")] {
         let mut says = lane("none");
         says["session"] = json!("03d4");
@@ -215,7 +215,7 @@ async fn a_lane_kept_by_a_node_that_ended_senses_nothing_until_its_process_prese
         Vec::<String>::new(),
         "no sense of a presence whose process ended is taken or refused"
     );
-    let _seat = presented(&skiff, "none").await;
+    let _session = presented(&skiff, "none").await;
     assert_eq!(
         sensed(&skiff, &open).await,
         [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")],
@@ -266,7 +266,7 @@ async fn a_session_no_connection_presented_is_told_no_fence_by_the_hold_it_names
 async fn a_lane_in_a_hold_its_node_started_unfenced_senses_what_the_unfenced_may() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, open) = skiff(dir.path(), Kind::None, true);
-    let _seat = presented(&skiff, "none").await;
+    let _session = presented(&skiff, "none").await;
     assert_eq!(
         sensed(&skiff, &open).await,
         [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")],
@@ -286,7 +286,7 @@ async fn a_lane_in_a_hold_its_node_started_unfenced_senses_what_the_unfenced_may
 async fn a_lane_in_a_hold_its_node_started_in_the_agent_fence_is_refused_as_fenced() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, open) = skiff(dir.path(), Kind::Fence, true);
-    let _seat = presented(&skiff, "none").await;
+    let _session = presented(&skiff, "none").await;
     assert_eq!(
         sensed(&skiff, &open).await,
         [format!("wanted:{TERN}")],

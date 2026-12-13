@@ -529,6 +529,198 @@ async fn a_desks_session_whose_look_never_answers_is_said_once_in_the_log() {
     );
 }
 
+/// What the look of the person's carry at s-harbour is asked for,
+/// among the looks its node takes at its sessions' processes.
+const ASKED_FOR: &str = "the hold s-harbour runs in";
+
+/// Why the proof of the person's carry failed where its look was
+/// waited for and gave no answer.
+const NO_ANSWER: &str = "the look at its process gave no answer within 5 s";
+
+/// What the look of the person's carry proves of s-harbour on
+/// `desk`, where that look is never answered: it is waited for past
+/// its bound by the node's clock, held still, and what it says is
+/// answered with the hold on the pipe `at` that keeps the look out.
+async fn looked_at_and_never_answered(
+    desk: &Shared<Memory>,
+    at: PathBuf,
+) -> (Option<Owned>, NeverTold) {
+    tokio::time::pause();
+    let looking = tokio::spawn({
+        let (desk, harbour) = (desk.clone(), listed(desk, "s-harbour"));
+        async move { desk.owned_at_hand(&harbour).await }
+    });
+    let never = held_under_a_look(at).await;
+    for _ in 0..8 {
+        if looking.is_finished() {
+            break;
+        }
+        tokio::time::advance(Duration::from_secs(6)).await;
+        for _ in 0..32 {
+            tokio::task::yield_now().await;
+        }
+    }
+    tokio::time::resume();
+    let looked = tokio::time::timeout(PATIENCE, looking)
+        .await
+        .expect("the carry's look is waited for no longer than its bound")
+        .expect("it runs whole");
+    (looked, never)
+}
+
+/// Waits, by the machine's own clock, until the look `desk` gave up
+/// on has given its place back: its thread ends a moment after its
+/// read does.
+async fn place_given_back(desk: &Shared<Memory>) {
+    let ends = std::time::Instant::now() + LOOKS_WITHIN;
+    while desk.looks.still_out(ASKED_FOR) {
+        assert!(
+            std::time::Instant::now() < ends,
+            "the look given up on kept its place {} s after its read ended",
+            LOOKS_WITHIN.as_secs()
+        );
+        tokio::task::yield_now().await;
+    }
+}
+
+// The look of the person's carry is one of the node's own, held to
+// their bounds: nothing bounded how many such looks stood, each
+// keeping a thread, where a session that holds its own look was
+// carried again and again. While one given up on is out no second
+// is begun for that session, the proof failing at once and saying
+// so, and once it has answered a look is begun again: here one that
+// proves nothing, the pipe that told when its process started gone.
+#[tokio::test]
+async fn a_desks_session_whose_look_is_still_out_is_looked_at_by_no_second() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
+    let at = laid_as_a_pipe(&dir.path().join("work.sock"), "stat");
+    let (first, never) = looked_at_and_never_answered(&desk, at).await;
+    assert_eq!(
+        first,
+        Some(Err(NO_ANSWER.to_owned())),
+        "the first look is waited for its bound and its proof fails saying so"
+    );
+    // By the machine's own clock: a second look would come to the
+    // pipe, wait its five seconds there and say the first's words.
+    let second = desk.owned_at_hand(&listed(&desk, "s-harbour")).await;
+    assert_eq!(
+        second,
+        Some(Err(
+            "a look at its process that was given up on has not answered, so no second is \
+             begun"
+                .to_owned()
+        )),
+        "while the look given up on is out, the next carry's proof fails at once, saying \
+         no second look is begun"
+    );
+    assert_eq!(
+        desk.looks.out(),
+        1,
+        "the look given up on keeps the one place and the one thread, and the carry after \
+         it took no second"
+    );
+    drop(never);
+    place_given_back(&desk).await;
+    let third = desk.owned_at_hand(&listed(&desk, "s-harbour")).await;
+    assert_eq!(
+        third, None,
+        "once the look given up on answered, a look is begun again, and proves nothing \
+         of a process nothing tells the start of"
+    );
+}
+
+// What the log says of each look given up on it says of the carry's:
+// that it is waited for no longer and keeps its thread, once, by
+// what it was asked for, which names the session.
+#[tokio::test]
+async fn a_desks_look_given_up_on_is_said_among_its_nodes_looks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
+    booked_here(&desk, &asked_just_now(true));
+    Box::pin(carried_past_a_look(dir.path(), &desk)).await;
+    let left = format!(
+        "skiff's look at its sessions' processes, asked for {ASKED_FOR}, had not answered \
+         when its ask was let go and is waited for no longer: it keeps its thread until it \
+         answers, as each look given up on does, 8 at the most, and the log says once all \
+         have answered"
+    );
+    assert_eq!(
+        crate::lines::said_holding(ASKED_FOR),
+        vec![left],
+        "the log says once, among the node's looks, that the carry's was given up on"
+    );
+}
+
+// The carry's look takes a place among the eight the node takes at
+// once. While each is kept by a look given up on none is begun, and
+// the person's carry goes on all the same, its proof failed: its
+// line keeps no starter, and the log says why in the words an ask
+// refused a look is told, to the end of why: nobody asked for the
+// line, so it tells no asker when to ask again. An ask refused the
+// same look reads the same to there, and then how its refusal ends.
+#[tokio::test]
+async fn a_desks_session_is_carried_with_no_starter_while_no_look_may_begin() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
+    let at = jiff::Timestamp::now().as_millisecond();
+    let agents = json!({"at": at, "by": By::Agent(crate::declared::Kind::Fence),
+                        "started_by": "KESTRL"});
+    booked_here(&desk, &agents);
+    let at = laid_as_a_pipe(&dir.path().join("work.sock"), "stat");
+    tokio::time::pause();
+    let asking: Vec<_> = (0..8)
+        .map(|_| {
+            let desk = desk.clone();
+            tokio::spawn(async move { desk.shown_owned("s-harbour").await.is_err() })
+        })
+        .collect();
+    let never = held_under_a_look(at).await;
+    for _ in 0..2 {
+        tokio::time::advance(Duration::from_secs(121)).await;
+        for _ in 0..32 {
+            tokio::task::yield_now().await;
+        }
+    }
+    tokio::time::resume();
+    for asking in asking {
+        let refused = tokio::time::timeout(PATIENCE, asking).await;
+        assert!(
+            matches!(refused, Ok(Ok(true))),
+            "each of eight asks of its fence is refused, its look given up on: {refused:?}"
+        );
+    }
+    let ninth = desk.shown_owned("s-harbour").await.err();
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    drop(never);
+    assert_eq!(
+        line.get("starter"),
+        None,
+        "the line of the person's carry names a starter though no look could be begun: {line}"
+    );
+    let none = "couldn't be told: none of the 8 looks skiff takes at once at its sessions' \
+                processes has answered, each given up on, so it begins no more until one does";
+    assert_eq!(
+        ninth,
+        Some(format!(
+            "the fence it runs in {none}; asking again works once such a look answers, \
+             which is for whoever keeps skiff to bring about, as no call of a session's \
+             does: a session that meets this tells its orchestrator, as a finding"
+        )),
+        "a ninth ask is refused at once, and told after why how its refusal ends"
+    );
+    let why = format!(
+        "the carry of s-harbour keeps no starter, where its presence names {HELD}: \
+         {ASKED_FOR} {none}"
+    );
+    let said = crate::lines::said_holding("keeps no starter");
+    assert_eq!(
+        said,
+        vec![why],
+        "the log says once why the carry keeps no starter: no look could be begun"
+    );
+}
+
 // The look of the person's carry reads no fence: the carry proves
 // which hold its session runs in and nothing of what fences it. So
 // the environment of the session's process, which tells its fence,

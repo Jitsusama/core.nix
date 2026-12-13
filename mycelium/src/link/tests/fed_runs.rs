@@ -229,10 +229,10 @@ async fn input_that_stops_short_of_its_end_has_no_end_said_for_it_across_the_lin
         panic!("the run crosses: {heard:?}");
     };
     let ask = *ask;
-    // The pieces' channel holds one, so this first is given at once
-    // and waits on nothing the link does: it needs no bound.
-    let gave = feeder.send(Some(b"one".to_vec())).await;
-    gave.expect("the link holds the end its asker's pieces go to");
+    // The pieces' channel holds one and nothing is in it yet, so this
+    // first is kept at once, whatever the link does.
+    let gave = feeder.try_send(Some(b"one".to_vec()));
+    gave.expect("the first piece its asker gives is kept at once");
     says(&mut far_writing, &[Frame::FeedTaken { ask }]).await;
     let crossed = heard_until(&mut lines, |frame| matches!(frame, Frame::Feed { .. })).await;
     let one = Frame::Feed {
@@ -275,14 +275,15 @@ async fn a_word_that_a_piece_is_taken_said_twice_before_its_asker_gives_one_send
             "no piece crosses that its asker hasn't given: {before:?}"
         );
     }
-    // The second is taken only once the first has gone, so each is
-    // given in a bound: a first left untaken fails here, and hangs
-    // nothing.
-    for given in [b"one", b"two"] {
-        let gave = tokio::time::timeout(PATIENCE, feeder.send(Some(given.to_vec()))).await;
-        let gave = gave.expect("the piece its asker gives is taken in time");
-        gave.expect("the link takes the piece its asker gives");
-    }
+    // The pieces' channel holds one and nothing is in it yet, so the
+    // first is kept at once. The second is kept only once what feeds
+    // the run has taken the first out, so it is given in a bound: a
+    // first left untaken fails here, and hangs nothing.
+    let gave = feeder.try_send(Some(b"one".to_vec()));
+    gave.expect("the first piece its asker gives is kept at once");
+    let gave = tokio::time::timeout(PATIENCE, feeder.send(Some(b"two".to_vec()))).await;
+    let gave = gave.expect("the second piece its asker gives is taken in time");
+    gave.expect("the link takes the second piece its asker gives");
     let crossed = heard_to_a_steer(&asks, &mut lines).await;
     let one = Frame::Feed {
         ask,

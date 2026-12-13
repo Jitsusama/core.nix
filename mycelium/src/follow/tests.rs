@@ -220,10 +220,10 @@ fn did(lines: &[Line]) -> Vec<(Kind, Did, Option<&str>)> {
 
 #[test]
 fn a_build_a_record_names_is_asked_of_this_machines_node_and_kept() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Harness, HARNESS);
     let mut node = Fake::answering([took(Kind::Harness, HARNESS, 2)]);
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     assert_eq!(
         did(&lines),
         [
@@ -244,7 +244,7 @@ fn a_build_a_record_names_is_asked_of_this_machines_node_and_kept() {
         "asked of the machine the node says this is"
     );
     assert_eq!(node.asked(), [(Kind::Harness, HARNESS)]);
-    let kept = rooms.kept(Kind::Harness);
+    let kept = machines.kept(Kind::Harness);
     assert_eq!(
         (kept.asks, kept.ended.as_str(), kept.sha.as_str(), kept.at),
         (1, TOOK, "0123abcd", at(2).to_string()),
@@ -255,22 +255,22 @@ fn a_build_a_record_names_is_asked_of_this_machines_node_and_kept() {
 
 #[test]
 fn a_path_that_ended_is_never_asked_again() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Harness, HARNESS);
-    rooms.follows(0, &mut Fake::answering([took(Kind::Harness, HARNESS, 0)]));
+    let machines = Rooms::new();
+    machines.names(Kind::Harness, HARNESS);
+    machines.follows(0, &mut Fake::answering([took(Kind::Harness, HARNESS, 0)]));
     let mut node = Fake::answering([]);
-    let lines = rooms.follows(7 * 24 * 3600, &mut node);
+    let lines = machines.follows(7 * 24 * 3600, &mut node);
     assert_eq!(did(&lines)[1], (Kind::Harness, Did::Nothing, Some(TOOK)));
     assert_eq!(lines[1].why.as_deref(), Some("it took here"));
     assert_eq!(node.asked(), [], "a week on it is still not asked");
 
     // Nor one that didn't stand here: the next record names another.
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
     let back = taken(Kind::Mycelium, MYCELIUM, POINTED_BACK, 0);
-    rooms.follows(60, &mut Fake::saying(back.clone()));
+    machines.follows(60, &mut Fake::saying(back.clone()));
     let mut node = Fake::saying(back);
-    let lines = rooms.follows(7 * 24 * 3600, &mut node);
+    let lines = machines.follows(7 * 24 * 3600, &mut node);
     assert_eq!(
         did(&lines)[0],
         (Kind::Mycelium, Did::Nothing, Some(POINTED_BACK))
@@ -280,11 +280,11 @@ fn a_path_that_ended_is_never_asked_again() {
 
 #[test]
 fn mycelium_is_asked_before_the_harness_and_a_restart_ends_the_run() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
+    machines.names(Kind::Harness, HARNESS);
     let mut node = Fake::answering([restarting(MYCELIUM, 1)]);
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     assert_eq!(
         did(&lines),
         [(Kind::Mycelium, Did::Asked, Some(RESTARTING))],
@@ -295,12 +295,12 @@ fn mycelium_is_asked_before_the_harness_and_a_restart_ends_the_run() {
         node.named, 1,
         "the node is asked which machine this is once"
     );
-    assert_eq!(rooms.kept(Kind::Mycelium).ended, RESTARTING);
+    assert_eq!(machines.kept(Kind::Mycelium).ended, RESTARTING);
     assert!(!lines.iter().any(Line::failed), "a restart is no failure");
 
     // While the build is on trial nothing more is asked, of either.
     let mut node = Fake::answering([]);
-    let lines = rooms.follows(60, &mut node);
+    let lines = machines.follows(60, &mut node);
     assert_eq!(
         did(&lines),
         [(Kind::Mycelium, Did::Nothing, Some(RESTARTING))]
@@ -310,14 +310,14 @@ fn mycelium_is_asked_before_the_harness_and_a_restart_ends_the_run() {
 
 #[test]
 fn a_restart_is_settled_by_what_the_node_says_since() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
-    rooms.names(Kind::Harness, HARNESS);
-    rooms.follows(100, &mut Fake::answering([restarting(MYCELIUM, 100)]));
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
+    machines.names(Kind::Harness, HARNESS);
+    machines.follows(100, &mut Fake::answering([restarting(MYCELIUM, 100)]));
 
     // A fact from before the ask is of another take of the path.
     let mut node = Fake::saying(taken(Kind::Mycelium, MYCELIUM, POINTED_BACK, 40));
-    let lines = rooms.follows(160, &mut node);
+    let lines = machines.follows(160, &mut node);
     assert_eq!(
         did(&lines),
         [(Kind::Mycelium, Did::Nothing, Some(RESTARTING))]
@@ -326,7 +326,7 @@ fn a_restart_is_settled_by_what_the_node_says_since() {
     let mut node = Fake::saying(taken(Kind::Mycelium, MYCELIUM, TOOK, 220));
     node.answers
         .push_back(Ok(took(Kind::Harness, HARNESS, 241)));
-    let lines = rooms.follows(240, &mut node);
+    let lines = machines.follows(240, &mut node);
     assert_eq!(
         did(&lines),
         [
@@ -335,7 +335,7 @@ fn a_restart_is_settled_by_what_the_node_says_since() {
         ],
         "once mycelium stands the harness is followed in the same run"
     );
-    let kept = rooms.kept(Kind::Mycelium);
+    let kept = machines.kept(Kind::Mycelium);
     assert_eq!(
         (kept.asks, kept.ended.as_str(), kept.at),
         (1, TOOK, at(220).to_string()),
@@ -346,22 +346,22 @@ fn a_restart_is_settled_by_what_the_node_says_since() {
 
 #[test]
 fn a_restart_the_node_never_settles_is_asked_again_after_its_time() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
-    rooms.follows(0, &mut Fake::answering([restarting(MYCELIUM, 0)]));
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
+    machines.follows(0, &mut Fake::answering([restarting(MYCELIUM, 0)]));
     let within = i64::try_from(SETTLES_WITHIN.as_secs()).expect("a short time");
 
     let mut node = Fake::answering([]);
-    rooms.follows(within - 1, &mut node);
+    machines.follows(within - 1, &mut node);
     assert_eq!(node.asked(), [], "not while its trial may be on");
 
     let mut node = Fake::answering([restarting(MYCELIUM, within)]);
-    let lines = rooms.follows(within, &mut node);
+    let lines = machines.follows(within, &mut node);
     assert_eq!(
         did(&lines),
         [(Kind::Mycelium, Did::Asked, Some(RESTARTING))]
     );
-    assert_eq!(rooms.kept(Kind::Mycelium).asks, 2);
+    assert_eq!(machines.kept(Kind::Mycelium).asks, 2);
 }
 
 #[test]
@@ -422,11 +422,11 @@ fn given_over(rooms: &Rooms, given: &Given) -> Given {
 
 #[test]
 fn a_refused_path_is_asked_again_at_a_gap_that_doubles() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
+    machines.names(Kind::Harness, HARNESS);
     let mut node = Fake::answering([refused(), took(Kind::Harness, HARNESS, 0)]);
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     assert_eq!(
         did(&lines),
         [
@@ -436,7 +436,7 @@ fn a_refused_path_is_asked_again_at_a_gap_that_doubles() {
         "a refusal holds no other kind back"
     );
     assert!(lines[0].failed(), "and fails the run: {lines:?}");
-    let kept = rooms.kept(Kind::Mycelium);
+    let kept = machines.kept(Kind::Mycelium);
     assert_eq!(
         (kept.asks, kept.why.as_deref(), kept.at),
         (1, Some("its cache holds no such path"), at(0).to_string())
@@ -452,12 +452,12 @@ fn a_refused_path_is_asked_again_at_a_gap_that_doubles() {
         (419, false),
     ] {
         let mut node = Fake::answering([refused()]);
-        let lines = rooms.follows(seconds, &mut node);
+        let lines = machines.follows(seconds, &mut node);
         let asked = node.asked() == [(Kind::Mycelium, MYCELIUM)];
         assert_eq!(asked, asks, "at {seconds}s: {lines:?}");
         assert_eq!(lines[0].failed(), asks, "only an ask refused fails a run");
     }
-    assert_eq!(rooms.kept(Kind::Mycelium).asks, 3);
+    assert_eq!(machines.kept(Kind::Mycelium).asks, 3);
     let minutes = |asks| gap(asks).as_secs() / 60;
     assert_eq!(
         [0, 1, 2, 3, 11, 12, 40, u32::MAX].map(minutes),
@@ -468,17 +468,17 @@ fn a_refused_path_is_asked_again_at_a_gap_that_doubles() {
 
 #[test]
 fn a_take_asked_by_hand_is_followed_without_asking() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Harness, HARNESS);
     let mut node = Fake::saying(taken(Kind::Harness, HARNESS, TOOK, -3600));
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     assert_eq!(did(&lines)[1], (Kind::Harness, Did::Settled, Some(TOOK)));
     assert_eq!(
         node.asked(),
         [],
         "its node says it took, so nothing is asked"
     );
-    assert_eq!(rooms.kept(Kind::Harness).asks, 0);
+    assert_eq!(machines.kept(Kind::Harness).asks, 0);
 
     // What the fact says of another path, or of a take in hand, is
     // nothing of this one.
@@ -487,26 +487,26 @@ fn a_take_asked_by_hand_is_followed_without_asking() {
         taken(Kind::Mycelium, HARNESS, TOOK, 0),
         taken(Kind::Harness, HARNESS, RESTARTING, 0),
     ] {
-        let rooms = Rooms::new();
-        rooms.names(Kind::Harness, HARNESS);
+        let machines = Rooms::new();
+        machines.names(Kind::Harness, HARNESS);
         let mut node = Fake::saying(said.clone());
         node.answers.push_back(Ok(took(Kind::Harness, HARNESS, 0)));
-        rooms.follows(0, &mut node);
+        machines.follows(0, &mut node);
         assert_eq!(node.asked(), [(Kind::Harness, HARNESS)], "{said:?}");
     }
 }
 
 #[test]
 fn a_record_naming_another_path_starts_again() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Harness, HARNESS);
-    rooms.follows(0, &mut Fake::answering([took(Kind::Harness, HARNESS, 0)]));
-    rooms.names(Kind::Harness, NEXT);
+    let machines = Rooms::new();
+    machines.names(Kind::Harness, HARNESS);
+    machines.follows(0, &mut Fake::answering([took(Kind::Harness, HARNESS, 0)]));
+    machines.names(Kind::Harness, NEXT);
     let mut node = Fake::answering([refused()]);
-    let lines = rooms.follows(60, &mut node);
+    let lines = machines.follows(60, &mut node);
     assert_eq!(did(&lines)[1], (Kind::Harness, Did::Asked, Some(REFUSED)));
     assert_eq!(node.asked(), [(Kind::Harness, NEXT)]);
-    let kept = rooms.kept(Kind::Harness);
+    let kept = machines.kept(Kind::Harness);
     assert_eq!(
         (kept.asks, kept.path.as_path()),
         (1, Path::new(NEXT)),
@@ -527,11 +527,11 @@ fn a_record_that_isnt_one_is_left_unread_and_fails_the_run() {
             "its version is 2, and this reads 1",
         ),
     ] {
-        let rooms = Rooms::new();
-        rooms.says(Kind::Mycelium, said);
-        rooms.names(Kind::Harness, HARNESS);
+        let machines = Rooms::new();
+        machines.says(Kind::Mycelium, said);
+        machines.names(Kind::Harness, HARNESS);
         let mut node = Fake::answering([took(Kind::Harness, HARNESS, 0)]);
-        let lines = rooms.follows(0, &mut node);
+        let lines = machines.follows(0, &mut node);
         assert_eq!(
             did(&lines),
             [
@@ -551,9 +551,9 @@ fn a_record_that_isnt_one_is_left_unread_and_fails_the_run() {
 
 #[test]
 fn where_no_record_names_a_build_the_node_is_asked_nothing() {
-    let rooms = Rooms::new();
+    let machines = Rooms::new();
     let mut node = Fake::answering([]);
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     assert_eq!(
         did(&lines),
         [
@@ -565,8 +565,8 @@ fn where_no_record_names_a_build_the_node_is_asked_nothing() {
     assert!(!lines.iter().any(Line::failed), "no record is no failure");
 
     // A folder of records that isn't there is one that can't be read.
-    std::fs::remove_dir(rooms.records()).expect("the folder goes");
-    let lines = rooms.follows(0, &mut node);
+    std::fs::remove_dir(machines.records()).expect("the folder goes");
+    let lines = machines.follows(0, &mut node);
     assert_eq!(
         did(&lines),
         [
@@ -579,19 +579,19 @@ fn where_no_record_names_a_build_the_node_is_asked_nothing() {
 
 #[test]
 fn an_ask_never_answered_is_kept_and_ends_the_run() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Harness, HARNESS);
     let gone = io::Error::new(io::ErrorKind::UnexpectedEof, "the node closed the socket");
     let mut node = Fake::answering([]);
     node.answers.push_back(Err(gone));
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     assert_eq!(
         did(&lines)[1],
         (Kind::Harness, Did::Asked, Some(UNANSWERED)),
         "{lines:?}"
     );
     assert!(lines[1].failed(), "{lines:?}");
-    let kept = rooms.kept(Kind::Harness);
+    let kept = machines.kept(Kind::Harness);
     assert_eq!(
         (kept.asks, kept.why.as_deref()),
         (1, Some("the node closed the socket"))
@@ -599,7 +599,7 @@ fn an_ask_never_answered_is_kept_and_ends_the_run() {
 
     // It may have taken it all the same, which its fact says later.
     let mut node = Fake::saying(taken(Kind::Harness, HARNESS, TOOK, 30));
-    let lines = rooms.follows(60, &mut node);
+    let lines = machines.follows(60, &mut node);
     assert_eq!(did(&lines)[1], (Kind::Harness, Did::Settled, Some(TOOK)));
     assert_eq!(node.asked(), []);
 }
@@ -611,20 +611,20 @@ fn an_ask_never_answered_is_kept_and_ends_the_run() {
 // be pointed back: a good take read as failed runs.
 #[test]
 fn a_mycelium_ask_its_node_went_before_answering_is_held_as_a_restart() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
+    machines.names(Kind::Harness, HARNESS);
     let gone = io::Error::new(io::ErrorKind::UnexpectedEof, "the node closed the socket");
     let mut node = Fake::answering([]);
     node.answers.push_back(Err(gone));
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     assert_eq!(
         did(&lines),
         [(Kind::Mycelium, Did::Asked, Some(RESTARTING))],
         "a node that went is one that restarts, and the harness waits"
     );
     assert!(!lines[0].failed(), "which is no failure: {lines:?}");
-    let kept = rooms.kept(Kind::Mycelium);
+    let kept = machines.kept(Kind::Mycelium);
     assert_eq!(
         (kept.asks, kept.why.as_deref()),
         (
@@ -634,7 +634,7 @@ fn a_mycelium_ask_its_node_went_before_answering_is_held_as_a_restart() {
     );
 
     let mut node = Fake::answering([]);
-    let lines = rooms.follows(60, &mut node);
+    let lines = machines.follows(60, &mut node);
     assert_eq!(
         did(&lines),
         [(Kind::Mycelium, Did::Nothing, Some(RESTARTING))]
@@ -648,7 +648,7 @@ fn a_mycelium_ask_its_node_went_before_answering_is_held_as_a_restart() {
     let mut node = Fake::saying(taken(Kind::Mycelium, MYCELIUM, TOOK, 30));
     node.answers
         .push_back(Ok(took(Kind::Harness, HARNESS, 120)));
-    let lines = rooms.follows(120, &mut node);
+    let lines = machines.follows(120, &mut node);
     assert_eq!(
         did(&lines),
         [
@@ -660,21 +660,21 @@ fn a_mycelium_ask_its_node_went_before_answering_is_held_as_a_restart() {
     // A restart never settled is asked again only once its gap has
     // passed too: after seven asks that is 64 minutes, not the half
     // hour a trial may take.
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
-    rooms.keeps((Kind::Mycelium, MYCELIUM), 7, RESTARTING, 0);
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
+    machines.keeps((Kind::Mycelium, MYCELIUM), 7, RESTARTING, 0);
     let within = i64::try_from(SETTLES_WITHIN.as_secs()).expect("a short time");
     let mut node = Fake::answering([]);
-    let lines = rooms.follows(within, &mut node);
+    let lines = machines.follows(within, &mut node);
     assert_eq!(node.asked(), [], "{lines:?}");
     assert_eq!(
         lines[0].why.as_deref(),
         Some("it is asked again 64 minutes after its last ask")
     );
     let mut node = Fake::answering([restarting(MYCELIUM, 64 * 60)]);
-    rooms.follows(64 * 60, &mut node);
+    machines.follows(64 * 60, &mut node);
     assert_eq!(node.asked(), [(Kind::Mycelium, MYCELIUM)]);
-    assert_eq!(rooms.kept(Kind::Mycelium).asks, 8);
+    assert_eq!(machines.kept(Kind::Mycelium).asks, 8);
 }
 
 // A node asked to restart is down for its stop and its start, as long
@@ -731,17 +731,17 @@ fn a_node_down_as_it_restarts_fails_no_run() {
 // ending was read before the fact, against the order written down.
 #[test]
 fn a_newer_word_from_its_node_replaces_an_ending_kept() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
     let back = taken(Kind::Mycelium, MYCELIUM, POINTED_BACK, 0);
-    rooms.follows(60, &mut Fake::saying(back.clone()));
-    assert_eq!(rooms.kept(Kind::Mycelium).ended, POINTED_BACK);
+    machines.follows(60, &mut Fake::saying(back.clone()));
+    assert_eq!(machines.kept(Kind::Mycelium).ended, POINTED_BACK);
 
     let stood = taken(Kind::Mycelium, MYCELIUM, TOOK, 600);
     let mut node = Fake::saying(stood.clone());
-    let lines = rooms.follows(660, &mut node);
+    let lines = machines.follows(660, &mut node);
     assert_eq!(did(&lines)[0], (Kind::Mycelium, Did::Settled, Some(TOOK)));
-    let kept = rooms.kept(Kind::Mycelium);
+    let kept = machines.kept(Kind::Mycelium);
     assert_eq!((kept.ended.as_str(), kept.at), (TOOK, at(600).to_string()));
     assert_eq!(
         node.asked(),
@@ -750,21 +750,21 @@ fn a_newer_word_from_its_node_replaces_an_ending_kept() {
     );
 
     // Said once: the same word again settles nothing more.
-    let lines = rooms.follows(720, &mut Fake::saying(stood));
+    let lines = machines.follows(720, &mut Fake::saying(stood));
     assert_eq!(did(&lines)[0], (Kind::Mycelium, Did::Nothing, Some(TOOK)));
     // And an older word replaces nothing.
-    let lines = rooms.follows(780, &mut Fake::saying(back));
+    let lines = machines.follows(780, &mut Fake::saying(back));
     assert_eq!(did(&lines)[0], (Kind::Mycelium, Did::Nothing, Some(TOOK)));
 
     // Each ending a fact says is the last word until a newer one.
     for ending in [UNPROVED, LET_GO] {
-        let rooms = Rooms::new();
-        rooms.names(Kind::Mycelium, MYCELIUM);
+        let machines = Rooms::new();
+        machines.names(Kind::Mycelium, MYCELIUM);
         let said = taken(Kind::Mycelium, MYCELIUM, ending, 0);
-        let lines = rooms.follows(60, &mut Fake::saying(said.clone()));
+        let lines = machines.follows(60, &mut Fake::saying(said.clone()));
         assert_eq!(did(&lines)[0], (Kind::Mycelium, Did::Settled, Some(ending)));
         let mut node = Fake::saying(said);
-        let lines = rooms.follows(7 * 24 * 3600, &mut node);
+        let lines = machines.follows(7 * 24 * 3600, &mut node);
         assert_eq!(did(&lines)[0], (Kind::Mycelium, Did::Nothing, Some(ending)));
         assert_eq!(node.asked(), [], "{ending} isn't tried again");
     }
@@ -840,11 +840,11 @@ fn an_ask_is_kept_before_its_node_is_asked() {
 
 #[test]
 fn a_line_and_what_is_kept_are_written_as_their_readers_read_them() {
-    let rooms = Rooms::new();
-    rooms.names(Kind::Mycelium, MYCELIUM);
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Mycelium, MYCELIUM);
+    machines.names(Kind::Harness, HARNESS);
     let mut node = Fake::answering([refused(), took(Kind::Harness, HARNESS, 5)]);
-    let lines = rooms.follows(0, &mut node);
+    let lines = machines.follows(0, &mut node);
     let written: Vec<_> = lines.iter().map(|line| json!(line)).collect();
     assert_eq!(
         written,
@@ -856,11 +856,11 @@ fn a_line_and_what_is_kept_are_written_as_their_readers_read_them() {
         ]
     );
     assert_eq!(
-        json!(rooms.kept(Kind::Harness)),
+        json!(machines.kept(Kind::Harness)),
         json!({"kind": "harness", "sha": "0123abcd", "path": HARNESS, "asks": 1,
             "ended": "took", "at": at(5).to_string()})
     );
-    let nothing = rooms.follows(1, &mut Fake::answering([]));
+    let nothing = machines.follows(1, &mut Fake::answering([]));
     assert_eq!(
         json!(nothing[0]),
         json!({"kind": "mycelium", "did": "nothing", "sha": "0123abcd", "path": MYCELIUM,
@@ -873,9 +873,9 @@ fn a_line_and_what_is_kept_are_written_as_their_readers_read_them() {
 fn a_run_that_stops_leaves_what_it_did_with_each_kind_it_reached() {
     // A node that is down stops a run at the first record that names a
     // build, with the kinds before it said.
-    let rooms = Rooms::new();
-    rooms.names(Kind::Harness, HARNESS);
-    let ran = follow(&rooms.given(0), &mut Fake::down());
+    let machines = Rooms::new();
+    machines.names(Kind::Harness, HARNESS);
+    let ran = follow(&machines.given(0), &mut Fake::down());
     assert!(ran.stopped.is_some(), "{ran:?}");
     assert_eq!(
         did(&ran.lines),
@@ -888,12 +888,12 @@ fn a_run_that_stops_leaves_what_it_did_with_each_kind_it_reached() {
     }
     // A take its node answered is said though the answer can't be
     // kept: the build was taken, whatever the run could write of it.
-    let rooms = Rooms::new();
-    rooms.names(Kind::Harness, HARNESS);
+    let machines = Rooms::new();
+    machines.names(Kind::Harness, HARNESS);
     let mut node = Fake::answering([took(Kind::Harness, HARNESS, 0)]);
-    let kept = rooms.0.path().join("kept");
+    let kept = machines.0.path().join("kept");
     node.closes = Some(kept.clone());
-    let ran = follow(&rooms.given(0), &mut node);
+    let ran = follow(&machines.given(0), &mut node);
     // Opened again before anything is held to, so the temporary folder
     // goes with the ask kept in it however the case ends.
     let open = std::os::unix::fs::PermissionsExt::from_mode(0o700);

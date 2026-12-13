@@ -8,11 +8,15 @@
  *
  *     "sections": { "workplace": {
  *       "ownMachine": "SHORT-NAME",
- *       "timedProjects": ["WORD"]
+ *       "timedProjects": ["WORD"],
+ *       "hidden": [{ "home": "PATH/FROM/HOME/", "route": "ONE LINE" }]
  *     } }
  *
  * and handed to whatever reads it as an argument, never read as a
- * module loads. Each machine that asks needs it in its own config: a
+ * module loads. The first two keys are settled here; the places a
+ * machine hides from fenced commands are settled by `hidden.ts`, at
+ * once, since the fence is laid in one step, by this file's rule for a
+ * key. Each machine that asks needs it in its own config: a
  * spawn reads the config of the machine it is asked on. A machine told
  * nothing does without: a sentence that would name the machine says
  * its role instead, never an empty name, and that the config names
@@ -115,7 +119,7 @@ const TIMED_PROJECTS_RULE = `a list of at most ${MOST_TIMED_PROJECTS} words a fo
  * hand's slip, which would otherwise read as a machine told nothing,
  * since an unknown key is passed over.
  */
-function meant(known: string, key: string): boolean {
+export function meant(known: string, key: string): boolean {
 	return (
 		key !== known &&
 		key.replace(/[-_ ]/gu, "").toLowerCase() === known.toLowerCase()
@@ -135,7 +139,7 @@ function isTimedProjects(value: unknown): value is readonly string[] {
  * One key of a section as it is written, untold where the section
  * names none, or not `ok` where it isn't in the shape read.
  */
-type KeyRead<T> =
+export type KeyRead<T> =
 	| { readonly ok: true; readonly value: T | undefined }
 	| { readonly ok: false };
 
@@ -186,12 +190,7 @@ export async function settledWorkplace(
 ): Promise<SettledWorkplace> {
 	const loaded = await load();
 	if (!loaded.ok) return UNREAD_CONFIG;
-	const places: Places = {
-		section: loaded.config.sections[WORKPLACE_SECTION],
-		...(loaded.strays?.includes(WORKPLACE_SECTION)
-			? { stray: { value: loaded.strayValues?.[WORKPLACE_SECTION] } }
-			: {}),
-	};
+	const places = placesOf(loaded);
 	return settled(
 		settledKey(places, ownMachineIn),
 		settledKey(places, timedProjectsIn),
@@ -207,6 +206,18 @@ interface Places {
 	readonly stray?: { readonly value: unknown };
 }
 
+/** Where a config that loaded holds the section. */
+export function placesOf(
+	loaded: Extract<ConfigLoadResult, { ok: true }>,
+): Places {
+	return {
+		section: loaded.config.sections[WORKPLACE_SECTION],
+		...(loaded.strays?.includes(WORKPLACE_SECTION)
+			? { stray: { value: loaded.strayValues?.[WORKPLACE_SECTION] } }
+			: {}),
+	};
+}
+
 /** One key as a config settles it: told, untold, or unread and how. */
 type SettledKey<T> =
 	| { readonly value?: T; readonly unread?: undefined }
@@ -220,7 +231,7 @@ type SettledKey<T> =
  * in shape or not, or isn't an object to be seen not to: a copy left
  * at the root that never held the key says nothing of it.
  */
-function settledKey<T>(
+export function settledKey<T>(
 	{ section, stray }: Places,
 	read: (section: Record<string, unknown>) => KeyRead<T>,
 ): SettledKey<T> {
@@ -293,27 +304,34 @@ export function whyUntimed(settled: SettledWorkplace): string | undefined {
 	return how === undefined ? undefined : whyUnread(how, ["timedProjects"]);
 }
 
+/** What a refusal calls the config a machine's own keys are read from. */
+export const OWN_CONFIG = "this machine's package config";
+
 /**
  * Why the config left `keys` unread, each in the one way `how`, in
  * fixed words a model may read: what failed and what would mend it,
  * with nothing of the config's own text. Only a key out of shape is
- * said by its name, since its shape is its own.
+ * said by its name, since its shape is its own; a key settled
+ * elsewhere says its own shape and takes the rest from here, naming
+ * no key. `config` is what the file is called, where it isn't the
+ * machine's own.
  */
 export function whyUnread(
 	how: KeyUnread,
 	keys: readonly WorkplaceKey[],
+	config: string = OWN_CONFIG,
 ): string {
 	switch (how) {
 		case "config":
-			return "this machine's package config couldn't be read";
+			return `${config} couldn't be read`;
 		case "section":
-			return `the ${WORKPLACE_SECTION} section of this machine's package config isn't an object holding its keys`;
+			return `the ${WORKPLACE_SECTION} section of ${config} isn't an object holding its keys`;
 		case "shape":
-			return `the ${WORKPLACE_SECTION} section of this machine's package config isn't in the shape read, where ${shapesOf(keys)}`;
+			return `the ${WORKPLACE_SECTION} section of ${config} isn't in the shape read, where ${shapesOf(keys)}`;
 		case "beside":
-			return `${WORKPLACE_SECTION} is written beside "sections" in this machine's package config, not in it, where nothing reads it`;
+			return `${WORKPLACE_SECTION} is written beside "sections" in ${config}, not in it, where nothing reads it`;
 		case "second":
-			return `a second ${WORKPLACE_SECTION} is written beside "sections" in this machine's package config, where nothing reads it`;
+			return `a second ${WORKPLACE_SECTION} is written beside "sections" in ${config}, where nothing reads it`;
 	}
 }
 

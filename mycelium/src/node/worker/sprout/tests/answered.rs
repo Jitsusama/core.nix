@@ -13,7 +13,7 @@
 //! the node answered as the lane was booked, before any session of it
 //! was present, so the cell that asked had to look for whom it began.
 
-use super::beside::{a_room, sprouts};
+use super::beside::{a_machine, sprouts};
 use super::*;
 
 /// How long a case waits on the node before failing, of the paused
@@ -69,7 +69,7 @@ fn asked() -> Value {
 #[tokio::test(start_paused = true)]
 async fn a_lane_below_is_answered_the_address_its_session_is_present_as() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = a_room(dir.path(), "skiff");
+    let (room, _, _) = a_machine(dir.path(), "skiff");
     holds_as_one_that_lives(dir.path(), false);
     let sprouting = sprouts(&room, asked());
     tokio::pin!(sprouting);
@@ -105,7 +105,7 @@ async fn a_lane_below_is_answered_the_address_its_session_is_present_as() {
 #[tokio::test(start_paused = true)]
 async fn a_lane_below_with_no_session_present_in_time_is_answered_as_it_began() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = a_room(dir.path(), "skiff");
+    let (room, _, _) = a_machine(dir.path(), "skiff");
     holds_as_one_that_lives(dir.path(), false);
     let began = tokio::time::Instant::now();
     let started = match sprouts(&room, asked()).await {
@@ -136,7 +136,7 @@ async fn a_lane_below_with_no_session_present_in_time_is_answered_as_it_began() 
 async fn a_lane_below_whose_hold_is_gone_or_ended_is_answered_at_once() {
     for ended in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (room, _, _) = a_room(dir.path(), "skiff");
+        let (room, _, _) = a_machine(dir.path(), "skiff");
         if ended {
             holds_as_one_that_lives(dir.path(), true);
         }
@@ -164,7 +164,7 @@ async fn a_lane_below_whose_hold_is_gone_or_ended_is_answered_at_once() {
 #[tokio::test(start_paused = true)]
 async fn a_lane_below_whose_hold_two_sessions_say_is_answered_no_address() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = a_room(dir.path(), "skiff");
+    let (room, _, _) = a_machine(dir.path(), "skiff");
     holds_as_one_that_lives(dir.path(), false);
     let sprouting = sprouts(&room, asked());
     tokio::pin!(sprouting);

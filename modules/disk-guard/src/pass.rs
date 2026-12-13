@@ -4,19 +4,20 @@
 use crate::band::{Band, Space, Thresholds};
 use crate::decide::Decision;
 use crate::plan::{Candidate, Class, Group, Key, Step, plan};
-use crate::units::float;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
 
 mod lines;
+mod measuring;
 mod sessions;
 pub use lines::{Spent, told, unheard_line, unpaid_line};
+use measuring::{Stalls, Unmeasured};
 pub use sessions::session_kept_none_line;
 pub use sessions::{SessionKept, left_for_sessions, session_kept, session_kept_line};
 
-/// How long a batch may go before its frees are settled and measured.
-/// Settling asks the filesystem to commit, so it's done no more often.
+/// How long a batch may go before the pass looks again at what its frees
+/// are due: settling and measuring them, where a measure is.
 const BATCH_SECONDS: f64 = 5.0;
 
 /// A batch freeing under this share of its prediction made no progress,
@@ -29,8 +30,8 @@ const STALL_BATCHES: usize = 3;
 
 /// The least a batch must predict for its measurement to mean anything. A
 /// build writes a gigabyte in seconds, so a batch of temp files predicting
-/// a few megabytes measures the writer, not itself: it neither stalls nor
-/// teaches.
+/// a few megabytes measures the writer, not itself: it counts no stall,
+/// though what it frees still teaches.
 const STALL_FLOOR: u64 = 1 << 30;
 
 /// The longest a routine pass goes before it ends unfinished, leaving the
@@ -216,20 +217,30 @@ pub struct Report {
     pub band: Band,
     /// Free space gained, measured.
     pub freed: u64,
-    /// The listed size of what its last batch took, where the pass ended
-    /// before that batch was measured: stopped between two takes, or
+    /// The listed size of what it took since it last measured, where the
+    /// pass ended before measuring that: stopped between two takes, or
     /// failing as it settled or measured. On 11 December a pass took a
     /// 682 MB install and was stopped as it settled, and said it freed
     /// nothing, which was all its line gave. Only takes that finished
     /// count: one a stop or a failure cut part way is kept, with no
     /// size anything lists, so none here says nothing of such a take.
     pub unmeasured: u64,
-    /// The batches it settled to measure.
+    /// The times it settled to measure: once a batch for a pass reaching
+    /// for room, and for a routine one once for as many batches as
+    /// together predict enough for a measure to mean anything.
     pub batches: usize,
     /// The seconds it waited for those to settle. A pass that can wait
     /// waits out the filesystem's own commit for each, so one take can
     /// cost half a minute here that no row otherwise says.
     pub settled: f64,
+    /// How many of what it was offered its windows made due, as it last
+    /// planned: those it judged and those its plan still held, which a
+    /// pass its length cut leaves for the next.
+    pub due: usize,
+    /// Why what a pass its length cut took went unmeasured, where its
+    /// closing measure failed: the pass keeps its end, so its line says
+    /// this, or nothing would.
+    pub unmeasured_for: Option<String>,
     pub actions: Vec<Acted>,
 }
 
@@ -243,6 +254,8 @@ impl Report {
             unmeasured: 0,
             batches: 0,
             settled: 0.0,
+            due: 0,
+            unmeasured_for: None,
             actions: Vec::new(),
         }
     }
@@ -398,10 +411,12 @@ fn still_to_free(
 }
 
 /// Takes what the plan says until free space reaches the target, nothing
-/// is left to take, or deletes stop freeing anything. Each batch is
-/// settled and measured before the next is planned, so a writer filling
-/// the disk as it goes is planned for, and what each kind frees is learned
-/// from the measurement, never the sum of sizes. The pass plans by the
+/// is left to take, or deletes stop freeing anything. A pass reaching for
+/// room settles and measures each batch before the next is planned, so a
+/// writer filling the disk as it goes is planned for; a routine one, which
+/// takes all that's due whatever a measure says, measures as `Unmeasured`
+/// says. What each kind frees is learned from the measurement, never the
+/// sum of sizes. The pass plans by the
 /// worst band it has seen, so a disk freed from nearly full to filling
 /// still reaches the target. A batch that stalls teaches nothing, since a
 /// ratio learned from it would plan everything, and a group that keeps
@@ -420,13 +435,19 @@ pub fn pass(
     let mut taken = vec![false; candidates.len()];
     let mut band = previous;
     let began = disk.now();
-    // Stalled batches running, by group, and the groups given up on.
-    let mut stalls: BTreeMap<Group, usize> = BTreeMap::new();
-    let mut given_up: BTreeSet<Group> = BTreeSet::new();
+    let mut stalls = Stalls::default();
+    let mut unmeasured = Unmeasured::default();
+    let floor = match goal {
+        Goal::Upkeep | Goal::Produce => STALL_FLOOR,
+        Goal::Reach | Goal::Clear => 0,
+    };
     loop {
         let before = match disk.space() {
             Ok(space) => space,
-            Err(error) => return failed(report, &error),
+            Err(error) => {
+                report.unmeasured = unmeasured.listed();
+                return failed(report, &error);
+            }
         };
         band = thresholds.band(&before, band);
         report.band = report.band.max(band);
@@ -434,8 +455,8 @@ pub fn pass(
             match still_to_free(goal, thresholds, &before, report.band, disk.now() - began) {
                 Ok(remaining) => remaining,
                 Err(end) => {
-                    report.end = end;
-                    return report;
+                    let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
+                    return ended(report, measured, end);
                 }
             };
         let windows = match goal {
@@ -446,27 +467,34 @@ pub fn pass(
         let left: Vec<usize> = (0..candidates.len()).filter(|&i| !taken[i]).collect();
         let offered: Vec<Candidate> = left.iter().map(|&i| candidates[i].clone()).collect();
         let mut steps = plan(&offered, windows, None, |class| learned.ratio(class));
-        steps.retain(|step| !given_up.contains(&step.group));
+        report.due = report.actions.len() + steps.len();
+        steps.retain(|step| !stalls.given_up.contains(&step.group));
         if steps.is_empty() {
-            report.end = if given_up.is_empty() {
+            let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
+            let end = if stalls.given_up.is_empty() {
                 End::Exhausted
             } else {
                 End::Stalled
             };
-            return report;
+            return ended(report, measured, end);
         }
 
-        let taking = take(&steps, &offered, reclaimer, disk, goal, remaining);
+        let room = (!unmeasured.is_empty()).then(|| floor.saturating_sub(unmeasured.predicted));
+        let taking = take(&steps, &offered, reclaimer, disk, goal, remaining, room);
         for &tried in &taking.tried {
             taken[left[tried]] = true;
         }
         report.actions.extend(taking.actions);
         let listed: u64 = taking.freeing.iter().map(|taken| taken.size).sum();
         if taking.stopped {
-            report.unmeasured = listed;
+            // A stop can't wait for a commit.
+            report.unmeasured = unmeasured.listed() + listed;
             report.end = End::Stopped;
             return report;
         }
+        // A batch that tried nothing met what is measured apart from
+        // the takes the pass holds, so they are measured first.
+        let apart_next = taking.tried.is_empty();
         let Taking {
             predicted,
             freeing: batch,
@@ -474,52 +502,39 @@ pub fn pass(
             waiting,
             ..
         } = taking;
-        if batch.is_empty() {
-            if waiting {
-                report.end = End::Waiting;
-                return report;
-            }
-            continue;
+        // A command's measure is its own: of nothing taken before it,
+        // and made before anything is taken after.
+        let alone = batch.iter().any(|taken| taken.class.command());
+        if !batch.is_empty() {
+            unmeasured.add(&before, predicted, &batch, groups);
         }
-        let after = match settled(disk, &mut report) {
-            Ok(space) => space,
-            Err(error) => {
-                report.unmeasured = listed;
+        if waiting || alone || apart_next || unmeasured.predicted >= floor {
+            let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
+            if let Err(error) = measured {
                 return failed(report, &error);
             }
-        };
-        let freed = after.free.saturating_sub(before.free);
-        report.freed += freed;
-        let stalling = float(freed) < float(predicted) * STALL_SHARE;
+        }
         if waiting {
-            // What waits ends the pass, but a stalled batch teaches nothing.
-            if !stalling {
-                credit(learned, &batch, freed);
-            }
             report.end = End::Waiting;
             return report;
         }
-        if stalling {
-            if predicted >= STALL_FLOOR {
-                stalled(groups, &mut stalls, &mut given_up);
-            }
-            continue;
-        }
-        for group in groups {
-            stalls.remove(&group);
-        }
-        credit(learned, &batch, freed);
     }
 }
 
-/// The disk's space once it has settled what a batch took, the batch
-/// and its wait counted in `report`, or why it wouldn't settle or say.
-fn settled(disk: &mut impl Disk, report: &mut Report) -> io::Result<Space> {
-    let began = disk.now();
-    let settled = disk.settle();
-    report.batches += 1;
-    report.settled += disk.now() - began;
-    settled.and_then(|()| disk.space())
+/// The `report` of a pass that ends at `end` once what it had still to
+/// measure was `measured`, or that failed measuring it. A pass its
+/// length cut stays unfinished though that last measure failed: what it
+/// took is said unmeasured with why, and the rest it never came to stays
+/// due at the next step, where a failed upkeep's would wait for the next
+/// upkeep.
+fn ended(mut report: Report, measured: io::Result<()>, end: End) -> Report {
+    match measured {
+        Err(error) if end != End::Unfinished => return failed(report, &error),
+        Err(error) => report.unmeasured_for = Some(error.to_string()),
+        Ok(()) => {}
+    }
+    report.end = end;
+    report
 }
 
 /// What one batch took of what a pass offered.
@@ -541,7 +556,12 @@ struct Taking<'a> {
 /// Takes the plan's steps over `offered` into one batch, until it holds
 /// enough for `remaining`, a command is to be measured alone, its time is
 /// up, the guard is stopping or, reaching for room, the reclaimer kept
-/// garbage to wait for.
+/// garbage to wait for. `room` says, where the pass holds takes it has
+/// yet to measure, how much more they may predict before they are
+/// measured: the batch ends there, and beside them no command is run and
+/// no take begun that predicts `STALL_FLOOR` by itself, since each of
+/// those is measured apart. A batch that so tried nothing asks for what
+/// is held to be measured first.
 fn take<'a>(
     steps: &[Step],
     offered: &'a [Candidate],
@@ -549,6 +569,7 @@ fn take<'a>(
     disk: &impl Disk,
     goal: Goal,
     remaining: Option<u64>,
+    room: Option<u64>,
 ) -> Taking<'a> {
     let started = disk.now();
     let mut taking = Taking {
@@ -562,14 +583,20 @@ fn take<'a>(
     };
     for step in steps {
         let candidate = &offered[step.index];
+        // Asked first: a stop can't wait for what is held to be measured.
+        if reclaimer.stopping() {
+            taking.stopped = true;
+            break;
+        }
         // A command is measured alone, so what it frees is credited to no
         // one else, and is measured before anything more goes, since it may
         // have been enough.
-        if candidate.class.command() && !taking.freeing.is_empty() {
+        if candidate.class.command() && (room.is_some() || !taking.freeing.is_empty()) {
             break;
         }
-        if reclaimer.stopping() {
-            taking.stopped = true;
+        // A take that could stall its group by itself is judged by its own
+        // measure, which small ones that freed before it would hide.
+        if room.is_some() && step.predicted >= STALL_FLOOR {
             break;
         }
         taking.tried.push(step.index);
@@ -592,38 +619,13 @@ fn take<'a>(
             break;
         }
         let enough = remaining.is_some_and(|remaining| taking.predicted >= remaining);
+        let full = room.is_some_and(|room| taking.predicted >= room);
         let measure = freeing && candidate.class.command();
-        if enough || measure || disk.now() - started >= BATCH_SECONDS {
+        if enough || full || measure || disk.now() - started >= BATCH_SECONDS {
             break;
         }
     }
     taking
-}
-
-/// Counts a stalled batch against each of its groups, giving up on a group
-/// once it has stalled `STALL_BATCHES` times running.
-fn stalled(
-    groups: Vec<Group>,
-    stalls: &mut BTreeMap<Group, usize>,
-    given_up: &mut BTreeSet<Group>,
-) {
-    for group in groups {
-        let count = stalls.entry(group).or_default();
-        *count += 1;
-        if *count >= STALL_BATCHES {
-            given_up.insert(group);
-        }
-    }
-}
-
-/// Teaches what a measured batch freed, each kind credited its share of the
-/// batch's logical bytes.
-fn credit(learned: &mut Learned, batch: &[&Candidate], freed: u64) {
-    let logical: u64 = batch.iter().map(|candidate| candidate.size).sum();
-    for candidate in batch {
-        let share = float(candidate.size) / float(logical.max(1));
-        learned.learn(candidate.class, float(candidate.size), float(freed) * share);
-    }
 }
 
 fn failed(mut report: Report, error: &io::Error) -> Report {

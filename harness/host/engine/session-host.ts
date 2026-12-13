@@ -157,6 +157,8 @@ export class SessionHost implements Host {
 	 * sight.
 	 */
 	readonly viewed?: (sessionId: string) => boolean;
+	/** Whether every window viewing it said a feature, as the host's screens say; left out without them. */
+	readonly viewersSay?: (sessionId: string, feature: string) => boolean;
 	// Whether a conversation's screen is at rest, as the host's screens say.
 	private readonly restingBy?: (sessionId: string) => boolean;
 	// Whether the host's own code is stale, so its conversations roll.
@@ -178,6 +180,8 @@ export class SessionHost implements Host {
 		changes?: HostChanges;
 		/** Whether a window views a conversation, as the host's screens say. */
 		viewed?: (sessionId: string) => boolean;
+		/** Whether every window viewing a conversation said a feature, as the host's screens say. */
+		viewersSay?: (sessionId: string, feature: string) => boolean;
 		/** Whether a conversation's screen is at rest, as the host's screens say. */
 		rests?: (sessionId: string) => boolean;
 		/** The variables a launcher's provider reads its key from, as the host's settings name them; none names none. */
@@ -202,6 +206,7 @@ export class SessionHost implements Host {
 		this.closedAtStart = closedIn(folder, this.closedState);
 		if (options.changes) this.changes = options.changes;
 		if (options.viewed) this.viewed = options.viewed;
+		if (options.viewersSay) this.viewersSay = options.viewersSay;
 		if (options.rests) this.restingBy = options.rests;
 		const unhost = installHost(this);
 		// Code that reads process.env directly sees its own conversation's.

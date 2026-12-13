@@ -399,7 +399,7 @@ fn a_lane_whose_node_goes_or_says_nothing_ends_69() {
 // whatever answers where one should, that says more in one line is
 // given up on by name, with nothing read as wanted.
 #[test]
-fn a_cover_longer_than_a_room_holds_is_given_up_on_by_name() {
+fn a_cover_longer_than_a_machine_holds_is_given_up_on_by_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let endless: Served = Box::new(|stream| {
         asked(&stream);

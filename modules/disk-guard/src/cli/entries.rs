@@ -51,7 +51,7 @@ fn sized(entry: &Value) -> [String; 4] {
 }
 
 /// Where the seconds of the pass `entry` went beside its takes: how
-/// long it rested and how long it waited for its batches to settle,
+/// long it rested, and how long it waited to settle and how many times,
 /// once the two come to a second, since a row counts in seconds and a
 /// pass in a hurry would say nothing twice. A journal from before
 /// passes said so says nothing.
@@ -63,15 +63,14 @@ fn waited(entry: &Value) -> String {
     if rested + settled < 1.0 {
         return String::new();
     }
-    let batches = match entry["batches"].as_u64().unwrap_or(0) {
-        1 => "1 batch".to_owned(),
-        batches => format!("{batches} batches"),
+    // A routine pass settles once for many batches of takes, and one
+    // ended before it measured settled never.
+    let settling = match entry["batches"].as_u64().unwrap_or(0) {
+        0 => String::new(),
+        1 => format!(" and {} settling once", span(settled)),
+        times => format!(" and {} settling {times} times", span(settled)),
     };
-    format!(
-        ", {} resting and {} settling {batches}",
-        span(rested),
-        span(settled)
-    )
+    format!(", {} resting{settling}", span(rested))
 }
 
 /// What the pass `entry` left only for a session that lives, where
@@ -93,6 +92,22 @@ fn left(entry: &Value) -> String {
         size(many("bytes")),
         counted(many("roots"), "store root"),
     )
+}
+
+/// How many of what its windows made due the pass `entry` never came
+/// to, where its length cut it, so what waits reads off the rows. On 13
+/// December a laptop's upkeep was offered 12,832 dead folders and judged
+/// 434, and nothing said how many of the rest were due. What it was
+/// offered is no measure of that: its windows leave much of it be. A
+/// journal from before passes said what was due says nothing.
+fn undone(entry: &Value) -> String {
+    let counted = (entry["due"].as_u64(), entry["judged"].as_u64());
+    match counted {
+        (Some(due), Some(judged)) if entry["end"] == "unfinished" => {
+            format!(" with {} of the {due} due left", due.saturating_sub(judged))
+        }
+        _ => String::new(),
+    }
 }
 
 /// What a journal line says after when, whose and in what band: what
@@ -122,7 +137,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["why"].as_str().unwrap_or_default().to_owned(),
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
-                "{}{}{}{}{}",
+                "{}{}{}{}{}{}",
                 // What it freed is what it measured, so what it took and
                 // ended before measuring is said beside it: first, since
                 // a terminal cuts a row at its end, and a pass stopped
@@ -136,6 +151,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                         size(unmeasured)
                     )),
                 entry["end"].as_str().unwrap_or("?"),
+                undone(entry),
                 // A journal from before passes were timed says nothing.
                 entry["seconds"]
                     .as_f64()

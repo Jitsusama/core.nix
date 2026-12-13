@@ -14,7 +14,7 @@ use super::*;
 // roads go at once (council 000011, four reviewers): so only a room
 // whose own link is kept, for what is on it or as ground, names one.
 #[tokio::test]
-async fn a_room_named_only_by_rooms_whose_links_would_rest_is_kept() {
+async fn a_machine_named_only_by_machines_whose_links_would_rest_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -44,7 +44,7 @@ async fn a_room_named_only_by_rooms_whose_links_would_rest_is_kept() {
 // One no room names is kept, however empty, beside one a kept room
 // names, which would rest.
 #[tokio::test]
-async fn a_room_that_no_room_names_is_kept_beside_one_that_would_rest() {
+async fn a_machine_that_no_room_names_is_kept_beside_one_that_would_rest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -117,7 +117,7 @@ async fn a_machine_that_is_no_worker_is_kept_and_its_word_names_no_room() {
 // of this node's clock is no fresh word, of the room or of a room it
 // names.
 #[tokio::test]
-async fn a_room_whose_word_is_far_ahead_of_this_nodes_clock_is_unheard() {
+async fn a_machine_whose_word_is_far_ahead_of_this_nodes_clock_is_unheard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
@@ -143,7 +143,7 @@ async fn a_room_whose_word_is_far_ahead_of_this_nodes_clock_is_unheard() {
 // moment they free, so a room with one waiting is kept as one with
 // one running is.
 #[tokio::test]
-async fn a_room_with_a_heavy_run_waiting_by_its_own_word_is_kept() {
+async fn a_machine_with_a_heavy_run_waiting_by_its_own_word_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
@@ -170,7 +170,7 @@ async fn a_room_with_a_heavy_run_waiting_by_its_own_word_is_kept() {
 // and the node that made it lets it go once none runs there: both
 // read its link. So it is kept, however empty.
 #[tokio::test]
-async fn a_room_that_declares_its_leaving_is_kept() {
+async fn a_machine_that_declares_its_leaving_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
@@ -195,7 +195,7 @@ async fn a_room_that_declares_its_leaving_is_kept() {
 // node has of sessions it links no machine of. So a room that tells
 // of any is kept, though nothing lives on it.
 #[tokio::test]
-async fn a_room_that_tells_of_a_session_on_a_room_beside_it_is_kept() {
+async fn a_machine_that_tells_of_a_session_on_a_machine_beside_it_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &["heron"]);
@@ -228,7 +228,7 @@ async fn a_room_that_tells_of_a_session_on_a_room_beside_it_is_kept() {
 // as ground are those that say they have room: under their limits and
 // not saturated before any that is, and the more memory free first.
 #[tokio::test]
-async fn the_rooms_kept_as_ground_are_those_that_say_the_most_room() {
+async fn the_machines_kept_as_ground_are_those_that_say_the_most_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -315,7 +315,7 @@ async fn the_whole_in_a_line_counts_each_machine_by_what_keeps_it_first() {
 // for over three minutes may have dropped each link it named, so a
 // room it alone names is named by nobody (council 000012).
 #[tokio::test]
-async fn a_room_this_node_has_not_heard_for_minutes_names_no_room() {
+async fn a_machine_this_node_has_not_heard_for_minutes_names_no_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -346,7 +346,7 @@ async fn a_room_this_node_has_not_heard_for_minutes_names_no_room() {
 // unknown, and names no room beside it, since its links may have
 // dropped since.
 #[tokio::test]
-async fn a_room_whose_own_word_is_old_is_kept_and_its_word_names_no_room() {
+async fn a_machine_whose_own_word_is_old_is_kept_and_its_word_names_no_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -375,7 +375,7 @@ async fn a_room_whose_own_word_is_old_is_kept_and_its_word_names_no_room() {
 // A room heard within three minutes is heard, and its word names a
 // room beside it.
 #[tokio::test]
-async fn a_room_heard_within_three_minutes_is_heard_and_names_a_room() {
+async fn a_machine_heard_within_three_minutes_is_heard_and_names_a_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["gull", "tern"], &[]);
@@ -397,7 +397,7 @@ async fn a_room_heard_within_three_minutes_is_heard_and_names_a_room() {
 // word half a minute ahead of this node's clock is heard, and names
 // a room, as one half a minute behind is.
 #[tokio::test]
-async fn a_room_whose_word_is_a_little_ahead_of_this_nodes_clock_is_heard() {
+async fn a_machine_whose_word_is_a_little_ahead_of_this_nodes_clock_is_heard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
@@ -424,7 +424,7 @@ async fn a_room_whose_word_is_a_little_ahead_of_this_nodes_clock_is_heard() {
 // a leaving: no handover, and no maker letting it go. So it keeps no
 // link either (council 000012).
 #[tokio::test]
-async fn a_room_its_provider_keeps_for_good_is_not_kept_as_leaving() {
+async fn a_machine_its_provider_keeps_for_good_is_not_kept_as_leaving() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
@@ -487,7 +487,7 @@ async fn a_room_that_tells_only_of_a_machine_this_node_links_is_not_kept_for_it(
 // to be woken where it is. Its room is kept for it, by a word of its
 // own, though nothing lives there (council 000011: no test held it).
 #[tokio::test]
-async fn a_room_with_a_parked_session_alone_is_kept() {
+async fn a_machine_with_a_parked_session_alone_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);

@@ -15,6 +15,18 @@ reader.
   writes and ending as it ended; a refusal said in the node's words
   and ending 255, never asked again; and a node from before named
   acts said as that, with nothing run
+- `another_accounts_node.rs`: the command told a worker socket that
+  another account holds, with no node's socket where its realm's
+  goes, as a session is where the node on its machine runs as
+  another account: a read that socket takes, what the holds ask of
+  it and what asks no node each asked as before and refused
+  nothing, and an act asked where the worker socket is the asker's
+  own asked of its node's socket; an act a node alone does refused
+  whole, by each word of the command and whichever realm it is held
+  in, saying whose the node is and who can ask it; a share, a carry
+  and a run in a shape that socket doesn't take refused naming the
+  one call it takes; and `said` refused saying where the person's
+  words are read; each refusal ending 77 with nothing printed
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -137,6 +149,13 @@ reader.
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
   isn't there, is no plain file or holds any other word
+- `harness_told.rs`: a node told where its sessions' harness keeps
+  its state, by `--harness-state` or its unit's
+  `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
+  the folder; started again by the flag where its unit said it,
+  which a node that kept the variable would never end doing; the
+  flag's folder taken over the one its unit said; and a name not
+  whole from the root said once and left out
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
@@ -465,7 +484,8 @@ reader.
   it is; and, of a session a launcher began, the tree cut for it by
   its name and its zone, or the folder that launcher was asked
   for, with no word of a folder not asked, and both as the node
-  said them with `-o json`
+  said them with `-o json`; and a tree said of a start on another
+  machine than the one asked on, said as asked for and not as cut
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -524,6 +544,15 @@ reader.
   sprout was its own to judge asked the start judged here, whose
   work tolerates the same keys; and any other refusal, the one that
   names the flag among them, said as the node said it
+- `sprouted_waiting.rs`: what `mycelium sprout` from a worker's
+  session says before it asks the worker socket, read off its error
+  stream as the ask comes. Under a name, its asker's or one of its
+  own making, the one line that says the name, that the node
+  answers once a session of the lane is present and the command
+  waits that long, and that asking again under the name answers
+  with that lane or begins it where it never began; under none,
+  the one line that says asking again begins a second; and the
+  first of them said first where the answer is printed as JSON
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

@@ -106,8 +106,8 @@ async fn woken_across_a_start_read_for(
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
 
     // Its node ends. The node started after judges its sessions and
@@ -136,15 +136,15 @@ async fn woken_across_a_start_read_for(
         again.read_sessions();
     }
     let holdings = Holdings::default();
-    let seat = connects(&again, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present again, idle");
+    let session = connects(&again, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present again, idle");
     again.read_sessions();
     assert!(!wake.exists(), "a seat that runs is woken");
 
     // It parks at once, before it can have taken the line.
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&again).await;
     let woken = woken_for(&wake);
     assert!(
@@ -164,7 +164,7 @@ async fn woken_across_a_start_read_for(
 // after, and is owed a seat from when the seat is first read, since
 // that is when its harness can first have heard it.
 #[tokio::test(start_paused = true)]
-async fn a_line_read_as_a_node_starts_is_owed_a_seat_that_ran_across_the_start() {
+async fn a_line_read_as_a_node_starts_is_owed_a_session_that_ran_across_the_start() {
     for (later, woken) in [(299_999, true), (300_000, false)] {
         assert_eq!(
             woken_across_a_start(None, later, true).await,
@@ -204,8 +204,8 @@ async fn ran_across_a_start(room: &Path, apart: &Path) -> (Shared<Memory>, PathB
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     (made_again(apart, &shared), hold)
 }
@@ -215,12 +215,12 @@ async fn ran_across_a_start(room: &Path, apart: &Path) -> (Shared<Memory>, PathB
 /// asks ended.
 async fn woken_as_it_parks(again: &Shared<Memory>, hold: &Path) -> Option<String> {
     let holdings = Holdings::default();
-    let seat = connects(again, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present again, idle");
+    let session = connects(again, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present again, idle");
     again.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(hold, true);
-    seat.leave();
+    session.leave();
     looked(again).await;
     woken_for(&hold.with_extension("wake"))
 }
@@ -309,7 +309,7 @@ async fn the_lines_let_go_over_the_most_kept_are_the_first_to_reach_the_room() {
 // the end of those five minutes, and no longer: one that lands as
 // they end is a line as any other.
 #[tokio::test(start_paused = true)]
-async fn a_line_that_lands_soon_after_a_node_starts_is_owed_a_seat_that_ran_across_the_start() {
+async fn a_line_that_lands_soon_after_a_node_starts_is_owed_a_session_that_ran_across_the_start() {
     for (live, later, woken) in [
         (0, 299_999, true),
         (299_998, 1, true),
@@ -359,7 +359,7 @@ async fn a_line_kept_as_a_node_starts_is_a_line_as_any_other_five_minutes_on() {
 // start for nothing once the seat next parked. A folder that can't
 // be listed says nothing of its holds, as it ends none.
 #[tokio::test]
-async fn a_look_that_cant_list_its_holds_forgets_no_seat_being_started() {
+async fn a_look_that_cant_list_its_holds_forgets_no_session_being_started() {
     if own_uid() == 0 {
         // An account that is refused nothing lists any folder.
         return;

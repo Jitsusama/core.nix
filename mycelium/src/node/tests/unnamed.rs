@@ -238,7 +238,7 @@ fn one_a_link_reached_this_run_stays_listed() {
 }
 
 #[test]
-fn one_the_book_made_or_names_a_room_stays_listed() {
+fn one_the_book_made_or_names_a_machine_stays_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = two_minutes_in(dir.path());
     for machine in ["gull", "tern", "osprey"] {

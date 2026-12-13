@@ -11,11 +11,11 @@
 //! room its helpers share.
 
 use super::super::worker::tests::presence;
-use super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_seat};
+use super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_session};
 use super::carries_itself::{listed, skiff_room};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
-use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine, declaring_none, relayed_as};
 use super::weighed::skiff_seated;
 use super::*;
 
@@ -77,7 +77,7 @@ fn booked_last(dir: &Path) -> Value {
     serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line")
 }
 
-/// Stands the link's end that asks `room`, made in `dir` by [`a_room`]
+/// Stands the link's end that asks `room`, made in `dir` by [`a_machine`]
 /// with that end as process 31, as holding the node's claim on
 /// `machine`, as the end of the link `machine` dialled does while it
 /// runs: the claim's file open and locked whole, under a state folder
@@ -102,9 +102,9 @@ pub(super) fn ends_link_with(room: &mut Shared<Memory>, dir: &Path, machine: &st
 // arrival keeps it by the proof it counts a relay beside its
 // machine's alone by.
 #[tokio::test]
-async fn a_room_books_the_starter_a_proved_end_says_a_carried_session_left_with() {
+async fn a_machine_books_the_starter_a_proved_end_says_a_carried_session_left_with() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     ends_link_with(&mut link, dir.path(), BESIDE);
     let said = |cell: &str| json!({ "cell": cell });
@@ -144,9 +144,9 @@ async fn a_room_books_the_starter_a_proved_end_says_a_carried_session_left_with(
 // holding this node's claim on that machine over a link a key proved.
 // Each of the rest begins as it did and is booked naming none.
 #[tokio::test]
-async fn a_room_books_no_starter_said_of_any_other_relay() {
+async fn a_machine_books_no_starter_said_of_any_other_relay() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     let osprey = json!({"cell": "OSPREY"});
     let said = |session: &str, from: &str| {
@@ -215,7 +215,7 @@ async fn a_room_books_no_starter_said_of_any_other_relay() {
     // by an end that holds no claim on its maker: the person's line
     // asks the claim itself.
     let bare = tempfile::tempdir().expect("a temporary folder");
-    let (unclaimed, fenced) = a_room(bare.path(), Keeps::AsAWorker, false);
+    let (unclaimed, fenced) = a_machine(bare.path(), Keeps::AsAWorker, false);
     let start = saying_starter(&arriving(&fenced, "s-lark", MAKER, None), &osprey);
     let began = relayed_as(&unclaimed, bare.path(), (MAKER, true, true), start).await;
     assert!(began.is_ok(), "an unclaimed end's begins: {began:?}");
@@ -326,7 +326,7 @@ async fn a_node_proving_no_end_keeps_a_said_starter_its_own_carry_there_kept_too
     let dir = tempfile::tempdir().expect("a temporary folder");
     // A machine a person works on that keeps no maker, its sessions
     // running as its node's account: every link's relay is theirs.
-    let (mut home, fenced) = a_room(dir.path(), Keeps::None, true);
+    let (mut home, fenced) = a_machine(dir.path(), Keeps::None, true);
     home.starts_apart = false;
     home.carries = dir.path().join("carries.jsonl");
     let kept = |quest: &str, session: &str, (from, to): (&str, &str)| {
@@ -383,9 +383,9 @@ async fn a_node_proving_no_end_keeps_a_said_starter_its_own_carry_there_kept_too
 // own carry there kept that cell. And what a proved end says stands
 // over the room's own line, its saying none too.
 #[tokio::test]
-async fn a_room_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_over_it() {
+async fn a_machine_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_over_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut room, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     room.carries = dir.path().join("carries.jsonl");
     let kept = |session: &str| {
         let mut own = carry_line(
@@ -789,9 +789,9 @@ async fn the_person_asking_an_ordered_carrys_arrival_books_what_its_line_kept() 
 // ordered the carry seated there too, and the book names none
 // already, where it names the starter a relay says.
 #[tokio::test]
-async fn a_room_names_no_starter_of_an_arrival_a_room_besides_relay_says_none_of() {
+async fn a_machine_names_no_starter_of_an_arrival_a_machine_besides_relay_says_none_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), BESIDE);
     // The link's end is one the node dialled, so the node is its
     // parent, and the cell that ordered the carries is seated here,
@@ -805,12 +805,12 @@ async fn a_room_names_no_starter_of_an_arrival_a_room_besides_relay_says_none_of
     fs::write(own.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status");
     let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
     fs::write(own.join("cgroup"), group).expect("its group");
-    let seat = json!({
+    let session = json!({
         "session": "s-seat", "addresses": ["WCJQSG"], "groups": [],
         "state": "working", "at": "2026-12-09T09:30:00Z", "fence": "none",
     });
     (link.store)
-        .put_own_presence("s-seat", &seat)
+        .put_own_presence("s-seat", &session)
         .expect("the node writes its seat's presence");
     link.read_sessions();
     let osprey = json!({"cell": "OSPREY"});
@@ -1102,9 +1102,9 @@ async fn an_arrival_of_a_carry_this_node_made_to_ease_itself_says_the_starter_it
 // (`starter_left`). No test read, as that carry does, the line a
 // relayed arrival booked.
 #[tokio::test]
-async fn a_seat_its_makers_node_carried_to_ease_itself_leaves_a_room_by_the_starter_booked() {
+async fn a_session_its_makers_node_carried_to_ease_itself_leaves_a_machine_by_the_starter_booked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
     let itself = ease::by(MAKER);
     let osprey = json!({"cell": "OSPREY"});
@@ -1368,7 +1368,7 @@ async fn a_carrys_line_keeps_the_starter_of_the_hold_its_sessions_process_runs_i
 // the name a carry gives it. The arrival is built here as a carry
 // builds the person's, naming nobody; no carry is run to its start.
 #[tokio::test]
-async fn the_persons_carry_of_a_rooms_seat_says_the_starter_the_rooms_book_names() {
+async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -1382,7 +1382,7 @@ async fn the_persons_carry_of_a_rooms_seat_says_the_starter_the_rooms_book_names
     // The room's book names KESTRL as starting that hold.
     let mut asked = as_its_links_end(dir.path(), &room);
     asked.starts = two_booked(&dir.path().join("work.sock"));
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     // Stopped, so the carry it carries on goes no further: what it
     // then keeps of failing is a later line of the file.
     room.stopped
@@ -1454,7 +1454,7 @@ async fn the_persons_carry_of_a_rooms_seat_says_the_starter_the_rooms_book_names
 /// as a look does that finds them all there while the hold's command
 /// names one, one look for each; its seats are kept in no file from
 /// here on.
-pub(super) fn seats_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
+pub(super) fn sessions_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
     room.launches_as = Some(rustix::process::geteuid().as_raw());
     room.seats = Arc::new(ended::seats::Seats::keeping_in(None, false));
     let found: Vec<_> = (sessions.iter())
@@ -1503,20 +1503,20 @@ pub(super) fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
 // host's conversations say it, so the starter is read of the hold
 // this node's own record seats the session in, alone.
 #[tokio::test]
-async fn a_rooms_seat_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
+async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
-    let seat = listed(&room, "01b2");
+    let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let session = listed(&room, "01b2");
     assert!(
-        seat.presence["hosted"].is_object(),
+        session.presence["hosted"].is_object(),
         "its node keeps what its seat said of a host: {:?}",
-        seat.presence
+        session.presence
     );
-    seats_in_its_hold(&mut room, &[("01b2", true)]);
+    sessions_in_its_hold(&mut room, &[("01b2", true)]);
     let mut asked = as_its_links_end(dir.path(), &room);
     asked.starts = two_booked(&dir.path().join("work.sock"));
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
@@ -1541,8 +1541,8 @@ async fn a_rooms_seat_saying_a_host_holds_it_leaves_with_the_starter_its_book_na
 async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
-    seats_in_its_hold(&mut room, &[("01b2", true), ("01c3", true)]);
+    let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    sessions_in_its_hold(&mut room, &[("01b2", true), ("01c3", true)]);
     let mut asked = as_its_links_end(dir.path(), &room);
     asked.starts = two_booked(&dir.path().join("work.sock"));
     assert_eq!(
@@ -1550,7 +1550,7 @@ async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starte
         Some("KESTRL"),
         "the book names a starter of that hold, so none kept is the node's choice"
     );
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
@@ -1576,9 +1576,9 @@ async fn a_seat_saying_no_host_keeps_its_starter_though_its_hold_seated_another_
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let mut asked = as_its_links_end(dir.path(), &room);
-    seats_in_its_hold(&mut asked, &[("01b2", false), ("01c3", false)]);
+    sessions_in_its_hold(&mut asked, &[("01b2", false), ("01c3", false)]);
     asked.starts = two_booked(&dir.path().join("work.sock"));
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(

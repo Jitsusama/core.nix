@@ -5,7 +5,7 @@
 //! person's sprout, and none chooses its fence, its asker or the cell
 //! it counts toward.
 
-use super::beside::{a_room, skiff_beside_rooms, sprouts};
+use super::beside::{a_machine, skiff_beside_machines, sprouts};
 use super::*;
 use crate::placement::Need;
 use crate::wire::Maker;
@@ -23,7 +23,7 @@ const MODEL: &str = "anthropic/claude-fable-5-2";
 #[tokio::test]
 async fn a_sprout_runs_on_the_model_it_names_below_its_hold_and_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_room(dir.path(), "skiff");
+    let (room, given, _) = a_machine(dir.path(), "skiff");
     let asked = json!({"words": ["hello"], "model": MODEL});
     let sprouted = sprouts(&room, asked).await.expect("it sprouts here");
     assert_eq!(sprouted.machine, "skiff");
@@ -34,7 +34,7 @@ async fn a_sprout_runs_on_the_model_it_names_below_its_hold_and_beside() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "model": MODEL});
     sprouts(&room, asked).await.expect("it sprouts on tern");
@@ -59,7 +59,7 @@ async fn a_sprout_runs_on_the_model_it_names_below_its_hold_and_beside() {
 #[tokio::test]
 async fn a_sprout_names_no_model_that_reads_as_a_flag_or_a_path() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_room(dir.path(), "skiff");
+    let (room, given, _) = a_machine(dir.path(), "skiff");
     for model in ["--continue", "/tmp/model", "a b", "x/../model", ""] {
         let asked = json!({"words": ["hello"], "model": model});
         let refused = sprouts(&room, asked).await.expect_err("no model");
@@ -77,7 +77,7 @@ async fn a_sprout_names_no_model_that_reads_as_a_flag_or_a_path() {
 #[tokio::test]
 async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let needs = json!(["cloud", {"reach": "basin"}]);
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "needs": needs});
@@ -142,7 +142,7 @@ async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
 #[tokio::test]
 async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, book) = skiff_beside_rooms(dir.path());
+    let (room, _given, book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": "OTHER1"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
@@ -259,7 +259,7 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
 #[tokio::test]
 async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _) = skiff_beside_rooms(dir.path());
+    let (room, _given, _) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     // Our council 000137: the lane is compared with one that names
     // none, word for word, so no rewording of what a second cell is
@@ -299,7 +299,7 @@ async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
 #[tokio::test]
 async fn a_sprout_below_its_hold_asked_again_under_its_name_begins_one_lane() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _) = a_room(dir.path(), "skiff");
+    let (room, _given, _) = a_machine(dir.path(), "skiff");
     let book = dir.path().join("mycelium").join("starts.jsonl");
     let asked = || json!({"words": ["hello"], "once": "01J-mine"});
     let first = sprouts(&room, asked()).await.expect("it sprouts here");
@@ -350,7 +350,7 @@ fn opening(named: &str) -> String {
 #[tokio::test]
 async fn a_lane_naming_no_quest_is_told_word_for_word_to_make_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let makes = "Make them a quest of its own now: call quest create with kind quest, priority \
                  driving, a title of your own drawn from them, and note set to their words as \
@@ -402,7 +402,7 @@ fn loads(quest: &str) -> String {
 #[tokio::test]
 async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, book) = skiff_beside_rooms(dir.path());
+    let (room, _given, book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let quest = "QEST-20261116-42P0R4";
     let counted = presence("01a1", "4UHC5Q")["quest"].clone();
@@ -480,7 +480,7 @@ async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
 
     // Below its own hold the lane is told the same.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_room(dir.path(), "skiff");
+    let (room, given, _) = a_machine(dir.path(), "skiff");
     let below = json!({"words": ["hello"], "quest": quest});
     sprouts(&room, below).await.expect("it sprouts here");
     let told = fs::read_to_string(&given).expect("what its holder was given");
@@ -496,7 +496,7 @@ async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
 #[tokio::test]
 async fn a_quest_that_is_no_id_is_refused_naming_its_key_and_the_shape_that_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let long = "Q".repeat(41);
     for quest in [

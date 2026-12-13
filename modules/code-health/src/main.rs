@@ -13,7 +13,7 @@
 //! `tofu validate` refuses or warns of (`terraform_validate.rs`), what of
 //! it says nothing of what it is (`terraform_docs.rs`) and what of it
 //! nothing tests (`terraform_tests.rs`); and how long the changes it
-//! merged in the last day took from first edit to merge (merges.rs).
+//! merged in the last day took from last commit to merge (merges.rs).
 //!
 //! It writes `<date>.json` in its folder as `{repo: {measure: figure}}`,
 //! the form cadence reads, `<date>-named.json` beside it naming the first

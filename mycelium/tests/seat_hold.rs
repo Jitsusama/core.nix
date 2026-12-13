@@ -92,7 +92,7 @@ fn a_rooms_seat_lists_the_hold_it_runs_in() {
 // A node from before the ask refuses it, and a seat then reads what it
 // read before: nothing of its room's, said, and the list ends well.
 #[test]
-fn a_rooms_seat_whose_node_answers_no_record_is_told_so_and_lists_as_before() {
+fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_before() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker(home.path(), OLDER.to_owned());
 
@@ -117,7 +117,7 @@ fn a_rooms_seat_whose_node_answers_no_record_is_told_so_and_lists_as_before() {
 // ended or its last words, so a lane that died as it started said
 // nothing. Only an id of which nothing is kept is one it can't read.
 #[test]
-fn a_rooms_seat_asked_of_its_own_hold_that_ended_is_told_how_it_ended() {
+fn a_machines_session_asked_of_its_own_hold_that_ended_is_told_how_it_ended() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
     let held = home.path().join("mycelium").join("work.held");
@@ -240,7 +240,7 @@ fn ids(output: &[u8]) -> Vec<String> {
 // too; and where its node answers none, what is printed first is
 // another hold, under the words that say its own wasn't read.
 #[test]
-fn a_rooms_seat_lists_its_own_hold_ahead_of_an_older_one_its_account_holds() {
+fn a_machines_session_lists_its_own_hold_ahead_of_an_older_one_its_account_holds() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
     holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
@@ -256,7 +256,7 @@ fn a_rooms_seat_lists_its_own_hold_ahead_of_an_older_one_its_account_holds() {
 }
 
 #[test]
-fn a_rooms_seat_whose_node_answers_none_lists_first_a_hold_that_is_not_its_own() {
+fn a_machines_session_whose_node_answers_none_lists_first_a_hold_that_is_not_its_own() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker(home.path(), OLDER.to_owned());
     holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");

@@ -6,7 +6,7 @@
 use super::*;
 
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_reads_whether_the_person_is_at_its_maker() {
+async fn a_fenced_hold_on_a_machine_reads_whether_the_person_is_at_its_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let mut reader = client_of(&room);

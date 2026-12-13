@@ -26,7 +26,10 @@
  */
 
 import { resolve } from "node:path";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { sessionCell } from "../../lib/core/session/index.ts";
 import { questsDir } from "../../lib/internal/paths.ts";
 import {
@@ -136,6 +139,8 @@ interface Raised {
 	readonly kind: string;
 	readonly target: string;
 	readonly thread?: string;
+	/** Its title, where the load that raised it kept one. */
+	readonly title?: string;
 	/** The showing of the look the want was raised for, where it has one. */
 	readonly showing?: number;
 	readonly lower: () => void;
@@ -155,6 +160,17 @@ const TELLER = "agentic-harness.mesh-look-teller";
  */
 export function tellLooksThrough(tell: (text: string) => void): void {
 	sessionCell<(text: string) => void>(TELLER).set(tell);
+}
+
+/** How a load tells its session a pick: a message that starts a turn. */
+export function pickTeller(
+	pi: Pick<ExtensionAPI, "sendMessage">,
+): (content: string) => void {
+	return (content) =>
+		pi.sendMessage(
+			{ customType: LOOK_PICKED, content, display: true },
+			{ triggerTurn: true, deliverAs: "followUp" },
+		);
 }
 
 /** Forget how the live load tells picks. For tests. */
@@ -356,9 +372,12 @@ interface Carried {
 
 /**
  * What goes with `look` of the file it names, or nothing where it
- * names none. The file is read only where `mayRead` says the session
- * may read it, and kept in a quest's record only where `keeping` says
- * how.
+ * names none. A file's path names a file of this machine alone, so its
+ * text goes with it: a launcher on another machine opens the words.
+ * The file is read only where `mayRead` says the session may read it,
+ * since this read is pi's own, outside the fence, and what it reads is
+ * said to every peer; and it is kept in a quest's record only where
+ * `keeping` says how.
  */
 function carriedBy(
 	look: Look,
@@ -500,7 +519,7 @@ export function raiseLook(
 	mayRead: (path: string) => boolean = () => false,
 	keeping: Keeping | undefined = undefined,
 ): boolean {
-	return raised(look, tell, wants, mayRead, keeping).listed;
+	return raised(look, tell, wants, carriedBy(look, mayRead, keeping)).listed;
 }
 
 /**
@@ -517,10 +536,11 @@ export function raisedSaid(
 	wants: Wants = sessionWants(),
 	kept: (copy: LookCopy) => void = () => undefined,
 ): string {
-	const { listed, carried } = raised(look, tell, wants, mayRead, keeping);
+	const carried = carriedBy(look, mayRead, keeping);
+	const { listed, covers } = raised(look, tell, wants, carried);
 	const copy = copyOf(carried);
 	if (copy !== undefined) kept(copy);
-	return `${whereSaid(look.title, listed)}${carriedSaid(look, carried)}`;
+	return `${whereSaid(look.title, listed)}${coversSaid(covers)}${carriedSaid(look, carried)}`;
 }
 
 /** Where the whole file of what `carried` holds is kept, if anywhere. */
@@ -529,29 +549,50 @@ function copyOf(carried: Carried | undefined): LookCopy | undefined {
 	return kept !== undefined && "copy" in kept ? kept.copy : undefined;
 }
 
-/** Raise `look`, answering whether it is said now and what it carries. */
+/**
+ * What a look's pointing agent reads of the looks it now stands over.
+ * A session's looks cross as one want, which says one of them at a
+ * time: on 13 December a session showed two with choices, was told of
+ * each that it was on the person's list, and their list held the
+ * second alone.
+ */
+function coversSaid(covers: readonly Raised[]): string {
+	if (covers.length === 0) return "";
+	const titles = covers.flatMap((one) => one.title ?? []);
+	const one = covers.length === 1;
+	const named =
+		titles.length === 0
+			? ""
+			: `${titles.length === covers.length ? "" : ", among them"}: ${titles.join("; ")}`;
+	const again = one
+		? "It shows again once every look over it is"
+		: "They show again one at a time, as each look over them is";
+	return ` Their list shows one look of a session at a time, so this one stands over the ${one ? "look" : `${covers.length} looks`} raised before it${named}. ${again} answered or taken back.`;
+}
+
+/**
+ * Raise `look` with what it carries of its file, answering whether it
+ * is said now and which looks raised before it wait beneath it. Its
+ * want dates from `since`: now, unless it is raised again for a look
+ * laid earlier.
+ */
 function raised(
 	look: Look,
 	tell: (text: string) => void,
 	wants: Wants,
-	mayRead: (path: string) => boolean,
-	keeping: Keeping | undefined,
-): { listed: boolean; carried: Carried | undefined } {
+	carried: Carried | undefined,
+	since: Date = new Date(),
+): { listed: boolean; covers: Raised[] } {
 	const thread = look.thread?.trim() || undefined;
 	const replaced = (one: Raised) =>
 		(one.kind === look.kind && one.target === look.target) ||
 		(thread !== undefined && one.thread === thread);
 	const before = raisedOn(wants).filter(replaced);
-	// A file's path names a file of this machine alone, so its text goes
-	// with it: a launcher on another machine opens the words. Only where
-	// the session may read the file itself: this read is pi's own,
-	// outside the fence, and what it reads is said to every peer.
-	const carried = carriedBy(look, mayRead, keeping);
 	// Taken only once the person answers, long after the raise returned.
 	const lower: () => void = wants.raise(
 		"approval",
 		`${LOOK_SAID}${look.title}`,
-		new Date(),
+		since,
 		{
 			choices: choicesOf(look),
 			...(look.wants?.words === true ? { allowOther: true } : {}),
@@ -584,15 +625,81 @@ function raised(
 	);
 	// Raised anew before the old is lowered, so the want never ends between.
 	lowerWhere(wants, (one) => before.includes(one));
+	// Only those whose wants still stand: one ended whole, as his answer
+	// to a gate ends its kind, is beneath nothing.
+	const others = raisedOn(wants).filter(
+		(one) => wants.relook?.(one.lower, (same) => same) ?? true,
+	);
 	raisedOn(wants).push({
 		kind: look.kind,
 		target: look.target,
+		title: look.title,
 		...(thread === undefined ? {} : { thread }),
 		...(look.raised === undefined ? {} : { showing: look.raised }),
 		lower,
 	});
 	// Wants kept by a copy from before they could say are taken as saying it.
-	return { listed: wants.saidNow?.(lower) ?? true, carried };
+	const listed = wants.saidNow?.(lower) ?? true;
+	return { listed, covers: listed ? others : [] };
+}
+
+/**
+ * Whether `look` stood with a want when its pi ended, so a start
+ * raises it again: laid as show_person lays it, saying what happened,
+ * which is the one laying that raises a want (a parked question's look
+ * is laid with none); still standing; and not about to leave at the
+ * first tick, as one shown past its time or opened with nothing to
+ * answer in place does (looks.ts reads both and says them to nobody).
+ */
+function wantLost(look: Look, now = Date.now()): boolean {
+	const past =
+		look.expiresAt !== undefined && Date.parse(look.expiresAt) <= now;
+	const seen =
+		look.state === "opened" &&
+		(look.choices?.length ?? 0) === 0 &&
+		look.wants?.words !== true;
+	const stands = look.state === "waiting" || look.state === "opened";
+	return look.happened !== undefined && stands && !past && !seen;
+}
+
+/**
+ * Raise again each look of `looks` whose want was lost
+ * ({@link wantLost}) and that no want of `wants` stands for, oldest
+ * first and dated from when it was laid. A want lives in the process
+ * that raised it, so a new pi on the same session, or a host started
+ * again, holds none: the person's row for the look then leads to a
+ * session that no longer waits on it, and his pick is lost (13
+ * December). A look whose want stands, as after a reload, is left as
+ * it is. A file's look is raised by the place its record keeps and
+ * its file is not read again: its session chose those words when it
+ * laid the look, and a start reads nothing on the thread. A record
+ * that can't be raised costs the looks after it nothing.
+ */
+export function raiseStanding(
+	looks: readonly Look[],
+	tell: (text: string) => void,
+	wants: Wants = sessionWants(),
+): void {
+	const held = raisedOn(wants);
+	const lost = looks
+		.filter(
+			(look) =>
+				wantLost(look) &&
+				!held.some(
+					(one) => one.kind === look.kind && one.target === look.target,
+				),
+		)
+		.sort((one, other) => one.at.localeCompare(other.at));
+	for (const look of lost) {
+		const laid = new Date(look.at);
+		const since = Number.isNaN(laid.getTime()) ? new Date() : laid;
+		const kept = look.copy === undefined ? undefined : { copy: look.copy };
+		try {
+			raised(look, tell, wants, kept && { kept }, since);
+		} catch {
+			// A record no pi can raise: the rest are raised all the same.
+		}
+	}
 }
 
 /**

@@ -3,7 +3,7 @@
 //! the hold in a quest's way is said.
 
 use super::trees_laid::{
-    OTHERS, QUEST, a_room_filled_holding, runs_the_trees_of, said_weighed, trees_relayed,
+    OTHERS, QUEST, a_machine_filled_holding, runs_the_trees_of, said_weighed, trees_relayed,
 };
 use super::*;
 
@@ -21,9 +21,9 @@ fn weighed_said(why: &str) -> usize {
 // log an ask at a time. The log says it once an hour for each quest
 // and cause, and the next line says how many went unsaid.
 #[tokio::test(start_paused = true)]
-async fn a_room_says_what_kept_a_quests_trees_inside_its_count_once_an_hour() {
+async fn a_machine_says_what_kept_a_quests_trees_inside_its_count_once_an_hour() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room_filled_holding(dir.path());
+    let (link, fenced) = a_machine_filled_holding(dir.path());
     runs_the_trees_of(&link, "hharbor", QUEST);
     for _ in 0..3 {
         let refused = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
@@ -50,9 +50,9 @@ async fn a_room_says_what_kept_a_quests_trees_inside_its_count_once_an_hour() {
 // and a machine relaying chooses the quests. It keeps 512 at most:
 // past them nothing more is said until an hour ran off one.
 #[tokio::test(start_paused = true)]
-async fn a_room_says_what_kept_trees_inside_its_count_of_512_quests_at_most() {
+async fn a_machine_says_what_kept_trees_inside_its_count_of_512_quests_at_most() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room_filled_holding(dir.path());
+    let (link, fenced) = a_machine_filled_holding(dir.path());
     for (at, quest) in OTHERS.iter().enumerate() {
         runs_the_trees_of(&link, &format!("hwharf{at}"), quest);
     }
@@ -74,9 +74,9 @@ async fn a_room_says_what_kept_trees_inside_its_count_of_512_quests_at_most() {
 // holds it to no shape, so the line says it quoted as well as
 // escaped, and where it ends is plain.
 #[tokio::test]
-async fn a_room_says_the_hold_in_a_quests_way_quoted() {
+async fn a_machine_says_the_hold_in_a_quests_way_quoted() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room_filled_holding(dir.path());
+    let (link, fenced) = a_machine_filled_holding(dir.path());
     runs_the_trees_of(&link, "har\" bor", QUEST);
     let refused = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
     assert!(

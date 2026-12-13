@@ -19,6 +19,11 @@ import { keptFolder } from "../shell/kept.ts";
 import { writeWhole } from "../write-whole.ts";
 import { censusHolds, fenceCensus, stageCensus } from "./fence-census.ts";
 import { censusText } from "./fence-census-text.ts";
+import {
+	hiddenHome,
+	type MachineHidden,
+	machineHidden,
+} from "./fence-hidden.ts";
 import { stageFolder } from "./fence-stage.ts";
 
 /** The status a census finding a session unfenced exits with. */
@@ -95,12 +100,23 @@ export interface CensusAsk {
  * otherwise, write what it says, and answer the status pi-fence exits
  * with: 0 when there is at least one session and each was seen fenced,
  * 1 otherwise. Asked of the stage, only the sessions it takes count.
+ * What the machine hides of its own is read once, by `hidden`, and
+ * the census is taken by `take`.
  */
 export function censusHere(
 	{ proc, stage }: CensusAsk,
 	write: (text: string) => void,
+	hidden: () => MachineHidden = () => machineHidden(homedir()),
+	take: typeof fenceCensus = fenceCensus,
 ): number {
-	const whole = fenceCensus({
+	// No session can be shown fenced by a list that can't be told: a
+	// command seeing what the machine hides would count as proven.
+	const machine = hidden();
+	if ("refused" in machine) {
+		write(`No census: ${machine.refused}\n`);
+		return UNFENCED;
+	}
+	const whole = take({
 		proc,
 		presences: everyRealmsDir("state", "mesh-workflow").flatMap((mesh) =>
 			createPresences(join(mesh, "presence")).all(),
@@ -114,6 +130,7 @@ export function censusHere(
 		kept: keptFolder(),
 		sightings: keptSightings(),
 		now: Date.now(),
+		hidden: hiddenHome(machine),
 	});
 	if (whole.read) keepSightings(whole.sightings);
 	const census = stage ? stageCensus(whole) : whole;

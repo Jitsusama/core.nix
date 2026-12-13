@@ -11,8 +11,8 @@
 //! the ask and its tree read as the digest the yes carries says, and the
 //! line was on screen long enough to read. A yes that finds its ask may
 //! no longer be served ends it there, its asker told why, where one
-//! refused for the screen or the line, or whose mark can't be left,
-//! leaves it waiting. The ask is read before the asks are held, and its
+//! refused for the screen or the line, or whose mark can't be left
+//! or file can't be read, leaves it waiting. The ask is read before the asks are held, and its
 //! asker writes the folder, so it could write another there in that
 //! while, seen by a look of the folder or not. So its file is read
 //! once more with the asks held: a yes that finds it other than it
@@ -33,8 +33,19 @@
 //! Joel's own no, which says so, or else unseen, before any line
 //! reached him; and `ended`, unanswered in its ten minutes or cut off
 //! by a restart. So an ask found unservable at its yes is answered
-//! `failed`: answered `refused`, its session was told he saw nothing
-//! of an ask he had said yes to (a council, 2026-12-13).
+//! `failed` where it is the one a line showed: answered `refused`,
+//! its session was told he saw nothing of an ask he had said yes to.
+//! Where its file was written over with what no line showed, it is
+//! answered `refused`, as a look answers such a file (three councils,
+//! 2026-12-13). A file that can't be read at a yes shows neither,
+//! so that yes answers nothing.
+//!
+//! An asker writes the asks' folder, so each path the engine opens
+//! there may hold what its asker left: a pipe, a link, a folder, a
+//! socket. None is opened as any file is. An ask's file is opened
+//! without waiting and unfollowed, and only a plain file read; its
+//! mark and the name its answer is written under are made anew or
+//! not at all.
 //!
 //! Each line it says to the journal goes through one door (told.rs),
 //! which holds it to one line, since a line names what an ask's file
@@ -182,6 +193,14 @@ pub fn now_ms() -> i64 {
 /// Writes a file whole, 0600, by a name of its own renamed into place, so
 /// no reader ever sees half of it.
 ///
+/// Whoever else writes the folder may have left something under that
+/// name. Opened as any file is written, a pipe there held the writer
+/// until something read it, and a link had the words written to the
+/// file it led to and was then put in place itself. So what stands
+/// there is taken away, which follows nothing and waits for nothing,
+/// and the file is made anew or not at all; where it can't be put in
+/// place it isn't left behind (a council, 2026-12-13).
+///
 /// # Errors
 ///
 /// Where the folder can't be made or the file written.
@@ -193,15 +212,29 @@ pub fn write_whole(path: &Path, said: &Value) -> std::io::Result<()> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
     let writing = folder.join(format!(".{}.writing", name.unwrap_or_default()));
-    let mut file = std::fs::OpenOptions::new()
+    // Nothing stands there but what a writer cut off, or another,
+    // left. A folder isn't taken away as a file is, so an empty one
+    // is taken away as a folder; one that holds something stays,
+    // and fails the making.
+    if std::fs::remove_file(&writing).is_err() {
+        let _ = std::fs::remove_dir(&writing);
+    }
+    let written = std::fs::OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(0o600)
-        .open(&writing)?;
-    file.write_all(said.to_string().as_bytes())?;
-    file.sync_all()?;
-    std::fs::rename(&writing, path)
+        .open(&writing)
+        .and_then(|mut file| {
+            file.write_all(said.to_string().as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| std::fs::rename(&writing, path));
+    if written.is_err() {
+        // What was made is this writer's own; what couldn't be made
+        // stands as it stood.
+        let _ = std::fs::remove_file(&writing);
+    }
+    written
 }
 
 /// Whether the session in front, the account's display, is locked, as
@@ -266,7 +299,10 @@ enum Seen {
     Bytes(Vec<u8>),
     /// No file was there, in the system's words.
     Gone(String),
-    /// It couldn't be read, in the system's words.
+    /// What stands there is no plain file: a pipe, a link, a folder
+    /// or a socket, which its asker put there.
+    Other,
+    /// A file that couldn't be read, in the system's words.
     Unread(String),
 }
 
@@ -278,20 +314,33 @@ enum Unserved {
     /// in the session's words; with the ask its file reads as, where
     /// it reads as one.
     Withheld(Option<Box<Ask>>, String),
+    /// Its file couldn't be read, and why, in the system's words.
+    Unread(String),
+}
+
+/// Who an ask is by, for what, to run what, and where, as a line to
+/// the journal says them. Each is its asker's to write and of any
+/// length, so each is held to a length of its own: cut as one line
+/// alone, a session padded past a line's most left out all that
+/// follows it (a council, 2026-12-13).
+fn named(ask: &Ask) -> String {
+    format!(
+        "{} for {} to run {} {}",
+        told::part(&ask.session),
+        told::part(&ask.item),
+        told::part(&format!("{:?}", ask.argv)),
+        told::part(&ask.place())
+    )
 }
 
 /// What the journal is told of an ask as it's taken in, in words: who
 /// asked, for what, to run what, and where.
 fn asked(ask: &Ask) -> String {
-    format!(
-        "{} asked by {} for {} to run {:?} {}",
-        ask.id,
-        ask.session,
-        ask.item,
-        ask.argv,
-        ask.place()
-    )
+    format!("{} asked by {}", ask.id, named(ask))
 }
+
+/// What takes a line of the engine's own, with its level.
+type Teller = Box<dyn Fn(u8, &str) + Send + Sync>;
 
 /// The asks held, by id, and what to tell when they change.
 pub struct Engine {
@@ -307,10 +356,11 @@ pub struct Engine {
     /// The time it goes by, in milliseconds since 1970: the system's
     /// own, unless a test hands it another ([`Engine::with_clock`]).
     clock: Box<dyn Fn() -> i64 + Send + Sync>,
-    /// Where its own lines for the journal go: its standard error,
-    /// which its unit's journal reads, unless a test listens
-    /// ([`Engine::with_teller`]).
-    told: Box<dyn Fn(&str) + Send + Sync>,
+    /// Where its own lines for the journal go, each with its level:
+    /// to the journal's socket in fields of their own, and its
+    /// standard error where that can't be told, unless a test
+    /// listens ([`Engine::with_teller`]).
+    told: Teller,
     /// What happens as a yes has read its ask, before it holds the
     /// asks: nothing, unless a test lays something there
     /// ([`Engine::with_once_read`]).
@@ -326,6 +376,7 @@ impl Engine {
             setting.forges.clone(),
             setting.gh.clone(),
         );
+        let journal = setting.journal.clone();
         Engine {
             setting,
             releaser,
@@ -334,7 +385,7 @@ impl Engine {
             forge,
             changed: Mutex::new(changed),
             clock: Box::new(now_ms),
-            told: Box::new(|line| eprintln!("{line}")),
+            told: Box::new(move |level, said| told::say(&journal, level, said)),
             once_read: Box::new(|| ()),
         }
     }
@@ -349,17 +400,18 @@ impl Engine {
         self
     }
 
-    /// The engine saying its own lines for the journal to `told`
-    /// rather than on its standard error, so a test can read them.
+    /// The engine saying its own lines for the journal to `heard`
+    /// rather than to the journal, each as its standard error would
+    /// carry it, so a test can read them.
     #[must_use]
-    pub fn with_teller(mut self, told: impl Fn(&str) + Send + Sync + 'static) -> Engine {
-        self.told = Box::new(told);
+    pub fn with_teller(mut self, heard: impl Fn(&str) + Send + Sync + 'static) -> Engine {
+        self.told = Box::new(move |level, said| heard(&told::line(level, said)));
         self
     }
 
     /// Says a line of its own to the journal at `level`.
     fn tell(&self, level: u8, said: &str) {
-        (self.told)(&told::line(level, said));
+        (self.told)(level, said);
     }
 
     /// The engine going by `clock` rather than the system's, so a test
@@ -420,6 +472,7 @@ impl Engine {
         let seen = self.seen(id);
         let stands = match Self::ask_of(id, &seen) {
             Err(_) if matches!(seen, Seen::Gone(_)) => Err(Unserved::Gone),
+            Err(why) if matches!(seen, Seen::Unread(_)) => Err(Unserved::Unread(why)),
             Err(why) => Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
             Ok(ask) => {
                 if let Some(why) = self.refused(&ask) {
@@ -538,9 +591,18 @@ impl Engine {
     }
 
     /// Leaves the mark beside an ask that it's being released; whether
-    /// it was left.
+    /// it was left. Its asker writes the folder, so the mark is made
+    /// anew or not at all. Left as any file is written, a pipe there
+    /// held the yes, and the asks with it, until something read; a
+    /// link had the file it led to emptied; and a file that stood
+    /// already was taken for the mark of this release (a council,
+    /// 2026-12-13).
     fn mark(&self, id: &str) -> bool {
-        std::fs::write(self.mark_path(id), "")
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(self.mark_path(id))
             .inspect_err(|why| self.tell(3, &format!("can't mark {id} as releasing: {why}")))
             .is_ok()
     }
@@ -583,9 +645,9 @@ impl Engine {
     /// to read. A yes reads here with the asks held, where either
     /// held up every answer until the daemon started again. So the
     /// path is opened without waiting and with no link followed, and
-    /// only a plain file is read (a review, 2026-12-13). That is of
-    /// an ask's own file alone: its mark and its answer are still
-    /// written as any file is.
+    /// only a plain file is read (a review, 2026-12-13). Opening
+    /// without waiting is also what keeps a lease its asker took on a
+    /// plain file from holding the opening until the lease breaks.
     fn seen(&self, id: &str) -> Seen {
         let mut bytes = Vec::new();
         let read = std::fs::OpenOptions::new()
@@ -602,9 +664,10 @@ impl Engine {
         match read {
             Ok(_) => Seen::Bytes(bytes),
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => Seen::Gone(why.to_string()),
-            // What opening a link without following it fails with.
-            Err(why) if why.raw_os_error() == Some(libc::ELOOP) => {
-                Seen::Unread("its file is no plain file".to_owned())
+            // What opening a link without following it fails with,
+            // and opening a socket at all.
+            Err(why) if matches!(why.raw_os_error(), Some(libc::ELOOP | libc::ENXIO)) => {
+                Seen::Other
             }
             Err(why) => Seen::Unread(why.to_string()),
         }
@@ -614,6 +677,7 @@ impl Engine {
     fn ask_of(id: &str, seen: &Seen) -> Result<Ask, String> {
         match seen {
             Seen::Gone(why) | Seen::Unread(why) => Err(why.clone()),
+            Seen::Other => Err("its file is no plain file".to_owned()),
             Seen::Bytes(bytes) if bytes.len() as u64 > MOST_ASK_BYTES => {
                 Err("its file is too big".to_owned())
             }
@@ -698,14 +762,7 @@ impl Engine {
         let ask = &one.ask;
         self.tell(
             6,
-            &format!(
-                "{} released by grant to {} for {} to run {:?} {}",
-                ask.id,
-                ask.session,
-                ask.item,
-                ask.argv,
-                ask.place()
-            ),
+            &format!("{} released by grant to {}", ask.id, named(ask)),
         );
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
@@ -811,6 +868,21 @@ impl Engine {
         refused
     }
 
+    /// What a yes is told where its ask's file can't be read, for
+    /// `why` in the system's words, which the journal is warned of.
+    /// Such a file, shut for want of a right or a descriptor, shows
+    /// neither the ask held nor another. Its asker chooses whether
+    /// its file opens: answered as failed, it was told the yes was to
+    /// an ask it had written over unseen, and answered at all, a
+    /// fault of the machine's ended the ask for good. So nothing is
+    /// ended, and the ask waits on for a yes that can read it or for
+    /// its ten minutes (a council, 2026-12-13).
+    fn unread(&self, id: &str, why: &str) -> Value {
+        self.tell(4, &format!("{id}'s file can't be read at a yes: {why}"));
+        let why = "its file can't be read";
+        self.couldnt("failed", why, why)
+    }
+
     /// Ends an ask a yes found may no longer be served, its row already
     /// said to have failed: the asker is answered `why`, the journal
     /// told, and the yes refused with what his row says. Where the
@@ -876,6 +948,9 @@ impl Engine {
         if self.seen(&id) != seen {
             let ask = one.ask.clone();
             drop(held);
+            // The reading says only that the ask changed, as a yes
+            // for a line drawn before its tree moved does.
+            self.tell(5, &format!("{id}'s file changed as a yes read it"));
             return self.moved(&ask, said);
         }
         // An ask past its ten minutes is ended here, though tidy may not
@@ -895,10 +970,17 @@ impl Engine {
             self.reading(&one.ask, Outcome::Locked, said);
             return self.refusal("refused", "the screen is locked", "locked");
         }
-        // What was read is how the file stands now.
+        // What was read is how the file stood at that second reading.
+        // Its asker isn't bound by the hold, so a file written since
+        // is still taken away with this ask's answer, unread: what
+        // runs is the ask held all the same.
         let (now, tree) = match stands {
             Ok(read) => read,
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
+            Err(Unserved::Unread(why)) => {
+                drop(held);
+                return self.unread(&id, &why);
+            }
             // Left waiting, it was told gone or changed at each yes and
             // its asker nothing until its ten minutes ended: so too an
             // ask written over, where it stands, with one that may not

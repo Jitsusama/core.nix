@@ -346,7 +346,7 @@ mod tests {
             "a tenth more long files wasn't found, or a tenth longer to merge was"
         );
         let a_third = judge(&day(&[("code.core.edit-to-merge", 80.0)], &[]), &before);
-        let said = "core's median time from a change's first edit to its merge went from \
+        let said = "core's median time from a change's last commit to its merge went from \
                     60 min to 80 min";
         assert_eq!(
             a_third.worse[0].words, said,

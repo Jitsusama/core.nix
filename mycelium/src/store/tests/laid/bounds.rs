@@ -549,11 +549,11 @@ fn a_laid_answer_to_what_was_the_whole_machines_is_refused() {
     );
     // Nor does it vouch for one another account laid, which stands
     // refused: judging the answer never judges what it answers.
-    let seats = sent_by("GULL0001", 5_000, "ac5");
-    lay(&messages, &seats, &wide(&seats), true);
+    let sessions = sent_by("GULL0001", 5_000, "ac5");
+    lay(&messages, &sessions, &wide(&sessions), true);
     let answer = sent_by("OSPREY01", 400, "ad8");
     let mut said = says(&answer, "OSPREY01", "an answer");
-    said["re"] = json!(seats);
+    said["re"] = json!(sessions);
     lay(&messages, &answer, &said, true);
     assert!(
         store.message(&answer).is_some(),

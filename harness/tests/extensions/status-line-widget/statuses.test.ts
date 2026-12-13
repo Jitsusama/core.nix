@@ -4,7 +4,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { statusesOf } from "../../../extensions/status-line-widget/statuses.ts";
+import {
+	someStaysOnOwnLine,
+	statusesOf,
+} from "../../../extensions/status-line-widget/statuses.ts";
 
 const set = new Map([
 	["mesh", "● mesh"],
@@ -26,5 +29,13 @@ describe("the statuses the line says", () => {
 
 	it("leave out beyond pi's own line a status that says the fence", () => {
 		expect(statusesOf(set, "said")).toEqual(["● mesh", "82%"]);
+	});
+
+	it.each([
+		["one says the fence", set, true],
+		["the one for the fence says nothing", [["fence", ""]], false],
+		["none is for the fence", [["mesh", "● mesh"]], false],
+	] as const)("keep pi's own line or not where %s", (_where, held, stays) => {
+		expect(someStaysOnOwnLine(new Map(held))).toBe(stays);
 	});
 });

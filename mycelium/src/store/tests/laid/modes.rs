@@ -164,14 +164,14 @@ fn what_stood_before_the_first_start_is_read_after_it() {
     let (messages, presence) = (mesh.join("messages"), mesh.join("presence"));
     let top = sent_by("GULL0001", 3_000, "n1");
     let moved = sent_by("GULL0001", 2_000, "n2");
-    let seats = sent_by("TERN0001", 1_000, "n3");
+    let sessions = sent_by("TERN0001", 1_000, "n3");
     let day = day_folder(&messages, &moved);
     let file = |id: &str| format!("{id}.json");
     let stood = [
         (&top, &messages, "GULL0001", 0o660),
         (&moved, &day, "GULL0001", 0o664),
         // A line a session let go since laid for itself.
-        (&seats, &messages, "TERN0001", 0o675),
+        (&sessions, &messages, "TERN0001", 0o675),
     ];
     for (id, folder, from, mode) in stood {
         lay_as(folder, &file(id), &says(id, from, "held"), mode);

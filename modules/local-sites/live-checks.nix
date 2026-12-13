@@ -176,11 +176,18 @@ onLinux {
   # going closer on that fleet; this one the
   # list a row a line, a target tall, at 1728, 1280 and 1024 px, cut by the
   # layout and whole once open, a fold set apart, a machine's row its trouble
-  # alone, a phone's row a name over its phrase; and an opened cell's
-  # outline with no part through another, nothing past its side, its name
-  # on two lines at the most, a plan's bars and count whole, a folder cut at
-  # its start, each fact whole, clear of the foot and of every name, and
-  # the foot's line never ending on a dot.
+  # alone, a phone's row a name over its phrase, a row that asks saying it
+  # to be read in the ink of who must act, inside an opened machine too, and
+  # a row opened low in the window scrolled into it whole; and an opened
+  # cell in the order of the eye, its name whole at one size on the map and
+  # in the list, what it asks and its ways out before what is said aside,
+  # the ways wrapped as whole ways with none alone, a plan's bars and count
+  # whole, each name said aside cut at a word's end and pressed where a
+  # press lands, a target tall under a finger, the folder under its place
+  # cut at its start, each fact whole and the dot between two said to a
+  # screen reader, its outline with no part through another, nothing past
+  # its side, clear of the foot and of every name, and the foot's line
+  # never ending on a dot.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -262,10 +269,27 @@ onLinux {
         env.DISK_KINDS = kinds;
       };
       kinds = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
+      # The unit an account's systemd holds the daemon's socket by, as the
+      # daemon's module declares it: the one listening where this account's
+      # feed asks, which is a path under the runtime folder, systemd's %t.
+      # The page names it where the socket isn't there, so the test is
+      # handed the module's name for it and never a copy of the page's words.
+      asked = "%t/${inRealm.jitsusama.local-sites.feeds.disk.socket}";
+      # A unit may listen at one place or at a list of them.
+      listens = unit: lib.elem asked (lib.toList (unit.Socket.ListenStream or [ ]));
+      holders = lib.attrNames (lib.filterAttrs (_: listens) inRealm.systemd.user.sockets);
+      found = if holders == [ ] then "none does" else "these do: ${toString holders}";
+      socketUnit =
+        assert lib.assertMsg (lib.length holders == 1) (
+          "the disk's feed asks at ${asked}, where one socket unit of an account should "
+          + "listen, and ${found}"
+        );
+        "${lib.head holders}.socket";
     in
     readsLive "disk-site-reads-live" {
       DISK_SITE = "${page}";
       DISK_KINDS = kinds;
+      DISK_SOCKET_UNIT = socketUnit;
       DISK_HELD_BACK = builtins.toJSON (import ./disk-fields.nix).heldBack;
     } "${../disk-guard/site/tests}/disk-reads-live-test.py";
   # Code, built on the theme's own web kit as a machine builds it, read in

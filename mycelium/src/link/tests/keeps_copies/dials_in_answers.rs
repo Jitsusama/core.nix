@@ -5,11 +5,11 @@
 //! file, are let go and said; and an answer for another quest, or
 //! with no view, is the asker's to refuse.
 //!
-//! Apart from [`super::copies_in_alone`], which holds what crosses
+//! Apart from [`super::dials_in_alone`], which holds what crosses
 //! that link, so neither file is past what one reads at a sitting.
 
-use super::copies_in::machine_of;
-use super::copies_in_alone::{QUEST, answered, let_go_since, skiff_asking, skiff_dialled_by_tern};
+use super::dials_in::machine_of;
+use super::dials_in_alone::{QUEST, answered, let_go_since, skiff_asking, skiff_dialled_by_tern};
 use super::*;
 
 // The security seat's remainder: a refusal that machine answers

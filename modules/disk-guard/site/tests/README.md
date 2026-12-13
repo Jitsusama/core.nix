@@ -159,9 +159,16 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
 - `budget.test.ts` tries the days a line has been passed, as the hold
   says them: the guard's budget's by its name after the hold's facts,
   your line's by its own and before the budget's where the disk is past
-  both, a budget last kept by that day and the days since, and nothing,
-  with no empty sentence, of a line the disk is within or one whose days
-  the record doesn't tell.
+  both, the two as one sentence naming both where the record tells the
+  same days of each and as two where the disk was last within each on
+  another day, a budget last kept by that day and the days since, and
+  nothing, with no empty sentence, of a line the disk is within or at,
+  which is left out of the one sentence whatever its days, or one whose
+  days the record doesn't tell.
+- `days.test.ts` tries that every day the page names says whose clock it
+  is by: the day's account drawn with each row opened and read for a day
+  with no clock, the pattern that reads it shown to find one, and a span
+  of kept days saying UTC once, at its end.
 - `drive.test.ts` tries the drives' days reckoned: one drive's mean a
   day and its fullest day, its wear from one day, two drives by name and
   one there on only some days, one whose only day is the newest kept,
@@ -229,7 +236,8 @@ Each of those needs no browser and no daemon.
   never reached, said as its socket not being there where it isn't
   and as not answering where its socket refuses, each at
   both widths under the skill's probes, then live once a daemon answers
-  there; a record it can't read with the disk shown named beside it; a
+  there; a page open where the socket isn't there following it as it
+  comes to refuse and goes again; a record it can't read with the disk shown named beside it; a
   line of the feed the page couldn't take; a path or a folder's name an
   older daemon tells drawn nowhere, with each field the feed declares
   sent and none it holds back; a record's words kept as words, each

@@ -500,16 +500,28 @@ since, so a command named for either could start within less than
 the hold's session runs in. And it is refused unless the command is
 pi reopening a session and nothing more: `pi`, named bare,
 `--session` and the session's bare id, of letters, digits, `-` and
-`_` and opening with no `-`, then any number of `--model`,
+`_` and opening with no `-`, or its record's whole path, a word
+that opens with `/`, ends `.jsonl` after a name, and is of letters,
+digits and `-_./` with neither `..` nor `//`, then any number of
+`--model`,
 `--models`, `--provider` and `--thinking`, each with one word: a
 name of letters, digits and `._-/:` that opens with none of `-`,
 `/` and `.` and holds neither `..` nor `//`, or after `--models`
 such names parted by `,`, each of which may hold `*`. What the
 hold starts within was chosen for pi, and the node can't hold the
 asker to the hold's own pi, so a named `sh -c`, an `env` before it,
-pi by a path, a session by its log's path, a prompt, `-e` and `-a`
+pi by a path, a prompt, `-e` and `-a`
 are each refused, whatever the hold's record says it runs: a
-sprout's or a harness's spawn opens with `sh` or `env`. Which
+sprout's or a harness's spawn opens with `sh` or `env`. A record's
+whole path is taken from 13 December 2026 for what pi does with one
+today, and by no promise of the node's: pi 1.5.2, given the id of a
+session whose record lies under another folder than the one it
+begins in, asks at its terminal whether to fork it there, which a
+hold nobody is at never answers, and given a path it asks nothing
+and opens that file. The node reads nothing at the path: neither
+that a file stands there, that it is a record, nor whose, so two
+programs may be begun on one record. Whether a pi so begun works in
+the record's folder or in the hold's is not read here. Which
 session and which model it names are its asker's choice: the node
 holds neither to the hold's own, though what is named decides
 whether the hold is marked (`StartedOwn`, below).
@@ -649,8 +661,15 @@ became of the naming after: refused as no command of pi's, written, or taken bac
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
 again and nothing more, word for word `pi`, `--session`, that
-session's bare id, then each of `--model`, `--models`, `--provider`
-and `--thinking` at most once, each with one word. It is what a
+session's bare id or its record's whole path, then each of
+`--model`, `--models`, `--provider`
+and `--thinking` at most once, each with one word. A path names the
+session its file's name ends in after its last `_`, as pi writes
+`<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
+the command a hold keeps is read so too: the hold's own session
+named by its id or by its record's path is one session, whichever
+the hold began by. Until 13 December 2026 a hold begun by a path
+had no session of its own to a naming by id. It is what a
 room's seat names as its harness starts it again, and until
 9 December 2026 it marked the hold as any naming did, so every seat
 started again so was told of no asker for good. A hold's own
@@ -1443,6 +1462,21 @@ socket. Where the node and its worker socket are the asker's own
 account's, as at home, the node's socket is asked as before. A
 command that asks no worker socket asks what stands there still.
 
+Where nothing stands there, none was named with `--socket`, and the
+worker socket told is another account's, the asker has no node of its
+own to ask, whichever realm it asks of. From 13 December 2026 what
+that worker socket doesn't take is refused there before anything is
+asked, ending 77, where it failed on no node answering at a path the
+asker never had. An act a node alone does is refused saying whose the
+node is, that no call of a session's on the machine does it, and who
+can ask it; a share, a carry or a run in a shape the worker socket
+doesn't take is refused naming the one call it takes; and `mycelium
+said` is refused saying that the person's words are read on the
+person's own machine. The refusal names the command by its words
+down to its last sub-command, a command typed by another of its
+names by its own. What the worker socket takes, what the holds ask of
+it, and what asks no node are asked as before.
+
 `mycelium receptors wants`, `receptors found` and `sensed` ask the
 worker socket by the same rule: no socket named, no node's socket
 there, and `MYCELIUM_REALM` naming the realm asked. A room's reader
@@ -1932,6 +1966,12 @@ as any start of this node's is under one.
 asks, and says the name where the ask is refused or no answer
 comes, so asking again under it begins nothing twice; with no
 `--on` it sends a name only where `--once` gives one.
+Before each such ask it says on its error stream that the node
+answers once a session of the lane is present, that it waits as
+long, and what asking again does where the command is ended first:
+under a name, made or given, that answers with the lane, or begins
+it where it never began, and begins no second; under none, it
+begins a second.
 The node asks that room, through the link
 reaching it, for the start it would make here: a new `pi` told the
 words as a peer's, that may not cost and carries nothing, with the
@@ -2223,7 +2263,9 @@ to tell: `tell your orchestrator, as a finding`.
 Otherwise the node asks the machine `--lends-from` names, over the
 link it dialled, to start exactly `nix-offload lend QUEST ID`, with
 no folder and no carry, and answers as it does, one line:
-`{"Ok": {"Started": {"machine", "held", "folder", "attach"}}}`, or
+`{"Ok": {"Started": {"machine", "held", "folder", "attach",
+"launched"?, "tree"?}}}`, the last two as the node's own socket
+says them of any start ([The Socket](../the-socket.md#the-socket)), or
 `{"Err": "why"}`, a refusal there in its own words. That machine
 judges again whether it lends this worker a builder for that quest.
 The node's log says who asked, in which hold, for which quest and

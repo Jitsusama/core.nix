@@ -11,8 +11,8 @@ so a lender's own node hands none on. One whose lender no link reaches
 now asks each other machine a link here reaches for the lend at once,
 in the order of their names and once a lend, and never while a link to
 its lender stands, whatever that lender answers. Each machine asked
-judges for itself: a room lends a room beside it of what it was handed,
-as below, and any other refuses. One that refuses, says nothing
+judges for itself: a worker machine lends one beside it of what it was
+handed, as below, and any other refuses. One that refuses, says nothing
 before its link ends, or can't be asked at all, as one too old to
 lend, is passed over for the next. One that has said nothing of the
 lend when a link reaches the lender again is let go there: no machine
@@ -29,22 +29,22 @@ each 403 itself, naming the machine and the proof missing. That holds
 for the lender too, so a borrower whose lender's link nothing proved
 borrows nothing. So a lender's node restarting, which ends every link
 to it for a few seconds, borrows beside it for that gap, bounded by
-the part of its day a room lends the rooms beside it. Where none
-lends, or its lender's link ends before the lender said anything of
-it, the node asks its lender again every quarter second for up to two
-minutes, not counting the time the machines beside it were asked; it
-then refuses it 503, saying too what each machine asked beside it
-said, or that no link reaches one. Its journal says once that lends go
-to the rooms beside it, and once that they go to its lender again,
-each time that changes. A node whose lender's last word refused it
-whatever it asks, as cut off, as lent nothing, or as past its day's
+the part of its day a worker machine lends the worker machines beside
+it. Where none lends, or its lender's link ends before the lender said
+anything of it, the node asks its lender again every quarter second for
+up to two minutes, not counting the time the machines beside it were
+asked; it then refuses it 503, saying too what each machine asked beside
+it said, or that no link reaches one. Its journal says once that lends
+go to the worker machines beside it, and once that they go to its lender
+again, each time that changes. A node whose lender's last word refused
+it whatever it asks, as cut off, as lent nothing, or as past its day's
 cap, asks no machine beside it while no link reaches that lender: it
 refuses the lend at once with that status and those words, until the
 lender lends to it again, so no hand beside it lends past a cut or a
 cap. A refusal of one request's shape, or a failure, keeps nothing
 and lets nothing go. It keeps this in memory alone, so not through
-its own start; and a capped room whose lender stays away past the
-day's turn borrows nothing until that lender answers. One whose link
+its own start; and a capped worker machine whose lender stays away past
+the day's turn borrows nothing until that lender answers. One whose link
 ends partway through its answer is refused 503 at once, since pi's
 answer has begun, as is one the link took but the lender never
 answered, which asking again might lend twice. A client that hangs
@@ -303,9 +303,9 @@ one, which a client of its socket is refused, so there nothing is
 written, one found is removed unread, the log saying why, and a node
 that starts again holds nothing until it is handed again.
 It is written only where the system itself says that folder is kept
-in memory, on a tmpfs or a ramfs, as a room's is, though a tmpfs's
-pages may be written to swap where the machine has one; where the
-system can't say, as off Linux, nothing
+in memory, on a tmpfs or a ramfs, as a worker machine's is, though a
+tmpfs's pages may be written to swap where the machine has one; where
+the system can't say, as off Linux, nothing
 is written, the log says so once, and a node that starts again holds
 nothing until it is handed again, which a link its lender dialled
 does as the node takes its asks. The file is removed when what was
@@ -377,16 +377,16 @@ neither, or an empty `name`, or either as `null`, isn't taken: the
 lender's log says which, as `it isn't a lend: of its vms, entry N
 counting from 1` and what that entry says wrong. An entry that says
 a `name` is the lend of the machine named so, whole, and of no other
-its name starts, at the lender: a room handed its budget lends the
-rooms beside it a part of its own day whatever the lender's file
-says of them (see A Room Lends a Room Beside It). A machine its
-lender refuses asks no room beside it, but by its own node's rule
-alone, so what stops a node that doesn't keep it is a cut on the
-room that lends. Where none names a machine, of the `vms` whose
-`prefix` starts its name the one with the longest is that machine's
-lend, and the rest say nothing of it; an empty `prefix` starts every
-name, so it is the lend of each machine no other entry names. So an
-entry for one machine stands beside the entry its provider's
+its name starts, at the lender: a worker machine handed its budget lends
+the worker machines beside it a part of its own day whatever the
+lender's file says of them (see A Worker Machine Lends One Beside It). A
+machine its lender refuses asks no worker machine beside it, but by its
+own node's rule alone, so what stops a node that doesn't keep it is a
+cut on the machine that lends. Where none names a machine, of the `vms`
+whose `prefix` starts its name the one with the longest is that
+machine's lend, and the rest say nothing of it; an empty `prefix` starts
+every name, so it is the lend of each machine no other entry names. So
+an entry for one machine stands beside the entry its provider's
 machines share. Which entry is a machine's own turns on the name its
 link is known by, and a `prefix` trusts no more narrowly than that
 name was pinned: a machine a make dials is held to the name booked
@@ -398,9 +398,9 @@ that names it whole, as its link only said that name: no make of
 this machine's booked it for the way its link came by`, and nothing
 is handed or fed, so a hand an older link gave is taken back at the
 next look. A key a link came in by proves no name for such a lend,
-since no link a lend file lends over is keyed; a room lending the
-rooms beside it goes by a key or a line of its SSH file still. A
-way that books a name is pinned to it before any hello, and one
+since no link a lend file lends over is keyed; a worker machine lending
+the worker machines beside it goes by a key or a line of its SSH file
+still. A way that books a name is pinned to it before any hello, and one
 whose pin holds another name books nothing. The first name said
 over a way in is held to that way after
 and is only said all the same, as any machine the way let in first
@@ -408,17 +408,17 @@ could have said it. No `prefix` that starts the name stands in for
 that entry, which may hold less than the prefix's does; the machine
 is lent again once its link comes by the way of a make that booked
 its name, or the entry is written as a `prefix`, which then lends
-to every name it starts. A room a make booked that a line of the
-links file or a `--via` reaches too is refused while that other way
+to every name it starts. A worker machine a make booked that a line of
+the links file or a `--via` reaches too is refused while that other way
 carries it, as that way booked nothing. Which of the two carries
-the room is settled as they dial and can change. The other way is
+the machine is settled as they dial and can change. The other way is
 dialled before it knows its machine as a node starts, and as its
 line is written into the file or put back there, and its link may
 then take the make's over until the make's way dials again; and it
-is dialled when the make's way lets the room go, as where a dial
+is dialled when the make's way lets the machine go, as where a dial
 of that way fails or goes unanswered. The entry written as a
 `prefix` lends to it with no gap; taking the line out of the file
-ends its link, and the room leaves the realm until the make's way
+ends its link, and the machine leaves the realm until the make's way
 links it again; a `--via` goes only as the node is started
 without it.
 The take-back only asks a machine to drop a key and each token it
@@ -586,27 +586,28 @@ meanwhile cuts them at once. Either way the stop waits as long as 5 s
 more for each cut lend to write its line. A node with no lend in
 flight stops at once.
 
-#### A Room Lends a Room Beside It
+#### A Worker Machine Lends One Beside It
 
-A machine handed its lend, as a room is, lends of that hand to a room
-beside it too, so a room the machine that made them both never
-reached, and so handed nothing, can still ask its models. It takes a
-`"Lend"` frame (frame 19) from an end it hears as a machine beside
-it, neither its worker by its way in nor a machine it made, whose
-name something proved: its link came in by a key pinned to it, or
-this machine dialled it by a line of its SSH file, as for a quest
-read between two rooms. Any other such end is refused 403 as before.
+A machine handed its lend, as a worker machine is, lends of that hand to
+a worker machine beside it too, so a worker machine the machine that
+made them both never reached, and so handed nothing, can still ask its
+models. It takes a `"Lend"` frame (frame 19) from an end it hears as a
+machine beside it, neither its worker by its way in nor a machine it
+made, whose name something proved: its link came in by a key pinned to
+it, or this machine dialled it by a line of its SSH file, as for a quest
+read between two worker machines. Any other such end is refused 403 as
+before.
 
-It lends that room only what it was handed: no lend file's budget,
+It lends that machine only what it was handed: no lend file's budget,
 and nothing borrowed on from the machine it borrows from itself, so a
 loan is never lent on. Every refusal its hand says stands, and the
-room asks the next.
+machine asks the next.
 
 An end that holds the hand, as one this machine's node dialled does
 where the node lends by no file, answers by it. Any other, as one
-the other room dialled, which SSH runs apart from the node, asks its
+the other machine dialled, which SSH runs apart from the node, asks its
 node on the socket: `{"LendBeside": {"from", "lend"}}`, `from` the
-room its link proved and `lend` as a `"Lend"` request says it,
+machine its link proved and `lend` as a `"Lend"` request says it,
 answered a `Lent` a line with no reply first. The node takes it only
 from a link's end: a process the kernel names, which no session
 claims, with no mark of a fence or an agent's unit, not barred from
@@ -615,29 +616,29 @@ outside the node's own unit, and whose id wasn't taken again since
 it connected. Any other asker is refused 403, `MACHINE lends a room
 beside it only what the end of that room's link asks, and this asker
 isn't a link's end, since CAUSE`, and the node's log says the same
-with the room it named. Where the node can't be asked, or answers
+with the machine it named. Where the node can't be asked, or answers
 what is no lend's, as one built before this does, the end refuses
 502, saying which.
 
 Each such lend is counted in the lending machine's own day, against
 the `requests_a_day` and `usd_a_day` it was handed, and again under
-the borrowing room's name, which has no limits of its own, so the
-day's counts say who used the hand. A room beside it is refused 429
-where one more request, or what this one may cost at its most, would
-take the lending machine's day, its own lends and every room's, past
-one part in two of either, so the other part stays whole for its own
-sessions: `MACHINE lends ROOM, a room beside it, no more for now: N
-of its M requests a day are made, and one more would pass the one
-part in 2 it lends the rooms beside it`, or the like of the dollars
-spent or held. For now, since what a day holds falls as its lends
-settle; the log says so the first time a day it refuses each room,
-and no more that day. Only model calls are lent so: a forge's budget
-is refused 403. A room holding nothing handed it now refuses 403 in
-its own name. `mycelium lend cut ROOM` on the lending machine cuts a
-room beside it off, refused 403 as any machine cut off is, and what
-it is being answered ends short within a second, as any cut's. The
-lend's
-`mycelium-lend:` line names the borrowing room as its `vm` and the
+the borrowing machine's name, which has no limits of its own, so the
+day's counts say who used the hand. A worker machine beside it is
+refused 429 where one more request, or what this one may cost at its
+most, would take the lending machine's day, its own lends and every
+worker machine's, past one part in two of either, so the other part
+stays whole for its own sessions: `MACHINE lends ROOM, a room beside it,
+no more for now: N of its M requests a day are made, and one more would
+pass the one part in 2 it lends the rooms beside it`, or the like of the
+dollars spent or held. For now, since what a day holds falls as its
+lends settle; the log says so the first time a day it refuses each
+machine, and no more that day. Only model calls are lent so: a forge's
+budget is refused 403. A worker machine holding nothing handed it now
+refuses 403 in its own name. `mycelium lend cut ROOM` on the lending
+machine cuts a worker machine beside it off, refused 403 as any machine
+cut off is, and what it is being answered ends short within a second, as
+any cut's. The lend's
+`mycelium-lend:` line names the borrowing machine as its `vm` and the
 lending machine as `hand_of`, which is null for every other lend.
 
 #### Tokens Fed Beside a Lend

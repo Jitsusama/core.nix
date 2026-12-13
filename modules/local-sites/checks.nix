@@ -138,6 +138,9 @@ import ./ask-checks.nix args
     inherit inRealm sites webKit;
   }
 )
+# What a switch refuses of the declared rows is read off a machine evaluated
+# for it alone, so it sits apart, on this file's account in a realm.
+// import ./rows-checks.nix (args // { inherit inRealm; })
 // {
   # The kit typechecks and its tests pass as it builds (kit/tests).
   local-sites-kit-holds = sites.kit;
@@ -447,21 +450,24 @@ import ./ask-checks.nix args
   # scripts of their own, draws its mark in each look's tint or the other's
   # where one is missing, takes both from the theme it's handed rather than a
   # kit/ among the documents, leaves out and says a tint or ground that isn't
-  # a colour, leaves out and says a recorded row whose path leads off the
-  # sites and fails on a declared one, lists a proposal with what's to try,
-  # and changes nothing on a second run (tests/home-builds-from-its-rows.sh).
+  # a colour, leaves out a recorded row whose path leads off the sites, said
+  # once and counted, and fails on a declared one, lists a proposal with
+  # what's to try, has a bed for every kind it has a word for, and changes
+  # nothing on a second run (tests/home-builds-from-its-rows.sh).
   home-builds-from-its-rows = homeBuilds {
     name = "home-builds-from-its-rows";
     cases = ./tests/home-builds-from-its-rows.sh;
   };
 
-  # A row of sites.json the builder can't read is left out alone and said on
-  # standard error, by its path or its place and why, while every other row
-  # is built; a page that can't take its strip is said and passed over; bad
-  # rows alone still write the page; a bad row a declared row stands in for
-  # goes unsaid, and a bad declared row fails the build; and only a record
-  # that holds no list of sites, or nests past what Python parses, keeps the
-  # last build (tests/home-builds-past-a-bad-row.sh).
+  # A row of sites.json the builder can't read is left out alone, said on
+  # standard error, by its path or its place and why, and counted in the
+  # home's own line, while every other row is built; a page that can't take
+  # its strip is said and passed over; a record whose rows are all bad, or
+  # that can't be opened, keeps the last build and fails, saying so in one
+  # line; a bad row a declared row stands in for goes unsaid, and a bad
+  # declared row fails the build; and a record that holds no list of sites,
+  # or nests past what Python parses, keeps the last build and ends 0
+  # (tests/home-builds-past-a-bad-row.sh).
   home-builds-past-a-bad-row = homeBuilds {
     name = "home-builds-past-a-bad-row";
     cases = ./tests/home-builds-past-a-bad-row.sh;
@@ -646,7 +652,9 @@ import ./ask-checks.nix args
   # written since sent again, a stranger's name and a stranger's page
   # refused, two pages sharing one watch on the daemon and each told every
   # change trimmed to what the feed shows, an act refused before it reaches
-  # the daemon, and a daemon that isn't there said broken with why.
+  # the daemon, a daemon that isn't there said broken with why, and an
+  # outage whose reason changes said again to each page, once a reason and
+  # since its first break, with a page that joins told it as it then stands.
   local-sites-serves-its-sites = pkgs.callPackage ./package.nix { };
   # mycelium-map-check says the last reading's answer, and when, then that
   # it's looking again, before a stand-in for its browser test opens; it

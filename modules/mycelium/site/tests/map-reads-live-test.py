@@ -2589,16 +2589,25 @@ def opens(page: Page, cell: str) -> None:
 
 
 # What a cell opened at `found` holds, as it reads, hung from its mark on the map (#opened)
-# or under its row in the outline: its name; what it asks under it, in which ink, and since
-# when, or nothing where it asks nothing; what it is for; each row as what it names, what it
-# says of it and where it leads; each line said aside as what it is of, its words whole and
-# where each thing it names leads; how it stands, where it asks nothing, then its line of
-# facts; its ways out; and what each part under its name is, in the order they come.
+# or under its row in the outline: its name; what it asks under it, in which ink, beside
+# the inks the theme's own words draw, and since when, or nothing where it asks nothing;
+# what it is for; each row as what it names, what it says of it and where it leads; each
+# line said aside as what it is of, its words whole and where each thing it names leads;
+# the folder under its place; how it stands, where it asks nothing, then its line of facts;
+# its ways out; and what each part under its name is, in the order they come.
 OUTLINE_READ = """(found) => {
   const words = (each) => (each?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const hung = document.querySelector(found ?? "#opened");
   const inside = hung.querySelector(":scope > [role=group], :scope > .in");
   const ask = inside.querySelector(":scope > .ask");
+  const inkOf = (word) => {
+    const probe = document.createElement("i");
+    probe.style.color = `var(${word})`;
+    document.body.append(probe);
+    const ink = getComputedStyle(probe).color;
+    probe.remove();
+    return ink;
+  };
   const less = (each, part) => {
     const copy = each.cloneNode(true);
     copy.querySelector(part)?.remove();
@@ -2608,7 +2617,8 @@ OUTLINE_READ = """(found) => {
     name: words(hung.querySelector(".name")),
     says: words(hung.firstElementChild.querySelector(".says")),
     ask: ask === null ? null : less(ask, ".since"),
-    tone: ask === null ? "" : ask.classList[1],
+    ink: ask === null ? "" : getComputedStyle(ask).color,
+    inks: { asks: inkOf("--asks-words"), alert: inkOf("--alert-words") },
     since: words(ask?.querySelector(".since")),
     purpose: words(inside.querySelector(".for")),
     rows: [...inside.querySelectorAll(":scope > .kid")].map((each) =>
@@ -2617,6 +2627,7 @@ OUTLINE_READ = """(found) => {
     asides: [...inside.querySelectorAll(":scope > .aside")].map((each) =>
       [each.classList[1], words(each.querySelector(".said")),
         [...each.querySelectorAll("a")].map((name) => name.getAttribute("href"))]),
+    folder: words(inside.querySelector(":scope > .aside > .folder")),
     facts: [...inside.querySelectorAll(":scope > .fact")].map((each) => words(each)),
     ways: [...inside.querySelectorAll(".ways a")].map((each) => words(each)),
     order: [...inside.children].map((each) => each.classList[0]),
@@ -2670,10 +2681,11 @@ def test_the_busiest_cell_names_the_two_it_talks_with_most_and_counts_the_rest(
 
 
 # The folder a cell works in is longer than any line, and stood in the mono beside its
-# repository as large as the cell's own name. It is in no line now: resting on the place
-# says it, and the line is the repository and the tree, a tree sprouted for new work said
-# to its stamp.
-def test_a_cells_folder_is_in_no_line_and_is_what_resting_on_its_place_says(
+# repository as large as the cell's own name; then it was what resting on the place said
+# and nothing else, which a phone and the keys never heard. It is the quiet line under its
+# place, and the place's own line is the repository and the tree, a tree sprouted for new
+# work said to its stamp, its tail being in the folder under it.
+def test_a_cells_folder_is_the_line_under_its_place_and_what_resting_on_the_place_says(
     page: Page, node: StandIn
 ) -> None:
     tree: Record = {"repo": "github:skiff/harbour", "branch": "sprout-1796500007919-0a1b2c3d"}
@@ -2689,9 +2701,15 @@ def test_a_cells_folder_is_in_no_line_and_is_what_resting_on_its_place_says(
     expect(place, "resting on its place doesn't say its folder").to_have_attribute(
         "title", "~/trees/w-sprout-1796500007919-0a1b2c3d/src/harbour"
     )
+    read = page.evaluate(OUTLINE_READ)
+    assert read["folder"] == "~/trees/w-sprout-1796500007919-0a1b2c3d/src/harbour", (
+        f"under its place it reads {read['folder']!r}"
+    )
+    said = [each[1] for each in read["asides"]]
+    assert said[-1] == "harbour · sprout-1796500007919", f"its place's own line reads {said[-1]}"
+    assert not any("0a1b2c3d" in each for each in said), f"a line says its tree's tail: {said}"
     drawn = page.locator("#opened").inner_text()
-    assert "/src/harbour" not in drawn, f"its folder is drawn in its outline: {drawn}"
-    assert "0a1b2c3d" not in drawn, f"its tree's name isn't cut at its stamp: {drawn}"
+    assert drawn.count("/src/harbour") == 1, f"its folder is drawn other than once: {drawn}"
 
 
 def test_a_cell_in_a_tree_names_it_and_leads_to_its_repository_in_the_launcher_and_on_code(
@@ -2716,7 +2734,9 @@ def test_a_cell_that_needs_him_opens_on_what_it_asks_and_since_when(page: Page) 
     opens(page, NEEDS)
     read = page.evaluate(OUTLINE_READ)
     assert read["ask"] == "Which thread: the waxed or the plain?", f"it asked {read['ask']}"
-    assert read["tone"] == "asks", "what it asks wasn't drawn as asked of him"
+    assert read["ink"] == read["inks"]["asks"], (
+        f"what it asks is drawn in {read['ink']}, not the ink of who must act, {read['inks']}"
+    )
     assert read["says"] == "", f"what it asks is said beside its name too: {read['says']}"
     # Its last turn ended on 16 November, said with its year once that is no longer this one.
     assert re.fullmatch(r"since 16 Nov\D.*at \d\d:\d\d", read["since"]), (
@@ -2738,8 +2758,9 @@ def test_a_cell_that_needs_him_opens_on_what_it_asks_and_since_when(page: Page) 
 def test_a_cell_that_is_stuck_opens_on_that_in_the_alerts_ink(page: Page) -> None:
     opens(page, STUCK)
     read = page.evaluate(OUTLINE_READ)
-    assert (read["ask"], read["tone"]) == ("stuck, waiting to be resumed", "alert"), (
-        f"it opened on {read['ask']} as {read['tone']}"
+    assert read["ask"] == "stuck, waiting to be resumed", f"it opened on {read['ask']}"
+    assert read["ink"] == read["inks"]["alert"], (
+        f"that it is stuck is drawn in {read['ink']}, not the alert's ink, {read['inks']}"
     )
     assert read["since"].startswith("since 16 Nov"), f"since when read {read['since']}"
 
@@ -2987,6 +3008,48 @@ def test_a_receptor_opens_to_the_cells_it_fed_and_offers_no_way_out(
     )
     read = page.evaluate(OUTLINE_READ)
     assert read["rows"] == [[NAMED[BUSIEST], "took what it heard", f"#cell={BUSIEST}"]]
+
+
+# How the name and the phrase of the thing at `found` are set: its name's size, weight
+# and ink, and its phrase's size, slant and ink.
+ROW_SET = """(found) => {
+  const row = document.querySelector(found);
+  const [name, says] = [":scope > :is(.name, .what)", ":scope > .says"]
+    .map((part) => getComputedStyle(row.querySelector(part)));
+  return {
+    name: [name.fontSize, name.fontWeight, name.fontVariationSettings, name.color],
+    says: [says.fontSize, says.fontStyle, says.color],
+  };
+}"""
+
+
+# A receptor's cells, and a husk's, stood under its name at the size of a row's but in
+# none of its weight or its ink: neither a row of the list nor a line said aside. Each is a
+# cell's row, and is set as one is at rest in the list.
+def test_the_cells_a_receptor_fed_and_a_husk_made_read_as_a_cells_row_at_rest_does(
+    page: Page, node: StandIn
+) -> None:
+    node.tell("fed", changed=[feeding(BUSIEST)])
+    node.tell("cell", changed=[MADE_BY_A_HUSK])
+    at_rest(page, MARKS + 1)
+    outlined(page)
+    # A cell at work is a row of its fold, which holds nothing: no row steps back for it.
+    row(page, "f:moving").locator(":scope > :first-child").click()
+    quiet = row(page, f"c:{FORAGELESS}")
+    expect(quiet, "the fold never opened to its cells").to_be_visible(timeout=SOON_MS)
+    at_rest_set = page.evaluate(ROW_SET, f'#outline [data-id="c:{FORAGELESS}"] > .line')
+    page.keyboard.press(".")
+    for thing, held in ((RECEPTOR, "a receptor fed"), (HUSK, "a husk made")):
+        opens(page, thing)
+        expect(page.locator("#opened .kid.cell"), f"the cell {held} got no row").to_have_count(
+            1, timeout=SOON_MS
+        )
+        inside = page.evaluate(ROW_SET, "#opened .kid.cell")
+        assert inside == at_rest_set, (
+            f"the cell {held} is set as {inside}, and a cell's row at rest as {at_rest_set}"
+        )
+        page.keyboard.press("-")
+        is_shut(page)
 
 
 def test_a_husk_opens_to_the_cells_it_made(page: Page, node: StandIn) -> None:
@@ -4146,6 +4209,7 @@ def test_a_records_words_are_drawn_as_words_and_never_as_markup(page: Page, node
     expect(page.locator("#opened .aside.place a"), "its folder misread").to_have_attribute(
         "title", "~/<u>src</u>"
     )
+    assert read["folder"] == "~/<u>src</u>", f"under its place its folder reads {read['folder']}"
     assert read["purpose"] == MARKUP_ASKS, f"what it is for read {read['purpose']}"
     assert read["rows"][0][:2] == [MARKUP_TITLE, "<u>plan</u> · 1 of 1 step"], (
         f"its plan read {read['rows'][0]}"
@@ -4357,7 +4421,7 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, 64 files, 591.8 KB (605,954 bytes) and 244 elements, and
+# cost when this line was last set, 64 files, 593.1 KB (607,340 bytes) and 244 elements, and
 # over it the room local-sites/AGENTS.md (The map holds room) gives the map, four files,
 # 8 KB and 16 elements. The files are the page, its three sheets, its icon and its 43
 # modules, the three faces, the theme's two sheets, and the kit's two sheets and nine
@@ -4382,10 +4446,14 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # longer says. An opened cell that leads with its name, what it asks and its ways out, the
 # rest said aside, cost 4.0 KB and no file: 2.0 KB in the two sheets that set them and
 # 2.0 KB in the two modules that say them, the lines said aside, each name a link cut by
-# the layout, being more markup than the rows they were. A change that grows the map says
-# in its commit what it cost and why; one that would pass the line sets it again to its
-# measured cost plus the room, writing that cost here. Every run's summary says the cost.
-BUDGET = Budget(files=68, kilobytes=600, elements=260)
+# the layout, being more markup than the rows they were. Its mends cost 1.4 KB and no file:
+# 1.0 KB in the two sheets, for a name cut at a word's end, a press a target tall under a
+# finger, the folder's line and the ways out wrapped as whole ways, and 0.5 KB in the
+# module that writes them, each word of a name a box of its own, less 0.1 KB that a tree's
+# name read by one pattern gave back. A change that grows the map says in its commit what
+# it cost and why; one that would pass the line sets it again to its measured cost plus
+# the room, writing that cost here. Every run's summary says the cost.
+BUDGET = Budget(files=68, kilobytes=601, elements=260)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

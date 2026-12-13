@@ -1572,7 +1572,11 @@ works the same way everywhere.
   landing asking Joel something is, since z a opens the fold rather than
   reading on: at 47 to 282 letters it is prose, not a fact, and as a fact
   it wrapped past the first screen (VKCF3Z, a2101591, e3bb38e5); what
-  runs past the card is its more line's. The rest is folded
+  runs past the card is its more line's. Where its record says a
+  mission, what it is for is that prose in its place, the one line its
+  cell or its starter wrote, and its row's note says the same line,
+  since what a quest is about is the same on every session of it; what
+  its quest is about is folded last then. The rest is folded
   under z a, in order: its Last Turn where its landing took its place,
   its step where what it says it does or what it needs him for took
   Doing's place, since the step is measured and its words may be hours
@@ -1582,7 +1586,8 @@ works the same way everywhere.
   it Hears, its Budget, its Quest, how that stands said only where it
   isn't active,
   Its Own, and its Machine; one at the top, whose prose is what it
-  stands for, folds what its quest is about last. A row's note says no title again either,
+  stands for, folds what its quest is about last, and says what it is
+  for on its row alone. A row's note says no title again either,
   and gives way at a whole word, never a letter and an ellipsis. Agents
   is a place with sources, as Passwords is (Joel, 2026-11-07: "password
   management should be a universal concern with 1password being a

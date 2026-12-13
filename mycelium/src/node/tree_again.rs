@@ -35,6 +35,11 @@
 //! name a tree. A line whose hold was marked as begun with no tree
 //! ([`crate::hold::stood`]) begins as it always did.
 //!
+//! A start's answer says the tree kept so ([`Shared::tree_said`]),
+//! and a sprout's, which waits for a session of its start, says none
+//! where the hold was marked as begun with none by then
+//! ([`Shared::entered`]).
+//!
 //! A start is answered as started once its holder holds, and words
 //! that can cut no tree run no command and end their hold: the line
 //! then reads as begun, with no session there. The node can't see a
@@ -62,6 +67,7 @@ use crate::carry::easing;
 use crate::hold;
 use crate::record::{Session, State};
 use crate::store::Store;
+use crate::wire::{CutTree, Started};
 
 /// The tree the runs of a hold are cut, as its node gave it to the
 /// program that cuts one.
@@ -280,6 +286,32 @@ impl<S: Store> Shared<S> {
                 .is_ok()
         };
         (tree, before.is_some_and(|line| line.treeless) || marked())
+    }
+
+    /// The tree the answer of the start that began the hold `held`
+    /// says: the one kept with the lines of this node's holds
+    /// ([`Kept::tree_of`]), by the name its cut is given, so a tree
+    /// that couldn't be kept, which no line will name, is said by
+    /// none, as is that of a hold whose runs are cut none.
+    pub(super) fn tree_said(&self, held: &str) -> Option<CutTree> {
+        let Tree { name, zone } = self.kept_holds().tree_of(held)?;
+        Some(CutTree { name, zone })
+    }
+
+    /// `started`, as a sprout is answered it once a session of it is
+    /// proved present: saying no tree where its hold here is marked
+    /// as begun with none ([`hold::stood`]), as the words that cut
+    /// one have it marked where the cut fails, since its session
+    /// then stands where its launcher was asked to begin it. One
+    /// started on another machine is as that machine's node answered
+    /// its start, before its cut ran: nothing here reads that
+    /// machine's mark.
+    pub(super) fn entered(&self, mut started: Started) -> Started {
+        let mark = hold::stood::stood(&self.held, &started.held);
+        if started.machine == self.machine && mark.symlink_metadata().is_ok() {
+            started.tree = None;
+        }
+        started
     }
 
     /// The name the tree of a start of `command` on `machine` is

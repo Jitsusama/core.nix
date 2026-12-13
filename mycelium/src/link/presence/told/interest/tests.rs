@@ -386,8 +386,29 @@ fn a_sessions_code_moves_its_stub_only_where_what_a_stub_says_of_it_moved() {
     );
 }
 
+// A link's last word of a park its node says ended says when it
+// ended, as `ended`, in place of its `state`, so a stub keeps it
+// or a far end reads the word as a session running. Each stub says
+// it as the instant it names, as a code's times go, and one that
+// names no time goes with none.
 #[test]
-fn a_stub_of_a_quest_kept_home_keeps_these_eighteen_and_none_of_its_own_words() {
+fn a_stub_says_when_its_session_ended_as_the_instant_it_names() {
+    let ended = |at: &str| json!({"session": "s", "ended": at});
+    for reads in [Reads::Stub, Reads::StubBeside, Reads::Home] {
+        let each = [
+            ("2026-12-13T10:17:45.396Z", Some("2026-12-13T10:17:45.396Z")),
+            ("2026-12-13T05:17:45-05:00", Some("2026-12-13T10:17:45Z")),
+            ("once the oars are stowed", None),
+        ];
+        for (said, told) in each {
+            let told = told.map_or_else(|| json!({"session": "s"}), ended);
+            assert_eq!(cut(&ended(said), reads), told, "{said} as {reads:?}");
+        }
+    }
+}
+
+#[test]
+fn a_stub_of_a_quest_kept_home_keeps_these_nineteen_and_none_of_its_own_words() {
     // Every field a stub keeps, and some no stub does: what a quest
     // kept home leaves of them is the row below, whole. A field
     // taken out of the list, or one of the session's own words put
@@ -400,6 +421,7 @@ fn a_stub_of_a_quest_kept_home_keeps_these_eighteen_and_none_of_its_own_words() 
         "quest": "QEST-1", "owns": ["QEST-1"], "orchestratedBy": "ORCH01",
         "stewardedBy": "steward", "orchestrates": "QEST-2",
         "joined": ["#harness"], "signsSince": "2026-01-02T03:04:04Z",
+        "ended": "2026-01-02T03:04:07Z",
         "title": "the matter", "worksOn": "the matter", "subjects": ["the matter"],
         "wants": [{"what": "the matter"}], "cwd": "/the/matter", "code": code(),
         "doing": "the matter", "fence": "strict", "usage": {"turns": 9},
@@ -415,9 +437,10 @@ fn a_stub_of_a_quest_kept_home_keeps_these_eighteen_and_none_of_its_own_words() 
             "quest": "QEST-1", "owns": ["QEST-1"], "orchestratedBy": "ORCH01",
             "stewardedBy": "steward", "orchestrates": "QEST-2",
             "joined": ["#harness"], "signsSince": "2026-01-02T03:04:04Z",
+            "ended": "2026-01-02T03:04:07Z",
         })
     );
-    assert_eq!(HOME.len(), 18, "a field joined or left the list");
+    assert_eq!(HOME.len(), 19, "a field joined or left the list");
 }
 
 #[test]

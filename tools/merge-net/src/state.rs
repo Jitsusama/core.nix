@@ -100,6 +100,9 @@ pub struct State {
     /// each, and the round ended only with the last.
     turns: Mutex<HashMap<(String, String), Turn>>,
     writer: Mutex<Writer>,
+    /// Held while a finding is looked for and written (`find`), so of two
+    /// threads finding the same thing at once the second sees the first's.
+    finding: Mutex<()>,
 }
 
 /// Who writes the hold now, and whether that write only builds, before
@@ -158,6 +161,7 @@ impl State {
             at_once: crate::watch::AT_ONCE,
             turns: Mutex::default(),
             writer: Mutex::default(),
+            finding: Mutex::default(),
         }
     }
 
@@ -650,6 +654,7 @@ impl State {
         let commit = finding["commit"].as_str().unwrap_or_default();
         let check = finding["test"].as_str().unwrap_or("net");
         let kind = finding["kind"].as_str().unwrap_or_default();
+        let _one_at_a_time = self.finding.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(kept) = self.kept(kind, check, commit) {
             return Ok(kept);
         }
@@ -665,13 +670,17 @@ impl State {
         let kind = finding["kind"].as_str().unwrap_or_default();
         let findings = self.root.join("findings");
         let named = format!("{}-{}-{check}", now(), short(commit));
-        let mut path = findings.join(format!("{named}.json"));
+        let path = findings.join(format!("{named}.json"));
         // Two kinds for one test at one commit in one second, as a hold
         // cleared for a test that then fails in quarantine, would write
-        // over each other, so the second is named for its kind too.
-        if path.exists() {
-            path = findings.join(format!("{named}-{kind}.json"));
+        // over each other, so the second is named for its kind too. The
+        // first takes the name in one step (`whole::write_new`): a round
+        // settling a folder's gate and its settler telling who broke the
+        // same check write at once, each on a thread of its own.
+        if crate::whole::write_new(&path, &json_text(finding)?)? {
+            return Ok(path);
         }
+        let path = findings.join(format!("{named}-{kind}.json"));
         write_json(&path, finding)?;
         Ok(path)
     }
@@ -720,6 +729,7 @@ impl State {
         };
         entries
             .filter_map(Result::ok)
+            .filter(|entry| is_finding(&entry.path()))
             .filter_map(|entry| read_json(&entry.path()))
             // Only a Mac's: the logs a VM test's finding names age out with
             // the rest, as they did before a day-old finding could name one.
@@ -743,6 +753,7 @@ impl State {
             .ok()?
             .filter_map(Result::ok)
             .map(|entry| entry.path())
+            .filter(|path| is_finding(path))
             .find(|path| {
                 read_json(path).is_some_and(|finding| {
                     finding["kind"] == kind
@@ -1042,8 +1053,20 @@ fn read_json(path: &Path) -> Option<Value> {
 
 /// Write a file whole, so a reader never sees half of it.
 fn write_json(path: &Path, value: &Value) -> Result<(), String> {
+    crate::whole::write(path, &json_text(value)?)
+}
+
+/// Whether a file of the findings folder is a finding: a writer's partial
+/// beside one holds the same words for a moment, and is none.
+fn is_finding(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension == "json")
+}
+
+/// A value as the text of a file of its own.
+fn json_text(value: &Value) -> Result<String, String> {
     let text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
-    crate::whole::write(path, &(text + "\n"))
+    Ok(text + "\n")
 }
 
 fn append(path: &Path, value: &Value) -> Result<(), String> {

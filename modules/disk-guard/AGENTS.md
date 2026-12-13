@@ -479,10 +479,12 @@ or launchd, and [`home.nix`][2] the account's.
   isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.
   Judging each cost two scans of every process.
-- **Measuring.** A pass reclaims a batch, lets it settle and measures it. A
+- **Measuring.** A pass reclaims a batch, lets it settle and measures it,
+  a routine one only as Pacing says. A
   group whose batches free under a tenth of what they predict, three times
   running, is left for the next group; a batch predicting under a gigabyte
-  measures whatever is writing, so it neither counts nor teaches. A pass
+  measures whatever is writing, so it counts no stall, though what it
+  frees still teaches. A pass
   that falls short rests before the next, doubling from a minute to fifteen
   while filling, five when nearly full and one when critically full. One
   on a filling or nearly full disk that finds nothing left to clear, after
@@ -569,6 +571,17 @@ or launchd, and [`home.nix`][2] the account's.
   waiting: one install of 40,000 files held a pass two hours on 16
   November. Before measuring, they wait for Btrfs's own commit rather than
   ask for one, since a commit asked for holds up every save on the disk. A
+  pass reaching for room measures each batch, as it plans the next by what
+  the last freed. A routine one takes all that's due whatever a measure
+  says, so it measures once what it took predicts a gigabyte, under which
+  a measure is of whoever else writes, or as it ends, and a command
+  alone: on 13 December an upkeep took 285 temp folders in 1,257 seconds,
+  632 of them resting and 569 settling 21 batches of 6 MiB each, with
+  12,000 more folders due. Small batches measured together count no
+  stall and are taught as one batch is; a take that predicts a gigabyte
+  by itself never joins them, so it stalls or teaches by its own
+  measure, and a batch after them ends where they reach a gigabyte
+  together, which it can pass by under a take, counted no stall. A
   disk becoming nearly full ends the resting. Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited
@@ -724,19 +737,24 @@ or launchd, and [`home.nix`][2] the account's.
   December three collects said they read 6 MB where their deletes read
   8 GB. A pass says where its seconds went beside its takes: how long
   its pacer rested (`rested`), after each batch of unlinks and on while
-  the disk was strained, and how long it waited for how many batches to
-  settle before measuring each (`settled`, `batches`), which for a pass
-  that can wait is the filesystem's own commit, half a minute a batch.
+  the disk was strained, and how long it waited to settle before
+  measuring and how many times (`settled`, `batches`), which for a pass
+  that can wait is the filesystem's own commit, half a minute a time.
   On 11 December a healthy laptop's pass took one install in 568
   seconds and nothing said which held them. What a pass freed is what
-  it measured, so the listed size of a last batch it took and ended
-  before measuring, stopped or failing as it settled, is `unmeasured`:
+  it measured, so the listed size of what it took since it last
+  measured and ended before measuring, stopped or failing as it
+  settled, is `unmeasured`:
   that pass was stopped as it settled and said it freed nothing. Only
   takes that finished count there: one a stop cut part way is kept, and
   no size is listed for what it had taken. Its line in the log and its
   row in `disk-guard journal` say the same, the rest and the settling
   once the two come to a second, and the row what went unmeasured
-  first, since a terminal cuts a row at its end.
+  first, since a terminal cuts a row at its end. A pass says how many
+  of its offers its windows made due as it last planned (`due`), and
+  the row of one its length cut how many of those are left, so what
+  still waits reads off the rows: on 13 December an upkeep offered
+  12,832 dead folders judged 434, and nothing said how many were due.
   A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
@@ -1461,19 +1479,30 @@ or launchd, and [`home.nix`][2] the account's.
   socket with it, the page says where its outline would stand that its
   daemon's socket isn't there and draws no disk, the line after says of
   each machine what holds of it, that one without the daemon shows none
-  and that on one with it the unit to look at is the account's
-  `disk-account.socket`, and
+  and that on one with it the unit to look at is
+  `disk-account.socket`, in the account that serves these pages, and
   the foot that none is here to reach: it can't tell the two apart, so
   it never says that none runs; it names no command,
   since such a machine needn't have the guard's, and says nothing of
-  how that unit stands, since the server keeps the reason its watch
-  first broke on. It promises no reading, though one comes within
-  seconds of that unit's start. The page
+  how that unit stands, which it can't know. The server tells the page
+  each new reason its watch is broken for, so a socket that comes back
+  and refuses, or whose daemon hangs up, moves the page to a daemon
+  that isn't answering, and one that goes again moves it back. That is
+  not the unit's ordinary failure: systemd holds this unit's socket, a
+  held socket takes a connection whether or not a daemon comes to
+  answer it, and such a try of the server's doesn't end while the
+  socket is held and its daemon neither answers nor hangs up. So with
+  the unit started and its daemon not answering, a page open since
+  before, or opened beside one, goes on saying the socket isn't there,
+  through a restart of the sites' server too, and a page opened with
+  none open says only that it is reaching its daemon; the mend for
+  that is the server's, a try that ends. It promises no reading,
+  though one comes within seconds of that unit's start. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
   that isn't answering.
-  Where its socket stands and nothing answers there, the page says its
+  Where its socket stands and refuses, or its daemon hangs up, the page says its
   daemon isn't answering, or, where it has drawn the account, keeps what it drew and
   says since when that isn't live and why. No reason reaches the
   foot with the socket's whole path, which takes lines the foot keeps no
@@ -2869,6 +2898,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
 | `src/pass/lines.rs`       | the lines a pass leaves in the log, and how its seconds were spent  |
+| `src/pass/measuring.rs`   | when a pass settles to measure, what that teaches and what stalls   |
 | `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
 | `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
 | `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |

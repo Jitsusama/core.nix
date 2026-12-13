@@ -42,9 +42,11 @@
   kept through its next try, the server back while the daemon is gone said broken over the
   account kept with why and no socket's path, a daemon the server never reached said
   unheard with no disk drawn, as its daemon's socket not being there where it
-  isn't and as not answering, with why and no path, where its socket refuses,
+  isn't, naming the unit the daemon's module holds that socket by, and as not answering,
+  with why and no path, where its socket refuses,
   each at a phone's width and a desk's and held to the skill's probes unfed, then live and
   as it opens once a daemon answers there with no disk yet and drawn once it tells one, a
+  page open where the socket isn't there following it as it comes to refuse and goes again, a
   record it can't read said so at the foot while the rest stays drawn with the disk shown
   named beside it, a disk that stands where the root's would named, a line of the feed the
   page couldn't take said until the records come whole again, a path or a folder's name an

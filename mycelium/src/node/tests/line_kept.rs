@@ -10,7 +10,7 @@ use super::*;
 // one before found it writes nothing, so a line a hand took away
 // stays away until the minute's look, which lays it again.
 #[tokio::test]
-async fn a_judgement_that_finds_no_seat_anew_writes_no_line_and_the_look_mends_it() {
+async fn a_judgement_that_finds_no_session_anew_writes_no_line_and_the_look_mends_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let skiff = keeping(dir.path(), &store);

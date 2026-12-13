@@ -20,7 +20,7 @@ use crate::node::tests::P4242;
 #[tokio::test]
 async fn a_session_names_its_own_holds_next_program_and_none_others() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let room = fenced(dir.path());
     let held = room.held.clone();
     tokio::task::spawn_blocking(move || {
         let named = |file: &str| -> Option<Value> {
@@ -211,6 +211,30 @@ const OWN: &str = "{\"named\":\"own\"}\n";
 /// ([`crate::hold::name_next`]).
 const OUTSIDE: &str = "{\"named\":true}\n";
 
+/// Words after `--session` that are no record's whole path: one that
+/// opens with no `/`, ends as no record does, is nothing but that
+/// ending, or holds a part that climbs, an empty part, a space or a
+/// line's end.
+const PATHS_OF_NO_RECORD: [&str; 11] = [
+    "s/one.jsonl",
+    "./s/one.jsonl",
+    "~/s/one.jsonl",
+    "/s/one",
+    "/s/one.json",
+    "/s/.jsonl",
+    "/.jsonl",
+    "/s/../one.jsonl",
+    "/s//one.jsonl",
+    "/s/o ne.jsonl",
+    "/s/one.jsonl\n",
+];
+
+/// The node of a machine laid under `dir` that says the agent fence
+/// of its hold 5e551011, this process below that hold's program.
+fn fenced(dir: &std::path::Path) -> crate::node::Shared<crate::store::memory::Memory> {
+    room_below(dir, Some("\"fence\""), Some(P4242))
+}
+
 /// What a model's flag may not be given after the session `id`: each
 /// a word that isn't a name, under the flag that lists models too,
 /// where each name of its list is judged by itself.
@@ -261,10 +285,10 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             serde_json::from_slice(&fs::read(&record).expect("its record")).expect("it is JSON");
         kept["command"] = json!(crate::sprout::command("hello", None));
         fs::write(&record, kept.to_string()).expect("its record is written");
-        let why = "a command named for a hold is pi, --session and a session's bare id, then \
-                   at most the model it runs (--model, --models, --provider, --thinking, \
-                   each with one word): what the hold starts within was chosen for that \
-                   program and no other";
+        let why = "a command named for a hold is pi, --session and a session's bare id or its \
+                   record's whole path, then at most the model it runs (--model, --models, \
+                   --provider, --thinking, each with one word): what the hold starts within \
+                   was chosen for that program and no other";
         let id = "01a24583-8364-767f-b626-0b2e14c90f66";
         let mut rows = vec![
             json!(["sh", "-c", "id"]),
@@ -282,7 +306,6 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             json!(["pi", "--model", "m"]),
             json!(["pi", "--session", ""]),
             json!(["pi", "--session", "-e"]),
-            json!(["pi", "--session", "/s/one.jsonl"]),
             json!(["pi", "--session", "one.jsonl"]),
             json!(["pi", "--session", "s/one"]),
             json!(["pi", "--session", id, "hello"]),
@@ -291,6 +314,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             json!(["pi", "--session", id, "--extension", "x.ts"]),
         ];
         rows.extend(words_that_name_no_model(id));
+        rows.extend(PATHS_OF_NO_RECORD.map(|word| json!(["pi", "--session", word])));
         for rest in rows {
             let mut other = client_of(&room);
             let ask = json!({"AgainOwn": {"command": rest, "at_once": true}});
@@ -301,7 +325,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
         }
         // What a seat names: its session's id and the model it began
         // with, whatever its hold's record opens with.
-        let seat = json!([
+        let session = json!([
             "pi",
             "--session",
             id,
@@ -315,12 +339,12 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             "high",
         ]);
         let mut rightful = client_of(&room);
-        let named = rightful.ask(&json!({"AgainOwn": {"command": seat, "at_once": true}}));
+        let named = rightful.ask(&json!({"AgainOwn": {"command": session, "at_once": true}}));
         assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
         let written: Option<Value> = fs::read(held.join("5e551011.again"))
             .ok()
             .and_then(|body| serde_json::from_slice(&body).ok());
-        assert_eq!(written, Some(seat), "as it named it, word for word");
+        assert_eq!(written, Some(session), "as it named it, word for word");
         let mut plain = client_of(&room);
         let named = plain.ask(&json!({"AgainOwn": {"command": ["pi", "--session", "one_2"]}}));
         assert!(named.get("Ok").is_some(), "an id of its own shape: {named}");
@@ -332,6 +356,34 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
         let mut listing = client_of(&room);
         let named = listing.ask(&json!({"AgainOwn": {"command": patterns}}));
         assert!(named.get("Ok").is_some(), "patterns in a list: {named}");
+    })
+    .await
+    .expect("the worker's run");
+}
+
+// A session whose record lies under another folder than the one its
+// hold begins in can't be named by its bare id: pi then asks, at the
+// hold's terminal, whether to fork it there, and nobody is at a
+// machine's hold to answer. Named by its record's whole path pi
+// opens that record and asks nothing, so the node takes the path as
+// it takes the id, and the model's flags after it.
+#[tokio::test]
+async fn a_session_is_named_again_by_its_records_whole_path() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = fenced(dir.path());
+    let held = skiff.held.clone();
+    tokio::task::spawn_blocking(move || {
+        let record = "/home/kite/.pi/agent/sessions/--s-t--/\
+                      2026-12-04T20-37-05-745Z_01a24583-8364-767f-b626-0b2e14c90f66.jsonl";
+        let by_path = json!(["pi", "--session", record, "--model", "openai/gpt-5:high"]);
+        let mut pathed = client_of(&skiff);
+        let named = pathed.ask(&json!({"AgainOwn": {"command": by_path, "at_once": true}}));
+        assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+        let written: Option<Value> = fs::read(held.join("5e551011.again"))
+            .ok()
+            .and_then(|body| serde_json::from_slice(&body).ok());
+        assert_eq!(written, Some(by_path), "its path as it was named, whole");
+        assert!(held.join("5e551011.wake").exists(), "and woken at once");
     })
     .await
     .expect("the worker's run");

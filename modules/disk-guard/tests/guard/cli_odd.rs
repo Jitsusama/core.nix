@@ -445,6 +445,48 @@ fn a_pass_s_row_says_what_it_left_only_for_sessions_where_it_left_any() {
     );
 }
 
+// On 13 December a laptop's upkeep was offered 12,832 dead folders and
+// ended unfinished having judged 434, and nothing said how many of the
+// rest were due. What it was offered is no measure: a row from before
+// passes said what was due says nothing of what is left.
+#[test]
+fn a_pass_cut_by_its_length_says_in_its_row_how_many_due_are_left() {
+    let offers = [
+        r#","offered":12832,"judged":434"#,
+        r#","offered":12832,"judged":434,"due":9000"#,
+        r#","offered":7,"judged":5,"due":3"#,
+    ];
+    let (ends, said) = rows_of_passes(
+        r#""band":"healthy","end":"unfinished","freed":0,"seconds":1244.0,"why":"upkeep""#,
+        &offers,
+        &["unfinished"],
+        Room::Unbounded,
+    );
+    assert_eq!(
+        ends,
+        [
+            "unfinished in 20 m 44 s",
+            "unfinished with 8566 of the 9000 due left in 20 m 44 s",
+            "unfinished with 0 of the 3 due left in 20 m 44 s",
+        ],
+        "a row from before, one with some due left and one that judged more than was \
+         due read otherwise: {said}"
+    );
+    for end in ["exhausted", "stalled", "stopped", "reached"] {
+        let (ends, said) = rows_of_passes(
+            &format!(r#""band":"healthy","end":"{end}","freed":0,"seconds":2.0,"why":"upkeep""#),
+            &offers[1..2],
+            &[end],
+            Room::Unbounded,
+        );
+        assert_eq!(
+            ends,
+            [format!("{end} in 2 s")],
+            "a pass that ended {end} said what its length left: {said}"
+        );
+    }
+}
+
 /// The row a pass stopped as it settles ends with, as the guard writes
 /// it: on 11 December a healthy laptop's pass took one install in 568
 /// seconds and was stopped so.
@@ -465,6 +507,7 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
             r#","rested":0.2,"settled":0.3,"batches":1,"unmeasured":1048576"#,
             r#","rested":2.0,"settled":1.0,"batches":1,"unmeasured":0"#,
             r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
+            r#","rested":600.0,"settled":0.0,"batches":0,"unmeasured":0"#,
         ],
         &["failed: settling", "B taken"],
         Room::Unbounded,
@@ -476,11 +519,12 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
             failed.to_owned(),
             failed.to_owned(),
             format!("B taken unmeasured; {failed}"),
-            format!("{failed}, 2 s resting and 1 s settling 1 batch"),
-            format!("B taken unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 batches"),
+            format!("{failed}, 2 s resting and 1 s settling once"),
+            format!("B taken unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 times"),
+            format!("{failed}, 10 m resting"),
         ],
-        "a row from before, two of a pass in a hurry, one of one batch and one that waited \
-         read otherwise: {said}"
+        "a row from before, two of a pass in a hurry, one of one batch, one that waited and \
+         one that never settled read otherwise: {said}"
     );
     assert!(
         said.contains("  1.0 MiB taken unmeasured; ")

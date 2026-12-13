@@ -5,8 +5,9 @@
 //! writers' gate and its second step where main moves under it, and
 //! says what is still to run by which of the head's files main moved.
 //! None of them: nothing. Pages alone, `PROTOCOL.md`, a page under
-//! `protocol/` or `RETRIES.md`: the four programs that read the
-//! pages, and rumdl, on the merge's tree, and the library's tests
+//! `protocol/` or `RETRIES.md`: the two programs that read the
+//! pages, the pages' own cases and rumdl, on the merge's tree, and
+//! the library's tests
 //! with them where the head touches the crate's code and no earlier
 //! merge's tree was run. Any other file: the library's tests whole
 //! and each test program the head adds or changes, on that tree. A
@@ -67,9 +68,13 @@
 //! A git that couldn't make the merge, or gave no id for a file's
 //! change at the head, is no conflict and no moved id: the head is
 //! told its road wasn't read, and that it is its writer's to read.
+//!
+//! Whether a run made on a merge's tree still stands once main has
+//! moved past the main it was made with is told beside the road
+//! (`past.rs`).
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::state::short;
@@ -167,9 +172,12 @@ pub struct Under<'a> {
     pub tree: Option<&'a str>,
 }
 
-/// What is still to run where main moved pages alone.
-const PAGES_RUN: &str = "`cargo test --test written --test mission_written --test sources \
-     --test pinned` and rumdl, main having moved pages alone, and with them, where the head \
+/// What is still to run where main moved pages alone: each reader
+/// of a page that `mycelium/AGENTS.md` names for that run, where a
+/// case of the crate's holds the names to what its tree shows.
+const PAGES_RUN: &str = "`cargo test --test written --test mission_written`, \
+     `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/ in the \
+     crate's shell and rumdl, main having moved pages alone, and with them, where the head \
      touches the crate's code and no earlier merge's tree was run, the library's tests whole \
      and every test program the head adds or changes; the landing line says that tree's id \
      and the main it was made with, and, where an earlier merge's tree was run, that tree's \
@@ -214,8 +222,9 @@ const OWNERS: &str = "a gate and a second step that passed stand only where each
 const OWNERS_RUN: &str = "the library's tests whole and every test program the head adds or \
      changes; the landing line quotes the line that moved and says each id both ways";
 
-/// Whether `file` is one of the folder's pages, which four test
-/// programs and rumdl read and no other code does.
+/// Whether `file` is one of the folder's pages, which the two test
+/// programs and the script [`PAGES_RUN`] names read, and rumdl, and
+/// which no Rust under the folder's `src` takes in.
 fn page(file: &str) -> bool {
     file.strip_prefix(JUDGED).is_some_and(|within| {
         within == "PROTOCOL.md" || within == "RETRIES.md" || within.starts_with("protocol/")
@@ -615,11 +624,38 @@ pub(super) fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<S
     }
 }
 
-/// [`told`] of `commit`, which moves `moves` under the folder, by
-/// what git says of it and `main` in the repository at `repo`: each
-/// id as the folder's binding makes it, the path taken from the
-/// folder. What git failed at, where it did.
-fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String, String> {
+/// What git says of a head and the main it was read against.
+pub(super) struct Meeting {
+    /// The repository's top, or where it was asked, having none.
+    pub repo: PathBuf,
+    /// The main, by its whole name.
+    pub main: String,
+    /// Their merge base.
+    pub base: String,
+    /// The tree git merges the two as, where main moved a file of
+    /// the head's and the two merge with no conflict.
+    pub tree: Option<String>,
+    /// The head's files main moved too, each with its ids.
+    pub shared: Vec<Shared>,
+}
+
+/// Whether a shared file's change stands over the merge as at the
+/// head: by its id, or, for a file of Rust whose id moved, by the id
+/// of its own lines alone.
+pub(super) fn stands(shared: &Shared) -> bool {
+    !apart(shared) || (shared.merged.is_some() && shared.own.as_ref().is_some_and(Own::same))
+}
+
+/// Where `commit`, which moves `moves` under the folder, meets `main`
+/// in the repository at `repo`: each id as the folder's binding makes
+/// it, the path taken from the folder. What git failed at, where it
+/// did.
+pub(super) fn meet(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    moves: &[&str],
+) -> Result<Meeting, String> {
     // Git reads a path from the folder it runs in, and the folder's
     // writers ask from inside it: there each id's diff would name no
     // file. A repository with no checkout has no folder to be below.
@@ -687,15 +723,29 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
         }
         shared.push(read);
     }
+    Ok(Meeting {
+        repo: repo.to_owned(),
+        main,
+        base,
+        tree,
+        shared,
+    })
+}
+
+/// [`told`] of `commit`, which moves `moves` under the folder, by
+/// what git says of it and `main` in the repository at `repo`. What
+/// git failed at, where it did.
+fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String, String> {
+    let met = meet(repo, commit, main, moves)?;
     let road = told(&Under {
         head: commit,
-        main: &main,
-        base: &base,
+        main: &met.main,
+        base: &met.base,
         moves: moves.len(),
-        shared: &shared,
-        tree: tree.as_deref(),
+        shared: &met.shared,
+        tree: met.tree.as_deref(),
     });
-    Ok(match lays_a_taker(repo, &base, commit, moves) {
+    Ok(match lays_a_taker(&met.repo, &met.base, commit, moves) {
         Some(besides) => format!("{road}; and {besides}"),
         None => road,
     })
@@ -724,6 +774,8 @@ pub fn here(repo: &Path, commit: &str, main: &str, files: &[String]) -> Option<S
         )
     }))
 }
+
+pub mod past;
 
 #[cfg(test)]
 mod own_tests;

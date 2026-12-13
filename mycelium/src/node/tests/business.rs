@@ -37,14 +37,14 @@ async fn business(skiff: &Home, settled: impl Fn(&Value) -> bool) -> Value {
 // any link is ended, the node says of each machine it links what it
 // has there, so the number is read at home and not guessed.
 #[tokio::test]
-async fn a_room_is_said_with_its_living_sessions_and_an_empty_one_with_nothing() {
+async fn a_machine_is_said_with_its_living_sessions_and_an_empty_one_with_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    machines[0].opens(&[]).await;
+    machines[1].opens(&[]).await;
     let lives = [runs("s-one", "ONEAAA"), runs("s-two", "TWOAAA")];
-    rooms[0].says(&lives).await;
+    machines[0].says(&lives).await;
 
     let whole = json!([
         {"machine": "tern", "sessions": 2},
@@ -74,9 +74,9 @@ async fn a_room_is_said_with_its_living_sessions_and_an_empty_one_with_nothing()
 async fn a_parked_session_is_said_apart_and_its_room_is_none_with_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    machines[0].opens(&[]).await;
+    machines[1].opens(&[]).await;
     let parked = |session: &str, address: &str| {
         told(json!({
             "session": session, "addresses": [address], "groups": [], "state": "parked",
@@ -84,8 +84,8 @@ async fn a_parked_session_is_said_apart_and_its_room_is_none_with_nothing() {
         }))
     };
     let lives = [runs("s-one", "ONEAAA"), parked("s-two", "TWOAAA")];
-    rooms[0].says(&lives).await;
-    rooms[1].says(&[parked("s-three", "THREEA")]).await;
+    machines[0].says(&lives).await;
+    machines[1].says(&[parked("s-three", "THREEA")]).await;
 
     let whole = json!([
         {"machine": "tern", "sessions": 1, "parked": 1},
@@ -107,8 +107,8 @@ async fn a_parked_session_is_said_apart_and_its_room_is_none_with_nothing() {
 async fn a_session_whose_end_was_heard_is_counted_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &[]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &[]);
+    let tern = &mut machines[0];
     tern.opens(&[]).await;
     tern.says(&[runs("s-one", "ONEAAA")]).await;
     let lived = json!([{"machine": "tern", "sessions": 1}]);
@@ -130,17 +130,17 @@ async fn a_session_whose_end_was_heard_is_counted_no_more() {
 async fn a_machine_whose_link_ended_is_none_this_node_links() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
-    rooms[0].says(&[runs("s-one", "ONEAAA")]).await;
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    machines[0].opens(&[]).await;
+    machines[1].opens(&[]).await;
+    machines[0].says(&[runs("s-one", "ONEAAA")]).await;
     let both = json!([
         {"machine": "tern", "sessions": 1},
         {"machine": "wren"},
     ]);
     business(&skiff, |said| said["linked"] == both).await;
 
-    rooms[0].stops().await;
+    machines[0].stops().await;
 
     let one = json!([{"machine": "wren"}]);
     let said = business(&skiff, |said| said["linked"] == one).await;
@@ -203,13 +203,13 @@ fn what_a_node_has_on_its_links_is_answered_apart_from_its_one_thread() {
 async fn a_session_that_waits_for_work_is_counted_as_living() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &[]);
-    rooms[0].opens(&[]).await;
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &[]);
+    machines[0].opens(&[]).await;
     let waits = told(json!({
         "session": "s-one", "addresses": ["ONEAAA"], "groups": [], "state": "listening",
         "at": jiff::Timestamp::now().to_string(),
     }));
-    rooms[0].says(&[waits]).await;
+    machines[0].says(&[waits]).await;
 
     let lives = json!([{"machine": "tern", "sessions": 1}]);
     business(&skiff, |said| said["linked"] == lives).await;
@@ -228,9 +228,9 @@ async fn a_session_that_waits_for_work_is_counted_as_living() {
 async fn a_session_held_out_of_reach_is_counted_as_living() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[0].says(&[runs("s-one", "ONEAAA")]).await;
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &[]);
+    machines[0].opens(&[]).await;
+    machines[0].says(&[runs("s-one", "ONEAAA")]).await;
     let lives = json!([{"machine": "tern", "sessions": 1}]);
     business(&skiff, |said| said["linked"] == lives).await;
 
@@ -260,12 +260,12 @@ async fn a_session_held_out_of_reach_is_counted_as_living() {
 // pull that rests a link must weigh them; this holds what is said
 // until it does.
 #[tokio::test]
-async fn a_room_that_tells_of_the_room_beside_it_is_said_with_nothing_of_that() {
+async fn a_machine_that_tells_of_the_room_beside_it_is_said_with_nothing_of_that() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    rooms[0].opens(&["wren"]).await;
-    rooms[0].says(&[tells("s-wren", "WRENAA", "wren")]).await;
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    machines[0].opens(&["wren"]).await;
+    machines[0].says(&[tells("s-wren", "WRENAA", "wren")]).await;
     skiff.lists_one("s-wren").await;
 
     let said = business(&skiff, |_| true).await;
@@ -285,8 +285,8 @@ async fn a_room_that_tells_of_the_room_beside_it_is_said_with_nothing_of_that() 
 async fn a_machine_a_process_apart_holds_the_claim_of_is_no_row() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &[]);
-    rooms[0].opens(&[]).await;
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &[]);
+    machines[0].opens(&[]).await;
     let apart = store.apart();
     let claim = apart.claim("gull").expect("the store answers");
     assert!(claim.is_some(), "a process apart claims gull");
@@ -305,7 +305,7 @@ async fn a_machine_a_process_apart_holds_the_claim_of_is_no_row() {
 async fn a_node_that_links_no_machine_still_names_what_it_weighs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, _rooms) = home(dir.path(), &store, &[], &[]);
+    let (skiff, _machines) = home(dir.path(), &store, &[], &[]);
 
     let said = business(&skiff, |_| true).await;
 

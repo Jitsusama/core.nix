@@ -60,7 +60,7 @@ fn quiet(said: link::Frame) -> link::Frame {
 // so a reader holds a machine as empty of each thing named, and of
 // nothing else.
 #[tokio::test]
-async fn a_room_nothing_weighed_keeps_is_said_to_rest_with_each_thing_the_node_weighs() {
+async fn a_machine_nothing_weighed_keeps_is_said_to_rest_with_each_thing_the_node_weighs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "osprey", "tern", "wren"];
@@ -112,7 +112,7 @@ async fn a_room_nothing_weighed_keeps_is_said_to_rest_with_each_thing_the_node_w
 // says no room at all, and one that says the room its kernel feels
 // with no runs in it, which is what a room sends (council 000013).
 #[tokio::test]
-async fn a_room_that_says_none_of_its_runs_is_kept_by_a_name_apart_from_a_run() {
+async fn a_machine_that_says_none_of_its_runs_is_kept_by_a_name_apart_from_a_run() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "tern", "wren"];
@@ -149,7 +149,7 @@ async fn a_room_that_says_none_of_its_runs_is_kept_by_a_name_apart_from_a_run() 
 // a link let rest then would strand the start. The node counts it
 // toward the room's load for a while; for as long, the room is kept.
 #[tokio::test]
-async fn a_room_a_start_is_on_its_way_to_is_kept() {
+async fn a_machine_a_start_is_on_its_way_to_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _claims) = linking(dir.path(), &ROOMS);
     assert_eq!(
@@ -171,7 +171,7 @@ async fn a_room_a_start_is_on_its_way_to_is_kept() {
 // held program there, so only its asker's node sees it. Its lines
 // come back over the link, so the room is kept till the run ends.
 #[tokio::test]
-async fn a_room_a_run_was_handed_on_to_is_kept_till_the_run_ends() {
+async fn a_machine_a_run_was_handed_on_to_is_kept_till_the_run_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _claims) = linking(dir.path(), &ROOMS);
 
@@ -208,7 +208,7 @@ fn sharing(shared: &mut Shared<Memory>, dir: &Path) -> Arc<Places> {
 // to and the room asked are both kept while its mark stands. A quest
 // only shared with a room keeps none: nothing reads its copy there.
 #[tokio::test]
-async fn the_rooms_a_carry_the_node_asked_names_are_kept_while_it_is_asked() {
+async fn the_machines_a_carry_the_node_asked_names_are_kept_while_it_is_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut shared, _claims) = linking(dir.path(), &ROOMS);
     let places = sharing(&mut shared, dir.path());
@@ -243,7 +243,7 @@ async fn the_rooms_a_carry_the_node_asked_names_are_kept_while_it_is_asked() {
 // hand, so every room reads as one that may: a node that can't read
 // its own folder says no link would rest.
 #[tokio::test]
-async fn a_node_that_cant_list_its_carries_keeps_each_room_for_one() {
+async fn a_node_that_cant_list_its_carries_keeps_each_machine_for_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut shared, _claims) = linking(dir.path(), &ROOMS);
     let places = sharing(&mut shared, dir.path());

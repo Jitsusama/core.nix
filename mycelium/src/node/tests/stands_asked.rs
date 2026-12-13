@@ -542,7 +542,7 @@ async fn an_ask_names_two_hundred_and_fifty_six_ids_at_most() {
 // marks of parks can't be read, a look or none: nothing here says
 // then that it isn't parked to be woken.
 #[tokio::test]
-async fn a_seat_whose_hold_is_over_is_answered_with_no_presence_of_it() {
+async fn a_session_whose_hold_is_over_is_answered_with_no_presence_of_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 2);
     let store = Memory::default();

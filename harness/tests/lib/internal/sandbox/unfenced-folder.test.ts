@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runtimeCompileFolderOf } from "../../../../lib/internal/fence/compile-cache-place.ts";
+import { hiddenHome } from "../../../../lib/internal/fence/fence-hidden.ts";
 import {
 	SANDBOX_VARIABLE,
 	STRICT,
@@ -187,6 +188,34 @@ describe("a working folder the sandbox won't let commands write", () => {
 		}
 	});
 
+	it("is one inside or holding a place the machine hides of its own, and no such folder on a machine that names none", () => {
+		const hides = hiddenHome({
+			places: [{ home: ".local/state/tideline/" }],
+			from: join(home, ".config/pi/tern/config.json"),
+		});
+		const inside = join(home, ".local/state/tideline/skiff");
+		const beside = join(home, "kestrel");
+		mkdirSync(inside, { recursive: true });
+		mkdirSync(beside, { recursive: true });
+
+		expect(
+			unfencedFolder(inside, home, ASKED, { mac: false, hides }),
+			"a folder in the place",
+		).toContain("a path the fence hides or keeps read-only");
+		expect(
+			hiddenFolder(inside, home, ASKED, { mac: false, hides }),
+			"pi's file tools read nothing there either",
+		).toContain("won't let pi's file tools read");
+		expect(
+			hiddenFolder(inside, home, ASKED, { mac: false }),
+			"a machine that names no such row hides nothing there",
+		).toBeUndefined();
+		expect(
+			unfencedFolder(beside, home, ASKED, { mac: false, hides }),
+			"a folder beside it",
+		).toBeUndefined();
+	});
+
 	it("is one holding or inside a path the fence hides or keeps read-only, and not a tree the work tool cut", () => {
 		const trees = join(home, ".local/state/pi/agentic-harness.pi/work/trees");
 		const place = { treesRoot: trees, mac: false };
@@ -197,7 +226,6 @@ describe("a working folder the sandbox won't let commands write", () => {
 			".pi/agent/extensions",
 			".local/state/pi/agentic-harness.pi/fence-stage",
 			".local/state/pi/agentic-harness.pi/fence-stage/s",
-			".local/state/aquifer-cell",
 			".local/share",
 		]) {
 			expect(

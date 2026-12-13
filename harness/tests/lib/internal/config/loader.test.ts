@@ -1,8 +1,12 @@
+import { writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadPackageConfig } from "../../../../lib/internal/config/loader.ts";
+import {
+	loadPackageConfig,
+	loadPackageConfigSync,
+} from "../../../../lib/internal/config/loader.ts";
 
 describe("loadPackageConfig", () => {
 	let dir: string;
@@ -86,5 +90,53 @@ describe("loadPackageConfig", () => {
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("expected failure");
 		expect(result.error).toMatch(/sections/i);
+	});
+
+	// The fence reads the file in one step, and a second reader that
+	// parted from the first would settle a file two ways.
+	it.each([
+		["no file", undefined],
+		["an envelope", JSON.stringify({ sections: { some: { key: 1 } } })],
+		["a key beside the sections", JSON.stringify({ some: 1, sections: {} })],
+		["malformed JSON", "{ not json"],
+		["a root that is no object", "[1]"],
+		["sections that are no object", JSON.stringify({ sections: 7 })],
+	])("is read the same at once, for %s", async (_what, text) => {
+		const path = join(dir, "config.json");
+		if (text !== undefined) await writeFile(path, text, "utf8");
+
+		expect(loadPackageConfigSync(path)).toEqual(await loadPackageConfig(path));
+	});
+
+	it("says a file it can't open couldn't be read, at once as well", () => {
+		// A folder stands where the file goes, which no reader opens.
+		const result = loadPackageConfigSync(dir);
+
+		expect(result).toMatchObject({ ok: false, path: dir });
+		if (result.ok) throw new Error("expected failure");
+		expect(result.error).toMatch(/could not read/i);
+	});
+
+	// What refuses to run on a config it can't read says how it failed,
+	// so whoever mends it knows whether to open, to rewrite or to
+	// reshape the file.
+	it.each([
+		["malformed JSON", "{ not json", "parse"],
+		["a root that is no object", "[1]", "envelope"],
+		["a version that is text", JSON.stringify({ version: "1" }), "envelope"],
+		["sections that are no object", '{"sections":7}', "envelope"],
+	] as const)("says how it failed on %s", (_what, text, how) => {
+		const path = join(dir, "config.json");
+		writeFileSync(path, text);
+
+		expect(loadPackageConfigSync(path)).toMatchObject({ ok: false, how });
+	});
+
+	it("says a file it can't open failed at the read, with the system's code", () => {
+		expect(loadPackageConfigSync(dir)).toMatchObject({
+			ok: false,
+			how: "read",
+			code: "EISDIR",
+		});
 	});
 });

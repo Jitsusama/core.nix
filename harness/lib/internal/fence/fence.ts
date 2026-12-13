@@ -99,7 +99,7 @@ import {
 } from "./fence-gcloud-ssh.ts";
 import { githubDoorArgs } from "./fence-github.ts";
 import { renderNodeArgs } from "./fence-gpu.ts";
-import { FENCE_HIDDEN } from "./fence-hidden.ts";
+import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	cachesWithin,
 	READ_ONLY,
@@ -391,6 +391,14 @@ export interface FencePlace extends Worktrees {
 	 */
 	readonly alsoHidden?: readonly string[];
 	/**
+	 * Every path from the home the fence hides, the package's list with
+	 * the machine's own rows (`hiddenHome` in `fence-hidden.ts`). Left
+	 * out, it is read from the machine's config as this place is used,
+	 * so a caller that forgets it still hides what its machine asked;
+	 * whoever judges many paths for one call reads it once and hands it.
+	 */
+	readonly hidden?: readonly string[];
+	/**
 	 * The folders in the temporary folder that pi and node outside keep
 	 * compiled code in (`fence-temp-caches.ts`), `tempCodeCaches()` unless
 	 * a test names its own.
@@ -636,6 +644,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 			place.home,
 			disk,
 			[...beforeHidden, ...afterHidden, ...(place.laidAfter ?? [])],
+			place.hidden ?? hiddenHome(machineHidden(place.home)),
 			place.alsoHidden,
 		),
 		...afterHidden,
@@ -707,19 +716,21 @@ function deviceGrantable(path: string, disk: Disk): boolean {
 /**
  * Private keys and tokens outside `~/.ssh`, emptied inside, as paths from
  * the home folder, from `data/fence-hidden.json` (`fence-hidden.ts`, which
- * says why each is there).
+ * says why each is there): the package's own, for every machine. What a
+ * fence hides is these and its machine's rows (`FencePlace.hidden`).
  */
 export const HIDDEN: readonly string[] = FENCE_HIDDEN.home;
 
 /**
  * A hidden path's place in the home folder, and whether it is a folder:
- * the hidden list's, and `also`'s beyond it.
+ * each of `hidden`, and `also`'s beyond it.
  */
 function hiddenIn(
 	home: string,
+	hidden: readonly string[],
 	also: readonly string[] = [],
 ): { path: string; folder: boolean }[] {
-	return [...HIDDEN, ...also].map((hidden) => {
+	return [...hidden, ...also].map((hidden) => {
 		const folder = hidden.endsWith("/");
 		// join keeps a trailing slash, which no resolved path has.
 		return { path: join(home, folder ? hidden.slice(0, -1) : hidden), folder };
@@ -734,11 +745,12 @@ function hiddenIn(
  * readable at the folder it leads to.
  */
 function refusedIn(
-	home: string,
+	place: FencePlace,
 	disk: Disk,
 ): { path: string; folder: boolean }[] {
+	const { home } = place;
 	const kept = [
-		...hiddenIn(home),
+		...hiddenIn(home, place.hidden ?? hiddenHome(machineHidden(home))),
 		{ path: join(home, NPMRC), folder: false },
 		{ path: join(home, DOCKER_CONFIG), folder: false },
 	];
@@ -830,12 +842,14 @@ interface Emptied {
  * every command, as a history file linked into a hidden zsh folder would;
  * so is an entry lying in another hidden folder. A link is followed
  * only where `leadsAside` lets it, given the rest of the fence, `others`.
- * `also` names entries hidden beyond the list (`FencePlace.alsoHidden`).
+ * `hidden` is the list (`FencePlace.hidden`), and `also` names entries
+ * hidden beyond it (`FencePlace.alsoHidden`).
  */
 function hiddenArgs(
 	home: string,
 	disk: Disk,
 	others: readonly string[],
+	hidden: readonly string[],
 	also?: readonly string[],
 ): string[] {
 	// The home's read-only entries lie under its one read-only bind, yet
@@ -846,7 +860,7 @@ function hiddenArgs(
 			spellings(path, disk).map((at) => ({ at, sealed: false })),
 		),
 	];
-	const emptied = hiddenIn(home, also).flatMap(
+	const emptied = hiddenIn(home, hidden, also).flatMap(
 		({ path, folder }): Emptied[] => {
 			const link = disk.kind(path) === "link";
 			const over = link ? disk.real?.(path) : path;
@@ -1566,7 +1580,7 @@ export function fenceRefusesRead(
 	// open files are pipes and sockets no fenced command could reach.
 	if (/^\/proc\/(\d+|thread-self)(\/|$)/.test(path)) return true;
 	if (buildersSecret(path)) return true;
-	const refused = refusedIn(place.home, disk).some(({ path: at, folder }) =>
+	const refused = refusedIn(place, disk).some(({ path: at, folder }) =>
 		folder ? path === at || path.startsWith(`${at}/`) : path === at,
 	);
 	if (refused) return true;
@@ -1627,7 +1641,7 @@ export function fenceHidesBeneath(
 					.filter((entry) => !SSH_KEPT.test(entry))
 					.map((entry) => join(ssh, entry));
 	const candidates = [
-		...refusedIn(place.home, disk).map(({ path: at }) => at),
+		...refusedIn(place, disk).map(({ path: at }) => at),
 		...sshSecrets,
 		...lenderFolders(disk),
 		...(place.runtimeDir === undefined ? [] : [place.runtimeDir]),

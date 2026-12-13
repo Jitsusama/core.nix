@@ -15,11 +15,13 @@
 # takes the other's, and a tint or ground that isn't a colour is left out and
 # said, never written in; a second run changes no file; a broken record keeps
 # the last build; a root with no sites.json is left alone; a proposal grows
-# with what's to try and says what it is; a row Nix declares
+# with what's to try and says what it is, and every kind the home has a word
+# for has a bed to grow in; a row Nix declares
 # stands in for the record's, or goes first, and rows.json says every row
 # listed as it was written, in the home's order, but for a recorded row's
 # claim on a kind a declared row is home to, left out and said; a recorded
-# row whose path leads off the sites is left out and said, and a declared one
+# row whose path leads off the sites is left out, said once on standard error
+# and counted in the home's own line, and a declared one
 # fails the build; and a document loading a script file of its own is named, on any of
 # its pages, however its tag is spelled and even past a byte that isn't UTF-8,
 # while one loading only the kit's, and an app loading its own, are not.
@@ -272,7 +274,7 @@ said=$("$python" "$sources/home.py" "$sources" "$work/claimed" "$work/claimed/ki
   "$work/declared.json")
 taken="homes left to the declared sites: 'tree' from 'notes/', 'heron' from 'notes/',"
 taken+=" 'heron' from './shed/'"
-taken="left out '../up/', no path of ours; $taken"
+taken="left out 1 row; $taken"
 [ "$said" = "home: 7 sites, 0 kept; strips on 0 pages; $taken" ] ||
   fail "with recorded rows claiming declared homes, it said: $said"
 # Each row as written, but for the homes taken from notes/ and ./shed/.
@@ -314,6 +316,8 @@ grep -q '<span class="name">The grove</span>' "$work/fresh/sites/index.html" ||
 # A row whose path leads anywhere but a page of the sites' own is left out of
 # every list, and said, while the rest are built, however a browser would
 # read it: a leading space or a tab inside is dropped before the scheme is.
+# Each is named once, on a line of its own on standard error that says its
+# place, and the home's own line only counts them.
 mkdir -p "$work/strays"
 cat > "$work/strays/sites.json" << 'EOF'
 {"sites": [
@@ -334,11 +338,21 @@ cat > "$work/strays/sites.json" << 'EOF'
   {"path": "tern/", "name": "Tern", "kind": "mock"}
 ]}
 EOF
-said=$("$python" "$sources/home.py" "$sources" "$work/strays" "$work/strays/kit/theme.css")
-left="left out 'javascript:x()', '//gull.example/', '../up/', 'a\\\\b/', ' javascript:x()',"
-left+=" 'java\\tscript:x()', '', '/root/', './.dot/', '٣/', 5,"
-left+=" 'tern/.hidden/', 'tern/javascript:x()', no path of ours"
-[[ $said == *"; $left" ]] || fail "the strays weren't said: $said"
+said=$("$python" "$sources/home.py" "$sources" "$work/strays" "$root/kit/theme.css" \
+  2> "$work/strays.said")
+[[ $said == *"; left out 13 rows" ]] || fail "the strays weren't counted: $said"
+plain="steps of letters, digits and -._~, none starting with a dot"
+place=0
+want=
+for stray in '"javascript:x()"' '"//gull.example/"' '"../up/"' '"a\\b/"' '" javascript:x()"' \
+  '"java\tscript:x()"' '""' '"/root/"' '"./.dot/"' '"٣/"' 5 '"tern/.hidden/"' \
+  '"tern/javascript:x()"'; do
+  place=$((place + 1))
+  want+="home: row $place of sites.json has the path $stray, no path of ours ($plain): left out"
+  want+=$'\n'
+done
+told=$(< "$work/strays.said")
+[ "$told"$'\n' = "$want" ] || fail "the strays weren't each said once: $told"
 for listing in index.html index.md llms.txt rows.json; do
   [ -f "$work/strays/$listing" ] || fail "the strays left no $listing"
   ! grep -q 'Stray' "$work/strays/$listing" || fail "a stray row was listed in $listing"
@@ -380,6 +394,22 @@ grep -q '^- \[The plan\](plan/) (proposal, 3 Dec)' "$work/asked/index.md" ||
   fail "the twin doesn't say a proposal is one"
 grep -q '<span>Proposal</span> <span>as of 3 Dec</span>' "$work/asked/plan/index.html" ||
   fail "a proposal's strip doesn't say Proposal"
+# Every kind the home has a word for has a bed to grow in. A growing row of
+# each, read from the builder's own table, is on the page, so a kind given a
+# word and no bed fails here rather than going unlisted.
+mkdir -p "$work/beds"
+worded=$("$python" -B -c 'import json, sys
+sys.path.insert(0, sys.argv[1])
+import home
+rows = [{"path": f"{kind}/", "name": f"A {kind}", "kind": kind} for kind in home.KINDS]
+json.dump({"sites": rows}, open(sys.argv[2], "w"))
+print(*home.KINDS)' "$sources" "$work/beds/sites.json")
+"$python" "$sources/home.py" "$sources" "$work/beds" "$root/kit/theme.css" > /dev/null
+[ -n "$worded" ] || fail "the builder's table of kinds names none"
+for kind in $worded; do
+  grep -q "<span class=\"name\">A $kind</span>" "$work/beds/index.html" ||
+    fail "a growing $kind is in no bed of the home, though the home has a word for it"
+done
 # A stray path Nix declared is the build's fault, so it fails rather than
 # leaving the site out.
 mkdir -p "$work/astray"

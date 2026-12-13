@@ -13,7 +13,7 @@ use super::{AT, booked, told};
 // started it keeps the word on its book's line, and the session
 // reads it where it reads who started its hold, whoever that was.
 #[tokio::test]
-async fn a_seat_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_start_so() {
+async fn a_session_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_start_so() {
     for (by, started_by, told_by) in [
         (
             json!({"Agent": "strict"}),
@@ -44,7 +44,7 @@ async fn a_seat_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_start_s
 // nothing is told nothing of it, as the newest start under its id
 // is the one it runs in.
 #[tokio::test]
-async fn a_seat_is_told_nothing_of_it_once_a_newer_start_of_its_hold_says_nothing() {
+async fn a_session_is_told_nothing_of_it_once_a_newer_start_of_its_hold_says_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), None);
     let said = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": "OSPREY",

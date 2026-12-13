@@ -101,7 +101,7 @@ async fn leader_wakes(shared: &Shared<Memory>, after: i64) {
 // is judged as home judges it, and none kept out before that as a
 // question from a session that leads it not.
 #[tokio::test]
-async fn a_line_to_a_parked_seats_group_that_gives_no_turn_at_home_wakes_it_not() {
+async fn a_line_to_a_parked_sessions_group_that_gives_no_turn_at_home_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = led_room(room.path(), Some("7WRKR1")).await;
     let quiet = [
@@ -122,7 +122,7 @@ async fn a_line_to_a_parked_seats_group_that_gives_no_turn_at_home_wakes_it_not(
 // whose name its own only opens with, and a pivot to another seat.
 // Their sender leads the seat here too.
 #[tokio::test]
-async fn a_pivot_or_question_to_a_group_a_parked_seat_is_not_in_wakes_it_not() {
+async fn a_pivot_or_question_to_a_group_a_parked_session_is_not_in_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = led_room(room.path(), Some("7WRKR1")).await;
     let quiet = [
@@ -142,7 +142,7 @@ async fn a_pivot_or_question_to_a_group_a_parked_seat_is_not_in_wakes_it_not() {
 // leads itself. No line but its own comes from its leader then, so
 // what ends the case shows only that a line can wake the seat.
 #[tokio::test]
-async fn a_pivot_or_question_a_parked_seat_sent_itself_wakes_it_not() {
+async fn a_pivot_or_question_a_parked_session_sent_itself_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = led_room(room.path(), Some("3WRKR5")).await;
     let its_own = |after: i64, to: &str, intent: &str| {
@@ -175,7 +175,7 @@ async fn a_pivot_or_question_a_parked_seat_sent_itself_wakes_it_not() {
 // leader's pivot. A pivot reaches a seat by its address, by every
 // session, by a group it is in or by one above that.
 #[tokio::test]
-async fn a_pivot_that_reaches_a_parked_seat_wakes_it() {
+async fn a_pivot_that_reaches_a_parked_session_wakes_it() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -240,7 +240,7 @@ async fn a_question_to_a_named_group_from_the_session_a_parked_seat_says_leads_i
 // named, a pivot whoever sent it and a question that names the seat
 // itself.
 #[tokio::test]
-async fn a_line_that_names_a_seat_beside_a_group_reaches_a_parked_seat_of_the_group() {
+async fn a_line_that_names_a_session_beside_a_group_reaches_a_parked_session_of_the_group() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -265,7 +265,7 @@ async fn a_line_that_names_a_seat_beside_a_group_reaches_a_parked_seat_of_the_gr
 // seat's own presence says leads it; from any other it is read at
 // the seat's next turn. Here the seat says no session leads it.
 #[tokio::test]
-async fn a_question_to_a_named_group_wakes_not_a_parked_seat_that_says_none_leads_it() {
+async fn a_question_to_a_named_group_wakes_not_a_parked_session_that_says_none_leads_it() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -306,7 +306,7 @@ async fn a_question_to_a_named_group_wakes_not_a_parked_seat_another_session_lea
 // leads not where it answers a line the seat sent, and no case
 // held that. One answering another session's line wakes none.
 #[tokio::test]
-async fn a_question_to_a_group_that_answers_a_parked_seats_own_line_wakes_it_whoever_asks() {
+async fn a_question_to_a_group_that_answers_a_parked_sessions_own_line_wakes_it_whoever_asks() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -332,7 +332,8 @@ async fn a_question_to_a_group_that_answers_a_parked_seats_own_line_wakes_it_who
 // beside the group asks the seat named, and no parked seat of the
 // group its sender leads not.
 #[tokio::test]
-async fn a_question_that_names_another_seat_beside_a_group_wakes_not_a_seat_its_sender_leads_not() {
+async fn a_question_that_names_another_session_beside_a_group_wakes_not_a_session_its_sender_leads_not()
+ {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -362,7 +363,7 @@ pub(super) fn goes_by_elsewhere(shared: &Shared<Memory>, id: &str, names: &[&str
 // that another session goes by the name the seat says is no word
 // of the sender's.
 #[tokio::test]
-async fn a_question_to_a_named_group_wakes_not_a_seat_led_by_a_name_its_sender_goes_not_by() {
+async fn a_question_to_a_named_group_wakes_not_a_session_led_by_a_name_its_sender_goes_not_by() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = led_room(room.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
@@ -387,7 +388,7 @@ async fn a_question_to_a_named_group_wakes_not_a_seat_led_by_a_name_its_sender_g
 // a seat that names its leader anew is judged again for a
 // question still kept here.
 #[tokio::test]
-async fn a_parked_seat_that_names_its_leader_after_the_question_landed_is_woken_for_it() {
+async fn a_parked_session_that_names_its_leader_after_the_question_landed_is_woken_for_it() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -419,7 +420,8 @@ async fn a_parked_seat_that_names_its_leader_after_the_question_landed_is_woken_
 // another of them is led by it as much, and its leader's question
 // to the seat's group wakes it.
 #[tokio::test]
-async fn a_question_to_a_named_group_wakes_a_seat_that_names_its_leader_by_another_of_its_names() {
+async fn a_question_to_a_named_group_wakes_a_session_that_names_its_leader_by_another_of_its_names()
+{
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = led_room(room.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
@@ -450,7 +452,7 @@ async fn a_question_to_a_named_group_wakes_a_seat_that_names_its_leader_by_anoth
 // has is judged against nothing, and sleeps on the question until
 // its leader asks again.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_its_leader_once_its_node_let_the_question_go_sleeps_on_it() {
+async fn a_session_that_names_its_leader_once_its_node_let_the_question_go_sleeps_on_it() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -478,7 +480,7 @@ async fn a_seat_that_names_its_leader_once_its_node_let_the_question_go_sleeps_o
 // letter for letter, and the leader it names is the seat only by
 // an address of the seat's, in any case, never by its id.
 #[tokio::test]
-async fn news_wakes_the_parked_seat_its_sender_says_leads_it_by_an_address_alone() {
+async fn news_wakes_the_parked_session_its_sender_says_leads_it_by_an_address_alone() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = grouped_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);
@@ -558,7 +560,7 @@ async fn a_name_an_ended_session_listed_beside_a_leaders_address_is_no_name_of_t
 // node after its question did, was never judged again. What its
 // leader goes by here is part of what a seat is judged once for.
 #[tokio::test]
-async fn a_seat_whose_leader_this_node_comes_to_hold_after_its_question_is_woken_for_it() {
+async fn a_session_whose_leader_this_node_comes_to_hold_after_its_question_is_woken_for_it() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = led_room(room.path(), Some("0a11")).await;
     let (_, wake, _) = hold_of(&shared);

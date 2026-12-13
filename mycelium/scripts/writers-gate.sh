@@ -29,11 +29,6 @@
 # own text, as a run read from stdin can't, or where git's list of its
 # own names is empty or holds a line that is no name of git's.
 #
-# THE ADDRESS. Before any step, the head's commits bear one address,
-# author's and committer's alike, and that one is the address most
-# of main's last commits bear, or the run ends in a line that opens
-# `ADDRESS IS RED`, says no address and names the call that does.
-#
 # THE STEPS. First what the head's `scripts/red-first.sh --pins` reads
 # ahead of any build, where its copy has the word: a no ends the run,
 # nothing built, in a line that opens `AHEAD IS RED`. Then, beside one
@@ -45,21 +40,12 @@
 # said a result against the ones cargo lists, so a program dropped is
 # a red. A step of tests whose words stop for ten minutes is ended,
 # its process group with it, and is red by a line that opens `SILENT
-# IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds.
+# IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds. A half
+# whose build ended well and said no line of the crate compiled built
+# nothing of this tree, and is red by a line that opens `STALE IS RED`.
 #
-# WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
-# build in nix's sandbox are checks of the flake at the checkout's top.
-# Whatever builds that flake's checks for a head builds them, and
-# nothing here does: a pass of this run says nothing of them.
-#
-# WHAT IT CAN'T SEE. Nix runs the tests with git, openssh and
-# util-linux alone on its path, a home it can't write, no node's socket
-# and no network, where this run has the dev shell's programs and the
-# machine's home; so a test leaning on either passes here and may fail
-# in the flake's check. The tests run at the head, so they hold no
-# test main gained since it was cut. And the tests under tests/ run
-# while the library's test program still builds beside them, so a
-# test holding a bar of time may fail here and nowhere else.
+# THE ADDRESS, WHAT IT LEAVES and WHAT IT CAN'T SEE: its row in
+# scripts/README.md.
 set -uo pipefail
 # What git reads from the shell that asked this in place of the folder
 # it is asked in, or of the settings its files hold, is taken from it:
@@ -429,7 +415,8 @@ fi
 K=${CARGO_TARGET_DIR:-${out}/target}/gate
 mkdir -p "${K}"
 # The dev shell's cargo is cargo itself here: a lent machine runs this.
-export WORK_RUNS_ELSEWHERE=1
+# And cargo says each line of a build plain, hushed by no shell's word.
+export WORK_RUNS_ELSEWHERE=1 CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never
 # What git says of a fetch is sieved as above. A tidying that git
 # leaves running after one says what it says to a file that is gone
 # by then, so it lays no line in the log past the run's end.
@@ -552,11 +539,22 @@ tests() {
   echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
   return "${code}"
 }
-# One half of the tests, built and then run.
+# One half of the tests, built and then run. A build that ended well
+# and said no line of the crate compiled ran tests it never built.
 half() {
   local name=$1 target=$2 code=0
   shift 2
   step "${name}-build" "${target}" "${dev[@]}" -c cargo test --locked --no-run "$@" || code=1
+  if ((!code)) && ! grep -q '^ *Compiling mycelium v' "${out}/${name}-build.out"; then
+    echo "STALE IS RED: the step ${name}-build ended well and cargo said no line «Compiling" \
+      "mycelium v» in it, so this run built nothing of this tree: the test programs under" \
+      "${target} are from an earlier build, of this tree or of another, which cargo holds fresh" \
+      "while no file here is newer than they are, so what the tests of this half say may be" \
+      "another tree's, and the run is red. Lay the tree again in a fresh clone cut once the lock" \
+      "on that folder is held, or name by CARGO_TARGET_DIR a folder no other run builds in, and" \
+      "ask this run again." >> "${L}"
+    code=1
+  fi
   tests "${name}" "${target}" "${dev[@]}" -c cargo test --locked --no-fail-fast "$@" || code=1
   return "${code}"
 }

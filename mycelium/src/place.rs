@@ -10,8 +10,10 @@ use std::sync::OnceLock;
 
 use crate::share::exchange::Places;
 
+pub(crate) mod harness;
 mod records;
 
+pub use harness::{HARNESS_STATE, hosts, mesh, parked, steer, trees};
 pub use records::{
     joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
     settle_realm,
@@ -283,50 +285,10 @@ pub fn state() -> PathBuf {
     state_home().join("mycelium")
 }
 
-/// The harness mesh's folders on this machine, where the harness keeps
-/// them.
-pub fn mesh() -> PathBuf {
-    state_home()
-        .join("pi")
-        .join("agentic-harness.pi")
-        .join("mesh-workflow")
-}
-
-/// The sessions' steer inboxes on this machine, a folder an address, where
-/// the harness reads them.
-pub fn steer() -> PathBuf {
-    state_home()
-        .join("pi")
-        .join("agentic-harness.pi")
-        .join("steer")
-}
-
 /// The quests' waiting files on this machine, one a quest, where the
 /// launcher keeps what each waits on its person for.
 pub fn waiting() -> PathBuf {
     state_home().join("mission").join("waiting")
-}
-
-/// Where the harness's work broker on this machine cuts its work trees,
-/// a folder a tree, and records the sessions holding each, and where pi
-/// records the quest each session works.
-pub fn trees() -> crate::node::Trees {
-    let harness = state_home().join("pi").join("agentic-harness.pi");
-    let work = harness.join("work");
-    crate::node::Trees {
-        root: work.join("trees"),
-        records: work.join("cut"),
-        sessions: harness.join("quest-workflow").join("sessions"),
-    }
-}
-
-/// Where pi's hosts on this machine each keep their record of the
-/// sessions they hold, a file named by the host's process and its start.
-pub fn hosts() -> PathBuf {
-    state_home()
-        .join("pi")
-        .join("agentic-harness.pi")
-        .join("hosts")
 }
 
 /// Where pi keeps each session's log, in a folder of its working folder's:
@@ -344,16 +306,6 @@ pub fn logs() -> PathBuf {
             PathBuf::from,
         )
         .join("sessions")
-}
-
-/// Where the harness marks each session it parks on this machine, a file
-/// named by the session's id.
-pub fn parked() -> PathBuf {
-    state_home()
-        .join("pi")
-        .join("agentic-harness.pi")
-        .join("park-workflow")
-        .join("parked")
 }
 
 /// Where this machine keeps shared quests, as the harness keeps them: the
@@ -426,6 +378,8 @@ mod tests {
 
     use super::records::named;
     use super::*;
+
+    mod told;
 
     const CACHE: &str = "/var/folders/xb/C/";
     const TEMPORARY: &str = "/var/folders/xb/T/";

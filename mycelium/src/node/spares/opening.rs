@@ -90,13 +90,13 @@ impl Unjudged {
 /// may enter its worker's home and may not read it, and judging reads
 /// nothing in the folder; whether it may enter is asked once open.
 #[cfg(not(target_os = "macos"))]
-const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::PATH;
+pub(super) const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::PATH;
 
 /// How a folder is opened to be judged and entered on a Mac: to read,
 /// its kernel having no `O_PATH`. Its node runs as the person, so the
 /// home a run that names no folder begins in is its own.
 #[cfg(target_os = "macos")]
-const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY;
+pub(super) const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY;
 
 /// Whether a folder is opened by its path alone ([`OPENED_AS`]), as
 /// it is everywhere but on a Mac.
@@ -141,7 +141,7 @@ pub(super) fn opened_asking(
 
 /// The path the kernel has for `opened`, an open folder.
 #[cfg(target_os = "macos")]
-fn path_of(opened: &OwnedFd) -> io::Result<PathBuf> {
+pub(super) fn path_of(opened: &OwnedFd) -> io::Result<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
     let path = rustix::fs::getpath(opened)?;
     Ok(PathBuf::from(std::ffi::OsString::from_vec(
@@ -151,7 +151,7 @@ fn path_of(opened: &OwnedFd) -> io::Result<PathBuf> {
 
 /// The path the kernel has for `opened`, an open folder.
 #[cfg(not(target_os = "macos"))]
-fn path_of(opened: &OwnedFd) -> io::Result<PathBuf> {
+pub(super) fn path_of(opened: &OwnedFd) -> io::Result<PathBuf> {
     use std::fs;
     use std::os::fd::AsRawFd;
     fs::read_link(format!("/proc/self/fd/{}", opened.as_raw_fd()))

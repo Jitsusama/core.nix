@@ -286,9 +286,9 @@ nothing was kept, where a worker began it, or where who began a quest
 can't be read. So a seat under a quest a worker writes whose own gift
 kept nothing is served that quest's README and none above it. For the
 same reason, where another worker is given the quest to write or as a
-seat as this one is given it, as the room a seat is moved from is,
-what was kept for one of them is kept for this one, the first by name
-that kept any, and nothing where none kept any; and of a quest a
+seat as this one is given it, as the worker machine a seat is moved from
+is, what was kept for one of them is kept for this one, the first by
+name that kept any, and nothing where none kept any; and of a quest a
 worker began, nothing is kept. A README a worker wrote under a gift
 taken back since is walked as it stands at the next gift. Each quest
 kept so is said to the worker in `Shares` among `quests`, never among
@@ -775,12 +775,12 @@ nothing told of it; nor has the copy of this machine's that the worker
 last said it held, whatever count of its own it comes under, unless
 its version follows this machine's, when it was written on this
 machine's copy; nor has a quest this machine shares no longer. On 7
-December 2026 a mark that gave a room its seat's quest to write was
-written again empty, and three days of the seat's journal stayed on
-the room, said only by the line the log says of every reader; a copy
-by hand on 10 December brought 1,025 journey files, under 419 quests,
-from 31 rooms to the machine that made them, and how many of those it
-lacked was not counted.
+December 2026 a mark that gave a worker machine its seat's quest to
+write was written again empty, and three days of the seat's journal
+stayed on that machine, said only by the line the log says of every
+reader; a copy by hand on 10 December brought 1,025 journey files, under
+419 quests, from 31 worker machines to the machine that made them, and
+how many of those it lacked was not counted.
 
 A quest a worker began is taken up, so what a lane on a worker machine makes
 reaches the machines this one shares with. One a worker names in
@@ -1654,8 +1654,8 @@ A change found while hearing the other end is said at the next look:
   a quest and each reason; a node started again keeps none and
   asks once. A README it says that is not passed over is
   judged again.
-  So a seat can hold its own room from being let go by one such
-  README, as by a file at such a path, and the seat that wrote
+  So a seat can hold its own worker machine from being let go by one
+  such README, as by a file at such a path, and the seat that wrote
   it ends that by closing its front matter within its first
   262,144 bytes as it lands here, or by ending its first line
   sooner. The log says a refusal once a link a quest for each

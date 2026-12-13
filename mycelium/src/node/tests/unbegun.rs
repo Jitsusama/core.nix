@@ -15,7 +15,7 @@ use super::carry_failed::{
     QUEST, arose_kept, carried_on, carry_fails, given_and_held, harness_knows_unsent, joined,
     said_to, stands_as, tern_stands_ready, told_kept, word_left,
 };
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::starter_said::ends_link_with;
 use super::*;
 
@@ -35,7 +35,7 @@ async fn asked_after(room: &Shared<Memory>, asked: Value) -> Result<Value, Strin
 /// Skiff, a room, asked by the end of its link with [`MAKER`], whose
 /// carry asked an arrival of it.
 fn skiff_asked_by_tern(dir: &Path) -> Shared<Memory> {
-    let (mut room, _) = a_room(dir, Keeps::AsAWorker, false);
+    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
     ends_link_with(&mut room, dir, MAKER);
     room
 }
@@ -89,7 +89,7 @@ fn booked(room: &Shared<Memory>, held: &str, from: &str, command: &[String]) {
 // it went to can say that none began there, so it answers that to
 // the end of its link with the machine that asks.
 #[tokio::test]
-async fn a_room_answers_the_end_of_its_link_that_an_arrival_nothing_here_names_began_none() {
+async fn a_machine_answers_the_end_of_its_link_that_an_arrival_nothing_here_names_began_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_asked_by_tern(dir.path());
     assert_eq!(
@@ -117,7 +117,7 @@ const CANT_SAY: &str = "skiff can't say that arrival began no session: ";
 // runs now; a session of it that stands here; and one that ever was
 // present here, which has its later work here.
 #[tokio::test]
-async fn a_room_says_no_of_an_arrival_a_hold_here_names_or_whose_session_was_ever_present() {
+async fn a_machine_says_no_of_an_arrival_a_hold_here_names_or_whose_session_was_ever_present() {
     let arrival = arrival_of_harbour();
     let resume = ["pi", "--session", "s-harbour"].map(str::to_owned).to_vec();
     let other = ["pi", "--session", "s-wren"].map(str::to_owned).to_vec();
@@ -175,7 +175,7 @@ const NO_END: &str = "skiff says whether an arrival began no session only to the
 // holds it to be the end of its link with the machine it names, and
 // each refusal is one fixed line that names nothing the asker chose.
 #[tokio::test]
-async fn a_room_says_whether_an_arrival_began_to_no_asker_but_the_end_of_its_link() {
+async fn a_machine_says_whether_an_arrival_began_to_no_asker_but_the_end_of_its_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut room = skiff_asked_by_tern(dir.path());
     // A client says no machine asks: a session here, or a hand.
@@ -668,7 +668,7 @@ fn said_of(before: usize, session: &str) -> Vec<String> {
 // it gives, with how many went unsaid, and each ask is still
 // answered.
 #[tokio::test]
-async fn a_room_says_in_its_log_once_what_it_answers_asks_of_one_arrival_made_again() {
+async fn a_machine_says_in_its_log_once_what_it_answers_asks_of_one_arrival_made_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_asked_by_tern(dir.path());
     let before = crate::lines::said().len();
@@ -1001,7 +1001,7 @@ async fn an_end_too_old_to_carry_the_ask_is_handed_none_and_the_asking_is_told_s
 // only the record of ends keeps, which left this machine or ended
 // here for good, so its later work is here.
 #[tokio::test]
-async fn a_room_says_no_of_an_arrival_whose_session_waits_its_turn_or_its_ends_keep() {
+async fn a_machine_says_no_of_an_arrival_whose_session_waits_its_turn_or_its_ends_keep() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_asked_by_tern(dir.path());
     let other = tempfile::tempdir().expect("a temporary folder");
@@ -1038,7 +1038,7 @@ async fn a_room_says_no_of_an_arrival_whose_session_waits_its_turn_or_its_ends_k
 // of the same arrival is said as it first comes: a machine told that
 // none began and then that one stands reads both in the log.
 #[tokio::test]
-async fn a_room_says_at_once_another_answer_of_an_arrival_it_said_one_of() {
+async fn a_machine_says_at_once_another_answer_of_an_arrival_it_said_one_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_asked_by_tern(dir.path());
     let before = crate::lines::said().len();
@@ -1070,7 +1070,7 @@ async fn a_room_says_at_once_another_answer_of_an_arrival_it_said_one_of() {
 // a session of exactly 128 bytes and a hold of exactly 64 are within
 // what an ask may name, and are answered as any other.
 #[tokio::test]
-async fn a_room_answers_an_ask_that_names_exactly_its_bound() {
+async fn a_machine_answers_an_ask_that_names_exactly_its_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_asked_by_tern(dir.path());
     let (session, hold) = ("s".repeat(128), "h".repeat(64));
@@ -1095,7 +1095,7 @@ async fn a_room_answers_an_ask_that_names_exactly_its_bound() {
 // names a new session at each ask is said once in ten minutes too;
 // and ten minutes on the old are let go, so a new one has a place.
 #[tokio::test]
-async fn a_room_paces_together_what_it_answers_past_the_arrivals_it_remembers() {
+async fn a_machine_paces_together_what_it_answers_past_the_arrivals_it_remembers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_asked_by_tern(dir.path());
     let before = crate::lines::said().len();

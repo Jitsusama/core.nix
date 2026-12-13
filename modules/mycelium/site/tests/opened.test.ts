@@ -7,18 +7,16 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Document } from "../forage.ts";
-import type { Now } from "../model.ts";
 import { type Aside, cellAddress, codeAddress, type Opened, openedOf, saysOf } from "../opened.ts";
 import { webOf } from "../web.ts";
 import { dayClock } from "../when.ts";
 import { cell } from "./cell.ts";
+import { AT, reading } from "./reading.ts";
 import { realm } from "./realm.ts";
 
 const drawn = realm();
 const web = webOf(drawn.now);
 assert.ok(web);
-
-const AT = "2026-12-12T00:12:00.000Z";
 
 /** What a cell's talk comes to, and how many more it talks with, whatever the realm's counts. */
 const NOTES_THIS_HOUR = /^\d+ notes this hour$/u;
@@ -26,20 +24,6 @@ const AND_MORE = /^and \d+ more$/u;
 
 /** Words that would say a plan is over, or how far through it is as a share. */
 const OVER_OR_A_SHARE = /done|%|percent|finished|complete/iu;
-
-/** A reading of `more` and nothing else. */
-const reading = (more: Partial<Now>): Now => ({
-  at: AT,
-  cells: [],
-  machines: [],
-  builders: [],
-  balance: null,
-  ties: [],
-  fed: [],
-  made: [],
-  forages: [],
-  ...more,
-});
 
 /** What `opened` says aside, held to say it so: its ties and its place were rows. */
 function asidesOf(opened: Opened | undefined): readonly Aside[] {
@@ -130,6 +114,21 @@ it("says since when once, with what a cell asks, and how one that asks nothing s
   );
   assert.equal(lone({ standing: "moving" }).stands, "in a turn");
   assert.equal(lone({ standing: "dormant" }).stands, "parked, its place kept");
+});
+
+// A record's word is whatever was told, and the clock's formatter throws on a time that is
+// none: one such record would take the opened cell down, and the outline it is drawn in.
+it("says no since for a last turn that is no time, and still opens the cell", () => {
+  const usage = { last_turn: "not a time", turns_today: 3 };
+  const opens = (standing: string) => () => lone({ standing, asks: "Which thread?", usage });
+  assert.doesNotThrow(opens("needs-you"), "a cell that asks didn't open");
+  assert.doesNotThrow(opens("quiet"), "a cell that waits didn't open");
+  const asks = opens("needs-you")();
+  assert.deepEqual(
+    [asks.says, asks.tone, asks.since, asks.when, asks.facts],
+    ["Which thread?", "asks", "", "", ["3 turns today"]],
+  );
+  assert.equal(opens("quiet")().stands, "waiting for its next word");
 });
 
 it("says what the drawing's cell is for, and gives its plan a row before every other", () => {
@@ -258,6 +257,16 @@ it("names a tree cut at its stamp, and keeps the folder out of every line", () =
   assert.equal(place("sprout-1796500007919-0a1b2c3d")?.name, "harbour · sprout-1796500007919");
   assert.equal(place("joel/sprout-1796500007919-0a1b2c3d")?.name, "harbour · sprout-1796500007919");
   assert.equal(place("tide-1796500007919")?.name, "harbour · tide-1796500007919", "a stamp alone");
+  assert.equal(
+    place("tide-1796500007919-0a1b2c3d")?.name,
+    "harbour · tide-1796500007919-0a1b2c3d",
+    "only a sprout's tail is cut: another tree's name is its own, whatever it ends in",
+  );
+  assert.equal(
+    place("resprout-1796500007919-0a1b2c3d")?.name,
+    "harbour · resprout-1796500007919-0a1b2c3d",
+    "and a sprout's name starts with the word",
+  );
   assert.equal(
     place("a-heron-reads-the-tide-tables-as-a-gull-does-12")?.name,
     "harbour · a-heron-reads-the-tide-tables-as-a-gull-does-12",

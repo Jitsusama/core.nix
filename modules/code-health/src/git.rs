@@ -112,10 +112,10 @@ pub fn files(
 
 /// Each change merged into `reference`'s own line since `since`, in Unix
 /// seconds, or, when some but fewer than `fewest` did, its newest `fewest`
-/// since `back`: each merge on its first-parent line, and the earliest
-/// author time of the commits it brought in. A line nothing merged into
-/// since `since` gives none, so one gone quiet is no longer judged by its
-/// old merges. A change merged by a squash or a
+/// since `back`: each merge on its first-parent line, and when the last
+/// commit it brought in was made (see `made_last`). A line nothing merged
+/// into since `since` gives none, so one gone quiet is no longer judged
+/// by its old merges. A change merged by a squash or a
 /// fast-forward leaves no merge, so it isn't counted. Each is titled by its
 /// body's first line, where a pull request's merge keeps the request's
 /// title, or by its subject when the body is empty; one whose title would
@@ -181,11 +181,7 @@ fn merges(
         };
         let range = format!("{line_before}..{brought}");
         let title = titled(checkout, subject, title, &range)?;
-        let authored = git(checkout, &["log", "--format=%at", &range, "--"], None)?;
-        let first = String::from_utf8_lossy(&authored)
-            .lines()
-            .filter_map(|time| time.parse::<i64>().ok())
-            .min();
+        let written = made_last(checkout, &range)?;
         // What the merge brought onto the line it joined, not what that
         // line gained meanwhile. A file it moved is both the path it
         // left and the one it took: read as a rename it would be the
@@ -209,17 +205,40 @@ fn merges(
             .filter(|file| !file.is_empty())
             .map(str::to_owned)
             .collect();
-        if let Some(first) = first {
+        if let Some(written) = written {
             merged.push(Merged {
                 merge: merge.to_owned(),
                 title,
-                first,
+                written,
                 landed: at,
                 files,
             });
         }
     }
     Ok(merged)
+}
+
+/// When the last commit in `range` was made, in Unix seconds: the latest
+/// committer time of those that are no merge, and of its merges where
+/// it holds nothing else; none where it holds no commit. A rebase or a
+/// replay onto the line makes a commit anew and keeps its author's
+/// time, so the author's would count a day a commit sat written as a
+/// day's wait to merge. A pull that takes the line in before its gate
+/// ends in a merge its writer didn't write, which would hide the wait
+/// before it, so a merge is passed over.
+fn made_last(checkout: &str, range: &str) -> Result<Option<i64>, String> {
+    let latest = |merges: &[&str]| -> Result<Option<i64>, String> {
+        let asked = [&["log", "--format=%ct"], merges, &[range, "--"]].concat();
+        let made = git(checkout, &asked, None)?;
+        Ok(String::from_utf8_lossy(&made)
+            .lines()
+            .filter_map(|time| time.parse::<i64>().ok())
+            .max())
+    };
+    match latest(&["--no-merges"])? {
+        None => latest(&[]),
+        own => Ok(own),
+    }
 }
 
 /// How a host's own merge of a pull request opens its subject. Its body
@@ -372,6 +391,8 @@ mod tests {
         );
     }
 
+    mod timed;
+
     /// When the test's repository starts, as a real date, since git reads
     /// `--since=@` only as a time once it is a date's size.
     const START: i64 = 1_700_000_000;
@@ -379,7 +400,15 @@ mod tests {
     /// Run git in `folder` `at` seconds after `START`, as the test's own
     /// author, reading no configuration of the machine's.
     fn commit_at(folder: &std::path::Path, at: i64, arguments: &[&str]) {
-        let when = format!("@{} +0000", START + at);
+        commit_between(folder, at, at, arguments);
+    }
+
+    /// Run git in `folder` as `commit_at` does, its commit authored
+    /// `authored` seconds after `START` and committed `committed` after
+    /// it, as a rebase leaves one: written then, made anew later.
+    fn commit_between(folder: &std::path::Path, authored: i64, committed: i64, arguments: &[&str]) {
+        let authored = format!("@{} +0000", START + authored);
+        let committed = format!("@{} +0000", START + committed);
         let status = Command::new("git")
             .arg("-C")
             .arg(folder)
@@ -390,8 +419,8 @@ mod tests {
             .env("GIT_AUTHOR_EMAIL", "ada@example.com")
             .env("GIT_COMMITTER_NAME", "Ada")
             .env("GIT_COMMITTER_EMAIL", "ada@example.com")
-            .env("GIT_AUTHOR_DATE", &when)
-            .env("GIT_COMMITTER_DATE", &when)
+            .env("GIT_AUTHOR_DATE", &authored)
+            .env("GIT_COMMITTER_DATE", &committed)
             .stdout(Stdio::null())
             .status()
             .expect("git couldn't be started");
@@ -439,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn a_merge_is_timed_from_the_first_edit_it_brought_in() {
+    fn a_merge_is_timed_from_the_last_commit_it_brought_in() {
         let folder = tempfile::tempdir().expect("no folder for the repository");
         let path = folder.path();
         let empty = ["commit", "-q", "--allow-empty", "-m"];
@@ -481,11 +510,11 @@ mod tests {
         assert_eq!(
             (
                 timed[0].title.as_str(),
-                timed[0].first - START,
+                timed[0].written - START,
                 timed[0].landed - START
             ),
-            ("Show the change", 2_000, 5_600),
-            "the merge wasn't timed from its first edit, or titled by its body"
+            ("Show the change", 2_600, 5_600),
+            "the merge wasn't timed from the last commit it brought, or titled by its body"
         );
         assert_eq!(
             timed[0].files,

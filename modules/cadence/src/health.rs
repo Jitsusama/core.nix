@@ -112,7 +112,7 @@ pub const MEASURES: &[Measure] = &[
         key: "code.*.edit-to-merge",
         axis: "time to done",
         evidence: HEALTH,
-        says: "median time from a change's first edit to its merge",
+        says: "median time from a change's last commit to its merge",
         unit: " min",
         bar: None,
         floor: 5.0,

@@ -89,7 +89,7 @@ fn world_tainted(machine: &facts::Machine) -> bool {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_room_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_while() {
+async fn a_machine_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, made) = room_made(dir.path(), "tern");
     assert!(
@@ -146,7 +146,7 @@ async fn a_room_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_whi
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_room_a_start_is_on_its_way_to_is_used() {
+async fn a_machine_a_start_is_on_its_way_to_is_used() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _) = room_made(dir.path(), "tern");
     assert_eq!(
@@ -170,7 +170,7 @@ async fn a_room_a_start_is_on_its_way_to_is_used() {
 // The r1 council (28 November), C1: a room holding a build, and no
 // session, read empty, and was let go under it.
 #[tokio::test(start_paused = true)]
-async fn a_room_holding_a_build_is_never_let_go_and_is_once_it_ends() {
+async fn a_machine_holding_a_build_is_never_let_go_and_is_once_it_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, made) = room_made(dir.path(), "tern");
     holding(&shared, "tern", 1);
@@ -199,7 +199,7 @@ async fn a_room_holding_a_build_is_never_let_go_and_is_once_it_ends() {
 // The r1 council (28 November), C1: a run handed on to a room is no
 // held program there, so only its asker's node sees it.
 #[tokio::test(start_paused = true)]
-async fn a_room_a_run_was_handed_on_to_is_used_till_it_ends() {
+async fn a_machine_a_run_was_handed_on_to_is_used_till_it_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _) = room_made(dir.path(), "tern");
     let running = shared.demand.running_on("tern");
@@ -224,7 +224,7 @@ async fn a_room_a_run_was_handed_on_to_is_used_till_it_ends() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_room_whose_node_hasnt_said_what_it_holds_is_used() {
+async fn a_machine_whose_node_hasnt_said_what_it_holds_is_used() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _) = room_made(dir.path(), "tern");
     shared
@@ -241,7 +241,7 @@ async fn a_room_whose_node_hasnt_said_what_it_holds_is_used() {
 // The r1 council (28 November), C2: any session on a room used it, so
 // one that ended long ago kept it for good.
 #[tokio::test(start_paused = true)]
-async fn a_room_used_only_by_sessions_ended_parked_idle_or_out_of_reach_is_empty() {
+async fn a_machine_used_only_by_sessions_ended_parked_idle_or_out_of_reach_is_empty() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _) = room_made(dir.path(), "tern");
     let gone = vec![
@@ -326,7 +326,7 @@ async fn a_machine_made_for_the_person_is_let_go_as_its_work_hands_over() {
 }
 
 #[test]
-fn a_room_is_kept_past_its_handover_only_till_near_its_end() {
+fn a_machine_is_kept_past_its_handover_only_till_near_its_end() {
     let now = pinned_now();
     let until = now + jiff::SignedDuration::from_hours(2);
     assert!(demand::kept_past_handover(true, now, until));
@@ -520,7 +520,7 @@ async fn a_make_the_book_cant_keep_counts_against_the_budget_till_it_ends() {
 }
 
 #[tokio::test]
-async fn starts_pack_onto_a_room_with_room_before_any_make() {
+async fn starts_pack_onto_a_machine_with_room_before_any_make() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[("tern", "P9R1KI")]);
     fs::write(dir.path().join(made::AGENTS), "tern\n").expect("named a room");
@@ -1066,7 +1066,7 @@ impl Dial for HandsOver {
 // The r1 council (28 November), M5: nothing drove a room's link past its
 // handover, dialled again while kept rather than released.
 #[tokio::test]
-async fn a_room_kept_past_its_handover_is_dialled_again_and_released_once_not_kept() {
+async fn a_machine_kept_past_its_handover_is_dialled_again_and_released_once_not_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (dialled, mut dials) = mpsc::unbounded_channel();
     let (released, mut lettings_go) = mpsc::unbounded_channel();

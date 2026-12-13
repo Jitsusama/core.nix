@@ -53,9 +53,9 @@ import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
 	crossingRefusal,
-	LOOK_PICKED,
 	looksCross,
 	lowerLook,
+	pickTeller,
 	targetSaid,
 	tellLooksThrough,
 	whereSaid,
@@ -139,11 +139,7 @@ export function registerTools(
 	asksFrom: () => AsksFrom | undefined = () => undefined,
 ): void {
 	// A pick on a look raised before a reload is told through this load.
-	const tellPick = (content: string) =>
-		pi.sendMessage(
-			{ customType: LOOK_PICKED, content, display: true },
-			{ triggerTurn: true, deliverAs: "followUp" },
-		);
+	const tellPick = pickTeller(pi);
 	if (looksCross()) {
 		pi.on("session_start", () => tellLooksThrough(tellPick));
 	}
@@ -456,7 +452,15 @@ export function registerTools(
 				);
 			}
 			const outcome = waitOnPerson(at.waiting, params);
-			return answer(outcome.text + (await waitTold(at, outcome)), {
+			const told = await waitTold(at, outcome);
+			// No launcher reads such a machine: only the steward's line reaches.
+			const far = at.onARoom === true ? outcome.far : undefined;
+			const text = far
+				? told.reached
+					? far.relayed
+					: far.unreached
+				: outcome.text;
+			return answer(text + told.note, {
 				written: outcome.written,
 				items: outcome.items,
 			});

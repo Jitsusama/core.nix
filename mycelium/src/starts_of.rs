@@ -270,6 +270,81 @@ pub enum Short {
     Other(Value),
 }
 
+/// The machines the person's stop has to do with, as the node's own
+/// answer names them ([`crate::wire::Response::Starts`]), and why
+/// they may be too few.
+///
+/// The answer says each under two names, the same value under both:
+/// `machines` and `machines_short`, and beside them the names every
+/// build before this one said them by alone, which a reader from
+/// before this build knows and no other. The earlier pair goes once
+/// every reader reads the later. Read back, the later is taken
+/// where an answer holds it and the earlier where it doesn't, so an
+/// answer from a build of either kind reads the same.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Said", into = "Said")]
+pub struct Named {
+    /// How the stop, or its resume, stands with each machine a link
+    /// there reaches, each a word is kept of and, while the stop
+    /// stands, each the node made that its book holds standing, in
+    /// the order of their names ([`Reached`]). Said under neither
+    /// name where there is none, so a node told no stop answers as
+    /// one from before 10 December 2026 does, which names none; a
+    /// reader from before then drops it unread.
+    pub machines: Vec<Reached>,
+    /// Why `machines` may name fewer machines than the node made
+    /// ([`Short`]). Said under neither name where the book of its
+    /// makes read whole, and always where no stop stands, since the
+    /// book isn't read then; a reader from before it drops it
+    /// unread.
+    pub short: Option<Short>,
+}
+
+impl From<(Vec<Reached>, Option<Short>)> for Named {
+    fn from((machines, short): (Vec<Reached>, Option<Short>)) -> Self {
+        Self { machines, short }
+    }
+}
+
+/// [`Named`] as an answer says it: each of its two under both of
+/// its names.
+#[derive(Serialize, Deserialize)]
+struct Said {
+    #[serde(rename = "rooms", default, skip_serializing_if = "Vec::is_empty")]
+    earlier: Vec<Reached>,
+    #[serde(
+        rename = "rooms_short",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    earlier_short: Option<Short>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    machines: Vec<Reached>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    machines_short: Option<Short>,
+}
+
+impl From<Named> for Said {
+    fn from(Named { machines, short }: Named) -> Self {
+        Self {
+            earlier: machines.clone(),
+            earlier_short: short.clone(),
+            machines,
+            machines_short: short,
+        }
+    }
+}
+
+impl From<Said> for Named {
+    fn from(said: Said) -> Self {
+        let later = !said.machines.is_empty();
+        Self {
+            machines: if later { said.machines } else { said.earlier },
+            short: said.machines_short.or(said.earlier_short),
+        }
+    }
+}
+
 /// The word `act` is asked in, as a log and a command say it.
 #[must_use]
 pub const fn word(act: StartsAct) -> &'static str {

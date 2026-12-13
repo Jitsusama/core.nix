@@ -22,11 +22,17 @@ type Shown = Result<Kind, String>;
 /// Longer, by the node's clock, than an ask waits for its look.
 const PAST_A_LOOK: Duration = Duration::from_secs(121);
 
-/// How each refusal of a look ends: when asking again works, that no
-/// call brings it about, and what a session that meets it does.
-const ENDS: &str = "asking again works once such a look answers, which no call of a \
-                    session's brings about: a session that meets this tells its orchestrator, \
-                    as a finding";
+/// How each refusal of a look ends: when asking again works, whose
+/// that is to bring about, and what a session that meets it does.
+const ENDS: &str = "asking again works once such a look answers, which is for whoever keeps \
+                    skiff to bring about, as no call of a session's does: a session that meets \
+                    this tells its orchestrator, as a finding";
+
+/// What the log says of the first ask turned away as no place came
+/// to it, so whoever keeps the machine can judge its eight.
+const TURNED_AWAY: &str = "skiff turned an ask away for want of a place among the 8 looks it \
+                           takes at once at its sessions' processes, 1 since it began: the log \
+                           says so again each time that count doubles";
 
 /// What the log says of the first look given up on, and of no other
 /// until all have answered.
@@ -100,13 +106,50 @@ fn asked(skiff: &Shared<Memory>) -> tokio::task::JoinHandle<Shown> {
 
 /// Has the node's clock, held still, go on past what a look is
 /// waited for, a round for each of `rounds`, giving the node's tasks
-/// their turn after each.
+/// their turn after each: 32 turns, since a clock moved by hand
+/// wakes each ask's wait, whose task then lets its look go and
+/// answers the task that asked, and nothing outside them says when
+/// the last of nine such chains has run. Each chain is a few turns
+/// long, so 32 is several times what the longest takes.
 async fn clock_goes_past(rounds: usize) {
     for _ in 0..rounds {
         tokio::time::advance(PAST_A_LOOK).await;
         for _ in 0..32 {
             tokio::task::yield_now().await;
         }
+    }
+}
+
+/// Gives the node's tasks their turn until `skiff` has `out` looks
+/// out, by the machine's own clock, the node's being held still: a
+/// case fails here where it never has as many.
+async fn until_out(skiff: &Shared<Memory>, out: usize) {
+    let ends = std::time::Instant::now() + PATIENCE;
+    while skiff.looks.out() != out {
+        assert!(
+            std::time::Instant::now() < ends,
+            "skiff has {} looks out and not {out}, {} s after they were waited for",
+            skiff.looks.out(),
+            PATIENCE.as_secs()
+        );
+        tokio::task::yield_now().await;
+    }
+}
+
+/// Waits until `skiff` has no look out, each thread that took one
+/// ended, and gives no task of the node its turn meanwhile: an ask
+/// waiting for a place begins no look before this answers, whatever
+/// place is given back. A case fails here where a look never ends.
+fn until_none_out(skiff: &Shared<Memory>) {
+    let ends = std::time::Instant::now() + PATIENCE;
+    while skiff.looks.out() != 0 {
+        assert!(
+            std::time::Instant::now() < ends,
+            "skiff still has {} looks out, {} s after their pipe was let go",
+            skiff.looks.out(),
+            PATIENCE.as_secs()
+        );
+        std::thread::yield_now();
     }
 }
 
@@ -262,6 +305,63 @@ async fn an_ask_that_finds_no_place_is_refused_saying_so() {
         (began.len(), without),
         (8, vec![Err(no_place())]),
         "eight are refused as their looks gave no answer, and one as it found no place"
+    );
+    assert_eq!(
+        said_holding("for want of a place"),
+        [TURNED_AWAY],
+        "and the log counts the one turned away, where the eight refused are not"
+    );
+}
+
+// A look that answers gives its place to the ask that waited
+// longest. Nine asks behind eight looks that answer take those
+// eight places, and the looks they begin never answer: the ninth
+// waits its whole bound for a place and is refused saying none came
+// to it, though eight looks answered while it waited. That is not
+// that every look was given up on, and its words say which.
+#[tokio::test]
+async fn an_ask_behind_asks_that_took_each_place_given_back_is_refused_for_want_of_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, at) = skiff_never_told(dir.path()).await;
+    tokio::time::pause();
+    let ahead: Vec<_> = (0..8).map(|_| asked(&skiff)).collect();
+    let never = held_under_a_look(at.clone()).await;
+    until_out(&skiff, 8).await;
+    let behind: Vec<_> = (0..9).map(|_| asked(&skiff)).collect();
+    for _ in 0..32 {
+        tokio::task::yield_now().await;
+    }
+    // The pipe let go, each of the eight looks answers and gives
+    // its place back: one at its read by the pipe's end, and one
+    // whose thread had not yet come to the pipe by finding no file
+    // there. Only once all eight have ended is a pipe laid again,
+    // or such a thread would come to the second and wait at it;
+    // and it is laid before any ask behind them has its turn, so
+    // the looks those begin wait as the first eight did.
+    drop(never);
+    until_none_out(&skiff);
+    fs::write(&at, "").expect("a file where the pipe was");
+    let at = laid_as_a_pipe(&dir.path().join("work.sock"), "stat");
+    let never = held_under_a_look(at).await;
+    until_out(&skiff, 8).await;
+    clock_goes_past(2).await;
+    tokio::time::resume();
+    let mut answered = Vec::new();
+    for asking in ahead.into_iter().chain(behind) {
+        answered.push(answer_of(asking).await);
+    }
+    drop(never);
+    let behind = answered.split_off(8);
+    assert!(
+        answered.iter().all(|ahead| *ahead != Err(unanswered())),
+        "each of the first eight is answered by its own look: {answered:?}"
+    );
+    let (began, without): (Vec<_>, Vec<_>) =
+        (behind.into_iter()).partition(|answered| *answered == Err(unanswered()));
+    assert_eq!(
+        (began.len(), without),
+        (8, vec![Err(no_place())]),
+        "eight behind them took the places given back, and the ninth found none"
     );
 }
 

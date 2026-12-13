@@ -127,6 +127,23 @@ it("an opened row's own ways out, where it has them, are what the window is scro
   assert.deepEqual(scrolled, [{ top: 50, behavior: "smooth" }], "its ways end 50 under");
 });
 
+// A page that sets a row's ways out first in its block, before all the row holds, was
+// scrolled to them and no further, and the rest of what was opened stayed under the window.
+it("an opened row with more after its ways out is scrolled to its block's end", () => {
+  windowed(THEME, false);
+  const { rows, outline } = outlineOf("a");
+  const row = nth(rows, 0);
+  const block = new Drawn();
+  row.block = block;
+  Object.assign(block, { top: 700, bottom: 990 });
+  row.line.top = 300;
+  // Its ways out end inside the window, and what it holds after them runs on under it.
+  Object.assign(waysOf(row, "o")[0]?.parent ?? {}, { top: 720, bottom: 760 });
+  block.append(new Drawn("p"));
+  arrive(outline, "a", new Map());
+  assert.deepEqual(scrolled, [{ top: 190, behavior: "smooth" }], "its block ends 190 under");
+});
+
 it("an opened row whose block ends inside the window asks for no scroll", () => {
   windowed(THEME, false);
   const { rows, outline } = outlineOf("a");

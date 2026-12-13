@@ -257,6 +257,9 @@ let
   astray = lib.filter (path: builtins.match "${step}(/${step})*" path == null) (
     lib.attrNames cfg.rows
   );
+  # Rows with no name, which the builder refuses as well (home/home.py's
+  # unlisted), named here for the same reason.
+  nameless = lib.attrNames (lib.filterAttrs (_: row: row.name == "") cfg.rows);
   # Kinds two declared sites are home to, patterns the homes' readers would
   # drop, and kinds one site gives two patterns, each of which takes links
   # away (rows-homes.nix says how).
@@ -621,6 +624,13 @@ in
       ];
     }
     {
+      assertion = nameless == [ ];
+      message = lib.concatStrings [
+        "jitsusama.local-sites.rows names sites with no name: ${toString nameless}; "
+        "give each the name the home lists it by"
+      ];
+    }
+    {
       assertion = declaredHomes.homedTwice == [ ];
       message = lib.concatStrings [
         "jitsusama.local-sites.rows names more than one site as home to a kind: "
@@ -648,8 +658,13 @@ in
 
   # A switch builds the home too, since a changed builder or page changes
   # no file the path unit watches. A run that changes nothing writes nothing.
+  # One that keeps the last build for a record it can't open, or can read no
+  # row of, says so and fails. The service below fails with it; the switch
+  # says it and goes on, since home-manager ends at the first step that
+  # fails, and the steps after this one, its units' reload among them,
+  # shouldn't wait on a record sessions write.
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${build}
+    run ${build} || echo "local-sites: the home wasn't built, as said above; the switch goes on" >&2
   '';
 
   config.systemd.user.services = {

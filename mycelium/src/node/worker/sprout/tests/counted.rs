@@ -3,21 +3,21 @@
 //! end holding this node's claim on that room asks, and the agents no
 //! cell is charged for otherwise.
 
-use super::beside::{a_room, skiff_beside_rooms, sprouts};
+use super::beside::{a_machine, skiff_beside_machines, sprouts};
 use super::*;
 use crate::node::starts::CELL_AN_HOUR;
 
 /// The start skiff's sprout sends tern, as its link hands one on.
 async fn sent_to_tern() -> Start {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, _, _) = skiff_beside_rooms(dir.path());
+    let (skiff, _, _) = skiff_beside_machines(dir.path());
     let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     sprouts(&skiff, asked).await.expect("it sprouts on tern");
     sent.lock().expect("what tern was asked")[0].clone()
 }
 
-/// Where the room [`a_room`] makes in `far` keeps its book of starts.
+/// Where the room [`a_machine`] makes in `far` keeps its book of starts.
 fn book_in(far: &Path) -> PathBuf {
     far.join("mycelium").join("starts.jsonl")
 }
@@ -45,7 +45,7 @@ fn newest_booked(far: &Path) -> Value {
 }
 
 /// Stands the link's end that asks `room`, made in `far` by
-/// [`a_room`] with that end as process 31, as holding the node's
+/// [`a_machine`] with that end as process 31, as holding the node's
 /// claim on `machine`, as the end of the link `machine` dialled does
 /// while it runs: the claim's file open and locked whole, under a
 /// state folder in `far` that the node is made to say it keeps.
@@ -71,7 +71,7 @@ async fn refused_with_the_rest(
     stood: impl FnOnce(&mut Shared<Memory>),
 ) -> (String, Value) {
     hour_spent(far, &json!({}));
-    let (mut tern, _given, _cut) = a_room(far, "tern");
+    let (mut tern, _given, _cut) = a_machine(far, "tern");
     stood(&mut tern);
     // It names a folder, so held strict it may still begin.
     let folder = far.join("worker").join("src");
@@ -96,12 +96,12 @@ async fn refused_with_the_rest(
 // council 000130 the end that asks is told by the claim it holds on
 // skiff, not by its word.
 #[tokio::test]
-async fn a_room_counts_a_lane_from_beside_it_toward_that_rooms_relays_alone() {
+async fn a_machine_counts_a_lane_from_beside_it_toward_that_machines_relays_alone() {
     let start = sent_to_tern().await;
     let far = tempfile::tempdir().expect("a temporary folder");
     // Others spent the hour of the agents no cell is charged for.
     hour_spent(far.path(), &json!({}));
-    let (mut tern, _given, _cut) = a_room(far.path(), "tern");
+    let (mut tern, _given, _cut) = a_machine(far.path(), "tern");
     ends_link_with(&mut tern, far.path(), "skiff");
     match tern.relayed_over("skiff", start.clone(), true).await {
         Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
@@ -120,7 +120,7 @@ async fn a_room_counts_a_lane_from_beside_it_toward_that_rooms_relays_alone() {
         far.path(),
         &json!({"relayed_from": "skiff", "relay_proven": true}),
     );
-    let (mut tern, _given, _cut) = a_room(far.path(), "tern");
+    let (mut tern, _given, _cut) = a_machine(far.path(), "tern");
     ends_link_with(&mut tern, far.path(), "skiff");
     let refused = tern
         .relayed_over("skiff", start, true)
@@ -145,7 +145,7 @@ async fn a_relay_unproven_or_asked_by_no_links_end_counts_with_the_rest() {
     for (proven, ends_a_link) in [(false, true), (true, false)] {
         let far = tempfile::tempdir().expect("a temporary folder");
         hour_spent(far.path(), &json!({}));
-        let (mut tern, _given, _cut) = a_room(far.path(), "tern");
+        let (mut tern, _given, _cut) = a_machine(far.path(), "tern");
         // Its asker holds skiff's claim either way.
         ends_link_with(&mut tern, far.path(), "skiff");
         if !ends_a_link {

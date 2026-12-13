@@ -43,7 +43,7 @@ pub(super) fn said_of(from: usize, word: &str) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_room_no_link_of_the_nodes_process_reaches_is_told_and_kept_nothing() {
+async fn a_machine_no_link_of_the_nodes_process_reaches_is_told_and_kept_nothing() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
 
@@ -134,7 +134,7 @@ async fn a_tray_lanes_say_into_says_so_once_naming_the_room_and_where_the_mark_r
 }
 
 #[tokio::test]
-async fn an_ask_past_what_the_rooms_may_ask_of_is_said_once_naming_the_room() {
+async fn an_ask_past_what_the_machines_may_ask_of_is_said_once_naming_the_room() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many: Vec<String> = (0..1024).map(|number| format!("{TERN}/{number}")).collect();
@@ -161,7 +161,7 @@ async fn an_ask_past_what_the_rooms_may_ask_of_is_said_once_naming_the_room() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_room_asks_of() {
+async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_machine_asks_of() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many = terns(1024);
@@ -209,7 +209,7 @@ async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_room_as
 }
 
 #[tokio::test]
-async fn a_room_refused_at_the_rooms_bound_is_told_the_bound_and_no_count() {
+async fn a_machine_refused_at_the_machines_bound_is_told_the_bound_and_no_count() {
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     // Why siskin's ask of `asked` units is refused where three rooms
@@ -243,7 +243,7 @@ async fn a_room_refused_at_the_rooms_bound_is_told_the_bound_and_no_count() {
 }
 
 #[tokio::test]
-async fn one_room_asks_of_1024_units_over_all_its_sources_at_most() {
+async fn one_machine_asks_of_1024_units_over_all_its_sources_at_most() {
     let channel = "threads/harbour/channels/C0123ABCD";
     let dir = tempfile::tempdir().expect("a folder");
     let table = json!({"open": ["threads/harbour", TERN], "sources": {"threads": {

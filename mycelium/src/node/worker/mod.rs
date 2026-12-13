@@ -587,8 +587,10 @@ mod share;
 mod socket;
 mod sprout;
 pub(super) mod stands;
+mod unheld;
 mod unsaid;
 mod wanted;
+mod went;
 
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;

@@ -49,9 +49,9 @@ areas sharing one would hide one from a reader:
   another machine: fed across a link this node dialled and kept by
   both nodes, stopped there where its asker or the link goes before
   its input ended, and refused, its link handed nothing, where that
-  machine dialled this node. A piece that waits at the node, no far
-  end having said it takes one, is none of the count its record
-  ends with.
+  machine dialled this node and its link here carries no input. A
+  piece that waits at the node, no far end having said it takes
+  one, is none of the count its record ends with.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -180,6 +180,10 @@ areas sharing one would hide one from a reader:
   often its node started on it since, the sessions it held before and
   holds now, whether each came through, and the build it went back
   from; null for whatever no take of that build left a record of.
+- `kept_beside.rs`: where a test machine's node keeps what it is
+  given beside its socket. Its sessions' steer inboxes, the harness's
+  park marks, its held sessions, the stand-in for `/proc` and its
+  runs, as the cases of every file here name them.
 - `nix_stood_in.rs`: stand-ins for nix beside a node's socket, for
   the tests of what a node takes. The store they fetch into, and a
   build of it the node runs, which says a revision, as a node's must
@@ -255,6 +259,17 @@ areas sharing one would hide one from a reader:
   that reaches the room now, for the person alone; the room's node
   does it at the word of the machine that made it and of nobody else;
   and each way the ask ends is told by a word of its own.
+- `stop_read_back.rs`: the name the record of what the person's
+  stop reached is read back under, a module of the file below. One
+  kept under the later name alone, `starts.stopped.machines`, as a
+  build after this one keeps it, is read back; the later is the one
+  read where both names stand; what this build writes it writes
+  under its own name, taking the later away, as it does where
+  nothing is left to keep; a later that can't be read is read as no
+  record, whatever the other name holds, the log naming it and
+  saying why once, as it names this build's own where that is the
+  one unread; and a later that can't be taken away is said in the
+  log at each write that leaves it, in words of its own.
 - `rooms_stopped.rs`: the person's stop of agents' starts, said where
   they work, reaching the rooms that machine's links reach. Each is
   stopped with it, one that links while it stands as it links, and
@@ -291,6 +306,14 @@ areas sharing one would hide one from a reader:
   log says so once. One made again under the name, and one a link
   reaches still, stay named; where the book can't be read a room
   owed a resume stays named, and the log says nothing of the book.
+- `stop_names.rs`: the two names that answer says its machines
+  under, and why they may be too few: `machines` and
+  `machines_short`, and beside them the pair every build from 10
+  December 2026 said alone. A node says the same under both, and
+  neither where there is nothing to say; a reader takes an answer
+  that holds the earlier alone, the later alone or both, where the
+  later is the one read. Its `said_twice` holds each whole answer
+  the cases above read to say both alike.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only
@@ -1157,8 +1180,12 @@ areas sharing one would hide one from a reader:
   processes that never answers. An ask that waits on one is refused
   once it was waited for, saying which machine's look gave no answer
   and for how long; with all eight places kept by looks given up on,
-  the next ask is refused at once and says so; the log says the
-  first given up on and that every place is kept, each once; an ask
+  the next ask is refused at once and says so; an ask behind asks
+  that took each place a look gave back is refused for want of one;
+  each refusal says it is for whoever keeps that machine to bring
+  about; the log says the
+  first given up on and that every place is kept, each once, and
+  counts the first ask turned away for want of a place; an ask
   is answered by a look of its own again once they answer, which
   the log says once; and the look at fences takes no second place
   while its last has not answered. Of the rig itself: letting go
@@ -1475,7 +1502,11 @@ areas sharing one would hide one from a reader:
   here ten minutes on is asked again where its presence was written
   before that begin and no hold here resumes it, is neither marked
   nor said where one was written since, and is said once, and not
-  asked, where no presence of it is here.
+  asked, where no presence of it is here. A start's answer says the
+  tree kept with its hold's lines and that a launcher began it,
+  where that launcher runs it as another account and not where its
+  sessions run as the node's own; and a sprout's answer says no tree
+  where its hold was marked as begun with none.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,
@@ -1486,6 +1517,10 @@ areas sharing one would hide one from a reader:
   over, and at once when what the machine declares changes; and a
   reason longer than a line keeps is said by its opening and a count
   of the rest.
+- `no_task.rs`: a look of a node started again that can start no
+  task to bring a session back on, as one inside no runtime. It
+  brings none back and tells whoever ordered the failed carry why,
+  naming its machine.
 - `no_repository.rs`: a sprout asked for no repository, as the node
   it lands on begins it. It names a folder of its own, by its id,
   beside mycelium's state in its sessions' home: the node makes it,
