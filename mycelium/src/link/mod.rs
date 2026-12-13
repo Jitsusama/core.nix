@@ -49224,13 +49224,11 @@ mod tests {
                     let reply: Reply = match serde_json::from_str(&line) {
                         Ok(relayed @ crate::wire::Request::Relayed { .. }) => {
                             let _ = heard.send(relayed);
-                            Ok(Response::Started(Started {
-                                machine: "skiff".to_owned(),
-                                held: "arrived".to_owned(),
-                                folder: PathBuf::new(),
-                                attach: Vec::new(),
-                                address: None,
-                            }))
+                            Ok(Response::Started(Started::held_on(
+                                "skiff".to_owned(),
+                                "arrived".to_owned(),
+                                Vec::new(),
+                            )))
                         }
                         _ => Err(format!("not a request this node answers: {line}")),
                     };

@@ -472,12 +472,10 @@ impl<S: Store> Shared<S> {
                  as a strict hold does: {error}"
             );
         }
+        let attach = start::attach_here(&self.realm, &held);
         Ok(Response::Started(Started {
             folder: own.map_or(folder, |own| home.join(own)),
-            attach: start::attach_here(&self.realm, &held),
-            machine,
-            held,
-            address: None,
+            ..Started::held_on(machine, held, attach)
         }))
     }
 }
