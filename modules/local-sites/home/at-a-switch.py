@@ -6,18 +6,21 @@ or folder, which sessions write and no switch mends. So where the builder
 ends by the code it keeps for those, laying.py's RECORD, this says in one line
 how the home stands and what builds it again, and ends 0. The home's service
 hasn't run, so nothing shows failed and the line is all a person is told:
-that the last home still serves, where the builder kept it, or that one was
-built past what the builder said, and that starting the home's service
-builds it again once what the builder said is mended. That is the one
-remedy for every such fault: the path unit builds only when sites.json
-changes, which clearing the sites' folder never does. The builder says its
-own line, on standard output, only of a home it built, which is how the two
-are told apart.
+that the last home still serves, where the builder kept it, that no home
+is built yet, where it built none and none stands, or that one was built
+past what the builder said, and that starting the home's service builds
+it again once what the builder said is mended. That is the one remedy for
+every such fault: the path unit builds only when sites.json changes, which
+moving what is in a file's way never does. The builder says its own line,
+on standard output, only of a home it built, which is how the first two
+are told from the third; the home's page tells the first from the second.
 
 Any other end of the builder's, a traceback or its usage among them, is the
-machine's own fault, a disk with no room among them (laying.py, beside
-this), and a switch is where that should be seen: this ends as the builder
-did, and the switch ends there.
+machine's own fault, its disk's or its limits' among them (laying.py,
+beside this), and a switch is where that should be seen: this ends as the
+builder did, and the switch ends there. The builder's own line for such a
+fault, said last, reaches the switch as every line of its does, since the
+builder runs here and says it on this program's standard error.
 
 usage: at-a-switch.py <builder> [<argument> ...], the builder's program and
 what home.nix hands it for the home's service. It runs here, in this
@@ -30,11 +33,12 @@ import runpy
 import sys
 from pathlib import Path
 
-from laying import RECORD, START
+from laying import RECORD, START, served
 
 USAGE = "usage: at-a-switch.py <builder> [<argument> ...]"
 BUILT = "the home was built past what is said above"
 KEPT = "the home wasn't built, so the last one still serves"
+NONE = "the home wasn't built, and no home is built yet"
 AGAIN = f"once what the builder said is mended, {START}, and the switch goes on"
 
 if __name__ == "__main__":
@@ -51,7 +55,9 @@ if __name__ == "__main__":
     except SystemExit as ended:
         if ended.code != RECORD:
             raise
-        stands = BUILT if said.getvalue().strip() else KEPT
+        # The builder's second word is the sites' folder (home.py's usage).
+        kept = KEPT if served(Path(sys.argv[2])) else NONE
+        stands = BUILT if said.getvalue().strip() else kept
     finally:
         print(said.getvalue(), end="", flush=True)
     if stands:

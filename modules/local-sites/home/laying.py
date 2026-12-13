@@ -7,19 +7,24 @@ without waiting (read), so a pipe, a device or a link at a name costs a line
 at most. A file is written as a copy beside it, made new and through no link
 under a name of the build's own, and moved over it; a copy whose write or
 move fails is taken away (write). What can't be written, or taken away, is
-said in one line and passed over (lay), in the home's own words where a
-folder or what is no plain file stands at the name, as lstat finds it, so
-every system says one line (because); a build that passed files over says
-last that each stays, and what builds it again (stay). A page's strip is
-put in place in its file, or why it can't be is said (restrip). A folder the
-account may not write at all is the sessions' too, and ends the build (barred).
+said in one line and passed over (lay), in the home's own words, so every
+system says one line; a build that passed files over says last that each
+stays, until when, and what builds it again (stay). A page's strip is put in
+place in its file, or why it can't be is said (restrip). A folder the account
+may not write is the sessions' too, and ends the build where a file of the
+home's own would change (barred); a home already as it would be written is
+left as it is, with nothing in the folder touched.
 
-The disk is the machine's. No room on it, a read-only mount, a spent quota
-and an I/O error are no fault of what sessions write (machines), so they
-are never passed over: they end the build as any fault of the machine's
-does, which ends a switch. home.py, beside this, lays every file of the
-home's own and each page's strip by these, and reads every file under the
-folder by read.
+Whose a fault is, is judged in one place (theirs), for a read as for a
+write. The sessions' faults are the ones named there: a folder or what is no
+plain file at the name, a link, a name too long, a part of the path that is
+no folder, and what the account may not read, write over or take away, by
+lstat of the name where the fault's number alone can't tell. Every other
+fault is the machine's, its disk's or its limits', and is never passed
+over: it ends the build as any fault of the machine's does, which ends a
+switch, with one line in the home's words said last, naming the file
+(judged). home.py, beside this, lays every file of the home's own and each
+page's strip by these, and reads every file under the folder by read.
 """
 
 import contextlib
@@ -28,7 +33,9 @@ import os
 import re
 import stat
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
+
+from faults import quoted
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -40,8 +47,22 @@ if TYPE_CHECKING:
 RECORD = os.EX_DATAERR
 # The two marks a page's strip sits between, which only that much of it is written by.
 OPEN, CLOSE = "<!-- sites strip: home.py writes this -->", "<!-- /sites strip -->"
-# The faults of a write that are the disk's, and so the machine's.
-MACHINES = frozenset({errno.ENOSPC, errno.EROFS, errno.EDQUOT, errno.EIO})
+# The home's own page, which a home is built once it is there.
+PAGE = "index.html"
+# The faults that can be the sessions', each by what it says of a name in the
+# folder or of what stands there. A fault of any other number is the machine's.
+SESSIONS = {
+    errno.EISDIR: "a folder stands there",
+    errno.ENOTEMPTY: "a folder stands there",
+    errno.ENOTDIR: "a part of its path is no folder",
+    errno.ELOOP: "a link on its path leads back to itself",
+    errno.EEXIST: "something stands at its copy's name",
+    errno.ENAMETOOLONG: "its name is too long",
+    errno.EACCES: "",
+    errno.EPERM: "",
+}
+# What a fault of the machine's is said to be, after the file and the system's word for it.
+MENDS = "the machine's to mend (its disk or its limits), and nothing in the folder is at fault."
 # How a file under the folder is opened to be read: through no link at its
 # name, and without waiting on a pipe nobody writes to.
 READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -69,9 +90,16 @@ def stripped(text: str, block: str) -> str | None:
     return text[:at] + "\n" + block + "\n" + text[at:]
 
 
-def machines(error: OSError) -> bool:
-    """Whether a fault is the disk's, which is the machine's and never the sessions'."""
-    return error.errno in MACHINES
+class Theirs(NamedTuple):
+    """A fault that is the sessions': why, in the home's words, and what kind it is."""
+
+    why: str
+    # Whether it is something standing at a name, which moving it mends.
+    stands: bool = True
+
+
+class StandingError(OSError):
+    """What the home itself found standing at a name, said in its own words."""
 
 
 def worded(mode: int, where: str = "there") -> str:
@@ -91,9 +119,63 @@ def stands(path: Path, where: str = "there") -> str | None:
     return None if stat.S_ISREG(mode) or stat.S_ISLNK(mode) else worded(mode, where)
 
 
-def because(path: Path, error: OSError) -> str:
-    """Say why a name wasn't written or taken away: the home's words, or else the system's."""
-    return stands(path) or error.strerror or str(error)
+def locked(folder: Path, need: int = os.W_OK | os.X_OK) -> bool:
+    """Whether a folder is closed to this account by its mode, which is the sessions' to set.
+
+    A read-only mount closes one too, and is the machine's.
+    """
+    if os.access(folder, need):
+        return False
+    with contextlib.suppress(OSError):
+        return not os.statvfs(folder).f_flag & os.ST_RDONLY
+    return True
+
+
+def theirs(path: Path, error: OSError, to: str = "write over") -> Theirs | None:
+    """Say a fault that is the sessions', in the home's words, or None for the machine's.
+
+    Only a fault that speaks of a name in the folder, or of what stands at
+    one, can be theirs. What stands at the name is said by lstat, so every
+    system says one line. Being refused is theirs where the folder's mode
+    refuses, or where something stands at the name that the account may not
+    read, write over or take away; refused with neither, it is the machine's.
+    """
+    if isinstance(error, StandingError):
+        return Theirs(str(error.strerror))
+    if error.errno not in SESSIONS:
+        return None
+    named = error.errno == errno.ENAMETOOLONG
+    if said := (None if named else stands(path)) or SESSIONS[error.errno]:
+        return Theirs(said, stands=not named)
+    return refused(path, to)
+
+
+def refused(path: Path, to: str) -> Theirs | None:
+    """Say whose it is that the account was refused at a name: the sessions', or None."""
+    reading = to == "read"
+    if locked(path.parent, os.X_OK if reading else os.W_OK | os.X_OK):
+        folder = f"the folder it is in isn't this account's to {'read' if reading else 'write'}"
+        return Theirs(folder, stands=False)
+    if os.path.lexists(path):
+        return Theirs(f"what stands there isn't this account's to {to}")
+    return None
+
+
+def judged(path: Path, name: str, error: OSError, to: str = "write over") -> Theirs:
+    """Give a fault met at a file as the sessions', or end the build by it as the machine's.
+
+    The machine's is raised again from here, so this is called only while
+    the fault is being handled. It takes one line with it, in the home's
+    words, which Python says last, after its own: a traceback alone often
+    names no file, and tells whoever is switching nothing of whose it is.
+    """
+    fault = theirs(path, error, to)
+    if fault is None:
+        if not getattr(error, "__notes__", None):
+            said = error.strerror or str(error)
+            error.add_note(f"home: {quoted(name)} in the sites' folder: {said}; {MENDS}")
+        raise error
+    return fault
 
 
 def read(path: Path) -> bytes:
@@ -110,7 +192,7 @@ def read(path: Path) -> bytes:
             mode = os.fstat(file.fileno()).st_mode
             if stat.S_ISREG(mode):
                 return file.read()
-    raise OSError(errno.EINVAL, worded(mode))
+    raise StandingError(errno.EINVAL, worded(mode))
 
 
 def same(path: Path, data: bytes) -> bool:
@@ -118,12 +200,17 @@ def same(path: Path, data: bytes) -> bool:
 
     Only a plain file of their length is opened at all, so nothing is read
     that could wait or never end, and a file that is no UTF-8 is compared
-    as it is. One that can't be read is one to write over.
+    as it is. One the sessions keep from being read is one to write over; a
+    fault of the machine's met reading it is left to end the build.
     """
     try:
         found = path.lstat()
         return stat.S_ISREG(found.st_mode) and found.st_size == len(data) and read(path) == data
-    except OSError:
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        if theirs(path, error, "read") is None:
+            raise
         return False
 
 
@@ -141,7 +228,7 @@ def make(fresh: Path, data: bytes) -> None:
             fresh.unlink()
         except OSError as error:
             if said := stands(fresh, f"at its copy's name, {fresh.name}"):
-                raise OSError(error.errno, said) from error
+                raise StandingError(error.errno, said) from error
             raise
         made = os.open(fresh, MAKE, 0o666)
     with os.fdopen(made, "wb") as copy:
@@ -171,61 +258,115 @@ def write(path: Path, text: str) -> None:
         raise
 
 
-def lay(path: Path, text: str | None) -> bool:
-    """Write a file of the home's own, or take it away where there is no text, and say if it did.
+def gone(path: Path) -> bool:
+    """Whether nothing stands at a name, a link that leads nowhere being something."""
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return True
+    return False
+
+
+def current(path: Path, text: str | None) -> bool:
+    """Whether a file of the home's own is already as it would be laid, so nothing is to do.
+
+    What the sessions keep from being read is not, and is left to be laid.
+    """
+    try:
+        return gone(path) if text is None else same(path, text.encode())
+    except OSError as error:
+        judged(path, path.name, error, "read")
+        return False
+
+
+def lay(path: Path, text: str | None) -> Theirs | None:
+    """Write a file of the home's own, or take it away where there is no text.
 
     What stands in the sites' folder in a file's way, a folder of its name
-    among them, is no fault of the machine's: it is said in one line and
-    passed over, for the build to end by the code it keeps for what sessions
-    write, with the rest of the home written. A fault of the disk's is the
-    machine's, and is left to end the build.
+    among them, is no fault of the machine's: it is said in one line, passed
+    over and given back, for the build to end by the code it keeps for what
+    sessions write, with the rest of the home written. A fault of the
+    machine's is left to end the build. A file is taken away only where
+    lstat finds one, since a read-only mount refuses to take away even what
+    isn't there, and a home with nothing to change must touch nothing.
     """
     try:
         if text is None:
-            path.unlink(missing_ok=True)
+            if not gone(path):
+                path.unlink(missing_ok=True)
         else:
             write(path, text)
     except OSError as error:
-        if machines(error):
-            raise
-        done, folder = "taken away" if text is None else "written", "in the sites' folder"
-        said = f"home: {path.name} {folder} can't be {done} ({because(path, error)}): passed over"
+        done, to = ("taken away", "take away") if text is None else ("written", "write over")
+        fault = judged(path, path.name, error, to)
+        said = f"home: {path.name} in the sites' folder can't be {done} ({fault.why}): passed over"
         print(said, file=sys.stderr)
-        return False
-    return True
+        return fault
+    return None
 
 
-def stay(passed: int) -> None:
+def lay_all(root: Path, files: dict[str, str | None]) -> list[Theirs]:
+    """Lay each file of the home's own in turn, and give the faults passed over.
+
+    A name with no text is an old script, taken away only once the page that
+    no longer loads it is in place.
+    """
+    barred(root, files)
+    passed: list[Theirs] = []
+    paged = True
+    for name, text in files.items():
+        if text is None and not paged:
+            continue
+        fault = lay(root / name, text)
+        if fault:
+            passed.append(fault)
+            paged = paged and name != PAGE
+    return passed
+
+
+def stay(passed: list[Theirs]) -> None:
     """Say, of a build that passed files over, that each stays so and what builds it again.
 
-    Nothing the path unit watches changes when what was in a file's way
-    is moved, so the next build is one a person starts. The line names
-    what is in the way and never the folder, which holds the record and
-    every document, so nobody reads it as a word to empty that.
+    Nothing the path unit watches changes when what stopped a file is
+    mended, so the next build is one a person starts. Where each fault is
+    something standing at a name, the line says to move what is in the way,
+    and never names the folder, which holds the record and every document,
+    so nobody reads it as a word to empty that. Where one is not, a name too
+    long or a folder the account may not write, nothing is there to move,
+    and the line says only that what stops each is to be mended.
     """
     if passed:
-        moved = "and each stays so until what is in its way is moved"
-        print(f"home: {passed} passed over, {moved}; then {START}.", file=sys.stderr)
+        standing = all(fault.stands for fault in passed)
+        until = "what is in its way is moved" if standing else "what stops each is mended"
+        said = f"home: {len(passed)} passed over, and each stays so until {until}; then {START}."
+        print(said, file=sys.stderr)
 
 
-def barred(root: Path) -> None:
-    """End the build, by RECORD, where this account may not write the sites' folder at all.
+def served(root: Path) -> bool:
+    """Whether a home is built in the sites' folder, by its page."""
+    return (root / PAGE).is_file()
+
+
+def barred(root: Path, files: dict[str, str | None]) -> None:
+    """End the build, by RECORD, where a file would change in a folder the account may not write.
 
     The folder's mode is the sessions' to set, so that is their fault, said
     in one line before anything is written; a read-only mount is the
-    machine's, and is left for the first write to meet.
+    machine's, and is left for the first write to meet. The files are
+    weighed first: a home already as it would be written needs nothing of
+    the folder, so it is no fault there, and the build goes on.
     """
-    locked = not os.access(root, os.W_OK | os.X_OK)
-    if locked and not os.statvfs(root).f_flag & os.ST_RDONLY:
+    if not all(current(root / name, text) for name, text in files.items()) and locked(root):
         unwritten = "isn't this account's to write, so nothing was written"
         print(f"home: the sites' folder {unwritten}", file=sys.stderr)
         sys.exit(RECORD)
 
 
-def restrip(path: Path, block: str) -> str | None:
+def restrip(path: Path, name: str, block: str) -> str | None:
     """Write a page's strip into its file where the page is there, or say why it can't be.
 
-    A fault of the disk's is the machine's, and is left to end the build.
+    The page goes by the name its row gives it. A fault of the machine's is
+    left to end the build.
     """
     try:
         fresh = stripped(read(path).decode("utf-8"), block)
@@ -237,7 +378,5 @@ def restrip(path: Path, block: str) -> str | None:
     except UnicodeDecodeError:
         return "it isn't UTF-8"
     except OSError as error:
-        if machines(error):
-            raise
-        return f"it can't be read or written ({because(path, error)})"
+        return f"it can't be read or written ({judged(path, name, error, 'read or write').why})"
     return None
