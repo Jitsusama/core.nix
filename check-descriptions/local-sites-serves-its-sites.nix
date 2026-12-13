@@ -8,5 +8,8 @@
   then stands, holds back a reason that changes again inside ten seconds of the last, and says
   a daemon that takes the connection and gives no answer broken once, in words of its own, no
   sooner than its feed's time or five seconds from that try's connection, until its answer
-  brings live, and never one that answered or hung up inside it
+  brings live, and never one that answered or hung up inside it, says a socket that takes no
+  connection broken in words of its own as soon after the try began, tells a page connecting
+  while no try has ended, says a break soon after a moment live since the outage's first, and
+  ends saying so where the machine gives it no thread for its clock
 ''

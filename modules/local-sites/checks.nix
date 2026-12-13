@@ -688,7 +688,9 @@ import ./ask-checks.nix args
   # a reason that changes again inside ten seconds held back, and a daemon
   # that takes the connection in silence said broken once, no sooner than
   # its feed's time from that try, until it answers, where one that answered
-  # or hung up inside it never is.
+  # or hung up inside it never is, a socket that takes no connection said so
+  # as soon, a break soon after a moment live said since the outage's first,
+  # and a server given no thread for its clock ending in words.
   local-sites-serves-its-sites = pkgs.callPackage ./package.nix { };
   # mycelium-map-check says the last reading's answer, and when, then that
   # it's looking again, before a stand-in for its browser test opens; it
