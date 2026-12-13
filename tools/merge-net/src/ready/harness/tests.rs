@@ -307,8 +307,9 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
          19d3faf735635eaed94dbe97c44b0450d4a92668`, MAINTREE the whole path of a tree \
          of this repository at origin's main",
         "ask again as `HARNESS_GATE_OUT=FOLDER merge-net ready \
-         19d3faf735635eaed94dbe97c44b0450d4a92668` wherever that folder lies",
-        "or where a kept run's `out` folder was carried back",
+         19d3faf735635eaed94dbe97c44b0450d4a92668` wherever such a folder lies",
+        "or where the `out` folder of a kept run (`harness/scripts/hgate-run.sh`) was \
+         carried back",
     ] {
         assert!(said.contains(words), "the refusal lacks «{words}»: {said}");
     }

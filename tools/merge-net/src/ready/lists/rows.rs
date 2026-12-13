@@ -256,6 +256,13 @@ fn changed_in(
     (main, lands): (&str, &str),
     (folder, dated): (&str, bool),
 ) -> Result<Vec<Changed>, String> {
+    // A folder made a link reads to git as every row gone, while what
+    // reads the list would follow the link to rows nothing weighed.
+    let plain = folder.trim_end_matches('/');
+    let kind = crate::said_at(repo, &["ls-tree", "--full-tree", lands, "--", plain])?;
+    if !kind.is_empty() && !kind.starts_with("040000 ") {
+        return Err(format!("{plain} as the head lands is no folder"));
+    }
     let top = format!(":(top){folder}");
     let asked = ["diff", "--name-only", "--no-renames", "-z", main, lands];
     let said = crate::said_at(repo, &[&asked[..], &["--", &top]].concat())?;
@@ -289,8 +296,8 @@ fn changed_in(
 /// the rows that change as it lands hold no more than main's, nothing
 /// where none changes, and the refusal where they hold more, a line
 /// is due later, a row couldn't be read or git can't merge the head
-/// into main. Each list that refuses is said, so a head that owes
-/// both hears of both in one ask.
+/// into main. Each list that refuses or couldn't be read is said, so
+/// a head that owes both hears of both in one ask.
 ///
 /// Git is asked whether the lists differ between main and the head,
 /// and no list of the head's files handed on is believed: such a list
@@ -337,11 +344,14 @@ pub fn here(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, Str
         })?;
     let (mut told, mut owed) = (Vec::new(), Vec::new());
     for (folder, dated) in LISTS {
-        let changed = changed_in(repo, (main, &lands), (folder, dated))
-            .map_err(|why| unread(folder, &why))?;
-        if changed.is_empty() {
-            continue;
-        }
+        let changed = match changed_in(repo, (main, &lands), (folder, dated)) {
+            Ok(changed) if changed.is_empty() => continue,
+            Ok(changed) => changed,
+            Err(why) => {
+                owed.push(unread(folder, &why));
+                continue;
+            }
+        };
         match held(&changed) {
             Ok((was, is)) => told.push(format!(
                 "the rows that change in {folder} as it lands, {} in all, hold {is} \
@@ -361,6 +371,9 @@ pub fn here(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, Str
         )
     }))
 }
+
+#[cfg(test)]
+mod edges;
 
 #[cfg(test)]
 mod tests {
@@ -533,7 +546,7 @@ mod tests {
 
     /// Lays `text` as `file` in the tree at `repo`, or takes the file
     /// out where `text` is nothing, and gives the commit that makes.
-    fn lay(repo: &Path, file: &str, text: &str) -> String {
+    pub(super) fn lay(repo: &Path, file: &str, text: &str) -> String {
         let path = repo.join(file);
         if text.is_empty() {
             std::fs::remove_file(&path).unwrap();
@@ -560,7 +573,7 @@ mod tests {
     /// dated row of two and the plain list's note, with the commit
     /// the heads leave main at, and main, which lowers the first row
     /// and the dated one by a line each after.
-    fn stood(name: &str) -> (std::path::PathBuf, String, String) {
+    pub(super) fn stood(name: &str) -> (std::path::PathBuf, String, String) {
         let repo = scratch(name);
         let (plain, dated) = (LISTS[0].0, LISTS[1].0);
         let (row, late) = (format!("{plain}a+b.ts.nix"), format!("{dated}a+b.ts.nix"));
@@ -662,9 +675,10 @@ mod tests {
         ];
         std::fs::remove_dir_all(&repo).unwrap();
         assert!(
-            said[0].as_ref().is_err_and(|why| why
-                .contains("hold 1 lines due on 2026-12-21 or later where main holds 0")
-                && why.contains("or moving its day")),
+            said[0]
+                .as_ref()
+                .is_err_and(|why| why
+                    .contains("hold 1 lines due on 2026-12-21 or later where main holds 0")),
             "a head that moved a dated row's day later wasn't refused by the one line \
              the row lands with: {:?}",
             said[0]

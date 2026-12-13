@@ -208,8 +208,8 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
          {FOLDER}=FOLDER bash MAINTREE/{PROGRAM} {commit}`, MAINTREE the whole path of \
          a tree of this repository at origin's main and FOLDER a whole path that is \
          this head's alone, and ask again as `{FOLDER}=FOLDER merge-net ready \
-         {commit}` wherever that folder lies: on that machine, or where a kept run's \
-         `out` folder was carried back",
+         {commit}` wherever such a folder lies: on that machine, or where the `out` \
+         folder of a kept run (`harness/scripts/hgate-run.sh`) was carried back",
         short(commit),
         super::plainly(moved)
     )
