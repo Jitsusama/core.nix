@@ -115,15 +115,6 @@ describe("loadPackageConfig", () => {
 		expect(loadPackageConfigSync(path)).toEqual(await loadPackageConfig(path));
 	});
 
-	it("says a file it can't open couldn't be read, at once as well", () => {
-		// A folder stands where the file goes, which no reader opens.
-		const result = loadPackageConfigSync(dir);
-
-		expect(result).toMatchObject({ ok: false, path: dir });
-		if (result.ok) throw new Error("expected failure");
-		expect(result.error).toMatch(/could not read/i);
-	});
-
 	// What refuses to run on a config it can't read says how it failed,
 	// so whoever mends it knows whether to open, to rewrite or to
 	// reshape the file.

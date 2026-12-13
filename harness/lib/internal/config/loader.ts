@@ -27,6 +27,20 @@ const ROOT_KEYS = new Set(["version", "sections"]);
  */
 const WITHOUT_WAITING = constants.O_RDONLY | constants.O_NONBLOCK;
 
+/**
+ * Whether an open that wouldn't wait ended on a lease: one held on the
+ * file, which only a plain file takes and any process of its owner's
+ * may hold, ends that open at once for as long as it is held. The file
+ * is then opened waiting, as every read of it was before one went
+ * without, and the system lets that through once the lease is given up
+ * or its time runs out (45 seconds as Linux ships). Failing there
+ * instead would load a held lease as a config that can't be read,
+ * which readers that fall back to their defaults would take for one
+ * that names nothing.
+ */
+const leased = (error: unknown): boolean =>
+	isNodeError(error) && error.code === "EAGAIN";
+
 /** The validated package configuration envelope. */
 export interface PackageConfig {
 	version: number;
@@ -81,7 +95,10 @@ export async function loadPackageConfig(
 ): Promise<ConfigLoadResult> {
 	let text: string | undefined;
 	try {
-		const file = await open(path, WITHOUT_WAITING);
+		const file = await open(path, WITHOUT_WAITING).catch((error) => {
+			if (!leased(error)) throw error;
+			return open(path, constants.O_RDONLY);
+		});
 		try {
 			if ((await file.stat()).isFile()) text = await file.readFile("utf8");
 		} finally {
@@ -103,7 +120,7 @@ export function loadPackageConfigSync(
 ): ConfigLoadResult {
 	let text: string | undefined;
 	try {
-		const file = openSync(path, WITHOUT_WAITING);
+		const file = openedAtOnce(path);
 		try {
 			if (fstatSync(file).isFile()) text = readFileSync(file, "utf8");
 		} finally {
@@ -113,6 +130,16 @@ export function loadPackageConfigSync(
 		return unopened(path, error);
 	}
 	return text === undefined ? notPlain(path) : configIn(text, path);
+}
+
+/** The file opened in one step: without waiting, or waiting out a lease. */
+function openedAtOnce(path: string): number {
+	try {
+		return openSync(path, WITHOUT_WAITING);
+	} catch (error) {
+		if (!leased(error)) throw error;
+		return openSync(path, constants.O_RDONLY);
+	}
 }
 
 /** What a pipe, a folder or a device where the file goes loads as. */
