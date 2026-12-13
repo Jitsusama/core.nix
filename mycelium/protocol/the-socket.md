@@ -6647,8 +6647,8 @@ session's presence says of it, and is written with the rest where it
 is a whole number from 1 to 9007199254740991, the most the harness
 reads as a count. One of any other shape, and one beside any act but
 `answer`, is passed over as a field of no name is and refuses
-nothing: the answer is written without it, and its session then
-refuses it in its own words where its ask or its look says a showing.
+nothing: the answer is written without it, and what its session makes of
+an answer naming no showing is its harness's.
 A node from before this word (13 December 2026) passes every `raised`
 over so, at a link's far end as where the steer was first asked, so
 nothing is refused for it and no order of nodes is owed. The
