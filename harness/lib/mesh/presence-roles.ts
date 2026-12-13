@@ -26,9 +26,11 @@ export interface Roles {
 	/**
 	 * The address of the person's steward above its quest, while a live
 	 * session signs with it (see internal/quest/fields/orchestration.ts).
-	 * Said for others to see, and trusted by nobody: a peer writes its own
-	 * presence, so a send reads `person` from its own quest walk, kept
-	 * only while another live presence signs with the steward's address.
+	 * Said for others to see, and trusted for one thing: a peer writes its
+	 * own presence, so a send reads `person` from its own quest walk, kept
+	 * only while another live presence signs with the steward's address,
+	 * and only a session whose quests name no steward reads it of others,
+	 * to fall to the one they name ({@link liveRoles}).
 	 */
 	readonly stewardedBy?: string;
 }
@@ -116,20 +118,51 @@ interface LiveRoles {
 }
 
 /**
- * The roles a session says and those it goes by: the same, until a
- * steward it fell to is read.
+ * The roles a session says and those it goes by, which differ only by
+ * a steward it fell to.
+ *
+ * A session whose quests name no steward, and that is none itself,
+ * falls to the one steward the live sessions other than itself name
+ * as theirs, while one of them holds that address: a session heading
+ * its own quest on a worker machine had no road to the person, since
+ * no launcher reads what it keeps there. It is read from what every
+ * presence already says, a far session's too, so no machine need say
+ * anything new. Two stewards so named are a clash: it takes neither,
+ * as a guess would send what needs the person to the wrong one, and
+ * is handed both to say. One whose quests name a steward that is not
+ * live falls to nobody, as before, and none falls before the live are
+ * `counted`, when a session long ended still reads as there.
+ *
+ * The fall is gone by and never said: a presence that said it would
+ * be read by the next session as naming that steward, and the fallen
+ * would keep one another there after its last quest let it go. Each
+ * name is its session's own word, trusted as a signature is: one that
+ * wrongly names a live session as the steward has it told what those
+ * with none above them lay for the person, until it stops or the
+ * true one is named too, which is a clash.
  */
 export function liveRoles(
 	orchestration: Orchestration,
 	signature: string | undefined,
 	live: readonly Signing[],
 	session: string,
-	_counted: boolean,
+	counted: boolean,
 ): LiveRoles {
 	const said = withLiveSteward(
 		orchestrationRoles(orchestration, signature),
 		live,
 		session,
 	);
-	return { said, roles: said, clash: [] };
+	const own = orchestration.steward ?? orchestration.stewards;
+	if (own !== undefined || !counted) return { said, roles: said, clash: [] };
+	const others = live.filter((one) => one.session !== session);
+	const named = others.flatMap((one) => one.stewardedBy ?? []);
+	const held = [...new Set(named)]
+		.filter((address) => others.some((one) => heldBy(one) === address))
+		.sort();
+	const [only, ...more] = held;
+	if (only === undefined) return { said, roles: said, clash: [] };
+	return more.length === 0
+		? { said, roles: { ...said, stewardedBy: only }, clash: [] }
+		: { said, roles: said, clash: held };
 }

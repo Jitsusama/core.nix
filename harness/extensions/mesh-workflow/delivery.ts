@@ -212,7 +212,10 @@ export type PersonsPath =
 
 /**
  * A peer's path to the person, read from its roles: its own quest
- * stewarding wins over a steward above, which it never has.
+ * stewarding wins over a steward above, which it never has. A steward
+ * it only fell to is none here: that one is told what it lays for the
+ * person, and passes on no yes of his, being set by other sessions'
+ * word and not in a quest's own field.
  */
 export function personsPath(peer?: {
 	readonly stewardedBy?: string;
@@ -220,7 +223,9 @@ export function personsPath(peer?: {
 	readonly stewardFell?: boolean;
 }): PersonsPath | undefined {
 	if (peer?.stewards !== undefined) return { stewards: peer.stewards };
-	if (peer?.stewardedBy !== undefined) return { steward: peer.stewardedBy };
+	if (peer?.stewardedBy !== undefined && peer.stewardFell !== true) {
+		return { steward: peer.stewardedBy };
+	}
 	return undefined;
 }
 

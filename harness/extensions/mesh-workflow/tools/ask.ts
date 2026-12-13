@@ -258,6 +258,19 @@ async function tellSteward(
 	return message;
 }
 
+/**
+ * What is said where a line had no steward to go to because live
+ * sessions name more than one as the person's: none is guessed at.
+ */
+function noneTold(at: Local): Told {
+	const clash = at.peer.stewardClash ?? [];
+	return clash.length > 1
+		? {
+				note: `${clash.join(" and ")} are each named as the person's steward, so none was told.`,
+			}
+		: {};
+}
+
 /** What became of telling the person's steward of a look or a to-do. */
 export interface Told {
 	/** The line that went, where one did. */
@@ -285,13 +298,19 @@ function saidAs(said: Said): string {
  * it. A file is held to the message it names (#2898's round, F26): its
  * sender, the ask it opened, and that ask being of what `of` names
  * ({@link askIsOf}), so a file can't have this peer close an ask of
- * something else.
+ * something else. And to the steward this peer has now: one it fell
+ * to can change, and a word `re` a line another was sent would reach
+ * a steward that never had it.
  */
 function standingAsk(at: Local, dir: string, of: string, now?: number) {
 	const kept = askKept(dir, of, now);
 	if (kept === undefined) return undefined;
 	const message = at.transport.read(kept.message);
 	if (message?.intent !== "fyi" || message.from !== kept.from) {
+		return undefined;
+	}
+	const steward = at.peer.stewardedBy;
+	if (steward !== undefined && !message.to.includes(homeOf(steward))) {
 		return undefined;
 	}
 	const record = askOf(message);
@@ -396,14 +415,14 @@ async function opens(
 			),
 			re: earlier.message,
 		});
-		if (withdrawn === undefined) return {};
+		if (withdrawn === undefined) return noneTold(at);
 		dropAsk(dir, of);
 	}
 	const message = await tellSteward(at, {
 		text,
 		...("omni" in opened ? { omni: opened.omni } : {}),
 	});
-	if (message === undefined) return {};
+	if (message === undefined) return noneTold(at);
 	if ("unfit" in opened) {
 		return {
 			message,
@@ -512,7 +531,7 @@ async function closes(
 				: askSettled(close.words),
 		re: kept.message,
 	});
-	if (message === undefined) return {};
+	if (message === undefined) return noneTold(at);
 	went?.add(closed);
 	dropAsk(dir, of);
 	return { message };
