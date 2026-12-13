@@ -28,7 +28,7 @@ fn a_cell_tells(what: &str) -> String {
 /// to a room as an agent's. So this tells its reader to do nothing,
 /// and says what a session that meets it does ([`TELLS`]) and
 /// `what` it tells.
-fn a_session_tells(whose: &str, what: &str) -> String {
+pub(super) fn a_session_tells(whose: &str, what: &str) -> String {
     format!(
         "no ask of a {whose}'s lifts that, and that isn't the person's to do by hand: {TELLS}, \
          {what}"

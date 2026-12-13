@@ -87,8 +87,12 @@ folder for each thing asked.
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
-- `unproved.rs`: what an end nothing proved is told would prove
-  it, where what it asks is refused for want of that.
+- `unproved.rs`: the words an end nothing proved is told of the
+  proof it wants: those of what would prove one a ways-written
+  line's place alone reached, where there are any, which each
+  refusal that carries them says for itself, and those of which
+  proof a start wants, where `start_refused` in `starting.rs` says
+  them.
 
 The node's own half of a start, a run, a carry and a lend, and the
 asks that have a file of their own in the folder above, move in by
