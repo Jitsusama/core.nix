@@ -498,8 +498,16 @@ fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
 }
 
 /// Follows the node: every kind of record it holds that Agents reads.
+/// Its sessions are followed with how their watch stands, so what was in
+/// reach is stamped as the node hangs up (sources.rs's `sessions_stand`).
 fn follow_node(node: &Path, to: &mpsc::Sender<Heard>) {
-    sources::follow(node.to_owned(), "session", Heard::Sessions, to.clone());
+    sources::follow_standing(
+        node.to_owned(),
+        json!({"kind": "session"}),
+        Heard::Sessions,
+        Heard::SessionsStand,
+        to.clone(),
+    );
     sources::follow(node.to_owned(), "job", Heard::Jobs, to.clone());
     sources::follow(node.to_owned(), "quest", Heard::Quests, to.clone());
     sources::follow(node.to_owned(), "talk", Heard::Talks, to.clone());
