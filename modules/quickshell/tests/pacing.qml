@@ -1443,13 +1443,23 @@ QtObject {
         check(failures, "nor one beside a slice with none",
             Wanted.foundAlone(12, after.concat([{}])), false);
 
-        // Only home's fill, run by filled() with home kept, finds home
-        // after its frame; a place's, or any other opening, in the open.
+        // Only a fill run by filled() with home kept finds after its
+        // frame: home's, and a plain place's; a place that leads deeper
+        // or lands on a row, or any other opening, in the open.
         const home = { byFill: true, intoPlace: false, kept: 8, shared: false };
+        const place = Object.assign({}, home, { intoPlace: true, plain: true });
         check(failures, "home's fill finds home after its frame",
             Wanted.findsLater(home), true);
-        check(failures, "a place's fill finds it in the open",
+        check(failures, "a plain place's fill finds it after its frame",
+            Wanted.findsLater(place), true);
+        check(failures, "a place that isn't plain is found in the open",
+            Wanted.findsLater(Object.assign({}, place, { plain: false })), false);
+        check(failures, "as is one that never said whether it's plain",
             Wanted.findsLater(Object.assign({}, home, { intoPlace: true })), false);
+        check(failures, "a plain place with no home kept is found there",
+            Wanted.findsLater(Object.assign({}, place, { kept: 0 })), false);
+        check(failures, "as is a plain place under a share",
+            Wanted.findsLater(Object.assign({}, place, { shared: true })), false);
         check(failures, "an open filled() didn't run finds it there",
             Wanted.findsLater(Object.assign({}, home, { byFill: false })), false);
         check(failures, "an opening with no home kept finds it there",
@@ -1759,6 +1769,20 @@ QtObject {
             Wanted.findsAgain("key", Object.assign({}, stands, { typed: "g" })), false);
         check(failures, "where the open wouldn't find home, it's only joined",
             Wanted.findsAgain("slice", Object.assign({}, stands, { home: false })), false);
+        // A place its fill left unsearched is searched as home is, by all
+        // but a chord or a walk, which may leave a step as deep as the
+        // place's own, until a step past it or a word finds its own.
+        const left = { home: false, place: true, held: 0, typed: "" };
+        for (const by of ["slice", "key", "click", "share"])
+            check(failures, `found by a ${by}, the place is searched`,
+                Wanted.findsAgain(by, left), true);
+        for (const by of ["chord", "walk"])
+            check(failures, `found by a ${by}, the place is only joined`,
+                Wanted.findsAgain(by, left), false);
+        check(failures, "found after a step past it, the place is only joined",
+            Wanted.findsAgain("key", Object.assign({}, left, { held: 1 })), false);
+        check(failures, "found after a word, the place is only joined",
+            Wanted.findsAgain("key", Object.assign({}, left, { typed: "g" })), false);
     }
 
     // The source an id names is found asking the vocabulary once for the
