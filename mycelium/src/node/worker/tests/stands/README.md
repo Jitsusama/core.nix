@@ -41,6 +41,9 @@ helpers:
   the node's next look, and the log names the hold and says which
   of four it was, that no holder is found running, that it ended,
   that an end was asked of it, or that it parked.
+- `unheld.rs`: a park its harness marked where the node's account
+  reads it, whose holder died: its session stands closed, and the
+  log names the hold once.
 - `named_here.rs`: what that telling reads of a presence that
   names this machine itself as where its session runs: no machine's
   word, so a lead only such a file lists, or its id names, is one

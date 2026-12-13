@@ -15,7 +15,7 @@ use crate::store::memory::Memory;
 
 /// The number of no process, as a holder that died leaves it in the
 /// record nothing took away.
-const DIED: u32 = 2_000_000_000;
+pub(super) const DIED: u32 = 2_000_000_000;
 
 /// A machine's node, what it holds for its workers, and the record of
 /// the hold 5e551011 there; the folder they lie in is kept with them.
