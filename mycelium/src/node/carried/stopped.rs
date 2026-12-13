@@ -162,20 +162,23 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) fn tell_stopped_kept(&self, one: &kept::Untold, here: &FailedHere) {
         let before = if one.held {
             format!(
-                "The person's stop of agents' starts on this machine kept closed the session \
-                 of a carry its node kept as failed at {}, and is let go now. ",
+                "The person's stop of agents' starts on {} kept closed the session of a \
+                 carry its node kept as failed at {}, and is let go now. ",
+                self.machine,
                 one.said.escape_debug()
             )
         } else if one.paced.is_some() {
             format!(
-                "The limits pacing agents' starts on this machine kept closed the session \
-                 of a carry its node kept as failed at {}, and have room now. ",
+                "The limits pacing agents' starts on {} kept closed the session of a \
+                 carry its node kept as failed at {}, and have room now. ",
+                self.machine,
                 one.said.escape_debug()
             )
         } else {
             format!(
-                "This machine's node was stopped before it told of a carry it kept as failed \
-                 at {}, and tells of it now that it runs again. ",
+                "{}'s node was stopped before it told of a carry it kept as failed at {}, \
+                 and tells of it now that it runs again. ",
+                self.machine,
                 one.said.escape_debug()
             )
         };
