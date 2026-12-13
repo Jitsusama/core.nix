@@ -5,7 +5,7 @@
 //! writers' gate and its second step where main moves under it, and
 //! says what is still to run by which of the head's files main moved.
 //! None of them: nothing. Pages alone, `PROTOCOL.md`, a page under
-//! `protocol/` or `RETRIES.md`: the three programs that read the
+//! `protocol/` or `RETRIES.md`: the four programs that read the
 //! pages, and rumdl, on the merge's tree, and the library's tests
 //! with them where the head touches the crate's code and no earlier
 //! merge's tree was run. Any other file: the library's tests whole
@@ -168,12 +168,12 @@ pub struct Under<'a> {
 }
 
 /// What is still to run where main moved pages alone.
-const PAGES_RUN: &str = "`cargo test --test written --test sources --test pinned` and rumdl, main \
-     having moved pages alone, and with them, where the head touches the crate's code and no \
-     earlier merge's tree was run, the library's tests whole and every test program the head \
-     adds or changes; the landing line says that tree's id and the main it was made with, \
-     and, where an earlier merge's tree was run, that tree's id, its main and that the \
-     library's tests ran on it";
+const PAGES_RUN: &str = "`cargo test --test written --test mission_written --test sources \
+     --test pinned` and rumdl, main having moved pages alone, and with them, where the head \
+     touches the crate's code and no earlier merge's tree was run, the library's tests whole \
+     and every test program the head adds or changes; the landing line says that tree's id \
+     and the main it was made with, and, where an earlier merge's tree was run, that tree's \
+     id, its main and that the library's tests ran on it";
 
 /// What is still to run where main moved a file that is no page.
 const CODE_RUN: &str = "where the head touches the crate's code, the library's tests whole and \
@@ -214,7 +214,7 @@ const OWNERS: &str = "a gate and a second step that passed stand only where each
 const OWNERS_RUN: &str = "the library's tests whole and every test program the head adds or \
      changes; the landing line quotes the line that moved and says each id both ways";
 
-/// Whether `file` is one of the folder's pages, which three test
+/// Whether `file` is one of the folder's pages, which four test
 /// programs and rumdl read and no other code does.
 fn page(file: &str) -> bool {
     file.strip_prefix(JUDGED).is_some_and(|within| {

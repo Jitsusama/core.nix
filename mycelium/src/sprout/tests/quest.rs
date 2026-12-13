@@ -401,19 +401,22 @@ fn a_cell_holding_backticks_is_said_back_with_none() {
 }
 
 // No map reads a tie a session makes with `mycelium web`, so a
-// session's first words name no such call: one that came from a cell
-// is told what one that came from none is, of words and of a link.
+// session's first words name no such call. The cell it came from
+// would then be told it nowhere, where its seed leaves that cell out
+// or no harness reads the seed: its first words name the cell, in the
+// clause a lane at a worker socket is told, of words and of a link.
 #[test]
-fn a_sprout_that_came_from_a_cell_is_told_to_tie_nothing() {
+fn a_sprout_that_came_from_a_cell_is_told_that_cell_and_no_tie() {
+    let named = "this session, naming HARBOR as the cell the work comes from, from";
     assert_eq!(
         first_words(&words("tidy the rows"), Some("HARBOR"), None),
-        MAKES_A_QUEST,
-        "of words, it is told what one that came from no cell is"
+        MAKES_A_QUEST.replacen("this session from", named, 1),
+        "of words, it is told what one from no cell is, and the cell beside who sprouted it"
     );
     let issue = "https://example.org/owner/skiff/issues/3";
     assert_eq!(
         first_words(&link(issue), Some("HARBOR"), None),
-        first_words(&link(issue), None, None),
-        "of a link, it is told what one that came from no cell is"
+        first_words(&link(issue), None, None).replacen("this session from", named, 1),
+        "of a link, it is told what one from no cell is, and the cell beside who sprouted it"
     );
 }

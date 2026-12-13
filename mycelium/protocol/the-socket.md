@@ -723,7 +723,12 @@ only that it is longer than 240 bytes. A node keeps what it said of
 no other session's, saying so once, and again only after it has had
 room and filled again; a session among them is still said a way it
 has not failed in before, and one that went unsaid is said once a
-presence has gone and left it room. Each node that
+presence has gone and left it room. What a node said of a session
+goes, and leaves that room, only at a judgement of the sessions that
+read every presence there was to read and held that session's no
+more: one that came up short says nothing of the presences it left
+out, so it lets nothing go, and while judgements come up short a
+node that keeps 1,024 goes on saying no other session's. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
 no node's judging of them (A Link), and a stub of a session, which
@@ -5332,7 +5337,9 @@ attends, is attended from then.
 As a node keeps a carry of a session from its machine it keeps the
 word on the carry's line (`"unattended": true`), as its book says it
 of the hold that session runs in then, read as that line's `starter`
-is, and never as a caller's word: one handed in makes no session
+is, or, where the carry's proof of that hold failed and so keeps no
+starter, of the hold the session's presence names (A Held Session);
+it is never a caller's word: one handed in makes no session
 unattended and takes the word from none. It keeps the word so whoever
 asked the carry, the person among them: a move changes the machine a
 session runs on, never who answers it. The arrival that carry asks
@@ -6189,8 +6196,8 @@ any agent can start pi with one. Where `told` would run past 4000
 UTF-16 units, the seed is left out, as it is for words that long, and
 the first words, told it, stand.
 Where a seed is sent, a `from` that isn't an address is left
-out of it, so a harness making the quest from the seed leaves the
-quest untied to that cell. What was left out is said once the session
+out of it, so only the first words name that cell. What was left out
+is said once the session
 has started, naming the sprout by its id, the machine it started on
 and the session holding it, the `"Started"` answer's `held`, since a
 seed left out takes its id with it and the id then names nothing

@@ -260,8 +260,7 @@ async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps
     let why = again["why"].as_str().expect("why nothing began is kept");
     assert_eq!(
         why,
-        "nowhere: skiff holds the 0 sessions it holds at most; no flag asks past that, and \
-         work that names no machine goes wherever one takes it",
+        format!("nowhere: skiff holds the 0 sessions it holds at most{NO_FLAG}"),
         "its line keeps the refusal, which says why skiff takes it and nothing of the machine \
          beside, which the return never named, and ends as the refusal of work naming skiff \
          does"

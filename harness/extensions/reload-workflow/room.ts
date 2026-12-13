@@ -13,17 +13,17 @@
  * is the one it began in, since its node starts it again there
  * (`folderMisses`); only where the tree a sprout's seat runs in still
  * stands on its sprout's branch, since its room takes no other
- * (sprout-tree.ts's `treeMoved`); and only once
- * nothing would be lost: no
- * run under way, no prompt open, no background job out, no reload
- * waiting, no work being carried, and its person not at its window
- * in the last ten minutes. Only the seat itself follows: a pi
- * started from a seat's command is not its hold's program, and one run
- * from a tree runs no harness its node laid. An idle
- * seat waits its place in the spread the install's follower keeps, so a
- * room's seats start again one after another. A seat its node can't
- * start again keeps the code it runs, writes why once in its log and
- * tells its session.
+ * (sprout-tree.ts's `treeMoved`); and only once nothing would be
+ * lost: no run under way, no prompt open, no background job out that
+ * its quit can't carry (restart-carries.ts's `lostAtStart`), no
+ * reload waiting, no work being carried, and its person not at its
+ * window in the last ten minutes. Only the seat itself follows: a pi
+ * started from a seat's command is not its hold's program, and one
+ * run from a tree runs no harness its node laid. An idle seat waits
+ * its place in the spread the install's follower keeps, so a room's
+ * seats start again one after another. A seat its node can't start
+ * again keeps the code it runs, writes why once in its log and tells
+ * its session.
  *
  * A start that came back on another harness than the one laid is not
  * asked for again: the entry it left names what was laid, and a seat
@@ -36,6 +36,11 @@
  * to start again now (lib/internal/reload/start-again.ts): by the
  * same checks, whatever its place, saying whether it is leaving or
  * what keeps it.
+ *
+ * Long because the seat's one decision reads every hold and every miss
+ * that would leave its start nothing to open, each before its node is
+ * asked and again once it answers, and the two readings stay in step
+ * only side by side.
  */
 
 import type {
@@ -101,9 +106,12 @@ import {
 	takeBackQuit,
 } from "../../lib/internal/session/quit-asker.ts";
 import { sitsInRemoved } from "../../lib/internal/session/remade-folder.ts";
+import {
+	lostAtStart,
+	startsAgainOn,
+} from "../../lib/internal/session/restart-carries.ts";
 import { logWritten } from "../../lib/internal/session/restart-checks.ts";
 import { CALL_VARIABLE } from "../../lib/internal/shell/reap.ts";
-import { findJobHost } from "../../lib/jobs/host.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import {
 	type Follower,
@@ -344,17 +352,17 @@ export function followLaid(
 	};
 
 	// What starting again now would lose, if anything: a run, a message
-	// not yet read, a job out, a prompt open, words typed, a reload
-	// waiting, work carried or moving. A settle is said
-	// before pi counts itself idle, so a run begun since is read from the
-	// run's own events.
+	// not yet read, a job out that its quit can't carry, a prompt open,
+	// words typed, a reload waiting, work carried or moving. A settle is
+	// said before pi counts itself idle, so a run begun since is read
+	// from the run's own events.
 	// `afterRun` reads it as the run under way would leave it: the run
 	// reads the messages that wait and answers the prompt it opened.
 	const held = (settled: boolean, afterRun = false): string | undefined =>
 		whatHolds({
 			agentIdle: afterRun || (!underWay() && (settled || ctx.isIdle())),
 			pendingMessages: !afterRun && ctx.hasPendingMessages(),
-			jobs: findJobHost(pi.events)?.pending?.() ?? 0,
+			...lostAtStart(pi.events, session),
 			prompting: !afterRun && prompting(),
 			typed: ctx.ui.getEditorText().trim() !== "",
 		}) ??
@@ -425,6 +433,9 @@ export function followLaid(
 			// would end the hold and its window, where the parked code starts
 			// the command named (VTE40Q, 5 December).
 			const disarm = arm();
+			// Marked with it, for the job workflow: whichever quit exits
+			// armed carries what is out, this seat's own or another hand's.
+			const unmark = startsAgainOn(sessionFile);
 			let answer: AgainAnswer & { ok: true };
 			let goes = false;
 			try {
@@ -515,7 +526,10 @@ export function followLaid(
 				goes = true;
 			} finally {
 				// It stays up: a later quit is a quit, not a park.
-				if (!goes) disarm();
+				if (!goes) {
+					disarm();
+					unmark();
+				}
 			}
 			done = true;
 			pi.appendEntry(RESTARTING_ENTRY, {
@@ -537,6 +551,7 @@ export function followLaid(
 			quit(ctx, () => {
 				// The quit didn't hold: it is up after all, follows again later,
 				// and a quit after this is a quit.
+				unmark();
 				done = false;
 				leaving = false;
 				restart.restarting = false;

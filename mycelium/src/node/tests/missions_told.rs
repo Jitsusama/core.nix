@@ -107,11 +107,10 @@ fn listed_with(skiff: &Shared<Memory>, id: &str) -> Option<Value> {
         .filter(|said| !said.is_null())
 }
 
-// What the log was told of a session's mission was one process's and
-// kept for good: 1,024 sessions that had ever failed left a node
-// that ran for weeks saying nothing of the next, and a session that
-// ended and came back was never told of again. It is the node's own
-// now, and a session's goes with its presence.
+// What the log is told of a session's mission is its node's own and
+// goes with that session's presence: told once of a way while the
+// node holds the presence, however often it is written, and told
+// anew of a session that ended and came back failing as it did.
 #[tokio::test]
 async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_the_same_way() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -218,20 +217,20 @@ async fn the_log_is_told_the_way_a_mission_failed_and_nothing_the_mission_held()
     let long = format!("OSPREY-{}", "z".repeat(400));
     let turned = "GULL-\u{1b}]0;heron\u{7}";
     let hidden = "FINCH-\u{202e}nerw";
-    stands(&store, "s1", &mission(&long, &stowed(), "starter"));
+    stands(&store, "gull", &mission(&long, &stowed(), "starter"));
     let turns = json!({"when": turned});
-    stands(&store, "s2", &mission(PURPOSE, &turns, "starter"));
-    stands(&store, "s3", &mission(hidden, &stowed(), "starter"));
+    stands(&store, "tern", &mission(PURPOSE, &turns, "starter"));
+    stands(&store, "wren", &mission(hidden, &stowed(), "starter"));
     let before = crate::lines::said_holding(UNKEPT).len();
     let _skiff = started(dir.path(), &store);
     let said = told_since(before);
     assert_eq!(
         said,
         [
-            line_of("s1", "mission.purpose is longer than 240 bytes"),
-            line_of("s2", "mission.end.when holds a control character"),
+            line_of("gull", "mission.purpose is longer than 240 bytes"),
+            line_of("tern", "mission.end.when holds a control character"),
             line_of(
-                "s3",
+                "wren",
                 "mission.purpose holds a character that hides or turns its line"
             ),
         ],

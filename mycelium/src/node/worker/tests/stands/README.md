@@ -60,7 +60,11 @@ helpers:
   log, or at once where no hold starts that session again, or its
   done file says it left for a carry within fifteen minutes; held
   still where its connection says a presence of another session
-  that isn't kept, and gone with its session where one is.
+  that isn't kept, and gone with its session where one is. A start
+  named for a hold is what it starts again: the end of the session
+  it names is held in a sprout's hold too, through its holder's
+  start of what was named, and written once the naming is taken
+  back, and one named for another session holds no end.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
   held as it started meets a seat that ran across the start or a

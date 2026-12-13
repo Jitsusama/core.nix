@@ -1,8 +1,10 @@
 /**
  * mesh_sense waiting on a node that keeps the tray and can't yet wait
- * on it: the wait reads again and again in the node's place.
+ * on it: the wait reads again and again in the node's place. And a
+ * wait taken up whose node answers its first read nothing.
  */
 import { describe, expect, it } from "vitest";
+import { takeUpWait } from "../../../extensions/mesh-workflow/tools/sense.ts";
 import type { TrayAnswer } from "../../../lib/mesh/sensed.ts";
 import { until } from "../../support/until.ts";
 import {
@@ -197,5 +199,41 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 			one.asked.filter(([what]) => what === "read"),
 			"and no read after it: the want's, the wait's first, the one beside the refusal",
 		).toHaveLength(3);
+	});
+});
+
+describe("a wait taken up as its pi starts", () => {
+	// A pi starting again reads its tray before the mesh has made its
+	// presence, and beside a node that may be laid again as it starts.
+	it("reads a carried wait's tray again a minute on where its first read answers nothing, and says so only where it stays away", async () => {
+		const unheld: TrayAnswer = {
+			unanswered: "the node doesn't hold 7M6JKG as a cell",
+		};
+		const work = {
+			kind: "mesh-sense-wait",
+			until: Date.parse("2026-12-04T23:41:30.000Z"),
+			cell: "7M6JKG",
+			seen: {},
+		};
+		const back = cell({
+			reads: [unheld],
+			read: holding(taken(7)),
+			waits: [holding(record({ seq: 9 }))],
+		});
+		takeUpWait(work, back.sensing)?.start(back.start());
+		await until("the carried wait's word", () => back.finished.length > 0);
+
+		const gone = cell({ read: unheld });
+		takeUpWait({ ...work, still: true }, gone.sensing)?.start(gone.start());
+		await until("the wait's end", () => gone.finished.length > 0);
+
+		expect(back.paused).toEqual([60_000]);
+		expect(back.waited(), "for the time it then had left").toEqual([
+			["wait", 30, 7],
+		]);
+		expect(back.finished[0]?.summary).toContain("checks=passing");
+		expect(gone.paused).toHaveLength(5);
+		expect(gone.finished[0]).toMatchObject({ failed: true });
+		expect(gone.finished[0]?.summary).toMatch(/ended unread/);
 	});
 });

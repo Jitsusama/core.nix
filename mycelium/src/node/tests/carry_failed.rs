@@ -3567,6 +3567,43 @@ async fn carried_on_ends(
     (given, let_go)
 }
 
+/// Has skiff's node carry `session` on to tern as `by` ordered it,
+/// saying `why`, the order vouched for as the person's and the carry
+/// never whole, and waits for that carry to end
+/// ([`carried_on_ends`]), answering what that answers.
+async fn carried_on_by_its_node(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    (session, began): (Session, jiff::Timestamp),
+    (by, why): (&str, &str),
+) -> (Option<Vec<String>>, LetGo) {
+    let places = Places {
+        quests: dir.join("quests"),
+        scratch: skiff.scratch.clone().expect("it shares a scratch"),
+        home: dir.join("home"),
+        state: dir.join("state"),
+    };
+    let ordered = crate::carry::Ordered {
+        by: by.to_owned(),
+        why: why.to_owned(),
+    };
+    let vouched = Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    };
+    let (going, ended) = carried_to_its_end();
+    skiff.carry_on(
+        (vec![session], false, began),
+        (QUEST.to_owned(), "tern".to_owned(), Arc::new(places)),
+        (ordered, None),
+        vouched,
+        going,
+    );
+    carried_on_ends(skiff, dir, ended).await
+}
+
 // Every carry a node carries on, a session's own, an orchestrator's
 // or one it made to ease its machine, ends in `carry_on`, which lets
 // go what the carry held of the handover before the node does what a
@@ -3592,32 +3629,9 @@ async fn a_carry_the_node_carries_on_lets_its_holds_go_before_its_session_is_bro
         unfenced: None,
         sprouted_from: None,
     }));
-    let places = Places {
-        quests: dir.path().join("quests"),
-        scratch: skiff.scratch.clone().expect("it shares a scratch"),
-        home: dir.path().join("home"),
-        state: dir.path().join("state"),
-    };
-    let ordered = crate::carry::Ordered {
-        by: "WCJQSG".to_owned(),
-        why: "skiff is short of memory".to_owned(),
-    };
-    let vouched = Vouched {
-        by: By::Person,
-        charged: None,
-        unfenced: None,
-        sprouted_from: None,
-    };
-
-    let (going, ended) = carried_to_its_end();
-    skiff.carry_on(
-        (vec![session], false, began),
-        (QUEST.to_owned(), "tern".to_owned(), Arc::new(places)),
-        (ordered, None),
-        vouched,
-        going,
-    );
-    let (given, _let_go) = carried_on_ends(&skiff, dir.path(), ended).await;
+    let ordered = ("WCJQSG", "skiff is short of memory");
+    let (given, _let_go) =
+        carried_on_by_its_node(&skiff, dir.path(), (session, began), ordered).await;
 
     let told = told_orderer(&skiff);
     for words in [
@@ -3667,32 +3681,9 @@ async fn a_carry_the_node_carries_on_goes_no_further_with_a_done_file_another_ho
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     let _other = holds_done(&skiff, "s-harbour").expect("another carry holds it");
-    let places = Places {
-        quests: dir.path().join("quests"),
-        scratch: skiff.scratch.clone().expect("it shares a scratch"),
-        home: dir.path().join("home"),
-        state: dir.path().join("state"),
-    };
-    let ordered = crate::carry::Ordered {
-        by: "WCJQSG".to_owned(),
-        why: "skiff is short of memory".to_owned(),
-    };
-    let vouched = Vouched {
-        by: By::Person,
-        charged: None,
-        unfenced: None,
-        sprouted_from: None,
-    };
-
-    let (going, ended) = carried_to_its_end();
-    skiff.carry_on(
-        (vec![session], false, began),
-        (QUEST.to_owned(), "tern".to_owned(), Arc::new(places)),
-        (ordered, None),
-        vouched,
-        going,
-    );
-    let (given, _let_go) = carried_on_ends(&skiff, dir.path(), ended).await;
+    let ordered = ("WCJQSG", "skiff is short of memory");
+    let (given, _let_go) =
+        carried_on_by_its_node(&skiff, dir.path(), (session, began), ordered).await;
 
     let told = told_orderer(&skiff);
     for words in [
@@ -3735,32 +3726,9 @@ async fn a_persons_carry_the_node_carries_on_brings_its_session_back_and_tells_n
         unfenced: None,
         sprouted_from: None,
     }));
-    let places = Places {
-        quests: dir.path().join("quests"),
-        scratch: skiff.scratch.clone().expect("it shares a scratch"),
-        home: dir.path().join("home"),
-        state: dir.path().join("state"),
-    };
-    let ordered = crate::carry::Ordered {
-        by: "person".to_owned(),
-        why: String::new(),
-    };
-    let vouched = Vouched {
-        by: By::Person,
-        charged: None,
-        unfenced: None,
-        sprouted_from: None,
-    };
-
-    let (going, ended) = carried_to_its_end();
-    skiff.carry_on(
-        (vec![session], false, began),
-        (QUEST.to_owned(), "tern".to_owned(), Arc::new(places)),
-        (ordered, None),
-        vouched,
-        going,
-    );
-    let (given, _let_go) = carried_on_ends(&skiff, dir.path(), ended).await;
+    let ordered = ("person", "");
+    let (given, _let_go) =
+        carried_on_by_its_node(&skiff, dir.path(), (session, began), ordered).await;
 
     let given = given.expect("its holder is given a start");
     assert_eq!(
@@ -3783,6 +3751,36 @@ async fn a_persons_carry_the_node_carries_on_brings_its_session_back_and_tells_n
     assert!(
         addressed.is_empty(),
         "nobody ordered it, so no cell is told how it ended: {addressed:?}"
+    );
+}
+
+// A node told to stop answers nothing more that a carry it carries
+// on asks of it, and the step that asked fails in the words that say
+// so. Whoever ordered the carry may stand on another machine, so
+// those words name the machine whose node stopped, and the record
+// keeps them as the step's why, for a node started since to tell.
+#[tokio::test]
+async fn whoever_ordered_a_carry_hears_which_machines_node_stopped_as_it_carried_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    skiff
+        .stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let ordered = ("WCJQSG", "skiff is short of memory");
+    let (_given, _let_go) =
+        carried_on_by_its_node(&skiff, dir.path(), (session, began), ordered).await;
+    let told = told_orderer(&skiff);
+    let opens = "The carry of HARBOR (QEST-20261115-HARBOR) to tern that you ordered failed at \
+                 its share step, and skiff's node carries it no further: skiff's node stopped. ";
+    assert!(
+        told.starts_with(opens),
+        "its orderer was told: {told}; where it was to open: {opens}"
+    );
+    let kept = fs::read_to_string(&skiff.carries).expect("skiff's record of its carries");
+    let why = r#""why":"skiff's node stopped""#;
+    assert!(
+        kept.contains(why),
+        "its record keeps: {kept}; where the failed step's why was wanted as {why}"
     );
 }
 

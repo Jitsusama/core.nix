@@ -27,7 +27,7 @@ use tokio::task::JoinSet;
 use super::environment::{Environment, keeping_path};
 use super::journal::{Ended, How, Journal, TooOften};
 use super::modes::Modes;
-use super::named::seat;
+use super::named::{seat, standing};
 use super::outcome::{self, Counted, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
@@ -950,23 +950,25 @@ pub async fn hold(
                 // Where its steers land is said again at each park, so what
                 // this one said is spent whether a wake or a restart ends it.
                 let _ = fs::remove_file(&files.steering);
-                // Each is taken, so the program's own never waits for a
-                // later start; the one named for it wins. The one its
-                // node resumes it by stands in only for the command it
-                // ran as, so it never wins over a word the program
-                // gave as it parked, as a carry's join is.
-                let its_own = named(&files.naming);
-                let resumes = named(&files.resuming);
+                // The one named for it wins, anybody's word of any session;
+                // its node's stands in only for the command it ran as, so
+                // never wins over the program's own. Each is taken once the
+                // record keeps what was chosen: a look finds one or the other.
+                let named = [&files.chosen, &files.naming, &files.resuming];
+                let [chosen, its_own, resumes] = named.map(|path| standing(path));
                 let ran = turn::resumed(&command);
-                let chosen = named(&files.chosen);
-                // One named for it is anybody's word of any session.
                 let anybodys = chosen.is_some();
+                let renamed = anybodys || its_own.is_some() || resumes.is_some();
                 command = chosen.or(its_own).or(resumes).unwrap_or(command);
                 // What it counted, it counted of the session it ran.
                 let runs = turn::resumed(&command);
                 if runs.is_some() && runs != ran && (ran.is_some() || anybodys) {
                     record.names_another();
                 }
+                if renamed {
+                    record.changes(|kept| kept.held.command.clone_from(&command));
+                }
+                let _ = named.map(fs::remove_file);
                 // A word that woke it waits its turn, as a first start does,
                 // so a word to every session starts a few at a time.
                 if woke == Some(Woke::Word)
@@ -1466,19 +1468,6 @@ const UNASKED_LINE: &[u8] =
 fn parks(record: &Record, shown: &Shown, line: &[u8]) {
     record.parks();
     shown.show(&[FOCUS_ON, line].concat());
-}
-
-/// The command a parking program named in `naming`, a JSON list of its
-/// program and arguments, taken away once read. One that names nothing a
-/// program could be started as is no command, and the last one is kept.
-fn named(naming: &Path) -> Option<Vec<String>> {
-    let body = fs::read(naming).ok()?;
-    let _ = fs::remove_file(naming);
-    let command: Vec<String> = serde_json::from_slice(&body).ok()?;
-    command
-        .first()
-        .is_some_and(|program| !program.is_empty())
-        .then_some(command)
 }
 
 /// Serves each terminal that joins on `socket` until `until` ends,
@@ -5845,6 +5834,17 @@ mod tests {
         window.types("\r").await;
         let ended = exited(holder).await;
         assert_eq!(ended, Some(3), "the named command ran");
+    }
+
+    #[tokio::test]
+    async fn a_record_keeps_the_command_named_before_it_starts() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        let named = ["/no/such/pi".to_owned()];
+        window.types(&starts_again_as(&named)).await;
+        window.sees("It couldn't start again").await;
+        assert_eq!(listed(&dir)[0].command, named, "what was named is kept");
     }
 
     /// The word of a sprout's first command that says its seed.

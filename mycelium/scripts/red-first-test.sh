@@ -28,6 +28,7 @@ set -euo pipefail
 
 usage="red-first-test.sh RED_FIRST"
 check=$(realpath "${1:?Name the check: ${usage}}")
+laid_cases=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/red-first-laid-cases.sh
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 # A crate under a folder of its repository is asked of where
@@ -3237,10 +3238,9 @@ kept_run "${work}/tree" main elsewhere
 kept 0 "name no result for some of them (holds), so every target is built" built-for \
   "--lib"$'\n'"every target" "a test the targets built never name has every target built"
 kept 0 "red: holds" built-for "--lib"$'\n'"every target" "and is judged by that run"
-# Laid with no reader of Rust beside it, the check judges nothing.
-mkdir "${work}/alone" && cp "${check}" "${work}/alone/red-first.sh"
-check=${work}/alone/red-first.sh expect 2 main main "isn't beside this file" \
-  "a check laid without its reader of Rust says so in words of its own"
+# Laid with no reader of Rust whole beside it, the check judges nothing.
+# shellcheck source=scripts/red-first-laid-cases.sh
+source "${laid_cases}"
 
 # A test added by a commit reverted here went with the code it tests,
 # so no build names it: where that is every test added nothing is

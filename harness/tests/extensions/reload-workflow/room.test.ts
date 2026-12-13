@@ -52,7 +52,18 @@ import {
 	RESTART_ASK,
 	type RestartAsk,
 } from "../../../lib/internal/session/park.ts";
-import { announceJobHost, type JobHost } from "../../../lib/jobs/index.ts";
+import {
+	answerRestartCarries,
+	quitsToStartAgain,
+	startsAgainOn,
+} from "../../../lib/internal/session/restart-carries.ts";
+import { CALLS_WATCHED_MS } from "../../../lib/internal/shell/carried.ts";
+import {
+	announceJobHost,
+	type CarriedWork,
+	type JobHost,
+} from "../../../lib/jobs/index.ts";
+import { SENSE_WAIT_WORK } from "../../../lib/mesh/sense.ts";
 import { carriedNeverLeft } from "../../support/carry-never-left.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import { quietFor, until } from "../../support/until.ts";
@@ -1424,6 +1435,9 @@ describe("a room's seat choosing its moment", () => {
 		room.gate.hold = true;
 		room.follower?.consider(true);
 		await until("the node to be asked", () => room.asked.length > 0);
+		// Its exit is armed by now, so a quit by another hand starts it
+		// again: that quit must carry what is out, as its own would.
+		expect(quitsToStartAgain(room.log), "marked while armed").toBe(true);
 
 		room.state.underWay = true;
 		room.gate.hold = false;
@@ -1431,6 +1445,7 @@ describe("a room's seat choosing its moment", () => {
 		await quietFor(LOOK_MS);
 
 		expect(room.quits, "the run goes on").toEqual([]);
+		expect(quitsToStartAgain(room.log), "and its mark taken back").toBe(false);
 		expect(room.entries).toEqual([]);
 		expect(room.restarts).toEqual([]);
 		expect(room.parks, "and one that stays says no park").toEqual([]);
@@ -1599,6 +1614,7 @@ describe("a room's seat choosing its moment", () => {
 		await until("the naming to be refused", () => room.whys().length > 0);
 
 		expect(room.steps).toEqual(["take back", "arm", "name", "disarm"]);
+		expect(quitsToStartAgain(room.log), "its mark with its exit").toBe(false);
 		expect(room.quits).toEqual([]);
 	});
 
@@ -2171,5 +2187,174 @@ describe("a room's seat asked where it stands as its run ends", () => {
 		const room = seat({ busy: true, current: true });
 
 		expect(room.follower?.atRunsEnd()).toBeUndefined();
+	});
+});
+
+/** A job out on a seat's bus, and what a carry would take up of it. */
+interface Out {
+	readonly id: string;
+	readonly kind: string;
+	readonly label: string;
+	readonly work?: CarriedWork;
+}
+
+/** A wait for word of its senses, as the mesh writes one down. */
+const WAIT: Out = {
+	id: "j1",
+	kind: "sense",
+	label: "word of what it wants",
+	work: { kind: SENSE_WAIT_WORK, until: 0, cell: "5GV2AH", seen: {} },
+};
+
+/** A bash call begun `ago` back, as the job workflow writes one down. */
+const call = (ago: number): Out => ({
+	id: "j2",
+	kind: "shell",
+	label: "a build",
+	work: {
+		kind: "shell",
+		keep: "/tmp/a-kept-call",
+		pid: 2 ** 22 + 1,
+		mark: "a-mark",
+		startedAt: Date.now() - ago,
+	},
+});
+
+/** A review round, which only a host keeps running through a quit. */
+const ROUND: Out = {
+	id: "j3",
+	kind: "review",
+	label: "a council",
+	work: { kind: "review-round" },
+};
+
+/**
+ * Put `out` on a seat's bus as its job host lists them, with `unsaid`
+ * ends beside them, and a job workflow that carries at a start again
+ * where `carrier`.
+ */
+function jobsOut(
+	room: Room,
+	out: readonly Out[],
+	unsaid = 0,
+	carrier = true,
+): void {
+	stops.push(
+		answerRestartCarries(room.events, (of) => carrier && of === SESSION),
+		announceJobHost(room.events, {
+			start: () => ({}) as never,
+			pending: () => out.length + unsaid,
+			running: () => out,
+			holds: (goes = () => true) =>
+				out.filter(({ work }) => work === undefined || !goes(work)),
+		}),
+	);
+}
+
+// A wait for word is a job, and every job held a start: a wait may
+// now stand until word comes, so a session with one out would keep
+// the code it runs for as long.
+describe("a seat with jobs out as its node lays another harness", () => {
+	it.each<[string, Out[]]>([
+		["a wait for word", [WAIT]],
+		[
+			"a wait that stands until word comes",
+			[{ ...WAIT, work: { ...WAIT.work, kind: SENSE_WAIT_WORK, still: true } }],
+		],
+	])("goes with %s out, its quit marked to carry", async (_what, out) => {
+		const room = seat({ spreadMs: MINUTE });
+		jobsOut(room, out);
+
+		room.follower?.consider(true);
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(quitsToStartAgain(room.log), "its quit carries them").toBe(true);
+	});
+
+	// A room's pi is the second process of a pid space of its own, which
+	// ends with it: a bash call there can't be known to outlive its quit,
+	// as one beside a plain pi on a desktop does.
+	it.each<[string, Out[], string, number, boolean]>([
+		[
+			"a wait where no job workflow carries at a start",
+			[WAIT],
+			"background jobs are out",
+			0,
+			false,
+		],
+		[
+			"a review round beside its wait",
+			[WAIT, ROUND],
+			"a review watch is out (j3: a council)",
+			0,
+			true,
+		],
+		[
+			"a job naming nothing to take up",
+			[{ ...WAIT, work: undefined }],
+			"a sense job is out (j1: word of what it wants)",
+			0,
+			true,
+		],
+		[
+			"a bash call within its watch",
+			[call(MINUTE)],
+			"a command is out (j2: a build)",
+			0,
+			true,
+		],
+		[
+			"a bash call beside its wait",
+			[WAIT, call(MINUTE)],
+			"a command is out (j2: a build)",
+			0,
+			true,
+		],
+		[
+			"a bash call past its watch",
+			[call(CALLS_WATCHED_MS)],
+			"a command is out (j2: a build)",
+			0,
+			true,
+		],
+		[
+			"an end not yet said beside its wait",
+			[WAIT],
+			"background jobs are out",
+			1,
+			true,
+		],
+	])(
+		"stays with %s, and says which",
+		async (_what, out, holds, unsaid, carrier) => {
+			const room = seat({ spreadMs: MINUTE });
+			jobsOut(room, out, unsaid, carrier);
+
+			room.follower?.consider(true);
+			await quietFor(LOOK_MS);
+
+			expect(room.asked, "its node is asked nothing").toEqual([]);
+			expect(room.whys()).toEqual([
+				`another harness is laid, and ${holds}, so it keeps the code it runs`,
+			]);
+			expect(quitsToStartAgain(room.log), "no quit of it carries").toBe(false);
+		},
+	);
+
+	// Its park watch may have armed this process's exit before it, and
+	// nothing takes that exit back.
+	it.each([
+		["takes its mark back", false],
+		["leaves a mark that stood before its own", true],
+	])("%s where its quit doesn't hold", async (_what, stood) => {
+		const room = seat({ spreadMs: MINUTE });
+		jobsOut(room, [WAIT]);
+		if (stood) startsAgainOn(room.log);
+		room.state.quitHolds = false;
+
+		room.follower?.consider(true);
+
+		await until("the seat to try its quit", () => room.quits.length > 0);
+		expect(quitsToStartAgain(room.log), "whether a quit carries").toBe(stood);
 	});
 });

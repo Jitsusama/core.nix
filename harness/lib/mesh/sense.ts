@@ -31,6 +31,12 @@
 /** The kind a sense is said as in a presence's `wanting` list. */
 export const SENSE_KIND = "sense";
 
+/**
+ * The kind a wait for word of a cell's senses is written down as, for
+ * a move or a start again to take up.
+ */
+export const SENSE_WAIT_WORK = "mesh-sense-wait";
+
 /** The most senses one cell may hold; the node refuses any past it. */
 export const SENSES_MOST = 64;
 

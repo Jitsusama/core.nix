@@ -34,8 +34,11 @@ use crate::reach::Asked;
 
 /// How long the session shown is waited for once its join has ended:
 /// half as long again as the slowest of the sessions timed beginning
-/// again took, which was half a minute.
-const WITHIN: Duration = Duration::from_secs(45);
+/// again took, which was near forty seconds. A fail safe: a session
+/// is that long in coming only where its machine's node says it ended
+/// while it begins again, and once no node does, the wait goes back
+/// to what making a join again needs.
+const WITHIN: Duration = Duration::from_secs(60);
 
 /// How long apart the node is asked how the cell is joined.
 const APART: Duration = Duration::from_secs(1);
