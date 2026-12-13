@@ -742,6 +742,21 @@ December its journal held nothing of runs 80 minutes long. The line
 says how long it waited its turn, where it did, and that its moment
 stopped it with what that left, so a run cut short doesn't read as
 one that finished.
+Beside the log, a sweep that had its turn replaces `sweep-kept.json`
+(`sweep-kept.ts`), which names every tree in its line's `kept`
+count: its folder, why in the run's words, each of the sweep's
+memories holding a reading of it with when that was made, the
+sessions its records name and the live quests listing it. On
+13 December one machine's count of kept trees stood at 291 or 292
+through nine runs, and its backlog could be ruled only from counts.
+It holds what the run already had in hand: no git is asked, so
+unsaved work is said by the why alone. What it does not say: an
+idle tree the idle rules judged and kept is in no row, only in
+`idle-kept.json`; a reading is listed whether or not it still
+stands; and a row with no quests may be one whose quests went
+unread, which `read` shows as no claims. A run that stood down
+leaves the last file, whose `at` says its age, and a file that
+can't be written is said in the run's journal.
 The log's line counts the commonest reasons trees were kept in
 `keptFor`. A tree pi's git wouldn't run in is one reason there
 whatever the refusal, so `keptForGit` says which kinds of refusal

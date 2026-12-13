@@ -181,6 +181,33 @@ async fn an_end_from_before_the_word_is_asked_nothing_of_a_fed_run_and_its_asker
     );
 }
 
+// A run that says it is fed and comes with no input is asked of no
+// end: the end that ran it would wait on input nothing here sends,
+// so its asker is answered before a frame leaves.
+#[tokio::test]
+async fn a_run_that_says_it_is_fed_and_comes_with_no_input_is_asked_of_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asks = starts::Asks::default();
+    let hello = realm("tern").hello();
+    let (mut lines, _far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
+    let refused = asks.run_fed("tern", fed_run(3), None).await;
+    assert_eq!(
+        refused.map(drop),
+        Err(format!(
+            "a run that says it is fed was asked of tern with no input to feed it, so nothing \
+             was asked of tern and nothing started: {TELLS}"
+        )),
+        "its asker is told that it came with no input, and that nothing went"
+    );
+    let heard = heard_to_a_steer(&asks, &mut lines).await;
+    let of_it = |frame: &&Frame| matches!(frame, Frame::Run { .. } | Frame::Feed { .. });
+    assert_eq!(
+        heard.iter().filter(of_it).count(),
+        0,
+        "no frame left for it: {heard:?}"
+    );
+}
+
 // A run the far end answers as refused ends before that end ever
 // said it takes a piece, so none of its input was sent, and a word
 // that one is taken, come late, sends none either.

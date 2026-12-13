@@ -19,20 +19,41 @@ impl Shut {
     /// A lease is on the file itself. A right refused is the file's
     /// own mode only where the path can still be looked at, which
     /// needs every folder on the way to it searched: refused there,
-    /// it is a folder's, or a rule of the machine's, and no doing of
-    /// this ask's. Told by the error's number alone, the asks'
-    /// folder shut to the daemon refused every yes at a level the
-    /// machine's day doesn't read (a council, 2026-12-13).
+    /// it is a folder's, and no doing of this ask's. Told by the
+    /// error's number alone, the asks' folder shut to the daemon
+    /// refused every yes at a level the machine's day doesn't read
+    /// (a council, 2026-12-13).
     #[must_use]
     pub fn of(why: &std::io::Error, path: &Path) -> Shut {
         let askers = match why.raw_os_error() {
             Some(libc::EAGAIN) => true,
-            Some(libc::EACCES) => std::fs::symlink_metadata(path).is_ok(),
+            Some(libc::EACCES) => Self::own(path),
             _ => false,
         };
         Shut {
             why: why.to_string(),
             askers,
+        }
+    }
+
+    /// Whether a right refused at `path` is of the file's own mode,
+    /// by a look made once the opening had failed. The two aren't
+    /// one moment: a file its asker shut and then took away is gone
+    /// by the look, and is its asker's where the folder it stood in
+    /// can be looked at. A look that fails for any other cause
+    /// shows nothing of whose the fault is, so it is the machine's:
+    /// read as a folder's whatever it failed for, a file gone by
+    /// then was warned of against the machine's day (a council,
+    /// 2026-12-13). A rule that refuses the opening and still lets
+    /// the path be looked at, as one confining the daemon might,
+    /// reads as the asker's: nothing here tells the two apart.
+    fn own(path: &Path) -> bool {
+        match std::fs::symlink_metadata(path) {
+            Ok(_) => true,
+            Err(gone) if gone.kind() == std::io::ErrorKind::NotFound => path
+                .parent()
+                .is_some_and(|folder| std::fs::symlink_metadata(folder).is_ok()),
+            Err(_) => false,
         }
     }
 
@@ -84,6 +105,25 @@ mod tests {
             ),
             (5, 4),
             "the levels of a right refused at a path that can be looked at and at one that can't"
+        );
+    }
+
+    #[test]
+    fn a_right_refused_of_a_file_gone_by_the_look_is_its_askers_where_its_folder_stands() {
+        // The look comes after the opening that failed, so a file
+        // its asker shut and then took away is gone by it. Any look
+        // that failed read as a folder's, and the asker's own doing
+        // was warned of against the machine's day (a council,
+        // 2026-12-13). A look that fails for another cause says
+        // nothing of whose the fault is, and is warned of.
+        assert_eq!(
+            (
+                level(libc::EACCES, "/no-such-file-stands-here"),
+                level(libc::EACCES, "/dev/null/no-file")
+            ),
+            (5, 4),
+            "the levels of a right refused of a file gone by the look, its folder standing, and \
+             of one whose folder is no folder"
         );
     }
 }

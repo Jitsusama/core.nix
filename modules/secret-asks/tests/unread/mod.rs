@@ -16,6 +16,7 @@
 //! couldn't be made, of which that was.
 
 use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use secret_asks::ask::WAITS_MS;
@@ -66,14 +67,37 @@ impl Stood {
     /// it fails for in words of its own, a fault no ask lays on its
     /// own file. Answers what puts the folder back.
     fn no_folder(&self) -> impl FnOnce() + Send + 'static {
-        let (asks, away) = (self.folder.join("asks"), self.folder.join("asks.away"));
-        std::fs::rename(&asks, &away).expect("the asks' folder is moved away");
-        std::fs::write(&asks, "no folder").expect("a file stands where the folder did");
-        move || {
-            std::fs::remove_file(&asks).expect("the file where the folder stood is taken away");
-            std::fs::rename(&away, &asks).expect("the asks' folder is put back");
-        }
+        let asks = self.folder.join("asks");
+        taken_away(&asks);
+        move || put_back(&asks)
     }
+
+    /// Has the asks' folder made no folder once the next yes has
+    /// read its ask, and answers what puts it back.
+    fn no_folder_once_read(&self) -> impl FnOnce() {
+        let asks = self.folder.join("asks");
+        let stands = asks.clone();
+        self.once_read(move || taken_away(&stands));
+        move || put_back(&asks)
+    }
+}
+
+/// Where the folder at `asks` is kept while a file stands in its
+/// place.
+fn kept(asks: &Path) -> PathBuf {
+    asks.with_extension("away")
+}
+
+/// Puts a file where the folder at `asks` stood.
+fn taken_away(asks: &Path) {
+    std::fs::rename(asks, kept(asks)).expect("the asks' folder is moved away");
+    std::fs::write(asks, "no folder").expect("a file stands where the folder did");
+}
+
+/// Puts the folder at `asks` back where a file stood for it.
+fn put_back(asks: &Path) {
+    std::fs::remove_file(asks).expect("the file where the folder stood is taken away");
+    std::fs::rename(kept(asks), asks).expect("the asks' folder is put back");
 }
 
 /// The system's words for a file whose folder is no folder.
@@ -261,7 +285,7 @@ fn a_yes_whose_asks_folder_is_shut_warns_the_journal_of_a_fault_no_ask_laid_on_i
         "a yes to an ask whose folder is shut: {answer}"
     );
     assert_eq!(
-        stood.told_holding("'s file c"),
+        stood.told_of_file(),
         [format!(
             "<4>secret-asks: {}'s file can't be read at a yes: {why}",
             stood.id
@@ -309,7 +333,7 @@ fn a_yes_whose_asks_file_opens_once_it_was_read_is_told_it_cant_be_read_and_of_n
          readings: {told}"
     );
     assert_eq!(
-        stood.told_holding("'s file c"),
+        stood.told_of_file(),
         [format!(
             "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
             stood.id
@@ -338,7 +362,7 @@ fn a_fault_of_the_machines_that_clears_between_a_yess_two_readings_is_warned_of_
         "a yes whose ask's folder was no folder as it began: {answer}"
     );
     assert_eq!(
-        stood.told_holding("'s file c"),
+        stood.told_of_file(),
         [format!(
             "<4>secret-asks: {}'s file couldn't be read as a yes began: {}",
             stood.id,
@@ -370,7 +394,7 @@ fn two_unlike_faults_at_a_yess_two_readings_are_each_told_at_its_own_level() {
         "a yes whose two readings failed for unlike faults: {answer}"
     );
     assert_eq!(
-        stood.told_holding("'s file c"),
+        stood.told_of_file(),
         [
             format!(
                 "<4>secret-asks: {}'s file couldn't be read as a yes began: {}",
@@ -384,6 +408,139 @@ fn two_unlike_faults_at_a_yess_two_readings_are_each_told_at_its_own_level() {
         ],
         "what the journal is told of a yes's two readings that failed for unlike faults"
     );
+}
+
+#[test]
+fn a_file_its_asker_shut_and_a_fault_of_the_machines_after_are_each_told_at_its_own_level() {
+    // The other order of two unlike faults, which no case laid: the
+    // asker's as the yes begins, the machine's with the asks held
+    // (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("faults-turned");
+    let yes = stood.yes();
+    let why = stood.shut();
+    let back = stood.no_folder_once_read();
+    let answer = stood.engine.release(&yes);
+    back();
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes whose ask's file was shut as it began and its folder no folder after: {answer}"
+    );
+    assert_eq!(
+        stood.told_of_file(),
+        [
+            format!(
+                "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
+                stood.id
+            ),
+            format!(
+                "<4>secret-asks: {}'s file can't be read at a yes: {}",
+                stood.id,
+                no_folder_said()
+            )
+        ],
+        "what the journal is told of a file its asker shut and a fault of the machine's after"
+    );
+}
+
+#[test]
+fn a_file_its_asker_shut_and_its_folder_shut_after_are_told_in_like_words_at_unlike_levels() {
+    // Both readings fail for want of a right, and whose doing each
+    // is tells them apart: the file's own mode as the yes begins,
+    // the asks' folder shut to the daemon with the asks held. It is
+    // the one order where two readings differ by that alone, and no
+    // case laid it (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("shut-then-folder");
+    let yes = stood.yes();
+    let why = stood.shut();
+    let asks = stood.folder.join("asks");
+    let takes = move |mode: u32| {
+        std::fs::set_permissions(&asks, std::fs::Permissions::from_mode(mode))
+            .expect("the asks' folder takes its mode");
+    };
+    let shuts = takes.clone();
+    stood.once_read(move || shuts(0o000));
+    let answer = stood.engine.release(&yes);
+    takes(0o700);
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes whose ask's file was shut as it began and its folder shut after: {answer}"
+    );
+    assert_eq!(
+        stood.told_of_file(),
+        [
+            format!(
+                "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
+                stood.id
+            ),
+            format!(
+                "<4>secret-asks: {}'s file can't be read at a yes: {why}",
+                stood.id
+            )
+        ],
+        "what the journal is told of a file its asker shut and a folder shut after it"
+    );
+}
+
+#[test]
+fn a_file_gone_or_no_file_as_a_yes_began_and_shut_by_its_second_reading_ends_nothing() {
+    // The order its sibling below lays, turned: no file a yes could
+    // read as it begins, and a shut one with the asks held. No case
+    // laid it (a council, 2026-12-13). The journal is told of the
+    // second reading alone, in words that don't say the first read.
+    for (name, linked) in [("gone-shut", false), ("linked-shut", true)] {
+        let stood = Stood::with_an_ask(name);
+        let yes = stood.yes();
+        let file = stood.file();
+        let words = std::fs::read_to_string(&file).expect("the ask reads");
+        std::fs::remove_file(&file).expect("the ask's file is taken away");
+        if linked {
+            std::os::unix::fs::symlink("nowhere", &file)
+                .expect("a link is put where the ask's file stood");
+        }
+        stood.once_read(move || {
+            if linked {
+                std::fs::remove_file(&file).expect("the link is taken away");
+            }
+            std::fs::write(&file, words).expect("the ask is written again");
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000))
+                .expect("the ask's file is shut");
+        });
+        while stood.heard.try_recv().is_ok() {}
+        let answer = stood.engine.release(&yes);
+        assert_eq!(
+            (
+                answer["error"]["code"].as_str(),
+                answer["error"]["message"].as_str()
+            ),
+            (Some("failed"), Some(UNREADABLE)),
+            "a yes whose ask's file was no file as it began and shut after ({name}), by an \
+             account a file's mode binds: {answer}"
+        );
+        // Inside its wait the ask owes the tidy nothing.
+        assert!(
+            stood.heard.try_recv().is_err(),
+            "a yes inside its ask's wait that ended nothing woke the daemon ({name})"
+        );
+        let row = stood.row();
+        assert_eq!(
+            (row["state"].as_str(), stood.answered().as_str()),
+            (Some("waiting"), ""),
+            "the row's state and the answer written after such a yes ({name}): {row}"
+        );
+        assert_eq!(
+            stood.told_of_file(),
+            [format!(
+                "<5>secret-asks: {}'s file can't be read at a yes, and wasn't shut as the yes \
+                 began: {}",
+                stood.id,
+                std::io::Error::from_raw_os_error(libc::EACCES)
+            )],
+            "what the journal is told of a file no file as a yes began and shut after ({name})"
+        );
+        stood.read_nothing();
+    }
 }
 
 #[test]
@@ -410,7 +567,7 @@ fn a_file_shut_as_a_yes_began_and_gone_or_no_file_by_its_second_reading_isnt_sai
             "a yes whose ask's file was shut as it began and no file after ({name}): {answer}"
         );
         assert_eq!(
-            stood.told_holding("'s file c"),
+            stood.told_of_file(),
             [format!(
                 "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
                 stood.id
@@ -453,11 +610,64 @@ fn a_yes_at_a_locked_screen_whose_two_readings_differ_by_a_shut_file_is_told_it_
             "the journal isn't told such a yes met a locked screen ({name}): {told}"
         );
         assert_eq!(
-            stood.told_holding("'s file c"),
+            stood.told_of_file(),
             Vec::<String>::new(),
             "the journal is told of an ask's file at a yes that met a locked screen ({name})"
         );
     }
+}
+
+#[test]
+fn a_yes_past_an_asks_ten_minutes_whose_file_opens_once_read_ends_nothing_and_wakes_the_tidy() {
+    // That a yes whose two readings differ by a shut file ends
+    // nothing past the ask's wait was held for one of its two
+    // orders, a file shut once read. Laid here: shut as the yes
+    // begins and open after. The yes wakes the daemon, whose tidy
+    // ends the ask (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("opens-late");
+    let yes = stood.yes();
+    let past = stood.past_its_wait();
+    let why = stood.shut();
+    stood.now.store(past, Ordering::SeqCst);
+    let file = stood.file();
+    stood.once_read(move || {
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600))
+            .expect("the ask's file opens again");
+    });
+    while stood.heard.try_recv().is_ok() {}
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes past its ask's ten minutes whose file opened once it was read: {answer}"
+    );
+    let row = stood.row();
+    assert_eq!(
+        (row["state"].as_str(), stood.answered().as_str()),
+        (Some("waiting"), ""),
+        "the row's state and the answer written after such a yes: {row}"
+    );
+    assert!(
+        stood.heard.try_recv().is_ok(),
+        "a yes past its ask's ten minutes that ended nothing didn't wake the daemon to tidy"
+    );
+    assert_eq!(
+        stood.told_of_file(),
+        [format!(
+            "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
+            stood.id
+        )],
+        "what the journal is told of a file that opened once a yes past the wait had read it"
+    );
+    stood.engine.tidy();
+    assert_eq!(
+        (
+            stood.told_asker(&stood.id).0.as_deref(),
+            stood.file().exists()
+        ),
+        (Some("ended"), false),
+        "what the tidy answered the asker of such an ask, and whether its file still stands"
+    );
 }
 
 #[test]

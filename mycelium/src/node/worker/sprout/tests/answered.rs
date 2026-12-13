@@ -50,12 +50,12 @@ fn holds_as_one_that_lives(dir: &Path, ended: bool) {
     );
 }
 
-/// Says the session `id` is present on `room` as `address`, run by the
+/// Says the session `id` is present on `machine` as `address`, run by the
 /// process `P5151`, as a held pi's presence names its process.
-fn present_in_its_hold(room: &Shared<Memory>, id: &str, address: &str) {
+fn present_in_its_hold(machine: &Shared<Memory>, id: &str, address: &str) {
     let mut lane = presence(id, address);
     lane["owner"] = json!({"pid": P5151});
-    room.store.start_here(id, lane, true);
+    machine.store.start_here(id, lane, true);
 }
 
 /// The lane `room` is asked to sprout below its asker's hold.
@@ -105,10 +105,10 @@ async fn a_lane_below_is_answered_the_address_its_session_is_present_as() {
 #[tokio::test(start_paused = true)]
 async fn a_lane_below_with_no_session_present_in_time_is_answered_as_it_began() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = a_machine(dir.path(), "skiff");
+    let (machine, _, _) = a_machine(dir.path(), "skiff");
     holds_as_one_that_lives(dir.path(), false);
     let began = tokio::time::Instant::now();
-    let started = match sprouts(&room, asked()).await {
+    let started = match sprouts(&machine, asked()).await {
         Ok(started) => started,
         Err(why) => panic!("a lane not yet present is never refused: {why}"),
     };
@@ -164,18 +164,18 @@ async fn a_lane_below_whose_hold_is_gone_or_ended_is_answered_at_once() {
 #[tokio::test(start_paused = true)]
 async fn a_lane_below_whose_hold_two_sessions_say_is_answered_no_address() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = a_machine(dir.path(), "skiff");
+    let (machine, _, _) = a_machine(dir.path(), "skiff");
     holds_as_one_that_lives(dir.path(), false);
-    let sprouting = sprouts(&room, asked());
+    let sprouting = sprouts(&machine, asked());
     tokio::pin!(sprouting);
     let early = tokio::time::timeout(Duration::from_millis(500), &mut sprouting).await;
     let answered = if let Ok(answered) = early {
         answered
     } else {
         // Both say the held program's process before it looks again.
-        present_in_its_hold(&room, "01c3", "LANE01");
-        present_in_its_hold(&room, "01d4", "OTHER1");
-        room.read_sessions();
+        present_in_its_hold(&machine, "01c3", "LANE01");
+        present_in_its_hold(&machine, "01d4", "OTHER1");
+        machine.read_sessions();
         tokio::time::timeout(PATIENCE, sprouting)
             .await
             .expect("it answers once any is present")

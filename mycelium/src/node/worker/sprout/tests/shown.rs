@@ -22,8 +22,8 @@ pub(super) async fn answered_saying(sessions: &[(&str, Value)]) -> Value {
 /// it carried.
 async fn answered_past(sessions: &[(&str, Value)], gone: &[&str]) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let _ends = machine.asks.ending_as("tern", "7a7a7a7a", None);
     for (address, says) in sessions {
         let session = format!("lane-{address}");
         let mut said = presence(&session, address);
@@ -31,15 +31,16 @@ async fn answered_past(sessions: &[(&str, Value)], gone: &[&str]) -> Value {
         for (word, value) in says.as_object().expect("words by their names") {
             said[word] = value.clone();
         }
-        room.store.start_elsewhere(&session, "tern", said);
+        machine.store.start_elsewhere(&session, "tern", said);
     }
     for address in gone {
-        room.store
+        machine
+            .store
             .mark_unreachable(&format!("lane-{address}"), "tern", 1, None, i64::MAX)
             .expect("a memory store keeps");
     }
-    room.read_sessions();
-    asks_socket(&room, &sprout_on_tern()).await
+    machine.read_sessions();
+    asks_socket(&machine, &sprout_on_tern()).await
 }
 
 /// A presence's words for a session busy by its flag, its state a

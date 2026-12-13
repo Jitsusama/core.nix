@@ -381,12 +381,17 @@ async fn a_strict_run_naming_no_folder_and_told_no_scratch_is_refused_before_it_
 // Only the agent's program named bare is passed over, as a worker
 // machine's launcher reads it. One named by a path, behind `env` or
 // inside a shell's script goes into the fence as any command does,
-// so it begins at home no more than another.
+// so it begins at home no more than another. No case may start that
+// program, and each command here would where a machine holds it,
+// so the home each would begin in is no folder: a run that isn't
+// refused for beginning at home is refused for that folder, and
+// starts nothing.
 #[tokio::test]
 async fn a_strict_run_that_only_reads_as_the_agents_program_is_refused_as_any_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let theirs = dir.path().join("theirs");
     let link = a_machine_launching_under(dir.path(), &theirs);
+    fs::remove_dir(&theirs).expect("gone");
     for command in [
         &["/usr/bin/pi", "--review"][..],
         &["env", "PI_SANDBOX=strict", "pi"],

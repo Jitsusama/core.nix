@@ -178,8 +178,8 @@ pub(super) fn more_parked(shared: &Shared<Memory>, count: usize) -> Vec<PathBuf>
 // another's line and a line it sent itself wake nothing.
 #[tokio::test]
 async fn a_line_that_lands_wakes_the_parked_session_it_gives_a_turn_and_no_other() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_room(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let beside = more_parked(&shared, 1);
     shared.read_sessions();
@@ -251,8 +251,8 @@ async fn a_line_that_lands_wakes_the_parked_session_it_gives_a_turn_and_no_other
 // finding keeps.
 #[tokio::test]
 async fn a_parked_seat_is_woken_for_news_a_session_it_leads_puts_to_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_room(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     // 7WRKR1, on tern, as its presence says who leads it.
     let led_by = |leader: Option<&str>| {
@@ -320,10 +320,10 @@ pub(super) fn starts_and_parks(shared: &Shared<Memory>) {
 // beside another hold and a path a line says each wake nothing.
 #[tokio::test]
 async fn a_session_is_woken_only_through_the_hold_its_nodes_own_mark_names_for_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_room(dir.path()).await;
     let (_, wake, mark) = hold_of(&shared);
-    let planted = room.path().join("planted.wake");
+    let planted = dir.path().join("planted.wake");
     let beside = shared.held.join("b0b0d1ce.json");
     super::records(&beside, "pid", json!(0));
     super::records(&beside, "parked", json!(true));
@@ -505,8 +505,8 @@ async fn a_line_for_a_session_no_judgement_has_read_is_owed_it_long_after_its_no
 // after it was woken does.
 #[tokio::test(start_paused = true)]
 async fn a_session_woken_from_a_park_before_its_node_told_of_it_is_still_being_started() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_room(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let marked = tokio::time::Instant::now();
     tokio::time::advance(Duration::from_millis(1)).await;
@@ -704,8 +704,8 @@ async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
 // the first.
 #[tokio::test(start_paused = true)]
 async fn a_session_woken_is_not_woken_again_while_its_holder_waits_to_start_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_room(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let first = lands(&shared, &line(1, "@3WRKR5", "question")).await;
     assert_eq!(woken_for(&wake), Some(first));

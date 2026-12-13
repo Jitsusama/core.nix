@@ -184,6 +184,17 @@ pub fn from_an_older_end(machine: &str) -> String {
     )
 }
 
+/// What a run that says it is fed is answered where it is asked of
+/// `machine` with no input to feed it. Nothing made here asks a run
+/// so, and the end that ran it would wait on input that never came.
+#[must_use]
+pub fn asked_with_no_input(machine: &str) -> String {
+    format!(
+        "a run that says it is fed was asked of {machine} with no input to feed it, so \
+         nothing was asked of {machine} and nothing started: {UNMENDED}"
+    )
+}
+
 /// What the node's end of a link another machine dialled answers a
 /// fed run where that link's process didn't say it carries a run's
 /// input. That process is run by whatever starts the other

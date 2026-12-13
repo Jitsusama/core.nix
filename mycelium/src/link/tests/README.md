@@ -19,8 +19,9 @@ and `../README.md` says which file is its module:
   whose asker left before its loop took it.
 - `fed_runs.rs`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
-  one and none before, an end from before the word is asked nothing
-  and a run the far end refuses was sent none, and input that stops
+  one and none before, an end from before the word is asked nothing,
+  as is any end of a run that says it is fed and comes with no
+  input, a run the far end refuses was sent none, and input that stops
   short of its end has no end said for it; a word that a piece is
   taken, said again before its asker gave one or come with the
   piece awaited, sends no piece more; the end that runs it

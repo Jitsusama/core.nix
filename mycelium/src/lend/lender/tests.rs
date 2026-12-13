@@ -1624,7 +1624,7 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     fs::write(&script, "printf 'Bearer room-key\\n'\n").expect("the key's script");
     let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
     let key = json!([shell, script]);
-    let room = json!({
+    let machine = json!({
         "upstream": "relay/room.sock",
         "host": "models.example",
         "paths": ["/v1/messages"],
@@ -1632,12 +1632,12 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
         "prices": {"a-model": a_model()},
         "spend_watch": "proxy",
     });
-    let mut handed = room.clone();
+    let mut handed = machine.clone();
     handed
         .as_object_mut()
         .expect("a budget")
         .remove("spend_watch");
-    let mut keyed = room.clone();
+    let mut keyed = machine.clone();
     keyed["key"] = key.clone();
     let lend = json!({
         "vms": [

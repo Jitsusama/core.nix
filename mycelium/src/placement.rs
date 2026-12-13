@@ -1699,9 +1699,9 @@ fn kits_weighed(
         |one: &Judged, other: &Judged| rank(one) == rank(other) && one.preferred == other.preferred;
     let newest_beside = |at: usize| {
         (0..machines.len())
-            .filter(|&room| fills(&machines[room]) && judged[room].hard.is_empty())
-            .filter(|&room| alike(&judged[room], &judged[at]))
-            .map(|room| own[room])
+            .filter(|&machine| fills(&machines[machine]) && judged[machine].hard.is_empty())
+            .filter(|&machine| alike(&judged[machine], &judged[at]))
+            .map(|machine| own[machine])
             .max()
             .unwrap_or(Newness::Unheard)
     };

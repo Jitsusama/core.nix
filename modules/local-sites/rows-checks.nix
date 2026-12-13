@@ -85,11 +85,14 @@
   # `set -eu`. On a record that can't be opened, which is what sessions
   # write, the builder says whether the last build stays or a first home
   # is built without the record, the step says the same in a line of its
-  # own with when the home builds again, and the step after it still runs.
-  # So it does where a folder stands in the documents in the way of a file
-  # of the home's own. On a sound record the step says no such line and the
-  # builder's own reaches the switch's output. On a builder that ends 1,
-  # which is the machine's own fault, the switch ends there. The step is
+  # own with the command that builds the home again once that is mended,
+  # and the step after it still runs. So it does where a folder stands in
+  # the documents in the way of a file of the home's own, which the builder
+  # says stays until the folder is cleared. On a sound record the step says
+  # no such line and the builder's own reaches the switch's output. On a
+  # builder that ends 1, which is the machine's own fault, the switch ends
+  # there, as it does on the real builder with rows declared wrongly or no
+  # sources to build from. The step is
   # the one a machine in a realm switches by, its
   # documents moved into the build's own folder, where a record can be
   # planted (tests/home-lets-a-switch-go-on.sh).

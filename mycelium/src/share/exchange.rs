@@ -45707,16 +45707,16 @@ mod tests {
         );
     }
 
-    /// Marks on `home` that the person's own login there asked `room`
+    /// Marks on `home` that the person's own login there asked `machine`
     /// to carry [`QUEST`] back to it, as its node does before it asks.
-    fn asked_back(home: &Machine, room: &str) {
+    fn asked_back(home: &Machine, machine: &str) {
         if home.places.names_handover_anew(QUEST) {
             home.places
                 .name_handover(QUEST)
                 .expect("named, as the node names it once it looked through it");
         }
         home.places
-            .take_home_for_a_carry(room, QUEST)
+            .take_home_for_a_carry(machine, QUEST)
             .expect("marked, as a carry asked back of the room");
     }
 
@@ -46142,10 +46142,10 @@ mod tests {
         asked_back::keep(&file, &listed, at).expect("kept beside the mark")
     }
 
-    /// Whether what `home` keeps of a carry asked back of `room` lets
+    /// Whether what `home` keeps of a carry asked back of `machine` lets
     /// the arrival of `session` of [`QUEST`] under the name `once`.
-    fn lets_back(home: &Machine, room: &str, session: &str, once: &str) -> bool {
-        home.places.asked_back_lets(room, QUEST, (session, once))
+    fn lets_back(home: &Machine, machine: &str, session: &str, once: &str) -> bool {
+        home.places.asked_back_lets(machine, QUEST, (session, once))
     }
 
     /// Keeps on `home` that the arrival of `session` from tern was

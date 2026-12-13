@@ -20,13 +20,13 @@ use crate::node::tests::P4242;
 #[tokio::test]
 async fn a_session_names_its_own_holds_next_program_and_none_others() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = fenced(dir.path());
-    let held = room.held.clone();
+    let machine = fenced(dir.path());
+    let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let named = |file: &str| -> Option<Value> {
             serde_json::from_slice(&fs::read(held.join(file)).ok()?).ok()
         };
-        let mut first = client_of(&room);
+        let mut first = client_of(&machine);
         let said = first.ask(&json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}}));
         assert_eq!(said, json!({"Ok": {"Named": {"held": "5e551011"}}}));
         assert_eq!(
@@ -40,7 +40,7 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
         );
         assert!(!held.join("b0b0d1ce.again").exists(), "the other hold's");
 
-        let mut present = client_of(&room);
+        let mut present = client_of(&machine);
         let said = present.ask(&json!({"Presence": {"presence": presence("01c3", "7WRKR1")}}));
         assert_eq!(said, json!({"Ok": "Present"}));
         let said = present.ask(&json!({"AgainOwn": {"command": ["sh"]}}));
@@ -48,7 +48,7 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
         assert_eq!(said, json!({"Err": own}), "after a presence it names none");
         let said = present.ask(&json!({"EndStarted": {"held": "7e7e7e7e"}}));
         assert_eq!(said, json!({"Err": own}), "nor ends a lane sprouted beside");
-        let mut later = client_of(&room);
+        let mut later = client_of(&machine);
         let later_names = json!(["pi", "--session", "01a2-cd"]);
         let said = later.ask(&json!({"AgainOwn": {"command": later_names, "at_once": true}}));
         assert_eq!(said, json!({"Ok": {"Named": {"held": "5e551011"}}}));
@@ -74,13 +74,13 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
                 "a command's words hold no NUL, which no program is started with",
             ),
         ] {
-            let mut wrong = client_of(&room);
+            let mut wrong = client_of(&machine);
             let refused = wrong.ask(&json!({"AgainOwn": {"command": command}}));
             assert_eq!(refused, json!({"Err": why}));
         }
         // A field it doesn't know is refused, so `at_once` written
         // wrongly never reads as a naming that parks.
-        let mut misspelt = client_of(&room);
+        let mut misspelt = client_of(&machine);
         let wrongly = json!({"command": ["pi", "--session", "01a2-ef"], "atonce": true});
         let refused = misspelt.ask(&json!({"AgainOwn": wrongly}));
         assert!(
@@ -141,10 +141,10 @@ async fn a_hold_its_node_said_no_agent_fence_of_names_no_next_program() {
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room_below(dir.path(), said, Some(P4242));
-        let held = room.held.clone();
+        let machine = room_below(dir.path(), said, Some(P4242));
+        let held = machine.held.clone();
         tokio::task::spawn_blocking(move || {
-            let mut within = client_of(&room);
+            let mut within = client_of(&machine);
             let ask = json!({"AgainOwn": {"command": ["sh", "-c", "id"], "at_once": true}});
             let refused = within.ask(&ask);
             assert!(
@@ -168,13 +168,13 @@ async fn a_hold_its_node_said_no_agent_fence_of_names_no_next_program() {
 #[tokio::test]
 async fn a_process_whose_start_cant_be_read_names_no_next_program() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
     let pid = std::process::id().to_string();
     fs::remove_file(dir.path().join("proc").join(pid).join("stat"))
         .expect("when it started is said no more");
-    let held = room.held.clone();
+    let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
-        let mut unread = client_of(&room);
+        let mut unread = client_of(&machine);
         let refused = unread.ask(&json!({"AgainOwn": {"command": ["sh"]}}));
         let why = "the process that asked can't be told from one that took its number since";
         assert_eq!(refused, json!({"Err": why}));
@@ -187,10 +187,10 @@ async fn a_process_whose_start_cant_be_read_names_no_next_program() {
 #[tokio::test]
 async fn a_process_below_no_hold_names_no_next_program() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), None, None);
-    let held = room.held.clone();
+    let machine = room_below(dir.path(), None, None);
+    let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
-        let mut below = client_of(&room);
+        let mut below = client_of(&machine);
         let refused = below.ask(&json!({"AgainOwn": {"command": ["sh"]}}));
         assert_eq!(refused, json!({"Err": "this process runs in no hold here"}));
         for id in ["5e551011", "b0b0d1ce"] {
@@ -276,8 +276,8 @@ fn words_that_name_no_model(id: &str) -> Vec<Value> {
 #[tokio::test]
 async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), Some("\"fence\""), Some(P4242));
-    let held = room.held.clone();
+    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         // The hold is a sprout's, as a room's lanes are.
         let record = held.join("5e551011.json");
@@ -316,7 +316,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
         rows.extend(words_that_name_no_model(id));
         rows.extend(PATHS_OF_NO_RECORD.map(|word| json!(["pi", "--session", word])));
         for rest in rows {
-            let mut other = client_of(&room);
+            let mut other = client_of(&machine);
             let ask = json!({"AgainOwn": {"command": rest, "at_once": true}});
             assert_eq!(other.ask(&ask), json!({"Err": why}), "{rest}");
             for file in ["5e551011.again", "5e551011.wake"] {
@@ -338,22 +338,22 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             "--thinking",
             "high",
         ]);
-        let mut rightful = client_of(&room);
+        let mut rightful = client_of(&machine);
         let named = rightful.ask(&json!({"AgainOwn": {"command": session, "at_once": true}}));
         assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
         let written: Option<Value> = fs::read(held.join("5e551011.again"))
             .ok()
             .and_then(|body| serde_json::from_slice(&body).ok());
         assert_eq!(written, Some(session), "as it named it, word for word");
-        let mut plain = client_of(&room);
+        let mut plain = client_of(&machine);
         let named = plain.ask(&json!({"AgainOwn": {"command": ["pi", "--session", "one_2"]}}));
         assert!(named.get("Ok").is_some(), "an id of its own shape: {named}");
         let levelled = json!(["pi", "--session", id, "--model", "openai/gpt-5:high"]);
-        let mut level = client_of(&room);
+        let mut level = client_of(&machine);
         let named = level.ask(&json!({"AgainOwn": {"command": levelled}}));
         assert!(named.get("Ok").is_some(), "a model at a level: {named}");
         let patterns = json!(["pi", "--session", id, "--models", "*sonnet*,a/b"]);
-        let mut listing = client_of(&room);
+        let mut listing = client_of(&machine);
         let named = listing.ask(&json!({"AgainOwn": {"command": patterns}}));
         assert!(named.get("Ok").is_some(), "patterns in a list: {named}");
     })
@@ -395,14 +395,14 @@ async fn a_session_is_named_again_by_its_records_whole_path() {
 #[tokio::test]
 async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), Some("\"fence\""), Some(P4242));
-    let held = room.held.clone();
+    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let said = |file: &str| fs::read_to_string(held.join(file)).ok();
         let names =
             json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"], "at_once": true}});
         let unnamed = json!({"Ok": {"Unnamed": {"held": "5e551011"}}});
-        let mut naming = client_of(&room);
+        let mut naming = client_of(&machine);
         assert!(naming.ask(&names).get("Ok").is_some(), "it is named");
         // One named from outside, and all another hold was named.
         fs::write(held.join("5e551011.next"), "[\"pi\"]").expect("one is named from outside");
@@ -414,7 +414,7 @@ async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
             (Some(OWN), None),
             "its wake holds the node's mark, and nothing it was written through is left"
         );
-        let mut taking = client_of(&room);
+        let mut taking = client_of(&machine);
         assert_eq!(taking.ask(&json!({"UnnameOwn": {}})), unnamed);
         for file in ["5e551011.again", "5e551011.wake"] {
             assert_eq!(said(file), None, "{file} is taken back");
@@ -429,14 +429,14 @@ async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
         }
         // Asked again with nothing named, it is answered the same, and
         // of its asker's own hold whatever the ask goes on to say.
-        let mut again = client_of(&room);
+        let mut again = client_of(&machine);
         let others = json!({"UnnameOwn": {"held": "b0b0d1ce"}});
         assert_eq!(again.ask(&others), unnamed);
         for file in ["b0b0d1ce.again", "b0b0d1ce.wake", "b0b0d1ce.parked"] {
             assert_eq!(said(file).as_deref(), Some(OWN), "{file} stands still");
         }
         // It asks a connection of its own, as a naming does.
-        let mut present = client_of(&room);
+        let mut present = client_of(&machine);
         let told = present.ask(&json!({"Presence": {"presence": presence("01c3", "7WRKR1")}}));
         assert_eq!(told, json!({"Ok": "Present"}));
         let refused = present.ask(&json!({"UnnameOwn": {}}));
@@ -468,8 +468,8 @@ async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
 #[tokio::test]
 async fn a_taking_back_leaves_each_word_that_is_anothers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), Some("\"fence\""), Some(P4242));
-    let held = room.held.clone();
+    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let said = |file: &str| fs::read_to_string(held.join(file)).ok();
         let names =
@@ -513,12 +513,12 @@ async fn a_taking_back_leaves_each_word_that_is_anothers() {
             if before {
                 anothers();
             }
-            let mut naming = client_of(&room);
+            let mut naming = client_of(&machine);
             assert!(naming.ask(&names).get("Ok").is_some(), "it is named");
             if !before {
                 anothers();
             }
-            let mut taking = client_of(&room);
+            let mut taking = client_of(&machine);
             assert_eq!(taking.ask(&json!({"UnnameOwn": {}})), unnamed);
             let case = format!("before {before}, wake {wakes:?}, parked {parks:?}");
             assert_eq!(said("5e551011.again"), None, "what it named goes: {case}");
@@ -530,11 +530,11 @@ async fn a_taking_back_leaves_each_word_that_is_anothers() {
         }
         // A file that can't be taken away is said, and its wake is
         // gone by then all the same.
-        let mut naming = client_of(&room);
+        let mut naming = client_of(&machine);
         assert!(naming.ask(&names).get("Ok").is_some(), "it is named");
         fs::remove_file(held.join("5e551011.again")).expect("its again file goes");
         fs::create_dir(held.join("5e551011.again")).expect("and a folder stands there");
-        let mut taking = client_of(&room);
+        let mut taking = client_of(&machine);
         let refused = taking.ask(&json!({"UnnameOwn": {}}));
         let why = "5e551011's named program couldn't be taken back";
         assert!(
@@ -568,8 +568,8 @@ async fn a_taking_back_leaves_each_word_that_is_anothers() {
 #[tokio::test]
 async fn a_naming_that_fails_leaves_none_half_made() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), Some("\"fence\""), Some(P4242));
-    let held = room.held.clone();
+    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let said = |file: &str| fs::read_to_string(held.join(file)).ok();
         let names = |session: &str| json!({"AgainOwn": {"command": ["pi", "--session", session], "at_once": true}});
@@ -579,13 +579,13 @@ async fn a_naming_that_fails_leaves_none_half_made() {
                 .as_str()
                 .is_some_and(|told| told.starts_with(why))
         };
-        let mut first = client_of(&room);
+        let mut first = client_of(&machine);
         assert!(first.ask(&names("01a2-ab")).get("Ok").is_some(), "named");
         let earlier = said("5e551011.again");
         // One that can't stage its again file has changed nothing a
         // holder reads, so the earlier naming stands as it was answered.
         fs::create_dir(held.join(".5e551011.again")).expect("a folder where it stages");
-        let mut second = client_of(&room);
+        let mut second = client_of(&machine);
         let answered = second.ask(&names("01a2-cd"));
         assert!(failed(&answered), "it says it named none: {answered}");
         assert_eq!(
@@ -597,7 +597,7 @@ async fn a_naming_that_fails_leaves_none_half_made() {
         // One whose wake can't be written has its again file in place
         // by then, over the earlier one's: the whole is taken back.
         fs::create_dir(held.join(".5e551011.named")).expect("a folder where its wake stages");
-        let mut third = client_of(&room);
+        let mut third = client_of(&machine);
         let answered = third.ask(&names("01a2-ef"));
         assert!(failed(&answered), "it says it named none: {answered}");
         assert_eq!(
@@ -609,7 +609,7 @@ async fn a_naming_that_fails_leaves_none_half_made() {
         // One staged whole that can't be put in place leaves nothing
         // it staged, and no wake.
         fs::create_dir(held.join("5e551011.again")).expect("a folder where it is placed");
-        let mut fourth = client_of(&room);
+        let mut fourth = client_of(&machine);
         let answered = fourth.ask(&names("01a2-ab"));
         assert!(failed(&answered), "it says it named none: {answered}");
         assert!(
@@ -675,19 +675,19 @@ async fn a_naming_is_taken_back_only_for_a_process_its_node_places_in_a_hold() {
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut room = room_below(dir.path(), said, program);
-        room.starts_apart = apart;
+        let mut machine = room_below(dir.path(), said, program);
+        machine.starts_apart = apart;
         if unread {
             let pid = std::process::id().to_string();
             fs::remove_file(dir.path().join("proc").join(pid).join("stat"))
                 .expect("when it started is said no more");
         }
-        let held = room.held.clone();
+        let held = machine.held.clone();
         for file in named {
             fs::write(held.join(file), OWN).expect("it is written as one named at once");
         }
         tokio::task::spawn_blocking(move || {
-            let mut taking = client_of(&room);
+            let mut taking = client_of(&machine);
             let answered = taking.ask(&json!({"UnnameOwn": {}}));
             let told = answered["Err"].as_str();
             match why {

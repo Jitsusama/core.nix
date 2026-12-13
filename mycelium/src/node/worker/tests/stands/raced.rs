@@ -49,8 +49,8 @@ fn sessions_stay_held(shared: &Shared<Memory>) -> bool {
 // look goes by is that of the judgement whose sessions it reads.
 #[tokio::test]
 async fn a_look_goes_by_the_word_of_the_judgement_whose_sessions_it_reads() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_room(dir.path()).await;
 
     let word = shared.rousing.hold_judged();
     let judging = std::thread::spawn({
@@ -97,8 +97,8 @@ async fn woken_across_a_start_read_for(
     later: u64,
     judged: bool,
 ) -> bool {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_room(dir.path()).await;
     let (hold, wake, _) = hold_of(&shared);
     // The seat is woken and runs on, so its node settles a line
     // and keeps a floor beside its holds.
@@ -197,8 +197,8 @@ async fn a_nodes_first_minutes_run_from_when_it_has_read_its_store() {
 /// the node before woke the seat for a line and settled it, so it
 /// left a floor beside its holds. The node made again has neither
 /// judged its sessions nor read its store.
-async fn ran_across_a_start(room: &Path, apart: &Path) -> (Shared<Memory>, PathBuf) {
-    let (shared, holdings) = parked_room(room).await;
+async fn ran_across_a_start(dir: &Path, apart: &Path) -> (Shared<Memory>, PathBuf) {
+    let (shared, holdings) = parked_room(dir).await;
     let (hold, wake, _) = hold_of(&shared);
     let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
     assert_eq!(woken_for(&wake), Some(first));
@@ -244,9 +244,9 @@ async fn woken_for_the_last_to_land(
     (others, step): (i64, i64),
     stored: bool,
 ) -> bool {
-    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
-    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
-    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    let (dir, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (dir, apart) = (dir.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(dir.path(), apart.path()).await;
     again.read_sessions();
     let full = (0..256).map(|n| sent(others + n * step, &["@9WRKR9"]));
     let full: Vec<_> = full.collect();
@@ -411,9 +411,9 @@ async fn woken_again_past(mode: u32) -> Option<bool> {
 // of them that goes, and the line that landed stays for its seat.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_the_store_held() {
-    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
-    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
-    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    let (dir, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (dir, apart) = (dir.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(dir.path(), apart.path()).await;
     again.read_sessions();
     for earlier in 1..=256 {
         kept(&again, &sent(2_900 - earlier, &["@9WRKR9"]));
@@ -438,9 +438,9 @@ async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_the_store_he
 // room before any line that node saw land, whatever its id says.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_stamped_ahead() {
-    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
-    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
-    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    let (dir, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (dir, apart) = (dir.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(dir.path(), apart.path()).await;
     again.read_sessions();
     for ahead in 0..256 {
         kept(&again, &sent(-30_000 - ahead * 100, &["@9WRKR9"]));
@@ -465,9 +465,9 @@ async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_stamped_ahea
 // node learned of it: at that read.
 #[tokio::test(start_paused = true)]
 async fn a_line_a_running_nodes_watch_lost_is_as_new_as_the_read_that_found_it() {
-    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
-    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
-    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    let (dir, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (dir, apart) = (dir.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(dir.path(), apart.path()).await;
     again.read_sessions();
     again.read_messages();
     looked(&again).await;
@@ -495,9 +495,9 @@ async fn a_line_a_running_nodes_watch_lost_is_as_new_as_the_read_that_found_it()
 // lines a link brings in after a long parting do.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_before_256_others_goes_though_each_says_it_was_sent_first() {
-    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
-    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
-    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    let (dir, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (dir, apart) = (dir.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(dir.path(), apart.path()).await;
     again.read_sessions();
     again.read_messages();
     looked(&again).await;

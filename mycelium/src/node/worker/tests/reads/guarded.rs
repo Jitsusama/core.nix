@@ -6,10 +6,10 @@
 use super::*;
 use crate::guarded::Guards;
 
-/// `room`, its node started to guard `moorage` and `basin`.
-fn guarding(mut room: Shared<Memory>) -> Shared<Memory> {
-    room.guarded = Arc::new(Guards::of(&["moorage", "basin"]));
-    room
+/// `machine`, its node started to guard `moorage` and `basin`.
+fn guarding(mut machine: Shared<Memory>) -> Shared<Memory> {
+    machine.guarded = Arc::new(Guards::of(&["moorage", "basin"]));
+    machine
 }
 
 // A lead's ruling of 11 December 2026, its second term: the ask is

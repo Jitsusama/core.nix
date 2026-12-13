@@ -113,6 +113,9 @@ Programs run beside the repository rather than built into the command:
   `#!` into a comment, is said too, once a run, and the tests the
   plain reading names there are judged with the rest. A reading
   that fails names nothing, and the run ends there.
+  A change whose Rust holds a NUL byte, in any commit of it, is not
+  judged: a shell drops that byte from a patch it reads, and a test
+  under it could be read as none.
   So a test given a new name is a test added, and where it
   passes on main's code it goes in a commit that says it pins.
   A head that only takes main back owes it nothing and ends 0: each
@@ -405,8 +408,10 @@ Programs run beside the repository rather than built into the command:
   says what a line leaves open for the next: a string, a raw string or
   a block comment; `words_of`, which reads a test's words by it;
   `tests_of`, which reads by it where a file's own tests module opens
-  and closes; and `weighed`, which reads a patch by it for the tests
-  the patch adds. `red-first.sh` sources it from beside itself and
+  and closes; `weighed`, which reads a patch by it for the tests the
+  patch adds; `apart_said`, which says what the two readings of a
+  patch differ by; and `nul_in`, which says the file of a change that
+  holds a NUL byte. `red-first.sh` sources it from beside itself and
   opens each of its readers of Rust with it, so it has to lie beside
   `red-first.sh` wherever that is laid; laid without it, or with one
   that is not whole, that says so, judges nothing and ends 2.
@@ -564,8 +569,9 @@ Programs run beside the repository rather than built into the command:
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
 - `red-first-words-cases.sh`: those of them that ask how a test's
-  words are read, a test laid again as it moves to another file,
-  sourced by that suite once its repository stands
+  words are read, a test laid again as it moves to another file, and
+  what is made of a NUL byte in a change's Rust, sourced by that suite
+  once its repository stands
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,

@@ -694,8 +694,10 @@ reader.
   bounds, the most bytes of a line and the greatest count of
   changes, read against what a node keeps of a presence each side
   of each, and of the characters a line may not hold, each the page
-  names refused by a node, calling only what the crate makes
-  public. It is apart from `written.rs`, which is full, and runs
+  names refused by a node in the words of the kind the page names
+  it under and every other kept, and a variation selector kept or
+  refused in each place the page names, calling only what the crate
+  makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-passes-clippy`), which names it beside it
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
