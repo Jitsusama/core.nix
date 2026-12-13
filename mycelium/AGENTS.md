@@ -240,17 +240,19 @@ How this repository keeps Joel's repository standard:
   full sha: ready refuses a head under `mycelium/` unless that folder
   holds the log of that very head, `gate-HEAD8.log`, run with no tip
   and closed by `rc=0`. Where the list at the head's merge base names
-  a check, ready holds that folder's `lib-build.out` as well to a
-  line opening `Compiling mycelium v`, which cargo says as it
-  compiles the crate, and refuses a pass without one as saying too
-  little. The `rc.txt` beside it is the folder's last
-  run's, whatever its head, and judges nothing: ready says it only
-  where the head has no log. Ready then builds its whole-tree checks
-  at what the head lands as and writes the status `merge-net/ready`
-  on the head. Fifth, the host's own merge of the pull, once that
-  status is on the head. The landing line still says the machine the
-  gate ran on, the minutes it began and ended, and from that log the
-  line that opens `head` and its last `rc=N`, both raw.
+  a check, ready holds that log as well to naming the copy of the
+  gate that ran and to a line opening `lib-build-rc=0`, which the
+  gate writes as the library's build ends well, and refuses a pass
+  without either as saying too little. The `rc.txt` beside it is the
+  folder's last run's, whatever its head, and judges nothing: ready
+  says it only where the head has no log. The `lib-build.out` there
+  is its last run's too, and isn't read. Ready then builds its
+  whole-tree checks at what the head lands as and writes the status
+  `merge-net/ready` on the head. Fifth, the host's own merge of the
+  pull, once that status is on the head. The landing line still says
+  the machine the gate ran on, the minutes it began and ended, and
+  from that log the line that opens `head` and its last `rc=N`, both
+  raw.
   No tip is made of a head, and none is made again where main moves
   under it: `merge-net ready` judges the head at what it lands as, and
   the four checks left for main are built at the main it lands as.
