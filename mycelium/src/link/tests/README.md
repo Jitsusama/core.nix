@@ -29,7 +29,8 @@ and `../README.md` says which file is its module:
   takes a piece as its node runs the command and another as each is
   written, stops a run a piece came out of turn for, hangs up on its
   node with no end said where the link drops, and refuses a fed run
-  a room beside it asks.
+  a room beside it asks. Its folder `fed_runs/` holds a run and the
+  input it comes with that disagree, and what the log says of one.
 - `guards_again.rs`: what a dialled end keeps of the networks its node
   guards. It asks as it is made and again each time a node answers
   its asking, one that refuses it among them, so a node that comes
