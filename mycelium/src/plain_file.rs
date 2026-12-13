@@ -178,4 +178,33 @@ mod tests {
             "it says how long it is, so none of it is read to tell: {taken} bytes were"
         );
     }
+
+    /// A reader, and how many bytes it has given.
+    struct Counted<R>(R, u64);
+
+    impl<R: io::Read> io::Read for Counted<R> {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            let given = self.0.read(into)?;
+            self.1 += u64::try_from(given).expect("a length is a count");
+            Ok(given)
+        }
+    }
+
+    // What is taken of a file is bounded whatever the file says of
+    // its length: the kernel's own files say none, and one may grow
+    // as it is read. So a reader that never ends is refused in the
+    // bound's words, with a byte past the bound taken of it and no
+    // more.
+    #[test]
+    fn a_reader_that_never_ends_is_refused_a_byte_past_the_bound() {
+        let mut endless = Counted(io::repeat(0), 0);
+        let error = taken(&mut endless).expect_err("what never ends is past the bound");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        assert_eq!(error.to_string(), "it holds more than 16777216 bytes");
+        assert_eq!(
+            endless.1,
+            16 * 1024 * 1024 + 1,
+            "a byte past the bound is taken, and no more"
+        );
+    }
 }
