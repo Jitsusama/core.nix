@@ -800,7 +800,7 @@ presence said as it said the end, which a link sends within its ten
 seconds' pace, so the ten minutes reach this order only where a
 session writes its `at` anew after it says it ended. A session a
 machine tells of itself cut to a stub's fields, to those and what
-more a room beside is told, or to fewer (`Presence`,
+more a worker machine beside is told, or to fewer (`Presence`,
 below), is no relayed stub: the cut leaves out any `relayedFrom`
 it says, so it keeps its `at`, and it carries no `ended` field.
 One told whole that says `relayedFrom` is kept as a stub is, with
@@ -1113,10 +1113,10 @@ its link is counted, since the newer link carries the machine within
 the second. What the machine's node alone said is dropped from its
 record as the newer link is let in, as it is after a drop, since the
 newer link may be another run of that node: who works there, whether
-it keeps the fence an arrival declares, what it ran for the rooms
-beside it, which machine made it and the machines its own links stand
-with, each until that node says its machine again. The newer link owes
-the marks of a drop from before it asks until it carries. One that
+it keeps the fence an arrival declares, what it ran for the worker
+machines beside it, which machine made it and the machines its own links
+stand with, each until that node says its machine again. The newer link
+owes the marks of a drop from before it asks until it carries. One that
 ends before then lays them as it goes, as a link that drops does,
 where no link holds the machine's claim, a link was let in with the
 machine and none has marked its drop since, and the machine's record,
@@ -1202,32 +1202,32 @@ it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, gives way
 to no other way of its node's, so such a way and any other to one
 machine still take each other's link over, but where that machine is
-a room beside this one whose name sorts first: there, once a newer
-link has taken its own over, it rests as a room's dial to a room
-beside it does, below, on whichever link holds that room's claim
-here, another way's of its own node's among them. A link the machine
-itself dialled in by
+a worker machine beside this one whose name sorts first: there, once a
+newer link has taken its own over, it rests as a worker machine's dial
+to one beside it does, below, on whichever link holds that machine's
+claim here, another way's of its own node's among them. A link the
+machine itself dialled in by
 a key a hand pinned reads no ask such a way's dial writes here. Where
 the way reaches that machine, though, the machine's own end of that
 link lets go for the way's as it arrives there, which frees the claim
 here to the way's dial where that comes within its ten seconds; the
 machine's next dial then takes the way's link over here, as a newer
 link a hand's pin let in. So the two still take each other's link
-over. Two rooms beside
+over. Two worker machines beside
 each other, each told
 of the other, are a third case: each dials the other, and each dial
 would take the other's link over, about once a minute for as long as
-both stood. So of two such rooms the one whose name sorts first
-dials, and the other, before each dial, looks whether that room's
-claim here is held: by that room's own dial, served here, by a way
+both stood. So of two such machines the one whose name sorts first
+dials, and the other, before each dial, looks whether that machine's
+claim here is held: by that machine's own dial, served here, by a way
 of this node's that never keeps its machine's name or, where the way
 that looks is such a way itself, by any other way of this node's to
-that room. While it is held
+that machine. While it is held
 it doesn't dial; it looks again each second and dials once the claim
 is free, said in its log as it starts to rest and as it dials again.
-Such a pair holds one link, dialled by its lesser name. What a room
-asks of the other is let by what proves the other's name at the end
-that hears it: the key the link came in by, at the end serving it,
+Such a pair holds one link, dialled by its lesser name. What a worker
+machine asks of the other is let by what proves the other's name at the
+end that hears it: the key the link came in by, at the end serving it,
 and the dial of a line of its SSH file, at the end that dialled. One
 line's place proves nothing alone: a line of the file written from the
 ways this node holds, which it takes to be a file of SSH links lying
@@ -1237,10 +1237,10 @@ proves it, is proved only once that file names it as it says itself
 and a way this node keeps bears that name out, and wherever this
 page says the dial of a line of the SSH file proves a far end, such a
 line is read so. Until then the link stands as one nothing proved:
-what its far end asks as a room beside this one is refused, and a
-start or a quest refused for want of that proof alone says what would
-prove it, `HERE dialled ROOM by a line of the file written from the
-ways it holds, whose place alone proves nothing: over this link
+what its far end asks as a worker machine beside this one is refused,
+and a start or a quest refused for want of that proof alone says what
+would prove it, `HERE dialled ROOM by a line of the file written from
+the ways it holds, whose place alone proves nothing: over this link
 nothing proves it until that file names it ROOM and a way HERE keeps
 bears that name out`, or, of a link that opened with no such name to
 weigh, the same ending `while it stands, since it opened with no name
@@ -1248,8 +1248,8 @@ for that line that a way HERE keeps could bear out`, as what else its
 far end is so refused may say. A quest refused in the first of the
 two ends `; ask again` after those words, since a way kept may yet
 bear the name out, though none need while the link stands: where
-an asking room's node counts the machines beside it that said to
-ask again, it counts this one among them (The Worker Socket,
+an asking worker machine's node counts the machines beside it that said
+to ask again, it counts this one among them (The Worker Socket,
 below). One refused in the second ends as said, since no ask
 again changes it. What this node would ask of
 it, a build
@@ -1265,52 +1265,52 @@ this link no way kept can bear a name out for it, so what ROOM asks
 as a room beside this one is refused while it stands`; and once a way
 kept bears the name out, the same with `what proves it is that line's
 place, its name borne out by a way kept` after the colon. What is
-not asked as a room beside, the ways each end says among it, crosses
-such a link by its own rules, as before. The link asks nothing again
-because a name was
+not asked as a worker machine beside, the ways each end says among it,
+crosses such a link by its own rules, as before. The link asks nothing
+again because a name was
 borne out: what was refused waits on whoever asks it next, and two
 asks may never come again, a build passed on, since a refusal ends
-that room's turn for that proof, and a lane the look for lost lanes
-asked that room of, which may not be asked of again while the asking
+that machine's turn for that proof, and a lane the look for lost lanes
+asked that machine of, which may not be asked of again while the asking
 node runs and the lane's presence stands. None of it outlasts the
 link: one dialled again, as after its node starts again, is weighed
 anew as it opens. A take
 goes by neither end alone: it crosses the pair's one link from either
 end, the dialled end handed it by its node on the `Carry` connection, so
-between such a pair each room asks the other; a room takes a sibling's
-build only where the take says the sibling's node proved it and passes
-it on (The Socket). A room beside is a machine this node was given and
-didn't make,
+between such a pair each machine asks the other; a worker machine takes
+a sibling's build only where the take says the sibling's node proved it
+and passes it on (The Socket). A worker machine beside is a machine this
+node was given and didn't make,
 no worker of it by its way in, that said it declares itself a worker
 as this machine does, and that the record of which machine made this
 one (`made-by`, A Shared Quest) doesn't name, where that record can
-be read: a maker always dials its room, and nothing rests a room's
-dial of the maker it keeps. The record needn't be one laid as the
-machine was made, nor name any machine: a pool of rooms whose making
-lays none each keep it on their maker's first word or keep none, and
-such rooms rest on each other all the same. So where a room beside
-said that word before the maker did, or no word was kept, a maker
-that declares itself a worker and whose name sorts first is rested
-on as a room beside is, for as long as its own dial stands here.
-The rest asks nothing of what proved the end whose link it rests
-on: one no pinned key proved is rested on as one a key proved is.
-That is read once before
+be read: a maker always dials the machine it made, and nothing rests a
+made machine's dial of the maker it keeps. The record needn't be one
+laid as the machine was made, nor name any machine: a pool of worker
+machines whose making lays none each keep it on their maker's first word
+or keep none, and such machines rest on each other all the same. So
+where a worker machine beside said that word before the maker did, or no
+word was kept, a maker that declares itself a worker and whose name
+sorts first is rested on as a worker machine beside is, for as long as
+its own dial stands here. The rest asks nothing of what proved the end
+whose link it rests on: one no pinned key proved is rested on as one a
+key proved is. That is read once before
 each dial, not at each look. A way whose machine no link has yet said
 rests on nothing, as none has when its node starts, so its first
-dial after each start may take the other room's link over once, as
-that room's takes this one's when it comes again after a drop: the
-room that rested dials within a second of the claim going free, and
+dial after each start may take the other machine's link over once, as
+that machine's takes this one's when it comes again after a drop: the
+machine that rested dials within a second of the claim going free, and
 the other dials again two seconds after its drop or later, so a drop
 of a pair's link may cost one more link made and taken over. A way
 that never keeps the name of the machine it reaches, as the node's
 own `--ssh`, is taken to reach the machine whose newer link took over
-the last link it made, and rests on that room so; a dial of its own
+the last link it made, and rests on that machine so; a dial of its own
 that made no link, or a link of its own that ended any other way,
 says nothing of what it reaches, so its dial after either may take
-the other room's link over once
-more. Until 11 December 2026 such a way rested on nothing, and rooms
-given each other as `--ssh` took each other's link over about once a
-minute. A claim
+the other machine's link over once
+more. Until 11 December 2026 such a way rested on nothing, and worker
+machines given each other as `--ssh` took each other's link over about
+once a minute. A claim
 that can't be looked at rests nothing. The
 link
 lets go of what it carried when the session ends. When the link drops,
