@@ -5,7 +5,8 @@ relative import names its `.ts` file, a program lives in its own file,
 a long file says why it is long, an empty catch says why its error can
 go, each catch in the cloud guard is counted for its file, a linter is turned off no more often
 than before, a test imports each shell script it runs, a host case
-marked as one platform's alone names Linux, and googleapis' types come from each API's own module, so a
+marked as one platform's alone names Linux, one script alone runs ssh
+itself, and googleapis' types come from each API's own module, so a
 typecheck reads six APIs rather than 328, and the model providers'
 SDKs stay out of it. That no file names what builds on the package (a
 machine, an employer, a machine repository or the work's own) is
