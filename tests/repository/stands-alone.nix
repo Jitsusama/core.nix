@@ -213,6 +213,12 @@ let
     "other.txt" = [ "a line of nobody's" ];
     "senses.txt" = saying (lib.attrNames otherSenses);
   };
+  # A tree whose one file naming such a word is one its own ignore file
+  # tells a search to pass by.
+  ignored = treeOf "planted-ignored" {
+    ".ignore" = [ "hidden.txt" ];
+    "hidden.txt" = [ "a line of ${lib.head outside}'s" ];
+  };
   # A tree of one file, each line saying a word outside its other senses.
   besideLines = sayingAWord outside (lib.attrNames otherSenses);
   beside = treeOf "planted-beside" { "beside.txt" = besideLines; };
@@ -250,6 +256,7 @@ let
     pkgs.testers.testBuildFailure (standsAlone name asked src listed);
   readPastIt = standsAlone "planted-file-is-read-past" patterns planted [ "deep/listed.txt" ];
   notItsNamesake = refused "planted-namesake-is-read" patterns planted [ "listed.txt" ];
+  ignoredIsRead = refused "planted-ignored-file-is-read" patterns ignored [ ];
   besideItsSense = refused "planted-word-beside-its-other-sense-is-read" patterns beside [ ];
   madeUpReadPast = standsAlone "planted-made-up-senses-are-read-past" madeUpPatterns madeUpSaid [ ];
   madeUpRefused = refused "planted-made-up-words-are-read" madeUpPatterns madeUpBeside [ ];
@@ -261,7 +268,7 @@ let
     datedOver "planted-senses-are-counted-as-none" planted "senses.txt" 1
   );
   # What the planted trees show: a listed file read past, its namesake
-  # refused, each other sense read past and each word refused beside it
+  # refused, a file an ignore file names refused, each other sense read past and each word refused beside it
   # and inside a name longer still, by both checks, and a search ripgrep
   # couldn't make refused.
   shown =
@@ -276,6 +283,7 @@ let
         test -e ${readPastIt} -a -e ${madeUpReadPast} -a -e ${datedCountsBeside}
         refuses() { ${lib.getExe pkgs.bash} ${./stands-alone-refuses.sh} "$@"; }
         refuses ${notItsNamesake} ${planted} deep/listed.txt 1
+        refuses ${ignoredIsRead} ${ignored} hidden.txt 1
         refuses ${besideItsSense} ${beside} beside.txt ${toString (lib.length besideLines)}
         refuses ${madeUpRefused} ${madeUpBeside} beside.txt ${toString (lib.length madeUpLines)}
         grep --quiet --fixed-strings "ripgrep couldn't search" ${unsearched}/testBuildFailure.log
