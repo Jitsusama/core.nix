@@ -536,33 +536,62 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 		);
 	});
 
+	/** What a net that ends 96 says of the main that last moved the folder. */
+	const askMover = (at: Mains): string =>
+		`The main that last moved the folder is ${at.mover}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask`;
+
+	/** What it says of `next`, the main next ahead of a ref behind it. */
+	const askNext = (next: string): string =>
+		`The main next ahead of the ref is ${next}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask; out/judged.log says why the ref stayed`;
+
+	it("ends 96 naming the main next ahead of the ref, not the folder's last mover, where the ref is held behind both", async () => {
+		const on = await holding();
+		const behind = await git(on.checkout, "rev-parse", "HEAD");
+		const next = await landed(on, { [`${PACKAGE}/early.txt`]: "early\n" });
+		const at = await mains(on);
+
+		const { code, result } = await ran(on, at.sha, {
+			...NET,
+			FAKE_JUDGED_NAMES: behind,
+		});
+
+		expect(code).toBe(96);
+		expect(at.mover, "the last mover is a later main").not.toBe(next);
+		expect(result).toContain(`not this main's ${at.tree}. ${askNext(next)}\n`);
+		expect(result).not.toContain("The main that last moved the folder");
+	});
+
 	it.each([
 		[
 			"no main",
 			(_at: Mains) => "",
 			(_at: Mains) =>
 				"no main, or couldn't be read (out/judged.log says which)",
+			askMover,
 		],
 		[
 			"the main before the folder last moved",
 			(at: Mains) => at.first,
 			(at: Mains) =>
 				`${at.first}, which holds ${at.firstTree} there, not this main's ${at.tree}`,
+			(at: Mains) => askNext(at.mover),
 		],
 		[
 			"a main past it that moved the folder",
 			(at: Mains) => at.moverPast,
 			(at: Mains) =>
 				`${at.moverPast}, which holds ${at.moverPastTree} there, not this main's ${at.tree}`,
+			askMover,
 		],
 		[
 			"a commit off main's landings that holds the same tree there",
 			(at: Mains) => at.stray,
 			(at: Mains) => `${at.stray}, which isn't among main's first parents`,
+			askMover,
 		],
 	])(
-		"ends 96, naming the main that last moved the folder, where the landing moved nothing under it and the judged ref names %s",
-		async (_which, names, said) => {
+		"ends 96, naming the main whose net to ask, where the landing moved nothing under the folder and the judged ref names %s",
+		async (_which, names, said, ask) => {
 			const on = await holding();
 			const at = await mains(on);
 
@@ -573,7 +602,7 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 
 			expect(code).toBe(96);
 			expect(result).toContain(
-				`stopped: main ${at.sha} moved nothing under ${PACKAGE}, so it has no package of its own to judge, and the judged ref names ${said(at)}. The main that last moved the folder is ${at.mover}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask\n`,
+				`stopped: main ${at.sha} moved nothing under ${PACKAGE}, so it has no package of its own to judge, and the judged ref names ${said(at)}. ${ask(at)}\n`,
 			);
 			expect(result).not.toContain("part check");
 			expect(result).not.toContain("judged: record");
