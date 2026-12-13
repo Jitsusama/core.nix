@@ -117,10 +117,7 @@ async fn a_room_holding_all_it_may_refuses_a_sessions_arrival_as_nothing_begun()
     ends_link_with(&mut link, dir.path(), BESIDE);
     // The arrival names skiff, so its refusal ends as the refusal
     // of work naming one machine does.
-    let declined = format!(
-        "skiff{DECLINED_NOW}skiff {FULL}; no flag asks past that, and work that names no \
-         machine goes wherever one takes it"
-    );
+    let declined = format!("skiff{DECLINED_NOW}skiff {FULL}{NO_FLAG}");
     let wrapped = relay_refused("skiff", true, "", &declined);
     for (marked, said) in [
         ((MAKER, true, true), &declined),

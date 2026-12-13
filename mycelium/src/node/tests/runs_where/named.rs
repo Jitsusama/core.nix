@@ -27,11 +27,6 @@ use crate::declared::{Effect, Taint};
 /// does.
 const STEPPING: &str = "not yet keyed and at main";
 
-/// What the refusal of work that names one machine ends with where
-/// no flag asks past what refuses it.
-const NO_FLAG: &str =
-    "; no flag asks past that, and work that names no machine goes wherever one takes it";
-
 /// A node on tern, asked by the person, its runs kept in `home`,
 /// that knows each of `others` as its room says it now.
 fn tern_knowing(home: &Path, others: &[facts::Machine]) -> Shared<Memory> {
