@@ -88,6 +88,7 @@ import {
 	standsDownNow,
 	sweepCallWatch,
 } from "./sweep-call.ts";
+import { commonest, held, writeKept } from "./sweep-kept.ts";
 
 /** How long after a session starts its first sweep runs. */
 const FIRST_SWEEP_MS = 3 * 60 * 1000;
@@ -108,24 +109,6 @@ const SWEEP_EVERY_MS = 60 * 60 * 1000;
  * binds first; this still ends one whose wait for its turn was long.
  */
 const HOST_SWEEP_JUDGES_FOR_MS = 20 * 60 * 1000;
-
-/** How many of the commonest reasons for keeping a tree a log line names. */
-const KEPT_REASONS_NAMED = 8;
-
-/** How many trees a log line names that a lock kept, each with its lock. */
-const HELD_NAMED = 10;
-
-/**
- * A tree's record lock held past the wait, in file-lock's words, the
- * lock's path before them, which may hold spaces.
- */
-const LOCK_HELD = /^.+ has been held for over (\d+)s by .*$/s;
-
-/**
- * A tree's record lock that changed hands too often to let the sweep in,
- * in file-lock's words, the lock's path before them.
- */
-const LOCK_BUSY = /^.+ changed hands \d+ times in the (\d+)s since .*$/s;
 
 /**
  * One conversation's sweep timers. In a session slot rather than module
@@ -406,6 +389,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let asides: SweptAside[] = [];
 	let end: SweepEnd = "failed";
 	let swept: SweepOutcome | undefined;
+	// Who claims what, as this run was answered, for the file of its keeps.
+	let holds: SweepHolds | undefined;
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -430,7 +415,10 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			exec,
 			statusExec: statuses.exec,
 			memory: createTreeMemory(treeRecordDir()),
-			claims: () => asks.claimed(),
+			claims: async () => {
+				holds = await asks.claimed();
+				return holds;
+			},
 			lockPath: sweepLockPath(),
 			...(reads === undefined ? {} : { readBytes: reads.readBytes }),
 			failedWith: (one) => {
@@ -549,6 +537,16 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	const waited = typeof line.waitedMs === "number" ? line.waitedMs : 0;
 	const ms = Math.max(0, Date.now() - started - waited);
 	logSweep({ ms, ...line }, started + waited);
+	// Every tree it kept, beside that line, where it had its turn.
+	if (swept !== undefined && swept.skipped === undefined) {
+		writeKept(
+			stateDir("work"),
+			started + waited,
+			swept.kept,
+			() => createTreeMemory(treeRecordDir()).recall(),
+			holds?.claimedBy,
+		);
+	}
 	if (swept !== undefined) {
 		const [keptMostFor] = Object.entries(
 			commonest(swept.kept.map((one) => one.why)),
@@ -849,48 +847,4 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		...(outcome.unlisted === undefined ? {} : { unlisted: outcome.unlisted }),
 		...waited,
 	};
-}
-
-/** The first trees a lock kept, with its words, or nothing when none. */
-function held(kept: SweepOutcome["kept"]): {
-	held?: { path: string; why: string }[];
-} {
-	const locked = kept
-		.filter((one) => LOCK_HELD.test(one.why) || LOCK_BUSY.test(one.why))
-		.slice(0, HELD_NAMED)
-		.map(({ path, why }) => ({ path, why }));
-	return locked.length === 0 ? {} : { held: locked };
-}
-
-/**
- * The commonest reasons trees were kept, with how many each, so a log
- * line says what stands between the disk and its trees without naming
- * five hundred of them.
- */
-function commonest(whys: readonly string[]): Record<string, number> {
-	const counts = new Map<string, number>();
-	for (const said of whys) {
-		// Reasons that name their tree's branch, lock or folder, each counted
-		// as one reason: told apart by a path or a pid, a tree kept for its
-		// record's lock would never be among the commonest, and went unseen.
-		const why = said
-			.replace(
-				/^(nothing holds it, but )\S+( is not contained in trunk)/,
-				"$1its branch$2",
-			)
-			.replace(
-				LOCK_HELD,
-				"its record's lock was held for over $1s by a process still running",
-			)
-			.replace(
-				LOCK_BUSY,
-				"its record's lock changed hands for $1s without the sweep getting a turn",
-			)
-			// The World provider's words for a tree whose src git can't read.
-			.replace(/^git can't read .+$/s, "git can't read its folder");
-		counts.set(why, (counts.get(why) ?? 0) + 1);
-	}
-	return Object.fromEntries(
-		[...counts].sort(([, a], [, b]) => b - a).slice(0, KEPT_REASONS_NAMED),
-	);
 }

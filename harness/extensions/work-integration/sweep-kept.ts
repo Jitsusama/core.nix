@@ -1,0 +1,149 @@
+/**
+ * What a sweep says of the trees it kept: the commonest reasons and the
+ * trees a lock kept, in its line of the log, and beside that line one
+ * file naming every one of them.
+ */
+
+import { join } from "node:path";
+import type { HeldTree } from "../../lib/core/work/broker.ts";
+import { resolvedPath } from "../../lib/core/work/in-use.ts";
+import type { SweepOutcome } from "../../lib/core/work/sweep.ts";
+import {
+	ENDED_KEPT,
+	IDLE_KEPT,
+	verdictDates,
+} from "../../lib/core/work/sweep-idle-kept.ts";
+import { PROVIDED_KEPT } from "../../lib/core/work/sweep-idle-provided.ts";
+import { OTHERS_KEPT } from "../../lib/core/work/sweep-slow-keeps.ts";
+import { writeWhole } from "../../lib/internal/write-whole.ts";
+
+/** How many of the commonest reasons for keeping a tree a log line names. */
+const KEPT_REASONS_NAMED = 8;
+
+/** How many trees a log line names that a lock kept, each with its lock. */
+const HELD_NAMED = 10;
+
+/**
+ * A tree's record lock held past the wait, in file-lock's words, the
+ * lock's path before them, which may hold spaces.
+ */
+const LOCK_HELD = /^.+ has been held for over (\d+)s by .*$/s;
+
+/**
+ * A tree's record lock that changed hands too often to let the sweep in,
+ * in file-lock's words, the lock's path before them.
+ */
+const LOCK_BUSY = /^.+ changed hands \d+ times in the (\d+)s since .*$/s;
+
+/** The file beside the sweep's log that names every tree a run kept. */
+const KEPT_FILE = "sweep-kept.json";
+
+/** The sweep's memories of trees it kept, each a file beside its lock. */
+const MEMORIES = [IDLE_KEPT, PROVIDED_KEPT, OTHERS_KEPT, ENDED_KEPT];
+
+/**
+ * Write, beside the sweep's log in `dir`, the one file naming every
+ * tree the run dated `at` kept: its folder, why in the run's own
+ * words, each memory of the sweep's that holds a reading of it and
+ * when that was made, the sessions its record names, as `recorded`
+ * recalls them, and the quests that list it, which are in `claimedBy`
+ * only while live. So whoever rules a backlog tree by tree has more
+ * than the log line's counts.
+ *
+ * Only what the run already holds: no git is asked and no tree is
+ * walked, so whether a tree has unsaved work is said by its why
+ * alone. Replaced whole by each run that had its turn; a file that
+ * can't be written costs only the file.
+ */
+export function writeKept(
+	dir: string,
+	at: number,
+	kept: SweepOutcome["kept"],
+	recorded: () => readonly HeldTree[],
+	claimedBy: ReadonlyMap<string, readonly string[]> = new Map(),
+): void {
+	try {
+		const memories = MEMORIES.map((name) => ({
+			in: name.replace(/\.json$/, ""),
+			dates: verdictDates(join(dir, name)),
+		}));
+		// By each folder as the disk resolves it, as the sweep weighs them.
+		const sessions = new Map(
+			recorded().map((tree) => [resolvedPath(tree.path), tree.sessions ?? []]),
+		);
+		const quests = new Map<string, string[]>();
+		for (const [path, ids] of claimedBy) {
+			const known = resolvedPath(path);
+			quests.set(known, [...(quests.get(known) ?? []), ...ids]);
+		}
+		const rows = kept.map(({ path, why }) => {
+			const known = resolvedPath(path);
+			const remembered = memories.flatMap((memory) => {
+				const made = memory.dates.get(path);
+				return made === undefined
+					? []
+					: [{ in: memory.in, at: new Date(made).toISOString() }];
+			});
+			const held = sessions.get(known) ?? [];
+			const live = quests.get(known) ?? [];
+			return {
+				path,
+				why,
+				...(remembered.length === 0 ? {} : { remembered }),
+				...(held.length === 0 ? {} : { sessions: held }),
+				...(live.length === 0 ? {} : { liveQuests: live }),
+			};
+		});
+		writeWhole(
+			join(dir, KEPT_FILE),
+			JSON.stringify({ at: new Date(at).toISOString(), kept: rows }),
+		);
+	} catch {
+		// A full disk, records that won't read or a date no clock wrote:
+		// the log line still counts what was kept.
+	}
+}
+
+/** The first trees a lock kept, with its words, or nothing when none. */
+export function held(kept: SweepOutcome["kept"]): {
+	held?: { path: string; why: string }[];
+} {
+	const locked = kept
+		.filter((one) => LOCK_HELD.test(one.why) || LOCK_BUSY.test(one.why))
+		.slice(0, HELD_NAMED)
+		.map(({ path, why }) => ({ path, why }));
+	return locked.length === 0 ? {} : { held: locked };
+}
+
+/**
+ * The commonest reasons trees were kept, with how many each, so a log
+ * line says what stands between the disk and its trees without naming
+ * five hundred of them.
+ */
+export function commonest(whys: readonly string[]): Record<string, number> {
+	const counts = new Map<string, number>();
+	for (const said of whys) {
+		// Reasons that name their tree's branch, lock or folder, each counted
+		// as one reason: told apart by a path or a pid, a tree kept for its
+		// record's lock would never be among the commonest, and went unseen.
+		const why = said
+			.replace(
+				/^(nothing holds it, but )\S+( is not contained in trunk)/,
+				"$1its branch$2",
+			)
+			.replace(
+				LOCK_HELD,
+				"its record's lock was held for over $1s by a process still running",
+			)
+			.replace(
+				LOCK_BUSY,
+				"its record's lock changed hands for $1s without the sweep getting a turn",
+			)
+			// The World provider's words for a tree whose src git can't read.
+			.replace(/^git can't read .+$/s, "git can't read its folder");
+		counts.set(why, (counts.get(why) ?? 0) + 1);
+	}
+	return Object.fromEntries(
+		[...counts].sort(([, a], [, b]) => b - a).slice(0, KEPT_REASONS_NAMED),
+	);
+}
