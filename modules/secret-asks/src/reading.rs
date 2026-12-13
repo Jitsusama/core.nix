@@ -133,8 +133,25 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
 /// more would hold them all.
 pub fn send(journal: &Path, line: &str) {
     if let Err(why) = told::send(journal, line) {
-        eprintln!("<4>secret-asks: can't tell the journal: {why}");
+        eprintln!("{}", lost(line, &why.to_string()));
     }
+}
+
+/// What standard error is told of `line`, which the journal didn't
+/// take for `why`: a warning with the line's own message, which for
+/// a reading is its ask and how it ended. A reading isn't sent again
+/// and health counts asks from readings alone, so said without them
+/// a day's count ran short with nothing to make it up from (a
+/// council, 2026-12-13). The fields beside the message stay unsaid:
+/// they are hashes and counts, of use only where they can be asked
+/// for by field.
+#[must_use]
+pub fn lost(line: &str, why: &str) -> String {
+    let message = line
+        .lines()
+        .find_map(|field| field.strip_prefix("MESSAGE="))
+        .unwrap_or("a line with no message");
+    told::line(4, &format!("can't tell the journal of {message}: {why}"))
 }
 
 #[cfg(test)]
@@ -206,6 +223,23 @@ mod tests {
         assert!(
             there.contains("ASK_FROM=room-8\n"),
             "the machine isn't said: {there}"
+        );
+    }
+
+    #[test]
+    fn what_is_said_of_a_line_the_journal_didnt_take_holds_its_message_on_one_line() {
+        let reading = line(&ask(None), Outcome::Expired, None);
+        assert_eq!(
+            lost(&reading, "no room"),
+            "<4>secret-asks: can't tell the journal of 3f0c9e2a7b5d41e8a6c2f9d01b7e4a35 \
+             expired: no room",
+            "what is said of a reading the journal didn't take"
+        );
+        assert_eq!(
+            lost("PRIORITY=6\n", "no room\n<3>secret-asks: forged"),
+            "<4>secret-asks: can't tell the journal of a line with no message: no room \
+             <3>secret-asks: forged",
+            "what is said of a line with no message, for a reason with a line break in it"
         );
     }
 
