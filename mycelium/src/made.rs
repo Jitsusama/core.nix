@@ -1053,7 +1053,7 @@ mod tests {
     }
 
     #[test]
-    fn the_rooms_made_for_agents_are_named_a_line_each_beside_the_book() {
+    fn the_machines_made_for_agents_are_named_a_line_each_beside_the_book() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         assert!(book.agent_machines().is_empty(), "no file names none");
@@ -1083,7 +1083,7 @@ mod tests {
     }
 
     #[test]
-    fn a_room_named_or_taken_out_leaves_every_other_line_as_it_stood() {
+    fn a_machine_named_or_taken_out_leaves_every_other_line_as_it_stood() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         assert!(
@@ -1132,7 +1132,7 @@ mod tests {
     }
 
     #[test]
-    fn a_room_named_keeps_each_line_ending_as_written_by_hand() {
+    fn a_machine_named_keeps_each_line_ending_as_written_by_hand() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         let list = dir.path().join(AGENTS);
@@ -1155,7 +1155,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rooms_file_that_is_a_link_is_never_written() {
+    fn a_list_that_is_a_link_is_never_written() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         let elsewhere = dir.path().join("elsewhere");
@@ -1183,7 +1183,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rooms_list_too_long_to_read_whole_is_never_written_again() {
+    fn a_list_too_long_to_read_whole_is_never_written_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         let times = usize::try_from(LIST_AT_MOST).expect("small");
