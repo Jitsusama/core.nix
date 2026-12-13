@@ -2989,11 +2989,13 @@ else.
   are filling, so a scenario expects the policy it runs under and never the
   real disk's trend.
 - The [disk-account daemon][5] links this crate and resolves it in a lock
-  of its own. A crate moved in this lock fails that daemon's check
+  of its own. A crate this crate's own code links, moved in this lock,
+  fails that daemon's check
   (`disk-account-resolves-the-guards-crates-as-the-guard-does`) until its
   lock holds the same, so move it there in the same change, as its guide
-  says how. A feature asked of `serde_json` here is built into the daemon
-  too, and shapes the numbers of its records with it.
+  says how. A crate only the scenarios link isn't in that lock. A feature
+  asked of `serde_json` under `[dependencies]` here is built into the
+  daemon too, and shapes the numbers of its records with it.
 
 [1]: nixos.nix
 [2]: home.nix

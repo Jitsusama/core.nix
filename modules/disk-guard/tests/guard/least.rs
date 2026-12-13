@@ -94,11 +94,10 @@ fn a_day_is_four_digits_two_and_two_with_a_dash_between_and_nothing_more() {
         ("2026/12-09", false),
         ("2026-12/09", false),
         ("x026-12-09", false),
-        ("20/6-12-09", false),
-        ("2026-1/-09", false),
-        ("2026-12-/9", false),
         ("2026--2-09", false),
         ("2026-12-091", false),
+        // Ten letters and eleven bytes: a digit that isn't ASCII's.
+        ("\u{662}026-12-09", false),
         ("2026-12-9", false),
         ("2026-12-1O", false),
         ("2026-12-09 ", false),
@@ -106,6 +105,13 @@ fn a_day_is_four_digits_two_and_two_with_a_dash_between_and_nothing_more() {
         ("", false),
     ] {
         assert_eq!(dated(day), is_one, "{day:?} taken as a day or not, wrongly");
+    }
+    // A place at a time, so none of the ten is passed over: a `/` let
+    // through at any would reach a record.
+    for at in 0..10 {
+        let mut day = "2026-12-09".to_owned();
+        day.replace_range(at..=at, "/");
+        assert!(!dated(&day), "{day:?} taken as a day");
     }
 }
 

@@ -249,7 +249,7 @@ fn keeps(served: &Served) {
         seconds: 1.0,
         disk_read: None,
         kept_bytes: 0,
-        notes: vec!["/home/someone/trees/unread wasn't counted".to_owned()],
+        notes: vec!["/home/someone/unread wasn't counted".to_owned()],
     };
     disk_guard::accounting::keep(machines, counted).expect("the case keeps a count");
 }
@@ -321,6 +321,7 @@ fn tells_no_place_the_guard_says(answered: &Value, record: &Value) {
         "AAAAAA",
         "/nix/store",
         "/home/someone/trees",
+        "/home/someone/unread",
         FOLDER,
     ] {
         assert!(
