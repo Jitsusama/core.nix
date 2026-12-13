@@ -301,11 +301,13 @@ How this repository keeps Joel's repository standard:
   `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the
   main the run was made with, a commit of main's own line, reads the
   three between the first and the last and says each passed or
-  failed, as its (1) to (3); the last it doesn't run, and says so as
-  its (4). The library's tests are then laid whole on the landed
-  merge at once, their counts said with the landing, and a red there
-  is the writer's revert inside ten minutes. Any one unmet, the run
-  is asked again as above.
+  failed, as its (1) to (3), and runs the last on the merge's tree in
+  that tree's own shell, as its (4): one that fails withholds its yes,
+  and one it can't run is said so and stays the writer's. The
+  library's tests are then laid whole on the landed merge at once,
+  their counts said with the landing, and a red there is the writer's
+  revert inside ten minutes. Any one unmet, the run is asked again as
+  above.
   Where the only files of the head main moved are `PROTOCOL.md`, a
   page under `protocol/` or `RETRIES.md`, that run is the two
   programs that read the pages,
