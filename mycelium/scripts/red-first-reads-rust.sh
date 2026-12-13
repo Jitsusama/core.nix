@@ -5,8 +5,9 @@
 # goes anywhere else, keeps what it says as `reads_rust`. Under it stand
 # the readers kept here, each of which asks `rust_reader` itself:
 # `words_of`, which asks git for a file as a commit holds it and says a
-# test's words there, and `weighed`, which reads a patch for the tests
-# it adds, by `names_by`.
+# test's words there, `tests_of`, which asks git for one so and says the
+# lines its own tests module opens and closes on, and `weighed`, which
+# reads a patch for the tests it adds, by `names_by`.
 #
 # What a line of Rust leaves open for the next, in awk: nothing where it
 # ends in code, `s` in a plain string, `c` and how deep in block
@@ -285,6 +286,28 @@ words_of() {
         code_in(was == "s" ? "\"" $0 : $0) ~ /[};][[:space:]]*$/) { above = ""; next }
     above != "" { above = above "\n" $0; next }
     /^[[:space:]]*#\[/ { above = $0 }
+  ' || true
+}
+
+# The lines a file's own tests module opens and closes on, as commit
+# `$1` holds file `$2`: its `#[cfg(test)]` over `mod tests {`, and the
+# first line after it that starts with `}` at the margin, or the line
+# it opens on where it closes there too; then the first of the blank
+# lines straight above it, or its own where none is. A line that
+# starts inside a string or a comment is none of these. Nothing where
+# it has no such module or the file can't be read.
+tests_of() {
+  git show "$1:./$2" 2> /dev/null | awk "$(rust_reader)"'
+    { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
+    was != "" || said { next }
+    opens && /^\}/ { print opens, NR, lead; opens = 0; said = 1; next }
+    opens { next }
+    /^[[:space:]]*$/ { if (!blank) blank = NR; at = 0; next }
+    /^#\[cfg\(test\)\]$/ { at = NR; lead = blank ? blank : NR; blank = 0; next }
+    { blank = 0 }
+    at && /^(pub(\([a-z]+\))? )?mod tests \{.*\}[[:space:]]*$/ { print at, NR, lead; said = 1; next }
+    at && /^(pub(\([a-z]+\))? )?mod tests \{/ { opens = at; next }
+    { at = 0 }
   ' || true
 }
 

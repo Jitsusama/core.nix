@@ -182,11 +182,12 @@
 set -euo pipefail
 # What a line of Rust leaves open for the next is read in awk, by the
 # words red-first-reads-rust.sh keeps beside this file and says once
-# here, as `reads_rust`; a test's words are read by its `words_of`, and
-# a patch for the tests it adds by its `weighed`. That file is read
-# before this goes to the crate's folder, since bash is told this file
-# by a path from where it was asked; with no such file beside it, this
-# says so and judges nothing.
+# here, as `reads_rust`; a test's words are read by its `words_of`, the
+# lines of a file's own tests module by its `tests_of`, and a patch for
+# the tests it adds by its `weighed`. That file is read before this goes
+# to the crate's folder, since bash is told this file by a path from
+# where it was asked; with no such file beside it, this says so and
+# judges nothing.
 if [[ ! -r $(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh ]]; then
   echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file:" \
     "lay the two in one folder, as scripts/ holds them, then run this again."
@@ -1099,28 +1100,6 @@ if [[ -z ${names} && -z ${reads} && -z ${stood_alone} ]]; then
     "${stood_said}${moved_said}"
   exit 0
 fi
-
-# The lines a file's own tests module opens and closes on, as commit
-# `$1` holds file `$2`: its `#[cfg(test)]` over `mod tests {`, and the
-# first line after it that starts with `}` at the margin, or the line
-# it opens on where it closes there too; then the first of the blank
-# lines straight above it, or its own where none is. A line that
-# starts inside a string or a comment is none of these. Nothing where
-# it has no such module or the file can't be read.
-tests_of() {
-  git show "$1:./$2" 2> /dev/null | awk "${reads_rust}"'
-    { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
-    was != "" || said { next }
-    opens && /^\}/ { print opens, NR, lead; opens = 0; said = 1; next }
-    opens { next }
-    /^[[:space:]]*$/ { if (!blank) blank = NR; at = 0; next }
-    /^#\[cfg\(test\)\]$/ { at = NR; lead = blank ? blank : NR; blank = 0; next }
-    { blank = 0 }
-    at && /^(pub(\([a-z]+\))? )?mod tests \{.*\}[[:space:]]*$/ { print at, NR, lead; said = 1; next }
-    at && /^(pub(\([a-z]+\))? )?mod tests \{/ { opens = at; next }
-    { at = 0 }
-  ' || true
-}
 
 # Whether tree `$1` holds file `$2` as a module built for tests
 # alone: `yes` where the file that declares it, or one that declares a

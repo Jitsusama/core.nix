@@ -403,12 +403,13 @@ Programs run beside the repository rather than built into the command:
   it before any step.
 - `red-first-reads-rust.sh`: its reader of Rust's lines, in awk, which
   says what a line leaves open for the next: a string, a raw string or
-  a block comment; `words_of`, which reads a test's words by it; and
-  `weighed`, which reads a patch by it for the tests the patch adds.
-  `red-first.sh` sources it from beside itself and opens each of its
-  readers of Rust with it, so it has to lie beside `red-first.sh`
-  wherever that is laid; laid without it, that says so, judges nothing
-  and ends 2.
+  a block comment; `words_of`, which reads a test's words by it;
+  `tests_of`, which reads by it where a file's own tests module opens
+  and closes; and `weighed`, which reads a patch by it for the tests
+  the patch adds. `red-first.sh` sources it from beside itself and
+  opens each of its readers of Rust with it, so it has to lie beside
+  `red-first.sh` wherever that is laid; laid without it, that says so,
+  judges nothing and ends 2.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
