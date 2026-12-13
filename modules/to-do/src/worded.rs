@@ -107,15 +107,17 @@ fn owner(item: &Value, words: &Words) -> Option<String> {
 
 /// A signal or a check, as Waiting.js's `waitsFor` and `doneBy` read one
 /// and Now.qml says it: a signal by its name, its value after the first
-/// colon filling the phrase's blank.
+/// colon filling the phrase's blank. A check its own session runs, as
+/// one raised on another machine says it (far.rs), is a check in words
+/// too, though no command of it is here to show.
 fn known(said: Option<&Value>, words: &Words) -> Option<String> {
     let said = said?;
     if let Some(signal) = said.get("signal").and_then(Value::as_str) {
         let (signal, value) = signal.split_once(':').unwrap_or((signal, ""));
         return Some(words.said(signal, &[("value", value)]));
     }
-    said.get("check")
-        .is_some_and(Value::is_string)
+    let its_sessions = said.get("by").and_then(Value::as_str) == Some("session");
+    (its_sessions || said.get("check").is_some_and(Value::is_string))
         .then(|| words.said("check", &[("value", "")]))
 }
 
@@ -304,6 +306,36 @@ mod tests {
             checked,
             json!({"nobody": "nobody's watching this", "seen": true}),
             "one this daemon checks is seen, and mesh_wait's own file says no why"
+        );
+    }
+
+    #[test]
+    fn a_check_its_own_session_runs_is_worded_as_a_check_and_seen_by_nobody_here() {
+        let far = said(
+            &json!({"v": 2, "title": "T", "doneWhen": {"by": "session"},
+                "readyWhen": {"by": "session"}}),
+            false,
+        );
+        assert_eq!(
+            far["side"],
+            json!([{"said": "once its check passes"}]),
+            "what it waits for is its check"
+        );
+        let clears: Vec<&Value> = far["drawer"]["facts"]
+            .as_array()
+            .expect("its drawer has facts")
+            .iter()
+            .filter(|fact| fact["id"] == "clears" || fact["id"] == "check")
+            .collect();
+        assert_eq!(
+            clears,
+            [&json!({"id": "clears", "name": "Clears When",
+                "said": "Known done once its check passes.", "words": true})],
+            "its drawer says so in a sentence, and shows no command"
+        );
+        assert_eq!(
+            far["parts"]["seen"], false,
+            "this daemon won't see it done, so once its session is gone nobody watches it"
         );
     }
 

@@ -18,5 +18,9 @@
   reviews receptor keeps is told apart from GitHub's of its name, never with an author, with
   where it opens only where the daemon was told a place, which it takes only as https and a
   host's name, in a word of its own, read as mycelium writes its file and never with a place
-  of the file's own; and a repository's owner and name are held as the node holds each
+  of the file's own; and a repository's owner and name are held as the node holds each;
+  and a to-do a session on another machine says in its presence is told beside the folder's,
+  laid and worded as one, its signal judged as this machine gives it, its check worded as
+  its session's with no command read whatever the item says, a key the folder says left the
+  folder's, one said twice heard from the session that still runs, and gone once unsaid
 ''
