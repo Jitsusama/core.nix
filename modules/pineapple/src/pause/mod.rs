@@ -347,7 +347,7 @@ fn tend_minding(
             // and its own hourly, or at every look where so few run that
             // a part would be that show, systemd refuses each part, or
             // the record can't be written.
-            undoing::rested(state, paused, at);
+            minded.undone.rested(state, paused, at);
             let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
@@ -370,13 +370,14 @@ fn tend_minding(
             {
                 starts.gather(&mut tended, asked);
             }
-            // Held again here, it is owed its undo whole once resumed.
-            minded.undone.forget(&id);
             tended.stood.push(id);
         } else if let Some(missed) = unread_of(paused) {
             tended.unheld.push(standing::unread(&id, missed));
             tended.unread.push(id);
-        } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
+        } else if held {
+            // No try reads its resume yet, so the look notes one.
+            undoing::resume_noted(state, paused);
+        } else if paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
             // A record its undo couldn't write fails that undo's last
             // step and no more of the look: the stops after are undone too.
             if let Some(tried) = minded.undone.undo(plan, state, paused, host, at, runs) {

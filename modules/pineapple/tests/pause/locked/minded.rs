@@ -413,6 +413,39 @@ fn an_undo_a_typed_resume_began_is_a_resumes_still_once_its_stops_record_goes() 
 }
 
 #[test]
+fn a_resume_read_while_another_stop_held_its_undo_back_is_a_resumes_once_its_record_goes() {
+    let state = scratch("held-back-then-lost");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    pause::stop(&plan(), &state, "stop-all-2", "here", 2, &mut here).expect("stops again");
+    // The first alone is resumed, as where a copy of it another
+    // machine resumed is brought here.
+    let kept = state.join("stops/stop-all-1.json");
+    let mut record = json(&kept);
+    record["resumed"] = serde_json::json!({"at": 3, "by": "joel"});
+    fs::write(&kept, record.to_string()).expect("the first, resumed");
+    let mut tending = Tending::default();
+    let (_, held) = minded(&mut tending, &state, 4, &mut here);
+    let noted = json(&state.join("paused/stop-all-1.json"))["resume_read"].clone();
+    fs::remove_file(&kept).expect("the first's record is lost");
+    resumed(&state, 5);
+    let (undone, _) = minded(&mut tending, &state, 6, &mut here);
+    assert!(
+        held[..2] == [0, 0]
+            && noted == true
+            && !undone.is_empty()
+            && !undone
+                .iter()
+                .any(|line| line.contains("no resume of the stop")),
+        "a stop resumed while another stands is undone by no look yet, so the look \
+         notes the resume it read; its record lost before the other is resumed, \
+         its undo is that resume's, and no line says no resume was read of a stop \
+         Joel resumed: {held:?} {noted} {undone:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
     let (state, mut here, [kept, aside]) = alone("locked-read-only-stood-told");
     let Some(shut) = Shut::at(&state) else {
