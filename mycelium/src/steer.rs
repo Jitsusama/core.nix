@@ -327,7 +327,7 @@ pub fn claims_the_person(said: &Value) -> bool {
 /// names, taken only as a holder's wake file beside `held` whose holder
 /// still runs, since a presence's path is written into and a wake no
 /// holder reads would be found long after; or one whose folder is there
-/// and can't be read ([`waking::shut`]), which says nothing of its
+/// and can't be read (`waking::shut`), which says nothing of its
 /// holders, so a start opens no second program beside one a holder may
 /// still wake. A park of an earlier boot has no holder left to wake it;
 /// where the machine names no boot, any park is taken as this one's.

@@ -20,7 +20,7 @@ pub(super) fn shut(folder: &Path) -> bool {
 /// # Errors
 ///
 /// When the file can't be written. Where its folder is there and
-/// can't be read ([`shut`]), the error says that folder and what
+/// can't be read (`shut`), the error says that folder and what
 /// mends it, for whoever steered to read.
 pub fn wake(file: &Path, address: &str) -> io::Result<()> {
     let said = serde_json::json!({ "steered": address, "at": super::named_now() });
