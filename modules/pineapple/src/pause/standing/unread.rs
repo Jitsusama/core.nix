@@ -16,9 +16,10 @@ use crate::resume::Missed;
 /// goes by the record's own path, ends the copies it gave all the
 /// same (src/pause/carry/kept.rs), so the line says that too. What
 /// a look undoes of a record gone waits while another stop stands
-/// or is unread, where something is kept of what that one pauses
-/// here: `held` in src/pause/mod.rs goes by the pauses kept, so a
-/// stop with none kept holds no undo back, and the line says which.
+/// or is unread, where a look reads something kept of what that one
+/// pauses here: `held` in src/pause/mod.rs goes by the pauses a look
+/// read, so a stop with none kept, or none that reads, holds no
+/// undo back, and the line says which.
 ///
 /// [`settle`]: super::super::settle
 pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
@@ -26,8 +27,8 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     let until = match missed {
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away as one that will never read has to be, \
-             which undoes it here unless another stop with something kept of what it pauses \
-             here stands or is unread; once it is taken away, {REACHED}"
+             which undoes it here unless another stop with something read as kept of what it \
+             pauses here stands or is unread; once it is taken away, {REACHED}"
         ),
         Missed::Folder(_) => LISTED.to_owned(),
     };
@@ -103,7 +104,9 @@ fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
 /// undo waits on it. Its record taken away, nothing a look read is
 /// undone here, and the machines it reached are as [`unread`] says,
 /// so the line says what stays, and that nothing the look read names
-/// the machines that hold on. A look that didn't read `whole` what
+/// the machines that hold on. A record taken away from a folder that
+/// won't list is found gone once it lists, and undoes as little, so
+/// that line says what stays too. A look that didn't read `whole` what
 /// stops paused here read nothing kept for this stop among what it
 /// did read, so it says that too: a record left unread may be the
 /// stop's own, nothing is kept afresh while any is, and one that
@@ -120,10 +123,13 @@ pub(in super::super) fn unread_unkept(
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away, as one that will never read has to be, \
              which undoes nothing here{but}: {rest} its press froze, stopped or refused here \
-             stays so until each is let go by hand; {REACHED}; nothing read here names \
-             those other machines"
+             stays so until each is let go by hand; once it is taken away, {REACHED}; \
+             nothing read here names those other machines"
         ),
-        Missed::Folder(_) => LISTED.to_owned(),
+        Missed::Folder(_) => format!(
+            "{LISTED}; a record taken away meanwhile undoes nothing here{but}: {rest} its \
+             press froze, stopped or refused here stays so until each is let go by hand"
+        ),
     };
     Unheld {
         what: UNREAD.to_owned(),
@@ -142,12 +148,12 @@ pub(in super::super) fn unread_unkept(
 /// a look that didn't read whole what stops paused here: a record
 /// left unread that proves to be the stop's own stands for no stop
 /// once the stop's record is gone, so a look undoes it, unless
-/// another stop holds every undo back, as one with something kept
-/// of what it pauses here does while it stands or is unread.
+/// another stop holds every undo back, as one with something read
+/// as kept of what it pauses here does while it stands or is unread.
 const OWN: (&str, &str) = (
     " but what a record left unread proves to keep for this stop, which a look undoes once \
-     it reads unless another stop with something kept of what it pauses here stands or is \
-     unread",
+     it reads unless another stop with something read as kept of what it pauses here \
+     stands or is unread",
     "whatever else",
 );
 

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use pineapple::pause::{self, Tending};
 
-use super::super::standing::tended;
+use super::super::standing::{tended, whys};
 use super::super::{FROZEN, Machine, asked_with, json, machine, plan, resumed, scratch};
 use super::told;
 use super::unread::{Swapped, minded, stopped};
@@ -37,7 +37,8 @@ const NONE_KEPT: &str = "; whether it stands is not known, and the look that las
     read nothing kept of what it pauses here, so no look holds anything for it, or keeps \
     that afresh, until a look reads it, or finds it taken away, as one that will never \
     read has to be, which undoes nothing here: whatever its press froze, stopped or \
-    refused here stays so until each is let go by hand; a machine named for this stop in \
+    refused here stays so until each is let go by hand; once it is taken away, a machine \
+    named for this stop in \
     the daemon's note of what it gave, kept under carried/ in pineapple's state folder, or \
     in mind where the journal said that took no write, is given its end from here, and what \
     the stop holds on any other machine holds on until its record there is resumed, or \
@@ -49,7 +50,7 @@ const NONE_KEPT: &str = "; whether it stands is not known, and the look that las
 /// where a look didn't read whole what stops paused here.
 const OWN: &str = ", which undoes nothing here but what a record left unread proves to \
     keep for this stop, which a look undoes once it reads unless another stop with \
-    something kept of what it pauses here stands or is unread: whatever else its press \
+    something read as kept of what it pauses here stands or is unread: whatever else its press \
     froze, ";
 
 /// What a look says of a stop whose record it couldn't read while
@@ -662,27 +663,50 @@ fn a_stop_held_through_another_file_is_told_of_no_longer_and_its_end_waits_for_t
 
 #[test]
 fn a_record_taken_away_is_undone_past_a_stop_with_nothing_kept_and_past_no_other() {
-    for (kept, name) in [(true, "away-beside-kept"), (false, "away-beside-unkept")] {
+    // What a look reads of what the second stop pauses here: it kept,
+    // or what the look says of it where it reads nothing kept.
+    let rows = [
+        ("away-beside-kept", None),
+        (
+            "away-beside-unkept",
+            Some("until it is kept no look pauses agents' work or timers here for the stop"),
+        ),
+        (
+            "away-beside-torn",
+            Some("no look holds for that stop or undoes what it paused"),
+        ),
+    ];
+    for (name, says) in rows {
         let (state, mut here) = stopped(name);
         pause::stop(&plan(), &state, "stop-all-2", "here", 2, &mut here).expect("stops again");
-        if !kept {
-            // Nothing is kept of what the second pauses, and a folder
-            // in the way keeps a look from keeping it afresh.
-            fs::remove_file(state.join("paused/stop-all-2.json")).expect("its pause is lost");
+        let second = state.join("paused/stop-all-2.json");
+        if name.ends_with("unkept") {
+            // Nothing is kept of it, and a folder in the way keeps a
+            // look from keeping it afresh.
+            fs::remove_file(&second).expect("its pause is lost");
             fs::create_dir_all(state.join("paused/stop-all-2.new")).expect("a folder in the way");
+        } else if name.ends_with("torn") {
+            fs::write(&second, "{").expect("its pause is torn");
         }
         fs::remove_file(state.join("stops/stop-all-1.json")).expect("the first's record goes");
         let looked = tended(&plan(), &state, 3, &mut here);
         let undone: Vec<&str> = looked.took.iter().map(|one| one.0.as_str()).collect();
-        let wanted = if kept { vec![] } else { vec!["stop-all-1"] };
+        let wanted = if says.is_none() {
+            vec![]
+        } else {
+            vec!["stop-all-1"]
+        };
+        let said = says.is_none_or(|says| whys(&looked).iter().any(|why| why.contains(says)));
         assert_eq!(
-            (undone, asked_with(&here, "thaw").is_empty()),
-            (wanted, kept),
+            (undone, asked_with(&here, "thaw").is_empty(), said),
+            (wanted, says.is_none(), true),
             "what a look undoes of a record taken away waits while another stop \
-             stands with something kept of what it pauses here, as the line of a \
-             record unread says; past one that stands with nothing kept, which no \
-             look could keep afresh, it is undone at once, since that stop holds no \
-             undo back, as its own line says, kept: {kept}: {looked:?}"
+             stands with something read as kept of what it pauses here, as the line \
+             of a record unread says; past one that stands with nothing kept, which \
+             no look could keep afresh, and past one whose pause is there and \
+             doesn't read, it is undone at once: no look holds anything here for \
+             such a stop, as the line told of it at that look says, row {name}: \
+             {looked:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }
