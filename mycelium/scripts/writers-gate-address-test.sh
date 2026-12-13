@@ -360,6 +360,66 @@ ran "${work}/unwhole-origin" "${on_it}" unread-head
 }
 unwhole "a rule that ends before its last line has judged no head" "\$d"
 unwhole "a rule that holds nothing judges no head" -n ''
+# Nor one whose rule is no plain file, whose words as git shows them
+# are no rule: a link's are where it points and a folder's the names
+# of what it holds, and bash would run either as commands. `planted`
+# stands on the path for both and leaves a file where it is run.
+# `unplain WHY WHAT` makes a main where a link to `planted`, or else
+# a folder that holds a file of that name, stands in the rule's
+# place, and asks that a head on it is refused and `planted` never
+# run.
+cat > "${work}/bin/planted" << EOF
+#!${BASH}
+: > "${work}/planted-ran"
+EOF
+chmod +x "${work}/bin/planted"
+unplain() {
+  local why=$1 shows
+  rm -rf "${work}/unplain-origin" "${work}/planted-ran"
+  seasoned_at "${work}/unplain-origin"
+  gate_laid
+  git rm -q scripts/writers-gate-address.sh
+  if [[ $2 == link ]]; then
+    ln -s planted scripts/writers-gate-address.sh
+  else
+    mkdir scripts/writers-gate-address.sh
+    : > scripts/writers-gate-address.sh/planted
+  fi
+  git add scripts
+  by "${ours}" "${ours}" "a main whose rule of an address is no plain file" > /dev/null
+  cut unplain
+  on_it=$(by "${ours}" "${ours}" "a head on a main whose rule is no plain file")
+  ran "${work}/unplain-origin" "${on_it}"
+  shows="git ls-tree --full-tree 'refs/remotes/origin/main' --"
+  shows="\`${shows} '${crate_under:+${crate_under}/}scripts/writers-gate-address.sh'\`"
+  refused "the rule of a head's address under origin's main is no plain file as git lists it,\
+ so the address the commits of ${on_it:0:12} bear is judged by nothing and nothing was run.\
+ ${shows} in this checkout shows what stands there, and whoever keeps main's merge rules says\
+ how it is mended." "${why}"
+  [[ ! -e ${work}/planted-ran ]] || {
+    echo "FAIL no word of a rule that is no plain file is run: ${why}" >&2
+    failed=1
+  }
+}
+unplain "a rule that is a link judges no head, and where it points is not run" link
+unplain "a rule that is a folder judges no head, and what it holds is not run" folder
+# The id the log names is git's own of main's file, whatever ends
+# it: a rule with blank lines after its last judges as main's does.
+seasoned_at "${work}/trailing-origin"
+gate_laid
+printf '\n\n' >> scripts/writers-gate-address.sh
+git add scripts
+by "${ours}" "${ours}" "a main whose rule ends in blank lines" > /dev/null
+rule_id=$(git rev-parse "HEAD:${crate_under:+${crate_under}/}scripts/writers-gate-address.sh")
+cut trailing
+trailing=$(by "${ours}" "${ours}" "a head on a main whose rule ends in blank lines")
+ran "${work}/trailing-origin" "${trailing}"
+passed "the head's one commit bears the one address main does" \
+  "a rule with blank lines after its last line judges a head"
+[[ ${log} == *$'\n'"rule ${rule_id}"$'\n'* ]] || {
+  echo "FAIL the log names a rule by the id git gives main's file: ${log}" >&2
+  failed=1
+}
 
 # A git that can't read the head's commits, or main's, is its own
 # refusal, and what git said stands in the log above it.
