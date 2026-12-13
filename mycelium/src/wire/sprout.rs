@@ -22,6 +22,9 @@ use crate::placement::Need;
 /// is refused, so work needing what this node can't read, as `needs` was
 /// to nodes before it, never starts here unsaid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+// For a test's helper alone: an ask built outside the tests says
+// every field, so one added later is never sent as nothing unsaid.
+#[cfg_attr(test, derive(Default))]
 #[serde(deny_unknown_fields)]
 pub struct Sprout {
     /// The work: a link alone, or words.
@@ -90,4 +93,13 @@ pub struct Sprout {
     /// attends where this was said.
     #[serde(default, skip_serializing_if = "Unattended::unsaid")]
     pub unattended: Unattended,
+    /// Its asker's own name for the start, as a [`super::Start`]'s
+    /// `once` is and for as long: asked again under it by the same
+    /// asker, the session that began, landing or landed, is answered
+    /// and no second is begun. Left out where it names none. A node
+    /// from before it refuses a sprout that says it, as any field it
+    /// doesn't know, so none begins a second session where its asker
+    /// named the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub once: Option<String>,
 }

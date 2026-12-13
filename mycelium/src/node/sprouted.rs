@@ -32,6 +32,14 @@ pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
     start
 }
 
+/// What follows why no session of a named sprout's start was present.
+/// Its name stays held to that start ([`super::once`]), so asking again
+/// under it begins no session; its asker is told so, and what begins
+/// one.
+const NAME_STAYS: &str = "; its name stays held to that start for the hour it counts, so asking \
+                          again under it begins nothing more, and a sprout under another name \
+                          begins anew";
+
 impl<S: Store> Shared<S> {
     /// Starts a session of new work held in no window, as `mycelium
     /// sprout` asks, in the folder its asker would find: judged on the
@@ -78,6 +86,10 @@ impl<S: Store> Shared<S> {
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
         let (held, typed) = (self.held.clone(), asked.typed.take());
+        // Its name is laid on the start it makes once that is judged,
+        // and read as that start is counted, so an ask again is judged
+        // as any sprout is before it is answered the first's start.
+        let once = asked.once.take();
         let among = self.asked_among();
         // What's declared is read, and its folders resolved, beside the
         // judging, off the node's serving thread, so a folder that hangs
@@ -131,6 +143,8 @@ impl<S: Store> Shared<S> {
         // Asked as this client, saying how its hold stood.
         let mut asking = self.clone();
         asking.sprout_stood = stood.map(Arc::new);
+        let named = once.is_some();
+        let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply {
@@ -140,7 +154,7 @@ impl<S: Store> Shared<S> {
                 let began = started.clone();
                 let proved = self.proved(*started, patience).await;
                 self.logs(|log| left_out.tell_proved(&began, &proved, log));
-                proved
+                proved.map_err(|why| why + if named { NAME_STAYS } else { "" })
             }
             other => other,
         }

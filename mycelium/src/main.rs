@@ -8613,6 +8613,7 @@ fn sprout(
         typed: typed_as_fits(asked.typed.as_deref()),
         quest: asked.quest,
         unattended: asked.unattended.into(),
+        once: None,
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at

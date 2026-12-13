@@ -3009,15 +3009,8 @@ pub(crate) mod tests {
         Sprout {
             words: words.split_whitespace().map(str::to_owned).collect(),
             folder: folder.map(PathBuf::from),
-            from: None,
             on: on.map(str::to_owned),
-            needs: Vec::new(),
-            tolerates: Vec::new(),
-            cwd: None,
-            model: None,
-            typed: None,
-            quest: None,
-            unattended: crate::wire::Unattended::Unsaid,
+            ..Sprout::default()
         }
     }
 
