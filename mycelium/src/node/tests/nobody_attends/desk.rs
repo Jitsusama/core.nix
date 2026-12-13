@@ -258,19 +258,20 @@ async fn carried_past_a_look(dir: &Path, desk: &Shared<Memory>) -> Value {
 // stopped answering, the carry goes on all the same. Its look
 // reads the files of the carried session's own process and of no
 // other's, so only that process can hold it, and the proof of a
-// session that holds its own look is failed: its line keeps no
-// word that nobody attends it, whatever hold its presence names.
+// session that holds its own look is failed. A session nobody
+// attends wins nothing by that: its line keeps the word where the
+// book keeps the hold its presence names as one nobody attends.
 #[tokio::test]
-async fn a_desks_session_whose_look_is_never_answered_is_carried_with_no_word() {
+async fn a_desks_session_whose_look_is_never_answered_keeps_the_word_by_its_presence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
     booked_here(&desk, &asked_just_now(true));
     let line = Box::pin(carried_past_a_look(dir.path(), &desk)).await;
     assert_eq!(
         line.get("unattended"),
-        None,
-        "the line of the person's carry of a session whose look was never answered keeps \
-         a word of who attends it, read of the hold its presence names: {line}"
+        Some(&json!(true)),
+        "the line of the person's carry of a session whose look was never answered, in a \
+         hold nobody attends as its presence names it, keeps no word of it: {line}"
     );
 }
 
@@ -311,9 +312,10 @@ async fn a_desks_session_saying_a_host_holds_it_whose_look_is_never_answered_kee
     );
 }
 
-// Nor the starter of the hold its presence names: a line read by
-// the presence alone is one the session could have written for
-// itself.
+// The starter of the hold its presence names is not kept so: it
+// names the cell that may end the session where it lands, and a
+// starter read by the presence alone is one the session could have
+// written for itself.
 #[tokio::test]
 async fn a_desks_session_whose_look_is_never_answered_is_carried_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -382,6 +384,30 @@ async fn a_desks_session_below_anothers_pi_that_the_person_carries_keeps_the_wor
         Some(&json!(true)),
         "the line of the person's carry of a session whose pi runs below another's, in a \
          hold nobody attends, keeps that nobody attends it: {line}"
+    );
+}
+
+// A carry the node makes itself is refused where its look gives no
+// answer, and proves no hold its session's own where that session's
+// pi runs below another's. The word is then read as the person's
+// carry reads it there, of the hold the session's presence names,
+// so where nobody attends that hold the line keeps the word.
+#[tokio::test]
+async fn a_desks_session_below_anothers_pi_that_its_node_carries_keeps_the_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), its_holds_wake, Some(HELD)).await;
+    let socket = dir.path().join("work.sock");
+    records(&held_of(&socket), HELD, Some(P7004.cast_unsigned()));
+    above_harbours_pi(&desk, &socket);
+    booked_here(&desk, &asked_just_now(true));
+    let carried = desk.carry_to_ease(&chose("s-harbour", "tern"), None).await;
+    assert_eq!(carried, Ok(()), "its node carries the session");
+    let line = carry_kept(&socket);
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of its node's carry of a session whose pi runs below another's, in a \
+         hold nobody attends as its presence names it, keeps no word of it: {line}"
     );
 }
 
