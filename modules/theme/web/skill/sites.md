@@ -35,8 +35,12 @@ that is awesome" (2026-11-11).
   page's strip within a second of the record changing. Write the whole
   record to a file beside it and rename it over, so the builder never
   reads it half written; a record it can't read keeps the last build. A
-  turned-down or settled site moves to the home's Kept for Reference,
-  below the rest.
+  row it can't read, one with no path, name or kind, or of a kind that is
+  none of the six, is left out alone while the rest are built, so a site
+  missing from the home is looked for in the builder's log,
+  `journalctl --user -u local-sites-home`, which names the row and says
+  why. A turned-down or settled site moves to the home's Kept for
+  Reference, below the rest.
 - **A live site's row is declared with it.** For a live site (system,
   network, forage, mycelium, web or code, on a machine that serves it),
   what the home says of it comes from `jitsusama.local-sites.rows` in
