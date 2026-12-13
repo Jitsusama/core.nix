@@ -10,9 +10,13 @@
 
 import { describe, expect, it } from "vitest";
 import { proposalLine } from "../../../extensions/review-integration/render.ts";
-import { parseUnifiedDiff } from "../../../lib/core/review/diff.ts";
+import {
+	parseUnifiedDiff,
+	type Size,
+	sizeOf,
+	sizeSaid,
+} from "../../../lib/core/review/diff.ts";
 import type { Change } from "../../../lib/core/review/index.ts";
-import { type Size, sizeOf, sizeSaid } from "../../../lib/core/review/size.ts";
 
 function change(size: Partial<Change>): Change {
 	return {

@@ -9,6 +9,8 @@
  * providers that invented it.
  */
 
+import { count } from "../../ui/count.ts";
+
 /** How a file changed between the two sides. */
 export type DiffStatus = "added" | "deleted" | "modified" | "renamed";
 
@@ -318,4 +320,101 @@ export function parseUnifiedDiff(text: string): DiffModel {
 	}
 
 	return { files };
+}
+
+/**
+ * How big a change is by what its lines are: what it adds of program,
+ * tests, comments and documents, what it removes, and where.
+ *
+ * A total says nothing of where a change grew. On 13 December 2026 a
+ * change of about 85 lines of program stood at 589 of tests after its
+ * review rounds, each round's mend a new test, and no line anybody
+ * read said so (Joel: "we need to protect ourselves from exploding
+ * things that are simple"). So the count is made by kind, wherever a
+ * change is put up, marked ready, pushed or put to reviewers.
+ *
+ * Known wrong: a kind is read from a file's path and a comment from
+ * how its line opens, so a block comment's middle lines that open
+ * with no star count as program, and a data file counts as program.
+ */
+export interface Size {
+	/** Added lines of program: any file that is no test or document. */
+	readonly program: number;
+	/** Added lines in tests, their comments apart. */
+	readonly tests: number;
+	/** Added lines that are comments, in program and tests alike. */
+	readonly comments: number;
+	/** Added lines in documents. */
+	readonly documents: number;
+	/** Removed lines, of any kind. */
+	readonly removed: number;
+	/** Files touched. */
+	readonly files: number;
+	/** The folders they lie in, two deep, in order. */
+	readonly zones: readonly string[];
+}
+
+/** A document, by its name's end. */
+const DOCUMENT = /\.(md|mdx|txt|rst|adoc)$/i;
+
+/** A test, by a folder it lies in or by how its name ends. */
+const TEST = /(^|\/)(tests?|__tests__|specs?)\/|[._-](test|spec)\.[^/.]+$/i;
+
+/** A file whose comments open with a hash, by its name. */
+const HASHED =
+	/\.(sh|bash|zsh|py|rb|nix|ya?ml|toml|pl|conf|mk)$|(^|\/)(Makefile|Dockerfile)$/i;
+
+/** How a comment's line opens where they open with a hash. */
+const HASH_COMMENT = /^#(?!!)/;
+
+/** How a comment's line opens anywhere else. */
+const SLASH_COMMENT = /^(\/\/|\/\*|\*\/|\*( |$))/;
+
+/** The most folders named, past which the rest are counted. */
+const MOST_ZONES = 3;
+
+/** Count `diff` by what its lines are; a blank line is none. */
+export function sizeOf(diff: DiffModel): Size {
+	const tally = { program: 0, tests: 0, comments: 0, documents: 0, removed: 0 };
+	const paths = new Set<string>();
+	const zones = new Set<string>();
+	for (const file of diff.files) {
+		const path = filePath(file);
+		paths.add(path);
+		zones.add(zoneOf(path));
+		const kind = DOCUMENT.test(path)
+			? "documents"
+			: TEST.test(path)
+				? "tests"
+				: "program";
+		const comment = HASHED.test(path) ? HASH_COMMENT : SLASH_COMMENT;
+		for (const line of file.hunks.flatMap((hunk) => hunk.lines)) {
+			if (line.kind === "removed") tally.removed += 1;
+			const text = line.text.trim();
+			if (line.kind !== "added" || text === "") continue;
+			if (kind !== "documents" && comment.test(text)) tally.comments += 1;
+			else tally[kind] += 1;
+		}
+	}
+	return { ...tally, files: paths.size, zones: [...zones].sort() };
+}
+
+/** The folder a file lies in, two deep at most; `(top)` for none. */
+function zoneOf(path: string): string {
+	const folders = path.split("/").slice(0, -1);
+	return folders.length === 0 ? "(top)" : folders.slice(0, 2).join("/");
+}
+
+/** `size` in one line, with how its other lines stand to its program. */
+export function sizeSaid(size: Size): string {
+	const rest = size.tests + size.comments + size.documents;
+	const named = size.zones.slice(0, MOST_ZONES).join(", ");
+	const more = size.zones.length - MOST_ZONES;
+	const stands =
+		rest === 0
+			? ""
+			: size.program === 0
+				? "; no line of program"
+				: `; ${(rest / size.program).toFixed(1)} lines of test, comment and document to each of program`;
+	return `${size.program} program, ${size.tests} test, ${size.comments} comment and ${size.documents} document lines added, ${size.removed} removed, in ${count(size.files, "file")} of ${count(size.zones.length, "zone")} (${more > 0 ? `${named} and ${more} more` : named})${stands}`;
 }
