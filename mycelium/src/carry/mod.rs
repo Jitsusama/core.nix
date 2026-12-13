@@ -3166,6 +3166,7 @@ mod tests {
 
     mod framed;
     mod handed;
+    mod refused_later;
     mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";
@@ -6910,7 +6911,7 @@ mod tests {
         assert!(
             said.contains(&format!("NAPS02 wasn't told: {STOPPED}"))
                 && said.contains("BUSY01")
-                && said.contains("this machine's node"),
+                && said.contains("skiff's node"),
             "its last line says which wasn't told, why, and who carries the one \
              told on: {said}"
         );
