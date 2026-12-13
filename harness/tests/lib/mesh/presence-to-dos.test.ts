@@ -202,6 +202,8 @@ describe("the to-dos read from a presence", () => {
 					...said,
 					title: "Log in\nto eero",
 					minutes: 1e9,
+					ready: "yes",
+					why: "w ".repeat(450),
 					said: "twice",
 					at: "2026-12-14 09:00",
 					steps: Array.from({ length: 12 }, (_, at) => `Step ${at}`),
@@ -212,7 +214,9 @@ describe("the to-dos read from a presence", () => {
 		expect(read).toEqual({
 			...said,
 			title: "Log in to eero",
+			why: `${"w ".repeat(200)}...`,
 			minutes: 0,
+			ready: false,
 			said: 0,
 			steps: Array.from({ length: 8 }, (_, at) => `Step ${at}`),
 		});
