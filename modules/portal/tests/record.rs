@@ -187,15 +187,21 @@ fn logged(folder: &Folder, entries: &[Value]) -> PathBuf {
     log
 }
 
-/// The program running on a log of s1 that holds his first words,
-/// «Run the gate», once it has written them; and the log.
-fn begun(folder: &Folder) -> (Running, PathBuf) {
+/// A log of s1 under `folder` that holds his first words, «Run the
+/// gate».
+fn first_words(folder: &Folder) -> PathBuf {
     let entries = [
         json!({"type": "session", "version": 3, "cwd": "/src"}),
         json!({"type": "message", "id": "e1",
             "message": {"role": "user", "content": "Run the gate"}}),
     ];
-    let log = logged(folder, &entries);
+    logged(folder, &entries)
+}
+
+/// The program running on a log of s1 that holds his first words,
+/// once it has written them; and the log.
+fn begun(folder: &Folder) -> (Running, PathBuf) {
+    let log = first_words(folder);
     let mut running = Running::start(asked(folder, "s1"));
     running.until("Run the gate");
     (running, log)
@@ -219,6 +225,40 @@ fn a_session_s_log_is_written_as_a_page_and_written_on_as_it_grows() {
     let (mut running, log) = begun(&folder);
     answers(&log);
     running.until("It passed.");
+}
+
+/// What begins an update a terminal draws only once it has ended,
+/// and what ends it.
+const BEGUN: &str = "\u{1b}[?2026h";
+const ENDED: &str = "\u{1b}[?2026l";
+
+#[test]
+fn a_page_s_first_rows_are_one_update_of_a_terminal_s_and_a_pipe_s_as_they_are() {
+    let folder = Folder::of("at-once");
+    let log = first_words(&folder);
+    let mut running = Running::on_a_terminal(asked(&folder, "s1"), 139);
+    running.until("Run the gate");
+    answers(&log);
+    running.until("It passed.");
+    let written = running.written.join("\n");
+    let at = |words: &str| written.find(words).unwrap_or(usize::MAX);
+    assert!(
+        at(BEGUN) < at("Run the gate") && at("Run the gate") < at(ENDED),
+        "his first words came outside the update: {written:?}"
+    );
+    assert!(
+        at(ENDED) < at("It passed."),
+        "the update never ended before the page grew: {written:?}"
+    );
+    // A row the page gains is written as it comes: the terminal
+    // holds the page by then, and is drawn at its end.
+    let updates = written.matches(BEGUN).count();
+    assert_eq!(updates, 1, "a row gained was an update too: {written:?}");
+    // A pipe draws nothing, and is written no word of an update.
+    let piped = Folder::of("at-once-piped");
+    let (running, _) = begun(&piped);
+    let held = running.written.iter().any(|row| row.contains(BEGUN));
+    assert!(!held, "a pipe was written an update: {:?}", running.written);
 }
 
 #[test]
@@ -435,6 +475,10 @@ fn a_record_the_node_refused_is_asked_for_again_and_written_once_the_node_says_i
         "the refusal, once: {:?}",
         running.written
     );
+    // The page takes the refusal's place as the one update that
+    // clears it, and is begun as no second inside that.
+    let updates = running.written.join("\n").matches(BEGUN).count();
+    assert_eq!(updates, 1, "the page, once: {:?}", running.written);
 }
 
 #[test]

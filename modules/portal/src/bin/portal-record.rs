@@ -61,6 +61,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
+use crossterm::{execute, queue};
 use portal::record::{Far, Inks, Log, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
@@ -157,6 +159,9 @@ struct Screen<'context> {
     inks: Inks,
     out: io::StdoutLock<'static>,
     context: &'context Context,
+    /// Whether it was written nothing yet: what it is written next
+    /// is under whatever stood there, and clears none of it.
+    blank: bool,
     /// Set once the terminal's size has changed.
     resized: Arc<AtomicBool>,
     /// Whether it took no more, which is the window letting it go.
@@ -189,16 +194,38 @@ impl Screen<'_> {
     }
 
     /// Writes what `page` gained, at the width the terminal has now.
+    /// A page that is the first thing a terminal is written is one
+    /// update of it, as a page written over what stood, the words
+    /// that the node is asked too, is already (`Shown::write`): the
+    /// window draws a screen as it is written, so a long record came
+    /// down it from its first row to its last before he could read
+    /// where the talk is (Joel, 2026-12-13: "Things still scroll
+    /// from the top of the screen and scroll down when I go into
+    /// :Record"). Into a pipe nothing draws, and nothing is added.
     fn write(&mut self, page: &Page) -> io::Result<()> {
         self.turned();
         self.refused = None;
-        let written = self.shown.write(page, &self.inks, &mut self.out);
+        let at_once = std::mem::take(&mut self.blank) && self.wide().is_some();
+        let written = self.written(page, at_once);
         self.gone |= written.is_err();
         written
     }
 
+    /// Writes what `page` gained, as one update where `at_once`.
+    fn written(&mut self, page: &Page, at_once: bool) -> io::Result<()> {
+        if at_once {
+            queue!(self.out, BeginSynchronizedUpdate)?;
+        }
+        self.shown.write(page, &self.inks, &mut self.out)?;
+        if at_once {
+            execute!(self.out, EndSynchronizedUpdate)?;
+        }
+        Ok(())
+    }
+
     /// Says that the node is asked, until the page takes its place.
     fn asking(&mut self) -> io::Result<()> {
+        self.blank = false;
         let written = self.shown.waits(&[ASKING], &self.inks, &mut self.out);
         self.gone |= written.is_err();
         written
@@ -454,6 +481,7 @@ fn shows(context: &Context) -> Result<(), Failure> {
         inks: Inks::of(&theme),
         out: io::stdout().lock(),
         context,
+        blank: true,
         resized,
         gone: false,
         refused: None,
