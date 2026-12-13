@@ -744,20 +744,32 @@ longest ago. Each is said anew by a node started again.
 The line names the session by its id and the way in the
 node's own words, which name the key, as `mission.end holds two
 keys`, and never what the mission held: of a line too long it says
-only that it is longer than 240 bytes. A node keeps what it said of
+only that it is longer than 240 bytes. A node says 512 such lines in
+any ten minutes and no more, whatever sessions they are of, since a
+session's id is its writer's to pick: one past them is held back,
+its session keeping its place, and the log is told how many were
+held back since it last said so, once in ten minutes. A line held
+back is said once it may be, where its session's presence stands
+and fails that way still; of a session that left first, that count
+is all the log holds. A node keeps what it said of
 1,024 sessions at once and no more: while it keeps that many it says
 no other session's, saying so once, and again only after it has had
 room and filled again, ten minutes or more from when it last said
 so; a session among them is still said a way it
 has not failed in before, and one that went unsaid is said once a
 presence has gone and left it room. What a node said of a session
-leaves that room only at a judgement of the sessions that
+leaves that room at a judgement of the sessions that
 read every presence there was to read and held that session's no
-more: one that came up short, or that read a presence's file still
-there as no presence, as one caught while it is written again, says
-nothing of the presences it lacks, so it lets nothing go, and while
-judgements come so a
-node that keeps 1,024 goes on saying no other session's. Each node that
+more. One that came up short says nothing of the presences it
+lacks, so it lets nothing go, and while judgements come up short a
+node that keeps 1,024 goes on saying no other session's. One that
+read a presence's file still there as no presence, as one caught
+while it is written again, can't say whose file that was, so it
+lets go only a session that such judgements have lacked for ten
+minutes: a file that never reads, as one cut short that its writer
+left, holds a session's place ten minutes past its presence and no
+longer, and a session let go so whose presence is read again,
+failing still, is said anew. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
 no node's judging of them (A Link), and a stub of a session, which
