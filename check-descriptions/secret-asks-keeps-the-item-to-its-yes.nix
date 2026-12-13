@@ -7,13 +7,14 @@
   is passed over; a pipe, a link, a file or a socket left at an ask's mark or where its answer
   is written holds nothing up, has nothing written where it leads and is no mark; a file past
   the most an ask may hold is no ask; a yes to an ask whose file can't be opened ends nothing
-  and answers nothing, tells the journal why in the system's words, at notice for a fault its
-  asker lays and at warning for the machine's, the words reaching neither the yes's answer nor
-  his row, and a later yes runs it or, where the file was written over, is told it changed; a
-  file shut between a yes's two readings is one that can't be read, with nothing run and no
-  writing told of, and one that opens between them has the yes told it changed and the journal
-  what kept it shut; such an ask still ends at its wait, by a yes past it or by the tidy, and a
-  locked screen is said before its file is; a yes while locked reads nothing; a yes past the
+  and answers nothing, says fixed words to him and tells the journal why in the system's
+  words, at notice for a mode on the ask's own file and at warning for any other fault, a
+  shut folder's among them, and a later yes runs it or, where the file was written over, is
+  told it changed; a yes one of whose two readings alone couldn't be made ends nothing
+  either, past the ask's wait or not, and has the journal told which reading that was, and of
+  each where both failed unlike, never that a file opened or was written; such an ask still
+  ends at its wait, by a yes past it whose readings are alike or by the tidy, and a locked
+  screen is said before its file is; a yes while locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
   journal that takes no more, and is one line of 2048 bytes at most whatever an ask's file

@@ -31,6 +31,7 @@ pub mod mask;
 pub mod reading;
 pub mod releaser;
 pub mod row;
+pub mod shut;
 pub mod told;
 pub mod tree;
 pub mod words;

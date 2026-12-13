@@ -1,0 +1,89 @@
+//! Why an ask's file couldn't be read, and whose doing that is taken
+//! as, which sets the level the journal is told of it at.
+
+use std::path::Path;
+
+/// Why a file couldn't be read.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Shut {
+    /// In the system's words.
+    pub why: String,
+    /// Whether it is a fault its asker lays on its own file at no
+    /// cost: a mode that shuts it, or a lease taken on it.
+    askers: bool,
+}
+
+impl Shut {
+    /// Why opening or reading the file at `path` failed with `why`.
+    ///
+    /// A lease is on the file itself. A right refused is the file's
+    /// own mode only where the path can still be looked at, which
+    /// needs every folder on the way to it searched: refused there,
+    /// it is a folder's, or a rule of the machine's, and no doing of
+    /// this ask's. Told by the error's number alone, the asks'
+    /// folder shut to the daemon refused every yes at a level the
+    /// machine's day doesn't read (a council, 2026-12-13).
+    #[must_use]
+    pub fn of(why: &std::io::Error, path: &Path) -> Shut {
+        let askers = match why.raw_os_error() {
+            Some(libc::EAGAIN) => true,
+            Some(libc::EACCES) => std::fs::symlink_metadata(path).is_ok(),
+            _ => false,
+        };
+        Shut {
+            why: why.to_string(),
+            askers,
+        }
+    }
+
+    /// The level the journal is told of it at: a warning for a fault
+    /// of the machine's, as no descriptor left, and a notice for one
+    /// its asker lays on its own file. A warning counts against the
+    /// machine's day, and said at one, each yes to a file its asker
+    /// had shut was a fault of the machine's (a council, 2026-12-13).
+    /// This bounds what an asker does to its own file, and no more:
+    /// a program of the daemon's own account can still lay a fault
+    /// that reads as the machine's, by what it puts where the asks'
+    /// folder stands.
+    #[must_use]
+    pub const fn level(&self) -> u8 {
+        if self.askers { 5 } else { 4 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Shut;
+    use std::io::Error;
+    use std::path::Path;
+
+    /// The level a fault numbered `number` is told at, of a file at
+    /// `path`.
+    fn level(number: i32, path: &str) -> u8 {
+        Shut::of(&Error::from_raw_os_error(number), Path::new(path)).level()
+    }
+
+    #[test]
+    fn a_lease_on_the_file_is_its_askers_and_no_descriptor_left_is_the_machines() {
+        // No case lays a lease, so that its number reads as the
+        // asker's was held by nothing: struck from the list, every
+        // case passed (a council, 2026-12-13).
+        assert_eq!(
+            (level(libc::EAGAIN, "/"), level(libc::EMFILE, "/")),
+            (5, 4),
+            "the levels of a file under a lease and of one no descriptor was left for"
+        );
+    }
+
+    #[test]
+    fn a_right_refused_is_its_askers_only_where_the_path_can_be_looked_at() {
+        assert_eq!(
+            (
+                level(libc::EACCES, "/"),
+                level(libc::EACCES, "/no-such-folder/no-such-file")
+            ),
+            (5, 4),
+            "the levels of a right refused at a path that can be looked at and at one that can't"
+        );
+    }
+}
