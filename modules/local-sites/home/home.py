@@ -430,9 +430,13 @@ def stays(why: str) -> NoReturn:
 def recorded(record: Path) -> list[Any]:
     """Read the record's rows, refusing a record that isn't JSON or holds no list of them.
 
-    No record yet is no rows. One that can't be opened is mended by no next
-    change to it, so it ends the build, failed, with the last one serving.
+    No record yet is no rows. One that is no plain file is refused before it
+    is read, since a pipe nobody writes to never ends; a folder is left for
+    the system to refuse in its own words. One that can't be opened ends the
+    build, failed, with the last one serving.
     """
+    if record.exists() and not (record.is_file() or record.is_dir()):
+        stays(f"{record} can't be opened (it is no plain file)")
     try:
         text = record.read_text(encoding="utf-8") if record.exists() else '{"sites": []}'
     except OSError as error:
