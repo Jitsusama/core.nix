@@ -39,9 +39,9 @@ pub struct Feed {
     /// How long its daemon may keep a watch's try waiting, to connect and
     /// then again for its first answer, before its pages are told so, said
     /// in milliseconds as `silent` within [`SILENT_WITHIN`]; the server's own
-    /// time where none is named (upstream.rs). The module names none: it
-    /// is for a daemon known to answer slowly, and for a test, which
-    /// can't wait the server's time out.
+    /// time where none is named (upstream.rs). It is for a daemon timed
+    /// past that on a machine, which the module's `silent` names, and for
+    /// a test, which can't wait the server's time out.
     pub silent: Option<Duration>,
 }
 
@@ -50,7 +50,9 @@ pub struct Feed {
 /// is said silent before it could answer, and its pages' line would move
 /// at every try; past two minutes a person at the page has long stopped
 /// waiting to be told, and a time that long is likelier a count in
-/// another unit than one meant.
+/// another unit than one meant. The module's option refuses the same as
+/// a machine is evaluated (home.nix), which
+/// `local-sites-holds-a-feeds-time-to-the-servers-bounds` reads from here.
 pub const SILENT_WITHIN: RangeInclusive<u64> = 500..=120_000;
 
 /// What of a kind a page may read.

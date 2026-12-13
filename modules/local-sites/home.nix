@@ -175,6 +175,19 @@ let
           refused, so a feed shows no more than its module declared.
         '';
       };
+      silent = lib.mkOption {
+        type = lib.types.nullOr (lib.types.ints.between 500 120000);
+        default = null;
+        example = 15000;
+        description = ''
+          How long, in milliseconds, the daemon may keep a try of the
+          server's watch waiting, to connect and then again for its first
+          answer, before the feed's pages are told so; null leaves the
+          server's own five seconds. It is for a daemon timed past those
+          on a machine. The bounds are the server's own (src/config.rs),
+          which refuses a time outside them as it starts.
+        '';
+      };
     };
   };
   root = "%h/.local/share/jitsusama/sites";
