@@ -60,7 +60,7 @@
 
 import { mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { steerInboxes } from "../../mesh/worker-socket.ts";
 import { ownFleetRuns } from "../../subagent/fleet-reach.ts";
 import {
@@ -116,6 +116,7 @@ import {
 	fenceFolders,
 	foldersMadeFirst,
 	OWN_HOMES,
+	rowsMadeFirst,
 } from "../fence/fence-home.ts";
 import { recordedInShell } from "../fence/fence-log.ts";
 import { agentsNixDoor, type NixDoorDisk } from "../fence/fence-nix-door.ts";
@@ -883,7 +884,9 @@ function offLinux(
  * Makes each folder the fence keeps within a home entry, where that
  * entry is there: the deeper read-only paths, the hidden folders
  * within them and the caches within read-only entries, which nothing
- * inside could make. `hidden` is the fence's list, read from the
+ * inside could make. A machine's own folder row a command could
+ * write at is made too, where the folder above it stands
+ * (`rowsMadeFirst`). `hidden` is the fence's list, read from the
  * machine's config where it isn't handed.
  */
 export function makeFoldersFirst(
@@ -902,6 +905,17 @@ export function makeFoldersFirst(
 			// isn't there. A hidden folder not made is emptied for no command
 			// already running when a program outside makes it; where a file
 			// stands at its name that program can make none either.
+		}
+	}
+	for (const path of rowsMadeFirst(home, hidden)) {
+		if (!statSync(dirname(path), { throwIfNoEntry: false })?.isDirectory()) {
+			continue;
+		}
+		try {
+			mkdirSync(path, { mode: 0o700 });
+		} catch {
+			// There already, as a folder mostly, or not to be made: what
+			// stands at a row's place is judged as its rows are read.
 		}
 	}
 }

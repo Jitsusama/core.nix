@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import {
+	lstatSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -115,5 +123,77 @@ describe("the folders made before a fence is laid", () => {
 		expect(statSync(join(at, ".local"), { throwIfNoEntry: false })).toBe(
 			undefined,
 		);
+	});
+});
+
+// A machine's own folder row lies where a command may write, unless a
+// read-only entry holds it: made first, the fence empties it, so no
+// command lays a file or a link at its name before its program does.
+describe("a machine's own folder rows, made before a fence is laid", () => {
+	const TOOL = ".local/state/tideline/";
+
+	it("makes one where the folder above it stands, the person's alone", () => {
+		const at = home();
+		mkdirSync(join(at, ".local/state"), { recursive: true });
+
+		makeFoldersFirst(at, [TOOL]);
+
+		const made = statSync(join(at, ".local/state/tideline"), {
+			throwIfNoEntry: false,
+		});
+		expect(made?.isDirectory(), "a folder").toBe(true);
+		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
+	});
+
+	it("makes none where the folder above it isn't there, nor that folder", () => {
+		const at = home();
+		mkdirSync(join(at, ".local/state"), { recursive: true });
+
+		makeFoldersFirst(at, [".local/state/shoal/skiff/"]);
+
+		expect(
+			statSync(join(at, ".local/state/shoal"), { throwIfNoEntry: false }),
+		).toBe(undefined);
+	});
+
+	it("makes no file row's place, nor a folder for it", () => {
+		const at = home();
+		mkdirSync(join(at, ".local/state"), { recursive: true });
+
+		makeFoldersFirst(at, [".local/state/osprey"]);
+
+		expect(
+			statSync(join(at, ".local/state/osprey"), { throwIfNoEntry: false }),
+		).toBe(undefined);
+	});
+
+	it.each([
+		["a file", (place: string) => writeFileSync(place, "kept")],
+		["a link", (place: string) => symlinkSync("/nowhere/kestrel", place)],
+	])("leaves %s that stands at a row's place as it is", (_what, lay) => {
+		const at = home();
+		mkdirSync(join(at, ".local/state"), { recursive: true });
+		const place = join(at, ".local/state/tideline");
+		lay(place);
+
+		makeFoldersFirst(at, [TOOL]);
+
+		expect(lstatSync(place).isDirectory()).toBe(false);
+	});
+
+	// Nothing inside writes there, so no command could lay anything at
+	// the name, and an empty folder found there may mean something to
+	// the program whose settings they are.
+	it("makes none within a read-only entry of the home, where no command writes", () => {
+		const at = home();
+		mkdirSync(join(at, ".config/tern"), { recursive: true });
+
+		makeFoldersFirst(at, [".config/tern/tideline/"]);
+
+		expect(
+			statSync(join(at, ".config/tern/tideline"), {
+				throwIfNoEntry: false,
+			}),
+		).toBe(undefined);
 	});
 });
