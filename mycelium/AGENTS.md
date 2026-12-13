@@ -250,10 +250,12 @@ How this repository keeps Joel's repository standard:
   more before the merge, the ids are remade once more, and the run
   is asked again only where main moved a file the head touches.
   Where the only files of the head main moved are `PROTOCOL.md`, a
-  page under `protocol/` or `RETRIES.md`, that run is the four
+  page under `protocol/` or `RETRIES.md`, that run is the two
   programs that read the pages,
-  `cargo test --test written --test mission_written --test sources --test pinned`, and
-  rumdl, on the newest merge's tree; the landing line then says both
+  `cargo test --test written --test mission_written`, the pages' own
+  cases, `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .`
+  from this folder in the crate's shell, and rumdl, on the newest
+  merge's tree; the landing line then says both
   trees' ids, both mains and that the library's tests ran on the
   older.
   Where the only files of the head main moved are folders' notes, a

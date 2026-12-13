@@ -548,8 +548,10 @@ Programs run beside the repository rather than built into the command:
   listed or listed but not laid. A writer cuts again, after joining,
   only to move a part between pages; its opening comment says the rest
 - `protocol-pages-test.sh`: its cases, over the crate's own pages and a
-  page made for them, which `nix/checks.nix` runs as
-  `protocol-reads-as-one` under both awks
+  page made for them, and the case that holds the run `AGENTS.md`
+  tells of pages alone to each reader of a page the tree shows, which
+  `nix/checks.nix` runs as `protocol-reads-as-one` under both awks and
+  a head under which main moved pages alone runs again
 
 The gate, the red-first check and the writers' gate each hold, as a
 word of their own near their top, the folder the crate lies in,
