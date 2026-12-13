@@ -537,6 +537,17 @@
    tells. ---- */
 
 @media (max-width: 40rem) {
+  /* An opened cell's name takes two lines at the most: a size between a
+     row's and a desk's title, which holds a fleet's long names whole on
+     two, and one longer still ends there, with an ellipsis. */
+  .opened .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: calc((var(--step-body) + var(--step-large)) / 2);
+  }
+
   .kid {
     grid-template-columns: var(--mark-column) minmax(0, 1fr);
     padding-block: var(--tie);

@@ -19,6 +19,7 @@ import type { Naming } from "./spots.ts";
  * the rooms it is cut to there, till one fits the ground.
  */
 const FITS = [SAID.whole, 48, 36, SAID.rest];
+const BARE = [...FITS, SAID.shorter];
 const SETTLES = [SAID.rest, SAID.shorter];
 
 /** No name: what the keys' own keeps off where it must stand over one that needs him. */
@@ -79,7 +80,7 @@ function ownOf<Asked>(fit: Fitting<Asked>): Fitted<Asked> | undefined {
       const asked = fit.cut(brief(fit.whole, room));
       return fit.naming(asked, sub).map((naming) => ({ asked, naming, sub }));
     });
-  const bare = cutsOf(FITS, "");
+  const bare = cutsOf(BARE, "");
   const each = fit.sub === "" ? [bare] : [cutsOf(FITS, fit.sub), bare];
   // Over none that needs him first; and sooner over one of those than over the web.
   const tries = (firm.size > 0 ? [firm, NONE] : [NONE]).flatMap((held) =>

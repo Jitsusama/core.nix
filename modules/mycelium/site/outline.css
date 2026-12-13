@@ -369,3 +369,18 @@
     inline-size: 1rem;
   }
 }
+
+/* ---- A phone: an opened cell's name at the size it has hung from its
+   cell on the map (rows.css), and as there two lines at the most. ---- */
+
+@media (max-width: 40rem) {
+  .node.whole > :is(.line, .kid) {
+    font-size: calc((var(--step-body) + var(--step-large)) / 2);
+  }
+
+  .node.whole > :is(.line, .kid) > .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}

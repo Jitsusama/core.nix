@@ -62,7 +62,16 @@ let watches: Watches | undefined;
 const outlined = (): boolean => root.dataset["view"] === "outline";
 
 const placing = new Placing(() => draw());
-const glide = new Glide((settled) => drawWeb(settled));
+// A reading or a resized window that lands in a glide moves no view; the follow it would
+// have had is owed, and taken up as the glide comes to rest.
+let owed = false;
+const glide = new Glide((settled) => {
+  drawWeb(settled);
+  if (settled && owed) {
+    owed = false;
+    hands.hold(cursor);
+  }
+});
 // The view he has of the web with nothing open: the whole of it until his hands go closer.
 const hands = new Gestures(map, () => (open === null ? placing : undefined), show);
 
@@ -136,6 +145,7 @@ function draw(arrived = false): void {
   // where a reading or a resized window took their mark out of it: never where his hands
   // did, nor while it glides, when a reading would aim again a view a hand has since moved.
   const seen = arrived || !(glide.moving || inSight() === undefined);
+  owed ||= glide.moving && !arrived;
   const followed = seen && hands.hold(cursor);
   if (!(followed || glide.moving)) {
     show(false);
@@ -155,6 +165,8 @@ function show(glided: boolean): void {
   if (glided) {
     glide.to(viewNow());
   } else {
+    // A view set at once, as his hands set it, owes the keys no follow.
+    owed = false;
     glide.set(viewNow());
     drawWeb(true);
   }
