@@ -1844,7 +1844,11 @@ The lines are:
     each, the first too. So a run the far node refused was sent none
     of its input, one piece at most is on its way, and the end asked
     waits on its node for none. A `Feed` said with no `FeedTaken`
-    before it stops the run, its asker told why. No clock bounds the
+    before it stops the run, its asker told why. A `FeedTaken` said
+    again is paid as a `fed` written again is (The Socket, `Carry`):
+    nothing more while the asking end waits on its asker for the
+    piece the first is owed, and the next piece once that one went.
+    No clock bounds the
     wait for a `FeedTaken`: the run's end or the link's ends it, and
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a room
