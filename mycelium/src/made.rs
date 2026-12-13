@@ -1099,6 +1099,9 @@ mod tests {
     use super::*;
     use crate::offer::Shape;
 
+    // The list of the machines made for agents, by either of its names.
+    mod agent_machines;
+
     /// A program at `dir`'s `provider` running `body`.
     fn provider(dir: &Path, body: &str) -> String {
         let program = dir.join("provider");
