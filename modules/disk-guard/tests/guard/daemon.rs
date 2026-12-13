@@ -3851,6 +3851,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         band: Band::Filling,
         end: "exhausted".to_owned(),
         freed: 0,
+        unmeasured: 0,
         failing: None,
     };
     let status = Status {

@@ -227,8 +227,9 @@ pub struct Report {
     pub unmeasured: u64,
     /// The times it settled to measure: once a batch for a pass reaching
     /// for room, and for a routine one once for as many batches as
-    /// together predict enough for a measure to mean anything.
-    pub batches: usize,
+    /// together predict enough for a measure to mean anything. Not the
+    /// batches it took, which `Unmeasured` counts for itself.
+    pub settles: usize,
     /// The seconds it waited for those to settle. A pass that can wait
     /// waits out the filesystem's own commit for each, so one take can
     /// cost half a minute here that no row otherwise says.
@@ -252,7 +253,7 @@ impl Report {
             band,
             freed: 0,
             unmeasured: 0,
-            batches: 0,
+            settles: 0,
             settled: 0.0,
             due: 0,
             unmeasured_for: None,
@@ -283,10 +284,13 @@ impl Acted {
 }
 
 /// How a pass on a disk at least filling went wrong where nobody would
-/// see it: what it tried all failed or was kept and it freed nothing, or
-/// something it ran timed out. On 11 November a laptop's system guard
-/// went 90 minutes with every delete of the store's garbage refused,
-/// saying only that it had nothing left to clear.
+/// see it: what it tried all failed or was kept and it took nothing, or
+/// something it ran timed out. What a pass took and never measured is
+/// taken: a routine pass measures once for many batches, so one stopped
+/// before that holds `freed` 0 beside hundreds of takes. On 11 November
+/// a laptop's system guard went 90 minutes with every delete of the
+/// store's garbage refused, saying only that it had nothing left to
+/// clear.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Failing {
     /// What it tried and didn't keep on judging again.
@@ -307,6 +311,10 @@ pub fn timed_out(why: &str) -> bool {
 /// between the listing and the delete, and the guard mends it by listing
 /// again, or, for the batch of what came alive before, by holding what it
 /// met longer. On 14 November each of two switches left an error line so.
+///
+/// What a pass took and never measured counts as taken by its listed
+/// size. A command lists none, so one stopped as its own measure settles
+/// still reads as a pass that took nothing.
 pub fn failing(report: &Report) -> Option<Failing> {
     let failures: Vec<&str> = report
         .actions
@@ -323,7 +331,8 @@ pub fn failing(report: &Report) -> Option<Failing> {
         .iter()
         .filter(|acted| !matches!(acted.outcome, Outcome::Kept(_)))
         .count();
-    (report.band >= Band::Filling && (report.freed == 0 || timed_out)).then(|| Failing {
+    let took_nothing = report.freed == 0 && report.unmeasured == 0;
+    (report.band >= Band::Filling && (took_nothing || timed_out)).then(|| Failing {
         tried,
         failed: failures.len(),
         timed_out,
@@ -353,10 +362,19 @@ fn gist(why: &str) -> String {
 /// The error line a failing pass leaves in the guard's log, said at
 /// `when`.
 pub fn failed_line(failing: &Failing, report: &Report, when: &str) -> String {
-    let freed = if report.freed == 0 {
-        "freed nothing".to_owned()
-    } else {
-        format!("freed only {}", crate::units::shown(report.freed))
+    let shown = crate::units::shown;
+    let freed = match (report.freed, report.unmeasured) {
+        (0, 0) => "freed nothing".to_owned(),
+        (0, unmeasured) => format!(
+            "took {} as listed and measured none of it",
+            shown(unmeasured)
+        ),
+        (freed, 0) => format!("freed only {}", shown(freed)),
+        (freed, unmeasured) => format!(
+            "freed only {}, with {} more as listed taken and never measured",
+            shown(freed),
+            shown(unmeasured)
+        ),
     };
     let timing = if failing.timed_out {
         ", one timing out"
