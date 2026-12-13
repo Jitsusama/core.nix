@@ -56,17 +56,24 @@ fn the_files_a_process_holds_open_are_read_by_name_and_only_a_logs_name_is_looke
 // under a silent mount kept it waiting. The kernel's word of an
 // opening asks no mount and says the lock and the file's number, so
 // it is read first, and a file is looked at only where that word
-// says it is locked whole and numbered as the claim is.
+// says it is locked whole and numbered as the claim is. Two mounts
+// number their files apart, so such a file could still lie under a
+// silent one: the name the kernel gives the opening asks no mount
+// either, and only a file named as the claim is is looked at.
 #[test]
 fn a_file_a_links_end_holds_open_is_looked_at_only_once_the_kernel_says_it_is_locked() {
-    let body = runs("node/nowhere/mod.rs", "\nfn holds(");
+    let body = runs("node/nowhere/claimed.rs", "\npub(super) fn holds(");
     let body = body.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         body.contains(r#"fs::read_to_string(process.join("fdinfo")"#),
         "what the kernel says of each opening is read"
     );
     assert!(
-        body.contains(".is_ok_and(locked) && fs::metadata(entry.path())"),
-        "and a file is looked at only after it, where it says the lock"
+        body.contains(".is_ok_and(locked) && fs::read_link(entry.path()).is_ok_and(named)"),
+        "and the name of the opening only after it, where it says the lock"
+    );
+    assert!(
+        body.contains(".is_ok_and(named) && fs::metadata(entry.path())"),
+        "and a file is looked at only after both, where it is named as the claim is"
     );
 }
