@@ -174,6 +174,19 @@ fn a_machine_launching_under(dir: &Path, theirs: &Path) -> Shared<Memory> {
     link
 }
 
+/// An asker the node vouches for as an agent at the plain fence, as
+/// it does a session's whose ask its worker socket took. One no
+/// session claims, as a case's own is, is judged a strict agent, and
+/// the cases that vouch so are of a run at the plain fence.
+fn at_the_plain_fence() -> Arc<Vouched> {
+    Arc::new(Vouched {
+        by: By::Agent(crate::declared::Kind::Fence),
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    })
+}
+
 /// Where a run of `pwd -P` that `link` takes says it stood.
 async fn stood(link: &Shared<Memory>, asked: Run) -> PathBuf {
     let (_, said) = link.run(asked).await.expect("it is taken");
@@ -194,7 +207,8 @@ async fn stood(link: &Shared<Memory>, asked: Run) -> PathBuf {
 async fn an_agents_run_naming_no_folder_and_told_no_scratch_begins_in_its_launchers_home() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let theirs = dir.path().join("theirs");
-    let link = a_machine_launching_under(dir.path(), &theirs);
+    let mut link = a_machine_launching_under(dir.path(), &theirs);
+    link.vouched = Some(at_the_plain_fence());
     assert_eq!(
         stood(&link, a_cells_run(None)).await,
         theirs.canonicalize().expect("it resolves"),
@@ -231,6 +245,57 @@ async fn an_agents_run_finds_the_folder_it_names_under_the_home_its_launcher_run
     );
 }
 
+/// A cell's run on skiff of `command`, asked of its own node in the
+/// strict fence, naming `folder` or none, and no quest.
+fn a_strict_run(folder: Option<&Path>, command: &[&str]) -> Run {
+    Run {
+        command: command.iter().map(|&word| word.to_owned()).collect(),
+        by: Some(By::Agent(crate::declared::Kind::Strict)),
+        ..a_cells_run(folder)
+    }
+}
+
+// A session's reader is asked as a run of the agent's own program,
+// naming no folder and no quest: `pi --review` and what it reads. A
+// worker machine's launcher takes a run of that program to the door
+// a session begins by, which begins it in a home of its own, so it
+// is begun whatever fence it is taken in, strict among them. The
+// program is on no test's path, so the case reads that it was begun
+// and ended as its shell ended it, not how.
+#[tokio::test]
+async fn a_strict_run_of_the_agents_own_program_naming_no_folder_is_begun() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let theirs = dir.path().join("theirs");
+    let link = a_machine_launching_under(dir.path(), &theirs);
+    let reads = ["pi", "--review", "--repo", "/var/empty", "--commit", "0"];
+    let began = link.run(a_strict_run(None, &reads)).await;
+    let (on, said) = began.expect("it is taken, naming no folder and told no scratch");
+    assert_eq!(on, "skiff", "it runs on the machine it was asked of");
+    let (_, ended) = heard(said).await;
+    assert!(
+        matches!(ended, Ran::Exited(_)),
+        "it was begun, and ended as its shell ended it: {ended:?}"
+    );
+}
+
+// And a strict run of any other command that names its folder begins
+// in it, as the fence lets it: what a run refused for naming none is
+// told to ask, asked.
+#[tokio::test]
+async fn a_strict_run_that_names_its_folder_begins_in_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let theirs = dir.path().join("theirs");
+    let link = a_machine_launching_under(dir.path(), &theirs);
+    let work = dir.path().join("work");
+    fs::create_dir(&work).expect("made");
+    let asked = a_strict_run(Some(&work), &["/bin/sh", "-c", "pwd -P"]);
+    assert_eq!(
+        stood(&link, asked).await,
+        work.canonicalize().expect("it resolves"),
+        "in the folder it named"
+    );
+}
+
 /// An account no machine's records hold, so what a launcher running
 /// as it can enter is never judged, as on a machine whose launcher's
 /// account enters a folder the node's own can't.
@@ -258,11 +323,13 @@ async fn a_run_in_a_folder_the_nodes_own_account_cant_enter_is_refused_first() {
     let mut link = a_machine_launching_under(dir.path(), &within);
     link.launches_as = Some(UNRECORDED);
     fs::set_permissions(&theirs, fs::Permissions::from_mode(0o600)).expect("closed");
+    link.vouched = Some(at_the_plain_fence());
     let why = refused(&link, a_cells_run(None)).await;
     assert!(
         bars_its_node(&why, &within, &theirs),
         "naming the folder, the account and what stops it: {why}"
     );
+    link.vouched = None;
     let why = refused(&link, a_cells_run_in(&theirs)).await;
     assert!(
         bars_its_node(&why, &theirs, &theirs),
@@ -296,7 +363,8 @@ async fn a_run_in_a_folder_the_nodes_own_account_cant_enter_is_refused_first() {
 async fn a_run_that_would_begin_in_no_folder_is_refused_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let theirs = dir.path().join("theirs");
-    let link = a_machine_launching_under(dir.path(), &theirs);
+    let mut link = a_machine_launching_under(dir.path(), &theirs);
+    link.vouched = Some(at_the_plain_fence());
     fs::remove_dir(&theirs).expect("gone");
     let why = refused(&link, a_cells_run(None)).await;
     assert_eq!(why, no_folder_at(&theirs), "naming the folder that is none");
