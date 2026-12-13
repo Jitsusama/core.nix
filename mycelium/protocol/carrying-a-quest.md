@@ -2393,12 +2393,15 @@ or a heavy run, or whose quest runs elsewhere too stays. So does one
 it can't tell any of these of, and one parked that neither a holder
 nor a host keeps, since nothing would wake it to be told.
 A session whose presence says
-`"refusesRooms": "WHY"`, a line of its own words for why it would
+`"refusesCarry": "WHY"`, a line of its own words for why it would
 refuse a carry to a room, as one holding a tree no room takes, is
 carried nowhere by a look, which says its words and counts no carry
 for it; said in any other shape but `null`, it can't be read, which
 keeps it too: an empty or blank line, and `false`, are such shapes,
 so a session that would refuse none removes the key or says `null`.
+A harness before that key said the same under `"refusesRooms"`,
+which a look reads in the same way where `"refusesCarry"` is absent
+or `null`, and not at all where it says anything.
 It is still put to sleep as any is, so on a room, whose look puts
 none to sleep, a look eases its machine by it in no way.
 A session waiting on a secret's release
