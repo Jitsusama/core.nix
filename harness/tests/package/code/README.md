@@ -9,19 +9,18 @@ marked as one platform's alone names Linux, and googleapis' types come from each
 typecheck reads six APIs rather than 328, and the model providers'
 SDKs stay out of it. That no file names what builds on the package (a
 machine, an employer, a machine repository or the work's own) is
-core.nix's to hold, by its `stands-alone` check over this folder.
+core.nix's to hold, by its `stands-alone` and `stands-alone-waits`
+checks over this folder.
 
 Three lists wait here and only shrink: `long-files-waiting.txt`, the long
 files not yet split, `suppressions-waiting.txt`, each file's suppression
 comments not yet fixed away, and `embedded-programs.txt`, the programs
 still written inside another file. Nothing imports the first two rules
 for `pnpm check` to reach, so `scripts/merge-gate.sh` runs main's copy of
-the first two at every merge, with main's `package-files.ts`, which lists
-the package's files for them as code-health does. They judge the tree the
+them at every merge, with main's `package-files.ts`, which lists the
+package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays
-off. The third, the names', runs under `pnpm test` alone until it leaves
-this folder: core.nix's `stands-alone` and `stands-alone-waits` checks
-read the folder's every file for the same names.
+off.
 
 `package-files.test.ts` holds that list to what git keeps of the package
 whether it is a repository's top or a folder of one, and the package's
