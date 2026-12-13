@@ -16,9 +16,15 @@ use super::opens;
 /// began as asked. Begun elsewhere, it is on a machine that makes no
 /// such folder, as a worker machine, whose launcher begins each session
 /// with no tree in its sessions' home and passes over the guard: said as
-/// that, since the folder asked is none that machine lacked.
+/// that, since the folder asked is none that machine lacked. Nothing
+/// either where the node says a launcher began it, or a tree was cut
+/// for it: the folder it answers is then not where the session began,
+/// which that node can't read, so no folder is judged.
 pub(super) fn began_elsewhere(folders: &[PathBuf], started: &Started) -> Option<String> {
     use mycelium::sprout::{is_sprout_id, own_folder, own_id};
+    if started.launched || started.tree.is_some() {
+        return None;
+    }
     let began = &started.folder;
     if folders.iter().any(|judged| began.ends_with(judged)) {
         return None;
@@ -43,18 +49,29 @@ pub(super) fn began_elsewhere(folders: &[PathBuf], started: &Started) -> Option<
 }
 
 /// What `mycelium sprout` says of where `started` began, the line
-/// before its last: the machine and the folder, and after them the
+/// before its last: the machine, and the tree cut for it, by its name
+/// and its zone, where the node says one; else, where the node says a
+/// launcher began it, the folder that launcher was asked to begin it
+/// in, said as that; else the folder it began in. After them come the
 /// words that join the hold only where the last line has none that
 /// open the session ([`opens`]), since it then sends the person to
 /// them. On a worker machine they are that machine's program and its
-/// whole command, hundreds of letters nobody types, and until 11 December
-/// 2026 they stood above the one line the person acts on.
+/// whole command, hundreds of letters nobody types, which would stand
+/// above the one line the person acts on.
 pub(super) fn started_said(started: &Started) -> String {
-    let began = format!(
-        "started on {} in {}",
-        started.machine,
-        started.folder.display()
-    );
+    let on = &started.machine;
+    let folder = started.folder.display();
+    let began = match &started.tree {
+        Some(tree) => format!(
+            "started on {on} in a tree {} cut for {}",
+            tree.name,
+            tree.zone.display()
+        ),
+        None if started.launched => {
+            format!("started on {on}; its launcher was asked to begin it in {folder}")
+        }
+        None => format!("started on {on} in {folder}"),
+    };
     if opens(started.address.as_deref()) {
         began
     } else {

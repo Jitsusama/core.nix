@@ -452,7 +452,11 @@ reader.
   saying a key it doesn't know, read all the same; and, asked
   `--in none` for work with no repository, the same last line, the
   folder of its own it began in said the line before, and where a
-  room began it in its sessions' home, that said as what it is
+  worker machine began it in its sessions' home, that said as what
+  it is; and, of a session a launcher began, the tree cut for it by
+  its name and its zone, or the folder that launcher was asked
+  for, with no word of a folder not asked, and both as the node
+  said them with `-o json`
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
