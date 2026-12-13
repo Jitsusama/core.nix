@@ -3690,9 +3690,9 @@ pub(crate) mod tests {
             vec![Taint {
                 key: "room-unsaid".to_owned(),
                 effect: Effect::PreferNot,
-                why: format!("its room doesn't say what a session there would lack ({word})"),
+                why: format!("it doesn't say what a session there would lack ({word})"),
             }],
-            "it would rather not, and says why in the room's own word"
+            "it would rather not, its why holding the word its node said"
         );
         assert!(
             taints(&skiff)

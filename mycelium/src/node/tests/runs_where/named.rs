@@ -479,32 +479,34 @@ async fn a_key_that_isnt_one_plain_word_ends_on_who_mends_it_and_no_flag() {
     }
 }
 
-/// Why a machine whose room lacks a feed says it refuses a start.
+/// Why a machine whose own record says a session there would lack
+/// a feed says it refuses a start.
 const LACKS_FEED: &str = "its own record says a session there would lack feed (key lacks-feed); no \
                           run is kept off";
 
-/// Osprey, its room saying a session there would lack a feed.
+/// Osprey, its own record saying a session there would lack a feed.
 fn osprey_lacking_a_feed() -> facts::Machine {
     let mut osprey = saying_two_of_eight("osprey");
     osprey.room.as_mut().expect("a room").lacks = Some(vec!["feed".to_owned()]);
     osprey
 }
 
-// A start that tolerates what a room lacks lands a session there
-// that fails in its first minute, so the flag is told to nobody:
-// the lack is said as it was, its key in its why, and the refusal
-// ends on whose it is to mend, the start that is taken meanwhile
-// and who is told.
+// A start that tolerates what a session on a machine would lack
+// lands one there that fails in its first minute, so the flag is
+// told to nobody: the lack is said as it was, its key in its why,
+// and the refusal ends on whose it is to mend, the start that is
+// taken meanwhile and who is told.
 #[tokio::test]
 async fn a_start_its_machines_room_lacks_a_thing_for_is_told_who_mends_it_and_no_flag() {
     assert_eq!(
         osprey_weighed_ahead(osprey_lacking_a_feed()).await,
         Some(format!(
-            "nowhere: osprey refuses: {LACKS_FEED}; what its room lacks is for whoever keeps \
-             osprey to mend, and a start that names no machine goes wherever one takes it: {}",
+            "nowhere: osprey refuses: {LACKS_FEED}; what a session there would lack is for \
+             whoever keeps osprey to mend, and a start that names no machine goes wherever \
+             one takes it: {}",
             crate::acts::TELLS
         )),
-        "a start osprey's room lacks a feed for is told the lack as it was, no flag that \
+        "a start that would lack a feed on osprey is told the lack as it was, no flag that \
          would land it there to fail, and what mends it"
     );
 }
@@ -519,13 +521,13 @@ async fn a_lack_beside_a_taint_is_told_no_flag_and_ends_as_a_lack_does() {
         osprey_weighed_ahead(osprey).await,
         Some(format!(
             "nowhere: osprey refuses: {LACKS_FEED}, and takes only work that tolerates \
-             stepping, since not yet keyed and at main; what its room lacks is for whoever \
-             keeps osprey to mend, and a start that names no machine goes wherever one \
-             takes it: {}",
+             stepping, since not yet keyed and at main; what a session there would lack is \
+             for whoever keeps osprey to mend, and a start that names no machine goes \
+             wherever one takes it: {}",
             crate::acts::TELLS
         )),
-        "a start osprey refuses by a taint and by what its room lacks is told the lack, the \
-         taint after it with no flag, and what mends the lack"
+        "a start osprey refuses by a taint and by what a session there would lack is told \
+         the lack, the taint after it with no flag, and what mends the lack"
     );
 }
 
