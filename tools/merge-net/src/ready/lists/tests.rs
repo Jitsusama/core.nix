@@ -240,8 +240,8 @@ pub(super) fn weighed(
 }
 
 /// How a refusal opens.
-pub(super) const MOVES: &str = "19d3faf73563 moves mycelium/, whose counts only fall, and main's copy of \
-                     mycelium/scripts/merge-gate.sh";
+pub(super) const MOVES: &str = "19d3faf73563 moves mycelium/, whose counts only fall, and main's \
+                                copy of mycelium/scripts/merge-gate.sh";
 
 #[test]
 fn a_line_of_the_heads_is_refused_where_main_is_a_yes_or_ends_on_another_line() {
@@ -396,7 +396,7 @@ const NEWER: &str = "7a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
 /// What a head is told where the script answers `of_head` of what it
 /// lands as and `of_main` of main itself, and main as the script
 /// fetched it has `moved` since or hasn't.
-fn told_over(of_head: &Said, of_main: &Said, moved: bool) -> Result<Option<String>, No> {
+pub(super) fn told_over(of_head: &Said, of_main: &Said, moved: bool) -> Result<Option<String>, No> {
     over(
         HEAD,
         MAIN,
