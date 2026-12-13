@@ -13,7 +13,7 @@
   a move before the page draws keeping the ask and the address, the address never left
   naming a machine that isn't open, a reading that tells the machines in another order or
   would fold the open row moving none, a drawing with nothing read folding none, a cloud
-  room the reader holds staying in its part while it takes a cell or goes out of reach, a
+  machine the reader holds staying in its part while it takes a cell or goes out of reach, a
   part's rows standing by name, a reading setting what changed in an open row in place,
   taking no selection and no press with it, a row that goes taking only itself and moving
   no row that stays, a selection or focus in one after it kept, a note that goes leaving
@@ -26,8 +26,8 @@
   it draws, and at the scale it was drawn at, 107 machines, only the open rows drawn, a machine
   at rest saying the room it has left with that reading the brightest, a part of the cloud on
   the ground just under it, said in words on a phone and where no pointer can rest, a
-  room's fullest reading said in words
-  only where it is filling and seen whole, a room's processor said in cores, and each of
+  machine's fullest reading said in words
+  only where it is filling and seen whole, a machine's processor said in cores, and each of
   the drawing's states, the line naming those stopped and a machine named before its record
   keeping the skill's rules at rest, its words' contrast, every mark on its words' first line
   and every figure at one edge at a phone's width and a desk's, as does the fold of a fleet
