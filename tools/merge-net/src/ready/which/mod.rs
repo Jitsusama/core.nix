@@ -67,9 +67,13 @@
 //! A git that couldn't make the merge, or gave no id for a file's
 //! change at the head, is no conflict and no moved id: the head is
 //! told its road wasn't read, and that it is its writer's to read.
+//!
+//! Whether a run made on a merge's tree still stands once main has
+//! moved past the main it was made with is told beside the road
+//! (`past.rs`).
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::state::short;
@@ -615,11 +619,38 @@ pub(super) fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<S
     }
 }
 
-/// [`told`] of `commit`, which moves `moves` under the folder, by
-/// what git says of it and `main` in the repository at `repo`: each
-/// id as the folder's binding makes it, the path taken from the
-/// folder. What git failed at, where it did.
-fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String, String> {
+/// What git says of a head and the main it was read against.
+pub(super) struct Meeting {
+    /// The repository's top, or where it was asked, having none.
+    pub repo: PathBuf,
+    /// The main, by its whole name.
+    pub main: String,
+    /// Their merge base.
+    pub base: String,
+    /// The tree git merges the two as, where main moved a file of
+    /// the head's and the two merge with no conflict.
+    pub tree: Option<String>,
+    /// The head's files main moved too, each with its ids.
+    pub shared: Vec<Shared>,
+}
+
+/// Whether a shared file's change stands over the merge as at the
+/// head: by its id, or, for a file of Rust whose id moved, by the id
+/// of its own lines alone.
+pub(super) fn stands(shared: &Shared) -> bool {
+    !apart(shared) || (shared.merged.is_some() && shared.own.as_ref().is_some_and(Own::same))
+}
+
+/// Where `commit`, which moves `moves` under the folder, meets `main`
+/// in the repository at `repo`: each id as the folder's binding makes
+/// it, the path taken from the folder. What git failed at, where it
+/// did.
+pub(super) fn meet(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    moves: &[&str],
+) -> Result<Meeting, String> {
     // Git reads a path from the folder it runs in, and the folder's
     // writers ask from inside it: there each id's diff would name no
     // file. A repository with no checkout has no folder to be below.
@@ -687,15 +718,29 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
         }
         shared.push(read);
     }
+    Ok(Meeting {
+        repo: repo.to_owned(),
+        main,
+        base,
+        tree,
+        shared,
+    })
+}
+
+/// [`told`] of `commit`, which moves `moves` under the folder, by
+/// what git says of it and `main` in the repository at `repo`. What
+/// git failed at, where it did.
+fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String, String> {
+    let met = meet(repo, commit, main, moves)?;
     let road = told(&Under {
         head: commit,
-        main: &main,
-        base: &base,
+        main: &met.main,
+        base: &met.base,
         moves: moves.len(),
-        shared: &shared,
-        tree: tree.as_deref(),
+        shared: &met.shared,
+        tree: met.tree.as_deref(),
     });
-    Ok(match lays_a_taker(repo, &base, commit, moves) {
+    Ok(match lays_a_taker(&met.repo, &met.base, commit, moves) {
         Some(besides) => format!("{road}; and {besides}"),
         None => road,
     })
@@ -724,6 +769,8 @@ pub fn here(repo: &Path, commit: &str, main: &str, files: &[String]) -> Option<S
         )
     }))
 }
+
+pub mod past;
 
 #[cfg(test)]
 mod own_tests;

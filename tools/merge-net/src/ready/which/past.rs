@@ -1,0 +1,432 @@
+//! Whether a run made on a merge's tree still stands once main has
+//! moved past the main it was made with: told, term by term, and
+//! never refused.
+//!
+//! The road (`mod.rs`) asks a run on the merge's tree made since main
+//! last moved one of the head's files. On 13 December 2026 a head
+//! stood 28 minutes past its yes and spent three green runs, each
+//! stale as it ended, main having moved a file of its four times in
+//! an hour. Mycelium's lead ruled that a head may land on a green run
+//! main has moved past where four terms hold, and until this was
+//! written a writer counted them by hand.
+//!
+//! The writer names the main its run was made with in [`RAN_WITH`],
+//! and what main moved since is read from there; with none named it
+//! is read since the head's base, which asks more. Where main moved
+//! none of the head's files since, a named run stands as it is.
+//!
+//! The terms. (1) Git merges the head with main with no conflict and
+//! each file both moved since their base reads the same over that
+//! merge as at the head, as the road reads it. (2) In each file both
+//! moved since the run, no line main changed lies ten lines or fewer
+//! from one the head changed, in the merged file. (3) No name and no
+//! quoted string the head takes out is in a line main added since.
+//! (4) `cargo check --all-targets` ends 0 on the merge's tree: not
+//! run here yet, so the head is told the tree to run it on.
+//!
+//! Each is plain reading. A line main changed is one the merge's tree
+//! holds that the merge of the head with the run's main doesn't, and
+//! a line the head changed one that main doesn't hold; a change that
+//! only takes lines out lies at the line before them and the next. A
+//! name is what a line the head takes out of a file of Rust defines
+//! (`past/words.rs`) and no line the head lays defines again, counted
+//! as a whole word; a string is one a line the head takes out holds
+//! and no line it lays does, counted as it is written. So a method
+//! named as a hundred others are fails the term where main lays a
+//! line with that word, and the run is made again as it was before.
+//!
+//! This judges nothing and reads no run: that the run named was
+//! green is its writer's to say.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
+use std::path::Path;
+
+use super::{JUDGED, Meeting, REMADE, files, listed, shown};
+use crate::ready::plainly;
+use crate::state::short;
+
+mod lines;
+mod words;
+
+/// The word of an ask's environment that names the main a merge's
+/// tree was run with.
+pub const RAN_WITH: &str = "MERGED_RUN_MAIN";
+
+/// How many lines from one of the head's a line of main's is near.
+const NEAR: usize = 10;
+
+/// What a head hears of the fourth term, which nothing here runs.
+const CHECK: &str = "(4) not run here: `cargo check --all-targets` in mycelium/ on that tree is \
+     its writer's to run and to say with its end";
+
+/// Where the terms are read from: the main a run was made with, or
+/// the head's base, and what the head is told of which.
+struct Since {
+    /// The commit main's moves are read from.
+    at: String,
+    /// What the head is told of it.
+    said: String,
+}
+
+/// Whether `older` is `newer` or under it in the repository at
+/// `repo`, by git's own word.
+fn under(repo: &Path, older: &str, newer: &str) -> Result<bool, String> {
+    let asked = ["merge-base", "--is-ancestor", older, newer];
+    let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
+    let ran = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(asked)
+        .output()
+        .map_err(|error| failed(&error.to_string()))?;
+    match ran.status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => Err(failed(String::from_utf8_lossy(&ran.stderr).trim())),
+    }
+}
+
+/// Where `commit`'s terms are read from, `named` being what
+/// [`RAN_WITH`] holds: a main at or under the head's base is read as
+/// that base, and one off main's line is no main a tree was run with.
+fn since(met: &Meeting, commit: &str, named: Option<&str>) -> Result<Since, String> {
+    let head = short(commit);
+    let base = short(&met.base);
+    let Some(named) = named else {
+        return Ok(Since {
+            at: met.base.clone(),
+            said: format!(
+                "{RAN_WITH} names no main a merge's tree was run with, so this is read \
+                 since {base}, the base of {head}"
+            ),
+        });
+    };
+    let asked = format!("{named}^{{commit}}");
+    let ran = crate::git_at(&met.repo, &["rev-parse", "--verify", &asked])?;
+    if !under(&met.repo, &ran, &met.main)? {
+        return Err(format!(
+            "{RAN_WITH} names {}, which the main read, {}, doesn't hold",
+            short(&ran),
+            short(&met.main)
+        ));
+    }
+    if under(&met.repo, &ran, &met.base)? {
+        return Ok(Since {
+            said: format!(
+                "{RAN_WITH} names {}, which the base of {head} holds, so this is read since \
+                 that base, {base}",
+                short(&ran)
+            ),
+            at: met.base.clone(),
+        });
+    }
+    Ok(Since {
+        said: format!(
+            "{RAN_WITH} names {} as the main a merge's tree was run with",
+            short(&ran)
+        ),
+        at: ran,
+    })
+}
+
+/// `count` of `thing`, said as a count of them.
+fn counted(count: usize, thing: &str) -> String {
+    if count == 1 {
+        format!("1 {thing}")
+    } else {
+        format!("{count} {thing}s")
+    }
+}
+
+/// The lines from `first` to `last`, as they are said.
+fn span((first, last): (usize, usize)) -> String {
+    if first == last {
+        format!("line {first}")
+    } else {
+        format!("lines {first} to {last}")
+    }
+}
+
+/// How many lines lie from one span to the other: none where they
+/// share a line.
+fn apart(one: (usize, usize), other: (usize, usize)) -> usize {
+    if one.1 < other.0 {
+        other.0 - one.1
+    } else {
+        one.0.saturating_sub(other.1)
+    }
+}
+
+/// The first term: the tree git merges the two as, where it does
+/// with no conflict and each shared file's change stands over it;
+/// what failed, where one doesn't.
+fn same(met: &Meeting) -> Result<&str, String> {
+    let Some(tree) = met.tree.as_deref() else {
+        return Err("git merges the two only with a conflict".to_owned());
+    };
+    match met.shared.iter().find(|shared| !super::stands(shared)) {
+        None => Ok(tree),
+        Some(moved) => Err(format!(
+            "{}'s change reads {} at the head and {} over the merge git makes as the tree {}",
+            plainly(&moved.file),
+            shown(moved.at_head.as_deref()),
+            shown(moved.merged.as_deref()),
+            short(tree)
+        )),
+    }
+}
+
+/// The second term's failures: of each of `both` where a line main
+/// changed since the tree `ran` lies near one the head changed, in
+/// the merge's `tree`, the nearest two.
+fn near(met: &Meeting, tree: &str, ran: &str, both: &[&str]) -> Result<Vec<String>, String> {
+    let mut failed = Vec::new();
+    for &file in both {
+        let spans = |from: &str| {
+            lines::between(&met.repo, from, tree, Some(file)).map(|changes| {
+                changes
+                    .iter()
+                    .map(lines::Change::covers)
+                    .collect::<Vec<_>>()
+            })
+        };
+        let (heads, mains) = (spans(&met.main)?, spans(ran)?);
+        let nearest = heads
+            .iter()
+            .flat_map(|head| {
+                mains
+                    .iter()
+                    .map(move |main| (apart(*head, *main), head, main))
+            })
+            .min_by_key(|(lies, ..)| *lies);
+        if let Some((lies, head, main)) = nearest.filter(|(lies, ..)| *lies <= NEAR) {
+            failed.push(format!(
+                "in {} main's {} and the head's {} lie {} apart",
+                plainly(file),
+                span(*main),
+                span(*head),
+                counted(lies, "line")
+            ));
+        }
+    }
+    Ok(failed)
+}
+
+/// What a head takes out: each name and each quoted string, with the
+/// file it was first taken out of.
+#[derive(Default)]
+struct Taken {
+    /// The names lines it takes out define and none it lays does.
+    names: BTreeMap<String, String>,
+    /// The strings lines it takes out hold and none it lays does.
+    strings: BTreeMap<String, String>,
+}
+
+/// Whether git's name for a file is a file of Rust's.
+fn rust(file: &str) -> bool {
+    Path::new(file.trim_end_matches('"'))
+        .extension()
+        .is_some_and(|kind| kind == "rs")
+}
+
+/// What the changes `head` makes take out.
+fn taken(head: &[lines::Change]) -> Taken {
+    let laid = || head.iter().flat_map(|change| change.laid.iter());
+    let again: BTreeSet<&str> = head
+        .iter()
+        .filter(|change| rust(&change.file))
+        .flat_map(|change| change.laid.iter())
+        .filter_map(|line| words::defined(line))
+        .collect();
+    let mut taken = Taken::default();
+    for change in head {
+        for line in &change.out {
+            let name = words::defined(line).filter(|_| rust(&change.file));
+            if let Some(name) = name.filter(|name| !again.contains(name)) {
+                taken
+                    .names
+                    .entry(name.to_owned())
+                    .or_insert_with(|| change.file.clone());
+            }
+            for string in words::strings(line) {
+                if !laid().any(|line| line.contains(string)) {
+                    taken
+                        .strings
+                        .entry(string.to_owned())
+                        .or_insert_with(|| change.file.clone());
+                }
+            }
+        }
+    }
+    taken
+}
+
+/// How many of the lines `mains` lay `holds`, and where the first
+/// is: nothing where none does.
+fn found(mains: &[lines::Change], holds: &dyn Fn(&str) -> bool) -> Option<String> {
+    let mut held = mains.iter().flat_map(|change| {
+        (change.laid.iter().enumerate())
+            .filter(|(_, line)| holds(line))
+            .map(|(within, _)| (&change.file, change.at + within))
+    });
+    let (file, line) = held.next()?;
+    Some(format!(
+        "is in {} main added, the first {} line {line}",
+        counted(held.count() + 1, "line"),
+        plainly(file)
+    ))
+}
+
+/// The third term: how many names and strings `taken` holds and how
+/// many lines `mains` lay, where none of them holds one; each that a
+/// line holds, where one does.
+fn unnamed(taken: &Taken, mains: &[lines::Change]) -> Result<String, Vec<String>> {
+    let names = taken.names.iter().filter_map(|(name, file)| {
+        found(mains, &|line| words::holds(line, name))
+            .map(|held| format!("the name `{name}`, taken out of {}, {held}", plainly(file)))
+    });
+    let strings = taken.strings.iter().filter_map(|(string, file)| {
+        found(mains, &|line| line.contains(string.as_str())).map(|held| {
+            format!(
+                "the string {}, taken out of {}, {held}",
+                plainly(string),
+                plainly(file)
+            )
+        })
+    });
+    let failed: Vec<String> = names.chain(strings).collect();
+    if failed.is_empty() {
+        Ok(format!(
+            "none of the {} and {} the head takes out is in one of the {} main added since",
+            counted(taken.names.len(), "name"),
+            counted(taken.strings.len(), "quoted string"),
+            counted(mains.iter().map(|change| change.laid.len()).sum(), "line")
+        ))
+    } else {
+        Err(failed)
+    }
+}
+
+/// What `commit`, which moves `moves` under the folder, is told of a
+/// run main has moved past, `named` being what [`RAN_WITH`] holds:
+/// nothing where none is named and main moved no file of the head's.
+fn read(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    moves: &[&str],
+    named: Option<&str>,
+) -> Result<Option<String>, String> {
+    let met = super::meet(repo, commit, main, moves)?;
+    let head = short(commit);
+    let since = since(&met, commit, named)?;
+    let touched: BTreeSet<String> = crate::touched_in(&met.repo, &since.at, &met.main)?
+        .into_iter()
+        .collect();
+    let both: Vec<&str> = (moves.iter().copied())
+        .filter(|&file| touched.contains(file))
+        .collect();
+    let opens = format!(
+        "mycelium's run past: {}; main has moved to {} and with it {} of the {} {head} moves \
+         under {JUDGED}",
+        since.said,
+        short(&met.main),
+        if both.is_empty() {
+            "none".to_owned()
+        } else {
+            both.len().to_string()
+        },
+        files(moves.len())
+    );
+    if both.is_empty() {
+        return Ok(named.map(|_| format!("{opens}, so a run made on that merge's tree stands")));
+    }
+    let tree = match same(&met) {
+        Ok(tree) => tree,
+        Err(failed) => {
+            return Ok(Some(format!(
+                "{opens}: (1) FAILED: {failed}; (2) and (3) are read only over a merge whose \
+                 ids stand; so no run made before stands, and {REMADE}"
+            )));
+        }
+    };
+    let ran = super::merge_of(&met.repo, &since.at, commit)?.ok_or_else(|| {
+        format!(
+            "git merges {head} with {} only with a conflict, so no tree of theirs was run",
+            short(&since.at)
+        )
+    })?;
+    let second = near(&met, tree, &ran, &both)?;
+    let third = unnamed(
+        &taken(&lines::between(&met.repo, &met.base, commit, None)?),
+        &lines::between(&met.repo, &since.at, &met.main, None)?,
+    );
+    let stands = second.is_empty() && third.is_ok();
+    let second = if second.is_empty() {
+        format!(
+            "(2) passed: in the {} both moved since, no line main changed lies {NEAR} lines \
+             or fewer from one the head changed, in the merged file",
+            files(both.len())
+        )
+    } else {
+        format!("(2) FAILED: {}", listed(second.into_iter()))
+    };
+    let third = match third {
+        Ok(passed) => format!("(3) passed: {passed}"),
+        Err(failed) => format!("(3) FAILED: {}", listed(failed.into_iter())),
+    };
+    let ends = if stands {
+        "so a green run made on that merge's tree stands where (4) ends 0, and the head may \
+         land on it: the library's tests are laid whole on the landed merge at once, and a \
+         red there is its writer's revert"
+            .to_owned()
+    } else {
+        format!(
+            "so no run made before stands: what the road names is run again, on the tree {}",
+            short(tree)
+        )
+    };
+    Ok(Some(format!(
+        "{opens}: (1) passed: git merges the two with no conflict as the tree {} and each \
+         file's change reads the same over it as at the head; {second}; {third}; {CHECK}; \
+         {ends}",
+        short(tree)
+    )))
+}
+
+/// [`read`], of `commit`, whose change past `main` is `files`, in
+/// the repository at `repo`, by what [`RAN_WITH`] holds in `named`,
+/// this ask's environment: nothing where the head moves no file of
+/// the folder. Where git couldn't be read the head is told that, and
+/// whether a run stands is its writer's to read.
+#[must_use]
+pub fn here(
+    repo: &Path,
+    (commit, main): (&str, &str),
+    files: &[String],
+    named: &dyn Fn(&str) -> Option<OsString>,
+) -> Option<String> {
+    let moves: Vec<&str> = files
+        .iter()
+        .map(String::as_str)
+        .filter(|file| file.starts_with(JUDGED))
+        .collect();
+    if moves.is_empty() {
+        return None;
+    }
+    let named = named(RAN_WITH)
+        .map(|ran| ran.to_string_lossy().trim().to_owned())
+        .filter(|ran| !ran.is_empty());
+    read(repo, commit, main, &moves, named.as_deref()).unwrap_or_else(|why| {
+        Some(format!(
+            "mycelium's run past: whether a run made before main moved stands for {} wasn't \
+             read here, so that is its writer's to read by mycelium/AGENTS.md: {}",
+            short(commit),
+            plainly(&why)
+        ))
+    })
+}
+
+#[cfg(test)]
+mod tests;
