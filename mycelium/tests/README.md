@@ -21,8 +21,8 @@ reader.
   another account: a read that socket takes, what the holds ask of
   it and what asks no node each asked as before and refused
   nothing, and an act, and `holds kept`, asked where the worker
-  socket is the asker's own each asked of its node's socket; an act
-  a node alone does refused
+  socket is the asker's own, or its holder can't be told, each asked
+  of its node's socket; an act a node alone does refused
   whole, by each word of the command and whichever realm it is held
   in, saying whose the node is and who can ask it; a share, a carry
   and a run in a shape that socket doesn't take refused naming the

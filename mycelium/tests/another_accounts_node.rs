@@ -13,6 +13,9 @@ use std::process::{Command, Output, Stdio};
 /// The code a refusal ends with, by core.nix's terminal kit's table.
 const REFUSED: i32 = 77;
 
+/// The code a run ends with where no node answers, by the same table.
+const UNAVAILABLE: i32 = 69;
+
 /// A home whose node, were there one, would go by `skiff`: the name
 /// a node records for every command on its machine to read.
 fn home() -> tempfile::TempDir {
@@ -347,8 +350,38 @@ fn which_holds_the_askers_own_node_keeps_is_asked_of_its_socket() {
     );
     assert_eq!(
         ran.status.code(),
-        Some(69),
+        Some(UNAVAILABLE),
         "`holds kept` ends as no node answering where the worker socket is the asker's \
          own: {stderr}"
+    );
+}
+
+// A worker socket whose holder can't be told, neither it nor its
+// folder being there, is not said to be another account's: nothing
+// then says the node is, so which holds it keeps is asked of the
+// node's socket as where the socket is the asker's own.
+#[test]
+fn which_holds_a_node_keeps_is_asked_of_its_socket_where_no_holder_can_be_told() {
+    let home = home();
+    let worker = home.path().join("r/worker.sock");
+    assert!(
+        !home.path().join("r").exists(),
+        "the folder the worker socket would stand in is made by nothing here"
+    );
+    let ran = asked(home.path(), &worker, &["holds", "kept"]);
+    let stderr = said(&ran);
+    assert!(
+        stderr.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            home.path().join("r/mycelium/work.sock").display()
+        )),
+        "`holds kept` is asked of the node's own socket where the worker socket's \
+         holder can't be told: {stderr}"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(UNAVAILABLE),
+        "`holds kept` ends as no node answering where the worker socket's holder can't \
+         be told: {stderr}"
     );
 }
