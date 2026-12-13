@@ -123,6 +123,8 @@ pub use formed::Formed;
 pub(crate) mod document;
 mod given;
 mod glyph;
+mod holds_kept_in;
+pub use holds_kept_in::holds_kept_in;
 mod hub;
 mod hung_up;
 mod hyphae;
@@ -734,19 +736,6 @@ impl Drop for Socket {
             }
         }
     }
-}
-
-/// Makes `folder` the one a node keeps the lines of its holds in
-/// ([`comes_back`]): the folder itself and none above it, for this
-/// account alone. What it gives: a node told where to keep them
-/// says as it starts whether it can.
-///
-/// # Errors
-///
-/// When the folder can't be made, or one there is no folder, is
-/// another account's or is open to others, saying which.
-pub fn holds_kept_in(folder: &Path) -> Result<(), String> {
-    (comes_back::Kept::named(folder).made()).map_err(|error| error.to_string())
 }
 
 /// Binds the socket at `path` in a folder only this account can enter,
