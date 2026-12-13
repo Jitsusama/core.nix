@@ -2011,7 +2011,7 @@ impl Node {
     ///
     /// When the file isn't named whole from the root: the node would
     /// read it from whatever folder it was started in, find none there,
-    /// and say its room takes none.
+    /// and say its machine takes none.
     fn queue_record(&self) -> io::Result<Option<PathBuf>> {
         let told = self
             .queue_record
@@ -3033,7 +3033,7 @@ fn followed(
 }
 
 /// Prints what the node at `socket`, its own or the worker socket a
-/// session on a room is told, holds for the cell asked of, a record
+/// session on a worker machine is told, holds for the cell asked of, a record
 /// a line. A node that won't tell the asker to be that
 /// cell, and one that isn't there to ask, doesn't know the ask or
 /// wasn't started to answer it there, each end by a code of their own
@@ -3232,7 +3232,7 @@ struct Unsaid {
     deep: usize,
 }
 
-/// Hands the node at `socket`, its own or the worker socket a room's
+/// Hands the node at `socket`, its own or the worker socket a worker machine's
 /// reader is told, what the lines of `input` say the
 /// units of `source` hold, as many at once as a node takes and as many
 /// sayings a connection as a worker socket answers, and prints what
@@ -3439,7 +3439,7 @@ struct ReceptorWants {
 
 /// Prints the cover of `source` that the node at `socket` holds, a unit
 /// a line, asked of the worker socket `roomed` where this process is
-/// told one and has no node's socket, as a room's reader hasn't. Only
+/// told one and has no node's socket, as a worker machine's reader hasn't. Only
 /// a word that can't be a source is asked wrongly; the node failing,
 /// whatever way, is the run's failure. Every unit is read before any
 /// is printed and they go in one write, so only a write that itself
@@ -5753,7 +5753,7 @@ fn its_accounts_alone(socket: &Path, asked: &str) -> io::Result<()> {
 /// None from a node from before the ask, whose link works them out from
 /// its own environment as every link did then. Where no node serves
 /// there yet it looks again as `awaited` says, so long and so often,
-/// since a room's link can come in before its node serves and a link
+/// since a worker machine's link can come in before its node serves and a link
 /// ended before its hello is dialled again up to ten minutes apart; its
 /// node's answer is waited on no longer than what is left of that.
 ///
@@ -5762,7 +5762,7 @@ fn its_accounts_alone(socket: &Path, asked: &str) -> io::Result<()> {
 /// When no node serves there by then, it answers nothing in what is
 /// left, it knows the ask and refuses it, or it says a folder that isn't
 /// whole from the root: none gives the link leave to work the folders
-/// out for itself, which is what left a room's steers and shares where
+/// out for itself, which is what left a worker machine's steers and shares where
 /// its node never looks. And when what answers there runs as another
 /// account than `account`, or as none the system says ([`runs_as`]):
 /// it is asked nothing then, whoever asks. Until 10 December 2026 a
@@ -6530,7 +6530,7 @@ fn run_as_asked(
 /// name that machine chose ([`Keyed::FromAWay`]), and the maker's own
 /// is pinned by a hand. It is kept among the keys refused and told to
 /// no key. An attach by a hold's id or within a pi host is answered
-/// over such a line as over any: a room joins a session on the room
+/// over such a line as over any: a machine joins a session on the machine
 /// beside it by those, under its own link key, where its maker asks
 /// through it ([`join_through`]).
 const WAY_IS_NO_MAKERS: &str = "'s key here was pinned from a way passed on to this machine, \
@@ -6543,8 +6543,8 @@ const OPENS_ONLY_FOR: &str =
 
 /// How long a key's ask to open a session on another machine waits
 /// for this machine's node to serve and then to say where it keeps
-/// its record, and how often it looks: a room's sshd answers before
-/// its node serves as the room starts, and a node at work answers
+/// its record, and how often it looks: a worker machine's sshd answers before
+/// its node serves as the machine starts, and a node at work answers
 /// slower than it is looked for (round
 /// council-20261206T214342956-000066, F30).
 const MAKER_AWAITED: (std::time::Duration, std::time::Duration) = (SWARM_WITHIN, REALM_AWAITED.1);
@@ -6670,7 +6670,7 @@ fn maker_kept(socket: &Path, account: u32) -> io::Result<(Result<String, String>
 /// record of it was laid as the machine was made; or why it names
 /// none to open a session for. A record kept on the first word of an
 /// end that said it made this machine ([`Places::maker_said_first`])
-/// names none, as one that can't be read does: a room beside this one
+/// names none, as one that can't be read does: a machine beside this one
 /// may say that word before its maker does, and would be given a road
 /// through this machine by it.
 fn maker_laid(places: &Places) -> Result<String, String> {
@@ -6804,7 +6804,7 @@ fn said_to_join(
 /// Joins, from this terminal, the session held as `id` on `machine` by
 /// the words the node at `socket` says join it in `realm`, as a pinned
 /// key's ask is served ([`through_here`]), for a plain command: what
-/// `attach --through` asks of a room its node reaches by a provider's
+/// `attach --through` asks of a machine its node reaches by a provider's
 /// program, which runs it as this machine's own login. No maker is
 /// looked for, since no key asked: whoever runs a command here may
 /// read those words of the node and run them already, so this gives
@@ -6864,8 +6864,8 @@ fn attach_through_here(
 /// be answered by what the asker types for the session (round
 /// council-20261206T224446246-000069, F15). A terminal
 /// asked for and refused ends SSH with 255 and nothing run (read on
-/// OpenSSH 10.6p1, 6 December 2026), and a room's key is given none
-/// on the room beside it; and SSH with a terminal reads a `~` typed
+/// OpenSSH 10.6p1, 6 December 2026), and a machine's key is given none
+/// on the machine beside it; and SSH with a terminal reads a `~` typed
 /// after a newline as a word to itself, so what is typed would steer
 /// this machine's SSH and not only pass through it (round
 /// council-20261206T221624510-000067, F16 and F17). Words that run
@@ -6903,7 +6903,7 @@ fn asking_no_terminal(words: &[String]) -> Vec<String> {
 /// another machine, for the terminal a key's client asked through
 /// ([`through_here`]); it returns only when it can't, saying which
 /// words didn't run. The terminal is put in raw mode first and left
-/// so: a room's key is given no terminal on the room beside it, and
+/// so: a machine's key is given no terminal on the machine beside it, and
 /// the SSH those words run asks none ([`asking_no_terminal`]), so it
 /// leaves this one as it finds it, and found cooked, it would echo
 /// each key and hold each line back. Raw as it is found, it passes
@@ -7067,7 +7067,7 @@ fn both_ends(words: &str, most: usize) -> String {
 /// says them, so one may run past its most by its escapes and each
 /// length is of the words as they came: a key asks any bytes it
 /// likes, a name may be one a way passed on, and whoever reads the
-/// file may print a line of it (the security seat's row of 10
+/// file may print a line of it (the security session's row of 10
 /// December 2026, and the owner's order on it). What reads a line
 /// compares each as kept ([`told_lately`]).
 fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
@@ -7199,7 +7199,7 @@ const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_se
 /// key that pins its realm, so it joins only the realm this machine's node
 /// settled and never settles one itself. Where none is settled yet it
 /// waits as `awaited` says for its node ([`node_awaited`]), since a
-/// room's link can come in before its node has started, and a link
+/// worker machine's link can come in before its node has started, and a link
 /// refused before its hello is dialled again as one unheard, up to ten
 /// minutes apart. The end that opens it keeps a copy of each file it
 /// writes, so it marks that one has answered here, which turns the
@@ -7750,7 +7750,7 @@ fn drawn_networks(
 
 /// The worker socket a read of the realm goes through in place of the
 /// node's socket `node`: the one the node named to this process, as it
-/// names it to a session it holds on a room, where that session runs as
+/// names it to a session it holds on a worker machine, where that session runs as
 /// an account of its own with no node socket, and only where none is
 /// `named` and no node's socket is there.
 fn worker_socket_for_reads(
@@ -7776,7 +7776,7 @@ fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Op
 /// Whether `action` is one that asks the worker socket this process
 /// was told, where it asks one: a read of the realm or of what cells
 /// sense, a machine's cells or the networks drawn of them, a sprout
-/// below its own hold, a run on a room beside its own, a session's
+/// below its own hold, a run on a machine beside its own, a session's
 /// carry of itself, or its share of a quest to no machine by name.
 fn asks_worker(action: &Action) -> bool {
     let begins = match action {
@@ -7821,7 +7821,7 @@ fn read_roomed(action: &Action) -> bool {
 /// Whether a node's socket owned by the account `node` is passed over
 /// for the worker socket it was told, owned by the account `worker`,
 /// by a process of the account `me`; an owner is none where its
-/// socket couldn't be read. On a room the node is an account of its
+/// socket couldn't be read. On a worker machine the node is an account of its
 /// own and every lane another, in whose runtime folder a node's socket
 /// is looked for: one there that the lanes' account owns was put by a
 /// lane, and asked in the node's place it would answer every lane as
@@ -8536,9 +8536,9 @@ fn shared_within(
 }
 
 /// Keeps that a person gave the machine `to` the quest `quest` by
-/// hand, as a carry's gift of it is not, which lets a room's seats
+/// hand, as a carry's gift of it is not, which lets a machine's sessions
 /// arrive of themselves again where the quest was taken back from
-/// that room here ([`Places::keep_given_by_hand`]), `before` being
+/// that machine here ([`Places::keep_given_by_hand`]), `before` being
 /// when it was last taken back as this share read it before its gift.
 /// Where this gift lifts a taking back, stderr says so with what
 /// takes it back again, since a share that narrows a gift lifts it
@@ -8687,10 +8687,10 @@ fn runs_elsewhere(socket: &Path, quest: &str, here: &str) -> bool {
     carry::runs_on(&sessions, quest).is_ok_and(|from| from != here)
 }
 
-/// Asks this machine's node at `socket` to have the one seat of
-/// `quest` carried to the room `to` by the room it runs on, for the
+/// Asks this machine's node at `socket` to have the one session of
+/// `quest` carried to the machine `to` by the machine it runs on, for the
 /// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]):
-/// what a program on the machine that made both rooms types, and
+/// what a program on the machine that made both machines types, and
 /// from the person's own login the person's carry. A JSON line on
 /// standard output says so first, and that the carry is a node's,
 /// which ending this command doesn't stop. The last
@@ -9155,7 +9155,7 @@ fn tilde_as_home(named: PathBuf) -> PathBuf {
 /// command stands that `cwd` ends in already, and that isn't on this
 /// machine so made, is refused before anything is asked: said from
 /// within a zone of a tree, a zone's path names that path again below
-/// it, and a room told to cut a tree with such a zone cuts none.
+/// it, and a machine told to cut a tree with such a zone cuts none.
 /// Any other that isn't here is left to the node,
 /// which may know it on the machine the sprout goes to, and refuses
 /// it for a sprout judged here.
@@ -9564,9 +9564,9 @@ fn run_where_taken(
 
 /// Asks the node to run `command` where placement says `work` should go,
 /// writing what it writes as it comes, and ends as it ended, or as
-/// [`run_where_taken`] says where a machine turned it away. A room's
+/// [`run_where_taken`] says where a machine turned it away. A worker machine's
 /// session can't open the node's own socket, so a run that is a
-/// seat's ([`seats_room`]) asks the worker socket its node told it
+/// session's ([`seats_room`]) asks the worker socket its node told it
 /// for the realm it is held in, `below` ([`run_below`]); any other
 /// asks the node's own as ever.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
@@ -9903,8 +9903,8 @@ fn entries_answered(
     }
 }
 
-/// The room `asked` names where it is a run a room's seat asks of the
-/// room beside its own: one that needs that machine and nothing else,
+/// The machine `asked` names where it is a run a machine's session asks of the
+/// machine beside its own: one that needs that machine and nothing else,
 /// would rather and tolerates nothing, may not wait, says no time it
 /// lasts and names no folder, which is all a node takes of a run on
 /// its worker socket.
@@ -9922,11 +9922,11 @@ fn seats_room(asked: &Running) -> Option<String> {
 }
 
 /// Asks the worker socket at `worker` to run `command` on `room`, as
-/// a room's session does of the room beside its own: the node names
+/// a machine's session does of the machine beside its own: the node names
 /// the quest itself, as it lists the session that asks. It writes
 /// what the run writes as it comes and ends as it ended, or with
-/// [`DIDNT_RUN`], saying why, where the node asked that room nothing,
-/// the room ran nothing, or the node hung up before the run ended.
+/// [`DIDNT_RUN`], saying why, where the node asked that machine nothing,
+/// the machine ran nothing, or the node hung up before the run ended.
 fn run_below(worker: &Path, room: &str, command: &[String]) -> io::Result<ExitCode> {
     use std::io::BufRead as _;
     let ask = serde_json::json!({"Run": {"on": room, "command": command}});
@@ -10910,10 +10910,10 @@ fn cell_found<T>(
     found(cell, id, &stands)
 }
 
-/// A session opened through a room beside the machine that holds it.
+/// A session opened through a machine beside the one that holds it.
 #[derive(Debug, PartialEq, Eq)]
 struct Opened {
-    /// Its name, title and machine, the hold joined and the room it is
+    /// Its name, title and machine, the hold joined and the machine it is
     /// joined through, as said before it is joined.
     said: String,
     /// The machine that holds it.
@@ -11116,7 +11116,7 @@ fn attach_through(
 /// needn't end as SSH does when its way drops, so a join that ended
 /// in anything but 0 may have been cut off with the session's modes
 /// still set on this terminal, which are put back as after a drop.
-/// And a room whose build is from before `--through-here` reads it as
+/// And a machine whose build is from before `--through-here` reads it as
 /// a usage error, which would read here as this command's own (round
 /// council-20261207T055706156-000066, F20, F21).
 fn ended_plainly(room: &str, ended: u8) {
@@ -11477,12 +11477,12 @@ fn runtime() -> io::Result<tokio::runtime::Runtime> {
 }
 
 /// The word a take says of going onward, as the command line asked
-/// it: to `rooms`, to every room where `to_all`, or not at all.
+/// it: to `rooms`, to every machine where `to_all`, or not at all.
 ///
 /// # Errors
 ///
-/// When `--onward` was said with no rooms: the bare word, which names
-/// none and would have gone to every room.
+/// When `--onward` was said with no machines: the bare word, which names
+/// none and would have gone to every machine.
 fn onward_said(rooms: Option<Vec<String>>, to_all: bool) -> io::Result<mycelium::take::Onward> {
     use mycelium::take::Onward;
     let Some(rooms) = rooms else {
@@ -11495,7 +11495,7 @@ fn onward_said(rooms: Option<Vec<String>>, to_all: bool) -> io::Result<mycelium:
     Ok(Onward::To(rooms))
 }
 
-/// Why `holds kept` is answered to no session on a room.
+/// Why `holds kept` is answered to no session on a worker machine.
 const KEPT_ROOMED: &str = "which holds a node keeps is the node's to say, and this session \
                            reaches only the worker socket its node named to it, which answers \
                            no such ask: ask it as the node's own account, or of the room's hand";
@@ -11591,8 +11591,8 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// here, where its asker stands, but for the word that asks for no
 /// repository where nothing there is so named ([`says_none`]), which
 /// goes as said. Where a
-/// machine is named, a room beside this one as the node judges it,
-/// `--in` names the zone that room cuts a tree for, as `places` names
+/// machine is named, one beside this one as the node judges it,
+/// `--in` names the zone that machine cuts a tree for, as `places` names
 /// one or bare, and goes as said: no folder here is one there. Such a
 /// start goes under a name, the one `--once` gives or a fresh one, and
 /// an ask that fails or hears no answer says it, so asking again under
@@ -11808,7 +11808,7 @@ fn says_none(folder: &Path) -> bool {
 
 /// Ends the hold this command runs in, and prints the answer, failing
 /// where it is refused. Where a worker socket is named to it, as on a
-/// room, the node there is asked, and judges the ask by the process
+/// worker machine, the node there is asked, and judges the ask by the process
 /// the kernel names alone. Where none is, the hold its holder named it
 /// is ended as `holds ID end` ends it, by the node at `socket`; a
 /// terminal in no hold is told so, and what ends one.
@@ -11833,7 +11833,7 @@ fn end_own(socket: &Path) -> io::Result<()> {
 }
 
 /// Ends the lane held as `id` that this session's cell sprouted on a
-/// room beside its own, by asking the worker socket its node named to
+/// machine beside its own, by asking the worker socket its node named to
 /// it, which ends it only where its own book names that cell the
 /// start's starter. What `tree` says of the tree is for the hold an
 /// ended starter left, which only a node's own socket judges, so it is
@@ -11850,14 +11850,14 @@ fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
 }
 
 /// What `mycelium holds` says, ahead of why, where the hold a process
-/// runs in wasn't read of its node: a room's node gave none
+/// runs in wasn't read of its node: a worker machine's node gave none
 /// ([`held_roomed`]), or the process is named a worker socket that
 /// wasn't asked ([`own_hold_unasked`]). A hang-up notice repeats these
 /// words to the reader it sends to this command, so they are written
 /// here alone.
 const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its node";
 
-/// Prints what a session on a room reads of what is held: the record
+/// Prints what a session on a worker machine reads of what is held: the record
 /// of the hold it runs in, asked of its node at `worker`
 /// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
 /// alone, and after it each hold the session's own account holds in
@@ -11942,7 +11942,7 @@ fn own_held(worker: &Path) -> io::Result<hold::Held> {
 
 /// Names `command` as what the hold this command runs in starts with
 /// next, at once as its program next parks where `at_once`. Where a
-/// worker socket is named to it, as on a room, the node there is
+/// worker socket is named to it, as on a worker machine, the node there is
 /// asked: the held folder is the node's alone, so a session there
 /// can't write the file itself. Where none is, the folder is this
 /// account's own and the holder named the file to what it holds, so
@@ -11965,7 +11965,7 @@ fn again_own(command: &[String], at_once: bool) -> io::Result<()> {
 
 /// Has the node mark the hold this command runs in as parked, by
 /// asking the worker socket it named: a program writes that mark just
-/// before it quits to park, in a folder that on a room is the node's
+/// before it quits to park, in a folder that on a worker machine is the node's
 /// alone, so a session there can't. Where none is named, the mark is
 /// written in the file its holder named it ([`hold::say_parked`]).
 fn park_own() -> io::Result<()> {
@@ -11995,7 +11995,7 @@ const STOOD_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
 /// tree, by asking the worker socket it named, once and for no longer
 /// than [`STOOD_WITHIN`]: the words that cut a start's tree run this
 /// where a cut failed and the command begins where it stood, and on a
-/// room they may not write in the folder of holds. Where no socket is
+/// worker machine they may not write in the folder of holds. Where no socket is
 /// named, the mark is written beside the parked mark its holder
 /// named ([`hold::stood::say_stood`]).
 fn stood_own() -> io::Result<()> {
@@ -12012,9 +12012,9 @@ fn stood_own() -> io::Result<()> {
     ))
 }
 
-/// Has the node carry the seat this command runs in to `to`, a room
+/// Has the node carry the session this command runs in to `to`, a machine
 /// beside its own, for `quest` and the reason `why`, by asking the
-/// worker socket it named: the node tells the seat to carry its work
+/// worker socket it named: the node tells the session to carry its work
 /// and end, and carries it on. It prints what the node answered, and
 /// fails with the node's why where it carries nothing: a node started
 /// before it took one says so in words of its own, which this reads
@@ -12034,7 +12034,7 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
     })
 }
 
-/// Has the node share the quest `sharing` names, made on its room,
+/// Has the node share the quest `sharing` names, made on its machine,
 /// by asking the worker socket it named: the node shares the quest
 /// with its handover alone and gives it to no machine. It prints
 /// what the node answered, and fails with the node's why where
@@ -12166,10 +12166,10 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
 /// Lists the quests a node holds, or shows one quest or prints one
 /// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
 /// node at `socket`, or of the worker socket `roomed`, which a session
-/// on a room was told and held in this realm asks instead. Asked for
+/// on a worker machine was told and held in this realm asks instead. Asked for
 /// JSON, the node's answer is printed as it gave it. A document goes
 /// whole into a pipe, and to a terminal with what would steer it
-/// escaped; one a room's node read from another machine is said on
+/// escaped; one a worker machine's node read from another machine is said on
 /// stderr to be that machine's copy, where no pipe of it takes the
 /// line.
 fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
@@ -12243,15 +12243,15 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 
 /// Prints how the take of the build `machine` runs went, as the node
 /// at `socket` answers it, its own socket or the worker socket a
-/// session on a room was told: the answer alone, a line of JSON, or
+/// session on a worker machine was told: the answer alone, a line of JSON, or
 /// nothing where it is refused or unreached, which fails saying why.
 /// A worker socket, asked where `roomed`, whose node is from before
 /// it answered this refuses in its words for a line that names no
-/// ask it knows, so what to do is said with them; a room's own
+/// ask it knows, so what to do is said with them; a machine's own
 /// refusal never reads as that, since the node says one that begins
-/// so under the room's name. A node's own socket never says those
-/// words of itself: there they are a room's, passed on by a node
-/// from before it named them as that room's, and are said as they
+/// so under the machine's name. A node's own socket never says those
+/// words of itself: there they are a machine's, passed on by a node
+/// from before it named them as that machine's, and are said as they
 /// came. A socket named with `--socket` is asked as a node's own,
 /// a worker socket named so among them, so its words are said as
 /// they came too.
@@ -12319,11 +12319,11 @@ fn print_claims(socket: Option<&Path>, folder: &Path, grace: u32, json: bool) ->
     io::stdout().lock().write_all(printed.as_bytes())
 }
 
-/// Prints how a room's mark stands after `stay` was asked of the node
+/// Prints how a machine's mark stands after `stay` was asked of the node
 /// at `socket`: its answer, a line of JSON, or nothing where the ask
 /// was refused, unreached or unanswered, which fails saying why. So
-/// whatever goes on only once a room is held never goes on past a
-/// room that isn't said to be.
+/// whatever goes on only once a machine is held never goes on past a
+/// machine that isn't said to be.
 fn print_stays(socket: &Path, stay: mycelium::wire::Stay) -> io::Result<()> {
     match Client::connect(socket)?.ask(&Request::Stays(stay))? {
         answer @ Ok(Response::Stays { .. }) => print_line(&answer),
@@ -12334,14 +12334,14 @@ fn print_stays(socket: &Path, stay: mycelium::wire::Stay) -> io::Result<()> {
     }
 }
 
-/// Asks the node at `socket` to have a room keep a stop's record or
+/// Asks the node at `socket` to have a machine keep a stop's record or
 /// drop one, as `act` says, prints the one word of how that ended
 /// and ends with that ending's own status
 /// ([`mycelium::stop_kept::Ended::status`]), why on one line of
 /// stderr. Whatever asked holds the stop and asks again by which it
 /// was, so each ending of the ask is one of those: a record this
 /// refuses, or an ask the node here refuses, is `unasked`, since no
-/// link was tried and it says nothing of the room; a node here that
+/// link was tried and it says nothing of the machine; a node here that
 /// was asked and went before it answered is `unknown`, and one from
 /// before the ask is `too-old`.
 ///
@@ -12349,7 +12349,7 @@ fn print_stays(socket: &Path, stay: mycelium::wire::Stay) -> io::Result<()> {
 ///
 /// Where the node here couldn't be asked at all, which is no ending
 /// of the ask and fails as any command does: `unreached` says no
-/// link reaches the room, which may last hours and is asked again
+/// link reaches the machine, which may last hours and is asked again
 /// ever more slowly, and a node here is back in seconds.
 fn stops(socket: &Path, act: StopsAct) -> io::Result<ExitCode> {
     use mycelium::stop_kept::{Act, Asked, Ended, Record};
@@ -12409,9 +12409,9 @@ fn stops(socket: &Path, act: StopsAct) -> io::Result<ExitCode> {
     stop_ended(&ended)
 }
 
-/// Asks this machine's node to have `machine`, a room made here,
+/// Asks this machine's node to have `machine`, one made here,
 /// stop, resume or list its agents' starts, prints the one word of
-/// how that ended and, where the room said how they stand, the
+/// how that ended and, where the machine said how they stand, the
 /// sessions its node started lately, and answers the ending's status.
 fn starts_of(socket: &Path, machine: String, act: StartsAct) -> io::Result<ExitCode> {
     use mycelium::starts_of::{Asked, Ended};
@@ -12463,7 +12463,7 @@ fn starts_of(socket: &Path, machine: String, act: StartsAct) -> io::Result<ExitC
 }
 
 /// The most of a record `mycelium stops keep` reads from its input:
-/// past the most a room keeps of one, so one too long is read far
+/// past the most a machine keeps of one, so one too long is read far
 /// enough to be refused for its length, and no further.
 const STOP_READ_AT_MOST: u64 = 2 * mycelium::stop_kept::Record::MOST_BYTES as u64;
 
@@ -16034,11 +16034,11 @@ mod tests {
         );
     }
 
-    /// A session opened through the room beside the one that holds it.
-    /// KP0L6A's ruling of 6 December 2026, on Joel's ask the same day
-    /// that each path be wired through end to end before it deepens: a
-    /// person whose machine's link to a room is refused opens that
-    /// room's session through a room beside it, named by hand.
+    /// A session opened through the machine beside the one that holds it.
+    /// Each path is wired through end to end before it deepens, so a
+    /// session a link can't reach has a way through that is whole: a
+    /// person whose machine's link to a machine is refused opens that
+    /// machine's session through a machine beside it, named by hand.
     mod through {
         use clap::Parser as _;
         use mycelium::link::dial::{Dial as _, Program, Ssh};
@@ -16076,7 +16076,7 @@ mod tests {
             said.split(' ').map(str::to_owned).collect()
         }
 
-        /// How kestrel's node reaches skiff over SSH, as a room's line
+        /// How kestrel's node reaches skiff over SSH, as a machine's line
         /// of its SSH file says it.
         fn to_skiff() -> Ssh {
             Ssh {
@@ -16096,10 +16096,10 @@ mod tests {
         ///
         /// Round council-20261206T224446246-000069 (F9): osprey's is
         /// said first, so a way taken from the first words the node
-        /// says, and not from the room's, dials the wrong machine.
+        /// says, and not from the machine's, dials the wrong machine.
         /// Round council-20261206T231819663-000070 (F7): and skiff's
         /// first two are one nothing holds and one it says no words
-        /// for, so a way taken from the room's first session alone
+        /// for, so a way taken from the machine's first session alone
         /// finds none.
         fn stands(joins: Option<Vec<String>>) -> Stands {
             let to_osprey = Ssh {
@@ -16454,7 +16454,7 @@ mod tests {
         const OVER_ITS_LINK: &str =
             "ssh -t -- worker@192.0.2.9 mycelium --realm work attach 7bf12940";
 
-        /// How skiff's node reaches tern over SSH, as a room's line of
+        /// How skiff's node reaches tern over SSH, as a machine's line of
         /// its SSH file says it.
         fn to_tern() -> Ssh {
             Ssh {
