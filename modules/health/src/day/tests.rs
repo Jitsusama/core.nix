@@ -92,6 +92,24 @@ fn a_pis_start_is_taken_wherever_it_ran() {
 }
 
 #[test]
+fn an_askers_words_in_a_line_of_secret_asks_time_no_program() {
+    let mut day = Day::new("2026-12-13");
+    let asked = "k3 asked by ready in 600000 ms for an item to run true in /tmp/tree";
+    for origin in [Origin::Shell, Origin::Elsewhere] {
+        day.take(&Entry {
+            origin,
+            ..entry(crate::asks::IDENTIFIER, 6, asked)
+        });
+    }
+    assert!(
+        day.launches.ready.is_empty(),
+        "a session's name in a line of secret-asks was taken as its ready and how long it \
+         took: {:?}",
+        day.launches.ready
+    );
+}
+
+#[test]
 fn a_boot_is_timed_to_a_ready_launcher_without_the_password() {
     let mut day = Day::new("2026-11-11");
     let at = |since_boot, mark| Entry {

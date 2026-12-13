@@ -15,6 +15,18 @@ reader.
   writes and ending as it ended; a refusal said in the node's words
   and ending 255, never asked again; and a node from before named
   acts said as that, with nothing run
+- `another_accounts_node.rs`: the command told a worker socket that
+  another account holds, with no node's socket where its realm's
+  goes, as a session is where the node on its machine runs as
+  another account: a read that socket takes, what the holds ask of
+  it and what asks no node each asked as before and refused
+  nothing, and an act asked where the worker socket is the asker's
+  own asked of its node's socket; an act a node alone does refused
+  whole, by each word of the command and whichever realm it is held
+  in, saying whose the node is and who can ask it; a share, a carry
+  and a run in a shape that socket doesn't take refused naming the
+  one call it takes; and `said` refused saying where the person's
+  words are read; each refusal ending 77 with nothing printed
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -532,6 +544,15 @@ reader.
   sprout was its own to judge asked the start judged here, whose
   work tolerates the same keys; and any other refusal, the one that
   names the flag among them, said as the node said it
+- `sprouted_waiting.rs`: what `mycelium sprout` from a worker's
+  session says before it asks the worker socket, read off its error
+  stream as the ask comes. Under a name, its asker's or one of its
+  own making, the one line that says the name, that the node
+  answers once a session of the lane is present and the command
+  waits that long, and that asking again under the name answers
+  with that lane or begins it where it never began; under none,
+  the one line that says asking again begins a second; and the
+  first of them said first where the answer is printed as JSON
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

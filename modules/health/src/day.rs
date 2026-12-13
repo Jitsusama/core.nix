@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::agents::Agents;
-use crate::asks::Asks;
+use crate::asks::{self, Asks};
 use crate::busy::Busy;
 use crate::defunct::Defunct;
 use crate::disk::Disks;
@@ -317,7 +317,12 @@ impl Day {
         // there, and quick ones gone before journald looks.
         let his_shell = entry.thing == launcher::IDENTIFIER && entry.origin == Origin::Shell;
         let anywhere = entry.thing == launches::PI;
+        // A line of secret-asks holds its asker's own words, a session's
+        // name and a command: a "ready in N ms" there is the asker's to
+        // write, and times no program.
+        let askers_words = entry.thing == asks::IDENTIFIER;
         if entry.priority > 4
+            && !askers_words
             && (anywhere || !matches!(entry.origin, Origin::Jobs | Origin::Unknown))
             && ((his_shell && self.launcher.took(&entry.message)) || self.launches.heard(entry))
         {

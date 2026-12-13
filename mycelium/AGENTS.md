@@ -249,6 +249,25 @@ How this repository keeps Joel's repository standard:
   the head is remade on main and gated again. Where main moves once
   more before the merge, the ids are remade once more, and the run
   is asked again only where main moved a file the head touches.
+  Where main moves a file the head touches after that run is green,
+  the run still stands, and no new one is asked, where the landing
+  line says all of these raw: the run was the library's tests
+  whole, green, its build's log holding `Compiling mycelium v`, on
+  a merge of the head as it stands; git merges the head with the
+  newer main with no conflict and each file's id over that merge is
+  its id at the head; in each file both moved since the run, no line
+  main changed lies ten lines or fewer from one the head changed; no
+  name and no quoted string the head takes out or rewords is in a
+  line main added since; and `cargo check --all-targets` from this
+  folder ends 0 on the newer merge's tree.
+  `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the
+  main the run was made with, a commit of main's own line, reads the
+  three between the first and the last and says each passed or
+  failed, as its (1) to (3); the last it doesn't run, and says so as
+  its (4). The library's tests are then laid whole on the landed
+  merge at once, their counts said with the landing, and a red there
+  is the writer's revert inside ten minutes. Any one unmet, the run
+  is asked again as above.
   Where the only files of the head main moved are `PROTOCOL.md`, a
   page under `protocol/` or `RETRIES.md`, that run is the two
   programs that read the pages,

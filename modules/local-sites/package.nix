@@ -17,6 +17,7 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.lock
       ./src
       ./tests/serve.rs
+      ./tests/serve
       ../daemon-serve/Cargo.toml
       ../daemon-serve/src
       ../terminal-kit/Cargo.toml

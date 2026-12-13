@@ -28,6 +28,7 @@ pub(super) fn shared(file: &str, at_head: &str, merged: &str) -> Shared {
         at_head: id(at_head),
         merged: id(merged),
         note: false,
+        list: false,
         alone: false,
         around: None,
         own: None,

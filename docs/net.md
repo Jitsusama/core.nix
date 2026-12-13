@@ -170,7 +170,17 @@ so takes in asks for no test, whichever way its id was read: where main
 moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
 still to run on the merge's tree and nothing more, and where it moved
 one and another file, the other file says the runs and those two go
-with them. A file of Rust whose id moved is read with no lines around
+with them. The old-words list, `mycelium/tests/old-words.txt`, whose id
+moved is read with no lines around its change as well, wherever its own
+lines read the same, lines main took out among them: lowering a line
+takes it out and lays it again, and all a line holds of another is to
+stand after the one above it. The same both ways, the head keeps its
+road, and `cargo test --test sources`, which holds each line to its
+file and its place, is still to run on the merge's tree, before what
+the head's other files ask. That program judges the list by files the
+head may never move, so its run stands only on a tree made with the
+main read (`tools/merge-net/src/ready/which/list.rs`). A file of Rust whose id
+moved is read with no lines around
 its change too, and both ids said both ways: the same then, only a line
 beside the change moved, and the head is told its gate stands only where
 each owner of the file has read what the merge changes in it and says

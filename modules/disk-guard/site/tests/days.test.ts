@@ -65,4 +65,8 @@ it("a span of kept days says UTC once, at its end, and a day that is none as wri
   assert.equal(keptSpan("2025-12-10", "2026-12-10"), "10 Dec UTC", "nor is one said alike");
   assert.equal(keptSpan("2026-11-28", "soon"), "28 Nov UTC to soon", "a day keeps its clock");
   assert.equal(keptSpan("once", "2026-12-03"), "once to 3 Dec UTC", "what is no day has none");
+  // What is no day may read as the day beside it would be said: that day keeps its clock.
+  assert.equal(keptSpan("2026-12-03", "3 Dec"), "3 Dec UTC to 3 Dec", "a day beside its like");
+  assert.equal(keptSpan("3 Dec", "2026-12-03"), "3 Dec to 3 Dec UTC", "and its like before it");
+  assert.equal(keptSpan("soon", "soon"), "soon", "one thing that is no day is said once");
 });

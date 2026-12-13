@@ -82,7 +82,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
-| `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a room beside it a link proved, asked by that link's end alone (A Room Lends a Room Beside It) |
+| `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a room beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
 | `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`, carrying `"proposes": true` where it was kept as a proposal; `proposes` with a missing or empty `re`, or with another realm's `realm`, is refused |
@@ -5487,6 +5487,16 @@ never weigh it, so they may answer otherwise than the start goes. A sprout
 carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
 passes over it, and begins the start where it would have.
+A zone that is the word `none` alone, in any case, is no zone: the
+machine the start lands on cuts no tree for it and begins it as one
+that carries none, which for a start held strict that names no
+folder is a folder of its own, by an id that machine makes, as a
+sprout asked for no repository begins, while a start not held strict
+that names no folder begins at its sessions' home, as it did; and
+the node placing it would rather no machine over another for cutting
+trees, as it would for a start that names a zone. A zone whose path
+only ends in the word is a zone still, and one so named at its
+checkout's top can't be asked for.
 
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,

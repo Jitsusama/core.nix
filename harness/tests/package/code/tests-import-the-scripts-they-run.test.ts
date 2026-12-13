@@ -21,7 +21,7 @@
  * and one under tests/, which only a test runs, is held to being
  * reached by some test's imports.
  *
- * It runs under a full `pnpm test` and `pnpm check:there`, which run
+ * It runs under a full `pnpm test` and the merge gate, which run
  * tests/package whole; `pnpm check` runs it only when a change reaches
  * it, so a test naming a new script without importing it fails there.
  *

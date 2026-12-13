@@ -516,6 +516,12 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
+  # Where the machine says its sessions' harness keeps its work
+  # (harness-state.nix).
+  harnessState = import ./harness-state.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
   # The networks the home realm's node guards (placement/guards.nix).
   guards = import ./placement/guards.nix {
     inherit config lib;
@@ -1090,6 +1096,7 @@ in
   // taints.options
   // guards.options
   // pace.options
+  // harnessState.options
   // tells.options;
 
   config = lib.mkMerge [
@@ -1102,6 +1109,7 @@ in
     { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
+    { inherit (harnessState) warnings; }
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }

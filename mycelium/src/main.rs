@@ -74,6 +74,9 @@ use sprouting::Sprouting;
 #[path = "main/starting.rs"]
 mod starting;
 use starting::{Starting, start};
+#[path = "main/taken.rs"]
+mod taken;
+use taken::{asks_worker, read_where_held};
 
 /// What `mycelium starts` is asked to do.
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -4215,6 +4218,14 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // process is held in, is no node's where its own account owns it
     // and the node is another's.
     let own = worker_socket_for_reads(named.is_some(), &socket, said.clone());
+    // What that socket doesn't take is refused here, in words that say
+    // whose the node is, and not asked of a socket that isn't there.
+    if let Some(worker) = own.as_deref()
+        && let Some(why) = taken::refused(&action, worker)?
+    {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(Exit::Refused.code()));
+    }
     let past = (own.is_none() && named.is_none() && held)
         .then(|| worker_socket_past_own(&socket, said))
         .flatten();
@@ -4236,7 +4247,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // isn't there, and nothing of the socket this process was told.
     let unasked = worker
         .as_deref()
-        .filter(|_| !held && read_roomed(&action))
+        .filter(|_| !held && read_where_held(&action))
         .map(|unasked| {
             format!(
                 "the worker socket at {} wasn't asked: it answers for the realm this process \
@@ -7610,51 +7621,6 @@ fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Op
     let worker = PathBuf::from(worker?);
     let me = rustix::process::geteuid().as_raw();
     own_socket_passed_over(holder_of(&worker), placer_of(node), me).then_some(worker)
-}
-
-/// Whether `action` is one that asks the worker socket this process
-/// was told, where it asks one: a read of the realm or of what cells
-/// sense, a machine's cells or the networks drawn of them, a sprout
-/// below its own hold, a run on a machine beside its own, a session's
-/// carry of itself, or its share of a quest to no machine by name.
-fn asks_worker(action: &Action) -> bool {
-    let begins = match action {
-        Action::Sprout(_)
-        | Action::Carry {
-            itself: true,
-            why: Some(_),
-            ..
-        } => true,
-        Action::Run(asked) => seats_room(asked).is_some(),
-        Action::Share(sharing) => sharing.to.is_none(),
-        _ => false,
-    };
-    read_roomed(action) || begins || matches!(action, Action::Cells(_) | Action::Networks(_))
-}
-
-/// Whether `action` is one asked of a worker socket where the process
-/// is held in the realm it asks of, and of a node's own socket where
-/// it isn't.
-fn read_roomed(action: &Action) -> bool {
-    matches!(
-        action,
-        Action::Sessions(_)
-            | Action::Balance(_)
-            | Action::Place { .. }
-            | Action::Sensed(_)
-            | Action::Machines { .. }
-            | Action::Machine { name: Some(_) }
-            | Action::Stood { .. }
-            | Action::Stands { .. }
-            | Action::Health { .. }
-            | Action::Hyphae(_)
-            | Action::Messages { .. }
-            | Action::Unanswered(_)
-            | Action::Forage(_)
-            | Action::Receptors(ReceptorsAsked {
-                act: ReceptorAct::Wants(_) | ReceptorAct::Found(_)
-            })
-    )
 }
 
 /// Whether a node's socket owned by the account `node` is passed over
@@ -11485,14 +11451,9 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     if let Some(sprout) = ask["Sprout"].as_object_mut() {
         sprout.extend(more);
     }
-    // A name of this command's own making is said before it asks, since
-    // a caller that gives up on the command first hears nothing after.
-    if let (Some(name), None) = (&once, &asked.once) {
-        tell!(
-            "mycelium sprout: asking under the name {name}; if no answer comes, asking again \
-             with --once {name} begins no second lane"
-        );
-    }
+    // Said before it asks, since a caller that gives up on the command
+    // first hears nothing after.
+    tell!("mycelium sprout: {}", sprouting::waits_on(once.as_deref()));
     let mut answer = answered_below(worker, &ask, &again)?;
     if before_typed(&ask, &answer) {
         tell!(
@@ -12742,7 +12703,7 @@ mod tests {
             lines: super::Lines,
         };
         assert!(
-            super::read_roomed(&stood) && super::asks_worker(&stood),
+            super::read_where_held(&stood) && super::asks_worker(&stood),
             "it is asked where a read of the realm is"
         );
     }

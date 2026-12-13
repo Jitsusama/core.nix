@@ -236,7 +236,8 @@ Each of those needs no browser and no daemon.
   never reached, said as its socket not being there where it isn't
   and as not answering where its socket refuses, each at
   both widths under the skill's probes, then live once a daemon answers
-  there; a record it can't read with the disk shown named beside it; a
+  there; a page open where the socket isn't there following it as it
+  comes to refuse and goes again; a record it can't read with the disk shown named beside it; a
   line of the feed the page couldn't take; a path or a folder's name an
   older daemon tells drawn nowhere, with each field the feed declares
   sent and none it holds back; a record's words kept as words, each

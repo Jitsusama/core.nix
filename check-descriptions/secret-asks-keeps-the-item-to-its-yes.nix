@@ -7,7 +7,9 @@
   is passed over; a pipe, a link, a file or a socket left at an ask's mark or where its answer
   is written holds nothing up, has nothing written where it leads and is no mark; a file past
   the most an ask may hold is no ask; a yes to an ask whose file can't be opened ends nothing
-  and answers nothing, and a later yes runs it; a yes while locked reads nothing; a yes past the
+  and answers nothing, warns the journal why in the system's words, and a later yes runs it or,
+  where the file was written over, is told it changed; such an ask still ends at its wait, and
+  a locked screen is said before its file is; a yes while locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
   journal that takes no more, and is one line of 2048 bytes at most whatever an ask's file

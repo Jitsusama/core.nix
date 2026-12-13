@@ -120,14 +120,24 @@ ends() {
     failed=1
   fi
 }
+# Main's rule of a head's address, which the run reads from origin's
+# main: the copy beside this file, staged for the commit after.
+rule_beside=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/writers-gate-address.sh
+rule_laid() {
+  mkdir -p scripts
+  cp "${rule_beside}" scripts/writers-gate-address.sh
+  git add scripts/writers-gate-address.sh
+}
 # A repository made at the folder named and entered, its main holding
-# twenty commits that change nothing, each under the kit's address:
-# as many as the run asks for before it tells which address main
-# bears, so a case's own commits are judged by it.
+# twenty commits, each under the kit's address, the first laying
+# that rule and the rest changing nothing: as many as the run asks
+# for before it tells which address main bears, so a case's own
+# commits are judged by it.
 seasoned_at() {
   local nth
   git init -q -b main "$1"
   into "$1"
+  rule_laid
   for nth in {1..20}; do
     git commit -q --allow-empty -m "main before these cases, ${nth}"
   done

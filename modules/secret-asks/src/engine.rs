@@ -12,14 +12,15 @@
 //! line was on screen long enough to read. A yes that finds its ask may
 //! no longer be served ends it there, its asker told why, where one
 //! refused for the screen or the line, or whose mark can't be left
-//! or file can't be read, leaves it waiting. The ask is read before the asks are held, and its
-//! asker writes the folder, so it could write another there in that
-//! while, seen by a look of the folder or not. So its file is read
-//! once more with the asks held: a yes that finds it other than it
-//! read touches nothing and is told the ask changed; one that finds
-//! it the same takes what it read as how the ask stands now, and goes
-//! on only where that is the ask held and the line its digest is of
-//! (two councils, 2026-12-13). Where grants are made
+//! or file can't be read, leaves it waiting. The ask is read before
+//! the asks are held, and its asker writes the folder, so it could
+//! write another there in that while, seen by a look of the folder
+//! or not. So its file is read once more with the asks held: a yes
+//! that finds it other than it read touches nothing and is told the
+//! ask changed; one that finds it the same takes what it read as how
+//! the ask stands now, and goes on only where that is the ask held
+//! and the line its digest is of (two councils, 2026-12-13). Where
+//! grants are made
 //! ([`Engine::with_grants`]), a yes also lets the same ask from any tree
 //! of its repository run for a week (grant.rs), each released at once,
 //! without a row. A yes taken leaves a mark
@@ -886,8 +887,10 @@ impl Engine {
     /// its ten minutes (a council, 2026-12-13).
     fn unread(&self, id: &str, why: &str) -> Value {
         self.tell(4, &format!("{id}'s file can't be read at a yes: {why}"));
-        let why = "its file can't be read";
-        self.couldnt("failed", why, why)
+        // His row and the yes's answer say fixed words: the system's
+        // are the journal's alone.
+        let said = "its file can't be read";
+        self.couldnt("failed", said, said)
     }
 
     /// Ends an ask a yes found may no longer be served, its row already

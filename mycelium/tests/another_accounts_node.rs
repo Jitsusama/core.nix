@@ -1,0 +1,299 @@
+//! What a session is told where the node on its machine runs as
+//! another account, so it has no node socket and asks through the
+//! worker socket that node named to it: an act that socket doesn't
+//! take is refused before anything is asked, in words that say whose
+//! the node is and what works from there, and an act it takes is
+//! asked of it as before.
+
+use std::fs;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+/// The code a refusal ends with, by core.nix's terminal kit's table.
+const REFUSED: i32 = 77;
+
+/// A home whose node, were there one, would go by `skiff`: the name
+/// a node records for every command on its machine to read.
+fn home() -> tempfile::TempDir {
+    let home = tempfile::tempdir().expect("a home");
+    let state = home.path().join("s/mycelium");
+    fs::create_dir_all(&state).expect("the state folder");
+    fs::write(state.join("machine"), "skiff\n").expect("the machine's name");
+    home
+}
+
+/// Where a worker socket of another account's would stand: a name no
+/// file bears, in a folder another account than the one running the
+/// tests holds, which is how the command reads whose a socket that
+/// isn't there is. The test's account can make no socket that is
+/// another's, so none stands there.
+fn anothers(home: &Path) -> PathBuf {
+    let me = fs::metadata(home).expect("the home's facts").uid();
+    let folder = ["/", "/nix/store", "/etc", "/usr"]
+        .into_iter()
+        .map(Path::new)
+        .find(|folder| fs::metadata(folder).is_ok_and(|facts| facts.uid() != me));
+    let Some(folder) = folder else {
+        panic!(
+            "account {me} holds each of /, /nix/store, /etc and /usr that is here, so no \
+             folder stands for another account's: these cases run as an account that \
+             isn't the system's own"
+        )
+    };
+    folder.join("no-node-of-this-account.sock")
+}
+
+/// `mycelium` asked `words` of the realm `work` under `home`, where no
+/// node's socket is, told the worker socket at `worker` and that it
+/// is held in `realm`, as a node tells each program it holds.
+fn told(home: &Path, worker: &Path, realm: &str, words: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work"])
+        .args(words)
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env("MYCELIUM_WORKER_SOCKET", worker)
+        .env("MYCELIUM_REALM", realm)
+        .stdin(Stdio::null())
+        .output()
+        .expect("mycelium runs")
+}
+
+/// `mycelium` asked `words` as [`told`] asks them, held in the realm
+/// it asks of.
+fn asked(home: &Path, worker: &Path, words: &[&str]) -> Output {
+    told(home, worker, "work", words)
+}
+
+/// What `ran` said on stderr.
+fn said(ran: &Output) -> String {
+    String::from_utf8(ran.stderr.clone()).expect("stderr is text")
+}
+
+/// The refusal of `word`, an act a node alone does, told the worker
+/// socket at `worker`: the sentence every such refusal opens with.
+fn whose(word: &str, worker: &Path) -> String {
+    format!(
+        "mycelium: `mycelium {word}` is asked of a node by the account that runs it, and \
+         no node on skiff runs as the account that asked: its node is another account's, \
+         and a session there asks it through the worker socket at {}, which takes no such \
+         ask.",
+        worker.display()
+    )
+}
+
+// A read the worker socket takes is asked of it whoever holds it:
+// where nothing answers there it fails on that socket, named by its
+// path, and is refused nothing.
+#[test]
+fn a_read_the_worker_socket_takes_is_asked_of_it_and_refused_nothing() {
+    let home = home();
+    let worker = anothers(home.path());
+    let ran = asked(home.path(), &worker, &["sessions"]);
+    let stderr = said(&ran);
+    assert!(
+        stderr.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            worker.display()
+        )),
+        "`sessions` is asked of the worker socket it was told: {stderr}"
+    );
+    assert_ne!(
+        ran.status.code(),
+        Some(REFUSED),
+        "`sessions` ends as a run that failed, not as one refused: {stderr}"
+    );
+}
+
+// What a session does through the worker socket, or with no node at
+// all, goes on as it did where the node is another account's: a read
+// of the machines, of its holds and of one hold, the end of its own
+// hold, a join of a hold by its id, its cells and their networks,
+// and a judgement of the placements and of the timings its machine
+// keeps, each read from that machine's own lines. None is told
+// whose the node is, and none ends as refused.
+#[test]
+fn what_a_session_does_without_a_nodes_socket_is_refused_nothing() {
+    let home = home();
+    let worker = anothers(home.path());
+    for words in [
+        &["machines"][..],
+        &["holds"][..],
+        &["holds", "7bf12940"][..],
+        &["held"][..],
+        &["holds", "self", "end"][..],
+        &["attach", "7bf12940"][..],
+        &["cells"][..],
+        &["networks"][..],
+        &["placements", "--hours", "1"][..],
+        &["timings", "--hours", "1"][..],
+    ] {
+        let ran = asked(home.path(), &worker, words);
+        let stderr = said(&ran);
+        assert!(
+            !stderr.contains("another account's"),
+            "{words:?} is told nothing of whose the node is: {stderr}"
+        );
+        assert_ne!(
+            ran.status.code(),
+            Some(REFUSED),
+            "{words:?} doesn't end as refused: {stderr}"
+        );
+    }
+}
+
+// A worker socket the asker's own account holds is its own node's,
+// which is then only stopped or starting: an act a node alone does
+// is asked of that node's socket as it was, and fails on no node
+// answering there, which is what is true. So does one whose holder
+// can't be told, its folder not there either: nothing says the node
+// is another's.
+#[test]
+fn an_act_asked_where_the_node_is_the_askers_own_is_asked_of_its_socket() {
+    let home = home();
+    let worker = home.path().join("r/worker.sock");
+    for whose in ["nobody's that can be told", "the asker's own"] {
+        let ran = asked(home.path(), &worker, &["starts"]);
+        let stderr = said(&ran);
+        assert!(
+            stderr.starts_with(&format!(
+                "mycelium: no node answers at {}: ",
+                home.path().join("r/mycelium/work.sock").display()
+            )),
+            "`starts` isn't asked of the node's own socket where the worker socket is \
+             {whose}: {stderr}"
+        );
+        assert_ne!(
+            ran.status.code(),
+            Some(REFUSED),
+            "`starts` ends as refused where the worker socket is {whose}: {stderr}"
+        );
+        // The folder a socket not there is read by, the asker's own
+        // from here on.
+        fs::create_dir_all(home.path().join("r")).expect("the folder the socket stands in");
+    }
+}
+
+// An act only a node does would be asked of the node's socket, which
+// a session of another account never has, and fail on no node
+// answering at a path it was never to ask. It is refused whole, by
+// each word of the command down to its last, with nothing asked and
+// nothing printed, whichever realm the session is told it is held
+// in: the node is no more its own in another.
+#[test]
+fn an_act_a_node_alone_does_is_refused_saying_whose_the_node_is() {
+    let home = home();
+    let worker = anothers(home.path());
+    for (words, word, realm) in [
+        (&["starts"][..], "starts", "work"),
+        (&["starts"][..], "starts", "home"),
+        (
+            &[
+                "forge",
+                "push",
+                "--repo",
+                "mycelium",
+                "--branch",
+                "agents/kestrel-fix",
+            ][..],
+            "forge push",
+            "work",
+        ),
+    ] {
+        let ran = told(home.path(), &worker, realm, words);
+        assert_eq!(
+            said(&ran),
+            format!(
+                "{} No call of a session's on skiff does this; it is asked where the node \
+                 is the asker's own, as on the person's machine, or by whoever keeps \
+                 skiff's node.\n",
+                whose(word, &worker)
+            ),
+            "{words:?}, held in {realm}, is refused in these words whole"
+        );
+        assert_eq!(
+            ran.status.code(),
+            Some(REFUSED),
+            "{words:?}, held in {realm}, ends as refused"
+        );
+        assert!(
+            ran.stdout.is_empty(),
+            "{words:?}, held in {realm}, prints nothing: {:?}",
+            String::from_utf8_lossy(&ran.stdout)
+        );
+    }
+}
+
+// A share, a carry and a run are each taken by a worker socket in one
+// shape alone. Asked in another, each is refused naming the one call
+// that works, and never sent to a node's socket that isn't there.
+#[test]
+fn an_act_taken_in_one_shape_alone_is_refused_naming_the_call_that_works() {
+    let home = home();
+    let worker = anothers(home.path());
+    for (words, word, call) in [
+        (
+            &["share", "QEST-1", "--to", "tern", "--wait"][..],
+            "share",
+            "mycelium share QUEST",
+        ),
+        (
+            &["carry", "QEST-1", "--to", "tern"][..],
+            "carry",
+            "mycelium carry QUEST --to MACHINE --itself --why WHY",
+        ),
+        (
+            &["run", "--", "true"][..],
+            "run",
+            "mycelium run --need machine=MACHINE -- COMMAND",
+        ),
+    ] {
+        let ran = asked(home.path(), &worker, words);
+        assert_eq!(
+            said(&ran),
+            format!(
+                "{} Of this the worker socket takes only: `{call}`.\n",
+                whose(word, &worker)
+            ),
+            "{words:?} is refused in these words whole"
+        );
+        assert_eq!(
+            ran.status.code(),
+            Some(REFUSED),
+            "{words:?} ends as refused"
+        );
+        assert!(
+            ran.stdout.is_empty(),
+            "{words:?} prints nothing: {:?}",
+            String::from_utf8_lossy(&ran.stdout)
+        );
+    }
+}
+
+// The person's words are kept by the node they spoke through, and no
+// worker socket answers a read of them: a session that asks for them
+// is told where they are read, and never that no node answers.
+#[test]
+fn the_persons_words_are_refused_saying_where_they_are_read() {
+    let home = home();
+    let worker = anothers(home.path());
+    let ran = asked(home.path(), &worker, &["said"]);
+    assert_eq!(
+        said(&ran),
+        "mycelium: `mycelium said` is answered by the node the person spoke through, which \
+         keeps their words on its own machine and sends them over no link: skiff's node \
+         holds none said to its sessions from elsewhere, and its worker socket answers no \
+         such ask. No call of a session's on skiff reads them; they are read on the \
+         person's own machine.\n",
+        "`said` is refused in these words whole"
+    );
+    assert_eq!(ran.status.code(), Some(REFUSED), "`said` ends as refused");
+    assert!(
+        ran.stdout.is_empty(),
+        "`said` prints nothing: {:?}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
+}

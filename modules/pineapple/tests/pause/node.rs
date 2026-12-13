@@ -59,7 +59,7 @@ const BY_HAND: &str = ", typed on the machine that made it, whose word alone its
 const LATER: &str = "slack-C2-2.000000";
 
 /// A plan naming each of `machines`, beside the Mac its sessions name.
-fn naming(machines: &[&str]) -> Plan {
+pub(super) fn naming(machines: &[&str]) -> Plan {
     Plan {
         machines: machines.iter().map(|one| (*one).to_owned()).collect(),
         ..plan()
@@ -69,7 +69,7 @@ fn naming(machines: &[&str]) -> Plan {
 /// One look of `carrier` under `named` at `at`, and what it gave. No
 /// case starts a program meanwhile: a look asks the pause folder's
 /// lock, which a child holds a copy of until it runs its program.
-fn look(
+pub(super) fn look(
     carrier: &mut Carrier,
     named: &Plan,
     state: &Path,

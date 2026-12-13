@@ -89,6 +89,14 @@ fn the_launcher_is_told_ready_only_by_his_shell() {
         "nor one an agent's terminal starts, before its work is moved"
     );
     assert_eq!(from("", ready).mark, None, "nor a line from nowhere");
+    let asked = r#""SYSLOG_IDENTIFIER":"secret-asks",
+        "MESSAGE":"k3 asked by launcher: home kept as the shell started""#
+        .replace('\n', "");
+    assert_eq!(
+        from(&shell, &asked).mark,
+        None,
+        "nor a line of secret-asks from his shell, whose words are its asker's"
+    );
 }
 
 #[test]

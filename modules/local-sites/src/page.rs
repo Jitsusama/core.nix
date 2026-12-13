@@ -121,7 +121,7 @@ fn asked(
                 fields,
                 to: to.clone(),
             };
-            let number = upstreams.watch(name, &feed.socket, (&kind, declared), reader);
+            let number = upstreams.watch(name, feed, (&kind, declared), reader);
             watches.insert(id.to_string(), (kind, number));
             None
         }

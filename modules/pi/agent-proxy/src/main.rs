@@ -4,8 +4,8 @@
 //! The agent harness runs an agent's shell commands in a fence that
 //! keeps out the person's SSH agents, since a command holding one could
 //! sign anything: log in anywhere as them, or sign a commit. Yet its
-//! checks reach the person's other machines over SSH (check-there,
-//! host-test-there). This stands between: the fence has its socket, and
+//! checks reach other machines over SSH (host-test-there). This stands
+//! between: the fence has its socket, and
 //! it answers the agents behind it (`--upstream`, the TPM's and the
 //! agents' own) only with their keys and with signatures for logins to
 //! the hosts in `--hosts`, each proved by the session's own binding

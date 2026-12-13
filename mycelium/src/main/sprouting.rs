@@ -17,7 +17,8 @@ pub(super) struct Sprouting {
     /// `~/src` fetching from a remote or a bare repository's trunk (this
     /// one where the machine chosen hasn't it), else this one. Name this
     /// one for work on what a checkout holds uncommitted. From a
-    /// worker's session, a machine beside its own, with `--in` its zone.
+    /// worker's session, a machine beside its own, with `--in` its zone,
+    /// or `none` for no repository.
     #[arg(long)]
     pub(super) on: Option<String>,
     /// What the machine it starts on must be, as for `place`, such as
@@ -225,6 +226,33 @@ pub(super) fn before_a_word(
         return Some(before_unattended());
     }
     (!tolerates.is_empty() && refused_before_tolerate(answer)).then(before_tolerate)
+}
+
+/// What a sprout through a worker socket says before it asks, after
+/// the command's name: what the ask waits on, and what its asker is
+/// left with where the command is ended first. The node answers only
+/// once a session of the lane is present, which may be minutes where
+/// a machine cuts a tree first, and the command reads that answer
+/// under no bound of its own, so a caller that ends it hears nothing
+/// after while the lane may begin all the same. `once` is the name
+/// the ask goes under, the command's own making or its asker's:
+/// asking again under it joins the lane, and under none begins a
+/// second.
+pub(super) fn waits_on(once: Option<&str>) -> String {
+    match once {
+        Some(name) => format!(
+            "asking the node under the name {name}. It answers once a session of the lane is \
+             present, which may be minutes where a machine cuts a tree first, and this \
+             command waits that long. If this command is ended first the lane may begin all \
+             the same: asking again with --once {name} answers with that lane, or begins it \
+             where it never began, and begins no second"
+        ),
+        None => "asking the node under no name. It answers once a session of the lane is \
+                 present, and this command waits that long. If this command is ended first \
+                 the lane may begin all the same, and asking again begins a second: say --once \
+                 with a name of your choosing and asking again can't"
+            .to_owned(),
+    }
 }
 
 /// What the sprout `asked` names beside its words and where it

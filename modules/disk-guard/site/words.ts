@@ -157,16 +157,18 @@ function keptDay(day: string): string {
 /**
  * The kept days from `first` to `last` as a strip's span is said: "1 to 10 Dec UTC", "28
  * Nov to 3 Dec UTC". The span's last says whose clock both are by, so where either is no
- * day each is said as it would be alone. Nothing outside this file says a day the guard
- * kept but through this and keptDay, so none can be said with no clock.
+ * day each is said as it would be alone, and that is tried first: a day written as the
+ * page would say one reads like the day beside it, and is none, so the day beside it
+ * keeps its clock. Nothing outside this file says a day the guard kept but through this
+ * and keptDay, so none can be said with no clock.
  */
 function keptSpan(first: string, last: string): string {
   const [from, to] = [dayOf(first), dayOf(last)];
+  if (from === first || to === last) {
+    return first === last ? keptDay(last) : `${keptDay(first)} to ${keptDay(last)}`;
+  }
   if (from === to) {
     return keptDay(last);
-  }
-  if (from === first || to === last) {
-    return `${keptDay(first)} to ${keptDay(last)}`;
   }
   const [date, month] = from.split(" ");
   return `${month !== undefined && to.endsWith(` ${month}`) ? date : from} to ${to} UTC`;
@@ -440,9 +442,17 @@ function unheardSaid(reason: string | undefined): string {
  * the machine's manager knows none of that name. The account is the one whose sites'
  * server drew this page, which on a machine with two logged in needn't be the reader's,
  * so it is said as that and never as «yours». It says where to look and nothing of how
- * the unit stands: the server's reason is the one its watch first broke on, kept until the
- * watch is live, so a socket since come back behind a daemon that still gives no answer
- * reads the same here. It names no command: a machine without the daemon needn't have the
+ * the unit stands, since it can't know. The server tells the page each new reason its
+ * watch is broken for, so a socket come back that refuses, or whose daemon hangs up,
+ * moves the page to a daemon that isn't answering; a reason that changes again inside ten
+ * seconds of the last told is told late, once the ten have passed. The unit named here
+ * has systemd hold the socket, and a held socket takes a connection whether or not a
+ * daemon comes to answer it. Such a try of the server's doesn't end while the socket is
+ * held, but one left unanswered five seconds is told as a daemon that took the connection
+ * and hasn't answered. So with that unit started and its daemon not answering, a page
+ * goes on saying these words, or that it is reaching its daemon, only until the server
+ * tells it so.
+ * It names no command: a machine without the daemon needn't have the
  * guard's either. The unit is `systemd.user.sockets.disk-account` in the daemon's module,
  * and the live test is handed its name from that module, so the two can't part unseen.
  */

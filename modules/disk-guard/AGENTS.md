@@ -1484,14 +1484,26 @@ or launchd, and [`home.nix`][2] the account's.
   the foot that none is here to reach: it can't tell the two apart, so
   it never says that none runs; it names no command,
   since such a machine needn't have the guard's, and says nothing of
-  how that unit stands, since the server keeps the reason its watch
-  first broke on. It promises no reading, though one comes within
-  seconds of that unit's start. The page
+  how that unit stands, which it can't know. The server tells the page
+  each new reason its watch is broken for, so a socket that comes back
+  and refuses, or whose daemon hangs up, moves the page to a daemon
+  that isn't answering, and one that goes again moves it back; a
+  reason that changes again inside ten seconds of the last told is
+  told late, once the ten have passed. That is not the unit's ordinary
+  failure: systemd holds this unit's socket, a held socket takes a
+  connection whether or not a daemon comes to answer it, and such a
+  try of the server's doesn't end while the socket is held. The server
+  tells a try left unanswered five seconds as a daemon that took the
+  connection and hasn't answered, so with the unit started and its
+  daemon not answering, a page goes on saying the socket isn't there,
+  or that it is reaching its daemon, only until it is told so. It
+  promises no reading,
+  though one comes within seconds of that unit's start. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
   that isn't answering.
-  Where its socket stands and nothing answers there, the page says its
+  Where its socket stands and refuses, or its daemon hangs up, the page says its
   daemon isn't answering, or, where it has drawn the account, keeps what it drew and
   says since when that isn't live and why. No reason reaches the
   foot with the socket's whole path, which takes lines the foot keeps no
