@@ -97,3 +97,24 @@ fn a_shell_says_the_words_of_either_guard_as_they_are_written() {
         assert!(ran.stdout.is_empty(), "pi never ran: {ran:?}");
     }
 }
+
+// The standing guard says one cause of a session beginning in home,
+// that the folder asked for isn't there, where a launcher that began
+// it in home whatever folder was asked is another. Its words are part
+// of the command a node knows a sprout by, so before any build says
+// both causes every node must know a command behind those words too:
+// a sprout asked of a node that didn't would be no sprout to it.
+#[test]
+fn a_sprouts_command_is_known_behind_the_guard_that_says_either_cause_too() {
+    assert_eq!(
+        behind(IN_HOME),
+        command("hello", None),
+        "a sprout's command still stands behind the standing guard"
+    );
+    assert!(is_a_sprouts(&behind(IN_HOME)), "and is known behind it");
+    assert!(
+        is_a_sprouts(&behind(EITHER_CAUSE)),
+        "a sprout's command behind the guard that says either cause is known, word for word: {:?}",
+        behind(EITHER_CAUSE)[2]
+    );
+}
