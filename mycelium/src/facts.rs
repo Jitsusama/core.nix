@@ -2352,12 +2352,12 @@ mod tests {
         }
     }
 
-    // Our hunt for a test that chose between two machines by chance (10
-    // December 2026): each one was measured from nowhere, which read
-    // the free disk of the root of whatever ran the test, and a byte
-    // written between the two measures left one a hair roomier. A
-    // machine measured from nowhere says no disk and no room of its
-    // builder's, so two measured a moment apart differ by neither.
+    // A machine measured from nowhere that read the free disk of
+    // whatever ran the test would differ from one measured a moment
+    // later by a byte written between, and a test choosing between the
+    // two would choose by chance. So one measured from nowhere says no
+    // disk and no room of its builder's, and two measured a moment
+    // apart differ by neither.
     #[test]
     fn a_machine_measured_from_nowhere_says_no_disk_or_room_of_its_builder() {
         let machine = measure("kestrel", &Sources::nowhere());
@@ -2874,10 +2874,10 @@ mod tests {
         assert_eq!(counted, ["TERN01"], "only a count of none or more is kept");
     }
 
-    // A worker machine counts a cell elsewhere by the part of its talk its
-    // own store holds, so a need asked on one found another hub than
-    // home's (8 December 2026). A machine says how much its own cells
-    // talked, and a record keeps it as it keeps the rest.
+    // A worker machine counts a cell elsewhere by the part of its talk
+    // its own store holds, so a need asked on one would find another hub
+    // than home's. So a machine says how much its own cells talked, and
+    // a record keeps it as it keeps the rest.
     #[test]
     fn a_machine_keeps_how_much_its_cells_talked_and_drops_what_is_no_cells_count() {
         let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
