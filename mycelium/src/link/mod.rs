@@ -184,7 +184,7 @@ use presence::heard::refusals::Refusals;
 use presence::heard::unkept::unjudged;
 #[cfg(test)]
 use presence::told::built;
-use presence::told::{held_once, interest, left_out, patch, returns, started};
+use presence::told::{held_once, interest, left_out, patch, returns, started, watched};
 use sending::handover::Handover;
 use sending::share::{Doing, exchange_with};
 use starts::{Asked, Asking, Starting};
@@ -1535,6 +1535,7 @@ async fn run_paced<S: Store>(
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
+        watched_past_most: watched::PastMost::default(),
         told_home: ToldHome::default(),
         places,
         carried: HashSet::new(),
@@ -3305,6 +3306,10 @@ struct End<S: Store> {
     /// ([`interest`]), and what any end this one wouldn't share
     /// every quest with reads of one on a quest kept home.
     cuts: interest::Cuts,
+    /// Whether this link's log was told that the other end named
+    /// more sessions as shown than a worker says
+    /// ([`Self::hear_watched`]).
+    watched_past_most: watched::PastMost,
     /// How the other end, where it is no worker by its way in, was
     /// last told a session on a quest kept home.
     told_home: ToldHome,
@@ -4222,6 +4227,7 @@ impl<S: Store> End<S> {
             Frame::Share(say) => self.hear_share(say, writing).await?,
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Ways { ways } => self.hear_ways(ways).await?,
+            Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
             Frame::Steer {
@@ -4479,6 +4485,9 @@ impl<S: Store> End<S> {
             // Kept or let go by what the two machines are to each
             // other ([`Self::hear_ways`]), a worker's as any.
             | Frame::Ways { .. }
+            // Bounded as it's heard ([`Self::hear_watched`]): it
+            // opens nothing a worker's own sessions don't.
+            | Frame::Watched { .. }
             | Frame::HandedOver
             | Frame::Started { .. }
             // What a run this machine asked of the worker says, and how a

@@ -26,7 +26,8 @@
 //! saying they run, which no launcher reads. Each takes the far
 //! machine's word for the time. So does a worker's link to a
 //! sibling it links, and to either what a session's step, what it
-//! has used, the lines it pins, the footer it says and what it waits
+//! has used, the lines it pins, the footer it says, but of a session
+//! a viewer there shows ([`Pacing::watches`]), and what it waits
 //! on say is unread as its `at` is ([`WORKER_UNREAD`]): on 7 December
 //! 2026 a room where nobody
 //! worked had 198 of its 460 presence files written whole in 24
@@ -84,7 +85,7 @@
 //! holds the new lease beside the old word, which must not stand for a
 //! whole pace.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -116,7 +117,9 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 /// it does this moment, what it has used, the lines it pins above
 /// its window, and its footer, the status line it says in parts for
 /// a viewer to draw, which moves as its step does and no worker
-/// draws; and what it says of the code it runs, which
+/// draws but of a session a viewer there shows, whose footer is
+/// read as said ([`Pacing::watches`]); and what it says of the code
+/// it runs, which
 /// every session of a machine moves at once, twice, as an install
 /// lands, and which a watch on a worker counts builds by and
 /// nothing there acts on (council 000118, F21 and F34). Whether it
@@ -127,7 +130,7 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 /// (`interest::LAUNCHER`) moves seldom and is read as said: a
 /// worker's node counts a far session `paused` as stuck, and one
 /// said alone waited ten minutes to reach a sibling.
-const WORKER_UNREAD: [&str; 6] = ["step", "stepDetail", "usage", "strip", "footer", "code"];
+const WORKER_UNREAD: [&str; 6] = ["step", "stepDetail", "usage", "strip", FOOTER, "code"];
 
 /// What a session waits on of its own, of which a worker's node reads
 /// only whether there is any, to tell no lane idle that waits: so
@@ -141,6 +144,9 @@ const WAITS: &str = "waits";
 /// one pace leaves a session idle as it was last said, and its end
 /// must still go, or a lane that just ran is told idle for hours.
 const LAST_TURN: &str = super::interest::LAST_TURN;
+
+/// A presence's status line, as the cut for a worker names it.
+const FOOTER: &str = super::interest::FOOTER;
 
 /// Whether a presence's `fields` say its session is at work, by
 /// `busy` or by `state` alone, as the node takes either
@@ -413,13 +419,17 @@ pub struct Pacing {
     /// The body each session's read was last judged from, that read,
     /// and whether it was judged as a worker reads.
     reads: BTreeMap<String, (Arc<Value>, Arc<Value>, bool)>,
+    /// Each session a viewer on the far end's machine shows, as
+    /// that end last named them.
+    watched: BTreeSet<String>,
 }
 
 impl Pacing {
     /// What far ends read of `session`'s `body`, an end told as a
     /// `worker` is reading less ([`read`]): the read last judged while
     /// the body is the same one and the end told the same, else judged
-    /// again.
+    /// again. A worker whose viewers show the session reads its
+    /// footer as said, so one that moves alone goes on the pace.
     pub fn read(&mut self, session: &str, body: &Arc<Value>, worker: bool) -> Arc<Value> {
         #[cfg(test)]
         super::built::one("judged");
@@ -428,7 +438,14 @@ impl Pacing {
                 Arc::clone(read)
             }
             _ => {
-                let read = Arc::new(read(body, worker));
+                let mut read = read(body, worker);
+                if worker
+                    && self.watched.contains(session)
+                    && let (Some(footer), Some(fields)) = (body.get(FOOTER), read.as_object_mut())
+                {
+                    fields.insert(FOOTER.to_owned(), footer.clone());
+                }
+                let read = Arc::new(read);
                 let judged = (Arc::clone(body), Arc::clone(&read), worker);
                 self.reads.insert(session.to_owned(), judged);
                 read
@@ -470,6 +487,18 @@ impl Pacing {
     pub fn ended(&mut self, session: &str) {
         self.sent.remove(session);
         self.held.remove(session);
+        self.reads.remove(session);
+    }
+
+    /// Holds `session` as one a viewer on the far end's machine
+    /// shows, or, `shown` no more, as one none there shows, and
+    /// judges what is read of it again when next it is read.
+    pub fn watches(&mut self, session: &str, shown: bool) {
+        if shown {
+            self.watched.insert(session.to_owned());
+        } else {
+            self.watched.remove(session);
+        }
         self.reads.remove(session);
     }
 

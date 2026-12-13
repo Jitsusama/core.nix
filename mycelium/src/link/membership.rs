@@ -306,6 +306,12 @@ pub struct Hello {
     /// ([`super::asks::older::cannot_carry`]).
     #[serde(default)]
     pub unattended: bool,
+    /// Whether it takes the sessions a worker's viewers show
+    /// ([`Frame::Watched`](super::Frame::Watched)) and tells each
+    /// with its `footer` while it is named; an end older than this
+    /// skips the frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub watched: bool,
 }
 
 /// Which machines a node links with.
@@ -631,6 +637,7 @@ impl Membership for Realm {
             homes: true,
             lists: true,
             unattended: true,
+            watched: true,
         }
     }
 
