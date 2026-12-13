@@ -122,29 +122,121 @@ fn ordinary_checks_and_vm_tests_share_a_chunk_by_weight() {
 
 #[test]
 fn a_builder_with_little_memory_free_evaluates_two_at_once() {
-    assert_eq!(at_once(16, 11 << 30, true), 2);
+    assert_eq!(at_once(16, 0, 11 << 30, true), 2);
 }
 
 #[test]
 fn a_big_idle_builder_evaluates_eight_at_once() {
-    assert_eq!(at_once(32, 122 << 30, true), 8);
+    assert_eq!(at_once(32, 0, 122 << 30, true), 8);
+}
+
+#[test]
+fn a_builder_with_room_for_more_than_eight_evaluates_as_many_as_it_has_room_for() {
+    assert_eq!(at_once(48, 0, 300 << 30, true), 12);
+    assert_eq!(at_once(64, 0, 406 << 30, true), 16);
+    assert_eq!(at_once(96, 0, 354 << 30, true), 24);
+}
+
+#[test]
+fn no_builder_evaluates_more_than_twenty_four_at_once() {
+    assert_eq!(at_once(256, 0, 2 << 40, true), 24);
+}
+
+#[test]
+fn a_builder_takes_past_eight_only_for_the_cores_nothing_else_keeps_busy() {
+    assert_eq!(at_once(96, 24, 354 << 30, true), 18);
+    assert_eq!(at_once(96, 60, 354 << 30, true), 9);
+}
+
+#[test]
+fn a_busy_builder_still_evaluates_the_eight_it_has_room_for() {
+    assert_eq!(at_once(96, 90, 354 << 30, true), 8);
+    assert_eq!(at_once(48, 40, 300 << 30, true), 8);
+    assert_eq!(at_once(16, 16, 122 << 30, true), 4);
+    assert_eq!(at_once(96, 200, 11 << 30, true), 2);
+    assert_eq!(at_once(48, 200, 300 << 30, true), 8);
+}
+
+#[test]
+fn the_cores_busy_are_the_whole_part_of_the_last_minute_s_load() {
+    assert_eq!(busy("21.15 15.33 12.08 9/4125 3901442\n"), Some(21));
+    assert_eq!(busy("0.98 1.20 1.31 1/812 77\n"), Some(0));
+    assert_eq!(busy("132 15.33 12.08"), Some(132));
+}
+
+// A minute's load lags: a gate begun seconds after another read an idle
+// builder and took as many again. What runs at the read is counted too,
+// less the reader itself.
+#[test]
+fn what_runs_now_counts_as_busy_where_it_is_more_than_the_last_minute_s_load() {
+    assert_eq!(busy("0.98 1.20 1.31 41/812 77\n"), Some(40));
+    assert_eq!(busy("21.15 15.33 12.08 9/4125 3901442\n"), Some(21));
+    assert_eq!(busy("0.00 0.00 0.00 0/812 77\n"), Some(0));
+    assert_eq!(busy("3.40 1.20 1.31 many/812 77\n"), Some(3));
+}
+
+#[test]
+fn a_load_that_opens_with_no_figure_says_nothing_of_the_cores_busy() {
+    assert_eq!(busy(""), None);
+    assert_eq!(busy("load 21.15"), None);
+    assert_eq!(busy("-3.00 1.00 1.00"), None);
+}
+
+#[test]
+fn a_run_given_its_cores_counts_none_of_them_busy_with_other_work() {
+    assert_eq!(
+        busy_beside(true, Some("61.40 58.02 44.91 9/4125 3901442\n")),
+        0
+    );
+    assert_eq!(
+        busy_beside(false, Some("61.40 58.02 44.91 9/4125 3901442\n")),
+        61
+    );
+}
+
+#[test]
+fn only_a_whole_number_of_cores_past_none_is_cores_given() {
+    assert_eq!(cores_given(Some("32")), Some(32));
+    assert_eq!(cores_given(Some(" 88\n")), Some(88));
+    for said in [
+        None,
+        Some(""),
+        Some("many"),
+        Some("0"),
+        Some("-4"),
+        Some("8.5"),
+    ] {
+        assert_eq!(cores_given(said), None, "{said:?} was taken as cores given");
+    }
+}
+
+#[test]
+fn a_builder_that_says_no_load_takes_the_eight_it_always_took() {
+    for said in [None, Some("")] {
+        let busy = busy_beside(false, said);
+        assert_eq!(
+            at_once(96, busy, 354 << 30, true),
+            8,
+            "a load of {said:?} counted {busy} cores busy"
+        );
+    }
 }
 
 #[test]
 fn the_scarcer_of_cores_and_memory_sets_how_many() {
-    assert_eq!(at_once(32, 24 << 30, true), 4);
-    assert_eq!(at_once(12, 122 << 30, true), 3);
+    assert_eq!(at_once(32, 0, 24 << 30, true), 4);
+    assert_eq!(at_once(12, 0, 122 << 30, true), 3);
 }
 
 #[test]
 fn a_machine_that_says_nothing_still_evaluates_two_at_once() {
-    assert_eq!(at_once(0, 0, true), AT_ONCE);
+    assert_eq!(at_once(0, 0, 0, true), AT_ONCE);
 }
 
 #[test]
 fn the_person_s_own_machine_evaluates_two_however_much_is_free() {
-    assert_eq!(at_once(16, 35 << 30, false), AT_ONCE);
-    assert_eq!(at_once(32, 122 << 30, false), AT_ONCE);
+    assert_eq!(at_once(16, 0, 35 << 30, false), AT_ONCE);
+    assert_eq!(at_once(32, 0, 122 << 30, false), AT_ONCE);
 }
 
 #[test]
