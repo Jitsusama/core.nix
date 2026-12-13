@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import historyGuardianExtension from "../../../extensions/history-guardian/index.ts";
 import {
 	destructiveHistoryGuardian,
 	findHistoryMatches,
@@ -245,5 +246,34 @@ describe("an irrecoverable command", () => {
 		);
 
 		expect(result).toMatchObject({ block: true });
+	});
+});
+
+describe("a wait's check, as the guards ship", () => {
+	it("refuses a forced push written as one, which a command would have had mended", async () => {
+		type Heard = (
+			event: unknown,
+			ctx: unknown,
+		) => Promise<{ reason?: string } | undefined>;
+		const heard: Heard[] = [];
+		historyGuardianExtension({
+			on: (name: string, handler: Heard) => {
+				if (name === "tool_call") heard.push(handler);
+			},
+		} as never);
+		const said = {
+			type: "tool_call",
+			toolCallId: "w",
+			toolName: "mesh_wait",
+			input: { doneWhen: { check: "git push --force origin topic" } },
+		};
+
+		const answers = await Promise.all(heard.map((guard) => guard(said, ctx)));
+
+		expect(answers.map((answer) => answer?.reason).join(" ")).toContain(
+			`Its doneWhen check is one the ${GUARDS.historyDestructive.name} guard would review`,
+		);
+		expect(said.input.doneWhen.check).toBe("git push --force origin topic");
+		expect(reports).toEqual([]);
 	});
 });
