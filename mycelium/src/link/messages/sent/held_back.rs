@@ -519,6 +519,12 @@ mod tests {
         (held.to_keep().unwrap_or_default(), let_go)
     }
 
+    /// Has `held` be as it is once a catch-up of its link has judged
+    /// all it holds.
+    fn catches_up(held: &mut HeldBack) {
+        held.read_again();
+    }
+
     /// How many words that waited and were set aside `held` keeps
     /// in hand for its link's end.
     fn in_hand(held: &HeldBack) -> usize {
@@ -727,6 +733,90 @@ mod tests {
             (MOST, MOST + 5, true),
             "a link opened on the most, each an hour old, keeps the most that wait and lets go \
              each set aside"
+        );
+    }
+
+    // A word the last link kept for this one to judge is an hour old
+    // as this one opens. Where this link ended in order before a
+    // catch-up of its own judged it, the end's keep set it aside past
+    // its hour, so a record written then named it no more and the next
+    // link's reach is before it. No word a link was handed is set
+    // aside until a catch-up of that link has judged it: a link that
+    // ends first keeps each in hand, lets none go and says none let go,
+    // and writes a record only where something moved, which names
+    // each, however many, so one that moved nothing leaves the last
+    // record as it stood. Once a catch-up has judged all held, what
+    // it left is set aside past its hour as any word a link holds is,
+    // kept for no link and counted in no line.
+    #[test]
+    fn a_word_a_link_was_handed_is_kept_in_hand_until_a_catch_up_of_its_own_has_judged_it() {
+        let hour = SENT + 1;
+        let handed: HashSet<String> = (0..MOST + 3).map(|n| word(SENT, n)).collect();
+        let mut held = HeldBack::of(handed.clone());
+        held.age(hour, 0, &mut set_aside::Gathered::default());
+        assert_eq!(
+            held.ids().count(),
+            MOST + 3,
+            "an hour sets aside no word this link was handed and has yet to judge"
+        );
+        assert_eq!(
+            (held.held_again_at_its_end(), held.to_keep()),
+            (0, None),
+            "a link that ends so lets none go, and having moved nothing writes no record, so \
+             the last stands"
+        );
+        held.hold(word(hour, 0), None);
+        let kept = held.to_keep().expect("what is held moved");
+        assert!(
+            handed.iter().all(|id| kept.contains(id)),
+            "and where something moved, the record names each handed word still, past the most \
+             a minute reads again"
+        );
+
+        catches_up(&mut held);
+        held.age(hour, 0, &mut set_aside::Gathered::default());
+        assert!(
+            !handed.iter().any(|id| held.holds(id)),
+            "one a catch-up of this link judged and left held is set aside past its hour"
+        );
+        let (kept, let_go) = ends(&mut held);
+        assert!(
+            let_go == 0 && !handed.iter().any(|id| kept.contains(id)),
+            "as one that never waited: kept for no link and counted in no line, as before"
+        );
+    }
+
+    // A word that waited, was set aside past its hour and is held
+    // again as a wait ends is judged by the pass that follows, and a
+    // link that ends before that pass reaches it kept it for no link:
+    // it was held again as any word and set aside as one that never
+    // waited. It is kept in hand as one the link was handed. One held
+    // for another cause and judged again with it ages as before, so a
+    // judging again keeps for the next link no word that never waited.
+    // The record a keep wrote while both were set aside names neither,
+    // so the link's end writes one anew.
+    #[test]
+    fn a_word_that_waited_and_is_judged_again_is_kept_in_hand_and_no_other_is() {
+        let hour = SENT + 1;
+        let mut held = HeldBack::default();
+        waits(&mut held, word(SENT, 0));
+        held.hold(word(SENT, 1), None);
+        held.age(hour, 0, &mut set_aside::Gathered::default());
+        assert!(held.is_empty(), "an hour sets both aside");
+        // A keep writes the record while both are set aside, so it names
+        // neither.
+        held.changed = false;
+        held.judge_aged_again();
+        held.age(hour, 0, &mut set_aside::Gathered::default());
+        let let_go = held.held_again_at_its_end();
+        let kept = held.to_keep().expect("a record is written anew");
+        assert!(
+            kept.contains(&word(SENT, 0)) && let_go == 0,
+            "the one that waited is kept for the next link, and none is let go: {kept:?}"
+        );
+        assert!(
+            !kept.contains(&word(SENT, 1)),
+            "the one that never waited is set aside again and left out, as before: {kept:?}"
         );
     }
 
