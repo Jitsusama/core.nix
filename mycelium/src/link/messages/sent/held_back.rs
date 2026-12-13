@@ -61,7 +61,8 @@ pub(in crate::link) struct HeldBack {
     waiting: usize,
     /// Those that waited and were set aside since all set aside were
     /// last judged again, as they came past [`MOST_WAITING`] or past
-    /// their hour: the last [`MOST_WAITING`] of them, the first set
+    /// their hour, with those this link was handed and set aside
+    /// unjudged ([`HeldBy::Handed`]): the last [`MOST_WAITING`] of them, the first set
     /// aside first, which is as many as a link's end may keep for
     /// the next link.
     waited: VecDeque<String>,
@@ -95,9 +96,17 @@ const MOST_KEPT_OF_HELD: usize = 4 * 1024 * 1024;
 /// What a link judges a message it holds back by.
 #[derive(Debug)]
 enum HeldBy {
-    /// Its file, read as this link first judges it: one the last link
-    /// held, or one set aside past the hour that is judged again.
+    /// Its file, read at its next judging: one this link held by what
+    /// it kept of it and reads again, or one set aside past the hour
+    /// that never waited and is judged again.
     Unread,
+    /// Its file, as this link has yet to judge a word it was handed:
+    /// one the last link's record names, or one that waited, was set
+    /// aside and is judged again. Read as one [`Self::Unread`] is.
+    /// Where it passes its hour unjudged it is set aside as one that
+    /// waited ([`HeldBack::age`]), so the link's end keeps it for the
+    /// next or counts it let go, and none is dropped unsaid.
+    Handed,
     /// What was kept of it as this link held it, so judging it again
     /// reads no file.
     Aim(usable::Aim),
@@ -117,7 +126,7 @@ impl HeldBack {
     /// What the last link kept as held back, `ids`, held back again.
     pub(in crate::link) fn of(ids: HashSet<String>) -> Self {
         Self {
-            held: (ids.into_iter().map(|id| (id, HeldBy::Unread))).collect(),
+            held: (ids.into_iter().map(|id| (id, HeldBy::Handed))).collect(),
             ..Self::default()
         }
     }
@@ -174,7 +183,7 @@ impl HeldBack {
     ) -> Option<bool> {
         match self.held.get_mut(id)? {
             HeldBy::Aim(aim) => Some(lives.aimed(aim, earlier)),
-            HeldBy::Unread | HeldBy::Whole | HeldBy::Waits => None,
+            HeldBy::Unread | HeldBy::Handed | HeldBy::Whole | HeldBy::Waits => None,
         }
     }
 
@@ -248,7 +257,7 @@ impl HeldBack {
         let from = self.waited.len() - kept;
         for id in std::mem::take(&mut self.waited).into_iter().skip(from) {
             if self.aged.remove(&id) {
-                self.held.entry(id).or_insert(HeldBy::Unread);
+                self.held.entry(id).or_insert(HeldBy::Handed);
                 self.changed = true;
             }
         }
@@ -289,7 +298,7 @@ impl HeldBack {
         match &by {
             Some(HeldBy::Aim(aim)) => self.kept -= aim.weight(),
             Some(HeldBy::Waits) => self.waiting -= 1,
-            Some(HeldBy::Unread | HeldBy::Whole) | None => {}
+            Some(HeldBy::Unread | HeldBy::Handed | HeldBy::Whole) | None => {}
         }
         by
     }
@@ -310,7 +319,9 @@ impl HeldBack {
     /// ([`Self::judge_aged_again`]), and forgets each let go that
     /// wasn't sent since `since`. Counts each it set aside in `aside`,
     /// for the log: one judged again and set aside again is counted
-    /// again.
+    /// again. One that waited, or that this link was handed and has
+    /// yet to judge ([`HeldBy::Handed`]), is counted as one that
+    /// waited, for the link's end to keep.
     fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
         let aged: Vec<String> = (self.held.keys())
             .filter(|id| !store::folders::sent_since(id, held_since))
@@ -323,7 +334,7 @@ impl HeldBack {
                 _ => None,
             };
             aside.add(&id, aim);
-            if matches!(by, Some(HeldBy::Waits)) {
+            if matches!(by, Some(HeldBy::Waits | HeldBy::Handed)) {
                 self.set_aside_as_waited(id.clone());
             }
             self.aged.insert(id);
@@ -333,12 +344,19 @@ impl HeldBack {
     }
 
     /// Holds back again, to be judged, what was set aside past the
-    /// hour.
+    /// hour: each that waited as one this link is handed
+    /// ([`HeldBy::Handed`]), so a link that ends before judging it
+    /// keeps it still.
     pub(in crate::link) fn judge_aged_again(&mut self) {
-        self.waited.clear();
+        let waited: HashSet<String> = std::mem::take(&mut self.waited).into_iter().collect();
         self.set_aside = 0;
         for id in std::mem::take(&mut self.aged) {
-            self.held.entry(id).or_insert(HeldBy::Unread);
+            let by = if waited.contains(&id) {
+                HeldBy::Handed
+            } else {
+                HeldBy::Unread
+            };
+            self.held.entry(id).or_insert(by);
         }
     }
 
