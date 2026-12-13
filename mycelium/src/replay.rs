@@ -8,7 +8,7 @@
 //! balance readings. A start that stands is judged, as replayed, by
 //! what the candidate would have filled where that differs from what
 //! the weights that placed it would, decided again: a roomier machine
-//! those passed on purpose, to fill a tighter room, the candidate may
+//! those passed on purpose, to fill a tighter one, the candidate may
 //! have passed for nothing, and the other way about.
 //!
 //! Every other answer that named a machine, an ask of where or a run,
@@ -18,11 +18,11 @@
 //! a run's load passes with its asker. Answers that named no machine are
 //! left as they were, starts and asks alike.
 //!
-//! A run fills no room, so its node weighs it keeping to nothing, and
+//! A run fills no machine, so its node weighs it keeping to nothing, and
 //! its record says so. Such an answer that was no start is answered
 //! again by the candidate keeping to nothing too, or every run kept
-//! among rooms to fill would count as answered elsewhere. An ask kept
-//! before rooms were filled reads the same and is answered the same; a
+//! among machines to fill would count as answered elsewhere. An ask kept
+//! before machines were filled reads the same and is answered the same; a
 //! start kept then is answered filling one, since that is the change a
 //! replay is asked about.
 //!
@@ -127,9 +127,9 @@ pub fn replay(
             replayed.push(record.clone());
             continue;
         }
-        // A run fills no room, so its node weighed it keeping to nothing:
-        // answered again filling one, every run kept among rooms to fill
-        // would read as answered elsewhere. A start kept before rooms
+        // A run fills no machine, so its node weighed it keeping to nothing:
+        // answered again filling one, every run kept among machines to fill
+        // would read as answered elsewhere. A start kept before machines
         // were filled is still replayed filling one.
         let keeping_nothing = Weights {
             keeps: None,
@@ -277,7 +277,7 @@ mod tests {
 
     /// A balance reading a minute after [`AT`] of `loads` by machine, each
     /// with room.
-    /// A room to fill: one agents share that costs money while it is up.
+    /// A machine to fill: one agents share that costs money while it is up.
     fn room(name: &str, free: u64) -> crate::facts::Machine {
         let mut one = machine(name, "linux", free, &[]);
         one.declared.as_mut().expect("declared").costs_money = true;
@@ -400,7 +400,7 @@ mod tests {
 
     // A start the candidate might also draw stood as it was kept, and
     // so was judged by the kept line's `filled`: weights that fill no
-    // room read a start onto a filled one as theirs to pass the roomier
+    // machine read a start onto a filled one as theirs to pass the roomier
     // for, with no regret, and weights that fill read one kept before
     // as a regret. What the candidate changes is told against the
     // weights that placed it, decided again, so those weights change
@@ -480,7 +480,7 @@ mod tests {
             ((0, 1), (0, 1)),
             "its own weights judge it as it was kept"
         );
-        // A line kept among rooms to fill before a line said `filled`.
+        // A line kept among machines to fill before a line said `filled`.
         let mut before = filling.clone();
         for one in &mut before.decision.judged {
             one.filled = false;
@@ -648,9 +648,9 @@ mod tests {
         assert_eq!(replay.answered, []);
     }
 
-    // A run fills no room: its node weighs it keeping to nothing, and it
-    // goes where the most room is. Replayed filling rooms, every run kept
-    // among rooms to fill read as answered elsewhere, under the very
+    // A run fills no machine: its node weighs it keeping to nothing, and it
+    // goes where the most room is. Replayed filling machines, every run kept
+    // among machines to fill read as answered elsewhere, under the very
     // weights its node runs.
     #[test]
     fn a_run_kept_among_rooms_to_fill_replays_as_its_node_weighed_it() {
@@ -718,7 +718,7 @@ mod tests {
             "a run is answered again by the candidate's other weights"
         );
 
-        // An ask weighed filling a room, as a `"Place"` is, is no run: the
+        // An ask weighed filling a machine, as a `"Place"` is, is no run: the
         // candidate's keeping answers it, alike where it keeps the same
         // and elsewhere where it keeps to nothing.
         let asked = answered(&machines, &Loads::new(), &Weights::STARTING);

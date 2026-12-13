@@ -3663,10 +3663,10 @@ pub(crate) mod tests {
         }
     }
 
-    // The last hole in placement's order of work (2026-12-11): a room
+    // The last hole in placement's order of work (2026-12-11): a machine
     // whose node is told of a queue's record that says nothing was
-    // placed on as a room that lacks nothing, so a start naming no
-    // machine could land on a room no keeper had yet said a word of.
+    // placed on as a machine that lacks nothing, so a start naming no
+    // machine could land on one no keeper had yet said a word of.
     #[test]
     fn a_room_whose_lacks_go_unsaid_takes_a_start_only_where_no_other_will() {
         // As a node hears it of another: by the room's own words.
@@ -3761,7 +3761,7 @@ pub(crate) mod tests {
 
     // What shows a refusal keeps a hundred and twenty characters of
     // its why (`balance::MOST_WHY_CHARS`): cut sooner, a row said a
-    // room refuses and never that a run still goes there.
+    // machine refuses and never that a run still goes there.
     #[test]
     fn what_a_room_lacks_is_said_in_a_why_a_row_keeps_whole() {
         let longest = |named: &[String]| {
@@ -3793,8 +3793,8 @@ pub(crate) mod tests {
         );
     }
 
-    // Our council on what a room lacks (2026-12-07): a start a room was
-    // woken for waited for the room to be handed what it lacks though
+    // Our council on what a room lacks (2026-12-07): a start a machine was
+    // woken for waited for that machine to be handed what it lacks though
     // something no feed mends refused it too, so it waited a quarter of
     // an hour for a refusal that was certain.
     #[test]
@@ -3879,9 +3879,9 @@ pub(crate) mod tests {
         );
     }
 
-    // A run starts no session, and every run the node asks of a room
+    // A run starts no session, and every run the node asks of a machine
     // beside names no toleration (one that did is refused), so ten
-    // rooms that lost a token would otherwise go dark for builds.
+    // machines that lost a token would otherwise go dark for builds.
     #[test]
     fn a_run_is_kept_off_no_room_by_what_a_session_there_would_lack() {
         type Decides =
@@ -3974,7 +3974,7 @@ pub(crate) mod tests {
         );
     }
 
-    // A room that lost its token, idled and was stopped was otherwise
+    // A machine that lost its token, idled and was stopped was otherwise
     // never started again, and a restart is what gives the token back.
     #[test]
     fn what_a_room_away_last_said_it_lacks_is_no_reason_to_pass_it_by() {
@@ -4260,7 +4260,7 @@ pub(crate) mod tests {
         );
     }
 
-    // KP0L6A chose where it goes (8d2c67f6): a cordon lets a room empty
+    // KP0L6A chose where it goes (8d2c67f6): a cordon lets a machine empty
     // and never makes work worse off, so it sends none to a machine the
     // person works at, past its room or silent while the cordoned one
     // stands fine.
@@ -5488,7 +5488,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// A room made for agents that costs money, as [`machine`] says one,
+    /// A machine made for agents that costs money, as [`machine`] says one,
     /// with `free` GiB of its 64: 1.25 of headroom and a 64th more for
     /// each GiB free.
     fn rented(name: &str, free: u64) -> Machine {
@@ -5687,10 +5687,10 @@ pub(crate) mod tests {
             .collect()
     }
 
-    // Rooms cordoned to empty them are rooms to fill, which take work
+    // Machines cordoned to empty them are machines to fill, which take work
     // tightest first already, so an idle one tainted drew none while a
     // tighter still packed. It drew all of it once the tighter kept too
-    // little to be filled further, which is when a room is to empty.
+    // little to be filled further, which is when a machine is to empty.
     #[test]
     fn a_cordoned_room_to_fill_is_passed_for_one_too_full_to_pack() {
         let wren = cordoned(rented("wren", 60));
@@ -5936,7 +5936,7 @@ pub(crate) mod tests {
             .collect()
     }
 
-    /// A room as [`rented`] says one, of 96 cores: a start costs it under
+    /// A machine as [`rented`] says one, of 96 cores: a start costs it under
     /// a hundredth of headroom, so what it keeps would let a hundred land
     /// before its room says the first.
     fn large(name: &str, free: u64) -> Machine {
@@ -5945,7 +5945,7 @@ pub(crate) mod tests {
         one
     }
 
-    // A room's clock a minute ahead of the placing node's showed every
+    // A machine's clock a minute ahead of the placing node's showed every
     // start the instant it was placed, so nothing moved a burst on.
     #[test]
     fn a_room_dated_ahead_still_carries_the_starts_it_has_not_shown() {
@@ -5964,7 +5964,7 @@ pub(crate) mod tests {
 
     // The person's own machine in the cloud costs money too, and is
     // never emptied and let go: as the tightest it took every start,
-    // slowing under the person while rooms stood idle.
+    // slowing under the person while machines stood idle.
     #[test]
     fn only_a_room_held_for_agents_is_filled() {
         let own = |name: &str, free: u64| {
@@ -6010,7 +6010,7 @@ pub(crate) mod tests {
     }
 
     // A run is no start kept, so nothing counts it against a machine
-    // until its room shows it: a burst of twenty all went to the room
+    // until its room shows it: a burst of twenty all went to the machine
     // with the least room.
     #[test]
     fn a_run_goes_where_the_most_room_is_and_fills_nothing() {
@@ -6804,7 +6804,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// A room to fill with `free` room carrying the kit at `path`.
+    /// A machine to fill with `free` room carrying the kit at `path`.
     fn room_carrying(name: &str, free: u64, path: &str) -> Machine {
         let mut one = carrying(name, free, path);
         one.held_for = HeldFor::Agents;
@@ -6827,7 +6827,7 @@ pub(crate) mod tests {
         kits
     }
 
-    // A room lost and made again on an older image carries that image's
+    // A machine lost and made again on an older image carries that image's
     // kit, which this node heard before the newer one: the kit is as old
     // as it was, though its machine was first seen today.
     #[test]
@@ -6870,7 +6870,7 @@ pub(crate) mod tests {
 
     // A kit of older sources that this node first heard after a newer
     // one was weighed as the newer (said beside `Kits` on 10 December
-    // 2026), and a session sent to its room. A kit that says when it
+    // 2026), and a session sent to its machine. A kit that says when it
     // was made is weighed by that, whenever each was heard.
     #[test]
     fn a_kit_made_later_is_the_newer_though_it_was_heard_first() {
@@ -6922,7 +6922,7 @@ pub(crate) mod tests {
 
     // Nothing bounds behind what a kit says of when it was made, so a
     // builder that lays the same count in every kit, as a build's
-    // fixed clock is, told none of them apart: the tightest room took
+    // fixed clock is, told none of them apart: the tightest machine took
     // a session whichever kit it carried (said on 11 December 2026).
     // Kits made alike are told apart by when each was first heard, as
     // kits that say nothing are.
@@ -6982,7 +6982,7 @@ pub(crate) mod tests {
         );
     }
 
-    // A lent build says its cores and no more, and the rooms kept for
+    // A lent build says its cores and no more, and the machines kept for
     // builds are made on whichever image they were: a run goes where the
     // most room is, whatever kit is there.
     #[test]
@@ -6999,7 +6999,7 @@ pub(crate) mod tests {
         );
     }
 
-    // The person's sprout that named no machine landed on a room of an
+    // The person's sprout that named no machine landed on a machine of an
     // older image and failed there (10 December): only work needing a
     // cloud machine weighed a kit, and a start that says nothing needs
     // none.
@@ -7047,7 +7047,7 @@ pub(crate) mod tests {
         one
     }
 
-    // A room whose lacks go unsaid would rather not take a start, and
+    // A machine whose lacks go unsaid would rather not take a start, and
     // that weighs as every such word does: in its headroom, which
     // orders machines only after their kit and what the work prefers.
     // The landing of the word (2026-12-11) said it takes a start only
@@ -7153,10 +7153,10 @@ pub(crate) mod tests {
         );
     }
 
-    // A machine that is no room to fill carries no kit a room's is
-    // weighed against: it stands among the newest kit's rooms as it
-    // stood among all, and an older kit's room, however roomy, moves
-    // nothing between them.
+    // A machine that isn't one to fill carries no kit a machine to
+    // fill's is weighed against: it stands among the newest kit's
+    // machines as it stood among all, and an older kit's machine,
+    // however roomy, moves nothing between them.
     #[test]
     fn an_older_kits_room_moves_nothing_among_the_rest() {
         let own = machine("skiff", "linux", 30, &[]);
@@ -7184,10 +7184,10 @@ pub(crate) mod tests {
         );
     }
 
-    // What a machine that is no room to fill is weighed as is the
-    // newest of the rooms that could take the work beside it: a newer
-    // kit's room that takes none of it lifts that machine over no room
-    // that does.
+    // What a machine that isn't one to fill is weighed as is the
+    // newest of those to fill that could take the work beside it: a
+    // newer kit's machine that takes none of it lifts that machine
+    // over none that does.
     #[test]
     fn a_newer_kits_room_that_takes_no_such_work_lifts_no_machine() {
         let own = machine("skiff", "linux", 30, &[]);
@@ -7211,7 +7211,7 @@ pub(crate) mod tests {
         );
     }
 
-    // Nor does a newer kit's room that meets fewer of the work's
+    // Nor does a newer kit's machine that meets fewer of the work's
     // preferences, which ranks after both whatever its kit.
     #[test]
     fn a_newer_kits_room_less_preferred_lifts_no_machine() {
@@ -7653,7 +7653,7 @@ pub(crate) mod tests {
 
     // KP0L6A 10ff695c: nothing counted a run just placed against its
     // machine, so every run placed before its room next said its runs
-    // in hand read the same cores free, and a burst went to one room.
+    // in hand read the same cores free, and a burst went to one machine.
     #[test]
     fn a_run_placed_takes_its_cores_while_its_room_doesnt_show_it() {
         let kestrel = with_runs(machine("kestrel", "linux", 60, &[]), 2, None, None);
@@ -7963,7 +7963,7 @@ pub(crate) mod tests {
     }
 
     // A run that says the memory it takes was placed by cores alone, so
-    // one room took several that each fit and together didn't. Every
+    // one machine took several that each fit and together didn't. Every
     // machine here has 64 GiB, of which a fifth, 12.8, is kept back.
     #[test]
     fn a_run_that_needs_memory_goes_where_a_room_has_it_free() {
@@ -8176,7 +8176,7 @@ pub(crate) mod tests {
     }
 
     // As its cores are: nothing counted a run just placed against its
-    // machine, so a burst naming memory would all read one room free.
+    // machine, so a burst naming memory would all read one machine free.
     #[test]
     fn a_run_placed_holds_its_memory_while_its_room_doesnt_show_it() {
         let kestrel = holding(machine("kestrel", "linux", 60, &[]), 0, 0);
