@@ -395,6 +395,20 @@ raised "$(printf '%s\n' "${old_words}: \"src/a.rs\" is not a path and a count ab
   "${old_words}: \"src/b.rs 0\" is not a path and a count above 0" \
   "${old_words}: \" src/c.rs 9\" begins or ends with a space")" \
   "a line of old words that is no path and count, or is spaced, is said as it stands and summed nowhere"
+# Main's own lines are summed as the head's are: one that is no path
+# and a count above 0 adds nothing to what a head may hold, and takes
+# nothing from it.
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 3"
+was_put "${old_words}" "src/a.rs 2" "src/b.rs" "src/c.rs two"
+raised "$(printf '%s\n' "${old_words}: 3 in all, main has 2" "${old_words}: src/a.rs 3, main has 2")" \
+  "a line of main's with no count, or none that is a number, lets a head no word by"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 5"
+was_put "${old_words}" "src/a.rs 5" "src/b.rs -2"
+raised "" "a count of main's under 0 lowers nothing, so a head that adds no word is told nothing"
 trees
 mkdir "${dir}/tests"
 now_put "${long}" a.sh
