@@ -709,7 +709,8 @@ pub fn carry(
     if let Asked::Itself { .. } = asked {
         // Its own session can't end while this runs below it, so the
         // node carries on from here, once it has ended.
-        said.line(Step::Push, Stood::Done, handed_said(&names, to, false));
+        let handed = handed_said(&names, here, to, false);
+        said.line(Step::Push, Stood::Done, handed);
         said.handed = names.iter().map(|&name| name.to_owned()).collect();
         return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
@@ -750,17 +751,14 @@ fn handed_on<F: FnMut(&Value)>(
         said.line(
             Step::Push,
             Stood::Done,
-            handed_said(&told, to, ordered.is_none()),
+            handed_said(&told, here, to, ordered.is_none()),
         );
         return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
     said.line(
         Step::Push,
         Stood::Doing,
-        format!(
-            "{}: this machine's node carries the rest on",
-            told.join(", ")
-        ),
+        format!("{}: {here}'s node carries the rest on", told.join(", ")),
     );
     let arrived = rest(
         hands,
@@ -925,24 +923,27 @@ fn started_none(step: Step) -> bool {
     matches!(step, Step::Find | Step::Push | Step::Share)
 }
 
-/// What a carry says where it hands the rest of a carry to this machine's
-/// node, those `told` being the sessions it carries on to `to`: that this
-/// command is done but the carry isn't, how to see it land, and who
-/// hears where it fails. It sent its reader to the node's log alone,
-/// which a session can't read (7 December 2026). The person's own
-/// carry (`persons`) was ordered by no cell, so it says what the node
-/// does of one that starts nothing there instead of whom it tells.
-fn handed_said(told: &[&str], to: &str, persons: bool) -> String {
+/// What a carry on `here` says where it hands the rest to that
+/// machine's node, those `told` being the sessions it carries on to
+/// `to`: that this command is done but the carry isn't, how to see it
+/// land, and who hears where it fails; the person's own carry
+/// (`persons`), ordered by no cell, says instead what the node does
+/// of one that starts nothing there. What it gives: the node by its
+/// machine's name, and «not in this command», true wherever it is
+/// read, since a link's end answers only a failed carry's last line.
+fn handed_said(told: &[&str], here: &str, to: &str, persons: bool) -> String {
     let failing = if persons {
-        "where nothing starts there, the node runs each again here and asks it to go on"
+        format!(
+            "where nothing starts there, that node runs each again on {here} and asks it to go on"
+        )
     } else {
-        "where it fails, the node tells whoever ordered it the step and why, as a finding"
+        "where it fails, that node tells whoever ordered it the step and why, as a finding".into()
     };
     format!(
-        "{} told; the carry goes on in this machine's node, not here: once each has \
-         carried and ended, the node carries the rest and starts it on {to}. It has \
-         landed when `mycelium sessions` shows it on {to}; {failing}, and its log says \
-         each step, on lines starting with the session's address and `carried by`",
+        "{} told; the carry goes on in {here}'s node, not in this command: once each has \
+         carried and ended, that node carries the rest and starts it on {to}. It has landed \
+         when `mycelium sessions` shows it on {to}; {failing}, and its log says each step, on \
+         lines starting with the session's address and `carried by`",
         told.join(", ")
     )
 }
@@ -3164,6 +3165,7 @@ mod tests {
     use crate::wire::{Start, Started, Taking};
 
     mod framed;
+    mod handed;
     mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";
@@ -6728,12 +6730,9 @@ mod tests {
         );
     }
 
-    // A room's node carries on the person's carry of its seat to a room
-    // beside it, so a start that room refuses is the node's to answer:
-    // it runs the seat again where it was. Until 9 December 2026 the
-    // command ran the start itself and a refusal left the seat ended,
-    // its work in the handover «for the person's carry to start» (a
-    // lead's ruling and the steward's bar of that day).
+    // The node carries on the person's carry of a session too, so a
+    // start the machine carried to refuses is the node's to answer:
+    // it runs the session again where it was.
     #[test]
     fn a_persons_carry_the_node_carries_on_is_handed_to_it() {
         let mut realm = Realm {
@@ -6758,7 +6757,7 @@ mod tests {
         );
         let said = last_said(&lines);
         assert!(
-            said.contains("the node runs each again here") && !said.contains("ordered"),
+            said.contains("that node runs each again on skiff") && !said.contains("ordered"),
             "and the push says what the node does where nothing starts there, naming \
              no orderer, since the person asked: {said}"
         );
