@@ -4828,9 +4828,6 @@ Scope {
     // (RowsKept.lately), and how many times a key listed one again.
     property var listedLately: []
     property int listedAgain: 0
-    // How many places were searched as they were opened into (intoWhole),
-    // for the check that one passed through is searched by none.
-    property int placesSearched: 0
 
     // The same rows listed lately are that list again, as a backspace back
     // to a place's whole list lists them, so what was worked out over every
@@ -6779,11 +6776,8 @@ Scope {
 
     // Asks for words in the field, with nothing to choose from below it,
     // the field holding `offered` where a link offered words (newWork).
-    // Given `stood`, that's where its step out stands rather than where the
-    // launcher is now, as one asked over a place passed through says
-    // (into), where nothing is selected yet.
-    function ask(row, offered, stood) {
-        held = held.concat([Object.assign(stood ?? here(), { row: row, rows: [] })]);
+    function ask(row, offered) {
+        held = held.concat([Object.assign(here(), { row: row, rows: [] })]);
         // One that keeps its words, as a talk does, opens on what Joel was
         // typing to it, or sent and not yet delivered, a shell started
         // again included (Drafts.qml). Words a link offered open with the
@@ -12100,8 +12094,6 @@ Scope {
             actsAsked: root.actsAsked.alone,
             // How many times a key listed a list shown lately again.
             listedAgain: root.listedAgain,
-            // How many places were searched as they were opened into.
-            placesSearched: root.placesSearched,
             typed: root.typed,
             // The line's mode, find, insert or normal, and where its caret
             // is, between letters on a line and on one in normal.
@@ -12708,9 +12700,15 @@ Scope {
     // that draws none. Opened and then asked, a link's talk searched
     // Agents first, 12 and 15 and 15 ms of the 91, 71 and 78 its three
     // openings took to their frames (Joel's journal, 2026-12-12, 21:45 to
-    // 22:05). His - out of the ask searches the place then and stands on
-    // its first row, where it opened before. The place isn't kept by it,
-    // since it listed none: its chord draws what it last kept.
+    // 22:05). His way out of the ask, by - or Ctrl+O, searches the place
+    // then and stands on its first row, where it opened before: a step
+    // out of an ask is timed by no line (back), so that search is in none.
+    // The ask's own work is the opening's now, not its settling's, so its
+    // parts read against those of 12 December only by their totals. The
+    // place isn't kept by it, since it listed none: kept with the ask, its
+    // chord's first frame would draw the ask, his words and his Return
+    // then going to whoever the link named. Given a way too, the way is
+    // walked and nothing asked.
     function into(name, way, asks) {
         // Gone into while the launcher is a viewer's, as by a chord pressed
         // over what its command line said, it shuts first, as :help on the
@@ -12738,21 +12736,46 @@ Scope {
             askedToOpen();
         if (!open && !opening)
             openChord = name;
-        if ((way ?? []).length > 0) {
+        const walked = (way ?? []).length > 0;
+        if (walked) {
             const begun = stepBegun();
             intoWhole(name, true);
             walkInto(way, begun);
         } else if (asks) {
             intoWhole(name, true);
+            passedBare();
             openedHere();
-            ask(asks.row, asks.offered, { typed: "", at: 0, key: "", above: 0 });
+            ask(asks.row, asks.offered);
         } else {
             intoWhole(name);
         }
-        if (!asks)
+        if (walked || !asks)
             keepPlace(name);
         if (asked)
             askDone();
+    }
+
+    // Empties the line and the rows the shut card held, searching nothing,
+    // under a place passed through to an ask: none of the place is listed,
+    // so every way back out of the ask reads a place just opened, with
+    // nothing typed and no row of its own, where it would read what the
+    // launcher was shut over: home's first row at rest, and a find's words
+    // and its row while a shut card hasn't put home back (keepHome), which
+    // Ctrl+O then typed into the place's find.
+    function passedBare() {
+        keeping = true;
+        try {
+            listing = false;
+            listedInDrawer = false;
+            steadying = false;
+            typed = "";
+            candidates = [];
+            prompt.text = "";
+            matches = [];
+            current = 0;
+        } finally {
+            keeping = false;
+        }
     }
 
     // Opens into a collection as into does, the cursor going to the first
@@ -13134,7 +13157,6 @@ Scope {
             return;
         }
         const searched = KeyTimes.now();
-        placesSearched += 1;
         restart("");
         // Every place opens on its first row, the same each time, so Joel
         // knows where the keys are before he looks (VKCF3Z, 2026-10-29). A

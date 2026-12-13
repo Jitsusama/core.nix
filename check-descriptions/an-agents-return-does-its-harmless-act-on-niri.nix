@@ -29,9 +29,11 @@
   own on that answer, the landing no longer fresh, answering it; two reopens asked from
   outside while a case holds the rows that wait for the launcher to be gone wait together,
   neither run though their moment is over, and both run as walked once let go; a link's
-  talk to a session, and its new work, search nothing of Agents, his - out of each listing
-  it on its first row and its chord after them listing its rows, where a link that opens
-  Agents itself searches it;
+  talk to a session, and its new work, search nothing of Agents, each running the one
+  search of its own empty or offered words, his Ctrl+O or - out of it listing the place on
+  its first row with nothing typed, no way leading further back, and the chord's next
+  opening drawing the place's rows from what was kept; one asked while a copy's parting
+  word stands leaves the shut card's words behind;
   and a look link followed before For You has heard its looks walks to the look once they're
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is
