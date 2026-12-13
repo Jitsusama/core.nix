@@ -1,12 +1,4 @@
-import {
-	lstatSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	statSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import fs, { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -168,10 +160,10 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 		mkdirSync(join(aimed, "shoal"), { recursive: true });
 		mkdirSync(join(at, ".local"), { recursive: true });
 		if (linked === ".local/state") {
-			symlinkSync(aimed, join(at, linked));
+			fs.symlinkSync(aimed, join(at, linked));
 		} else {
 			mkdirSync(join(at, ".local/state"));
-			symlinkSync(join(aimed, "shoal"), join(at, linked));
+			fs.symlinkSync(join(aimed, "shoal"), join(at, linked));
 		}
 
 		makeFoldersFirst(at, [".local/state/shoal/skiff/"]);
@@ -232,8 +224,8 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 	});
 
 	it.each([
-		["a file", (place: string) => writeFileSync(place, "kept")],
-		["a link", (place: string) => symlinkSync("/nowhere/kestrel", place)],
+		["a file", (place: string) => fs.writeFileSync(place, "kept")],
+		["a link", (place: string) => fs.symlinkSync("/nowhere/kestrel", place)],
 	])("leaves %s that stands at a row's place as it is", (_what, lay) => {
 		const at = home();
 		mkdirSync(join(at, ".local/state"), { recursive: true });
@@ -243,7 +235,7 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 		makeFoldersFirst(at, [TOOL]);
 
 		expect(
-			lstatSync(place).isDirectory(),
+			fs.lstatSync(place).isDirectory(),
 			"what stood at the row's place was replaced by a folder",
 		).toBe(false);
 	});

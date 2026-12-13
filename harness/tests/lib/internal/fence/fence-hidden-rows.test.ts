@@ -6,13 +6,7 @@
  * rows' reading itself is fence-hidden.test.ts's.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -53,6 +47,20 @@ describe("a machine's rows held against the disk's spelling", () => {
 
 	const KEPT = { home: ".local/state/kestrel/" };
 
+	/** Hold `hidden` to a refusal of the link out at `linked`, its rows carried as read alone. */
+	const refusedPast = (hidden: ReturnType<typeof hiddenBy>, linked: string) => {
+		expect(hidden).toMatchObject({
+			refused: expect.stringContaining(
+				`leads out of the home folder's .config, where the fence keeps nothing from a command (${linked})`,
+			),
+			read: [KEPT],
+		});
+		expect(
+			hidden,
+			"what was read through the link hides nothing",
+		).not.toHaveProperty("places");
+	};
+
 	// A command that turns a folder on the way to the config into a link
 	// out, after the links were judged and before the file was read, had
 	// its own file read through that link: the links are judged again
@@ -79,16 +87,7 @@ describe("a machine's rows held against the disk's spelling", () => {
 			},
 		});
 
-		expect(hidden).toMatchObject({
-			refused: expect.stringContaining(
-				`leads out of the home folder's .config, where the fence keeps nothing from a command (${linked})`,
-			),
-			read: [KEPT],
-		});
-		expect(
-			hidden,
-			"what was read through the link hides nothing",
-		).not.toHaveProperty("places");
+		refusedPast(hidden, linked);
 	});
 
 	// A command that makes a config where a link out leads after the
@@ -105,16 +104,7 @@ describe("a machine's rows held against the disk's spelling", () => {
 			},
 		});
 
-		expect(hidden).toMatchObject({
-			refused: expect.stringContaining(
-				`leads out of the home folder's .config, where the fence keeps nothing from a command (${linked})`,
-			),
-			read: [KEPT],
-		});
-		expect(
-			hidden,
-			"what was read through the link hides nothing",
-		).not.toHaveProperty("places");
+		refusedPast(hidden, linked);
 	});
 
 	/** A link out at pi's folder, with nothing standing where it leads by the second look. */
@@ -281,8 +271,8 @@ describe("a machine's rows held against the disk", () => {
 
 	/** Lay the home's config naming `rows`. */
 	const naming = (rows: readonly { home: string }[]) => {
-		mkdirSync(dirname(configOf(home)), { recursive: true });
-		writeFileSync(
+		fs.mkdirSync(dirname(configOf(home)), { recursive: true });
+		fs.writeFileSync(
 			configOf(home),
 			JSON.stringify({ sections: { workplace: { hidden: rows } } }),
 		);
@@ -296,12 +286,12 @@ describe("a machine's rows held against the disk", () => {
 	const TOKEN = { home: ".local/state/shoal/token" };
 
 	beforeEach(() => {
-		home = mkdtempSync(join(tmpdir(), "fence-hidden-rows-"));
-		mkdirSync(join(home, ".local/state/shoal"), { recursive: true });
+		home = fs.mkdtempSync(join(tmpdir(), "fence-hidden-rows-"));
+		fs.mkdirSync(join(home, ".local/state/shoal"), { recursive: true });
 	});
 
 	afterEach(() => {
-		rmSync(home, { recursive: true, force: true });
+		fs.rmSync(home, { recursive: true, force: true });
 	});
 
 	it.each([
@@ -309,7 +299,7 @@ describe("a machine's rows held against the disk", () => {
 			"a folder row's, leading to a folder",
 			TOOL,
 			() => {
-				mkdirSync(join(home, "skiff"));
+				fs.mkdirSync(join(home, "skiff"));
 				return join(home, "skiff");
 			},
 		],
@@ -323,14 +313,14 @@ describe("a machine's rows held against the disk", () => {
 			"a file row's, leading to a file",
 			TOKEN,
 			() => {
-				writeFileSync(join(home, "osprey"), "");
+				fs.writeFileSync(join(home, "osprey"), "");
 				return join(home, "osprey");
 			},
 		],
 	])("refuse a link at %s", (_what, row, target) => {
 		naming([{ home: ".local/state/kestrel/" }, row]);
 		const place = join(home, row.home.replace(/\/$/, ""));
-		symlinkSync(target(), place);
+		fs.symlinkSync(target(), place);
 
 		expect(machineHidden(home, { env: {} })).toEqual({
 			refused: linked(2),
@@ -339,9 +329,9 @@ describe("a machine's rows held against the disk", () => {
 	});
 
 	it("take a row whose place lies past a folder that is a link", () => {
-		mkdirSync(join(home, "tern/tideline"), { recursive: true });
-		rmSync(join(home, ".local/state"), { recursive: true });
-		symlinkSync(join(home, "tern"), join(home, ".local/state"));
+		fs.mkdirSync(join(home, "tern/tideline"), { recursive: true });
+		fs.rmSync(join(home, ".local/state"), { recursive: true });
+		fs.symlinkSync(join(home, "tern"), join(home, ".local/state"));
 		naming([TOOL]);
 
 		expect(machineHidden(home, { env: {} })).toEqual({
