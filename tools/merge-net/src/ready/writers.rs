@@ -214,14 +214,14 @@ fn refusal(commit: &str, why: &str) -> String {
 }
 
 /// Whether the writers' gate lets `commit`, whose change is `files`,
-/// merge, by the folder `named` and main's `copies` of the gate: what
-/// is told of a pass that stands, nothing where none is asked, and
-/// the refusal where one is owed.
+/// merge, by the folder `named` and main's `copies` of a file of the
+/// gate's it is asked for: what is told of a pass that stands, nothing
+/// where none is asked, and the refusal where one is owed.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
-    copies: &dyn Fn() -> Vec<String>,
+    copies: &dyn Fn(&str) -> Vec<String>,
 ) -> Result<Option<String>, String> {
     if !asked_of(files) {
         return Ok(None);
@@ -234,7 +234,7 @@ pub fn judged(
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
-    match passed(commit, &left, &copies()) {
+    match passed(commit, &left, &copies(PROGRAM)) {
         Ok(true) => Ok(Some(format!(
             "the writers' gate passed at {}, run as main's copy ({shown})",
             short(commit)
@@ -254,35 +254,28 @@ pub fn judged(
     }
 }
 
-/// Main's copies of the gate a pass of `commit` may have run as, in
-/// the repository at `repo`: each that `main`'s own line, its first
-/// parents, held from the head's merge base with it on. A gate is
-/// laid as main's copy of its day, so a head gated before main moved
-/// the script and asked of after ran a copy that is neither end's;
-/// until 12 December 2026 only the two ends were taken, and such a
-/// pass was refused and its gate run again.
-fn copies(repo: &Path, commit: &str, main: &str) -> Vec<String> {
+/// Main's copies of `file`, the gate or one it reads, that a pass of
+/// `commit` may have run as, in the repository at `repo`: each that
+/// `main`'s own line, its first parents, held from the head's merge
+/// base with it on. A gate is laid as main's copy of its day, so a
+/// head gated before main moved the file and asked of after ran a
+/// copy that is neither end's; until 12 December 2026 only the two
+/// ends were taken, and such a pass was refused and its gate run
+/// again.
+fn copies(repo: &Path, commit: &str, main: &str, file: &str) -> Vec<String> {
     let git = |arguments: &[&str]| crate::git_at(repo, arguments);
     // No merge base, or a log git couldn't give, leaves main's own
     // copy alone to hold the pass to, which refuses another.
     let base = git(&["merge-base", main, commit]).ok();
     let between = base.as_deref().map_or_else(String::new, |base| {
         let range = format!("{base}..{main}");
-        git(&[
-            "log",
-            "--first-parent",
-            "--format=%H",
-            &range,
-            "--",
-            PROGRAM,
-        ])
-        .unwrap_or_default()
+        git(&["log", "--first-parent", "--format=%H", &range, "--", file]).unwrap_or_default()
     });
     base.iter()
         .map(String::as_str)
         .chain(between.lines())
         .chain([main])
-        .filter_map(|at| git(&["rev-parse", &format!("{at}:{PROGRAM}")]).ok())
+        .filter_map(|at| git(&["rev-parse", &format!("{at}:{file}")]).ok())
         .collect()
 }
 
@@ -295,8 +288,8 @@ pub fn here(
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
-    judged(commit, files, named, &|| {
-        copies(Path::new("."), commit, main)
+    judged(commit, files, named, &|file| {
+        copies(Path::new("."), commit, main, file)
     })
 }
 

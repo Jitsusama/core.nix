@@ -41,8 +41,8 @@ fn folder(case: &str) -> PathBuf {
     folder
 }
 
-/// No copy of the gate, for a case whose log names none.
-fn no_copies() -> Vec<String> {
+/// No copy of the file asked for, for a case whose log names none.
+fn no_copies(_: &str) -> Vec<String> {
     Vec::new()
 }
 
@@ -162,7 +162,7 @@ fn a_log_the_harnesss_gate_left_is_no_pass_of_the_writers() {
              harness, judged as 9c1e against 9c1e\nrc=0\n"
         )),
     };
-    let said = passed(HEAD, &harnesss, &no_copies());
+    let said = passed(HEAD, &harnesss, &no_copies(PROGRAM));
     assert!(
         said.as_ref()
             .is_err_and(|why| why.contains("so it is that gate's run and not the writers'")),
@@ -218,7 +218,7 @@ fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
     git_in(&repo, &["checkout", "-q", "-"]);
     git_in(&repo, &["merge", "-q", "--no-ff", "-m", "m", "side"]);
     let main = crate::git_at(&repo, &["rev-parse", "HEAD"]).unwrap();
-    let taken = copies(&repo, &head, &main);
+    let taken = copies(&repo, &head, &main, PROGRAM);
     fs::remove_dir_all(&repo).unwrap();
     for (copy, of) in [
         (&base, "at the merge base"),
@@ -243,7 +243,7 @@ fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
 
 #[test]
 fn a_head_that_moves_nothing_of_the_crates_is_asked_for_no_folder() {
-    let unread = || -> Vec<String> {
+    let unread = |_: &str| -> Vec<String> {
         unreachable!("main's copies were read for a head not asked for the gate")
     };
     assert_eq!(
@@ -330,7 +330,7 @@ fn a_pass_in_the_folder_named_is_told_and_lets_the_head_merge() {
             HEAD,
             &change(&["mycelium/src/main.rs"]),
             Some(&folder),
-            &|| vec!["abc123".to_owned()]
+            &|_: &str| vec!["abc123".to_owned()]
         ),
         Ok(Some(format!(
             "the writers' gate passed at 19d3faf73563, run as main's copy ({shown})"
