@@ -45,3 +45,31 @@ async fn hello_names_what_a_holder_counts_joined_among_what_changes_while_a_reco
         );
     }
 }
+
+/// What the node of skiff at `socket` says as it is greeted.
+async fn greeted(socket: &Path) -> Value {
+    let store = Memory::default();
+    let (_stop, _node) = alone(&store, "skiff", socket);
+    let (_client, hello) = Speaking::hello(socket).await;
+    hello
+}
+
+// A session states its mission anew as its work moves past it, and
+// its node judges each stating into its record. A cell's record
+// named that among what changes and its session's did not, so a
+// reader that keeps a session's record by its lasting words kept
+// the mission it first read.
+#[tokio::test]
+async fn hello_names_a_mission_among_what_changes_while_a_record_lives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let hello = greeted(&dir.path().join("skiff").join("work.sock")).await;
+    for kind in ["cell", "session"] {
+        let live = hello["kinds"][kind]["live"].as_array();
+        let live = live.expect("its live fields");
+        assert!(
+            live.contains(&json!("mission")),
+            "a {kind}'s record changes as its mission is stated anew, and hello names no \
+             `mission` among what changes in one: {hello}"
+        );
+    }
+}

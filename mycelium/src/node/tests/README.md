@@ -109,9 +109,9 @@ areas sharing one would hide one from a reader:
   says as it changes: each link it keeps says the word at once, a file
   that flaps seldom, and one written again as it was not at all.
 - `hello_live.rs`: what hello names among the fields that change
-  while a record lives: what a node's book says of a session and
-  what its holder counts joined, in a cell's record and in its
-  session's.
+  while a record lives: what a node's book says of a session, what
+  its holder counts joined, and its mission, in a cell's record and
+  in its session's.
 - `held_off.rs`: a machine that holds this one off for a while. Its
   word, said in its way in's output, is noted as each dial ends, apart
   from any refusal, and it reads stopped on that word to whoever asks
