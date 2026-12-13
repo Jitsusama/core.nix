@@ -169,6 +169,52 @@ fn the_title_a_window_opens_with_goes_ahead_of_its_first_frame() {
     assert!(frame.starts_with(begins), "no frame followed it");
 }
 
+/// Has the window hear a key and its terminal take the frame
+/// before, and gives what was drawn since: the frame that shows the
+/// key, drawn as it's heard or once the last is taken.
+fn drawn_by(frames: &mut Frames, opened: &mut Opened, code: KeyCode, held: KeyModifiers) -> String {
+    let before = opened.window.out.len();
+    strikes(opened, code, held);
+    assert_eq!(turns(frames, opened), None, "{code:?} ended the window");
+    takes(opened);
+    assert_eq!(turns(frames, opened), None, "a frame taken ended it");
+    String::from_utf8_lossy(&opened.window.out[before..]).into_owned()
+}
+
+#[test]
+fn ctrl_l_in_normal_draws_the_window_again_whole_where_another_key_draws_what_changed() {
+    // What clears a terminal, which a frame drawn whole begins by.
+    let clears = "\u{1b}[2J";
+    let mut opened = opened("printf 'one two'; sleep 30");
+    opened.until("one two");
+    assert!(in_normal(&opened), "the window opened in another mode");
+    let mut frames = Frames::first(&mut opened.window).expect("it draws");
+    // What a key changes is drawn over the frame before it.
+    let named = drawn_by(
+        &mut frames,
+        &mut opened,
+        KeyCode::Char('g'),
+        KeyModifiers::CONTROL,
+    );
+    assert!(
+        named.contains("[GATE01]"),
+        "Ctrl+G named no cell: {named:?}"
+    );
+    assert!(!named.contains(clears), "Ctrl+G cleared his terminal");
+    // Ctrl+L trusts nothing of that frame: every row is drawn.
+    let again = drawn_by(
+        &mut frames,
+        &mut opened,
+        KeyCode::Char('l'),
+        KeyModifiers::CONTROL,
+    );
+    assert!(
+        again.contains(clears),
+        "Ctrl+L drew over the last: {again:?}"
+    );
+    assert!(again.contains("one two"), "Ctrl+L drew no cell: {again:?}");
+}
+
 #[test]
 fn a_part_is_written_to_a_terminal_still_taken_and_none_to_one_given_back() {
     let mut out = Vec::new();

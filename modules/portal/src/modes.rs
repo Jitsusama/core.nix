@@ -49,6 +49,7 @@ mod lettered;
 mod moving;
 mod placed;
 mod placing;
+mod redrawn;
 mod registered;
 mod rows;
 mod scrolled;
