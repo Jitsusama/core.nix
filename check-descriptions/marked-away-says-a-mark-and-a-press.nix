@@ -11,13 +11,17 @@
   on the stream it answers by that says anything in plain characters, looked for no more
   than forty lines back, cut, its kind and its words from that one line, a name alone no
   line, each character no line says as written said as a space to both edges of its range,
-  half a pair and those Unicode has ignored among them, and a fault's all stderr bore, or
-  all stdout did where stderr's lines say nothing, cut as a whole at two thousand characters
-  with its length said, or that it left nothing, or nothing a line says in as much as was
+  half a pair and those Unicode has ignored among them, and a fault's all stderr bore, then
+  all stdout did, said as stdout's, each stream cut as a whole at two thousand characters
+  with its length said, a stream whose lines say nothing passed by unless the cut left some
+  of it unread, or that it left nothing, or nothing a line says in as much as was
   read, and first that a signal ended it, only the lines the cut reaches made plain; what
   the journal says of a press never ends at the colon after its exit, and tells a door that
   said no line from one whose last lines say nothing; a press found no door only where it
   ended as say-back does for that under the words its line of a door that isn't there opens
-  with, and never under say-back's name alone; and the row's note says a press being asked,
+  with, a space or more after its name, never under say-back's name alone nor under a line
+  that opens so and goes on otherwise, and the same exit under say-back's other line is
+  written in the journal as a fault with that line and what the door said on stdout; and
+  the row's note says a press being asked,
   then what it became, before what the mark holds
 ''

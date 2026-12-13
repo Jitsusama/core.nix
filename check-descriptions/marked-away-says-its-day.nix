@@ -19,9 +19,10 @@
   drawer, first that the node hasn't answered, the vocabulary's sentence for the press, and
   tells a walk the vocabulary's word for it, each stage of that test holding first that the
   vocabulary is the one it is for; of a test that didn't pass the script says its log
-  whole, and after it, of one its bound ended, that the bound did and the last wait its log
-  names, or that it names none, of one that ended by neither a case nor the bound its file
-  and its exit, and of one whose case didn't hold no more than the log, each held over a
+  whole, and after it, of one its bound ended or that was killed, which of the two and the
+  last wait its log names, or that it names none, of one whose case didn't hold that it
+  ended so, or that it ended so and said nothing, of one none of those ended its file
+  and its exit, and where a list of lines differed what differed, each held over a
   log stood in and once through the script's own run of a test; why a mark's
   day can't
   be said is written in the journal once the mark has settled, for each such mark anew, once
@@ -41,7 +42,8 @@
   press as the mark comes off or is said again with another time, keeps
   none whose door ends after its mark came off or was said again, and writes each press's
   end in the journal, in the order they were made, a fault as one with all its program left
-  on stderr, or that it left nothing and that a signal ended it; the press is his own Return
+  on stderr and then on stdout, or that it left nothing and that a signal ended it; the
+  press is his own Return
   alone, so one
   a walk from outside makes asks nothing of the door and tells the walk why, and one given
   no launcher is written in the journal
