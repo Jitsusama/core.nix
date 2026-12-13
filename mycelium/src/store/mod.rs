@@ -31,7 +31,7 @@ mod revived;
 mod tidy;
 mod waited;
 
-pub use dropped::ended_unmarked;
+pub use dropped::{ended_unmarked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
 pub use revived::{Revived, reached, taken_over, unsaid_still};
@@ -783,7 +783,9 @@ pub trait Store: Clone + Send + Sync + 'static {
     fn left_to_watch(&self, machine: &str, holds: bool) -> Option<Leavings>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
-    /// since the epoch, for counting how often it drops.
+    /// since the epoch, for counting how often it drops. A link's drop
+    /// is marked through [`mark_dropped`], which weighs `at` against when
+    /// the link was let in.
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()>;
 
     /// How many links with `machine` ended at `since` or later, as
@@ -1683,13 +1685,6 @@ fn put_away_out_of_reach(store: &impl Store, at: i64, held: &mut BTreeMap<String
             }
         }
     }
-}
-
-/// Stands in for the marking of a link's drop, held to when the link
-/// was let in, until the change its cases wait on gives it a body:
-/// they build on it and fail for want of that.
-pub fn mark_dropped(_store: &impl Store, _machine: &str, _at: i64) -> io::Result<()> {
-    todo!("a drop marked no earlier than its link was let in")
 }
 
 #[cfg(test)]

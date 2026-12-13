@@ -2586,29 +2586,37 @@ enum Known {
     Maybe(String),
 }
 
-/// Keeps that this store is linked with `machine`, as of now where it
-/// never was, and forgets why a link with it was last refused. A mark
-/// already kept stays where it is, since the link's first keep, or its
-/// end, keeps it where the link began until its catch-up has stood
-/// ([`Hearing::linked_until`]), and a node killed before either leaves
-/// it there too, so the next link still reaches back that far. When it
-/// was let in is kept apart, as when the machine was last linked
-/// ([`store::last_linked`]). Whether its machine is a `worker` is kept
-/// from now, either way, by this end's way in alone, so what it says of
-/// itself, or leaves unsaid, decides nothing, and no earlier link's
-/// mark outlives it. Answers the mark as it stood before, none for a
-/// machine never linked.
+/// Keeps that this store is linked with `machine`, as of the clock's
+/// time where it never was, and forgets why a link with it was last
+/// refused. A mark already kept stays where it is, since the link's
+/// first keep, or its end, keeps it where the link began until its
+/// catch-up has stood ([`Hearing::linked_until`]), and a node killed
+/// before either leaves it there too, so the next link still reaches
+/// back that far. When it was let in is kept apart, as when the
+/// machine was last linked ([`store::last_linked`]): the clock's
+/// time, or the millisecond past the machine's last drop where that
+/// millisecond is ahead of the clock's time by less than a keep
+/// ([`leaving::past_each_drop`]). A first link's own marks stay at
+/// the clock's time even so: a link after it reaches back to them,
+/// and laid ahead they would leave what was said inside the lead
+/// owed to none.
+/// Whether its machine is a `worker` is kept from now, either way, by
+/// this end's way in alone, so what it says of itself, or leaves
+/// unsaid, decides nothing, and no earlier link's mark outlives it.
+/// Answers the mark as it stood before, none for a machine never
+/// linked.
 fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Option<i64>> {
     store.mark_worker(machine, worker);
     let before = store.linked_until(machine);
-    let at = now();
+    let from = now();
+    let at = leaving::past_each_drop(store, machine, from);
     if before.is_none() {
-        store.mark_linked(machine, at)?;
+        store.mark_linked(machine, from)?;
         // A first link reaches back to nothing, so no line this
         // machine's sessions said before it is owed that machine by
         // any link after: what one reads back starts here
         // ([`End::read_its_own_back`]).
-        if let Err(error) = store.mark_told_whole(machine, at) {
+        if let Err(error) = store.mark_told_whole(machine, from) {
             said!(
                 "couldn't keep that {machine} is owed no line from before its first link: {error}"
             );
@@ -2674,13 +2682,15 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 /// store's marks say: one was let in ([`admitted`]) and none has
 /// dropped since ([`End::leave`]). One a newer link took over, and
 /// took the claim of, marks none: the newer is let in, so it stands. A
-/// drop stamped at the millisecond the next link was let in reads as
-/// one since, as does any where the clock was set back between the
-/// two, and one stamped ahead of the clock
-/// ([`presence::heard::left::left_now`], where links left several
-/// to a millisecond) whose next link was let in
-/// before the clock reached it: nothing waits for that link then, as
-/// nothing did before there was a wait. Some ends mark no drop: a
+/// drop marked at the millisecond a link was let in reads as one
+/// since: a link's own drop is marked no earlier than that where it
+/// was let in less than a keep ahead ([`store::mark_dropped`]), and a
+/// link is let in at the millisecond past its machine's last drop
+/// where that millisecond is less than a keep ahead of the clock
+/// ([`leaving::past_each_drop`]). One let in behind a drop, the
+/// millisecond past it a keep or more ahead, reads as dropped while
+/// it stands: nothing waits for that link then, as nothing did
+/// before there was a wait. Some ends mark no drop: a
 /// link killed outright, one stopped with its node, one whose
 /// machine handed over, and one whose mark couldn't be written. Such
 /// a link reads as standing until the next is let in, so what waits
@@ -7651,7 +7661,7 @@ fn silent(heard: i64, now: i64) -> bool {
     now.saturating_sub(heard) >= millis(SILENT_AFTER)
 }
 
-fn millis(duration: Duration) -> i64 {
+pub(crate) fn millis(duration: Duration) -> i64 {
     i64::try_from(duration.as_millis()).unwrap_or(i64::MAX)
 }
 
