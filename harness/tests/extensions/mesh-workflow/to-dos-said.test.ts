@@ -5,13 +5,19 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	addWaiting,
 	waitingFile,
 	waitingOf,
 } from "../../../lib/mesh/waiting.ts";
-import { useStandInNode } from "../../support/worker-node.ts";
+import {
+	agreed,
+	dir,
+	node,
+	useStandInNode,
+} from "../../support/worker-node.ts";
 import {
 	QUEST,
 	TO_DO,
@@ -19,10 +25,13 @@ import {
 	useAsksClock,
 	waiting,
 } from "./support/asks.ts";
-import { onQuest, ownPresence, session } from "./support/mesh.ts";
+import { noNode, onQuest, ownPresence, session } from "./support/mesh.ts";
 
 useStandInNode();
 useAsksClock();
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 /** The item the fixture's to-do makes, as another writer would keep it. */
 const kept = (id: string, owner = session) => ({
@@ -144,5 +153,44 @@ describe("what a session has waiting on its person, in its presence", () => {
 		expect(said(), "nor does a torn file say none waits").toEqual([
 			["laid-since", 0],
 		]);
+	});
+
+	// The person's own machine judges, of a signal, only its own boot,
+	// switch and sign-in, and only for an item that names it.
+	it("keeps nothing on a worker machine for a signal no machine would hear for it", async () => {
+		onQuest();
+		await node(agreed());
+		vi.spyOn(process, "getuid").mockReturnValue((process.getuid?.() ?? 0) + 1);
+		const { raise } = await telling({
+			...noNode(),
+			MYCELIUM_WORKER_SOCKET: join(dir, "worker.sock"),
+		});
+		const waits = (signal: string, machine?: string) =>
+			raise({ ...TO_DO, doneWhen: { signal }, machine });
+
+		for (const signal of ["file:/tmp/flag", "device:key", "switch:0123abc"]) {
+			expect(await waits(signal, "osprey"), signal).toMatch(
+				/^Nothing was kept: nothing hears .* for an item raised on this machine/,
+			);
+		}
+		for (const signal of ["boot", "switch"]) {
+			expect(await waits(signal), signal).toMatch(
+				/^Nothing was kept: .* names no machine/,
+			);
+		}
+		expect(
+			await raise({
+				...TO_DO,
+				doneWhen: { by: "person" },
+				readyWhen: { signal: "file:/tmp/flag" },
+			}),
+			"what it waits for before he can do it, too",
+		).toMatch(/^Nothing was kept: /);
+		expect(waitingOf(waiting(), QUEST), "none of them kept").toEqual([]);
+
+		expect(await waits("boot", "osprey")).toMatch(/^Kept eero-login /);
+		expect(await raise({ id: TO_DO.id, done: true })).toMatch(
+			/no longer waits/,
+		);
 	});
 });
