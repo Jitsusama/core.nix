@@ -248,7 +248,9 @@ How this repository keeps Joel's repository standard:
   A file's id that moves, a conflict, or a red on that tree, and
   the head is remade on main and gated again. Where main moves once
   more before the merge, the ids are remade once more, and the run
-  is asked again only where main moved a file the head touches.
+  is asked again only where main moved a file the head touches, or
+  the old-words list and a file its lines count are moved one by
+  each, below.
   Where main moves a file the head touches after that run is green,
   the run still stands, and no new one is asked, where the landing
   line says all of these raw: the run was the library's tests
@@ -304,6 +306,15 @@ How this repository keeps Joel's repository standard:
   lines main took out among them: lowering a line takes it out and
   lays it again. The same both ways, the head keeps its road, and
   otherwise it is remade.
+  Where one of the head and main moved a line of that list and the
+  other moved the file the line counts, git reads no file as both's
+  and each side's checks passed alone, yet the merge may hold more
+  old words in the file than its line lets it. The head's writer
+  then runs `cargo test --test sources` on the merge's tree, unless
+  it ran on one made since main last moved the list or one of those
+  files, and nothing more where main moved no file of the head's.
+  The landing line says that tree's id, its main and the program's
+  counts.
   Where a code file's id moves over the merge with no conflict and
   its id made with `--unified=0` is the same both ways, lines around
   the change moved and none of the change's own. The gate and step
