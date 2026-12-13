@@ -11,11 +11,12 @@ use jiff::{SignedDuration, Timestamp};
 
 use crate::node::carried::paced::Returns;
 
-/// A whole minute to lay carries about.
+/// A whole minute to lay carries about: midnight in UTC, so a
+/// wait that ends at `on(60)` is told as `01:00Z`.
 const MINUTE: Timestamp = Timestamp::UNIX_EPOCH;
 
 /// When `minutes` after [`MINUTE`] is.
-fn on(minutes: i64) -> Timestamp {
+pub(super) fn on(minutes: i64) -> Timestamp {
     MINUTE + SignedDuration::from_mins(minutes)
 }
 

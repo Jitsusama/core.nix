@@ -707,7 +707,13 @@ areas sharing one would hide one from a reader:
   returns by when each carry began, whatever order they are noted
   in, and `came_back_paced/counted.rs` what it keeps as a note is
   taken back, and that a carry dated ahead of the clock is counted
-  until an hour past its date.
+  until an hour past its date. `came_back_paced/set_back.rs` holds
+  what the count answers once the clock is set back: carries gone
+  out of the hour counted again where it goes back to within the
+  hour of them, one kept behind the three among them once a note
+  is taken back, a wait over a day long told by the same minute a
+  day before it ends, and nothing held where the wait would end
+  past the last time a timestamp holds.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for
