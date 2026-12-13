@@ -1,10 +1,12 @@
 # shellcheck shell=bash
-# The red-first check's reader of Rust's lines, in awk, which
-# `rust_reader` says: each reader of Rust in red-first.sh opens with it.
-# red-first.sh sources this from beside itself, before it goes anywhere
-# else, and keeps what `rust_reader` says as `reads_rust`. `words_of`,
-# at this file's end, is the one of those readers kept here: it says a
-# test's words as a commit holds them.
+# How the red-first check reads Rust. `rust_reader` says its reader of
+# Rust's lines, in awk: each reader of Rust in red-first.sh opens with
+# it, and that script, which sources this from beside itself before it
+# goes anywhere else, keeps what it says as `reads_rust`. Under it stand
+# the readers kept here, each of which asks `rust_reader` itself:
+# `words_of`, which asks git for a file as a commit holds it and says a
+# test's words there, and `weighed`, which reads a patch for the tests
+# it adds, by `names_by`.
 #
 # What a line of Rust leaves open for the next, in awk: nothing where it
 # ends in code, `s` in a plain string, `c` and how deep in block
@@ -284,4 +286,226 @@ words_of() {
     above != "" { above = above "\n" $0; next }
     /^[[:space:]]*#\[/ { above = $0 }
   ' || true
+}
+
+# A function added under an added test attribute, the added lines
+# between them (more attributes, each over as many lines as it takes)
+# skipped. A test attribute reaching an unchanged line, another test
+# attribute or the end before any function is printed as `?`, as no test
+# can be named. And the first function under a test attribute that
+# stands unchanged, where that function's line is added and the file's
+# patch cuts no function of its name: git lays a new test's lines over
+# those of one cut beside it, so the attribute reads as unchanged and
+# only the name as new. Named by nothing, such a test is judged by
+# nobody, and they are common: 61 tests in 43 of 500 of main's merges. A
+# name the file's patch cuts from under a test attribute, one that
+# stands or is cut with it, is a test that stood, its line laid over a
+# neighbour's, and is no test added; a function of the name cut from
+# anywhere else is no test, and keeps no new test of its name unnamed. A
+# test given a new name under its attribute is added by that name, since
+# results are read by name. Between the attribute and its function stand
+# only what was cut, more attributes, each over as many lines as it
+# takes, lines of comment and empty ones: any other line ends the wait,
+# as the end of a file's patch does, so a line of a string that reads as
+# a test attribute names no function further down. A line is read as
+# what of it stands outside every comment, by what the lines before it
+# left open on its own side of the patch: one inside a comment of many
+# lines is an empty one whatever it opens with, an attribute or a
+# function written inside one is neither, and a line of code that opens
+# `*` is code. These are said once a file's patch ends, after the rest.
+# Asked as `named barred` it says, of the tests added whole and of
+# these, only the ones whose own attributes, those that stand straight
+# over the function with the test attribute among them, hold an
+# `#[ignore` or a `#[cfg` other than `#[cfg(test)]`: under one that
+# stood such a test may never run, and no added line says so. `names_by`
+# says each with its file before it and a tab between, and reads the
+# patch one of two ways: less its comments, as above, or, asked as
+# `plain`, each line whole and a line of comment told by how it opens.
+# Read less its comments it says a file with `!` for a name where the
+# reader can't have kept its place in it: its lines end inside a comment
+# or a string on either side, which no file Rust builds does, or its
+# first line left `unplaced` set; and with `#`, and what `misleads` says
+# of it, where a line of the head's side holds what Rust reads and no
+# rule here would, but for a first line that left `unplaced` set.
+names_by() {
+  local reader
+  reader=$(rust_reader)
+  awk -v only="${1:-}" -v plain="${2:-}" "${reader}"'
+  function of(line) {
+    line = substr(line, 2)
+    sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+    sub(/[^A-Za-z0-9_].*$/, "", line)
+    return line
+  }
+  function told(  at) {
+    for (at = 1; at <= laid; at++)
+      if (!(over[at] in cut) && (only == "" || at in barred)) print file "\t" over[at]
+    laid = 0
+    split("", cut)
+    split("", barred)
+    if (lost || open_adds != "" || open_cuts != "") print file "\t!"
+    if (apart) print file "\t#\t" apart
+    lost = apart = 0
+  }
+  function quiet(line) {
+    if (!plain) return line ~ /^.[[:space:]]*$/
+    if (line ~ /^.[[:space:]]*(\/\/.*)?$/) return 1
+    if (line !~ /^.[[:space:]]*(\/\*|\*([[:space:]\/]|$))/) return 0
+    return line !~ /\*\/.*[^[:space:]]/
+  }
+  function side(line, open,    text) {
+    text = substr(line, 2)
+    if (first[open]) {
+      text = opens_file(text)
+      if (unplaced) lost = 1
+      first[open] = 0
+    }
+    return left_open(text, open == "adds" ? open_adds : open_cuts)
+  }
+  # `adds` is the line as the head holds it and `cuts` as BASE did, each
+  # less its comments, and `adds_lean` and `cuts_lean` those less what
+  # strings hold, by which brackets are counted; a line of one side
+  # alone is itself on the other, where its mark matches nothing asked
+  # of that side. A line that stands, in which the head reads code where
+  # BASE read none, a comment or a string having held the whole of it
+  # there, is a line added on the side of the head, and on that of BASE
+  # stands as it did: a test that a change above it lets out of a
+  # comment is a test added, though the patch adds no line of it. A line
+  # the head shuts into a comment or a string so is one that stands on
+  # both sides. What a side left open is dropped where a file is named,
+  # at its `diff` line, once it is said whether the file before ended
+  # with anything open, so that a file the patch holds no line of is
+  # never said to end as the one before it did. It is dropped again
+  # where the lines of the file begin, at its `@@`, the patch holding
+  # every line of the file as one run of them: the lines that name the
+  # file stand between, and a path may hold what opens a comment, as a
+  # folder named `*` does. A rule one of those lines matches finds
+  # nothing set, the `diff` line having cleared it. The first line of
+  # each side is read as a file is opened, by `opens_file`. Read plain,
+  # a line is itself on both sides and nothing is kept open.
+  {
+    adds = cuts = adds_lean = cuts_lean = $0
+    if (!plain && /^[+ ]/) {
+      top = first["adds"]
+      open_adds = side($0, "adds")
+      adds = substr($0, 1, 1) bare
+      adds_lean = lean
+      if (!(top && unplaced) && !apart) apart = misleads(lean)
+    }
+    if (!plain && /^[- ]/) {
+      open_cuts = side($0, "cuts")
+      cuts = substr($0, 1, 1) bare
+      cuts_lean = lean
+    }
+    if (/^ / && cuts_lean ~ /^[[:space:]]*$/ && adds_lean !~ /^[[:space:]]*$/) {
+      adds = "+" substr(adds, 2)
+    }
+  }
+  /^@@/ {
+    open_adds = open_cuts = ""
+    first["adds"] = first["cuts"] = 1
+  }
+  adds ~ /^[+ ]/ {
+    bars = guard
+    if (within > 0 || adds ~ /^.[[:space:]]*#/) {
+      line = adds
+      gsub(/#\[cfg\(test\)\]/, "", line)
+      if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
+      within += spans(adds_lean)
+    } else if (!quiet(adds)) guard = 0
+  }
+  adds ~ /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    if (armed && only == "") print file "\t?"
+    armed = 1
+    next
+  }
+  armed && adds ~ /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    line = adds
+    sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+    sub(/[^A-Za-z0-9_].*$/, "", line)
+    if (only == "" || bars) print file "\t" line
+    armed = 0
+    next
+  }
+  armed && adds ~ /^\+/ { next }
+  armed {
+    if (only == "") print file "\t?"
+    armed = 0
+  }
+  /^diff / {
+    told()
+    open_adds = open_cuts = ""
+    file = $0
+    sub(/^diff --git .* b\//, "", file)
+    held = 0
+    stood = 0
+    guard = 0
+    within = 0
+  }
+  stood && cuts ~ /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    cut[of(cuts)] = 1
+    stood = 0
+  }
+  stood && cuts ~ /^[ -]/ {
+    if (was > 0 || cuts ~ /^.[[:space:]]*#/) was += spans(cuts_lean)
+    else if (!quiet(cuts)) stood = 0
+  }
+  cuts ~ /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    stood = 1
+    was = spans(cuts_lean)
+  }
+  adds ~ /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    held = 1
+    deep = spans(adds_lean)
+    next
+  }
+  held && adds ~ /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    over[++laid] = of(adds)
+    if (bars) barred[laid] = 1
+    held = 0
+    next
+  }
+  held && adds ~ /^[+ ]/ {
+    if (deep > 0 || adds ~ /^.[[:space:]]*#/) deep += spans(adds_lean)
+    else if (!quiet(adds)) held = 0
+  }
+  END {
+    if (armed && only == "") print file "\t?"
+    told()
+  }
+'
+}
+# Both readings of a patch weighed, a line each: `N` and a name the
+# reading less its comments has, which is what is judged; `S`, a file
+# and what of its head's side would be misread; `L` and a file that
+# reader can't have kept its place in, each name the plain reading has
+# there and it lacks said as `N` beside, so that no such file is named
+# fewer than the plain reading named it; and `A`, a file and a name the
+# plain reading alone has anywhere else: a test written inside a
+# comment, or one below a line the reader misread and closed again,
+# which no file's end shows. A name is weighed in its own file and as
+# often as each reading has it there. Either reading failing fails this,
+# so that a reader that died names nothing rather than leaving its names
+# to be said as the plain reading's alone. Were the reading less its
+# comments the only one, a line it misread would hide every test below
+# it in that file with nothing said.
+weighed() {
+  local patch less whole died
+  patch=$(cat)
+  less=$(names_by "${1:-}" "" <<< "${patch}")
+  died=$?
+  ((died == 0)) || return 1
+  whole=$(names_by "${1:-}" plain <<< "${patch}")
+  died=$?
+  ((died == 0)) || return 1
+  printf '%s\n=\n%s\n' "${less}" "${whole}" | awk -F '\t' '
+    $0 == "" { next }
+    $0 == "=" { plain = 1; next }
+    !plain && $2 == "!" { lost[$1] = 1; print "L\t" $1; next }
+    !plain && $2 == "#" { print "S\t" $1 " " $3; next }
+    !plain { got[$1, $2]++; print "N\t" $2; next }
+    got[$1, $2] > 0 { got[$1, $2]--; next }
+    $1 in lost { print "N\t" $2; next }
+    { print "A\t" $1 "\t" $2 }
+  '
 }
