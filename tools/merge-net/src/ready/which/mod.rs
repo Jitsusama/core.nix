@@ -158,8 +158,8 @@ pub struct Shared {
     /// Whether both ids are of its own lines alone, none around them:
     /// such a note, or the list, whose id with lines around it moved.
     pub alone: bool,
-    /// Why a folder's note whose id moved keeps the id made with the
-    /// lines around its change.
+    /// Why a folder's note, or the list, whose id moved keeps the id
+    /// made with the lines around its change.
     pub around: Option<String>,
     /// The ids of its own lines alone, where it is a file of Rust
     /// whose id moved over a merge git made.

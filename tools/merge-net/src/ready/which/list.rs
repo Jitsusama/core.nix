@@ -12,12 +12,15 @@
 //! road. A folder's note is read so only where main took no line
 //! out of it; the list is read so wherever its own lines read the
 //! same, since lowering a line takes it out and lays it again, and
-//! no line of the list reads another.
+//! all a line holds of another is to stand after the one above it,
+//! which the program below holds on the merge's tree.
 //!
 //! What the two make together is one program's to say: `sources`
-//! holds each line to its file, so it is still to run on the merge's
-//! tree. The lines' sum, which only falls, is the merge gate's to
-//! hold at the merge.
+//! holds each line to its file and to its place, so it is still to
+//! run on the merge's tree. It judges the list by files the head
+//! may never move, so a run of it stands only on a tree made with
+//! the main read, whatever an earlier merge's tree said. The lines'
+//! sum, which only falls, is the merge gate's to hold at the merge.
 
 use super::{Met, Shared, own_lines};
 
@@ -31,13 +34,15 @@ pub(super) const NAMED: &str = "the old-words list";
 /// head's main moved that a test reads.
 pub(super) const RUN: &str = "`cargo test --test sources`, and nothing more, main having moved \
      of the head's files that a test reads the old-words list alone, which that program \
-     holds to the files it counts; the landing line says that tree's id and the main it was \
-     made with";
+     holds to the files it counts, the head's or not, so its run stands only on a tree \
+     made with this main; the landing line says that tree's id and the main it was made \
+     with";
 
 /// What is still to run first where main moved the list and another
 /// file a test reads.
 const FIRST: &str = "`cargo test --test sources`, the old-words list being among them, which \
-     that program holds to the files it counts; and, by the others, ";
+     that program holds to the files it counts, the head's or not, so its run stands only \
+     on a tree made with this main; and, by the others, ";
 
 /// What is said of the list read by its own lines alone.
 const ALONE: &str = ", the old-words list's id made with `--unified=0` besides, of its own \

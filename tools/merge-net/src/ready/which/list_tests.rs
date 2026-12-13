@@ -5,8 +5,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use crate::ready::which::here;
-use crate::ready::which::tests::{bound_id, change, id_by, laid};
+use crate::ready::which::tests::{TREE, bound_id, change, id_by, laid, said, shared};
+use crate::ready::which::{Own, Shared, here};
 use crate::tests::{git_in, scratch};
 
 /// The list, from the repository's root.
@@ -109,7 +109,8 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
                     "made since main last moved one of them: `cargo test --test sources`, \
                      and nothing more, main having moved of the head's files that a test \
                      reads the old-words list alone, which that program holds to the files \
-                     it counts;"
+                     it counts, the head's or not, so its run stands only on a tree made \
+                     with this main;"
                 )
                 && told.ends_with(
                     "the landing line says that tree's id and the main it was made with"
@@ -178,12 +179,97 @@ fn the_list_beside_code_main_moved_asks_the_sources_program_before_what_the_code
             && told.contains(
                 "made since main last moved one of them: `cargo test --test sources`, the \
                  old-words list being among them, which that program holds to the files it \
-                 counts; and, by the others, where the head touches the crate's code, the \
+                 counts, the head's or not, so its run stands only on a tree made with this \
+                 main; and, by the others, where the head touches the crate's code, the \
                  library's tests whole"
             )
             && told.ends_with("the main it was made with and the counts, raw")
             && !told.contains("nothing more"),
         "a head of which main moved the list and a file of code wasn't left the sources \
          program with the library's tests: {told}"
+    );
+}
+
+/// The list as main moved it too, its change reading `at_head` at
+/// the head and `merged` over the merge.
+fn list_read(at_head: &str, merged: &str) -> Shared {
+    Shared {
+        list: true,
+        ..shared(LIST, at_head, merged)
+    }
+}
+
+/// What the list's program is said to hold, wherever it is asked.
+const HOLDS: &str = "which that program holds to the files it counts, the head's or not, so \
+                     its run stands only on a tree made with this main";
+
+#[test]
+fn the_list_beside_a_note_or_pages_asks_its_program_with_theirs() {
+    let note = || Shared {
+        note: true,
+        ..shared("mycelium/src/README.md", "aaaaaaaaaaaa", "aaaaaaaaaaaa")
+    };
+    let list = || list_read("cccccccccccc", "cccccccccccc");
+    let page = shared("mycelium/PROTOCOL.md", "bbbbbbbbbbbb", "bbbbbbbbbbbb");
+    let with_note = said(2, &[note(), list()], Some(TREE));
+    let with_pages = said(3, &[note(), list(), page], Some(TREE));
+    assert!(
+        with_note.contains(
+            "one of them: rumdl and `nix/tree.sh`, a folder's note being among them, whose \
+             name no Rust under mycelium/ holds beside an `include` macro; and, by the \
+             others, `cargo test --test sources`, and nothing more,"
+        ) && !with_note.contains("library"),
+        "a head of which main moved a note and the list alone wasn't left the note's two \
+         runs and then the list's program alone: {with_note}"
+    );
+    assert!(
+        with_pages.contains(&format!(
+            "`include` macro; and, by the others, `cargo test --test sources`, the \
+             old-words list being among them, {HOLDS}; and, by the others, `cargo test \
+             --test written --test mission_written`"
+        )),
+        "a head of which main moved a note, the list and a page wasn't left the note's \
+         runs, the list's program and then the pages': {with_pages}"
+    );
+}
+
+#[test]
+fn the_list_beside_code_left_to_its_owners_asks_its_program_before_the_librarys_tests() {
+    let own = Some("dddddddddddd".to_owned());
+    let code = Shared {
+        own: Some(Own {
+            at_head: own.clone(),
+            merged: own,
+        }),
+        ..shared(CODE, "eeeeeeeeeeee", "ffffffffffff")
+    };
+    let list = list_read("cccccccccccc", "cccccccccccc");
+    let told = said(2, &[code, list], Some(TREE));
+    assert!(
+        told.contains(&format!(
+            "on a machine lent for builds: `cargo test --test sources`, the old-words list \
+             being among them, {HOLDS}; and, by the others, the library's tests whole and \
+             every test program the head adds or changes;"
+        )),
+        "a head whose code is left to its owners' read, main having moved the list too, \
+         wasn't asked the list's program before the library's tests: {told}"
+    );
+}
+
+#[test]
+fn a_list_git_gave_no_id_of_its_own_lines_for_remakes_the_head_and_says_so() {
+    let unread = Shared {
+        around: Some("git gave no id for its own lines at the head".to_owned()),
+        ..list_read("cccccccccccc", "")
+    };
+    let told = said(1, &[unread], Some(TREE));
+    assert!(
+        told.ends_with(
+            "a file's id moved (the old-words list, read with the lines around its change \
+             since git gave no id for its own lines at the head), so the head is remade on \
+             main and gated again"
+        ),
+        "a head whose list git gave no id of its own lines for kept its road, or wasn't \
+         told why the list keeps the id it had: {told}"
     );
 }
