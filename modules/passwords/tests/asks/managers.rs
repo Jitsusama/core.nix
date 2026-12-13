@@ -69,6 +69,24 @@ fn a_release_whose_manager_stops_says_to_ask_again_once_and_then_tell() {
          session is told to ask again once",
         "his row says what a session is told, or another thing"
     );
+    // The journal says that the release failed and where its why is,
+    // at notice and with none of the why: written whole at warning, a
+    // manager's own words went where the manager lets none of them go,
+    // and a prompt left alone counted against the machine's day (a
+    // council, 2026-12-13).
+    let logged = running.logged();
+    let failed: Vec<&str> = logged
+        .lines()
+        .filter(|line| line.contains(&format!("secret-asks: {id} failed after")))
+        .collect();
+    assert_eq!(
+        failed,
+        [format!(
+            "<5>secret-asks: {id} failed after its yes: its value wasn't read; why is in the \
+             ask's answer and on its row, and kept from the journal"
+        )],
+        "the journal's line for a release whose manager stopped: {logged}"
+    );
 }
 
 #[test]

@@ -211,11 +211,13 @@ fn a_row_led_into_a_cache_once_the_yes_is_said_runs_no_command() {
     );
     // The journal says why too: his row's words are fixed and the
     // answer is the session's, so the machine's own reader had the
-    // reason nowhere (a council, 2026-12-13).
+    // reason nowhere (a council, 2026-12-13). At warning, its mark
+    // read here as the daemon wrote it: a command that couldn't be
+    // made is a fault of the machine's own.
     let logged = running.logged();
     assert!(
-        logged.contains(&format!("secret-asks: {id} failed after its yes: {why}")),
-        "the journal doesn't say why the yes came to nothing: {logged}"
+        logged.contains(&format!("<4>secret-asks: {id} failed after its yes: {why}")),
+        "the journal doesn't say at warning why the yes came to nothing: {logged}"
     );
     // His row says what came of his yes, and never the sentence written
     // for the session, which ends on what a session does about it.
