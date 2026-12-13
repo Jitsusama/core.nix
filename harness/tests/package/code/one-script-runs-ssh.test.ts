@@ -41,9 +41,19 @@ const NAMED: ReadonlyMap<string, string> = new Map([
 	],
 ]);
 
-/** One of the programs as a command's own word: after a line's start, a pipe, a list or a wrapper's words. */
-const CALL =
-	/(?:^|[;&|(]|\b(?:exec|timeout|command|env|nohup)\b[^\n#]*?\s)\s*(?:ssh|scp|sftp|rsync)\s+["'$\-\w]/;
+/**
+ * One of the programs as a shell command's own word: after a line's
+ * start, a pipe, a list, a brace, a `!`, a word that opens a test or a
+ * body, or a wrapper's words.
+ */
+const SHELL =
+	/(?:^|[;&|({]|!\s|\b(?:if|while|until|then|do|else)\s|\b(?:exec|timeout|command|env|nohup|sudo|xargs|time)\b[^\n#]*?\s)\s*(?:ssh|scp|sftp|rsync)\s+["'$\-\w]/;
+
+/**
+ * One of the programs named whole in quotes, as what a TypeScript
+ * script starts or a word of what it runs.
+ */
+const STARTED = /[[(,]\s*["'`](?:ssh|scp|sftp|rsync)["'`]\s*[,)\]]/;
 
 /** How long a read of every script may take on a busy machine. */
 const WALK = { timeout: 60_000 };
@@ -54,7 +64,7 @@ function calls(text: string): number[] {
 		.split("\n")
 		.map((line, at) => ({ line: line.trimStart(), at: at + 1 }))
 		.filter(({ line }) => !/^(?:#|\/\/|\*|\/\*)/.test(line))
-		.filter(({ line }) => CALL.test(line))
+		.filter(({ line }) => SHELL.test(line) || STARTED.test(line))
 		.map(({ at }) => at);
 }
 
@@ -76,6 +86,18 @@ describe("the package's scripts that run ssh", () => {
 			calls("list | rsync -a --files-from=- . skiff:there\n"),
 			"and after a pipe",
 		).toEqual([1]);
+		expect(
+			calls(
+				'if ssh -o BatchMode=yes "$host" true; then\nwhile ! ssh "$host" true; do\n{ ssh "$host" true; }\nsudo rsync -a . skiff:there\nfind . | xargs -n1 scp -t tern:\n',
+			),
+			"behind a test's word, a brace, sudo and xargs",
+		).toEqual([1, 2, 3, 4, 5]);
+		expect(
+			calls(
+				'spawnSync("ssh", [host]);\nexecFile("rsync", words);\nrun(["timeout", "30", "scp", from, to]);\n',
+			),
+			"and as what a TypeScript script starts",
+		).toEqual([1, 2, 3]);
 		expect(
 			calls(
 				"# ssh to the lender with its words\n * shown over its provider's ssh. Two\n// ssh -- host\n",
