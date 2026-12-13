@@ -184,24 +184,29 @@ pub fn from_an_older_end(machine: &str) -> String {
 
 /// What the node's end of a link another machine dialled answers a
 /// fed run where that link's process didn't say it carries a run's
-/// input, being from before the word. Its node says it to the run's
-/// asker naming both machines ([`afar`]).
+/// input, having been made before this machine's build fed a run over
+/// such a link: a build that feeds a run may be the one before this.
+/// Its node says it to the run's asker naming both machines
+/// ([`afar`]).
 pub const FROM_AN_OLDER_LINK: &str =
-    "the link that machine dialled was made by a build older than --input";
+    "the link that machine dialled was made before this build fed a run over such a link";
 
 /// Why the node of `here` sent a fed run to `machine` no further, as
 /// its asker reads it: `why`, the link's own words, but where they
-/// are those of a link `machine` dialled that is from before a run's
-/// input ([`FROM_AN_OLDER_LINK`]).
+/// are those of a link `machine` dialled that was made before the
+/// build of `here` fed a run over one ([`FROM_AN_OLDER_LINK`]). The
+/// build of `here` is new enough, so they name no newer one: the link
+/// made again is what mends it, and no call makes `machine` dial.
 #[must_use]
 pub fn afar(why: String, (machine, here): (&str, &str)) -> String {
     if why != FROM_AN_OLDER_LINK {
         return why;
     }
     format!(
-        "the link {machine} dialled to {here} was made by a build older than --input, so \
-         nothing was started and none of its input was sent: no call of mycelium's feeds a \
-         run on {machine} until that link is made again by a newer build: {UNMENDED}"
+        "the link {machine} dialled to {here} was made before {here}'s build fed a run over \
+         a link another machine dialled, so nothing was started and none of its input was \
+         sent: {machine} dialling {here} again mends it, which is for whoever keeps \
+         {machine} to bring about; no call of mycelium's does: {UNMENDED}"
     )
 }
 
@@ -212,13 +217,14 @@ pub fn not_for_a_room_beside(here: &str) -> String {
     format!("{here} feeds no run a room beside it asks yet, so nothing was started: {UNMENDED}")
 }
 
-/// What stops a fed run a piece of whose input came over a link
-/// before the end that runs it said it takes one.
+/// What stops a fed run a piece of whose input was sent before the
+/// end that runs it said it takes one, whether the piece came over a
+/// link or this machine's own node wrote it.
 #[must_use]
 pub fn out_of_turn() -> String {
     format!(
-        "the run was stopped: a piece of its input came over the link before the one before \
-         it was taken: {UNMENDED}"
+        "the run was stopped: a piece of its input was sent before the one before it was \
+         taken: {UNMENDED}"
     )
 }
 

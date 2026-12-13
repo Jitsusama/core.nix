@@ -384,8 +384,8 @@ async fn a_piece_said_before_this_end_takes_one_stops_the_run_which_is_said_no_e
     says(&mut far_writing, &[early]).await;
     let ended = heard_until(&mut lines, |frame| matches!(frame, Frame::Ran { .. })).await;
     let stopped = format!(
-        "the run was stopped: a piece of its input came over the link before the one before \
-         it was taken: {TELLS}"
+        "the run was stopped: a piece of its input was sent before the one before it was \
+         taken: {TELLS}"
     );
     assert_eq!(
         of_the_run(ended),

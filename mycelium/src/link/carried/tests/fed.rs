@@ -109,7 +109,10 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
         .map(drop);
     assert_eq!(
         refused,
-        Err("the link that machine dialled was made by a build older than --input".to_owned()),
+        Err(
+            "the link that machine dialled was made before this build fed a run over such a link"
+                .to_owned()
+        ),
         "the node's end of the link answers it, in the words its node reads"
     );
     let (handed, _said) = running(&asks, &mut link).await;
@@ -603,8 +606,8 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
     assert_eq!(
         why,
         format!(
-            "the run was stopped: a piece of its input came over the link before the one \
-             before it was taken: {}",
+            "the run was stopped: a piece of its input was sent before the one before it \
+             was taken: {}",
             crate::acts::TELLS
         ),
         "its asker reads why"

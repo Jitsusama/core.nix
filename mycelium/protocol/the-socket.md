@@ -472,10 +472,11 @@ of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
 input, and to one that doesn't the node answers a run that is fed
 itself, which its asker reads as `the link <machine> dialled to
-<here> was made by a build older than --input, so nothing was started
-and none of its input was sent: no call of mycelium's feeds a run on
-<machine> until that link is made again by a newer build:` and who
-to tell. To one that does, the node hands a fed run as any other,
+<here> was made before <here>'s build fed a run over a link another
+machine dialled, so nothing was started and none of its input was
+sent: <machine> dialling <here> again mends it, which is for whoever
+keeps <machine> to bring about; no call of mycelium's does:` and
+who to tell. To one that does, the node hands a fed run as any other,
 its `"fed"` as it came, and its input after it: the link writes
 `{"fed": ask}` each time it takes one more piece, first once its
 end took the run to ask, its `reply` an `Ok`, and again as each
