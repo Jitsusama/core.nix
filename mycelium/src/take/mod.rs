@@ -210,13 +210,13 @@ pub struct Take {
     /// Its store path.
     pub path: PathBuf,
     /// Whether whoever asked it asked for the build to go onward, and
-    /// to which rooms: once the machine that takes it proves it, its
+    /// to which machines: once the machine that takes it proves it, its
     /// node asks those of them beside it to take it too ([`passed`]).
     #[serde(flatten)]
     pub onward: Onward,
     /// Whether this machine's node, a worker's, let the take by only
-    /// because it names the machine asked among the rooms it goes
-    /// onward to, so the end of its link holds it to a room beside
+    /// because it names the machine asked among the machines it goes
+    /// onward to, so the end of its link holds it to a machine beside
     /// this one ([`crate::link`]). The node says it of a take as it
     /// hands it to that end and nowhere else: a request at a socket
     /// and a frame on a link have no such field, so no client and no
@@ -376,18 +376,18 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 }
 
 /// Takes `take` as [`here`] does, it being one the end of a link
-/// says is passed on, by a room that vouched for it or not as `by`
+/// says is passed on, by a machine that vouched for it or not as `by`
 /// says, which changes only what is kept of it ([`stood`]), but for
 /// two builds of mycelium. One that is another of the revision this
 /// node runs is fetched, checked and left, answered as
-/// [`passed::KEPT_ITS_OWN`], no fact kept: of two rooms that each run
+/// [`passed::KEPT_ITS_OWN`], no fact kept: of two machines that each run
 /// a build of one revision, each would else take the other's, prove it
 /// and pass it back, without end. And the very build on trial here is
-/// answered as [`passed::ON_TRIAL`], so the room that passed it on
+/// answered as [`passed::ON_TRIAL`], so the machine that passed it on
 /// waits for how the trial ends before it asks another. What the
 /// machine that made this one asks stays a take of that build,
 /// whatever its revision, and is refused while any is on trial. And
-/// while this room's mark says it stays on the build it runs
+/// while this machine's mark says it stays on the build it runs
 /// ([`passed::held_here`]), any build passed on is refused but the
 /// one on trial and the one the node runs already: before it is
 /// fetched and, for a build of mycelium, after each wait on nix.
@@ -440,7 +440,7 @@ async fn taking(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value,
 /// the link names now against its collection ([`rooted`]), points the
 /// node's link at it and asks the node to restart on it, answering
 /// that it does; or that it took, where the node runs it by its link
-/// already ([`pointed::stands`]), or kept its own, where a room beside
+/// already ([`pointed::stands`]), or kept its own, where a machine beside
 /// it passed on another build of the revision it runs, vouched for
 /// or not as `by` says.
 async fn mycelium(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value, String> {
@@ -463,8 +463,8 @@ async fn mycelium(given: &Given, take: &Take, by: Option<Passed>) -> Result<Valu
     if let Some(refused) = unsaid(&given.machine, ran.as_deref(), &take.path) {
         return Err(refused);
     }
-    // Before anything is fetched: a room that stays looks at no build
-    // passed to it, and the room that passed it goes on to the next.
+    // Before anything is fetched: a machine that stays looks at no build
+    // passed to it, and the one that passed it goes on to the next.
     if let Some(stays) = passed::held_here(given, take, passed) {
         return Err(stays);
     }

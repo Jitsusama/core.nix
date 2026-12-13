@@ -1,68 +1,70 @@
-//! A build of mycelium a room proved, passed on to the rooms beside it.
+//! A build of mycelium a worker machine proved, passed on to the
+//! machines beside it.
 //!
-//! A room took a build only from the machine that made it, so with
-//! that machine out of reach a build one room had proved reached no
+//! A worker machine took a build only from the machine that made it,
+//! so with that machine out of reach a build one had proved reached no
 //! other. A node told that its own health proved a build it took
-//! ([`Proved`]) asks, where its machine is a room, each room beside it
-//! that it reaches to take the same build ([`whom`], [`on`]), as any
-//! take is asked ([`super::asked`]).
+//! ([`Proved`]) asks, where its machine is a worker machine, each one
+//! beside it that it reaches to take the same build ([`whom`], [`on`]),
+//! as any take is asked ([`super::asked`]).
 //!
 //! A build goes onward only where its take asked for that and only
-//! to the rooms its word names ([`Take::onward`], [`super::word`]),
+//! to the machines its word names ([`Take::onward`], [`super::word`]),
 //! which is kept beside the link across the restart the take ends in
 //! ([`super::pointed`]). So a node that proves a build
 //! ([`super::started::settle`]) is told of it only where its take
-//! named rooms, or said every room, and is told the take as it was
-//! said, so each room it asks is asked with the same rooms named. Of
+//! named machines, or said every one, and is told the take as it was
+//! said, so each it asks is asked with the same machines named. Of
 //! any other it says in its log that the build stays and why
-//! ([`proved`]), and asks no room. A harness goes onward to no
+//! ([`proved`]), and asks no machine. A harness goes onward to no
 //! machine ([`word::refused`]).
 //!
 //! Who passed a build on decides nothing where it is heard, but for a
-//! build of the very revision the room runs (below). The room
+//! build of the very revision the machine runs (below). The machine
 //! asked fetches it, checks it signed by its own node's key and above
 //! its own floor, proves it by its own health and points back by
 //! itself, as it does a build its maker asks it to take: a sibling adds
-//! only the asking. So a room passes on what its own proof ended as
+//! only the asking. So a machine passes on what its own proof ended as
 //! took, never a build it was only asked, one it pointed back from or
 //! one still on trial, and only a build of mycelium, since a harness is
 //! proved by nothing a node can tell.
 //!
-//! A build goes round once. A room asked a build its link already names
-//! answers that it took and proves nothing, so it passes nothing; one
-//! passed the very build it has on trial answers that it is, and one
-//! with another on trial refuses; and a room whose
-//! last take was of this build, however it ended, is not asked it
-//! again ([`whom`]). A room that runs another build of the revision
-//! passed to it keeps its own ([`kept_its_own`]), so two builds of one
-//! revision aren't swapped between two rooms without end. Each room
-//! that comes into reach within [`WITHIN`]
-//! of the proof is asked once, since the links a restart dropped come
-//! back one by one; one whose ask never left this node, as its link
-//! dropped again first, is asked again as it comes back, [`ASKS_MOST`]
-//! times at most. A room of another system or architecture is passed
-//! nothing: the build proved here is this machine's kind alone.
+//! A build goes round once. A machine asked a build its link already
+//! names answers that it took and proves nothing, so it passes nothing;
+//! one passed the very build it has on trial answers that it is, and
+//! one with another on trial refuses; and a machine whose last take was
+//! of this build, however it ended, is not asked it again ([`whom`]).
+//! One that runs another build of the revision passed to it keeps its
+//! own ([`kept_its_own`]), so two builds of one revision aren't swapped
+//! between two machines without end. Each machine that comes into
+//! reach within [`WITHIN`] of the proof is asked once, since the links
+//! a restart dropped come back one by one; one whose ask never left
+//! this node, as its link dropped again first, is asked again as it
+//! comes back, [`ASKS_MOST`] times at most. A machine of another
+//! system or architecture is passed nothing: the build proved here is
+//! this machine's kind alone.
 //!
-//! A build goes to one room at a time. A room is asked only once the
-//! one before it, in the order of their names, has answered, and a
-//! room that restarts on the build answers only as its own proof ends;
-//! so a room whose trial of the build failed, which it says as
+//! A build goes to one machine at a time. A machine is asked only once
+//! the one before it, in the order of their names, has answered, and
+//! one that restarts on the build answers only as its own proof ends;
+//! so a machine whose trial of the build failed, which it says as
 //! [`super::POINTED_BACK`] or [`super::UNPROVED`], ends the passing,
-//! and no room after it is asked. A room seen to have ended its last
-//! take of this build so ends it too, whichever room asked it
-//! ([`whom`]). A room that took the build, refused it before any
-//! trial, or never answered lets the next be asked.
+//! and none after it is asked. A machine seen to have ended its last
+//! take of this build so ends it too, whichever machine asked it
+//! ([`whom`]). One that took the build, refused it before any trial,
+//! or never answered lets the next be asked.
 //!
-//! A room's own no stands beside that: while the mark [`ALONE`] stands
-//! beside a node's link as its proof ends, the build is passed to no
-//! room whatever its take asked, which is the reason its log gives
-//! ([`alone`]), and a mark that can't be read for what it is holds too.
-//! It holds a build from going out of its room and nothing from coming
-//! in: a marked room still takes what a room beside it passes it. What
-//! comes in is held by a mark of its own, [`STAYS`]: while it stands a
-//! room takes no build passed to it ([`stays`]), nor one a room beside
-//! it asked at its own socket and named this room in, and still takes
-//! one the machine that made it asks, or its own socket.
+//! A machine's own no stands beside that: while the mark [`ALONE`]
+//! stands beside a node's link as its proof ends, the build is passed
+//! to no machine whatever its take asked, which is the reason its log
+//! gives ([`alone`]), and a mark that can't be read for what it is
+//! holds too. It holds a build from going out of its machine and
+//! nothing from coming in: a marked machine still takes what one
+//! beside it passes it. What comes in is held by a mark of its own,
+//! [`STAYS`]: while it stands a machine takes no build passed to it
+//! ([`stays`]), nor one a machine beside it asked at its own socket and
+//! named this machine in, and still takes one the machine that made it
+//! asks, or its own socket.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -79,43 +81,43 @@ use crate::guarded::Guards;
 use crate::wire::Reply;
 
 /// The mark beside a node's link that holds the build it proves to its
-/// room: laid by whoever holds a build back from the rest, before the
-/// room takes it or while it is on trial, and read as the proof ends.
+/// machine: laid by whoever holds a build back from the rest, before it
+/// is taken there or while it is on trial, and read as the proof ends.
 pub const ALONE: &str = "mycelium.alone";
 
-/// The mark beside a node's link that keeps its room on the build it
-/// runs, whatever the rooms beside it prove: laid by whoever must not
-/// have the room restart on a build nobody asked of it, and read as a
-/// room beside passes one on.
+/// The mark beside a node's link that keeps its machine on the build it
+/// runs, whatever the machines beside it prove: laid by whoever must
+/// not have the machine restart on a build nobody asked of it, and read
+/// as a machine beside it passes one on.
 pub const STAYS: &str = "mycelium.stays";
 
-/// How long after its proof a room asks the rooms that come into
+/// How long after its proof a machine asks those that come into
 /// reach to take the build. The links a restart dropped come back
 /// within a redial at its longest and say their machines within a
 /// minute more, and the node looks again each minute, so three minutes
-/// covers each and five leaves room for a slow one; a room that links
-/// later was out of reach for longer than a restart, and is its
+/// covers each and five leaves room for a slow one; a machine that
+/// links later was out of reach for longer than a restart, and is its
 /// maker's to bring up to date. Asked one at a time, with each answer
-/// minutes on where a room restarts, these reach one to three rooms
-/// and no more: no ask is made once they are over, and a room whose
-/// turn hadn't come is said as the passing ends. That is as it should
-/// be where each room that took the build is told of its own proof,
-/// and passes it on by itself.
+/// minutes on where a machine restarts, these reach one to three
+/// machines and no more: no ask is made once they are over, and one
+/// whose turn hadn't come is said as the passing ends. That is as it
+/// should be where each machine that took the build is told of its own
+/// proof, and passes it on by itself.
 pub const WITHIN: Duration = Duration::from_secs(5 * 60);
 
-// A room that hasn't answered holds the turn until the five minutes
+// A machine that hasn't answered holds the turn until the five minutes
 // are over only while an ask waits longer for how its take ended than
-// they last: one that gave up sooner would let the next room be asked
-// while the room before it may still be on trial.
+// they last: one that gave up sooner would let the next be asked
+// while the one before it may still be on trial.
 const _: () = assert!(super::asked::BACK_WITHIN.as_secs() > WITHIN.as_secs());
 
-/// How often a room is asked for one proof where its ask never left
+/// How often a machine is asked for one proof where its ask never left
 /// this node: its link can drop between the look that found it and
 /// the ask, and a link that reads as there and takes no ask must not
 /// be asked at every move of the machines.
 pub const ASKS_MOST: usize = 3;
 
-/// Why an ask to take a build never left this node, so the room it
+/// Why an ask to take a build never left this node, so the machine it
 /// was for heard nothing of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unasked(pub String);
@@ -154,15 +156,15 @@ impl Proved {
     }
 }
 
-/// Why a build its room proved is passed to no room where no mark holds
-/// it there: nothing its take said asked for a passing.
+/// Why a build its machine proved is passed to no other where no mark
+/// holds it there: nothing its take said asked for a passing.
 const UNASKED: &str =
     "its take asked for no passing, and a build goes onward only where its take asks";
 
 /// Tells the node that takes builds with `given` that its own health
 /// proved `take`, where the take asked for the build to go onward and
-/// no mark holds it to this room; or says in its log that the build is
-/// passed to no room, and why: the mark beside its link holds it
+/// no mark holds it to this machine; or says in its log that the build is
+/// passed to no machine, and why: the mark beside its link holds it
 /// ([`alone`]), or its take asked for no passing ([`UNASKED`]), or
 /// something stood where its word would that didn't name it
 /// (`stray`, which says what and what follows of it:
@@ -172,11 +174,11 @@ const UNASKED: &str =
 /// holds a build whatever its take asked.
 ///
 /// A proof told its node of itself, and the node passed the build on,
-/// so one room's take went on to every room in its reach, whoever asked
+/// so one machine's take went on to every one in its reach, whoever asked
 /// it and whatever they meant by it. A take that says nothing of a
 /// passing is a take of the one machine, so its proof tells its node
 /// nothing. The node is told the take as it was said, the word with
-/// it, so the rooms it asks pass the build on as this one does.
+/// it, so the machines it asks pass the build on as this one does.
 pub fn proved(given: &Given, take: &Take, stray: Option<&str>) {
     let why = match (alone(&given.links, &given.machine), stray) {
         (Some(held), _) => held,
@@ -189,7 +191,7 @@ pub fn proved(given: &Given, take: &Take, stray: Option<&str>) {
 }
 
 /// Why the mark beside the link in `links` holds a proved build to its
-/// room, if one stands there ([`ALONE`]). A hold fails closed: a mark
+/// machine, if one stands there ([`ALONE`]). A hold fails closed: a mark
 /// that is no file, or that can't be looked at, holds as one that is.
 /// It names the machine held, `machine`, as a log read elsewhere must.
 #[must_use]
@@ -197,11 +199,11 @@ pub fn alone(links: &Path, machine: &str) -> Option<String> {
     marked(links, ALONE, &format!("holds the build to {machine}"))
 }
 
-/// Why the mark beside the link in `links` has this room take no
-/// build a room beside it passes on or asks by naming it, if one
+/// Why the mark beside the link in `links` has this machine take no
+/// build one beside it passes on or asks by naming it, if one
 /// stands there ([`STAYS`]). It fails closed as [`alone`] does, and
-/// holds nothing the machine that made the room asks of it, nor what
-/// is asked at its own socket: each of those chose the room, and the
+/// holds nothing the machine that made this one asks of it, nor what
+/// is asked at its own socket: each of those chose the machine, and the
 /// first is who lays the mark. It names the machine kept, `machine`:
 /// whoever passed the build on, or asked the mark laid, reads it on
 /// another machine.
@@ -213,9 +215,9 @@ pub fn stays(links: &Path, machine: &str) -> Option<String> {
     marked(links, STAYS, &keeps)
 }
 
-/// Why `take` isn't taken here where a room beside this one `passed`
-/// it on, or asked it by naming this room, and the mark stands
-/// ([`stays`]), in the words that room and this one's log are given.
+/// Why `take` isn't taken here where a machine beside this one `passed`
+/// it on, or asked it by naming this one, and the mark stands
+/// ([`stays`]), in the words that machine and this one's log are given.
 /// A take its maker or its own socket asks is held by nothing here.
 #[must_use]
 pub fn held_here(given: &Given, take: &Take, passed: bool) -> Option<String> {
@@ -265,11 +267,11 @@ fn marked(links: &Path, name: &str, holds: &str) -> Option<String> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unread(pub String);
 
-/// Why a look passes a build on to no room.
+/// Why a look passes a build on to no machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unpassed {
     /// For good, so the passing ends: the build is none to pass, this
-    /// machine is no room, or a room's trial of the build failed.
+    /// machine is no worker machine, or one's trial of the build failed.
     Never(String),
     /// For now: what the look goes by couldn't be read, which may pass
     /// in seconds, as for a node out of descriptors just after it
@@ -301,22 +303,22 @@ pub struct Here<'a> {
     /// runs on, which are its own, as a machine's facts name them.
     pub built_for: (&'a str, &'a str),
     /// The networks its node guards, by which it and each machine
-    /// beside it is judged a room or not.
+    /// beside it is judged a worker machine or not.
     pub guarded: &'a Guards,
 }
 
-/// How a take of mycelium a room beside this one passed on ended where
+/// How a take of mycelium a machine beside this one passed on ended where
 /// the build is another of the revision this node runs: nothing moved,
 /// and no `taken` fact is kept of it.
 pub const KEPT_ITS_OWN: &str = "kept its own";
 
-/// How a room answers a take of mycelium a room beside it passed on
+/// How a machine answers a take of mycelium one beside it passed on
 /// while that very build is on trial there: nothing is taken, and its
 /// `taken` fact says how the trial ends, as after a restart
 /// ([`super::asked::outcome`]).
 pub const ON_TRIAL: &str = "on trial";
 
-/// What a room answers a take a room beside it passed on, the build
+/// What a machine answers a take one beside it passed on, the build
 /// being the one on trial there ([`ON_TRIAL`]).
 #[must_use]
 pub fn on_trial(take: &Take) -> serde_json::Value {
@@ -327,7 +329,7 @@ pub fn on_trial(take: &Take) -> serde_json::Value {
     super::Taken::now(take, ON_TRIAL, Some(why)).value()
 }
 
-/// What a room answers a take a room beside it passed on, the build
+/// What a machine answers a take one beside it passed on, the build
 /// being another of the revision it runs, as `same` says
 /// ([`KEPT_ITS_OWN`]).
 #[must_use]
@@ -337,15 +339,15 @@ pub fn kept_its_own(take: &Take, same: &str) -> serde_json::Value {
     super::Taken::now(take, KEPT_ITS_OWN, Some(why)).value()
 }
 
-/// The rooms `here` passes `take` on to, of the `others` it knows and
+/// The machines `here` passes `take` on to, of the `others` it knows and
 /// the machines its links have `reached`, in the order of their names;
 /// or why it passes it to none.
 ///
-/// A room beside this one declares itself a worker, as this machine
+/// A machine beside this one declares itself a worker, as this machine
 /// must, is in reach, didn't make this machine and isn't a worker of
 /// its own by its way in. It is of this machine's kind of system and
 /// architecture too, by its own word: a build is one kind's, and a
-/// room of another would fetch it whole to refuse it; one too old to
+/// machine of another would fetch it whole to refuse it; one too old to
 /// say its system is left out as another. One whose last take was of
 /// this build is left out, however that ended: it was asked it
 /// already.
@@ -353,9 +355,9 @@ pub fn kept_its_own(take: &Take, same: &str) -> serde_json::Value {
 /// # Errors
 ///
 /// For good ([`Unpassed::Never`]) when `take` is no build of mycelium,
-/// `here` is no room, or a room beside it, in reach or not, ended its
-/// last take of this build as one whose trial failed: a build that
-/// failed one room's health is passed on by no room that knows of it.
+/// `here` is no worker machine, or one beside it, in reach or not, ended
+/// its last take of this build as one whose trial failed: a build that
+/// failed one machine's health is passed on by none that knows of it.
 /// For now ([`Unpassed::Unread`]) when what `here` declares can't be
 /// read, or which machine made it can't be, so that any machine in
 /// reach might be the one.
@@ -372,8 +374,8 @@ pub fn whom(
             take.kind
         )));
     }
-    // Said for what it is: a room whose declaration fails to read
-    // passes to none, and isn't told that it is no room.
+    // Said for what it is: a machine whose declaration fails to read
+    // passes to none, and isn't told that it is no worker machine.
     let declared = here.declared.map_err(|Unread(why)| {
         Unpassed::Unread(format!(
             "what {name} declares can't be read ({}), so whether it is a worker machine, which \
@@ -448,23 +450,23 @@ fn failed(ended: &serde_json::Value) -> Option<&'static str> {
 
 /// How an ask a passing made came back.
 enum Came {
-    /// The room answered, or this node did for it: it took the build,
+    /// The machine answered, or this node did for it: it took the build,
     /// refused it before any trial, or never said how its take ended.
     Answered,
-    /// The room's trial of the build failed, ended as this says.
+    /// The machine's trial of the build failed, ended as this says.
     Failed(&'static str),
-    /// The ask never left this node, so the room heard nothing.
+    /// The ask never left this node, so the machine heard nothing.
     NeverLeft,
 }
 
 /// Whose turn a passing has come to, and what it came to so far.
 #[derive(Default)]
 struct Turns {
-    /// Every room a look named.
+    /// Every machine a look named.
     found: BTreeSet<String>,
-    /// The rooms the last look that read named.
+    /// The machines the last look that read named.
     last: BTreeSet<String>,
-    /// How often each room was asked.
+    /// How often each machine was asked.
     asks: BTreeMap<String, usize>,
     /// Those asked whose ask is out or didn't come back as one that
     /// never left.
@@ -481,7 +483,7 @@ struct Turns {
 }
 
 impl Turns {
-    /// The room of `machines`, which a look named in the order of their
+    /// The one of `machines`, which a look named in the order of their
     /// names, whose turn it is now: the first not asked already, or
     /// asked fewer than [`ASKS_MOST`] times where no ask of it left,
     /// and none while an ask is out.
@@ -538,27 +540,27 @@ impl Turns {
     }
 }
 
-/// Passes `take`, which this node proved, on to the rooms `whom`
+/// Passes `take`, which this node proved, on to the machines `whom`
 /// names, one at a time in the order `whom` names them: each is asked
 /// by `ask` only once the one before it answered, and each ask and how
-/// it ended is said in the log. The rooms are looked at again each
+/// it ended is said in the log. The machines are looked at again each
 /// time the machines `moved` and each time an ask comes back, for
 /// [`WITHIN`] of now, and each is asked once, or again where its ask
 /// never left this node, [`ASKS_MOST`] times at most and never before
 /// the machines moved again.
 ///
-/// A room whose trial of the build failed ends the passing, which is
+/// A machine whose trial of the build failed ends the passing, which is
 /// said with its name. So does a look that says for good why there is
 /// none to ask ([`Unpassed::Never`]); one that couldn't read what it
 /// goes by asks nobody, and the next look reads again. As the window
-/// ends the log says how many rooms it asked, each but one whose every
+/// ends the log says how many machines it asked, each but one whose every
 /// ask never left this node, how many waited a turn that never came,
 /// how many a look found that left before their turn,
 /// and what its looks couldn't read.
 ///
 /// A passing let go before it ends, as a node's is once it takes no
 /// more clients, says so in one line ([`CUT_SHORT`]): its closing line
-/// is the one place a log says which rooms were found and never asked,
+/// is the one place a log says which machines were found and never asked,
 /// and nothing else would say that none of them is asked after.
 pub async fn on<A>(
     take: &Take,
@@ -621,7 +623,7 @@ async fn turns<A>(
         if let Some(machine) = machine {
             said!("{}", passing(&machine, take));
             let (asking, take, back) = (ask(machine.clone()), take.clone(), back.clone());
-            // Apart, since a room that restarts on the build answers
+            // Apart, since a machine that restarts on the build answers
             // only once its own proof ends, minutes on: the window may
             // end first, and the passing with it.
             tokio::spawn(async move {
@@ -643,8 +645,8 @@ async fn turns<A>(
                 let _ = back.send((machine, came));
             });
         }
-        // An answer has the next room asked, and so does a move of
-        // the machines, where the window isn't over: no room is asked
+        // An answer has the next machine asked, and so does a move of
+        // the machines, where the window isn't over: none is asked
         // once it is, whatever came back as it ended. Where nothing
         // tells the machines' moves any more, as once what told them
         // is gone, it asks no more and says nothing.
@@ -682,18 +684,18 @@ fn trial_failed(machine: &str, ended: &str) -> String {
 }
 
 /// Why a build is passed no further once [`WITHIN`] of its proof is
-/// over, having `asked` so many rooms whose ask didn't come back as
-/// one that never left (a room that answered, one this node answered
+/// over, having `asked` so many machines whose ask didn't come back as
+/// one that never left (one that answered, one this node answered
 /// for where its link is too old to carry a take, and one yet to
-/// answer), had every ask of `unleft` rooms never leave, and left
-/// `waited` rooms that its last look still named waiting a turn that
-/// never came. Those are the rooms it found. A room an earlier look
+/// answer), had every ask of `unleft` machines never leave, and left
+/// `waited` machines that its last look still named waiting a turn that
+/// never came. Those are the machines it found. One an earlier look
 /// named and the last didn't, asked nothing, is `gone`: out of reach
-/// by then, or holding the build as another room passed it, and it
-/// is said apart, so a room that could still have been asked isn't
+/// by then, or holding the build as another machine passed it, and it
+/// is said apart, so one that could still have been asked isn't
 /// counted with one that couldn't. Where some were asked and some
 /// heard nothing it says each, so the closing line alone tells a
-/// room that was found and never asked from one that was never
+/// machine that was found and never asked from one that was never
 /// found.
 fn window_over(asked: usize, unleft: usize, waited: usize, gone: usize) -> String {
     let minutes = WITHIN.as_secs() / 60;
@@ -778,7 +780,7 @@ pub(super) fn never_left_for(machine: &str, take: &Take, why: &str) -> String {
 }
 
 /// The line a node says of `take`, which it proved, where it passes it
-/// to no room, or to none after those it asked, and `why`.
+/// to no machine, or to none after those it asked, and `why`.
 fn no_further(take: &Take, why: &str) -> String {
     format!("take passed on no further: {}: {why}", build(take))
 }
