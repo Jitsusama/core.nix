@@ -274,6 +274,43 @@ async fn a_desks_session_whose_look_is_never_answered_is_carried_with_no_word() 
     );
 }
 
+// A failed proof makes nobody unattended: where somebody attends
+// the hold its presence names, the line says nothing of who
+// attends the session.
+#[tokio::test]
+async fn a_desks_session_whose_look_is_never_answered_keeps_no_word_where_somebody_attends_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
+    booked_here(&desk, &asked_just_now(false));
+    let line = Box::pin(carried_past_a_look(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        None,
+        "the line of the person's carry of a session whose look was never answered, in a \
+         hold somebody attends, keeps a word of who attends it: {line}"
+    );
+}
+
+// What a failed proof still costs: the word is then read of the
+// hold the session's presence names, which is the session's own
+// word, and one that says a pi host holds it names none, where a
+// desk's node keeps no record of which hold each session runs in.
+// So a session nobody attends that holds its own look and says so
+// of a host leaves with no word.
+#[tokio::test]
+async fn a_desks_session_saying_a_host_holds_it_whose_look_is_never_answered_keeps_no_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), a_host_holds_it, None).await;
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(carried_past_a_look(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        None,
+        "the line of the person's carry of a session whose look was never answered keeps \
+         a word its presence names no hold for: {line}"
+    );
+}
+
 // Nor the starter of the hold its presence names: a line read by
 // the presence alone is one the session could have written for
 // itself.
