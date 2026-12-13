@@ -3282,7 +3282,11 @@ The lines are:
     said again while that number is answered is weighed as a new
     ask, and what the first had yet to send may come under the
     same number, so an asking end says no number again until its
-    answer ended.
+    answer ended. An asking end says no `Entries` for an asker
+    it finds gone as its loop takes the ask, and so no `Unentries`
+    behind it: that asker's reader is never started. One that
+    leaves after, its frame said or still waiting its turn to
+    be, is asked and let go.
     `{"Unentries": {"ask"}}` says the asker let go, and the
     end hangs up on its node, which ends the reader; a link that
     drops ends every reader it carried for. The end keeps no clock
