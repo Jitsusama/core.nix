@@ -3,10 +3,11 @@
 # cases of the writers' gate, sourced by a suite of them once
 # gate-test-kit.sh has named ${work}: each keeps what it was asked
 # and answers as a case orders. With them, what each suite does to a
-# case's orders and a repository whose main the run can tell an
-# address by.
+# case's orders, a repository whose main the run can tell an address
+# by, and how a suite that keeps a run's end judges it.
 
 : "${work:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
+: "${failed:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
 
 # The stand-ins, first on the path. STUB names the folder a case's
 # orders lie in and what each was asked is kept in. The run asks nix
@@ -56,6 +57,15 @@ ordered() {
 said() {
   if [[ -f ${STUB}/$1 ]]; then cat "${STUB}/$1"; else printf '%s\n' "${@:2}"; fi
 }
+# A build says the crate compiled, as cargo does of a tree it builds,
+# or what a case orders in its place, and ends as ordered. How cargo
+# was told to say its words is kept.
+built() {
+  echo "$1 quiet=${CARGO_TERM_QUIET:-unset} colour=${CARGO_TERM_COLOR:-unset}" \
+    >> "${STUB}/cargo-told"
+  said "$1-build" "   Compiling mycelium v0.1.0 (${PWD})"
+  ordered "$1-build"
+}
 case "$*" in
   metadata*)
     printf '{"targets":[{"kind":["lib"]},{"kind":["bin"]}'
@@ -64,7 +74,8 @@ case "$*" in
     done
     echo ',{"kind":["bench"]}]}'
     ;;
-  *--no-run*) ;;
+  *--no-run*--lib) built lib ;;
+  *--no-run*) built rest ;;
   *--lib)
     said lib "test result: ok. 5 passed; 0 failed; 0 ignored"
     ordered lib
@@ -92,6 +103,22 @@ export PATH="${work}/bin:${PATH}"
 orders() {
   rm -rf "${STUB}"
   mkdir -p "${STUB}"
+}
+# What a suite's run of the gate keeps for its cases: `code` is how
+# it ended, `log` its log, `steps` each step's end in it, and `ended`
+# what its rc file says.
+code=0
+log=
+steps=
+ended=
+# Whether the last run ended as meant, by its end and its rc file
+# alike, with the steps named.
+ends() {
+  local meant=$1 stepped=$2 why=$3
+  if [[ "${code} ${ended}" != "${meant} rc=${meant}" || ${steps} != "${stepped}" ]]; then
+    echo "FAIL ${why}: it ended ${code} and ${ended}, its steps ${steps}, and its log: ${log}" >&2
+    failed=1
+  fi
 }
 # A repository made at the folder named and entered, its main holding
 # twenty commits that change nothing, each under the kit's address:

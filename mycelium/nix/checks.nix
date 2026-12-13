@@ -102,7 +102,8 @@ let
         scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh \
         scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh \
         scripts/red-first-words-cases.sh scripts/writers-gate-pins-test.sh \
-        scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh
+        scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh \
+        scripts/writers-gate-stale-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -118,6 +119,7 @@ let
           under scripts/writers-gate-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-address-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
@@ -131,6 +133,7 @@ let
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-address-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
