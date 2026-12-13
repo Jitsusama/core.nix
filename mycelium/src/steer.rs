@@ -329,9 +329,11 @@ pub fn claims_the_person(said: &Value) -> bool {
 /// where this node knows its holder in `held`, else the one its presence
 /// names, taken only as a holder's wake file beside `held` whose holder
 /// still runs, since a presence's path is written into and a wake no
-/// holder reads would be found long after. A park of an earlier boot has no
-/// holder left to wake it; where the machine names no boot, any park is
-/// taken as this one's.
+/// holder reads would be found long after; or one whose folder is there
+/// and can't be read ([`waking::shut`]), which says nothing of its
+/// holders, so a start opens no second program beside one a holder may
+/// still wake. A park of an earlier boot has no holder left to wake it;
+/// where the machine names no boot, any park is taken as this one's.
 #[must_use]
 pub fn wake_for(session: &Session, boot: Option<&str>, held: &Path) -> Option<PathBuf> {
     wake_among(session, boot, held, |folder, id| {
@@ -342,7 +344,8 @@ pub fn wake_for(session: &Session, boot: Option<&str>, held: &Path) -> Option<Pa
 /// The wake file [`wake_for`] finds for `session`, its holders' records
 /// read through `holder`, which answers [`its_holder_among`] for a
 /// holders' folder and an id, so a judgement of many sessions reads each
-/// folder once, from one look.
+/// folder once, from one look. A folder that is there and can't be read
+/// is asked of here, before `holder`, whatever the look read in it.
 #[must_use]
 pub fn wake_among(
     session: &Session,
@@ -366,7 +369,7 @@ pub fn wake_among(
     }
     let named = PathBuf::from(presence.get("wake")?.as_str()?);
     let (folder, id) = holder_of(&named, held)?;
-    holder(folder, id).is_some().then_some(named)
+    (waking::shut(folder) || holder(folder, id).is_some()).then_some(named)
 }
 
 /// Where `wake` is a holder's wake file beside `held` whose holder still
