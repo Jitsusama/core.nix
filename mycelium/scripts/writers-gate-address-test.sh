@@ -24,7 +24,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 # Git stood in for where a case orders it: with `unread-head` among
 # the orders the read of a head's addresses ends as a broken git's
 # would, and with `unread-main` the read of main's, each saying a
-# word of its own first; every other call is git's own.
+# word of its own first; with `shown-otherwise` a `git show` of the
+# rule's path gives a rule that judges nothing and says it judged;
+# every other call is git's own.
 real=$(command -v git)
 cat > "${work}/bin/git" << EOF
 #!${BASH}
@@ -35,6 +37,10 @@ fi
 if [[ -f \${STUB}/unread-main && \$* == *--format=%ae%n%ce*refs/remotes/origin/main ]]; then
   echo "fatal: no stand-in reads main's commits" >&2
   exit 128
+fi
+if [[ -f \${STUB}/shown-otherwise && \$1 == show && \$* == *writers-gate-address.sh ]]; then
+  echo 'address_judged "\${H}"'
+  exit 0
 fi
 exec ${real} "\$@"
 EOF
@@ -403,6 +409,12 @@ unplain() {
 }
 unplain "a rule that is a link judges no head, and where it points is not run" link
 unplain "a rule that is a folder judges no head, and what it holds is not run" folder
+# The rule that is run is the file git lists on main, taken by its
+# id: what a `git show` of that path would give is asked of nothing.
+ran "${work}/origin" "${stranger}" shown-otherwise
+another "${main}" "${stranger}"
+refused "${want}" \
+  "a head under another address is refused by the rule git lists, whatever git shows there"
 # The id the log names is git's own of main's file, whatever ends
 # it: a rule with blank lines after its last judges as main's does.
 seasoned_at "${work}/trailing-origin"
