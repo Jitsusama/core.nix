@@ -659,9 +659,12 @@ in
   # A switch builds the home too, since a changed builder or page changes
   # no file the path unit watches. A run that changes nothing writes nothing.
   # One that keeps the last build for a record it can't open, or can read no
-  # row of, fails, here as in the service below, so the switch says so.
+  # row of, says so and fails. The service below fails with it; the switch
+  # says it and goes on, since home-manager ends at the first step that
+  # fails, and the steps after this one, its units' reload among them,
+  # shouldn't wait on a record sessions write.
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${build}
+    run ${build} || echo "local-sites: the home wasn't built, as said above; the switch goes on" >&2
   '';
 
   config.systemd.user.services = {
