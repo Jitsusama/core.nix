@@ -14,7 +14,7 @@ enum NoRoom {
 /// good, as it knows `others` and has `reached` each of them: `None`
 /// where it passes it to some, or to none only for now.
 fn passes_to_none_for_good(take: &Take, others: &[Machine]) -> Option<String> {
-    let reached: Vec<String> = others.iter().map(|room| room.name.clone()).collect();
+    let reached: Vec<String> = others.iter().map(|machine| machine.name.clone()).collect();
     let here = Here {
         guarded: &crate::guarded::Guards::of(&[]),
         name: "skiff",
@@ -63,10 +63,10 @@ async fn passes_in_turn(
     answers: mpsc::UnboundedReceiver<Result<Reply, String>>,
 ) {
     let answers = Arc::new(tokio::sync::Mutex::new(answers));
-    let ask = move |room: String| {
+    let ask = move |machine: String| {
         let (asked, answers) = (asked.clone(), Arc::clone(&answers));
         async move {
-            let _ = asked.send(room);
+            let _ = asked.send(machine);
             let answer = answers.lock().await.recv().await;
             match answer {
                 Some(answer) => answer.map_err(Unasked),
