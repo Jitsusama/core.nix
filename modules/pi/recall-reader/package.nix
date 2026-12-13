@@ -6,7 +6,8 @@
 # (../fence-run/harness.nix) and run by the store's node, where no
 # fenced command can write it. The version pi-packages installs lies
 # under the account's home, which the switch warns of. The reader reads
-# of a log what the harness at the same commit writes in one.
+# a log as this repository's harness reads one; the harness that wrote
+# the log is whichever pi installed, which may be another.
 {
   callPackage,
   lib,

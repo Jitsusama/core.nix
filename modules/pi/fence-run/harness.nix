@@ -13,19 +13,30 @@
   runCommandLocal,
 }:
 let
-  # The folder less its tests, which no program loads and which are more
-  # than half of it, and less the packages a checkout installs beside
-  # it, which a tree read from a folder rather than from git would bring
-  # along. Read by its files, so the copy moves only when one of them
-  # does, where the folder's own path would move with every commit.
+  # What the two programs can load, and no more: the scripts, the
+  # libraries they import, the lists those read and the host's service,
+  # which the libraries import from, with the package's name and lock.
+  # Read by its files, so the copy moves only when one of them does:
+  # the folder's own path would move with every commit, and the whole
+  # folder with a word changed in a skill, moving every home that holds
+  # pi-fence and, on a Mac, the file its nodes are started from.
+  #
+  # An import either program makes as it starts that reaches outside the
+  # copy fails its checks (checks.nix, ../recall-reader/checks.nix) at
+  # the head that makes it. A path read, or a file imported, only as a
+  # program runs fails nothing here, so nothing the two reach then may
+  # lie in the harness's extensions, skills, docs, packs or verbs, and a
+  # head that makes one do so widens the copy in that head.
   source = lib.fileset.toSource {
     root = ../../../harness;
-    fileset = lib.fileset.difference ../../../harness (
-      lib.fileset.unions [
-        ../../../harness/tests
-        (lib.fileset.maybeMissing ../../../harness/node_modules)
-      ]
-    );
+    fileset = lib.fileset.unions [
+      ../../../harness/lib
+      ../../../harness/data
+      ../../../harness/scripts
+      ../../../harness/host
+      ../../../harness/package.json
+      ../../../harness/pnpm-lock.yaml
+    ];
   };
   # The programs load yaml, pi-fence for its census and the reader by
   # way of what reads a quest's documents, and no other package: their
@@ -41,6 +52,12 @@ let
 in
 # Node looks for a package in node_modules beside the real path of the
 # file importing it, so the harness is copied in beside it, not linked.
-runCommandLocal "pi-harness-programs" { } ''
-  ${lib.getExe bash} ${./harness.sh} ${source} ${yaml} ${yamlVersion} $out
-''
+runCommandLocal "pi-harness-programs"
+  {
+    # What it is laid from, for the check that the build refuses a yaml
+    # the lock doesn't lock.
+    passthru = { inherit source yaml; };
+  }
+  ''
+    ${lib.getExe bash} ${./harness.sh} ${source} ${yaml} ${yamlVersion} $out
+  ''

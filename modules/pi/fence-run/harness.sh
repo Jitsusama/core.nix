@@ -16,7 +16,7 @@ out=$4
 # importers, as a `version:` line two below the package's name.
 if ! sed -n '/^importers:/,/^packages:/p' "$harness/pnpm-lock.yaml" |
   grep -A2 -x '      yaml:' | grep -qx "        version: $version"; then
-  echo "the harness's lock no longer locks yaml $version" >&2
+  echo "the harness's lock no longer locks yaml $version: name the version it locks, and that tarball's hash, in modules/pi/fence-run/harness.nix" >&2
   exit 1
 fi
 cp -r "$harness" "$out"
