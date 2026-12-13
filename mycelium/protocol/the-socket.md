@@ -6108,8 +6108,9 @@ past either is refused before any start is asked and before a line
 of the log says a key of it, the count judged first, in words that
 end on the call that names a key: by the command before it asks a
 socket, ending 64, since a node from before the bound judges
-nothing; by the node's own socket; and by a worker socket. A start
-another node hands on is not judged so. The
+nothing; by the node's own socket; and by a worker socket. Of one
+refused at either socket the node's log says a line, naming no key.
+A start another node hands on is not judged so. The
 start the node makes of the sprout tolerates each, so a machine that
 takes only work tolerating a key, which refuses the sprout that
 names it ending `ask again with --tolerate KEY`, takes the one that
@@ -6266,7 +6267,12 @@ The log of the node asked says more of every sprout asked at its own
 socket whose start it asks, by the sprout's id, so a search of the
 log by the id finds where it went, what its seed left out and how
 the proof of its session ended; one refused as it is judged, before
-any start is asked, is said by no line. As its start
+any start is asked, is said by no line, save one refused before who
+asks is read, for a quest that is no id or for the taints it names,
+of which the log says `a sprout is refused at the node's socket: WHY`
+and no id: the taints' WHY in the refusal's own words, the quest's
+`the quest it names isn't a quest's id` and no letter of the word.
+As its start
 answers it says where it went,
 `sprout ID on MACHINE, held as HELD`, the words each later line of it
 begins with and before any line of what was left out, or
@@ -6276,7 +6282,14 @@ ends it says the first line's words, a colon, and
 `a session of it is present` or why none is, in the words its asker
 is answered. Of a session present the line names none and no address
 one is present as; a refusal's words are said as they are. A sprout
-asked at a worker's socket is said by none of them.
+asked at a worker's socket is said by none of them. One a worker
+socket refuses before it reads who asks, for its words, the cell its
+work comes from, the quest it names or its taints, is said by
+`a sprout is refused at a worker socket: WHY`: WHY is the refusal's
+own words, or, where those say a typed word back,
+`the cell it says its work comes from isn't a cell` or the quest's
+clause above in their place. The line is said once an ask, and only
+the asker's own pace bounds how often.
 Where a harness reads it, the seed wins over the first words. It's a
 seed, as the words are, never a command. A start made again of the
 same hold runs the command its program named, or one named for it, in
