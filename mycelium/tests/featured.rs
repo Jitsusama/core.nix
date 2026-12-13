@@ -5,6 +5,13 @@
 //! refused whole before the host is asked anything. The attach is a
 //! process of its own on a terminal of its own, as a viewer that wraps it
 //! runs it, and the host a socket that keeps what each join opens with.
+//!
+//! `mycelium attach <id>`, joining a session held here, says those
+//! names to its holder instead, in a frame of their own ahead of its
+//! size, and only to a holder whose record says it reads them; a list
+//! out of shape is refused the same way before its holder hears a
+//! join. An attach a machine's key asks reads no such variable. The
+//! holder is a socket that says the frames a join opens with.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -514,6 +521,67 @@ fn an_attach_a_machines_key_asks_names_nothing_whatever_its_login_names() {
             ended.frames,
             Some(vec![size()]),
             "{list}: wanted its size the first frame its holder heard, no names before it"
+        );
+    }
+}
+
+// A viewer that wraps an attach to a session held here draws some of
+// it itself, and its holder's record says so to whoever reads it only
+// if the attach names what it draws. The names go ahead of the size,
+// since a holder counts a terminal at its size by the names said
+// until then; the names its record has already, another terminal's,
+// change nothing of what this one says.
+#[test]
+fn an_attach_to_a_hold_names_what_its_viewer_draws_before_its_size() {
+    for (more, why) in [
+        (r#","viewers_say":[]"#, "a holder named nothing yet"),
+        (r#","viewers_say":["other"]"#, "a holder named another's"),
+    ] {
+        let ended = joined(
+            Some(OsStr::new("status,wide-2")),
+            Beside::Saying(&record(more)),
+        );
+        let_go(&ended, why);
+        assert_eq!(
+            ended.frames,
+            Some(vec![(3, b"status,wide-2".to_vec()), size()]),
+            "{why}: wanted the names as given in a frame tagged 3, then its size"
+        );
+    }
+}
+
+// A list out of shape ends an attach to a hold as it ends one to a pi
+// host, whole and in the same words, whatever its holder reads: a
+// viewer that got its list wrong is told so wherever it attaches, and
+// its holder hears no join.
+#[test]
+fn a_list_out_of_shape_ends_an_attach_to_a_hold_and_its_holder_hears_no_join() {
+    let reads_names = record(r#","viewers_say":[]"#);
+    let reads_none = record("");
+    for (list, beside, why) in [
+        ("status,,wide", Beside::Saying(&reads_names), "two commas"),
+        (
+            "status,direct",
+            Beside::Saying(&reads_names),
+            "attach's own",
+        ),
+        ("status,Wide", Beside::Saying(&reads_none), "none read"),
+        ("a,b,c,d,e,f,g,h,i", Beside::Nothing, "no record"),
+    ] {
+        let ended = joined(Some(OsStr::new(list)), beside);
+        assert_eq!(
+            ended.code,
+            Some(1),
+            "{why}: wanted the attach to fail: {}",
+            ended.said
+        );
+        assert_eq!(
+            ended.said, REFUSED,
+            "{why}: wanted the shape a list takes and its variable said, and no more"
+        );
+        assert_eq!(
+            ended.frames, None,
+            "{why}: wanted its holder to hear no join"
         );
     }
 }

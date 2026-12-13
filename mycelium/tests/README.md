@@ -112,7 +112,11 @@ reader.
   `viewers_say`, is nothing a holder wrote, holds names no holder
   would write, is a link to a record or isn't there; its size first
   and no names where a machine's key asks the attach, whatever its
-  login's variable says, a list out of shape included
+  login's variable says, a list out of shape included; the names as
+  given in a frame tagged 3 ahead of its size where that record has
+  the key, whatever names it holds; and a list out of shape ending
+  the attach 1 in that same line, its holder hearing no join,
+  whatever its record says
 - `fed.rs`: `mycelium run --input` asking its node once for a run
   that names its command beside the bytes to come, then feeding its
   own standard input in pieces and saying its end; input past what a
