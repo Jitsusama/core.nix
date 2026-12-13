@@ -350,7 +350,8 @@ areas sharing one would hide one from a reader:
 - `jobs_told.rs`: where a node reads the notes the harness keeps
   of the jobs each session has out. Told the folder its sessions'
   harness keeps its state in, it reads those under it and none
-  beside its steer inboxes; told none, those beside them.
+  beside its steer inboxes; told none, or a name that isn't whole
+  from the root, those beside them.
 - `told_shut.rs`: what a shut launcher's watch hears through a
   running node of a session whose presence moves. Nothing while it
   moves only what a harness says as the session works; one line,

@@ -5509,7 +5509,17 @@ hasn't passed,
 one whose harness note in `job-workflow/running/<session>.json` lists
 a job and names as `owner` a pi still running as `started`, or one
 whose presence lists what it `waits` on. Leases and notes are read on
-the node's own machine only. A note that can't be read counts its
+the node's own machine only. The notes lie beside the sessions'
+steer inboxes, or, where the node is told the folder its sessions'
+harness keeps its state in, under that folder, and are then sought
+nowhere else. Under a folder told they are another account's to
+write, a fenced session of it among them: by a note that account
+keeps a session counted as at work for as long as the note stays,
+by a notes' folder that can't be opened it keeps every lane of the
+machine so, and by how many notes it lays there it sets what each
+read costs, which nothing bounds. No link is followed at a note's
+own name; the folders above it are followed by name. A note that
+can't be read counts its
 session as waiting on a job, whatever pi wrote it and for as long as
 it stays: one that can't be opened, isn't JSON, is a link or no plain
 file, or holds over a mebibyte; and while the notes' folder is there
@@ -9163,7 +9173,9 @@ is told its sessions' harness keeps its state in, by
 a worker machine's node runs as one account and its sessions as
 another. Told a folder, the node reads the work trees, their
 records and pi's records of its sessions' quests there and none of
-the three under its own state home, so a folder may be told only on
+the three under its own state home, and reads the harness's notes
+of its sessions' jobs there and none beside the steer inboxes, so a
+folder may be told only on
 a machine whose node's own account holds no work tree of a session;
 among what the node still reads under its own homes are pi's hosts'
 records, its marks of parked sessions, its logs and, where no flag
