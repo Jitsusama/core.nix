@@ -218,8 +218,10 @@ that footer (`onFooterLaid`), since until then a window has nothing
 to draw the line from: with no mesh, before its peer is made, where
 its node never shows the footer, and for a session started again,
 pi keeps its line. The mesh looks again each minute and takes the
-word back where the node holds the footer no more or another node
-stands there (`lib/mesh/footer-laid.ts`). A window that said no
+word back where the node holds the footer no more, answers
+nothing, or another node stands there (`lib/mesh/footer-laid.ts`).
+It has pi draw while a try of the line's tones runs, since a node
+from before tones drops the footer such a try says. A window that said no
 such thing brings pi's line back in the frame its joining draws.
 `drawn` stays true for a plain pi, which has no host to ask, under
 a host from before the ask, and while a status that says the fence
@@ -234,3 +236,5 @@ no line is drawn to say otherwise. A plain pi under a node's hold
 has no host to ask and keeps its line under a window that draws
 one. `drawn` true under windows that all draw the line says a
 status that stays on pi's line stands, and nothing more of it.
+A try of the tones draws both lines on a node that takes them,
+until the try is over.

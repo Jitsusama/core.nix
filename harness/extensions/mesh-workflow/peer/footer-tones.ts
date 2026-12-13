@@ -29,7 +29,8 @@ import type { MeshState } from "./mesh.ts";
  * Who draws the line is said on the bus, which is the word the status
  * line stands its own line down on: that pi does as the peer takes
  * such a footer, and that its windows do only once the node is read
- * to hold one.
+ * to hold one. A try's footer is one a node may drop whole, so pi
+ * is said to draw until the try is over.
  */
 export function offerFooter(
 	m: MeshState,
@@ -57,10 +58,10 @@ export function offerFooter(
 			peer,
 			laid,
 			trier: toneTrier({
-				say: (said) => {
+				say: (said, trying) => {
 					if (m.peer !== peer) return;
 					peer.setFooter(said);
-					laid.said(said.drawn);
+					laid.said(trying === true || said.drawn);
 				},
 				read: () => cellFooterAt(nodeSocket(m.env), addresses(), peer.session),
 				node,

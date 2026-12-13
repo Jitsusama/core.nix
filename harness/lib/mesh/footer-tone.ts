@@ -190,8 +190,11 @@ export function socketMade(socket: string | undefined): string | undefined {
 
 /** What a trier says through, reads by and waits with. */
 export interface ToneTrying {
-	/** Say the session's footer to its presence, as given. */
-	say(footer: SaidFooter): void;
+	/**
+	 * Say the session's footer to its presence, as given; `trying`
+	 * says it is a try's, which the node may drop whole.
+	 */
+	say(footer: SaidFooter, trying?: true): void;
 	/** What the session's cell at its node holds now; nothing where none answers. */
 	read(): Promise<CellFooter | undefined>;
 	/** Which node stands behind the socket now ({@link socketMade}). */
@@ -277,7 +280,7 @@ export function toneTrier(at: ToneTrying): ToneTrier {
 		if (latest === undefined || !isToned(latest) || at.node() !== node) return;
 		verdict = "trying";
 		triedOn = node;
-		at.say(latest);
+		at.say(latest, true);
 		cancel = at.later(TONE_READ_EVERY_MS, () => awaitTone(mine, TONE_READS));
 	};
 

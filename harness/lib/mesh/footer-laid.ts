@@ -16,11 +16,17 @@
  * session's cell at its node is read to hold it: the cell is read
  * every {@link TONE_READ_EVERY_MS}, {@link TONE_READS} times at the
  * most, and a node that never shows it in {@link TONE_WAITS} such
- * waits is read no more until another stands there. Once told, a
- * look, made each minute, reads the cell once: where it holds no
- * such footer, or another node stands behind the socket, the word is
- * taken back and pi draws. A read nobody answers changes nothing,
- * and with no socket nothing is read and pi draws.
+ * waits is read no more until another stands there. A wait that no
+ * read answered is counted against no node, and the next begins
+ * only at a look. Once told, a look, made each minute, reads the
+ * cell once: where it is not read to hold such a footer, a read
+ * nobody answers among them, or another node stands behind the
+ * socket, the word is taken back and pi draws, and the next look
+ * waits on the cell again. With no socket nothing is read and pi
+ * draws. The footer a try of tones says (footer-tone.ts) is taken
+ * as one that has pi draw, since a node from before tones drops it
+ * and no window then has a line. A cell's footer counts only in the
+ * shape a window reads one by (presence-footer.ts).
  *
  * Known wrong, each held by no cure here:
  *
@@ -28,13 +34,17 @@
  *   footer until the read that shows it, half a second and a read at
  *   the most on a node within its pace, and for good on a node that
  *   never showed it within its waits.
- * - A node that loses the footer after it was told leaves the
- *   session with no line until the next look, a minute at the most.
+ * - A node that loses the footer after it was told, or answers no
+ *   more, leaves the session with no line until the next look, a
+ *   minute at the most.
+ * - A wait reads over two and a half seconds, and a node may take
+ *   a footer in three: one that slow shows it only to the next
+ *   wait, begun as the footer is next said or at the next look,
+ *   and both lines are drawn until then.
  * - The read is of this machine's node alone: what a window on
  *   another machine holds of the footer is not read here.
  */
 
-import { isRecord } from "../internal/record.ts";
 import {
 	cellLineAt,
 	ownFooterFrom,
@@ -42,12 +52,13 @@ import {
 	TONE_READS,
 	TONE_WAITS,
 } from "./footer-tone.ts";
+import { footerSaid } from "./presence-footer.ts";
 
 /**
  * Whether a node's answer `line` says `session`'s cell holds a footer
  * that has its windows draw the line; nothing where it is no answer
- * that lists records. A cell with no footer, or one that says pi
- * draws, has pi draw.
+ * that lists records. A cell with no footer, one that says pi draws,
+ * or one no window would read has pi draw.
  */
 export function windowsDrawFrom(
 	line: string,
@@ -56,7 +67,7 @@ export function windowsDrawFrom(
 ): boolean | undefined {
 	const footer = ownFooterFrom(line, addresses, session);
 	if (footer === undefined) return undefined;
-	return isRecord(footer) && footer.drawn === false;
+	return footerSaid(footer).footer?.drawn === false;
 }
 
 /** Whether the node serving `socket` holds, for `session`, a footer that has its windows draw the line. */
@@ -85,7 +96,7 @@ export interface LaidWatching {
 
 /** What tells who draws a session's line by what its node holds. */
 export interface LaidWatcher {
-	/** A footer was handed to the session's presence, saying `drawn`. */
+	/** A footer was handed to the session's presence, saying `drawn`; what was told is told again where it stands. */
 	said(drawn: boolean): void;
 	/** See whether the node still holds what was told of it. */
 	look(): void;
@@ -108,6 +119,8 @@ export function laidWatcher(at: LaidWatching): LaidWatcher {
 	/** The node read, and how many waits ended there with nothing shown. */
 	let watched: string | undefined;
 	let misses = 0;
+	/** Whether the last wait ended with no read answered: no wait begins then but at a look. */
+	let unheard = false;
 
 	const tell = (drawn: boolean) => {
 		if (drawn === told) return;
@@ -125,10 +138,11 @@ export function laidWatcher(at: LaidWatching): LaidWatcher {
 		waiting = false;
 	};
 
-	/** Read the cell until it shows the footer, `left` times at the most. */
-	const readOn = (mine: number, left: number): void => {
+	/** Read the cell until it shows the footer, `left` times at the most; `heard` says a read of this wait was answered. */
+	const readOn = (mine: number, left: number, heard: boolean): void => {
 		const heed = (windows: boolean | undefined) => {
 			if (stopped || mine !== begun) return;
+			const answered = heard || windows !== undefined;
 			if (at.node() !== watched) waiting = false;
 			else if (windows === true) {
 				waiting = false;
@@ -136,27 +150,33 @@ export function laidWatcher(at: LaidWatching): LaidWatcher {
 				tell(false);
 			} else if (left <= 1) {
 				waiting = false;
-				misses += 1;
+				if (answered) misses += 1;
+				else unheard = true;
 			} else {
-				cancel = at.later(TONE_READ_EVERY_MS, () => readOn(mine, left - 1));
+				cancel = at.later(TONE_READ_EVERY_MS, () =>
+					readOn(mine, left - 1, answered),
+				);
 			}
 		};
 		at.read().then(heed, () => heed(undefined));
 	};
 
-	/** Begin a wait at the node that stands, where one is left to it. */
-	const watch = () => {
+	/** Begin a wait at the node that stands, where one is left to it; `looking` says a look asks. */
+	const watch = (looking: boolean) => {
 		const node = at.node();
 		if (node !== watched) {
 			halt();
 			back();
 			watched = node;
 			misses = 0;
+			unheard = false;
 		}
-		if (node === undefined || waiting || misses >= TONE_WAITS) return;
+		if (looking) unheard = false;
+		if (node === undefined || waiting) return;
+		if (unheard || misses >= TONE_WAITS) return;
 		waiting = true;
 		begun += 1;
-		readOn(begun, TONE_READS);
+		readOn(begun, TONE_READS, false);
 	};
 
 	return {
@@ -166,18 +186,21 @@ export function laidWatcher(at: LaidWatching): LaidWatcher {
 			if (drawn) {
 				halt();
 				tell(true);
-			} else if (told !== false || at.node() !== watched) watch();
+			} else if (told !== false || at.node() !== watched) watch(false);
+			// A status line started anew forgot the word, and hears it here.
+			else at.tell(false);
 		},
 		look() {
 			if (stopped || wanted !== false) return;
 			if (told !== false || at.node() !== watched) {
-				watch();
+				watch(true);
 				return;
 			}
 			begun += 1;
 			const mine = begun;
+			// A node that answers nothing may be gone behind its socket.
 			const heed = (windows: boolean | undefined) => {
-				if (!stopped && mine === begun && windows === false) back();
+				if (!stopped && mine === begun && windows !== true) back();
 			};
 			at.read().then(heed, () => heed(undefined));
 		},

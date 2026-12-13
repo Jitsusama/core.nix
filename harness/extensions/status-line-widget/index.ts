@@ -293,11 +293,12 @@ export default function statusLine(pi: ExtensionAPI) {
 							statusTone(painted, theme),
 						),
 					});
-					// Pi draws no row only once its presence holds the footer
-					// that says so, read after the offer, which the mesh may
-					// answer inside: until then a window has nothing to draw
-					// the line from, and with no mesh it never has. A window
-					// that draws none brings pi's line back in this frame.
+					// Pi draws no row only once its node is read to hold the
+					// footer that says so, which the mesh tells after the offer
+					// (that pi draws it tells inside): until then a window has
+					// nothing to draw the line from, and with no mesh it never
+					// has. A window that draws none brings pi's line back in
+					// this frame.
 					drew = !(standsDown && laid === false);
 					if (!drew) return [];
 					const { left, right } = layout(facts, columns);

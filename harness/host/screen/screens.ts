@@ -215,8 +215,7 @@ export function hostScreens(options: {
 	}
 
 	function terminalOf(sessionId: string): ViewerTerminal {
-		const held =
-			live.get(sessionId) ?? early.get(sessionId) ?? asleep.get(sessionId);
+		const held = screenOf(sessionId);
 		if (!held) throw new Error(`Conversation has no screen: ${sessionId}`);
 		return held.terminal;
 	}
