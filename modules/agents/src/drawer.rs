@@ -2973,7 +2973,11 @@ mod tests {
             in_a_line["drawer"]["body"], for_it,
             "under an ask in a line"
         );
-        assert!(facts(&in_a_line).starts_with("Needs You For=Which way?"));
+        assert_eq!(
+            facts(&in_a_line).split("; ").next(),
+            Some("Needs You For=Which way?"),
+            "the ask leads its facts"
+        );
         let list = "Pick one:\n- rebase onto main\n- merge main in\n\nWhich way?";
         record["presence"]["wants"] = json!({"kind": "question", "said": "Pick one",
             "asked": list});
