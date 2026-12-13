@@ -466,7 +466,7 @@ fn what_is_written_of_a_machine_is_what_tells_one_and_no_flag_none_is_started_wi
     );
     let protocol = protocol();
     let written = [
-        "No machine's node is started so yet, a room's among them.",
+        "No machine's node is started so yet, a worker machine's among them.",
         "A worker machine's sessions run so, but its node isn't started so yet, so a worker \
          machine's node that starts again holds nothing until it is handed again.",
     ];
@@ -500,7 +500,8 @@ fn what_is_written_of_a_machine_is_what_tells_one_and_no_flag_none_is_started_wi
 fn what_is_written_of_a_machine_says_the_flag_would_tell_one_and_what_weighs_a_relay() {
     let protocol = protocol();
     for written in [
-        "This flag is the first of them, and tells no room while none is started with it;",
+        "This flag is the first of them, and tells no worker machine while none is started \
+         with it;",
         "every relay but its maker's is taken as an agent's ([A Link](a-link.md#a-link)).",
         "on a worker machine as it runs that end is believed no more than a session.",
         "A node that does hold them so writes each hand it takes whole to",
@@ -599,7 +600,7 @@ fn what_is_written_of_how_a_stops_record_ends_and_is_bounded_is_what_the_crate_h
         format!(
             "On {not_its_maker}, {no_folder}, {too_old} and {unasked} nothing on this road \
              will keep the record however often it is asked, so what asks falls back to the \
-             road it had before, a command run on the room as the person's"
+             road it had before, a command run on that machine as the person's"
         ),
         format!("A client from before the ask ends {unasked} too"),
         "Where this machine's own node can't be asked the command says none of these: it \
@@ -618,8 +619,8 @@ fn what_is_written_of_how_a_stops_record_ends_and_is_bounded_is_what_the_crate_h
         format!("and keeps {MOST_RECORDS} at most: a record dropped there makes room"),
         format!("so it is {named}"),
         format!("and adds `{CARRIED_FROM}`, the machine that had it kept"),
-        "A room that links after a stop was said is told of it at that asker's next look, \
-         and holds nothing until then"
+        "A worker machine that links after a stop was said is told of it at that asker's \
+         next look, and holds nothing until then"
             .to_owned(),
     ] {
         assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
