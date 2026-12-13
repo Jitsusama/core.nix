@@ -1280,16 +1280,14 @@ async fn a_line_held_for_its_senders_minute_is_judged_again_as_it_is_told() {
 /// by a process sshd started that nothing marks a session's.
 /// Answers with what says it is open there, for a test to take away.
 fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
-    use std::os::unix::fs::MetadataExt;
     let claims = socket.with_file_name("state").join("claims");
     fs::create_dir_all(&claims).expect("the claims' folder is made");
     let claim = claims.join(format!("{machine}.lock"));
     fs::write(&claim, "").expect("the claim's file is made");
     let pid = std::process::id();
     let process = socket.with_file_name("proc").join(pid.to_string());
-    for folder in ["fd", "fdinfo"] {
-        fs::create_dir_all(process.join(folder)).expect("its folder is made");
-    }
+    // Laid anew where the test stood it before.
+    crate::stand_in::holds_locked(&process, "7", &claim);
     let before = "S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0";
     fs::write(
         process.join("stat"),
@@ -1303,19 +1301,7 @@ fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
     .expect("its status is written");
     fs::write(process.join("cgroup"), "0::/system.slice/sshd.service\n")
         .expect("its group is written");
-    let numbered = fs::metadata(&claim).expect("the claim is read").ino();
-    let open = process.join("fd").join("7");
-    // Left as it is where the test stood it before.
-    let _ = std::os::unix::fs::symlink(&claim, &open);
-    fs::write(
-        process.join("fdinfo").join("7"),
-        format!(
-            "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
-             lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
-        ),
-    )
-    .expect("its lock is written");
-    open
+    process.join("fd").join("7")
 }
 
 /// Says to the node at `socket`, as the end of a link with `machine`

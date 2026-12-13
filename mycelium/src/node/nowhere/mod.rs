@@ -131,6 +131,7 @@
 //! passed over at either bound is counted, and the node's log says
 //! how many at its next look.
 
+mod claimed;
 mod judged;
 mod line;
 
