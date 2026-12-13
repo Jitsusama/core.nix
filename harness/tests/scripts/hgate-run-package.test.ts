@@ -73,6 +73,22 @@ const holding = (more: Record<string, string> = {}, folder = PACKAGE) =>
 		...more,
 	});
 
+/** The repository a run clones where it is told none. */
+const CORE = "https://github.com/Jitsusama/core.nix.git";
+
+/**
+ * Git's own settings that send CORE to `on`'s origin and every other
+ * repository of that host nowhere, so a run told no origin shows which
+ * it reads and reaches no network.
+ */
+const coreIs = (on: Kept): NodeJS.ProcessEnv => ({
+	GIT_CONFIG_COUNT: "2",
+	GIT_CONFIG_KEY_0: `url.file://${on.bare}.insteadOf`,
+	GIT_CONFIG_VALUE_0: CORE,
+	GIT_CONFIG_KEY_1: `url.file://${join(on.run, "nowhere")}/.insteadOf`,
+	GIT_CONFIG_VALUE_1: "https://github.com/",
+});
+
 /** A gate that says what was laid beside it and above it, and passes. */
 const LISTS =
 	'#!/bin/sh\nls "$(dirname "$0")" > "$FAKE_LAID"\nls "$(dirname "$0")/.." >> "$FAKE_LAID"\nexit 0\n';
@@ -120,6 +136,22 @@ describe("hgate-run.sh told the package is a folder", SLOW, () => {
 			expect(lines.at(-1)).toMatch(endedAs(0));
 		},
 	);
+
+	it("clones the core repository and judges its harness folder, told neither", async () => {
+		const on = await holding({}, "harness");
+		const sha = await pushed(on, { "harness/change.txt": "a change\n" });
+		const tree = await git(on.checkout, "rev-parse", "HEAD:harness");
+
+		const { code, result } = await ran(on, sha, {
+			...coreIs(on),
+			HGATE_ORIGIN: "",
+			HGATE_PACKAGE: undefined,
+		});
+
+		expect(code).toBe(0);
+		expect(result).toContain(`judged: record ${tree} rc=0\n`);
+		expect(told(on)[0]).toBe(`move in work from ${CORE}`);
+	});
 
 	it("judges with main's gate where the head brings another in the folder", async () => {
 		const on = await holding();
