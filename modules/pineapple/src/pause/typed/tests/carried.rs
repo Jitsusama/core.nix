@@ -3,13 +3,49 @@
 
 use super::super::{Beside, Typed, line};
 use super::typed;
+use crate::pause::Reached;
+
+/// The machine `name` as noted in `realm`, or in none.
+fn noted(name: &str, realm: Option<&str>) -> Reached {
+    Reached {
+        machine: name.to_owned(),
+        realm: realm.map(str::to_owned),
+        asked: false,
+    }
+}
 
 /// What stands beside a resume that `machines` are still to be given.
 fn holding(machines: &[&str]) -> Beside {
     Beside {
-        carried: machines.iter().map(|&one| one.to_owned()).collect(),
+        carried: machines.iter().map(|&one| noted(one, None)).collect(),
         ..Beside::default()
     }
+}
+
+#[test]
+fn a_resume_names_a_machine_still_owed_with_the_realm_it_is_noted_in() {
+    let ids = ["stop-all-1".to_owned()];
+    let carried = vec![
+        noted("room", None),
+        noted("room", Some("work")),
+        noted("room", Some("work")),
+        noted("far off", Some("wo\nrk")),
+    ];
+    let said = line(&Typed {
+        beside: &Beside {
+            carried,
+            ..Beside::default()
+        },
+        ..typed(&ids, &[], &[])
+    });
+    assert_eq!(
+        said,
+        "resumed stop-all-1; room, room (in work) and 'far off' (in wo rk) are still owed \
+         the resume of a stop resumed here, which the daemon gives, trying until each takes \
+         it; other agents carry on within a minute\n",
+        "a machine noted in a realm is said with it, on one line, so one name noted in \
+         two realms is said as two, which it may be, and one noted twice in a realm once"
+    );
 }
 
 #[test]

@@ -656,7 +656,8 @@ fn a_resume_a_rooms_node_refuses_tells_the_drop_that_ends_the_stop_there_by_hand
 /// Each machine a resume typed under `state` now would name as
 /// still to be given it.
 pub(super) fn named_at_a_resume(state: &Path) -> Vec<String> {
-    after(state).1.carried
+    let carried = after(state).1.carried;
+    carried.into_iter().map(|one| one.machine).collect()
 }
 
 #[test]

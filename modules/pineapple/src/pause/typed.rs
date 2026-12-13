@@ -17,6 +17,7 @@
 use std::fs;
 use std::path::Path;
 
+use super::reach::Reached;
 use super::told::said_held;
 use super::words::{and, closed, listed, one_line};
 use super::{Took, carry, file_of, undoing};
@@ -69,11 +70,12 @@ pub struct Beside {
     /// froze or stopped while it reads so.
     pub unpaused: Option<String>,
     /// Each other machine noted as holding still, or as one that may
-    /// hold, a copy of a stop resumed here ([`carry::resume_owed`]):
+    /// hold, a copy of a stop resumed here ([`carry::resume_owed`]),
+    /// with the realm it is noted in:
     /// only the daemon gives it the resume, at a look where the
     /// machine doesn't wait to be tried again, so until then its
     /// agents may stay stopped whatever was undone here.
-    pub carried: Vec<String>,
+    pub carried: Vec<Reached>,
     /// What went unread of the stops given to other machines, by its
     /// path, the first of them: a note, their folder, or the record
     /// of a stop a note says a machine holds
@@ -121,11 +123,12 @@ const OWED_MOST: usize = 8;
 
 /// What is said of the `machines` still owed `what` of a stop, its
 /// resume or its end; nothing of none. Each is named once as it is
-/// said ([`machine`](super::words::machine)), and past `most` the
-/// rest are counted.
-fn still_owed(machines: &[String], what: &str, most: usize) -> Option<String> {
+/// said ([`Reached::said`]), with its realm in brackets where it is
+/// noted in one, so a name noted in two realms is said as two, which
+/// it may be; past `most` the rest are counted.
+fn still_owed(machines: &[Reached], what: &str, most: usize) -> Option<String> {
     let mut names: Vec<String> = Vec::new();
-    for name in machines.iter().map(|one| super::words::machine(one)) {
+    for name in machines.iter().map(Reached::said) {
         if !names.contains(&name) {
             names.push(name);
         }
@@ -177,7 +180,7 @@ fn given_unread(what: &str) -> String {
 pub fn elsewhere(state: &Path) -> Vec<String> {
     let (resumes, unread) = carry::resume_owed(state);
     let noted = closed(&state.join(carry::CARRIED).display().to_string());
-    let owed = |machines: &[String], what: &str| {
+    let owed = |machines: &[Reached], what: &str| {
         let line = still_owed(machines, what, OWED_MOST)?;
         Some(format!(
             "{line}; the daemon's notes of what it gave are under {noted}"

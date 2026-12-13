@@ -101,6 +101,48 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
 }
 
 #[test]
+fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
+    let state = state("elsewhere-realms");
+    kept(&state, &record("resumed", Some(7)));
+    let note = |name: &str, realms: &[Option<&str>]| {
+        let machines: Vec<Value> = realms
+            .iter()
+            .map(|realm| json!({"machine": "room", "realm": realm, "holds": record(name, None)}))
+            .collect();
+        let note = json!({"machines": machines, "sent": 5});
+        let carried = state.join("carried");
+        fs::create_dir_all(&carried).expect("a folder for the notes");
+        fs::write(carried.join(format!("{name}.json")), note.to_string()).expect("a note");
+    };
+    note("resumed", &[Some("work"), None, Some("home")]);
+    note("gone", &[Some("wo\nrk"), Some("home"), None]);
+    let owed = |named: &str, what: &str| {
+        format!(
+            "{named} are still owed {what}, which the daemon gives, trying until each \
+             takes it{}",
+            under(&state)
+        )
+    };
+    assert_eq!(
+        elsewhere(&state),
+        [
+            owed(
+                "room, room (in home) and room (in work)",
+                "the resume of a stop resumed here"
+            ),
+            owed(
+                "room, room (in home) and room (in wo rk)",
+                "the end of a stop kept here no longer"
+            ),
+        ],
+        "a machine noted in a realm is said with it, on one line, so one name noted \
+         in two realms is said as two, which it may be; each line is in order of \
+         name and then of realm, the one in no realm first, however the note has them"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counted() {
     let state = state("elsewhere-names");
     let stands = record("gone", None);
