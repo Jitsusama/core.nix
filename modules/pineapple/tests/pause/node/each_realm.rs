@@ -231,7 +231,7 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
         (Vec::new(), 1),
         "the minute its line says is one the failed realm waits, though its other \
          realm took the stop after it failed: a look before the minute is out \
-         asks it nothing there and says nothing of it"
+         runs nothing more there, and has no line of the machine in either realm"
     );
     assert_eq!(
         (again, runs_in(&here, "work")),

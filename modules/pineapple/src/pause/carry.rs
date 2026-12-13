@@ -258,6 +258,10 @@ pub struct Carried {
     /// none otherwise. It is kept apart from why the give failed,
     /// which a journal line cuts where it is long.
     pub by_hand: Option<String>,
+    /// Whether what failed is the note of what was given, and no
+    /// machine: the gives took, and none is named (`unnoted` in
+    /// `note.rs`).
+    pub unnoted: bool,
 }
 
 /// Gives each machine the stops it lacks, remembering when to try again a
@@ -585,6 +589,7 @@ impl Carrier {
                 gift,
                 failed,
                 by_hand,
+                unnoted: false,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -676,6 +681,7 @@ impl Carrier {
                 gift: Gift::Removal,
                 failed,
                 by_hand,
+                unnoted: false,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {

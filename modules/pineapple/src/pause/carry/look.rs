@@ -28,6 +28,7 @@ use std::path::Path;
 
 use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
+use crate::pause::words::NAMELESS;
 use crate::pause::{Plan, Runs, one_line};
 
 /// What a journal line tells where a line of why a give failed broke.
@@ -225,13 +226,17 @@ impl Unlisted {
 
 /// What the journal was told within the hour of each machine failing to
 /// take a stop, by the machine, the realm it was asked in and the
-/// stop's name, where a give that couldn't be noted here goes by no
-/// machine. A machine asked in two realms is told of in each apart,
+/// stop's name, and of a give that couldn't be noted here apart
+/// from every machine's, one of no name among them. A machine asked
+/// in two realms is told of in each apart,
 /// so what fails in one isn't held back as the other's words changed.
 #[derive(Default)]
 struct Told {
-    last: BTreeMap<(String, Option<String>, String), Telling>,
+    last: BTreeMap<(bool, Named), Telling>,
 }
+
+/// A machine, the realm it was asked in and a stop's name.
+type Named = (String, Option<String>, String);
 
 /// What failed for one machine, in one realm, and stop, and each line
 /// told of it within the hour, as the journal shows it, with when.
@@ -267,7 +272,8 @@ impl Told {
     /// [`Told::read_as_now`], which it runs itself as well.
     fn tells(&mut self, one: &Carried, at: u64) -> bool {
         self.read_as_now(at);
-        let key = (one.machine.clone(), one.realm.clone(), one.name.clone());
+        let named = (one.machine.clone(), one.realm.clone(), one.name.clone());
+        let key = (one.unnoted, named);
         let Some(why) = &one.failed else {
             self.last.remove(&key);
             return true;
@@ -310,7 +316,11 @@ impl Told {
 /// type says each name, the realm's among them, as a shell takes it,
 /// in quotes where it holds a blank and marked where it isn't whole
 /// (`left.rs`), so no name reads as words of the line's own ahead of
-/// them.
+/// them. A machine of whose name nothing is drawn is said as one
+/// of no name (`words.rs`) where the line names no words to type,
+/// and not as nothing; and only what `unnoted` in `note.rs` made is
+/// said as a give that took and couldn't be noted, whatever a
+/// machine is called and wherever it was asked.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let said = |word: &str| match one.by_hand {
@@ -318,11 +328,17 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         None => one_line(word, " "),
     };
     let name = said(&one.name);
-    let machine = left::named_in(said(&one.machine), one.realm.as_deref(), said);
+    let nameless = one.by_hand.is_none() && one_line(&one.machine, " ").is_empty();
+    let shown = if nameless {
+        NAMELESS.to_owned()
+    } else {
+        said(&one.machine)
+    };
+    let machine = left::named_in(shown, one.realm.as_deref(), said);
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
     match (why, &one.by_hand) {
         (None, _) => format!("gave {machine} {what} {name}"),
-        (Some(why), _) if one.machine.is_empty() && one.realm.is_none() => {
+        (Some(why), _) if one.unnoted => {
             format!("<4>gave {what} {name}, but {why}")
         }
         (Some(why), by_hand) => format!(

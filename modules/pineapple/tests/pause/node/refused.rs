@@ -179,11 +179,17 @@ fn a_resume_refused_in_a_realm_is_journalled_with_that_realm_at_its_head_and_in_
     let state = scratch("node-refused-realm");
     let record = heard("slack:C1:1.000000");
     keep(&state, NAME, &record);
+    // The room is listed by a session in the second realm the plan
+    // joins and in no other, so the realm it was asked in is that
+    // one alone, and not the plan's first.
     let named = Plan {
-        realms: vec!["work".to_owned()],
-        ..naming(&["room"])
+        realms: vec!["work".to_owned(), "personal".to_owned()],
+        ..naming(&[])
     };
     let mut here = machine();
+    let listing = r#"{"Ok":{"Sessions":[{"id":"r","machine":"room","state":"idle"}]}}"#;
+    here.says
+        .insert("sessions in personal", vec![listing.to_owned()]);
     // The clock here read five minutes ahead as the stop was given,
     // and the note's stamp is lost, so the resume is sent before the
     // copy the room's node holds, which refuses it.
@@ -207,13 +213,14 @@ fn a_resume_refused_in_a_realm_is_journalled_with_that_realm_at_its_head_and_in_
         .iter()
         .filter(|line| line.contains(" room "))
         .collect();
-    let head = format!("<4>couldn't give room (in work) the resume of {NAME}, tried again in ");
-    let drop = format!("a person ends it by mycelium --realm work stops drop -- room {NAME}, ");
+    let head = format!("<4>couldn't give room (in personal) the resume of {NAME}, tried ");
+    let drop = format!("a person ends it by mycelium --realm personal stops drop -- room {NAME}, ");
     assert!(
         of_room.len() == 1 && of_room[0].starts_with(&head) && of_room[0].contains(&drop),
         "the one line of a resume the room's node refuses in a realm names that \
          realm after the machine where it opens and in the drop it tells a person \
-         to type, the same realm in both: {lines:#?}"
+         to type, the same realm in both, which is the one that lists it and \
+         not the first the plan joins: {lines:#?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
