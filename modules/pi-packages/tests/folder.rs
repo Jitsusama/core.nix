@@ -280,6 +280,38 @@ fn a_named_commit_past_the_folders_last_move_is_the_version_installed() {
 }
 
 #[test]
+fn a_folder_that_follows_a_ref_takes_what_the_ref_names_of_it() {
+    // The ref is the holding repository's, and names its commits: the
+    // version is still the last of them to move the folder.
+    const JUDGED: &str = "refs/judged/main";
+    let fixture = Fixture::new();
+    let larger = Larger::holding(&fixture);
+    let package = larger.package().following(JUDGED).expect("a ref to follow");
+    let config = settings(&fixture, package);
+    git(&larger.dir, &["update-ref", JUDGED, &larger.head()]);
+    update(&config);
+    let judged = larger.change_inside("judged");
+    git(&larger.dir, &["update-ref", JUDGED, &judged]);
+    let unjudged = larger.change_inside("not yet judged");
+
+    let first = update(&config);
+    let outside = larger.change_outside("judged with the rest");
+    git(&larger.dir, &["update-ref", JUDGED, &outside]);
+    let second = update(&config);
+
+    assert_eq!(
+        moved_to(&first),
+        judged,
+        "the folder's version is another than the one its ref named"
+    );
+    assert_eq!(
+        moved_to(&second),
+        unjudged,
+        "a ref past the folder's last move named some other version"
+    );
+}
+
+#[test]
 fn a_folder_the_branch_lacks_installs_nothing() {
     // One that never was, and a file where a folder is meant.
     for lacked in ["absent", "outside.txt"] {
