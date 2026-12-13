@@ -54,9 +54,10 @@ before() {
 }
 
 kept="sessions: kept in what waits on Joel, its machine's link being made again: "
-heard "a want kept in what waits on him as its machine's link is made again" 1 "${kept}OUTRCH"
-heard "a want kept so, that one and no other" 1 "${kept}"
-heard "the same kept so no longer, once its minute was over" 1 \
+# Twice each: from its mark, and from its node's sight of the machine gone once that came back.
+heard "a want kept in what waits on him as its machine's link is made again" 2 "${kept}OUTRCH"
+heard "a want kept so, that one and no other" 2 "${kept}"
+heard "the same kept so no longer, once each minute was over" 2 \
   "sessions: kept so no longer, in reach again or its minute over: OUTRCH"
 beside="sessions: what it asks beside its first rides "
 heard "a thing asked beside a first riding as its machine's link is made again" 1 \

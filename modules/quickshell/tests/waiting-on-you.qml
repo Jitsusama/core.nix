@@ -394,6 +394,27 @@ QtObject {
                 Waiting.ridesOut(lost({}), null, marked + 1000, null),
                 Waiting.ridesOut(lost({}), null, marked + 1000, [])],
             [0, 0, 0, 0]);
+        // A node that starts dates its mark from when the machine was last linked, up to a
+        // minute before, and says beside it when this run of it first saw the machine gone:
+        // the ride counts from that sight where the mark is under three minutes before it.
+        const seen = (ago, more) => lost({ presence: Object.assign(
+            { unreachableSince: marked - ago, unreachableSeen: marked }, more) });
+        expect("a mark dated before its node's sight of the machine gone rides from the sight",
+            [[55000, 1000], [55000, 59000], [55000, 60000], [179999, 59000], [1, 59999]]
+                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined)),
+            [10, 60, 0, 60, 60]);
+        expect("one unlinked three minutes or more before the sight rides from its mark: nothing",
+            [[180000, 1000], [86400000, 1000]]
+                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined)),
+            [0, 0]);
+        expect("a sight no later than the mark, or one that is no number, leaves the mark",
+            [[0, 59000], [-5000, 62000]]
+                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined))
+                .concat([Waiting.ridesOut(seen(30000, { unreachableSeen: "soon" }), null,
+                    marked + 31000, joined),
+                Waiting.ridesOut(lost({ presence: { unreachableSeen: marked } }), null,
+                    marked + 1000, joined)]),
+            [60, 60, 0, 0]);
         expect("answers the daemon serves, or a window here, are a way in to one riding",
             [Waiting.ridesOut(lost({}), { offers: [{ label: "Yes" }] }, marked + 1000, null),
                 Waiting.ridesOut(lost({ window: { id: 4 } }), null, marked + 1000, null)],

@@ -387,10 +387,27 @@ function reachable(session, answers) {
 // bound is KP0L6A's ruling on those two lines of his, not his own word.
 const REDIAL_MS = 60000;
 
+// How long before this run of its node first saw a machine gone (`presence.unreachableSeen`)
+// its mark may be dated for the ride to count from that sight. A node that starts dates the
+// mark of a machine no link carries from when it was last linked, which a link says each
+// minute: as his node came back on 2026-12-13 a want kept its row for 10 s of its minute,
+// then left For You for 1.5 s. Three minutes, as long as mycelium takes a silent link to
+// stand still (SILENT_AFTER): one unlinked longer before the node saw it gone was gone.
+const UNSEEN_MS = 180000;
+
+// The instant a ride is counted from, in milliseconds: the node's sight of the machine gone
+// where that is later than its mark by less than UNSEEN_MS, otherwise its mark
+// (`presence.unreachableSince`), which is NaN where the node says none.
+function riddenFrom(presence) {
+    const since = Number(presence?.unreachableSince ?? Number.NaN);
+    const seen = Number(presence?.unreachableSeen ?? Number.NaN);
+    return seen > since && seen - since < UNSEEN_MS ? seen : since;
+}
+
 // For how many seconds a session's machine has been out of reach while its want rides a
 // redial, to the nearest ten (10 to 60), or 0 where it rides none: its machine in reach;
-// marked a minute ago or longer, or at no instant its node says
-// (`presence.unreachableSince`, in milliseconds); or with nothing Joel could act on it by
+// counted (riddenFrom) from a minute ago or longer, or from no instant its node says;
+// or with nothing Joel could act on it by
 // were it in reach (`reachable`), `joined` being the words that joined it before the mark
 // (joinedStill), since the node says none for a machine no link reaches. `now` is the
 // instant it's weighed at.
@@ -401,7 +418,7 @@ function ridesOut(session, answers, now, joined) {
     if (session?.reachable !== false) {
         return 0;
     }
-    const since = Number(session.presence?.unreachableSince ?? Number.NaN);
+    const since = riddenFrom(session.presence);
     const stood = Object.assign({}, session, { reachable: true, attach: joined ?? null });
     const within = Number.isFinite(since) && Math.abs(now - since) < REDIAL_MS;
     if (!(within && reachable(stood, answers))) {
