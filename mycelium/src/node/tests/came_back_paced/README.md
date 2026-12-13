@@ -3,9 +3,9 @@
 The tests of `../came_back_paced.rs` kept apart from it, each a
 module of it: four hold the count on the roads past a session's
 own carry, twelve hold when a return is noted and when its note is
-taken back, and two ask the count by itself: the order it keeps
-them in, and what it keeps as a note is taken back and of a carry
-dated ahead of the clock.
+taken back, and three ask the count by itself: the order it keeps
+them in, what it keeps as a note is taken back and of a carry
+dated ahead of the clock, and the minute it says a wait ends at.
 
 - `ahead.rs`: a return is noted ahead of the word its node leaves.
   Once a failure is kept, what the node does of it (`back_failed`)
@@ -87,6 +87,14 @@ dated ahead of the clock.
   that answer is held to take every start on tern. No case
   here runs the command: that a refused look tells no session is
   held by `src/carry/mod.rs`'s own cases.
+- `minute.rs`: the minute the count says a wait ends at, at times
+  the cases write and not the clock's. A carry begun on a whole
+  minute has the wait end an hour on to the minute; one begun a
+  nanosecond, twenty seconds or forty past a whole minute has it
+  end at the next whole minute after its hour, and one begun a
+  nanosecond short of a whole minute, at the whole minute an hour
+  on from that one. For each, an agent asking a minute before the
+  minute said is told it still, and one asking at it is let.
 - `older.rs`: a return noted of a carry that began before ones
   noted already. Asked of the count by itself, with no node: three
   carries begun within the hour still hold an agent's carry once

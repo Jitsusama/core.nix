@@ -35,8 +35,9 @@ use super::*;
 // of one carry, on a word the node took back or found gone, on one
 // it couldn't take back, on a word the session's harness opens
 // nothing on, on a return noted of a carry begun before ones noted
-// already, and on what the count keeps as a note is taken back and
-// of a carry dated ahead of the clock.
+// already, on what the count keeps as a note is taken back and of
+// a carry dated ahead of the clock, and on the minute it says a
+// wait ends at.
 mod ahead;
 mod amid;
 mod among;
@@ -45,6 +46,7 @@ mod asked;
 mod closing;
 mod counted;
 mod looked;
+mod minute;
 mod older;
 mod owed;
 mod second;
