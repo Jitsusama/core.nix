@@ -941,16 +941,27 @@ areas sharing one would hide one from a reader:
   ninth is refused in words of its own. A follow asked on its own
   machine stands past 300 seconds, and an hour on, with the one
   reader it began with; an asker of one that takes no line for 30
-  seconds is hung up on, the log saying so once by what it asked,
-  and asking again after the last entry it took loses none. Each
-  time passes on a clock the case holds.
+  seconds is hung up on, not a moment short of them and a moment
+  past them, on a clock the case holds from before the line was
+  begun, the log saying so once by what it asked, and asking
+  again after the last entry it took loses none. Each time passes
+  on a clock the case holds.
 - `entries_ended.rs`: what ends a follow that stands. A reader
   that ends badly under a follow fails it in the reader's own last
   words, a second on at the latest where what it started holds its
-  error stream open. A follow that stands is cut at the beat after
-  the record shows its session on another machine, after the last
-  entry said whole or naming none, said no `Quiet` after it, its
-  reader ended, and asked again it is that machine's to answer.
+  error stream open, and within a case's patience where that
+  writes there without end, the turn it held another's. The log
+  says how the reader ended, by its status or its signal, and none
+  of its words, though they name a session and quote an entry. The
+  words are the last 256 bytes of the reader's last line, after
+  `...` where the line was longer, though it wrote a mebibyte. A
+  follow that stands is cut at the beat after the record shows its
+  session on another machine, once that beat was said: after the
+  last entry said whole, after the entry it named or naming none,
+  nothing said after it, its reader ended, and asked again it is
+  that machine's to answer. An asker that reads nothing of a
+  follow at rest is hung up on having been written 32 lines at the
+  most, the log naming it by what it asked, after no entry.
 - `entries_paged.rs`: a page of a session's entries asked of a
   node. An ask for the last entries alone is handed the reader as
   said, with no word it left out; a reader's first line that names

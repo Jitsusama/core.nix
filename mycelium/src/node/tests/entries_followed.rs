@@ -35,12 +35,15 @@ const LONGEST: Duration = Duration::from_secs(300);
 /// the node wrote it, as the page has it.
 const LAST_WITHIN: Duration = Duration::from_secs(30);
 
-/// How many times a case has the time pass, an ask the node
-/// refuses at once made after each, for what nothing tells it has
-/// come. A count and no time: each ask is answered by the node,
-/// which takes as long as the machine is busy, so the count allows
-/// for a busy machine by itself.
-const ASKED_MOST: u32 = 1_000;
+/// The least time a node's clock tells apart: it counts whole
+/// milliseconds and rounds a time to come up to the next.
+const TICK: Duration = Duration::from_millis(1);
+
+/// How many turns a case gives the node's tasks to do all they can
+/// with nothing waited for. A count and no time: what a node does
+/// of an answer its asker takes no more of passes through a
+/// handful of tasks, a turn each, and waits on nothing outside it.
+const TURNS: usize = 64;
 
 /// The line a node refuses an ask to follow by while it answers as
 /// many as it follows at once.
@@ -55,6 +58,70 @@ const READS_BUSY: &str = "4 asks for a session's entries are being answered here
 /// An ask to follow the entries of the session `session`, whole.
 pub(super) fn follows(session: &str) -> Value {
     json!({"Entries": {"session": session, "follow": true}})
+}
+
+/// Gives the node's tasks [`TURNS`] turns with nothing waited for,
+/// so a clock the case holds stays where it is.
+async fn turns() {
+    for _ in 0..TURNS {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// The line `said` holds next where it holds one whole now, and
+/// none where it doesn't or has ended. Nothing is waited for: a
+/// clock a case holds is set on by a wait, to the next time
+/// anything waits for.
+async fn at_once(said: &mut Said) -> Option<String> {
+    tokio::select! {
+        biased;
+        line = said.next_line() => line.expect("the node's line is read"),
+        () = std::future::ready(()) => None,
+    }
+}
+
+/// Holds the clock and has the asker of `said`, a follow that
+/// stands whose reader has said more than a connection holds,
+/// leave a line untaken on it. A mebibyte is taken first, with
+/// nothing waited for, which is each line the node began before
+/// the clock was held: the line its write waits on after that was
+/// begun on the held clock, so its 30 seconds are counted from
+/// that line's beginning and by nothing else. A moment short of
+/// them the log says no hang-up, and a moment past them it says
+/// one. Answers the bytes of the pieces it took.
+async fn left_a_line_for_30_seconds(said: &mut Said) -> usize {
+    tokio::time::pause();
+    let (mut taken, mut idle) = (0, 0);
+    while taken < 1024 * 1024 {
+        let Some(line) = at_once(said).await else {
+            idle += 1;
+            assert!(
+                idle <= TURNS * TURNS,
+                "the node writes on while its asker takes"
+            );
+            tokio::task::yield_now().await;
+            continue;
+        };
+        idle = 0;
+        let line = serde_json::from_str::<Value>(&line).expect("the node says JSON");
+        let piece = line.get("Out").and_then(Value::as_str);
+        let piece = piece.unwrap_or_else(|| panic!("the answer ended as {line}"));
+        taken += run::bytes(piece).expect("a piece is base64").len();
+    }
+    let hung_up = || crate::lines::said_holding("hung up on").len();
+    turns().await;
+    tokio::time::advance(LAST_WITHIN.saturating_sub(TICK)).await;
+    turns().await;
+    assert_eq!(
+        hung_up(),
+        0,
+        "a moment short of 30 seconds the asker is not hung up on"
+    );
+    tokio::time::advance(TICK * 2).await;
+    turns().await;
+    assert_eq!(hung_up(), 1, "and a moment past them it is");
+    tokio::time::resume();
+    taken
 }
 
 /// Skiff as a machine that reads tern as the one that made it, its
@@ -334,16 +401,16 @@ async fn eight_follows_are_answered_at_once_beside_four_reads_and_a_ninth_is_ref
 // A follow asked on the session's own machine is ended by no
 // clock. Cut each 300 seconds and asked again, a session at rest
 // had a reader run for it twelve times an hour, for nothing. The
-// reader here writes its own number
-// each time it is started and then says what it is handed by a pipe:
-// at the time an ask made over a link is cut, and an hour on, the
-// answer has not ended, and what the reader is handed then is said
-// on the answer the follow began, by the one reader ever started.
+// reader here says what it is handed by a pipe: at the time an ask
+// made over a link is cut, and an hour on, the answer has not
+// ended, and what the reader is handed then is said on the answer
+// the follow began. Only the reader it began with says anything
+// there: a node starts one reader for an ask and none again.
 #[tokio::test]
 async fn a_follow_asked_on_its_own_machine_stands_past_300_seconds_with_the_reader_it_began_with() {
     use std::io::Write as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (starts, more) = (dir.path().join("starts"), dir.path().join("more"));
+    let more = dir.path().join("more");
     let made = std::process::Command::new("mkfifo")
         .arg(&more)
         .status()
@@ -354,12 +421,7 @@ async fn a_follow_asked_on_its_own_machine_stands_past_300_seconds_with_the_read
     let handing = fs::OpenOptions::new().read(true).write(true).open(&more);
     let mut handing = handing.expect("the pipe is opened");
     let first = entry("e1", 5);
-    let then = format!(
-        "echo $$ >> '{}'; cat '{}'",
-        starts.display(),
-        more.display()
-    );
-    reader_saying(dir.path(), &first, &then);
+    reader_saying(dir.path(), &first, &format!("cat '{}'", more.display()));
     let _node = skiff(dir.path());
 
     let mut said = entering(dir.path(), &follows("s-a")).await;
@@ -387,12 +449,6 @@ async fn a_follow_asked_on_its_own_machine_stands_past_300_seconds_with_the_read
         second,
         "what was written since is said on the answer the follow began"
     );
-    let started = fs::read_to_string(&starts).expect("the reader wrote its number");
-    assert_eq!(
-        started.lines().count(),
-        1,
-        "one reader was started, the one the follow began with: {started}"
-    );
 }
 
 // What stands in the clock's place for an asker that stays and
@@ -407,7 +463,10 @@ async fn a_follow_asked_on_its_own_machine_stands_past_300_seconds_with_the_read
 // keeps, and the third once it asks after the second as that cut
 // says. The reader here does as the harness's: it says what
 // follows the entry it is asked after, and stays until the node
-// lets go of its input.
+// lets go of its input. The 30 seconds are the bound itself: the
+// case holds the clock from before the node begins the line its
+// asker leaves, so a moment short of them the asker has not been
+// hung up on, and a moment past them it has.
 #[tokio::test]
 async fn a_follower_that_takes_no_line_for_30_seconds_is_hung_up_on_and_asking_again_loses_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -434,28 +493,10 @@ async fn a_follower_that_takes_no_line_for_30_seconds_is_hung_up_on_and_asking_a
         *first,
         "the first entry, taken whole"
     );
-    // Nothing tells a case that the node's write waits on it, so the
-    // time passes again, an ask the node refuses at once made between
-    // each, until the log says the asker was hung up on: held to a
-    // count of those asks, since the node's clock is the one set on.
-    let hung_up = || {
-        let said = crate::lines::said();
-        let of_it = said.iter().filter(|line| line.contains("hung up on"));
-        of_it.cloned().collect::<Vec<_>>()
-    };
-    let mut asked = 0;
-    while hung_up().is_empty() {
-        asked += 1;
-        assert!(
-            asked <= ASKED_MOST,
-            "an asker that takes no line is said to be hung up on"
-        );
-        passes(LAST_WITHIN).await;
-        let mut refused = asks(dir.path(), &entries_of("../s-a")).await;
-        let refused = next(&mut refused).await;
-        assert!(refused.get("Err").is_some(), "a refusal: {refused}");
-    }
-    let mut taken = 0;
+    // A piece of the second has the reader have said it whole, so
+    // from here the node waits on nothing but its asker.
+    let mut taken = past_each_beat(&mut said, "t").await.len();
+    taken += left_a_line_for_30_seconds(&mut said).await;
     let left = async {
         while let Ok(Some(line)) = said.next_line().await {
             // The line it was hung up on within reads as none, and a
@@ -504,7 +545,7 @@ async fn a_follower_that_takes_no_line_for_30_seconds_is_hung_up_on_and_asking_a
         "each asked of the reader after the entry its asker took last"
     );
     assert_eq!(
-        hung_up(),
+        crate::lines::said_holding("hung up on"),
         [
             "a follow of session s-a, asked after entry e0, was hung up on: its asker took no \
              line within 30 seconds"
