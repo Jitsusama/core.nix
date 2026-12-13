@@ -19,7 +19,8 @@
   over or that isn't the one the first look found, nor more than 5 s after it was asked, and
   writes one journal line
   for each type
-  naming no secret, can't be read through /proc by the
+  naming no secret, a line the journal didn't take said on its standard error in its own
+  name with the entry's title by its length alone, can't be read through /proc by the
   account's other processes nor write a core dump, says nothing of its own on the shell's pipe
   whether it ends well, fails or panics, ends once whatever ran it closes its end,
   refuses to hand a one-time code back, reading none, gives a one-time code's detail as its

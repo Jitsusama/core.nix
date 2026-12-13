@@ -1655,22 +1655,20 @@ fn type_in(shared: &Shared, id: &Value, key: &str, detail: Option<&str>, window:
         Err(std::sync::TryLockError::Poisoned(one)) => one.into_inner(),
         Err(std::sync::TryLockError::WouldBlock) => {
             // Said in the journal as every other refused type is.
-            let line = passwords::typing::journal_line(&title, "", "didn't type", TYPING_ALREADY);
-            secret_asks::reading::send(&journal, &line);
+            passwords::typing::tell(&journal, &title, "", "didn't type", TYPING_ALREADY);
             return error(id, "refused", TYPING_ALREADY);
         }
     };
-    let (answer, line) = match typed(shared, key, detail, window) {
+    let (answer, app, outcome, why) = match typed(shared, key, detail, window) {
         Ok((app, label)) => (
             json!({"id": id, "typed": true, "detail": label}),
-            passwords::typing::journal_line(&title, &app, "typed", ""),
+            app,
+            "typed",
+            String::new(),
         ),
-        Err((app, why)) => (
-            error(id, "refused", &why),
-            passwords::typing::journal_line(&title, &app, "didn't type", &why),
-        ),
+        Err((app, why)) => (error(id, "refused", &why), app, "didn't type", why),
     };
-    secret_asks::reading::send(&journal, &line);
+    passwords::typing::tell(&journal, &title, &app, outcome, &why);
     answer
 }
 
