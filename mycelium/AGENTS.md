@@ -31,6 +31,29 @@ says what crosses between machines and how clients speak to a node.
 - Words are core.nix's glossary's: machine, not host; session, peer,
   group and address as the mesh means them; node, link and realm as
   PROTOCOL.md says.
+- «Room» and «seat» are no words of ours for a machine or a session:
+  a machine is a machine, a worker machine or a made machine, and a
+  session is a session. «Room» stays only where it is how much more
+  a machine can take, where it takes no plural, no article that names
+  a machine, and «capacity» could stand in its place. The names that
+  still hold either word leave by their owners' heads, in steps that
+  lose no line a build or a kept file reads, and meanwhile they only
+  fall: `tests/sources/old.rs` counts, in each Rust file under `src`,
+  `tests` and `benches`, the words of its names, of its strings that
+  hold no space and of its path that hold either, and
+  `tests/old-words.txt` says how many each file may hold. A file with
+  more than its line is refused, and so is a file with no line; a
+  file with fewer passes, and the names' cell lowers its line. What
+  only falls is the lines' sum, which main's copy of `nix/counts.sh`
+  holds to main's: a head that moves such a name from one file to
+  another, as a split of a long file does with a word it may not yet
+  change, lowers the one line and raises or adds the other, and a
+  head that adds one anywhere is refused. A word that stays is a line
+  of `tests/old-words-kept.txt`, a file, the word and why, and a new
+  line there waits on the lead's yes by sha: so does the line of a
+  head that must write the old word anew to hold that it is still
+  read, which goes when the reading does. Not counted: prose, which
+  is each file's owner's to mend, and what is no Rust.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
