@@ -16,6 +16,22 @@ an area, each a module of that `tests` that shares its helpers:
   and its record waits, the word waits for the copy's README as a
   live word does; a ledger that isn't there keeps nothing; and an
   id that is no quest's reads no README.
+- `passed_by.rs`: a quest whose ledger is there and can't be read,
+  as a link's looks meet it. Each look stands and passes the quest
+  by: what changed of another quest crosses both ways; the quests
+  shared are said with it among them, as the last look that stood
+  said it; one no look of the link has said is named by its id
+  alone, as a quest above others, and said as it is once its ledger
+  reads, so an end made at the other end crosses a link made anew
+  and no end takes up in its own right a quest shared only as one
+  above, at the cost a case holds; the log says it once a wait,
+  with where the ledger lies; the look that finds the ledger read
+  walks the quest whole; and no quest above is stopped as spent for
+  a ledger that can't say.
+- `passed_by_no_longer.rs`: a quest passed by, as it leaves that:
+  the line the log says of each road out, the look that fails once
+  no quest above is sent to the other end, what a look that fails
+  between leaves owed, and what a look names anew of a quest meanwhile.
 - `readme_refused.rs`: a worker's README that a look would read
   nothing of, as its link refuses it. What the quest's sessions are
   told where it also takes off the mark that keeps documents home, the
