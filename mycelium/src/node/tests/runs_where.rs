@@ -399,3 +399,27 @@ async fn a_run_handed_on_that_its_launchers_account_cant_enter_is_told_no_call_t
         "and the log keeps it as its asker heard it, on one line: {logged:?}"
     );
 }
+
+// What a refusal says back may hold a line break, a quote or a
+// backslash, as a folder's name may. The node's log keeps a refusal
+// as one line, in the words its asker heard: a break in it is
+// escaped, so it splits no line, and its quotes and backslashes are
+// as asked. So a break and a backslash before an n that was asked
+// read alike there. The refusal here is made by hand. That what
+// builds one escapes nothing is held where a builder's case names
+// such a folder: the opening's, beside its own, and the launcher's
+// account's, above.
+#[test]
+fn a_refusal_naming_a_folder_with_a_line_break_is_one_line_of_the_log() {
+    let why = "skiff has no folder /srv/two\nlines \"so\" \\n, which the run names";
+    let kept = || crate::lines::said_holding("a run is refused");
+    let before = kept().len();
+    crate::node::refused(why);
+    let logged = kept().split_off(before);
+    let whole = r#"skiff has no folder /srv/two\nlines "so" \n, which the run names"#;
+    assert_eq!(
+        logged,
+        [format!("a run is refused: {whole}")],
+        "the log keeps it once, as one line, its break escaped and the rest as asked"
+    );
+}

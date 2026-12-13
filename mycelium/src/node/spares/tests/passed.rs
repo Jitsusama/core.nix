@@ -262,3 +262,27 @@ fn a_folder_the_node_cant_reach_is_refused_as_one_it_may_not_enter() {
         "the kernel's may-not is said as that, whichever call it answered"
     );
 }
+
+// A refusal says the folder its asker named as it was asked, a line
+// break, a quote or a backslash in the name among it, and escapes
+// none of it: the node's log escapes what breaks a line, and a
+// command that prints the answer what it writes, so one escaped
+// here is written as another folder there. A file stands at the
+// name, so what is asked in it is refused whatever account asks.
+#[test]
+fn a_refusal_says_a_folder_named_with_a_line_break_as_it_was_asked() {
+    let machine = Machine::new();
+    let named = machine.outside.join("two\nlines \"so\" \\n");
+    fs::write(&named, "").expect("a file");
+    let refusal = machine.ground(&named, "tern");
+    let refusal = refusal.expect_err("a file is no folder");
+    assert_eq!(
+        refusal,
+        shut(&named, rustix::io::Errno::NOTDIR),
+        "the folder is said as asked, each break, quote and backslash as it is"
+    );
+    assert!(
+        refusal.contains("two\nlines \"so\" \\n,"),
+        "and that is the name itself, its break a break: {refusal}"
+    );
+}
