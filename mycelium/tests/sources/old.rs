@@ -15,9 +15,18 @@
 //! nothing of its own.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use super::walk;
 
 /// The two words, each written in halves.
 const OLD: [&str; 2] = [concat!("ro", "om"), concat!("se", "at")];
+
+/// The list of how many old words each file may hold, under the crate.
+const CEILINGS: &str = "tests/old-words.txt";
+
+/// The list of the words that stay, under the crate.
+const STAYS: &str = "tests/old-words-kept.txt";
 
 /// Whether `word` holds an old word, whatever its case.
 fn old(word: &str) -> bool {
@@ -444,5 +453,73 @@ fn a_word_kept_for_a_file_is_counted_in_no_line_of_it_and_in_every_other() {
         counted("b.rs", &found, &kept).values().sum::<usize>(),
         3,
         "and kept for no other file"
+    );
+}
+
+// These are no words of this crate, and thousands stand, each to
+// leave by its owner's head. What holds them meanwhile is a ceiling
+// for each file: a file with more than its line is refused, and so is
+// one with no line. A file with fewer passes, and is said with the
+// line to write, since held exactly every head that cut one word
+// would clash on the list. A head that moves counted words from one
+// file to another, as a split of a long file does with a word it may
+// not yet change, lowers the one line and raises or adds the other:
+// main's copy of nix/counts.sh holds the lines' sum, which only
+// falls, and no line by itself.
+#[test]
+fn no_file_holds_more_old_words_than_its_line_lets() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |list: &str| std::fs::read_to_string(root.join(list)).unwrap_or_default();
+    let (lets, kept) = (read(CEILINGS), read(STAYS));
+    let lets = ceilings(&lets).unwrap_or_else(|wrong| panic!("{CEILINGS}: {wrong}"));
+    let kept = stays(&kept).unwrap_or_else(|wrong| panic!("{STAYS}: {wrong}"));
+    let mut files = Vec::new();
+    for folder in ["benches", "src", "tests"] {
+        walk(&root.join(folder), &[], &mut files);
+    }
+    files.sort();
+    let mut over = Vec::new();
+    let mut under = Vec::new();
+    let mut seen = BTreeSet::new();
+    for file in &files {
+        let path = file.strip_prefix(root).expect("a file of the crate");
+        let path = path.to_str().expect("a path of plain letters");
+        let source = std::fs::read_to_string(file).expect("a source");
+        let found = held(path, &source);
+        let counts = counted(path, &found, &kept);
+        let count: usize = counts.values().sum();
+        let most = lets.get(path).copied().unwrap_or(0);
+        seen.insert(path.to_owned());
+        if count > most {
+            let each: Vec<String> = (counts.iter())
+                .map(|(word, times)| format!("{word} {times}"))
+                .collect();
+            over.push(format!(
+                "{path} holds {count}, and its line lets {most}: {}",
+                each.join(", ")
+            ));
+        } else if count < most {
+            under.push(format!("{path} {count}"));
+        }
+    }
+    for path in lets.keys().filter(|path| !seen.contains(**path)) {
+        under.push(format!("{path} 0"));
+    }
+    if !under.is_empty() {
+        println!(
+            "These hold fewer old words than {CEILINGS} lets; write each line so, \
+             or take it off at 0:\n{}",
+            under.join("\n")
+        );
+    }
+    assert!(
+        over.is_empty(),
+        "these files hold more old words than {CEILINGS} lets, a file with no line being \
+         let none:\n{}\nSay the new word instead: a machine where the old word names one, \
+         a session where it names one. Where the words only moved here from another file, \
+         lower that file's line by as many and raise or add this one's: the lines' sum may \
+         not rise above main's. A word that stays, as the one for how much more a machine \
+         can take, is listed in {STAYS} with the lead's yes.",
+        over.join("\n")
     );
 }

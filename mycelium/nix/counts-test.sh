@@ -365,6 +365,45 @@ now_put "${suppressed}" "a.rs 2"
 was_put "${suppressed}" "a.rs 1"
 raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "rise a.rs 1 2")" \
   "both lists are read, the long one first"
+# The words the crate is letting go, counted by the file: their sum
+# may not rise, so a head that moves some from one file to another
+# passes and one that adds one anywhere is said, with each line that
+# rose or arrived, and none as a rise the gate may let by.
+old_words=tests/old-words.txt
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "# Only falls." "src/a.rs 2" "src/b.rs 7"
+was_put "${old_words}" "src/a.rs 3" "src/b.rs 7" "src/c.rs 1"
+raised "" "a file's old words at or under what they were, and a line gone, raise nothing"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 1" "src/b.rs 8" "src/d.rs 1"
+was_put "${old_words}" "src/a.rs 3" "src/b.rs 7"
+raised "" "old words moved to another file and to a new one, their sum as it was, raise nothing"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 1" "src/b.rs 8" "src/d.rs 2"
+was_put "${old_words}" "src/a.rs 3" "src/b.rs 7"
+raised "$(printf '%s\n' "${old_words}: 11 in all, main has 10" \
+  "${old_words}: src/b.rs 8, main has 7" "${old_words}: src/d.rs 2, main has 0")" \
+  "a sum of old words one above what it was is said, with each line that rose or arrived"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs" "src/b.rs 0" " src/c.rs 9"
+was_put "${old_words}" "src/a.rs 1" "src/b.rs 1" "src/c.rs 1"
+raised "$(printf '%s\n' "${old_words}: \"src/a.rs\" is not a path and a count above 0" \
+  "${old_words}: \"src/b.rs 0\" is not a path and a count above 0" \
+  "${old_words}: \" src/c.rs 9\" begins or ends with a space")" \
+  "a line of old words that is no path and count, or is spaced, is said as it stands and summed nowhere"
+trees
+mkdir "${dir}/tests"
+now_put "${long}" a.sh
+now_put "${suppressed}" "a.rs 2"
+was_put "${suppressed}" "a.rs 1"
+now_put "${old_words}" "src/a.rs 1"
+raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "rise a.rs 1 2" \
+  "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0")" \
+  "the three lists are read, the old words last, and a list that wasn't there was empty"
 trees
 now_put "${suppressed}" "a.rs" "b.rs 0" "c.rs 1 2" "d.rs two"
 was_put "${suppressed}" "a.rs 1" "b.rs 1" "c.rs 1" "d.rs 1"
