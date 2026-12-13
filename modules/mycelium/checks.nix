@@ -2038,6 +2038,94 @@ onLinux {
         && lib.elem "const BOOT_BEGINS_NONE_SAID: &str = \"${word}\";" (lockedLines "main/unit_said.rs")
       );
 
+  # A machine that says where its sessions' harness keeps its work
+  # (harness-state.nix's `harnessState`) tells each of its nodes so, the home
+  # realm's and each further realm's, as MYCELIUM_HARNESS_STATE in its
+  # environment with the folder as it was written, once, on Linux and
+  # on a Mac. One that says none names the variable nowhere, so its
+  # nodes read their own account's state home as before the word, and
+  # what else its units' environments say is what the machine that
+  # says one says there too. A folder that is no whole path of plain
+  # words is refused: one that doesn't begin at the root, is the root
+  # alone, ends as a folder does, holds a part that is a dot or two,
+  # or holds a space, a tab, a line's
+  # end, a quote, a backslash or a percent sign, which systemd would
+  # read as more than one word or as a specifier of its own. A node
+  # built from a source that doesn't name the word is told all the
+  # same, since it reads past a variable it doesn't know, and the
+  # switch warns, shown by a stand-in with no such file; the locked
+  # source names it. It proves what a unit says and that the locked
+  # source holds the word's line, not what a node judges by it, which
+  # is mycelium's own.
+  mycelium-tells-each-node-where-the-harness-keeps-its-work =
+    holds "mycelium-tells-each-node-where-the-harness-keeps-its-work"
+      "A machine saying where its sessions' harness keeps its work doesn't tell each of its nodes that folder as MYCELIUM_HARNESS_STATE, once and as written; or one saying none names the variable, or says something else in a unit's environment than it did; or a folder that is no whole path, or holds a space, a quote, a backslash or a percent sign, is taken; or a node built from a source with no line naming the word isn't told it, or the switch doesn't warn of it once; or the locked mycelium doesn't name the word"
+      (
+        let
+          word = "MYCELIUM_HARNESS_STATE";
+          folder = "/a/state/a-harness";
+          saying = said: both // { harnessState = said; };
+          said = home: name: home.systemd.user.services.${name}.Service.Environment;
+          named = home: name: lib.filter (lib.hasPrefix "${word}=") (said home name);
+          macSaid = home: name: home.launchd.agents.${name}.config.EnvironmentVariables;
+          nodes = [
+            "mycelium"
+            "mycelium-other"
+          ];
+          told = linux (saying folder);
+          toldMac = mac (saying folder);
+          untoldMac = mac both;
+          # An account whose node is built from a source that holds no
+          # src/place/harness.rs, so no line of it names the word.
+          wordless =
+            settings:
+            account (machineFrom bareNixos self.nixosModules.workstation (standIn "flagless") settings);
+          unread = wordless (saying folder);
+          warns = home: lib.filter (lib.hasInfix "harnessState") home.warnings;
+          taken =
+            path: (builtins.tryEval (builtins.deepSeq (said (linux (saying path)) "mycelium") true)).success;
+        in
+        lib.all (
+          name:
+          named told name == [ "${word}=${folder}" ]
+          && named bothOn name == [ ]
+          && lib.subtractLists (named told name) (said told name) == said bothOn name
+          && (macSaid toldMac name).${word} == folder
+          && !((macSaid untoldMac name) ? ${word})
+          && removeAttrs (macSaid toldMac name) [ word ] == macSaid untoldMac name
+        ) nodes
+        && warns told == [ ]
+        && named unread "mycelium" == [ "${word}=${folder}" ]
+        && map (lib.hasInfix "(stand-in-flagless)") (warns unread) == [ true ]
+        && warns (wordless both) == [ ]
+        && lib.elem "pub const HARNESS_STATE: &str = \"${word}\";" (lockedLines "place/harness.rs")
+        && lib.all taken [
+          folder
+          "/home/some.one/.local/state/pi/a-harness.pi"
+          "/var/lib/a_harness+2/state@1"
+          "/srv/a=b:c,d/..e"
+        ]
+        && !(lib.any taken [
+          "/"
+          "/a/state/"
+          "/a//state"
+          "/."
+          "/a/../state"
+          "/a/state/."
+          "/a/sta\tte"
+          "/a/state\n"
+          "a/state"
+          "~/state"
+          "%S/a-harness"
+          "/a/%h/state"
+          "/a folder/state"
+          "/a/\"state\""
+          "/a/'state'"
+          "/a/state\\"
+          ""
+        ])
+      );
+
   # The home realm's node reads taints only from a file a machine names
   # (placement/taints.nix), so a line written there holds a machine out of
   # placement with no switch: it alone is handed the file, on Linux and
