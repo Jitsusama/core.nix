@@ -317,6 +317,9 @@ impl<S: Store> Shared<S> {
         // A node that can't read what it declares runs `pi` within the
         // launcher, so a fence is never loosened for a word it lacks.
         let (fence, raised) = self.raised_apart(fence);
+        // Before anything reads its zone, so none is cut for the word
+        // that asks for no repository.
+        let asked = no_repository::asked_as(asked);
         let declared = crate::declared::kept(&self.declared);
         let agent = declared
             .as_ref()

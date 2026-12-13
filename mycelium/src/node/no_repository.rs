@@ -37,6 +37,13 @@
 //! a session's fence would
 //! open all of it.
 //!
+//! A start whose zone is the word that asks for no repository, alone
+//! and in any case, is begun as one that carries no zone
+//! ([`asked_as`]): a node that takes the word for a zone's name hands
+//! it to its machine's cut, so the node a start lands on reads it
+//! whatever its asker's node made of it. A zone whose path only ends
+//! in the word is a zone still.
+//!
 //! Nothing takes the folder away when its session ends.
 
 use std::fs;
@@ -48,10 +55,38 @@ use rustix::fs::{Mode, OFlags};
 use rustix::io::Errno;
 
 use super::enters::CANT_BEGIN_IN;
+use crate::wire::Start;
 
 /// What a machine answers a start whose own folder it can't make,
 /// after its name, [`CANT_BEGIN_IN`] and the folder, and before why.
 pub(super) const UNMADE: &str = ", which it makes for work with no repository: ";
+
+/// Whether `zone` is the word that asks for no repository
+/// ([`crate::sprout::NONE`]) alone, in any case: no zone a tree is cut
+/// for. A zone whose path only ends in the word is a zone still; one
+/// so named at its checkout's top can't be asked for.
+pub(super) fn is_the_word(zone: Option<&Path>) -> bool {
+    let word = zone.and_then(Path::to_str);
+    word.is_some_and(|word| word.eq_ignore_ascii_case(crate::sprout::NONE))
+}
+
+/// `asked` as this node begins it: one whose zone is the word for no
+/// repository ([`is_the_word`]) carries no zone, so no tree is cut for
+/// it, whatever build its asker's node is; and a `strict` one that
+/// names no folder besides names a sprout's own, by an id made here,
+/// so it begins as a start asked for no repository does ([`named`]).
+/// Handed to a machine's cut as a zone, the word would be looked for
+/// as one so named, for minutes, before its asker heard anything. Any
+/// other start is as it was asked.
+pub(super) fn asked_as(mut asked: Start) -> Start {
+    if is_the_word(asked.zone.as_deref()) {
+        asked.zone = None;
+        if asked.strict && asked.folder.is_none() {
+            asked.folder = Some(crate::sprout::own_folder(&crate::sprout::sprout_id()));
+        }
+    }
+    asked
+}
 
 /// The folder a start `asked` to begin in `folder` names for
 /// [`crate::hold::start::begins_strictly`], on `machine`, whose
