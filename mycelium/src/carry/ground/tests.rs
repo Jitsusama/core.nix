@@ -649,20 +649,18 @@ fn judged(network: &str) -> Vec<((bool, bool), [Lent; 4])> {
 // worker's standing: only for a network the node named, so by no
 // such network where the node gave no answer. One name is guarded
 // besides, whatever a node says or doesn't, until every node's
-// start names it: each judge holds and gives by it. A room is kept
+// start names it: each judge holds and gives by it, which the
+// guarded word's own cases hold, where that name is read and
+// never spelt (`../../guarded/tests/named.rs`). A worker is kept
 // from the person's own ground as a machine is held, and a carry
-// takes a machine no link marks for a worker by the first question. Not run here: the other judges,
-// each of which judges through one of these.
+// takes a machine no link marks for a worker by the first
+// question. Not run here: the other judges, each of which judges
+// through one of these.
 #[test]
 fn a_reach_holds_a_machine_where_no_node_answers_and_gives_it_standing_only_by_a_guarded_name() {
     let named = ((true, true), [Lent::TakesNone; 4]);
     let unanswered = ((true, false), [Lent::TakesNone; 4]);
     let free = ((false, false), [Lent::Not; 4]);
-    assert_eq!(
-        judged("aquifer"),
-        vec![named; 5],
-        "the one name the source holds: held and given by every judge, an answer or none"
-    );
     assert_eq!(
         judged("moorage"),
         vec![named, named, free, unanswered, unanswered],
