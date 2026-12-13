@@ -205,6 +205,13 @@ input pipeline or screen. No unit or running host is installed yet.
   name a `PI_` variable; launch settings go under no key variable,
   `PATH` or `HOME`. A file it can't read, or a `host` section written
   beside `sections`, is said too, and the host starts either way.
+  The same reading settles the launcher's command for the host's own
+  key, `tokenCommand` in the `workplace` section
+  (`lib/internal/workplace/token-command.ts`), which hostStart hands
+  the gateway key and says in the journal by its program's name alone
+  (commandSaid): which program resolves the key, that none would and
+  what names one, or that the host's environment holds a key and no
+  command is run.
 - restart.ts and what-starts.ts: the host restarting itself. A host
   systemd runs as its unit's main process looks every minute, from
   five minutes after it starts, whether it would start differently:
@@ -337,8 +344,12 @@ input pipeline or screen. No unit or running host is installed yet.
   read from the proxy's own variables and then each one the settings
   name,
   stays fixed, as the launcher treats it; otherwise the personal key is
-  resolved through the dev tool and resolved again when the dev cache's
-  expiry stamp moves, nears, or the gateway refuses the key.
+  resolved by the launcher's command the machine's config names
+  (`workplace.tokenCommand`, run as it is written, by no shell) and
+  resolved again when the dev cache's expiry stamp moves, nears, or
+  the gateway refuses the key. The host holds no command's name: one
+  told none, with no key inherited, fails each request in words that
+  say which setting names one, and never guesses a program.
 - viewer.ts: adapts V's persistent Terminal without reproducing its
   parser, and tells the engine of each key and resize a viewer sends,
   so the quiet collection waits 30 s after one.

@@ -182,4 +182,51 @@ describe("gatewayKey", () => {
 			expect(await key.current()).toBe("key-1");
 		});
 	});
+
+	// The host holds no name of the launcher's command: its machine's
+	// config tells it, and a host told none says which setting would.
+	describe("resolved by the launcher's command", () => {
+		it("runs the command it is told as it is written, by no shell", async () => {
+			const program = join(dir, "print-key.mjs");
+			await writeFile(
+				program,
+				'console.log(process.argv.slice(2).join("|"));\n',
+			);
+			const key = gatewayKey({
+				env: {},
+				tokenCommand: [process.execPath, program, "--cached", "as=$HOME"],
+				stampFile,
+				now: () => NOON,
+			});
+			expect(await key.current()).toBe("--cached|as=$HOME");
+		});
+
+		it("fails each request of a host told no command, saying which setting names one", async () => {
+			const key = gatewayKey({ env: {}, stampFile, now: () => NOON });
+			await expect(key.current()).rejects.toThrow(
+				"Gateway key could not be resolved: the host's environment holds no key and this machine's package config names no tokenCommand in its workplace section; name the launcher's command that prints the key there, as the list of its words, and restart the host",
+			);
+		});
+
+		it("says why no command was read, where the config tried to name one", async () => {
+			const key = gatewayKey({
+				env: {},
+				untold: "the workplace section of the config isn't in the shape read",
+				stampFile,
+				now: () => NOON,
+			});
+			await expect(key.current()).rejects.toThrow(
+				"the host's environment holds no key and the workplace section of the config isn't in the shape read; name the launcher's command",
+			);
+		});
+
+		it("runs no command where the host's environment holds a key", async () => {
+			const key = gatewayKey({
+				env: { PI_PROXY_API_KEY: "the host's own" },
+				tokenCommand: [join(dir, "never-there")],
+				stampFile,
+			});
+			expect(await key.current()).toBe("the host's own");
+		});
+	});
 });

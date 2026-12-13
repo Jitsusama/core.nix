@@ -11,13 +11,30 @@
  * costs. The host starts either way: one refusing to start would end
  * every conversation it holds, where one told no variable still serves
  * each provider that reads the harness's own.
+ *
+ * The launcher's command that resolves the host's key is read from the
+ * same file as the host starts, from the `workplace` section, where the
+ * facts of the place a machine works at are told
+ * (`lib/internal/workplace/token-command.ts`).
  */
-import { loadPackageConfig } from "../../lib/internal/config/loader.ts";
+import {
+	type ConfigLoadResult,
+	loadPackageConfig,
+} from "../../lib/internal/config/loader.ts";
 import { packageConfigPath } from "../../lib/internal/paths.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { namesACredential } from "../../lib/internal/secrets/secrets.ts";
+import {
+	settledTokenCommand,
+	whyNoTokenCommand,
+} from "../../lib/internal/workplace/token-command.ts";
+import type { SettledKey } from "../../lib/internal/workplace/workplace.ts";
 import { keyVariablesOf, OWN_KEY_VARIABLE } from "../engine/budget-keys.ts";
-import { type GatewayKey, gatewayKey } from "./gateway-key.ts";
+import {
+	type GatewayKey,
+	gatewayKey,
+	NO_TOKEN_COMMAND,
+} from "./gateway-key.ts";
 
 /** The config file's section the host reads. */
 export const HOST_SECTION = "host";
@@ -174,12 +191,45 @@ export function variablesSaid(
 	return `${key} ${launch}`;
 }
 
+/**
+ * What a host says once as it starts of the command its key is resolved
+ * by: its program's name alone, never its words, or why none is told
+ * and what that costs. `inherited` is whether the host's environment
+ * holds a key, which is then never resolved.
+ */
+export function commandSaid(
+	command: SettledKey<readonly string[]>,
+	inherited: boolean,
+	path: string,
+): string {
+	const program = command.value?.[0];
+	if (program !== undefined) {
+		return inherited
+			? `The host's key comes from its environment and is never renewed; the launcher's command ${path} names (${program}) is run for none.`
+			: `The host's key is resolved by the launcher's command ${path} names: ${program}.`;
+	}
+	const why =
+		command.unread === undefined
+			? NO_TOKEN_COMMAND
+			: whyNoTokenCommand(command.unread);
+	return inherited
+		? `The host's key comes from its environment and is never renewed; no launcher's command would resolve another, since ${why} (${path}).`
+		: `The host can resolve no key: its environment holds none and ${why} (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words, and the host restarts.`;
+}
+
 /** Read the host's settings from the package's config file at `path`. */
 export async function hostSettings(
 	report: (said: string) => void,
 	path?: string,
 ): Promise<HostSettings> {
-	const loaded = await loadPackageConfig(path);
+	return hostSettingsIn(await loadPackageConfig(path), report);
+}
+
+/** The host's settings as the config `loaded` tells them. */
+function hostSettingsIn(
+	loaded: ConfigLoadResult,
+	report: (said: string) => void,
+): HostSettings {
 	if (!loaded.ok) {
 		report(
 			`${loaded.error}; the host keeps its defaults, so it is told none of a launcher's variables`,
@@ -227,14 +277,25 @@ export async function hostStart(options: {
 }): Promise<HostStart> {
 	const { env, report } = options;
 	const path = options.path ?? packageConfigPath(env);
-	const settings = await hostSettings(report, path);
+	const loaded = await loadPackageConfig(path);
+	const settings = hostSettingsIn(loaded, report);
 	report(variablesSaid(settings, keyVariablesOf(settings.keyVariables), path));
 	const { keyVariables, collectWhenQuiet, launchSettingsVariable } = settings;
+	const command = settledTokenCommand(loaded);
+	const key = gatewayKey({
+		env,
+		keyVariables,
+		...(command.value === undefined ? {} : { tokenCommand: command.value }),
+		...(command.unread === undefined
+			? {}
+			: { untold: whyNoTokenCommand(command.unread) }),
+	});
+	report(commandSaid(command, key.inherited, path));
 	return {
 		settings,
 		service: { keyVariables },
 		engine: {
-			key: gatewayKey({ env, keyVariables }),
+			key,
 			collectWhenQuiet,
 			...(launchSettingsVariable === undefined
 				? {}
