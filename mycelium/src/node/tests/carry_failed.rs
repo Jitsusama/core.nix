@@ -2179,7 +2179,7 @@ async fn a_record_of_carries_that_cant_be_read_has_it_said_that_no_starter_is_to
 /// HARBOR's session that a cell ordered, which it brings back by no
 /// look.
 const UNBROUGHT: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
-                         skiff: this machine's node was stopped before it brought it back, \
+                         skiff: skiff's node was stopped before it brought it back, \
                          and who asked its carry, as whom it would start again, was judged \
                          as that ran and isn't kept.";
 
@@ -2969,7 +2969,7 @@ async fn a_carry_judged_the_persons_left_untold_across_a_stop_brings_its_session
 /// HARBOR's session beside whose failure its record keeps something
 /// of who asked that doesn't read as the node writes it.
 const UNREAD: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
-                      skiff: this machine's node was stopped before it brought it back, and \
+                      skiff: skiff's node was stopped before it brought it back, and \
                       what its record keeps of who asked its carry doesn't read as this node \
                       writes it.";
 
@@ -3052,7 +3052,7 @@ fn record_opened(skiff: &Shared<Memory>, how: &str) {
 /// looser than the strict fence, where another account could write
 /// that record.
 const UNBELIEVED: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
-                          skiff: this machine's node was stopped before it brought it back, \
+                          skiff: skiff's node was stopped before it brought it back, \
                           and its record of carries, which keeps who asked this one, is one \
                           another account could write, so it isn't believed for a start \
                           looser than the strict fence.";
