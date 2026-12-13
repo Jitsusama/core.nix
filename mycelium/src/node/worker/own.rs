@@ -184,10 +184,14 @@ impl Naming {
 }
 
 /// Why a command that isn't pi reopening a session is named for none.
-const NOT_PI: &str = "a command named for a hold is pi, --session and a session's bare id, \
-                      then at most the model it runs (--model, --models, --provider, \
-                      --thinking, each with one word): what the hold starts within was \
-                      chosen for that program and no other";
+const NOT_PI: &str = "a command named for a hold is pi, --session and a session's bare id or \
+                      its record's whole path, then at most the model it runs (--model, \
+                      --models, --provider, --thinking, each with one word): what the hold \
+                      starts within was chosen for that program and no other";
+
+/// What the name of a session's record ends in, as pi writes one:
+/// `<when>_<id>.jsonl`.
+const RECORD: &str = ".jsonl";
 
 /// The flags a session named again may be given after its id, each
 /// with one word: they choose its model, and nothing pi loads, reads
@@ -200,7 +204,10 @@ const LISTS_MODELS: &str = "--models";
 
 /// Whether `command` is pi, named bare, reopening one session and doing
 /// nothing more: `pi --session` and the session's bare id, of letters,
-/// digits, `-` and `_`, then any number of pairs of a flag that
+/// digits, `-` and `_`, or its record's whole path, which opens with
+/// `/`, ends as a record does ([`RECORD`]) after a name, and is of
+/// letters, digits and `-_./` with neither `..` nor `//`; then any
+/// number of pairs of a flag that
 /// chooses its model ([`MODEL_FLAGS`]) and one word, a provider's or
 /// a model's name and never a path or an address: of letters, digits
 /// and `._-/:`, opening with none of `-`, `/` and `.`, and holding
@@ -208,11 +215,19 @@ const LISTS_MODELS: &str = "--models";
 /// it is such names parted by `,`, each judged so by itself, and
 /// each may hold `*`. An
 /// extension (`-e`), approving its own asks (`-a`), a prompt, a
-/// session by its log's path, a shell or `env` before it, or pi by a
-/// path each loads or runs what its asker chose within what the hold's
-/// launcher was chosen to bound pi alone in. It is judged whole and
-/// never against the hold's record, whose command a sprout or a
-/// harness's spawn opens with `sh` or `env`.
+/// shell or `env` before it, or pi by a path each loads or runs what
+/// its asker chose within what the hold's launcher was chosen to
+/// bound pi alone in. A record's path has pi open a file its asker
+/// chose, as pi and within that launcher still, and the account pi
+/// runs as may lay any record where pi finds one by its id, so the
+/// path opens nothing the id couldn't; nothing is read at it here,
+/// neither that it is a record nor whose. It is taken because pi,
+/// given the id of a session whose record lies under another folder
+/// than the one it begins in, asks at its terminal whether to fork
+/// it there, and a hold nobody is at answers nothing; given the path
+/// it asks nothing. It is judged whole and never against the hold's
+/// record, whose command a sprout or a harness's spawn opens with
+/// `sh` or `env`.
 fn reopens_a_session(command: &[String]) -> bool {
     let [program, flag, session, model @ ..] = command else {
         return false;
@@ -236,10 +251,18 @@ fn reopens_a_session(command: &[String]) -> bool {
             name(word, b"._-/:")
         }
     };
+    let bare = |word: &str| of(word, b"-_") && !word.starts_with('-');
+    let recorded = |word: &str| {
+        let named = word.strip_suffix(RECORD);
+        word.starts_with('/')
+            && of(word, b"-_./")
+            && !word.contains("..")
+            && !word.contains("//")
+            && named.is_some_and(|path| !path.ends_with('/'))
+    };
     program == "pi"
         && flag == "--session"
-        && of(session, b"-_")
-        && !session.starts_with('-')
+        && (bare(session) || recorded(session))
         && model.as_chunks::<2>().1.is_empty()
         && model
             .as_chunks::<2>()
@@ -253,7 +276,8 @@ fn reopens_a_session(command: &[String]) -> bool {
 /// that session
 /// ([`reopens_a_session`]) with each flag of its model
 /// ([`MODEL_FLAGS`]) said at most once, which is word for word what
-/// a room's seat names as its harness starts it again. Such a naming
+/// a machine's session names as its harness starts it again, or that with
+/// its record's path where the id stood ([`session_of`]). Such a naming
 /// begins no other program, so it leaves its hold unmarked
 /// ([`named`]): until 9 December 2026 a seat's own restart marked
 /// its hold for good, and every seat so started again was told of no
@@ -271,9 +295,27 @@ fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &Held, command: &[String]
         && is_its_own(shared, held, session)
 }
 
-/// Whether `session` is the own session of the hold whose record is
+/// The session a word after `--session` names: where it ends as a
+/// record does ([`RECORD`]), the id its file's name ends in after
+/// its last `_`, or that whole name where it holds none; any other
+/// word is the id itself. So a path names the hold's own session
+/// only where its name is that id or ends in it after a `_`, as pi
+/// writes one, and never by ending in its letters alone.
+fn session_of(word: &str) -> &str {
+    let Some(path) = word.strip_suffix(RECORD) else {
+        return word;
+    };
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.rsplit_once('_').map_or(name, |(_, id)| id)
+}
+
+/// Whether `named`, the word a naming gave after `--session`, is
+/// the own session of the hold whose record is
 /// `held`: the one the command its holder keeps names
-/// ([`seats::names`]), seated or not. The record is the one its
+/// ([`seats::named_by`]), present yet or not, each word read as the
+/// session it names ([`session_of`]), so an id and its record's
+/// path are one session whichever the hold began by and whichever
+/// is named after. The record is the one its
 /// asker's hold was found by ([`record_of`]), read once: until 10
 /// December 2026 it was read again here, and a hold whose record had
 /// gone between the two reads had no session of its own, an arm no
@@ -300,11 +342,13 @@ fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &Held, command: &[String]
 /// no more is taken as a seat; and a presence a program in the hold
 /// said under an id of its own making, seated alone while no seat
 /// stood there, is first, at the hold's first look or any later.
-fn is_its_own<S: Store>(shared: &Shared<S>, held: &Held, session: &str) -> bool {
-    if seats::names_none(&held.command) {
+fn is_its_own<S: Store>(shared: &Shared<S>, held: &Held, named: &str) -> bool {
+    let session = session_of(named);
+    let kept = seats::named_by(&held.command);
+    if kept.is_empty() {
         shared.seats.first_of(&held.id).as_deref() == Some(session)
     } else {
-        seats::names(&held.command, session)
+        kept.into_iter().any(|word| session_of(word) == session)
     }
 }
 
