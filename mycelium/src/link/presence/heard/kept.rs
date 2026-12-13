@@ -260,7 +260,11 @@ impl<S: Store> End<S> {
     /// node stopped has its ten minutes of the stop and no more. A node
     /// killed leaves what it saw on the mark, so its time down counts
     /// as seen. The count is a session's own: it ends as its machine's
-    /// link says that session again, and no sooner.
+    /// link says that session again, and no sooner. A link that dropped
+    /// before it said the session leaves a mark that bears a time seen
+    /// as it was; one that bears none takes the drop as its time seen
+    /// where the node keeps that link, so the count runs from then,
+    /// beside what earlier runs saw.
     ///
     /// A machine linked again holds its claim before it has said each
     /// session again, so a word whose mark still stands then is left to
@@ -308,8 +312,8 @@ impl<S: Store> End<S> {
     ///
     /// The reading is asked on the link's own thread, after a put that
     /// read the session's record there itself, and only for a maker's
-    /// stub refused outright, at each put of one and before how long
-    /// the word has been gone is known: it is the one every link
+    /// stub refused outright, at each put of one, before it is known
+    /// how long the word has been gone: it is the one every link
     /// shares until presence moves, which each word let go does, so a
     /// link whose maker tells many such stubs at once reads the
     /// presences once for each.

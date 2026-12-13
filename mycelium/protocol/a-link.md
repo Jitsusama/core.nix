@@ -5357,7 +5357,10 @@ Three seams shape a link:
   node saw the other gone; while the node is stopped a link that
   outlives it counts them from the drop, by the clock. They are
   counted for each session, and end as its machine's link says
-  that session again and no sooner. The maker's
+  that session again and no sooner. A link that dropped before it
+  said the session leaves them as they were where the mark bears
+  a time seen; where it bears none and this node keeps that link,
+  they run from that drop, beside what earlier runs saw. The maker's
   stub leaves the word of a machine in reach, linked again, let in
   within the ten minutes though its link dropped since, bearing no
   mark here of when it was last linked, or seen out of reach a
