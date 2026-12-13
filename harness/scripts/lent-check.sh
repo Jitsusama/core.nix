@@ -45,4 +45,7 @@ if [[ -n $(git status --porcelain --untracked-files=no -- .) ]]; then
   echo "lent-check: $root has uncommitted changes, and only $rev would be judged; commit them first" >&2
   exit 2
 fi
-exec bash "$here/merge-gate.sh" "$rev"
+# The folder named for a pass goes on to the gate: gate-objects.sh,
+# read above for the package's folder, took it out of the environment,
+# so no test a gate starts writes a pass by accident.
+HARNESS_GATE_OUT=${gate_out?gate-objects.sh, read above, sets it} exec bash "$here/merge-gate.sh" "$rev"

@@ -10,11 +10,20 @@
 # left no log of its own; a `spoils` file, what it wrote into the
 # folder it was run from (`file`, one more there; `line`, one more
 # line in this script as laid); a `says` file, lines of the commit's
-# own that the check printed.
+# own that the check printed. It says the folder it was told to leave
+# its pass in (HARNESS_GATE_OUT). Told one, it takes out of it as it
+# begins what main's gate does (gate_pass_begun in gate-objects.sh),
+# and where it passes it leaves there the log and the rc.txt main's
+# gate does (gate_passed), unless the commit holds a `nopass` file;
+# a `passes` file has it leave them however it ends, as the gate's
+# own would be left by anything that wrote them and then failed.
 sha=$(git rev-parse HEAD)
 main=$(git ls-remote "$(git remote get-url origin)" refs/heads/main | cut -f1)
 echo "lent-check-gate: main's gate judged $sha against $main, runtime ${PI_HOST_RUNTIME-none}"
 echo "lent-check-gate: told it is judging: ${GATE_THERE_JUDGING-no}"
+echo "lent-check-gate: told to leave its pass in: ${HARNESS_GATE_OUT:-nowhere}"
+out=${HARNESS_GATE_OUT:-}
+[[ -z $out ]] || rm -f "$out"/rc.txt "$out"/rc.txt.* "$out"/gate-*.log
 state=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here
 mkdir -p "$state"
 [[ -f nolog ]] || printf ' Test Files  3 passed (3)\n      Tests  28 passed (28)\n' > "$state/$sha.lent-check.log"
@@ -32,4 +41,10 @@ case $(cat host 2> /dev/null) in
     echo "host-gate: $sha touches nothing pi hosts run, so test:host isn't needed"
     ;;
 esac
-exit "$(cat ends 2> /dev/null || echo 0)"
+ends=$(cat ends 2> /dev/null || echo 0)
+if [[ -n $out && ! -f nopass ]] && [[ $ends == 0 || -f passes ]]; then
+  printf 'head %s base %s tip none\nthe folder pkg, judged as %s against %s\nrc=0\n' \
+    "$sha" "$main" "$sha" "$main" > "$out/gate-${sha:0:8}.log"
+  echo "rc=0" > "$out/rc.txt"
+fi
+exit "$ends"
