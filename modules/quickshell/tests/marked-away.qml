@@ -331,11 +331,11 @@ ShellRoot {
         piece.actions[0]?.run();
         Expect.same("a press a walk from outside makes, and one that comes with no launcher "
             + "to say whose Return it was, ask nothing of the door, and the walk is told "
-            + "why, and that no call from outside does it",
+            + "why, and that nothing asked from outside does it",
             [piece.asking, piece.press, root.walkTold, offers()],
             [false, null, ["the launcher says you're back only at your own Return on Say "
-                + "You're Back \u00b7 no call from outside does: a session takes the mark off "
-                + "when you tell it you're back"], [act]]);
+                + "You're Back \u00b7 nothing asked from outside does: a session takes the mark "
+                + "off when you tell it you're back"], [act]]);
         press(Options.backDoor, asking => {
             Expect.same("a press being asked says so and offers no second; refused, the row "
                 + "says it is still on, its drawer the door's own line, and the press is "
