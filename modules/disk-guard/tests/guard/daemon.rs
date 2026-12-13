@@ -979,6 +979,17 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
         start.is_some_and(|start| start["why"] == pass["why"] && start["path"].is_string()),
         "no start was journalled before the last pass, saying why and on which disk: {journal:?}"
     );
+    assert!(
+        pass["rested"].is_f64() && pass["settled"].is_f64() && pass["batches"].is_u64(),
+        "a pass didn't say how long it rested and settled, and in how many batches: {pass}"
+    );
+    // A producers' pass judges its own offers alone, so it has nothing
+    // to say of what was left for sessions, and says none.
+    assert!(
+        pass.get("left_for_sessions")
+            .is_some_and(serde_json::Value::is_null),
+        "a producers' pass said what it left for sessions, or left the key out: {pass}"
+    );
     if cfg!(target_os = "linux") {
         assert!(
             pass["read"].is_u64() && pass["survey_read"].is_u64(),
@@ -3257,6 +3268,30 @@ fn a_routine_pass_rests_after_each_batch_it_unlinks() {
     assert!(!old.exists() && !older.exists());
     let took = began.elapsed();
     assert!(took >= std::time::Duration::from_secs(2), "{took:?}");
+    // Its row says the rests, which its seconds hold beside its takes.
+    let journal = home.journal();
+    let pass = journal.iter().rfind(|line| line["event"] == "pass");
+    let said = |key: &str| pass.and_then(|pass| pass[key].as_f64());
+    let (rested, settled, seconds) = (said("rested"), said("settled"), said("seconds"));
+    assert!(
+        rested >= Some(2.0) && rested < seconds,
+        "a pass that rested a second after each of two files didn't say so: {pass:?}"
+    );
+    // And what its pass settled, which the rest holds none of: two takes
+    // are a batch or two, each measured, in seconds the pass's own hold.
+    let counted = |key: &str| pass.and_then(|pass| pass[key].as_u64());
+    assert!(
+        matches!(counted("batches"), Some(1 | 2)) && counted("unmeasured") == Some(0),
+        "a pass of two takes said other than a batch or two, each measured: {pass:?}"
+    );
+    assert!(
+        settled >= Some(0.0)
+            && rested
+                .zip(settled)
+                .map(|(rested, settled)| rested + settled)
+                <= seconds,
+        "a pass's rest and its settling came to more than its seconds: {pass:?}"
+    );
 }
 
 #[test]

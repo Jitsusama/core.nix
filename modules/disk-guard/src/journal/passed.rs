@@ -1,0 +1,110 @@
+//! A pass's row in the journal, and how it is made from the pass's
+//! report and its seconds, apart from the journal's other lines and
+//! its file so neither passes 800 lines.
+
+use crate::band::Band;
+use crate::pass::{Report, SessionKept, Spent};
+use serde_json::{Value, json};
+
+/// A pass, how it ended, and how long it took; what set it going, how
+/// many things it was handed, how many of those its windows made due
+/// and it judged, each once, taken, kept or failed, and how long the
+/// survey that offered them took, or none when no survey did. One that
+/// ended exhausted having judged none had nothing due, so it can be
+/// told from one that kept all it judged; a reach that ended reached
+/// having judged none was at its target already. Every pass one survey
+/// served carries its seconds, so passes of one step at the same
+/// seconds shared one walk. Each says too what it read from disk, and
+/// what its survey did, where that can be told, so the walk that costs
+/// the disk most is named; and what the whole guard read while it ran,
+/// the commands it ran and waited for among them, which its own count
+/// leaves out: on 9 December three passes collecting Nix's garbage
+/// said they read 6 MB while their deletes read 8 GB. And where its
+/// seconds went beside its takes: how long its pacer `rested`, and
+/// how long it waited for how many `batches` to settle before each
+/// was measured, since a pass on 11 December took one install in 568
+/// seconds and nothing said which held them. What it freed is what
+/// it measured: the listed size of a last batch it took and ended
+/// before measuring is `unmeasured`. And what it left only for a
+/// session that lives, or none where it has nothing to say of that
+/// (`pass::left_for_sessions`): the log says so only as the count
+/// changes, so passes that left three and passes that left none read
+/// alike there until the next line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Passed {
+    pub at: f64,
+    pub band: Band,
+    pub end: String,
+    pub freed: u64,
+    pub unmeasured: u64,
+    pub seconds: f64,
+    pub rested: f64,
+    pub settled: f64,
+    pub batches: usize,
+    pub why: &'static str,
+    pub offered: usize,
+    pub judged: usize,
+    pub surveyed: Option<f64>,
+    pub read: Option<u64>,
+    pub survey_read: Option<u64>,
+    pub whole_read: Option<u64>,
+    pub left_for_sessions: Option<SessionKept>,
+}
+
+/// What a pass's row says that neither its report nor its seconds do:
+/// when it was, how the guard words its end, what set it going, how
+/// many things it was handed, its survey's seconds, what it, its
+/// survey and the whole guard read, and what it left only for sessions.
+pub struct Beside {
+    pub at: f64,
+    pub end: String,
+    pub why: &'static str,
+    pub offered: usize,
+    pub surveyed: Option<f64>,
+    pub read: Option<u64>,
+    pub survey_read: Option<u64>,
+    pub whole_read: Option<u64>,
+    pub left_for_sessions: Option<SessionKept>,
+}
+
+impl Passed {
+    /// The row of the pass `report` tells of, which `spent` its seconds
+    /// so: each figure of the two under its own name, with what `beside`
+    /// says.
+    #[must_use]
+    pub fn of(report: &Report, spent: &Spent, beside: Beside) -> Passed {
+        Passed {
+            at: beside.at,
+            band: report.band,
+            end: beside.end,
+            freed: report.freed,
+            unmeasured: report.unmeasured,
+            seconds: spent.seconds,
+            rested: spent.rested,
+            settled: report.settled,
+            batches: report.batches,
+            why: beside.why,
+            offered: beside.offered,
+            judged: report.actions.len(),
+            surveyed: beside.surveyed,
+            read: beside.read,
+            survey_read: beside.survey_read,
+            whole_read: beside.whole_read,
+            left_for_sessions: beside.left_for_sessions,
+        }
+    }
+
+    pub(super) fn json(&self) -> Value {
+        let left = self
+            .left_for_sessions
+            .map(|left| json!({ "builds": left.builds, "bytes": left.bytes, "roots": left.roots }));
+        json!({
+            "event": "pass", "at": self.at, "band": self.band, "end": self.end,
+            "freed": self.freed, "unmeasured": self.unmeasured, "seconds": self.seconds,
+            "rested": self.rested, "settled": self.settled, "batches": self.batches,
+            "why": self.why, "offered": self.offered, "judged": self.judged,
+            "surveyed": self.surveyed, "read": self.read, "survey_read": self.survey_read,
+            "whole_read": self.whole_read, "left_for_sessions": left,
+        })
+    }
+}

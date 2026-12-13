@@ -74,9 +74,10 @@ pub fn session_kept_none_line(band: Band, when: &str) -> String {
 /// producers' and a clear's judge their own offers alone, and say
 /// nothing of the rest. A reach that ran out short of its room left
 /// what a session keeps for that alone. A healthy disk's upkeep takes
-/// by clocks no session moves, and a reach that got its room wanted
-/// no more, so each left nothing for one. A pass that stopped,
-/// stalled, waited or ran out of time judged part, and says nothing.
+/// by clocks no session moves, so however it ended it left nothing
+/// for one, and a reach that got its room wanted no more. A reach
+/// that stopped, stalled, waited or ran out of time judged part, and
+/// says nothing.
 #[must_use]
 pub fn left_for_sessions(
     candidates: &[Candidate],

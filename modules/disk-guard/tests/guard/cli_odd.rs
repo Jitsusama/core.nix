@@ -1,7 +1,8 @@
 //! The command line on a folder whose name isn't UTF-8, as one unpacked
 //! from an old archive is named: `cli`'s keeps and clears reach it by the
 //! name it has, and mark it in the status by its bytes. And on a journal
-//! holding a byte that isn't, which costs `journal` that line alone.
+//! holding a byte that isn't, which costs `journal` that line alone,
+//! and a pass's row of where its seconds went.
 
 use crate::cli::{Machine, write_file};
 use std::ffi::{OsStr, OsString};
@@ -380,4 +381,126 @@ fn a_word_that_isnt_utf8_and_names_no_path_is_still_refused() {
         0,
         "a keep was made for a reason nobody can read"
     );
+}
+
+/// What `disk-guard journal` says in `room`, from the first of `words`
+/// on, of a row for each of `more`: a pass that `ended` so, with those
+/// fields beside. With them, all it said.
+fn rows_of_passes(ended: &str, more: &[&str], words: &[&str], room: Room) -> (Vec<String>, String) {
+    let machine = Machine::new();
+    let now = crate::daemon::wall();
+    let rows: Vec<String> = (1_u32..)
+        .zip(more)
+        .map(|(row, more)| {
+            let at = now - 100.0 + f64::from(row);
+            format!(r#"{{"event":"pass","at":{at},{ended}{more}}}"#)
+        })
+        .collect();
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        rows.join("\n") + "\n",
+    )
+    .unwrap();
+    let (code, said, _) = machine.run_in("journal", room);
+    assert_eq!(code, 0, "the journal wasn't read: {said}");
+    let from = |row: &str| {
+        let at = words.iter().filter_map(|word| row.find(word)).min()?;
+        Some(row[at..].trim_end().to_owned())
+    };
+    (said.lines().filter_map(from).collect(), said)
+}
+
+// A pass that left builds or store roots only for sessions says so in
+// its row; one that left none, one with nothing to say of it and a row
+// from before passes said so read as they did.
+#[test]
+fn a_pass_s_row_says_what_it_left_only_for_sessions_where_it_left_any() {
+    let (ends, said) = rows_of_passes(
+        r#""band":"nearly-full","end":"exhausted","freed":0,"seconds":2.0,"why":"reach""#,
+        &[
+            "",
+            r#","left_for_sessions":null"#,
+            r#","left_for_sessions":{"builds":0,"bytes":0,"roots":0}"#,
+            r#","left_for_sessions":{"builds":3,"bytes":5368709120,"roots":1}"#,
+            r#","left_for_sessions":{"builds":1,"bytes":1048576,"roots":0}"#,
+            r#","left_for_sessions":{"builds":0,"bytes":0,"roots":2}"#,
+            r#","left_for_sessions":{"builds":18446744073709551615,"bytes":0,"roots":1}"#,
+        ],
+        &["exhausted in"],
+        Room::Unbounded,
+    );
+    assert_eq!(
+        ends,
+        [
+            "exhausted in 2 s",
+            "exhausted in 2 s",
+            "exhausted in 2 s",
+            "exhausted in 2 s, left 3 builds of 5.0 GiB and 1 store root only for sessions",
+            "exhausted in 2 s, left 1 build of 1.0 MiB and 0 store roots only for sessions",
+            "exhausted in 2 s, left 0 builds of 0 B and 2 store roots only for sessions",
+            "exhausted in 2 s, left 18446744073709551615 builds of 0 B and 1 store root only for \
+             sessions",
+        ],
+        "a pass's row said other than what it left only for sessions: {said}"
+    );
+}
+
+/// The row a pass stopped as it settles ends with, as the guard writes
+/// it: on 11 December a healthy laptop's pass took one install in 568
+/// seconds and was stopped so.
+const STOPPED_SETTLING: &str = concat!(
+    r#""band":"healthy","freed":0,"seconds":568.0,"why":"upkeep","#,
+    r#""end":"failed: settling what went: it was stopped with the guard""#,
+);
+
+// That pass's row said it freed 0 B and failed in 9 m 28 s, and nothing
+// of what it had taken or where the time went.
+#[test]
+fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
+    let (ends, said) = rows_of_passes(
+        STOPPED_SETTLING,
+        &[
+            "",
+            r#","rested":0.2,"settled":0.3,"batches":1,"unmeasured":0"#,
+            r#","rested":0.2,"settled":0.3,"batches":1,"unmeasured":1048576"#,
+            r#","rested":2.0,"settled":1.0,"batches":1,"unmeasured":0"#,
+            r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
+        ],
+        &["failed: settling", "B taken"],
+        Room::Unbounded,
+    );
+    let failed = "failed: settling what went: it was stopped with the guard in 9 m 28 s";
+    assert_eq!(
+        ends,
+        [
+            failed.to_owned(),
+            failed.to_owned(),
+            format!("B taken unmeasured; {failed}"),
+            format!("{failed}, 2 s resting and 1 s settling 1 batch"),
+            format!("B taken unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 batches"),
+        ],
+        "a row from before, two of a pass in a hurry, one of one batch and one that waited \
+         read otherwise: {said}"
+    );
+    assert!(
+        said.contains("  1.0 MiB taken unmeasured; ")
+            && said.contains("  650.3 MiB taken unmeasured; "),
+        "a row said other than the size it took and never measured: {said}"
+    );
+}
+
+// A terminal cuts a row at its end, and that row's end runs past most:
+// what the pass took and never measured is said first, so a terminal
+// eighty cells wide still says the figure that corrects `0 B`.
+#[test]
+fn a_pass_s_row_cut_by_a_terminal_still_says_what_it_never_measured() {
+    let waited = r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#;
+    for cells in [80, 120] {
+        let words = ["650.3 MiB"];
+        let (ends, said) = rows_of_passes(STOPPED_SETTLING, &[waited], &words, Room::Cells(cells));
+        assert!(
+            matches!(ends.as_slice(), [end] if end.starts_with("650.3 MiB taken unmeasured;")),
+            "a terminal {cells} cells wide cut what a pass took and never measured: {said}"
+        );
+    }
 }
