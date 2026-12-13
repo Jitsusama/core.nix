@@ -40,7 +40,9 @@
 //! Its log says that a reader failed and how, the last line the
 //! reader wrote on its error stream with it ([`last_word`]), and
 //! never a line said; it names a session only by the id an asker
-//! it hung up on asked for ([`offered`]).
+//! it hung up on asked for ([`offered`]). A reader that ended
+//! badly is said to have failed [`last_word::WHY_WITHIN`] past its
+//! end at the latest, whatever holds that stream open.
 //!
 //! An ask may follow ([`Entries::follow`]): the reader is handed
 //! the word and is what stays. One made over a link is answered
@@ -48,7 +50,9 @@
 //! that its asker asks again. One asked on the session's own
 //! machine stands ([`Begun::stands`]): no clock ends its reader,
 //! and an asker that takes no line within [`LAST_WITHIN`] is hung
-//! up on. While the node has sent an asker that follows
+//! up on. It is cut at the beat after the record shows its session
+//! on another machine ([`Carried`]), so its asker asks again, over
+//! the link. While the node has sent an asker that follows
 //! nothing for [`QUIET_EVERY`] it says so ([`Entered::Quiet`]),
 //! since a session that writes nothing and an answer that died
 //! look the same otherwise. A follow that reaches its time having
@@ -67,7 +71,6 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 pub use super::entries_shape::{LAST_MOST, unasked};
@@ -77,7 +80,11 @@ use crate::run::{BACKLOG, PIECE};
 use crate::store::Store;
 use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
 
+mod carried;
 mod last_word;
+
+use carried::Carried;
+use last_word::LastWord;
 
 /// How many asks for entries this node answers at once.
 pub const HERE_AT_ONCE: usize = 4;
@@ -256,28 +263,34 @@ enum Left {
     Late,
     /// Its asker let go.
     Gone,
+    /// The record shows the session on this other machine now: of
+    /// a follow that stands ([`Carried`]).
+    Carried(String),
 }
 
 impl Left {
     /// How the answer to `asked` ends for it, `last` the last entry
-    /// sent whole: cut at its time, or with nothing where there is
-    /// nobody to tell. `realm` is the node's own, which a cut that
-    /// names a command names.
+    /// sent whole: cut at its time or as its session was carried,
+    /// or with nothing where there is nobody to tell. `realm` is
+    /// the node's own, which a cut that names a command names.
     fn ended(self, last: Option<String>, asked: &Entries, realm: &str) -> Option<Entered> {
         match self {
             Self::Late => Some(cut(last, asked, &late(), realm)),
+            Self::Carried(to) => Some(cut(last, asked, &carried::bound(&to), realm)),
             Self::Gone => None,
         }
     }
 }
 
 /// What paces one answer: when its time is up and, of an ask that
-/// follows, when the node next says it has sent nothing.
+/// follows, when the node next says it has sent nothing, or cuts
+/// one that stands whose session was carried.
 struct Pace {
     /// Whether the ask follows, and so is said [`Entered::Quiet`].
     follows: bool,
-    /// Whether no clock ends the answer: a follow that stands.
-    stands: bool,
+    /// What a follow that stands asks at each beat, which no
+    /// clock ends; none of an answer a clock ends.
+    stands: Option<Carried>,
     /// When the ask's time is up, where a clock ends its answer.
     by: Instant,
     /// When [`QUIET_EVERY`] has passed since the node last sent
@@ -288,7 +301,7 @@ struct Pace {
 impl Pace {
     /// The pace of an answer that begins now, to an ask that
     /// `follows` or doesn't, and `stands` where no clock ends it.
-    fn begun(follows: bool, stands: bool) -> Self {
+    fn begun(follows: bool, stands: Option<Carried>) -> Self {
         let now = Instant::now();
         Self {
             follows,
@@ -302,7 +315,9 @@ impl Pace {
     async fn tell(&mut self, said: &mpsc::Sender<Entered>, entered: Entered) -> Result<(), Left> {
         tokio::select! {
             biased;
-            () = tokio::time::sleep_until(self.by), if !self.stands => return Err(Left::Late),
+            () = tokio::time::sleep_until(self.by), if self.stands.is_none() => {
+                return Err(Left::Late);
+            }
             sent = said.send(entered) => sent.map_err(|_| Left::Gone)?,
         }
         self.quiet = Instant::now() + QUIET_EVERY;
@@ -314,7 +329,9 @@ impl Pace {
     /// reader let go. While `doing` goes on, an ask that follows is
     /// told [`Entered::Quiet`] each time [`QUIET_EVERY`] has passed
     /// with nothing sent; `doing` is kept as it stands across each,
-    /// so a line half read loses nothing.
+    /// so a line half read loses nothing. One that stands is left
+    /// then instead, once the record shows its session on another
+    /// machine: its reader has no more to say of it.
     async fn wait<T>(
         &mut self,
         doing: impl Future<Output = T>,
@@ -324,10 +341,15 @@ impl Pace {
         loop {
             tokio::select! {
                 biased;
-                () = tokio::time::sleep_until(self.by), if !self.stands => return Err(Left::Late),
+                () = tokio::time::sleep_until(self.by), if self.stands.is_none() => {
+                    return Err(Left::Late);
+                }
                 () = said.closed() => return Err(Left::Gone),
                 done = &mut doing => return Ok(done),
                 () = tokio::time::sleep_until(self.quiet), if self.follows => {}
+            }
+            if let Some(to) = self.stands.as_ref().and_then(Carried::to) {
+                return Err(Left::Carried(to));
             }
             self.tell(said, Entered::Quiet).await?;
         }
@@ -342,10 +364,10 @@ impl Pace {
 /// left; it is killed then, by its own id and with its process
 /// group, however this ends, and waited for, so it leaves no
 /// process behind that its group holds. What it writes on its
-/// error stream is read beside its lines ([`last_word`]).
+/// error stream is read beside its lines ([`LastWord`]).
 async fn tell(
     (program, rest): (&String, &[String]),
-    (asked, realm, stands): (&Entries, &str, bool),
+    (asked, realm, stands): (&Entries, &str, Option<Carried>),
     said: &mpsc::Sender<Entered>,
 ) -> Option<Entered> {
     let spawned = tokio::process::Command::new(program)
@@ -361,14 +383,12 @@ async fn tell(
         Err(error) => return Some(Entered::Failed(format!("{program} didn't start: {error}"))),
     };
     let group = Group::of(&child);
-    let mut why = tokio::spawn(last_word::last_word(child.stderr.take()));
+    let mut why = LastWord::of(child.stderr.take());
     let (asked, said) = ((asked, realm, stands), (said, &mut why));
     let ended = follow(program, &mut child, asked, said).await;
     let _ = child.start_kill();
     drop(group);
     let _ = child.wait().await;
-    // What outlived its group may hold that stream open for good.
-    why.abort();
     ended
 }
 
@@ -377,14 +397,15 @@ async fn tell(
 /// at a time, until it ends, a bound of the node's is reached or
 /// `said`'s reader lets go, which answers nothing. An ask that
 /// follows is told besides each time nothing was sent for a while
-/// ([`Pace::wait`]), and one that `stands` is ended by no time. A
-/// reader that ended badly is said to have in `why`'s words too,
-/// its own, where they have come once it ended.
+/// ([`Pace::wait`]), and one that `stands` is ended by no time,
+/// and cut once its session was carried. A reader that ended badly
+/// is said to have in `why`'s words too, its own, which are waited
+/// for no longer than [`LastWord::said`] waits.
 async fn follow(
     program: &str,
     child: &mut tokio::process::Child,
-    (asked, realm, stands): (&Entries, &str, bool),
-    (said, why): (&mpsc::Sender<Entered>, &mut JoinHandle<Option<String>>),
+    (asked, realm, stands): (&Entries, &str, Option<Carried>),
+    (said, why): (&mpsc::Sender<Entered>, &mut LastWord),
 ) -> Option<Entered> {
     let (Some(mut input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
         return Some(Entered::Failed(format!("{program} was started unheard")));
@@ -444,10 +465,7 @@ async fn follow(
     Some(match ended {
         Ok(ended) if ended.success() => Entered::Ended,
         Ok(ended) => {
-            // Waited for as its lines were: a stream something it
-            // started holds open ends no sooner than that does.
-            let why = pace.wait(why, said).await.ok().and_then(Result::ok);
-            let why = why.flatten().unwrap_or_default();
+            let why = why.said().await;
             Entered::Failed(format!("{program} ended as {ended}{why}"))
         }
         Err(error) => Entered::Failed(format!("how {program} ended wasn't read: {error}")),
@@ -576,7 +594,8 @@ impl<S: Store> Shared<S> {
     /// Runs this machine's reader for `asked` on a turn of `turns`,
     /// which it holds until the reader has ended, and answers what
     /// the reader says, a piece each, and then how it ended. No
-    /// time ends a reader whose answer `stands`.
+    /// time ends a reader whose answer `stands`: it asks at each
+    /// beat whether its session was carried ([`Carried`]).
     ///
     /// # Errors
     ///
@@ -600,6 +619,7 @@ impl<S: Store> Shared<S> {
         let (said, heard) = mpsc::channel(BACKLOG);
         let words = Arc::clone(&self.entries);
         let realm = self.realm.clone();
+        let stands = stands.then(|| Carried::of(self, &asked.session));
         tokio::spawn(async move {
             let _turn = turn;
             let Some((program, rest)) = words.split_first() else {

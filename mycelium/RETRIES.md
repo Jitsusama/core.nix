@@ -1178,7 +1178,8 @@ what one ask may hold, and for how long.
    login asks of the node whose own reader reads the session
    (`Begun::stands` in `src/node/entries.rs`) is not cut at 300 s.
    Its reader, the one it began with, stands until it has said the
-   most bytes (`SAID_MOST`, a `Cut`), it ends, or its asker hangs
+   most bytes (`SAID_MOST`, a `Cut`), it ends, its session is
+   carried to another machine (below), or its asker hangs
    up or is hung up on. Every ask made over a link, a follow among
    them, keeps its 300 s and its 330 s as they were (items 2 and
    6). THE NEW BOUND: a line the node has written such an asker
@@ -1187,7 +1188,34 @@ what one ask may hold, and for how long.
    once in its log, naming the asker by the session's id and the
    entry it asked after and by nothing else. WHO ASKS AGAIN, AND ON
    WHAT: the asker alone, after the last entry it took whole, as
-   after any hang-up (item 6); no node asks again. WHAT STANDS IN
+   after any hang-up (item 6); no node asks again. WHAT ENDS IT
+   ONCE ITS SESSION IS CARRIED: the node that answers it. Whether
+   a follow stands is judged once, as its ask begins, by the
+   record showing the session on no other machine, and a session
+   carried since writes its log where it went, so this machine's
+   reader has no more to say of it. Each time the node would say
+   `Quiet` (each 15 s it sent nothing) it asks its record again
+   (`Carried` in `src/node/entries/carried.rs`), and where the
+   record shows the session on another machine it says no
+   `Quiet`: it ends the reader and ends the follow with a `Cut`
+   after the last entry it said whole, or the entry the ask
+   named, as
+   `that session runs on MACHINE now: ask again after this entry`,
+   and with no entry where neither was, as
+   `that session runs on MACHINE now: ask again`.
+   Its asker asks again as the `Cut` says, and that ask is put to
+   MACHINE over the link that reaches it, under the bounds any
+   ask made so has (items 1 to 6). A READER THAT ENDED BADLY
+   FAILS ITS ASK WITHIN 1 SECOND: its `Failed` ends with the last
+   line the reader wrote on its error stream, and what the reader
+   started may hold that stream open for good, so the node waits
+   for the stream's end 1 s past the reader's own at the most
+   (`WHY_WITHIN` in `src/node/entries/last_word.rs`) and then
+   says the `Failed` with what the stream held, of any ask for
+   entries, here or over a link. The reader has ended, so what it
+   wrote is in the stream already, and the node reads all the
+   stream holds before it leaves it: the second loses none of the
+   reader's own words, however loaded the machine. WHAT STANDS IN
    THE CLOCK'S PLACE: the follows' own turns. 8 follows asked of a
    node by its own machine's login are answered at once
    (`FOLLOWS_HERE_AT_ONCE`), those of sessions on another machine
@@ -1216,4 +1244,11 @@ what one ask may hold, and for how long.
    turn at 330 s. A reader that has ended while something it
    started holds its output open is waited on as one that stands,
    for as long as its asker stays, where the clock ended that wait
-   at 300 s.
+   at 300 s. A reader that hangs under a follow that stands is run
+   anew by nothing, where the clock ran one anew each 300 s. The
+   record is asked where a session runs only as the node would
+   say `Quiet`: a follow whose reader says something each 15 s is
+   not cut for a session carried while it does. The command that
+   follows asks again at that `Cut` by its own rule alone (item
+   7): where the answer passed no entry and said no `Quiet`, its
+   session carried before the answer's first beat, it ends 75.

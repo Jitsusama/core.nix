@@ -1431,7 +1431,10 @@ keeps nothing of an ask or of what was said; its log says
 named and no line said by the node: of a reader that ended badly
 WHY ends, in the log and in the `Failed`, with the last line that
 holds anything among the last 256 bytes the reader wrote on its
-error stream, where it wrote any.
+error stream, where it wrote any. What the reader started may hold
+that stream open, so the node waits for its end no longer than 1
+second past the reader's own, and says the `Failed` then with what
+the stream held.
 A node that stops as it answers closes the
 connection with no last line, and its asker asks again after the
 last entry it read whole. A node from before this word reads no
@@ -1509,8 +1512,9 @@ asker asks again as the `Cut` says, following still; no node asks
 again for it.
 A follow stands where it is asked as `Entries` of the node whose
 own machine's reader reads the session: no clock ends it, and its
-reader, the one it began with, is ended only at the bytes above or
-as its asker goes. Such an asker takes each line the node
+reader, the one it began with, is ended only at the bytes above,
+as its asker goes, or once its session is carried to another
+machine. Such an asker takes each line the node
 writes it within 30 seconds: one that has not is hung up on,
 within that line and with no last line, so the turn it held is
 another's, and asks again after the last entry it read whole. The
@@ -1518,7 +1522,16 @@ node's log says so once, naming that asker by what it asked
 alone, as
 `a follow of session SESSION, asked after entry AFTER, was hung up
 on: its asker took no line within 30 seconds`,
-with `no entry` for `entry AFTER` where the ask named none. A
+with `no entry` for `entry AFTER` where the ask named none.
+Each time the node would say `"Quiet"` to a follow that stands it
+asks its record where the session runs, and where that is another
+machine now it says no `"Quiet"`: it ends the reader and the
+follow with a `Cut`, its `after` as written above, whose `why` is
+`that session runs on MACHINE now: ask again after this entry`,
+or `that session runs on MACHINE now: ask again` where it has no
+`after`. The asker that asks again as that `Cut` says is asked of
+MACHINE, as any ask for a session the record shows on another
+machine is. A
 follow made over a link never stands, whichever node asks it.
 Follows take turns of their own: a node answers 8 at once
 beside those 4, and refuses the next at once, as
