@@ -408,18 +408,34 @@ def restrip(path: Path, block: str) -> str | None:
     return None
 
 
+def lands(path: str, page: str | None = None) -> str:
+    """Say where under the sites' folder a row's strip goes: its own page's, or a page it names.
+
+    The one place that says it, for the strips written, the page judged as the
+    home's own before one is, and the pages read for their scripts, so the
+    three can't part. A row's own page is its path, or the index.html of the
+    folder its path names; a page it names is its path and then that name,
+    as written, even where the name is nothing.
+    """
+    if page is None:
+        return path + ("index.html" if path.endswith("/") else "")
+    return path + page
+
+
 def own_page(row: dict[str, Any], root: Path) -> str | None:
     """Say a page of a row's that is a file of the home's own, or None.
 
-    Its own page and each it names are found as their strips would be, links
-    followed, so no spelling of the way to one of the home's files gets by.
+    Its own page and each it names are judged as the very file their strips
+    would be written to (lands, then inside), links followed, so no spelling
+    of the way to one of the home's files gets by.
     """
     own = {(root / name).resolve(): name for name in OWN}
     path = str(row["path"])
-    for page in ("", *row.get("pages", {})):
-        opens = page or ("index.html" if path.endswith("/") else "")
-        if name := own.get((root / (path + opens)).resolve()):
-            return f"has the home's own {name} for its page" + (f" {quoted(page)}" if page else "")
+    for page in (None, *row.get("pages", {})):
+        file = inside(root, lands(path, page))
+        if file and (name := own.get(file)):
+            named = "" if page is None else f" {quoted(page)}"
+            return f"has the home's own {name} for its page{named}"
     return None
 
 
@@ -472,9 +488,8 @@ def own_scripts(root: Path, sites: list[Site]) -> list[str]:
     """
     owning = []
     for site in (site for site in sites if site.kind != "app"):
-        own = site.path + ("index.html" if site.path.endswith("/") else "")
         scripts = []
-        for page in [own, *(site.path + page for page in site.pages)]:
+        for page in [lands(site.path), *(lands(site.path, page) for page in site.pages)]:
             path = inside(root, page)
             try:
                 text = path.read_text(encoding="utf-8", errors="replace") if path else ""
@@ -608,8 +623,8 @@ def strips(root: Path, sites: list[Site]) -> int:
     """
     pages: dict[str, tuple[Site, str]] = {}
     for site in (site for site in sites if site.strip):
-        pages[site.path + ("index.html" if site.path.endswith("/") else "")] = (site, site.kind)
-        pages.update({site.path + page: (site, kind) for page, kind in site.pages.items()})
+        pages[lands(site.path)] = (site, site.kind)
+        pages.update({lands(site.path, page): (site, kind) for page, kind in site.pages.items()})
     for page, (site, kind) in pages.items():
         path = inside(root, page)
         if path and (why := restrip(path, strip(site, page, kind))):
