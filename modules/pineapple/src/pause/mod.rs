@@ -57,7 +57,7 @@ pub use tending::Tending;
 pub use told::{recorded, refused_again, said};
 pub use words::{LINE_MOST, SAID_MOST, named, one_line, typed};
 
-use reach::Reached;
+pub use reach::Reached;
 use words::{couldnt, quoted};
 
 use crate::resume;

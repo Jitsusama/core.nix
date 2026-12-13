@@ -38,22 +38,25 @@ impl Reached {
     /// couldn't take is told, so neither can break the line it is
     /// said on or turn it around, whoever says it.
     pub fn named(&self) -> String {
-        self.in_realm(one_line(&self.machine, " "))
+        self.in_realm(one_line(&self.machine, " "), |realm| one_line(realm, " "))
     }
 
     /// As [`Reached::named`], its machine said as a line names one
-    /// beside words of its own ([`words::machine`]): in quotes where
-    /// it is more than a word, and as nameless where nothing of it
-    /// is drawn, so a name of more than a word passes for none of
-    /// the line's words, unless it holds a single quote.
+    /// beside words of its own (`words::machine`), and its realm
+    /// too (`words::realm`): each closed, in quotes where it is
+    /// more than a word, and the machine as nameless where nothing
+    /// of it is drawn, so neither a name nor a realm of more than a
+    /// word passes for any of the line's words, unless it holds a
+    /// single quote.
     pub fn said(&self) -> String {
-        self.in_realm(words::machine(&self.machine))
+        self.in_realm(words::machine(&self.machine), words::realm)
     }
 
-    /// `machine`, with this one's realm in brackets where it has one.
-    fn in_realm(&self, machine: String) -> String {
+    /// `machine`, with this one's realm in brackets where it has
+    /// one, as `said` says a realm.
+    fn in_realm(&self, machine: String, said: impl Fn(&str) -> String) -> String {
         match &self.realm {
-            Some(realm) => format!("{machine} (in {})", one_line(realm, " ")),
+            Some(realm) => format!("{machine} (in {})", said(realm)),
             None => machine,
         }
     }
