@@ -22,11 +22,15 @@
   begins and once as it ends, and leaves each ask held to end at its wait; an answer the
   folder doesn't take, an ask's that ran out or a no's, is written once it does, no sooner
   than five seconds after the try that failed, its ask read as ended once and never taken
-  in again; what is owed ends, the ask's mark going with it, where the ask's file is gone
-  or a folder is put in the answer's way at either place, the journal told why; and while
-  one is owed, the folder listing or not, or the folder can't be listed, the daemon looks
-  again in a second or more and inside a minute whatever it holds; that a try failing
-  twice in a folder that lists waits the same five seconds is not laid; a yes while
+  in again, tried at once where the clock went back, and a try that fails again in a
+  folder that lists waits five seconds more and says no second line; what is owed ends,
+  the ask's mark going with it, where the ask's file is gone, which the journal is told
+  and which leaves an ask put up again since standing, or a folder is put in the answer's
+  way at either place, in a line that says the answer is let go; and while one is owed,
+  the folder listing or not, or the folder can't be listed, the tidy names a time to look
+  again by a second or more away and inside a minute, at which the answer's turn has
+  come though the clock ran as it worked; the daemon's own loop and watch run in no case,
+  and a try that fails again in other words is not laid; a yes while
   locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
