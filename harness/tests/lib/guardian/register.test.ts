@@ -537,6 +537,10 @@ describe("registerGuardian over the checks a wait names", () => {
 		expect(result?.reason).toContain(
 			"Its doneWhen check is one the t-reg guard can't read whole",
 		);
+		// What it holds may change nothing, so the way on is its form.
+		expect(result?.reason).toContain(
+			"with that check in a plain form, without command substitution",
+		);
 		expect(reviewed).toEqual([]);
 		expect(list()[0]?.lastOutcome?.kind).toBe("blocked");
 	});
