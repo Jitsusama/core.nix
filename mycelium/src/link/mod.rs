@@ -184,7 +184,7 @@ use presence::heard::refusals::Refusals;
 use presence::heard::unkept::unjudged;
 #[cfg(test)]
 use presence::told::built;
-use presence::told::parks::{parked_in, says_ended};
+use presence::told::parks::{self, parked_in, says_ended};
 use presence::told::{held_once, interest, left_out, patch, returns, started, watched};
 use sending::handover::Handover;
 use sending::share::{Doing, exchange_with};
@@ -1427,6 +1427,7 @@ async fn run_paced<S: Store>(
         parked: parked_of(starting.as_ref()),
         worker_wakes: VecDeque::new(),
         held: starting.as_ref().map(|starting| starting.held.clone()),
+        parks_ended: parks::Ended::default(),
         unstubbed: starting
             .as_ref()
             .is_some_and(|starting| starting.relays)
@@ -3322,6 +3323,9 @@ struct End<S: Store> {
     /// The realm's folder of held sessions on this machine, if this end
     /// says which hold its sessions.
     held: Option<PathBuf>,
+    /// The parks of this machine's own its node says ended, as the
+    /// last reading found them ([`parks::ended`]).
+    parks_ended: parks::Ended,
     /// The sessions whose presence this link put in the store and no
     /// end of theirs has taken out since: what this link remembers of
     /// its own puts, not what the store keeps through the machine,
@@ -7291,10 +7295,13 @@ impl<S: Store> End<S> {
                 continue;
             }
             let light = self.light.contains(&presence.session);
-            let (session, body) = (&presence.session, &presence.body);
+            let (session, mut body) = (&presence.session, Arc::clone(&presence.body));
+            if let Some(at) = self.parks_ended.get(session) {
+                body = Arc::new(parks::said_ended(&body, at));
+            }
             let started_by = (self.sent.get(session)).and_then(|said| said.started_by.clone());
             let tied = (interest, started_by.as_deref());
-            let body = self.as_read(session, body, tied, (false, light));
+            let body = self.as_read(session, &body, tied, (false, light));
             let Some(said) = self.sent.get(&presence.session) else {
                 continue;
             };
@@ -7340,17 +7347,17 @@ impl<S: Store> End<S> {
         // as new as it. Read after, a lease went with a body older than
         // it wherever presence was read afresh.
         let (store, holder) = (self.store.clone(), self.held.clone());
-        let (reading, held, read_first) = tokio::task::spawn_blocking(move || {
+        let (reading, (held, ended), read_first) = tokio::task::spawn_blocking(move || {
             let read_first = first(&store);
             let reading = store.reading_away();
-            let held = holder
-                .as_deref()
-                .map(|dir| held_once::held(dir, &reading))
+            let held = (holder.as_deref())
+                .map(|dir| (held_once::held(dir, &reading), parks::ended(dir, &reading)))
                 .unwrap_or_default();
             (reading, held, read_first)
         })
         .await
         .map_err(io::Error::other)?;
+        self.parks_ended = ended;
         let living = self.living_in(&reading, &held);
         self.joined = if self.sends_to_a_worker() {
             HashMap::new()
@@ -7392,10 +7399,12 @@ impl<S: Store> End<S> {
     /// lives, as this link says its sessions ([`Self::living`]): one
     /// living, one a host here woke, or, to an end that keeps a
     /// parked session as parked, one parked since `boot`, and none
-    /// whose own word says it ended ([`says_ended`]).
+    /// whose own word says it ended ([`says_ended`]) or that its node
+    /// says ended ([`parks::ended`]).
     fn lives_here(&self, presence: &store::Presence, boot: Option<&str>) -> bool {
         presence.elsewhere.is_none()
             && !says_ended(&presence.body)
+            && !self.parks_ended.contains_key(&presence.session)
             && (presence.lives
                 || woken_here(presence)
                 || (self.said.parks && parked_in(&presence.body, boot)))

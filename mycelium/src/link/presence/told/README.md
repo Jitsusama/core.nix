@@ -18,7 +18,8 @@ its own machine, a file for each part of it.
   elsewhere that its other end is left untold of: they are counted,
   and one line says how many and why.
 - `parks.rs`: how a link reads a word of this machine's own that
-  says its session parked or ended.
+  says its session parked or ended, and which parks naming no wake
+  its node says ended, as the holds they parked in have.
 - `patch.rs`: a presence sent as what moved of it since the link
   last sent it, and the making whole of one heard.
 - `returns.rs`: what this machine's node says of each held
