@@ -52,7 +52,17 @@ import {
 	RESTART_ASK,
 	type RestartAsk,
 } from "../../../lib/internal/session/park.ts";
-import { announceJobHost, type JobHost } from "../../../lib/jobs/index.ts";
+import {
+	answerRestartCarries,
+	quitsToStartAgain,
+} from "../../../lib/internal/session/restart-carries.ts";
+import { CALLS_WATCHED_MS } from "../../../lib/internal/shell/carried.ts";
+import {
+	announceJobHost,
+	type CarriedWork,
+	type JobHost,
+} from "../../../lib/jobs/index.ts";
+import { SENSE_WAIT_WORK } from "../../../lib/mesh/sense.ts";
 import { carriedNeverLeft } from "../../support/carry-never-left.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import { quietFor, until } from "../../support/until.ts";
@@ -2171,5 +2181,125 @@ describe("a room's seat asked where it stands as its run ends", () => {
 		const room = seat({ busy: true, current: true });
 
 		expect(room.follower?.atRunsEnd()).toBeUndefined();
+	});
+});
+
+/** A job out on a seat's bus, and what a carry would take up of it. */
+interface Out {
+	readonly id: string;
+	readonly kind: string;
+	readonly label: string;
+	readonly work?: CarriedWork;
+}
+
+/** A wait for word of its senses, as the mesh writes one down. */
+const WAIT: Out = {
+	id: "j1",
+	kind: "sense",
+	label: "word of what it wants",
+	work: { kind: SENSE_WAIT_WORK, until: 0, cell: "5GV2AH", seen: {} },
+};
+
+/** A bash call begun `ago` back, as the job workflow writes one down. */
+const call = (ago: number): Out => ({
+	id: "j2",
+	kind: "shell",
+	label: "a build",
+	work: {
+		kind: "shell",
+		keep: "/tmp/a-kept-call",
+		pid: 2 ** 22 + 1,
+		mark: "a-mark",
+		startedAt: Date.now() - ago,
+	},
+});
+
+/** A review round, which only a host keeps running through a quit. */
+const ROUND: Out = {
+	id: "j3",
+	kind: "review",
+	label: "a council",
+	work: { kind: "review-round" },
+};
+
+/**
+ * Put `out` on a seat's bus as its job host lists them, with `unsaid`
+ * ends beside them, and a job workflow that carries at a start again
+ * where `carrier`.
+ */
+function jobsOut(
+	room: Room,
+	out: readonly Out[],
+	unsaid = 0,
+	carrier = true,
+): void {
+	stops.push(
+		answerRestartCarries(room.events, (of) => carrier && of === SESSION),
+		announceJobHost(room.events, {
+			start: () => ({}) as never,
+			pending: () => out.length + unsaid,
+			running: () => out,
+			holds: (goes = () => true) =>
+				out.filter(({ work }) => work === undefined || !goes(work)),
+		}),
+	);
+}
+
+// A wait for word is a job, and every job held a start: a wait may
+// now stand until word comes, so a session with one out would keep
+// the code it runs for as long.
+describe("a seat with jobs out as its node lays another harness", () => {
+	it.each<[string, Out[]]>([
+		["a wait for word", [WAIT]],
+		[
+			"a wait that stands until word comes",
+			[{ ...WAIT, work: { ...WAIT.work, kind: SENSE_WAIT_WORK, still: true } }],
+		],
+		["a bash call within its watch", [call(MINUTE)]],
+		["a wait and a call", [WAIT, call(MINUTE)]],
+	])("goes with %s out, its quit marked to carry", async (_what, out) => {
+		const room = seat({ spreadMs: MINUTE });
+		jobsOut(room, out);
+
+		room.follower?.consider(true);
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(quitsToStartAgain(room.log), "its quit carries them").toBe(true);
+	});
+
+	it.each<[string, Out[], number, boolean]>([
+		["a wait where no job workflow carries at a start", [WAIT], 0, false],
+		["a review round beside its wait", [WAIT, ROUND], 0, true],
+		[
+			"a job naming nothing to take up",
+			[{ ...WAIT, work: undefined }],
+			0,
+			true,
+		],
+		["a bash call past its watch", [call(CALLS_WATCHED_MS)], 0, true],
+		["an end not yet said beside its wait", [WAIT], 1, true],
+	])("stays with %s", async (_what, out, unsaid, carrier) => {
+		const room = seat({ spreadMs: MINUTE });
+		jobsOut(room, out, unsaid, carrier);
+
+		room.follower?.consider(true);
+		await quietFor(LOOK_MS);
+
+		expect(room.asked, "its node is asked nothing").toEqual([]);
+		expect(room.whys()).toEqual([
+			"another harness is laid, and background jobs are out, so it keeps the code it runs",
+		]);
+		expect(quitsToStartAgain(room.log), "no quit of it carries").toBe(false);
+	});
+
+	it("takes its mark back where its quit doesn't hold", async () => {
+		const room = seat({ spreadMs: MINUTE });
+		jobsOut(room, [WAIT]);
+		room.state.quitHolds = false;
+
+		room.follower?.consider(true);
+
+		await until("the seat to try its quit", () => room.quits.length > 0);
+		expect(quitsToStartAgain(room.log), "a later quit is a quit").toBe(false);
 	});
 });

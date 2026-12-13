@@ -47,6 +47,7 @@ import {
 	proposedKey,
 } from "../../lib/mesh/looks/own-changes.ts";
 import { INTENTS } from "../../lib/mesh/message.ts";
+import { SENSE_WAIT_WORK } from "../../lib/mesh/sense.ts";
 import { findSenseWatcher } from "../../lib/mesh/sense-watch.ts";
 import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
@@ -94,7 +95,6 @@ import {
 } from "./tools/send.ts";
 import {
 	carriedCell,
-	SENSE_WAIT_WORK,
 	type SenseParams,
 	type SenseState,
 	sense,

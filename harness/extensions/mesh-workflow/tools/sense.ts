@@ -57,7 +57,12 @@
 
 import type { CarriedWork, Job, JobCarry } from "../../../lib/jobs/index.ts";
 import type { Taking } from "../../../lib/jobs/take-up.ts";
-import { SENSES_MOST, type Sense, senseOf } from "../../../lib/mesh/sense.ts";
+import {
+	SENSE_WAIT_WORK,
+	SENSES_MOST,
+	type Sense,
+	senseOf,
+} from "../../../lib/mesh/sense.ts";
 import {
 	type HeldBackSaid,
 	hearingHeldBack,
@@ -147,9 +152,6 @@ export interface Sensing extends Waiting {
 	 */
 	readonly judgedWithin?: number;
 }
-
-/** The kind a carried wait is written down as. */
-export const SENSE_WAIT_WORK = "mesh-sense-wait";
 
 /** A wait as a move writes it down. */
 interface CarriedWait extends CarriedWork {
