@@ -43,19 +43,32 @@ const OWN = {
 };
 
 // What a press became, by what the door exited with (the harness's
-// scripts/pi-here.ts): 0 marked him back, 1 marked nothing and said why,
-// and 3 is a machine that keeps no mark, which is offered no press again.
-// Anything else is a fault of ours: 2 is the door asked wrongly, 64
-// say-back asked wrongly, and the rest a program that couldn't run.
-const KINDS = { 0: "back", 1: "refused", 3: "never" };
+// scripts/pi-here.ts): 0 marked him back, 20 marked nothing and said
+// why, and 21 is a machine that keeps no mark, which is offered no press
+// again. say-back ends 20 too where it finds no door to ask. Anything
+// else is a fault of ours: 2 is the door asked wrongly, 64 say-back asked
+// wrongly, and the rest a program that couldn't run.
+const KINDS = { 0: "back", 20: "refused", 21: "never" };
+
+// What an older door exited with for those two, before they had numbers
+// of their own: 1 and 3. Node itself ends 1 where the door never ran (a
+// parse error, a throw, a file that isn't there), so a crash read as the
+// door's refusal, its last line said in the drawer as why (a council,
+// 2026-12-12). They are the door's only under its name: each of its
+// refusals ends stderr with one line that opens so (XL4N3E, 2026-12-13).
+const OLDER = { 1: "refused", 3: "never" };
+const DOORS = /^pi-here: /;
 
 // The word the row's note says for what a press became: a press that
 // took nothing off says so whatever stopped it, and the drawer says why.
 const NOTED = { back: "told", refused: "refused", never: "refused", fault: "refused" };
 
 // The most of a door's line that is kept. The door's longest, a refusal
-// naming a path, runs to some 330 characters.
+// naming a path, runs to some 330 characters. And the most of what a
+// fault left, which is every line: a stack of node's runs to some twenty
+// lines of eighty.
 const LINE_AT_MOST = 480;
+const FAULT_AT_MOST = 2000;
 
 // The name a program opens its line with: the door's, and say-back's.
 const NAMED = /^(pi-here|say-back): /;
@@ -100,23 +113,58 @@ function reading(clockAt, madeAt) {
     return Number.isFinite(clockAt) ? Math.max(clockAt, madeAt) : madeAt;
 }
 
-// What a press on the row became: its kind, read from the door's exit
-// alone (`code`), and the door's line, the last it or say-back said
-// (`said`, everything either wrote), without the program's name, held to
-// one line of plain characters and cut, since it is said in the drawer
-// and written in the journal. An exit that names a member every object
+// The lines a stream bore that say anything, each trimmed.
+function lines(stream) {
+    return String(stream ?? "").split("\n").map(one => one.trim()).filter(one => one !== "");
+}
+
+// A line in plain characters, each other said as a space.
+function plain(text) {
+    return Array.from(text,
+        each => each.charCodeAt(0) < 32 || each.charCodeAt(0) === 127 ? " " : each).join("")
+        .trim();
+}
+
+// The kind of what a press became, by its exit (`code`) and the last
+// line stderr bore (`last`). An exit that names a member every object
 // has, as "constructor" does, is a fault like any other unknown.
-function pressed(code, said) {
-    const kind = KINDS[String(code)];
-    const lines = String(said ?? "").split("\n").map(one => one.trim())
-        .filter(one => one !== "");
-    const last = lines.length > 0 ? lines[lines.length - 1] : "";
-    const plain = Array.from(last.replace(NAMED, ""),
-        each => each.charCodeAt(0) < 32 || each.charCodeAt(0) === 127 ? " " : each).join("");
-    return {
-        kind: typeof kind === "string" ? kind : "fault",
-        line: plain.trim().slice(0, LINE_AT_MOST)
-    };
+function kindOf(code, last) {
+    const named = KINDS[String(code)];
+    if (typeof named === "string") {
+        return named;
+    }
+    const older = DOORS.test(last) ? OLDER[String(code)] : undefined;
+    return typeof older === "string" ? older : "fault";
+}
+
+// What a fault left, for the journal alone: every line of the stream
+// (`left`), as the program wrote each, its name kept, and cut with the
+// whole length said. The last line of a crash of node's is its version.
+function faulted(left) {
+    const whole = left.map(plain).join(" | ");
+    return whole.length <= FAULT_AT_MOST ? whole
+        : `${whole.slice(0, FAULT_AT_MOST)} (cut, of ${whole.length} characters)`;
+}
+
+// What a press on the row became: its kind, read from the door's exit
+// (`code`), and its line. For a press the door answered that is the last
+// line the door or say-back said, on stdout (`out`) where it marked him
+// back and on stderr (`err`) where it didn't, and on the other stream
+// where that one bore none, without the program's name, held to one line
+// of plain characters and cut, since it is said in the drawer and
+// written in the journal. For a fault it is all stderr bore, or all
+// stdout did where stderr bore nothing, which only the journal says.
+function pressed(code, out, err) {
+    const said = lines(out);
+    const failed = lines(err);
+    const kind = kindOf(code, failed.length > 0 ? failed[failed.length - 1] : "");
+    if (kind === "fault") {
+        return { kind, line: faulted(failed.length > 0 ? failed : said) };
+    }
+    const first = kind === "back" ? said : failed;
+    const from = first.length > 0 ? first : said.concat(failed);
+    const last = from.length > 0 ? from[from.length - 1] : "";
+    return { kind, line: plain(last.replace(NAMED, "")).slice(0, LINE_AT_MOST) };
 }
 
 // The row's note through a press (`press`, whether one is being asked

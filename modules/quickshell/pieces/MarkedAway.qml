@@ -188,33 +188,34 @@ Piece {
         heard[part] = value;
         Qt.callLater(piece.saySettled);
     }
-    // A press is concluded once its exit and both its streams are told.
-    // The line is the last the door said, on stdout where it marked him
-    // back and on stderr where it didn't. A program that couldn't be
-    // started ends neither stream and tells no exit, only that it no
-    // longer runs, and is concluded as a fault of ours.
+    // A press is concluded once its exit and both its streams are told,
+    // and what it became is read from the three (AwayMark.js's pressed).
+    // A program that couldn't be started ends neither stream and tells
+    // no exit, only that it no longer runs, and is concluded as a fault
+    // of ours.
     function saySettled() {
         if (!asking)
             return;
         if (!sayer.running && heard.code === undefined) {
-            concluded(-1, "couldn't be started");
+            concluded(-1, "", "couldn't be started");
             return;
         }
         if ([heard.code, heard.out, heard.err].includes(undefined))
             return;
-        concluded(heard.code, heard.code === 0 ? `${heard.err}\n${heard.out}`
-            : `${heard.out}\n${heard.err}`);
+        concluded(heard.code, heard.out, heard.err);
     }
     // What the press became is kept for the row and its drawer, and
     // written in the journal, which is all that tells afterwards why a
     // mark still stood: the row forgets a press as the mark comes off,
-    // and keeps none that ends once its mark is gone.
-    function concluded(code, said) {
-        const became = AwayMark.pressed(code, said);
+    // and keeps none that ends once its mark is gone. A fault is written
+    // as one, with all its program left, since the drawer says none of it.
+    function concluded(code, out, err) {
+        const became = AwayMark.pressed(code, out, err);
+        const ended = became.kind === "fault" ? `${code} by a fault` : code;
         if (became.kind === "back")
             console.info(`launcher: said back at the desk: ${became.line}`);
         else
-            console.warn(`launcher: the press to say he's back ended ${code}: ${became.line}`);
+            console.warn(`launcher: the press to say he's back ended ${ended}: ${became.line}`);
         never = never || became.kind === "never";
         asking = false;
         press = active && Sessions.markedSince === askedOver ? became : null;
