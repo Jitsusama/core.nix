@@ -29,8 +29,8 @@
 //! background command it hands off ([`waiting`]), one this machine's
 //! harness notes jobs out for, as a wait, a fleet or a round
 //! ([`with_jobs`]), or one whose presence lists what it `waits` on, is
-//! never told. Leases don't cross links and the notes are this
-//! machine's, so a lane elsewhere is judged by its presence alone.
+//! never told. Such leases cross no link and the notes are this machine's,
+//! so a lane elsewhere is judged by its presence and any kept here by its id.
 //!
 //! Only the node of the machine where a cell runs tells it, so a start
 //! relayed from one machine and booked on both is told once. An owner

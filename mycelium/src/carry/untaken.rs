@@ -19,14 +19,15 @@ pub enum Untaken {
 }
 
 impl Untaken {
-    /// The find's line for a carry of `quest` to `to` whose starts
-    /// weren't found taken.
-    pub(super) fn said(&self, quest: &str, to: &str) -> String {
+    /// The find's line for a carry of `quest` from `here` to `to`
+    /// whose starts weren't found taken. A node that couldn't say is
+    /// named by its machine, `here`, since the line may be read on
+    /// another machine than the one whose node was asked.
+    pub(super) fn said(&self, quest: &str, here: &str, to: &str) -> String {
         match self {
             Self::Refused(why) => format!("{}{why}", refused_opens(quest, to)),
             Self::Unasked(why) => format!(
-                "{}this machine's node couldn't say whether {to} would start its sessions: \
-                 {why}",
+                "{}{here}'s node couldn't say whether {to} would start its sessions: {why}",
                 unasked_opens(quest)
             ),
         }
