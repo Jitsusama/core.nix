@@ -1210,9 +1210,9 @@ impl<Out: Write> Window<Out> {
             self.pointer = pointer;
         }
         let frame = self.frame();
-        // What this frame tells him that the last didn't is kept where
-        // it can be read once the line has moved on.
+        // What this frame tells him that the last didn't is kept to be read later.
         self.journal.drawn(&self.cell, self.modes.note.as_deref());
+        self.journal.listed(&self.cell, self.floating());
         self.tells();
         if let Some(why) = self.modes.unkept() {
             self.journal.failed(&why);
