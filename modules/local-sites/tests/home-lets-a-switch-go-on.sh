@@ -7,10 +7,13 @@
 # the switch goes on, and says in a line of its own how the home stands and
 # when it builds again: where a home was built before, that it wasn't built
 # and the last one still serves; where none was, that one was built past
-# what the builder said. Over any other failure, here a builder that ends 1
-# in the real one's place, the switch ends at the home's step, and says no
-# such line. The builder is the word of the step that ends home.py. Every
-# case runs, so one failure names each case that fails.
+# what the builder said. So it does over the sites' folder, here a folder
+# standing where a list of the home's goes. On a sound record the switch
+# goes on with no such line, the builder's own reaching standard output.
+# Over any other failure, here a builder that ends 1 in the real one's
+# place, the switch ends at the home's step, and says no such line. The
+# builder is the word of the step that ends home.py. Every case runs, so
+# one failure names each case that fails.
 set -o errexit -o nounset -o pipefail
 
 step=$(< "${1}")
@@ -78,6 +81,30 @@ none="and no home is built yet, so this one is built with none of the record's r
 went_on first "can't be opened (Is a directory), ${none}" \
   "the home was built past what is said above"
 [[ -s first/sites/index.html ]] || fail "first: no home was built"
+
+# The sites' folder is the sessions' to write as the record is, so a folder
+# standing where a file of the home's own goes is said, the rest is built,
+# and the switch goes on.
+mkdir -p held/sites/llms.txt
+echo '{"sites": []}' > held/sites/sites.json
+switched held
+went_on held "home: llms.txt in the sites' folder can't be written (Is a directory): passed over" \
+  "the home was built past what is said above"
+[[ -s held/sites/index.html ]] || fail "held: no home was built"
+
+# A sound record, which is every ordinary switch: the home is built, the
+# builder's own line reaches the switch's output, and the step says nothing.
+mkdir -p sound/sites
+echo '{"sites": []}' > sound/sites/sites.json
+switched sound
+said=$(< sound/said)
+if [[ ! -e sound/went-on ]]; then
+  fail "sound: the switch ended at the home's step, which said: ${said}"
+elif [[ -n ${said} ]]; then
+  fail "sound: the step said on standard error: ${said}"
+elif ! grep -q '^home: [0-9]* sites, ' sound/out; then
+  fail "sound: the builder's own line didn't reach the switch's output: $(< sound/out)"
+fi
 
 # Any other failure is the machine's own, and a switch is where it is seen.
 mkdir -p ends-1/sites
