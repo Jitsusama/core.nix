@@ -99,7 +99,7 @@ impl<S: Store> End<S> {
         if kind == crate::take::Kind::Mycelium && self.hears_a_proven_sibling() {
             return None;
         }
-        if self.worker || !self.homed.keeps_few() {
+        if self.worker || !self.homed.siblings() {
             return Some(self.refused(ask, "takes no build for"));
         }
         let (here, room) = (&self.here, &self.other);

@@ -1,5 +1,6 @@
-//! What the wait under a catch-up's cases refuses, and a line a
-//! catch-up leaves where two sessions answer to one address.
+//! What the wait under a catch-up's cases refuses, a line a
+//! catch-up leaves where two sessions answer to one address, and
+//! the record a link leaves that ends before a catch-up of its own.
 //!
 //! Our council on the cases of what a catch-up leaves (000020, 11
 //! December 2026) found that no case held either refusal of the
@@ -103,4 +104,43 @@ async fn a_catch_up_leaves_a_line_a_session_long_gone_holds_beside_one_that_ende
             far.machine
         );
     }
+}
+
+// A link's record names each word the last link held back or let
+// go within the week, thousands on a busy machine, and a link that
+// opens on it holds each to be judged. One that ends in order
+// before its first catch-up, as one taken over or dropped as it
+// opens does, has judged none and moved none: it leaves the record
+// as it stood, each word named, and says none let go.
+#[tokio::test]
+async fn a_link_that_ends_before_its_first_catch_up_leaves_the_record_it_opened_on_whole() {
+    let skiff = Memory::default();
+    let handed: BTreeSet<String> = (0..10_000)
+        .map(|n| recent(2 * 3_600_000, "TIDE01", n))
+        .collect();
+    skiff
+        .keep_held_back("tern", &handed, 0)
+        .expect("a memory store keeps");
+    let (skiff_end, far_reading, mut far_writing) =
+        skiff_over(skiff.clone(), |connection| connection, None);
+    let mut lines = BufReader::new(far_reading).lines();
+    says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Hello(_))).await;
+    drop((lines, far_writing));
+
+    let ended = tokio::time::timeout(PATIENCE, skiff_end).await;
+    assert!(
+        matches!(ended, Ok(Ok(_))),
+        "the link ends as tern leaves it: {ended:?}"
+    );
+    assert_eq!(
+        skiff.held_back("tern", 0),
+        handed,
+        "the record names each word it named as the link opened"
+    );
+    assert_eq!(
+        crate::lines::said_holding("let go"),
+        Vec::<String>::new(),
+        "and the end says none let go"
+    );
 }

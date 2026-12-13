@@ -101,6 +101,7 @@ mod stops;
 pub(crate) mod stubs;
 pub mod successor;
 mod takeover;
+mod told_few;
 pub mod too_old;
 mod twice;
 mod unbegun;
@@ -696,20 +697,6 @@ impl Homed {
         !matches!(self.here, Here::Lasting | Here::Held)
     }
 
-    /// Whether this end tells the other of no more than
-    /// [`stubs::MOST_FROM`] of its machine's sessions: it declares itself
-    /// a worker, and the other end did too, or has yet to say its
-    /// machine, which an end that takes facts does as the link opens.
-    /// Never so the end that made this machine, which is its home
-    /// whatever it declares, and is told every session.
-    const fn tells_few(&self) -> bool {
-        !self.made
-            && matches!(
-                (self.here, self.there),
-                (Here::Worker, There::Unheard | There::Worker)
-            )
-    }
-
     /// Whether the other end, no worker by its way in, reads a
     /// session on a quest kept home as it reads any
     /// ([`End::as_read`]): only where this end would share every
@@ -759,15 +746,6 @@ impl Homed {
             || (hears && matches!(self.there, There::Nothing))
     }
 
-    /// Whether this end keeps no more than [`stubs::MOST_FROM`] of the
-    /// other end's sessions, whatever it tells: both declare themselves
-    /// workers, and the other end didn't make this machine. An end that
-    /// keeps to this protocol tells no more ([`Self::tells_few`]), so
-    /// only one that doesn't is held to it here.
-    const fn keeps_few(&self) -> bool {
-        !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
-    }
-
     /// Whether the other end has yet to say its machine, so that nothing
     /// it says goes ahead of that word ([`next_unheard`]), or has yet
     /// to say what it declares while this end refuses what it asks
@@ -806,16 +784,6 @@ impl Homed {
     /// way this end reached it ([`Reached::KeepingCopies`]).
     const fn keeps_copies(&self) -> bool {
         matches!(self.reached, Reached::KeepingCopies)
-    }
-
-    /// Whether the two ends are sibling rooms, as far as each has said:
-    /// this machine declares itself a worker, the other end said its
-    /// machine declares itself one too, and it didn't make this one.
-    /// An end yet to say either is none yet: it may be a lasting
-    /// machine, which is told each session whole, where a sibling is
-    /// told as far as its own work with them ([`End::as_read`]).
-    const fn siblings(&self) -> bool {
-        !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
     }
 
     /// Whether this end's machine declares itself a worker, as every
@@ -2034,9 +2002,9 @@ impl Sends {
                 "{here} has yet to say whether it is a worker, and {unproven}, {not_yet}"
             )),
             Self::Held => Some(format!(
-                "{here} is held by its reach until {here}'s node answers what networks it \
-                 guards, which {here}'s end asks of it at each keep of the link, and where \
-                 none comes ask whoever started {here}'s node; and {unproven}, {not_yet}"
+                "{here} is held by its reach until its node says what networks it guards, \
+                 and where none comes ask whoever started that node; its end asks that \
+                 node at each keep of the link, and {unproven}, {not_yet}"
             )),
             Self::Unproven => Some(format!("{here} is a worker, and {unproven}, {worker}")),
         }
@@ -5220,7 +5188,7 @@ impl<S: Store> End<S> {
     /// are told nothing that proof would not lift
     /// ([`Self::hears_a_proven_sibling`]).
     fn unproved_beside(&self, why: String) -> String {
-        if self.worker || !self.homed.keeps_few() {
+        if self.worker || !self.homed.siblings() {
             return why;
         }
         self.unproved(why)
@@ -5302,7 +5270,7 @@ impl<S: Store> End<S> {
 
     /// Whether the other end is a sibling a pinned key proved: both
     /// machines declare themselves workers, the other neither made this
-    /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
+    /// one nor is its worker by its way in ([`Homed::siblings`]), and
     /// either the key its link came in by proved its name
     /// ([`Self::proven`]) or it is the machine this node's own dial of
     /// a line of its SSH file reached ([`Dialled::Line`]). Of two rooms
@@ -5320,7 +5288,7 @@ impl<S: Store> End<S> {
     /// sibling until one of them bears its name out
     /// ([`Self::proved`]).
     const fn hears_a_proven_sibling(&self) -> bool {
-        !self.worker && self.homed.keeps_few() && self.proved()
+        !self.worker && self.homed.siblings() && self.proved()
     }
 
     /// Whether what this end sends the other is judged as a send to a
@@ -5332,8 +5300,14 @@ impl<S: Store> End<S> {
     /// hears, or for a peer none of them says it is, is of no use
     /// there, and a room that links its siblings sent each of them
     /// every such line it held.
+    ///
+    /// Not so a machine a reach holds, though this end tells it few
+    /// ([`Homed::few_by_a_hold`]): it may be one of the person's own,
+    /// and a line kept from it would have to outlast its hour, the
+    /// link and this end to cost that machine nothing once the hold
+    /// lifts. So it is sent each line as it was before its hold.
     const fn sends_to_a_worker(&self) -> bool {
-        self.worker || self.homed.tells_few()
+        self.worker || (self.homed.tells_few() && !self.homed.few_by_a_hold())
     }
 
     /// What this end does with a word its machine heard over a link,
@@ -5653,7 +5627,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
-        let few = (few, self.most_between_workers());
+        let few = (few, self.most_between_workers(), self.homed.few_by_a_hold());
         let relinked = self.keep_machine(said);
         self.keep_few()?;
         self.follow_awaited();
@@ -5966,7 +5940,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
-        let few = (few, self.most_between_workers());
+        let few = (few, self.most_between_workers(), self.homed.few_by_a_hold());
         self.homed.said(&machine, &self.guarded.now());
         self.keep_few()?;
         self.rehome();
@@ -6627,10 +6601,10 @@ impl<S: Store> End<S> {
         self.relink(&reading, writing).await?;
         // A room beside this one is told as a worker is: whole only
         // what works with a session of its own, or that one of its
-        // own leads.
+        // own leads. So is a machine held by its reach.
         let interest = if self.worker {
             Some(interest::Interest::of(&reading, &self.other))
-        } else if self.homed.siblings() {
+        } else if self.homed.told_as_beside() {
             Some(interest::Interest::beside(&reading, &self.other))
         } else {
             None
@@ -6840,14 +6814,16 @@ impl<S: Store> End<S> {
     }
 
     /// Leaves in `living`, this machine's sessions, no more than a
-    /// worker tells another ([`Self::most_between_workers`]) where both
-    /// ends declare themselves workers ([`Homed::tells_few`]), as a home
+    /// worker tells another ([`Self::most_between_workers`]) where this
+    /// end tells few ([`Homed::tells_few`]), as a home
     /// tells a room no more of another room's: those the other end was
     /// told before keep their place, so one new can't end a living
     /// session there, the rest go in the order of their ids, and each
     /// left out is named to the log once while it is. One told before
     /// and left out now ends at the other end, as one that ended here
-    /// does.
+    /// does, but where a reach holds the other machine
+    /// ([`Homed::few_by_a_hold`]): each it was told keeps its place
+    /// there, past the most, until it is heard to be a worker.
     ///
     /// Of those left in, the first [`stubs::MOST_FROM`] are told whole,
     /// and each past them is marked `light`, told as who it is alone
@@ -6891,9 +6867,11 @@ impl<S: Store> End<S> {
             .map(|session| (!self.sent.contains_key(session), session.clone()))
             .collect();
         told.sort();
+        let kept = self.homed.few_by_a_hold();
         let untold: HashSet<String> = told
             .split_off(most.min(told.len()))
             .into_iter()
+            .filter(|(unsent, _)| *unsent || !kept)
             .map(|(_, session)| session)
             .collect();
         let mut whole: Vec<(bool, String)> = told
@@ -6911,10 +6889,10 @@ impl<S: Store> End<S> {
             living.remove(session);
             if !self.untold.contains(session) {
                 said!(
-                    "{} isn't told of {}, living here: a worker tells another of {} of its \
-                     sessions",
+                    "{} isn't told of {}, living here: a worker tells {} of {} of its sessions",
                     self.other,
                     crate::declared::controls_escaped(session),
+                    self.homed.told_few_as(),
                     most
                 );
                 if self.sent.contains_key(session) {
@@ -6936,10 +6914,11 @@ impl<S: Store> End<S> {
     /// worker, and the most of them that one keeps: [`stubs::MOST`]
     /// where the other end says it tells and keeps so `many`, as this
     /// one does, and has declared itself a worker, and
-    /// [`stubs::MOST_FROM`] with an end older than that or yet to say
-    /// its machine. Whoever that turns out to be is so told none cut
-    /// ahead of its word: a lasting machine would let go the leases of
-    /// each, and what it kept of it, until told it whole.
+    /// [`stubs::MOST_FROM`] with an end older than that, held by its
+    /// reach or yet to say its machine. Whoever that turns out to be
+    /// is so told none cut ahead of its word: a lasting machine would
+    /// let go the leases of each, and what it kept of it, until told
+    /// it whole.
     const fn most_between_workers(&self) -> usize {
         if self.said.many && self.homed.both_work() {
             stubs::MOST
@@ -6956,7 +6935,9 @@ impl<S: Store> End<S> {
     /// is heard to be a worker ([`Self::fewer`]), but for those it is
     /// told now as one that keeps more
     /// ([`Self::most_between_workers`]): `few` carries the most it was
-    /// told before with whether it was told few. What was held back
+    /// told before with whether it was told few, and whether only for
+    /// a hold ([`Homed::few_by_a_hold`]), past which each it was told
+    /// and kept so ends there. What was held back
     /// from it as from a
     /// worker ([`Self::sends_to_a_worker`]) is judged again as well
     /// once it isn't one, rather than at the next minute's keep, and
@@ -6975,13 +6956,13 @@ impl<S: Store> End<S> {
     /// first caught up is judged by that catch-up.
     async fn retell(
         &mut self,
-        few: (bool, usize),
+        few: (bool, usize, bool),
         waited: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (few, most) = few;
+        let (few, most, held) = few;
         let moved = few != self.homed.tells_few();
-        let more = most != self.most_between_workers();
+        let more = most != self.most_between_workers() || held != self.homed.few_by_a_hold();
         // What a quest kept home keeps from an end moves with what
         // the end is known to be.
         let read_moved = self.reads_moved();
@@ -6992,7 +6973,7 @@ impl<S: Store> End<S> {
         // worker by its way in never turns: it is told by what its
         // sessions work in from the first pass, before which this
         // end's own machine goes.
-        let turned = !self.worker && self.judging.interest.is_some() != self.homed.siblings();
+        let turned = !self.worker && self.judging.interest.is_some() != self.homed.told_as_beside();
         if turned {
             self.pacing.unsent();
         }
@@ -7008,7 +6989,12 @@ impl<S: Store> End<S> {
             }
         }
         let settled = waited && !self.waits_on_a_word() && self.hearing.caught_up.is_some();
-        if settled || (moved && few && !self.sends_to_a_worker()) {
+        // It was sent to as a worker by what it was taken for, and
+        // is no more: a machine now held by its reach with them,
+        // which is told few and sent each line.
+        let as_a_worker = self.homed.tells_few() && !self.homed.few_by_a_hold();
+        let whole_now = few && !held && !as_a_worker;
+        if settled || (whole_now && !self.worker) {
             self.held_back.judge_aged_again();
         }
         if settled && !self.held_back.is_empty() {
@@ -7016,7 +7002,7 @@ impl<S: Store> End<S> {
             let held = self.held_back.ids().cloned().collect();
             return self.send_messages(held, writing, true).await;
         }
-        self.send_held_back(moved && few, writing).await
+        self.send_held_back(whole_now, writing).await
     }
 
     /// Whether what this end heard over a link waits, held back, on
@@ -7359,7 +7345,9 @@ impl<S: Store> End<S> {
         .map_err(io::Error::other)?;
         self.parks_ended = ended;
         let living = self.living_in(&reading, &held);
-        self.joined = if self.sends_to_a_worker() {
+        // No end told few is told what a holder counts, a machine a
+        // reach holds among them, though it is sent each line.
+        self.joined = if self.worker || self.homed.tells_few() {
             HashMap::new()
         } else {
             held.iter()

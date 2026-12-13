@@ -284,10 +284,20 @@ fn a_held_end_refuses_the_asks_of_each_end_not_known_to_be_lasting_that_didnt_ma
     let refused = |homed: &Homed| homed.refuses_asks() || homed.hears_a_worker();
     for made in [false, true] {
         for there in [There::Unheard, There::Awaited, There::Unsaid] {
+            let homed = before(there, made);
             assert_eq!(
-                refused(&before(there, made)),
+                homed.here,
+                Here::Held,
+                "skiff says a reach and its node gave no answer, so it is held"
+            );
+            assert_eq!(
+                homed.refuses_asks(),
                 !made,
                 "{there:?}, which made it: {made}"
+            );
+            assert!(
+                !homed.hears_a_worker(),
+                "and takes {there:?} for no worker, which made it: {made}"
             );
         }
         let after = |other: Option<&crate::declared::Declared>| {
@@ -305,9 +315,11 @@ fn a_held_end_refuses_the_asks_of_each_end_not_known_to_be_lasting_that_didnt_ma
 // The same council: a held end that asks no quest over a link
 // nothing proves, and one that answers none to a machine beside
 // it, each said only «ask again», which works only once its node
-// answers what it guards. Each says whose answer is waited on,
-// that the end asks it at each keep and who to ask where none
-// comes, before the words a node reads such a refusal by.
+// answers what it guards. Each says whose answer is waited on and
+// who to ask where none comes, before the words a node reads such
+// a refusal by: who to ask first, since a node keeps of a
+// machine's why only its first letters, and the one that asks says
+// after it that its end asks at each keep.
 #[test]
 fn a_held_end_that_asks_or_answers_no_quest_says_whose_answer_it_waits_on_and_who_to_ask() {
     let (unanswered, cove) = (Guarded::of_no_node(), reaches("cove"));
@@ -316,22 +328,235 @@ fn a_held_end_that_asks_or_answers_no_quest_says_whose_answer_it_waits_on_and_wh
     assert_eq!(
         asks.as_deref(),
         Some(
-            "skiff is held by its reach until skiff's node answers what networks it guards, \
-             which skiff's end asks of it at each keep of the link, and where none comes ask \
-             whoever started skiff's node; and neither a key nor a line of skiff's SSH file \
-             proves this link is tern's, so no quest is asked of it yet; ask again"
+            "skiff is held by its reach until its node says what networks it guards, and where \
+             none comes ask whoever started that node; its end asks that node at each keep of \
+             the link, and neither a key nor a line of skiff's SSH file proves this link is \
+             tern's, so no quest is asked of it yet; ask again"
         )
     );
     for proven in [false, true] {
         assert_eq!(
             beside_told(&held, proven).as_deref(),
             Some(
-                "skiff answers tern, a machine beside it, once skiff's node has answered what \
-                 networks it guards, which skiff's end asks of it at each keep of the link \
-                 until an answer comes, and where none comes ask whoever started skiff's \
-                 node; ask again"
+                "skiff answers no machine beside it until its node says what it guards, and \
+                 where none comes ask whoever started that node; ask again"
             ),
             "proven {proven}"
         );
     }
+}
+
+/// Whether `homed` tells the other end each session as a worker
+/// beside it reads one.
+fn told_beside(homed: &Homed) -> bool {
+    homed.told_as_beside()
+}
+
+/// Whether `homed` tells the other end few only for a hold.
+fn few_held(homed: &Homed) -> bool {
+    homed.few_by_a_hold()
+}
+
+// A reach holds a machine to a worker's rules and gives it none of
+// a worker's standing, and nothing a hold takes may be lost when
+// it lifts. So a worker's end tells a held machine no more of its
+// sessions than it tells a worker, each as a worker beside reads
+// one, which it undoes whole once the machine is judged one of the
+// person's own; it keeps each session a held machine says, since
+// nothing asks again for one left out; and it takes none for a
+// sibling. An end whose own machine is held answers each as one
+// yet to learn what it declares does: what it left out, let go or
+// said ended would cost a lasting machine for a hold of a minute.
+// The end that made this machine is its home through all of it.
+#[test]
+fn an_end_tells_a_held_machine_few_keeps_all_it_says_and_takes_none_for_a_sibling() {
+    let (unanswered, cove, plain) = (
+        Guarded::of_no_node(),
+        reaches("cove"),
+        crate::declared::Declared::default(),
+    );
+    let asked = |homed: &Homed| {
+        let told = (homed.tells_few(), told_beside(homed));
+        (told, homed.keeps_few(), homed.siblings())
+    };
+    let of = |own: &crate::declared::Declared, other: &crate::declared::Declared, made: bool| {
+        asked(&taken(Some(own), Some(other), &unanswered, made))
+    };
+    let (few_beside, neither) = ((true, true), (false, false));
+    assert_eq!(
+        of(&paid(), &cove, false),
+        (few_beside, false, false),
+        "a worker's end, of a held machine"
+    );
+    assert_eq!(
+        of(&paid(), &paid(), false),
+        (few_beside, true, true),
+        "two workers"
+    );
+    let others = [
+        (&paid(), "a worker"),
+        (&cove, "a held machine"),
+        (&plain, "a lasting one"),
+    ];
+    for (other, what) in others {
+        assert_eq!(
+            of(&cove, other, false),
+            (neither, false, false),
+            "an end whose own machine is held, of {what}"
+        );
+    }
+    assert_eq!(
+        of(&plain, &cove, false),
+        (neither, false, false),
+        "a lasting end, of a held machine"
+    );
+    for (own, other) in [(&cove, &paid()), (&cove, &cove), (&paid(), &cove)] {
+        assert_eq!(
+            of(own, other, true),
+            (neither, false, false),
+            "the end that made this machine is its home: {own:?}, {other:?}"
+        );
+    }
+    // What the other end is taken for before it has said what it
+    // declares: a worker's end tells one yet to say its machine few,
+    // whole, and no other; a held end tells none of them few.
+    let before = |here: Here, there: There| {
+        asked(&Homed::new(true, here, there, false, Reached::AsItDeclares))
+    };
+    for there in [
+        There::Unheard,
+        There::Awaited,
+        There::Unsaid,
+        There::Nothing,
+    ] {
+        let few = matches!(there, There::Unheard);
+        assert_eq!(
+            before(Here::Worker, there),
+            ((few, false), false, false),
+            "a worker's end, of an end {there:?}"
+        );
+        assert_eq!(
+            before(Here::Held, there),
+            (neither, false, false),
+            "a held end, of an end {there:?}"
+        );
+    }
+}
+
+// Only a hold has a worker's end keep what it told a machine past
+// the few and send it each line all the same: of a machine yet to
+// be heard, of a worker and of a lasting one it tells and sends as
+// before, as does every end that isn't a worker's or that made
+// this machine.
+#[test]
+fn only_a_workers_end_that_didnt_make_a_machine_held_by_its_reach_tells_it_few_for_a_hold() {
+    let (unanswered, cove, plain) = (
+        Guarded::of_no_node(),
+        reaches("cove"),
+        crate::declared::Declared::default(),
+    );
+    let for_a_hold = |own: &crate::declared::Declared, other: &crate::declared::Declared, made| {
+        few_held(&taken(Some(own), Some(other), &unanswered, made))
+    };
+    assert!(
+        for_a_hold(&paid(), &cove, false),
+        "a worker's end tells a held machine few for its hold"
+    );
+    let no_holds = [
+        (&paid(), &paid(), false),
+        (&cove, &cove, false),
+        (&cove, &paid(), false),
+        (&plain, &cove, false),
+        (&paid(), &cove, true),
+    ];
+    for (own, other, made) in no_holds {
+        assert!(
+            !for_a_hold(own, other, made),
+            "and no other end does: {own:?}, {other:?}, made {made}"
+        );
+    }
+    let theres = [There::Unheard, There::Awaited, There::Unsaid];
+    for there in theres
+        .into_iter()
+        .chain([There::Nothing, There::Worker, There::Lasting])
+    {
+        assert!(
+            !few_held(&Homed::new(
+                true,
+                Here::Worker,
+                there,
+                false,
+                Reached::AsItDeclares
+            )),
+            "nor a worker's end of an end {there:?}, which no reach holds"
+        );
+    }
+}
+
+// Nothing failed where an end that is not held was told what a
+// held one is. One that would be a machine beside tern once its
+// own node has said whether it is a worker says so in the words a
+// node reads such a refusal by, and says nothing of the networks
+// a node guards; and a held end says of a link nothing proves, or
+// of an end that is neither, what any end does.
+#[test]
+fn an_end_that_is_not_held_answers_no_quest_in_the_words_it_had_and_names_no_guard() {
+    use asks::quests::{Beside, no_quest_beside};
+    assert_eq!(
+        no_quest_beside(Beside::NotYet, false, "skiff", "tern").as_deref(),
+        Some(
+            "skiff answers tern, a machine beside it, once skiff's node has said whether \
+             skiff is a worker; ask again"
+        ),
+        "an end that is not held, yet to learn whether its own machine is a worker"
+    );
+    for stands in [Beside::Unproven, Beside::Neither, Beside::Given, Beside::Is] {
+        assert_eq!(
+            no_quest_beside(stands, true, "skiff", "tern"),
+            stands.refusal("skiff", "tern"),
+            "a held end, standing {stands:?}"
+        );
+    }
+}
+
+/// The letters a node keeps of why a machine beside answered
+/// nothing, where the why says to ask again: a source case holds
+/// this to the node's own count.
+const A_NODE_KEEPS: usize = 186;
+
+/// The letters a node says such a why whole within, held to the
+/// node's own count by the same source case.
+const A_NODE_SAYS: usize = 200;
+
+// A held end's two refusals ran past the letters a node keeps of
+// one machine's why, so a session read each cut before who to ask
+// where that end's node never answers, which every refusal ends
+// by. Under names of the most letters a node takes a machine's
+// name by, each says who to ask within those letters, and ends by
+// the words a node keeps through its cut; and the one that answers
+// no quest is said whole.
+#[test]
+fn a_held_ends_refusals_say_who_to_ask_within_the_letters_a_node_keeps_of_a_why() {
+    use asks::quests::{Beside, no_quest_beside};
+    let most = crate::node::demand::MOST_NAME_BYTES;
+    let name = |first: &str| format!("{first}-{}", "n".repeat(most - 1 - first.len()));
+    let (here, other) = (name("skiff"), name("tern"));
+    let said = [
+        sends_a_quest(Here::Held, false).refusal(&here, &other),
+        no_quest_beside(Beside::NotYet, true, &here, &other),
+    ];
+    for why in said.map(|why| why.expect("a held end refuses each")) {
+        let kept: String = why.chars().take(A_NODE_KEEPS).collect();
+        let asks_whom =
+            (kept.split("ask whoever started").nth(1)).is_some_and(|rest| rest.contains("node"));
+        assert!(
+            asks_whom && why.ends_with("; ask again"),
+            "who to ask within the letters a node keeps, and to ask again last: {why}"
+        );
+    }
+    let answers = no_quest_beside(Beside::NotYet, true, &here, &other).unwrap_or_default();
+    assert!(
+        answers.chars().count() <= A_NODE_SAYS,
+        "a node says the refusal of an answer whole, under the longest names: {answers}"
+    );
 }
