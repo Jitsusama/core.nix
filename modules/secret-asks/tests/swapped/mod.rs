@@ -2,8 +2,9 @@
 //! before the asks are held, since its tree may be slow to read, and
 //! its asker writes the folder: it can take the ask away and write
 //! another under its id in that while, or write over it where it
-//! stands. Each case lays one such order and says which ask is left
-//! held, and what came of the yes.
+//! stands, with a look of the folder between or none. Each case lays
+//! one such order and says which ask is left held, and what came of
+//! the yes.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

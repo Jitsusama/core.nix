@@ -233,3 +233,32 @@ fn a_command_not_made_is_said_with_why_on_one_line_at_warning() {
         "the journal's line for a yes whose command couldn't be made"
     );
 }
+
+#[test]
+fn an_ask_a_yes_takes_in_is_said_in_words_as_one_looked_at_is() {
+    // A yes for another line than its ask's file draws takes that ask
+    // in and has it drawn again. The journal was told who asked for
+    // what only of an ask a look took in, so it named the first ask
+    // alone while the one written over it ran at the next yes (a
+    // council, 2026-12-13).
+    let stood = Stood::with_an_ask("taken-in-told");
+    let yes = stood.yes();
+    let first = std::fs::read_to_string(stood.file()).expect("the ask reads");
+    let mut ask: Value = serde_json::from_str(&first).expect("the ask is JSON");
+    ask["item"] = json!("another item");
+    std::fs::write(stood.file(), ask.to_string()).expect("the ask is written over");
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["code"], "changed",
+        "a yes for the line of an ask written over where it stood: {answer}"
+    );
+    let asked: Vec<String> = stood
+        .told_of(&stood.id)
+        .into_iter()
+        .filter(|line| line.contains(" asked by "))
+        .collect();
+    assert!(
+        asked.len() == 2 && asked[1].contains(" for another item to run "),
+        "the journal isn't told once of each ask held, the one a yes took in last: {asked:?}"
+    );
+}
