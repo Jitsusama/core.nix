@@ -49,9 +49,9 @@ areas sharing one would hide one from a reader:
   another machine: fed across a link this node dialled and kept by
   both nodes, stopped there where its asker or the link goes before
   its input ended, and refused, its link handed nothing, where that
-  machine dialled this node. A piece that waits at the node, no far
-  end having said it takes one, is none of the count its record
-  ends with.
+  machine dialled this node and its link here carries no input. A
+  piece that waits at the node, no far end having said it takes
+  one, is none of the count its record ends with.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
