@@ -2181,7 +2181,7 @@ fn room_unsaid(machine: &Machine) -> Option<Taint> {
 /// be shown whole ([`crate::balance::MOST_WHY_CHARS`]), with that no
 /// run is kept off, for eight names of the most letters a name has;
 /// one name alone is said with its key, so it is whole to
-/// twenty-three letters. The key is named and nothing urged: a why
+/// twenty letters. The key is named and nothing urged: a why
 /// is read by agents, and one told to tolerate the key would land a
 /// session that fails in its first minute.
 fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
@@ -2197,7 +2197,7 @@ fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
             format!("{LACK_SAID} {name} (key {LACKS}{name}); no run is kept off")
         } else {
             format!(
-                "{LACK_SAID} {name} and {} more, each by its own key; no run is kept off",
+                "{LACK_SAID} {name} and {} more, each by its key; no run is kept off",
                 many - 1
             )
         };
