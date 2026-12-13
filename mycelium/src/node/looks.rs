@@ -186,6 +186,14 @@ impl Looks {
         kept.out.values().any(|out| out.left && out.what == what)
     }
 
+    /// How many looks are out, given up on or not, each keeping
+    /// its thread and its place: none is counted once its thread
+    /// has ended.
+    #[cfg(test)]
+    pub(super) fn out(&self) -> usize {
+        locked(&self.kept).out.len()
+    }
+
     /// Refuses a look for `what` while every place is kept by a
     /// look given up on. Tells the log, at the first look asked
     /// once none given up on is out, that all have answered.
