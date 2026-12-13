@@ -3396,9 +3396,8 @@ struct End<S: Store> {
     /// What this link's keeps set aside of the messages held back,
     /// since its log last said so ([`set_aside`]).
     aside: set_aside::Gathered,
-    /// The lines of this machine's own sessions this link sent while
-    /// no session answering to their sender lived here, each to go
-    /// again behind that sender's presence ([`ahead`]).
+    /// The lines of this machine's own sessions this link sent ahead
+    /// of their sender's presence, each to go again behind it ([`ahead`]).
     ahead: ahead::Ahead,
     /// How many presences this link held unkept as its log last said
     /// so, and when that was; none while it holds none.
@@ -4776,8 +4775,8 @@ impl<S: Store> End<S> {
     /// `from`, and whether one standing elsewhere does. A sender is named
     /// by an address its presence lists, as the mesh writes it, or by
     /// its id. A stub another node told of a session as living on the
-    /// worker's machine is neither ([`stub_naming`]): a worker's words
-    /// come ahead of its presences as a link opens, so one signed with
+    /// worker's machine is neither ([`stub_naming`]): a worker's word
+    /// may come ahead of its sayer's presence, so one signed with
     /// that session's name waits for the worker's own word of it, which
     /// takes the stub's place.
     fn speaks_as(&self, from: &str, presences: &[store::Presence]) -> (bool, bool) {

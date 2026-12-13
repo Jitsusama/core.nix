@@ -31,9 +31,9 @@ back from it, a file for each part of it.
   usable by are in `usable.rs` in the folder above the one above
   until it moves in. Its cases are in `held_back/tests.rs`.
 - `owed.rs`: the lines sent ahead of their sayer's presence, which
-  are owed again once it is said. The remembering of one, what the
-  sessions here answer to, and the saying again, a keep's worth at
-  a time. What is kept of such lines is in `ahead.rs` in the folder
+  are owed again once it is said. The remembering of one, and the
+  saying again, a keep's worth at a time. What is kept of such
+  lines is in `ahead.rs` in the folder
   above the one above until it moves in.
 - `paths.rs`: the path this end names for a word its own machine's
   session said. The machines it goes on to, how many may be named,

@@ -4479,16 +4479,23 @@ Three seams shape a link:
   is judged again, whole, as each of its presences comes and at each
   look: a worker's node can say a session ended and say it again a
   moment later, and a worker says a message once to a link, but for
-  one case. A line of its own sessions that went while no session
-  answering to its sender lived on the worker, as a worker machine's do
-  whose link opens ahead of its seats after a start, is said again by
-  that link, once, behind a presence it says of such a session, at
-  most 200 between two keeps, and the worker's log says how many
-  went so. It goes as it did the first time, and the worker judges
-  it no more. This end judges it afresh, so one let go here at its
-  two minutes is taken then. One still owed as its sayer is said
-  ended goes not, and waits for a presence of such a session said
-  anew. The worker's link remembers at most 4096 such lines, each
+  one case. A line of its own sessions that went while the
+  worker's link stood by the presence of no session answering to
+  its sender, having said none or said it ended, is said again by
+  that link, once, behind a presence it says of such a session:
+  one that went while none lived on the worker, as lines do where
+  a link opens ahead of the sessions after a start, and one whose
+  sayer lived, where its link was told of the line before the
+  presence. One said under a name that, of the worker's living
+  sessions as it last read them, only ones it leaves this end
+  untold of answer to, past the most it tells another worker, is
+  not. Lines said again go at most 200 between two keeps, and the
+  worker's log says how many went so. Each goes as it did the first
+  time, and the worker judges it no more. This end judges it
+  afresh, so one let go here at its two minutes is taken then. One
+  still owed as its sayer is said ended goes not, and waits for a
+  presence of such a session said anew. The worker's link remembers
+  at most 4096 such lines, each
   for an hour from when the link sent it, as long as a line is
   held back, so none reaches this end as live hours on, and none
   its id says was sent over a day back. Its log says once when it
