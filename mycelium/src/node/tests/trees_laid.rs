@@ -430,7 +430,7 @@ pub(super) async fn carrying_to_tern_filled(
     shared.carry_starts = Some(Arc::default());
     if shared_room {
         let socket = dir.join("skiff").join("work.sock");
-        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
     }
     let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
     let mut made = made_by("/usr/bin/lend", "tern", stays);

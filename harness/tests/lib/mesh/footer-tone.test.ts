@@ -261,8 +261,9 @@ describe("a tone said as a try", () => {
 		node = "1:1";
 	});
 
-	const trier = () =>
+	const trier = (passes?: Set<string>) =>
 		toneTrier({
+			passes,
 			say: (footer) => said.push(footer),
 			read: () => {
 				const cell = cells.length > 1 ? cells.shift() : cells[0];
@@ -295,6 +296,42 @@ describe("a tone said as a try", () => {
 		}
 		return waited;
 	};
+
+	// A host is one process for every session it holds, and a try has
+	// pi draw its line again until it is over.
+	it("says tones at once, untried, at a node another trier of its process passed, and at no other", async () => {
+		const passes = new Set<string>();
+		cells = ["plain", "toned"];
+		trier(passes).offer(warns);
+		await passed();
+		said = [];
+		reads = 0;
+		const next = trier(passes);
+
+		next.offer(alerts);
+		await passed();
+		const there = { said: [...said], reads };
+		node = "2:2";
+		next.offer(warns);
+
+		expect(there).toEqual({ said: [alerts], reads: 0 });
+		expect(said.at(-1), "another node is tried for itself").toEqual(
+			untoned(warns),
+		);
+	});
+
+	// A try may fail for a node's slowness alone, so no failure is kept.
+	it("tries again at a node another trier of its process failed at", async () => {
+		const passes = new Set<string>();
+		cells = ["plain", "none"];
+		trier(passes).offer(warns);
+		await passed();
+		said = [];
+
+		trier(passes).offer(alerts);
+
+		expect(said).toEqual([untoned(alerts)]);
+	});
 
 	it("says the footer with no tone before any try has passed", async () => {
 		cells = ["none"];

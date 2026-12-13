@@ -302,6 +302,66 @@ describe("the person's look list, from show_person", () => {
 		);
 	});
 
+	// On 13 December a session on a worker machine showed two looks
+	// with choices, was told of each that it was on the person's list,
+	// and their list held the second alone.
+	it("says on a worker machine which look a later one stands over", async () => {
+		onQuest();
+		fixture.paths = { ...fixture.paths, looks: join(fixture.root, "looks") };
+		const { tools } = await startSession();
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, "/run/mycelium/worker.sock");
+		const show = async (over: object) =>
+			(await tools.get("show_person")?.execute("call-s", { ...pr, ...over }))
+				?.content[0]?.text ?? "";
+		const over = "so this one stands over the";
+		try {
+			const first = await show({ title: "The note to send" });
+			const second = await show({
+				target: "https://example.com/the-ruling",
+				title: "What was ruled",
+			});
+
+			expect(first, "a look that covers none says nothing of it").not.toContain(
+				over,
+			);
+			expect(second).toContain("On the person's look list: What was ruled.");
+			expect(second).toContain(
+				`${over} look raised before it: The note to send. It shows again once every look over it is answered or taken back.`,
+			);
+			const third = await show({
+				target: "https://example.com/the-third",
+				title: "A third",
+			});
+			expect(third).toContain(
+				`${over} 2 looks raised before it: The note to send; What was ruled. They show again one at a time, as each look over them is answered or taken back.`,
+			);
+			const beneath = await show({
+				kind: "page",
+				target: "https://example.com/to-read",
+				act: "Just See",
+				choices: undefined,
+				follows: undefined,
+			});
+			expect(beneath, "one that waits is over none").not.toContain(over);
+			sessionWants().end("approval");
+			const fresh = await show({
+				target: "https://example.com/afresh",
+				title: "Afresh",
+			});
+			expect(fresh, "wants ended whole are beneath nothing").not.toContain(
+				over,
+			);
+			const again = await show({
+				target: "https://example.com/afresh",
+				title: "Afresh",
+			});
+			expect(again, "nor is the look it replaces").not.toContain(over);
+		} finally {
+			sessionWants().end("approval");
+			vi.unstubAllEnvs();
+		}
+	});
+
 	// Council 000047, A: a look to read waits beneath what the session
 	// asks of him, and its session was told it was on his list.
 	it("says on a room that a look to read waits, where the session already asks him something", async () => {

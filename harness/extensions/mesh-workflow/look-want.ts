@@ -136,6 +136,8 @@ interface Raised {
 	readonly kind: string;
 	readonly target: string;
 	readonly thread?: string;
+	/** Its title, where the load that raised it kept one. */
+	readonly title?: string;
 	/** The showing of the look the want was raised for, where it has one. */
 	readonly showing?: number;
 	readonly lower: () => void;
@@ -517,10 +519,16 @@ export function raisedSaid(
 	wants: Wants = sessionWants(),
 	kept: (copy: LookCopy) => void = () => undefined,
 ): string {
-	const { listed, carried } = raised(look, tell, wants, mayRead, keeping);
+	const { listed, carried, covers } = raised(
+		look,
+		tell,
+		wants,
+		mayRead,
+		keeping,
+	);
 	const copy = copyOf(carried);
 	if (copy !== undefined) kept(copy);
-	return `${whereSaid(look.title, listed)}${carriedSaid(look, carried)}`;
+	return `${whereSaid(look.title, listed)}${coversSaid(covers)}${carriedSaid(look, carried)}`;
 }
 
 /** Where the whole file of what `carried` holds is kept, if anywhere. */
@@ -529,14 +537,38 @@ function copyOf(carried: Carried | undefined): LookCopy | undefined {
 	return kept !== undefined && "copy" in kept ? kept.copy : undefined;
 }
 
-/** Raise `look`, answering whether it is said now and what it carries. */
+/**
+ * What a look's pointing agent reads of the looks it now stands over.
+ * A session's looks cross as one want, which says one of them at a
+ * time: on 13 December a session showed two with choices, was told of
+ * each that it was on the person's list, and their list held the
+ * second alone.
+ */
+function coversSaid(covers: readonly Raised[]): string {
+	if (covers.length === 0) return "";
+	const titles = covers.flatMap((one) => one.title ?? []);
+	const one = covers.length === 1;
+	const named =
+		titles.length === 0
+			? ""
+			: `${titles.length === covers.length ? "" : ", among them"}: ${titles.join("; ")}`;
+	const again = one
+		? "It shows again once every look over it is"
+		: "They show again one at a time, as each look over them is";
+	return ` Their list shows one look of a session at a time, so this one stands over the ${one ? "look" : `${covers.length} looks`} raised before it${named}. ${again} answered or taken back.`;
+}
+
+/**
+ * Raise `look`, answering whether it is said now, what it carries and
+ * which looks raised before it wait beneath it.
+ */
 function raised(
 	look: Look,
 	tell: (text: string) => void,
 	wants: Wants,
 	mayRead: (path: string) => boolean,
 	keeping: Keeping | undefined,
-): { listed: boolean; carried: Carried | undefined } {
+): { listed: boolean; carried: Carried | undefined; covers: Raised[] } {
 	const thread = look.thread?.trim() || undefined;
 	const replaced = (one: Raised) =>
 		(one.kind === look.kind && one.target === look.target) ||
@@ -584,15 +616,22 @@ function raised(
 	);
 	// Raised anew before the old is lowered, so the want never ends between.
 	lowerWhere(wants, (one) => before.includes(one));
+	// Only those whose wants still stand: one ended whole, as his answer
+	// to a gate ends its kind, is beneath nothing.
+	const others = raisedOn(wants).filter(
+		(one) => wants.relook?.(one.lower, (same) => same) ?? true,
+	);
 	raisedOn(wants).push({
 		kind: look.kind,
 		target: look.target,
+		title: look.title,
 		...(thread === undefined ? {} : { thread }),
 		...(look.raised === undefined ? {} : { showing: look.raised }),
 		lower,
 	});
 	// Wants kept by a copy from before they could say are taken as saying it.
-	return { listed: wants.saidNow?.(lower) ?? true, carried };
+	const listed = wants.saidNow?.(lower) ?? true;
+	return { listed, carried, covers: listed ? others : [] };
 }
 
 /**

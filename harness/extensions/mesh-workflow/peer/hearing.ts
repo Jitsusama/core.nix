@@ -1294,8 +1294,10 @@ export function createHearing(m: MeshState, f: Handing) {
 	 */
 	const lookOnTheClock = () => {
 		if (m.peer) m.screen.looked(m.peer, Date.now());
-		// A node started anew is another node: no tone until it is tried.
+		// A node started anew is another node: no tone until it is tried,
+		// and no window drawing the line until it is read to hold so.
 		m.tones?.trier.look();
+		m.tones?.laid.look();
 		if (performance.now() - lookEnded < m.lookAgainMs / 2) return;
 		lookAgain();
 	};

@@ -20,7 +20,7 @@ Programs run beside the repository rather than built into the command:
   check passed at it, by the lists the gate at SHA itself names where
   it can say them, so a check main has named since refuses no main
   from before it. The keeper's record is read where the gate runs.
-  Checks built on another room count once the keeper's file for that
+  Checks built on another machine count once the keeper's file for that
   commit is carried home unchanged, its time kept, into a folder of
   the writer's own that `MERGE_GATE_PASSED` names, which the gate
   then reads in place of the keeper's or the account's own, saying
@@ -370,7 +370,7 @@ Programs run beside the repository rather than built into the command:
   compiler run as no shipped build is, on threads; what lands is
   built by the suite at HEAD, with the compiler as it comes. A kept
   place holds several gigabytes. A run takes the lowest place no
-  other holds, so a seat that runs one gate at a time under one
+  other holds, so a session that runs one gate at a time under one
   build folder fills place 1: keep that one. Place 2 and those
   after it fill only where a run began under that folder while
   another, or a program it left running, still held a lower place;
@@ -411,7 +411,7 @@ Programs run beside the repository rather than built into the command:
   `red-first.sh` wherever that is laid; laid without it, or with one
   that is not whole, that says so, judges nothing and ends 2.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
-  on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
+  on a machine lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
   and committer's alike, and that one the address most of main's last
   200 commits that are not merges bear: a head that doesn't, one
@@ -483,7 +483,7 @@ Programs run beside the repository rather than built into the command:
   names each test cargo said ran long that never ended, and what
   each thread of the step waited in is kept beside the step's words,
   as `lib.threads`. A process a test started in a group of its own
-  is not ended and stays on the room. It is a fail-safe, and the
+  is not ended and stays on the machine. It is a fail-safe, and the
   cure is the test's own.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
@@ -590,19 +590,19 @@ of a train's 32 minutes, rustc building the crate and every test in
 release twice, while the tests themselves ran in two; the same tests
 in a debug build took under six. The release tests have since been
 built in a profile of their own (nix/checks.nix), and the three checks
-together still took 15 to 17 minutes that day on a room building a tip
+together still took 15 to 17 minutes that day on a machine building a tip
 beside them, against 8 to 10 for the twelve a merge then waited for.
 Nor does a merge wait any longer for the tests in a debug build: on 7
 December 2026 the trains ended, each writer merging its own change,
 and twelve checks of 12 to 13 minutes at a tip that must hold main as
 it is let one change land in that time and sent every other tip back
 to build them again. The eleven left took 2 minutes 40 to 49 seconds
-that night on four rooms, clippy the long one. Since 8 December 2026
+that night on four machines, clippy the long one. Since 8 December 2026
 clippy's check also runs the command's own tests, those in src/main.rs
 (nix/checks.nix says what landed green without them, and why they have
 no name of their own here), so a red `mycelium-passes-clippy` is
 clippy's or those tests', its last lines saying which; alone and cold
-on a shared room that day the check took 209 seconds with them and 206
+on a shared machine that day the check took 209 seconds with them and 206
 without. Since 9 December 2026 it runs tests/sources/ with them, the
 tests that read the source alone, at no second more, and
 tests/written.rs, those that read PROTOCOL.md against what the crate

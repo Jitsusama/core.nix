@@ -27,7 +27,7 @@ fn asks_as_a_unit(socket: &Path) {
 
 /// Names `rooms`, a line each, as the machines made for agents.
 fn rooms_for_agents(socket: &Path, rooms: &str) {
-    fs::write(socket.with_file_name(made::AGENT_ROOMS), rooms).expect("named");
+    fs::write(socket.with_file_name(made::AGENTS), rooms).expect("named");
 }
 
 /// The ask `id` of a carry of HARBOR's quest to `to` for `why`.

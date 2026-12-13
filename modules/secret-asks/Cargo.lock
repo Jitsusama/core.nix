@@ -146,6 +146,7 @@ dependencies = [
  "daemon-client",
  "daemon-serve",
  "inotify",
+ "libc",
  "ready-rows",
  "serde_json",
  "sha1-checked",

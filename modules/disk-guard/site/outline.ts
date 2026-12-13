@@ -14,7 +14,7 @@
 import { folded } from "../../local-sites/kit/fold.ts";
 import type { Drive, Log } from "./drive.ts";
 import { type Account, atLine, type Cargo, overOf, pastALine } from "./model.ts";
-import { counted, dayOf, setPoint, share, size } from "./words.ts";
+import { counted, keptDay, setPoint, share, size } from "./words.ts";
 
 /** The names the rows that are no class are known by. */
 const HOLD = "hold";
@@ -205,11 +205,11 @@ function moreSaid(group: Group): string {
 
 /**
  * The one day a drive with no whole day kept was there, as what it was written is said of:
- * "on 10 Dec, the one day kept". That day is still being written, so it is no day's writes.
+ * "on 10 Dec UTC, the one day kept". That day is still being written, so it is no day's writes.
  */
 function oneDaySaid(drive: Drive): string {
   const held = drive.days.length === 1 ? "" : " that held it";
-  return `on ${dayOf(drive.newest.day)}, the one day kept${held}`;
+  return `on ${keptDay(drive.newest.day)}, the one day kept${held}`;
 }
 
 /**

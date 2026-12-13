@@ -25,7 +25,6 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 mod acts;
 pub use acts::{Act, Acting};
 mod agent_machines;
-pub use agent_machines::AgentMachinesAct as RoomsAct;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod joined;
 pub use joined::{Afar, Joined};
@@ -627,7 +626,7 @@ pub enum Request {
     /// made for an agent, though placement trusts a line put by hand.
     Rooms {
         /// What to do.
-        act: RoomsAct,
+        act: AgentMachinesAct,
         /// The machine named or taken out, which a list needs none of.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         machine: Option<String>,

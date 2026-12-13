@@ -161,8 +161,8 @@ mod waits;
 
 use every::Put;
 pub(super) use failed::Failed;
-pub use kept::resume_owed;
 pub(super) use kept::stands;
+pub use kept::{end_owed, resume_owed};
 use kept::{gone, kept_no_longer, live};
 pub use left::LeftOut;
 pub use look::Looking;

@@ -1,8 +1,20 @@
-//! How long the changes a repository merged took from their first edit to
-//! their merge, the speed half of its health: a gate or a review that
+//! How long the changes a repository merged took from their last commit
+//! to their merge, the speed half of its health: a gate or a review that
 //! grows slower shows here the day it does, as a file grown long shows in
-//! measure.rs. A change's first edit is its first commit's author time,
-//! which a rebase keeps, and its merge the merge commit's own time.
+//! measure.rs. A change's last commit is the latest made of those its
+//! merge brought, by the time it was made and not its author's, so one
+//! a rebase or a replay onto the line made anew counts from then; its
+//! merge is the merge commit's own time. That is the wait a gate and a
+//! merge can shorten, and what a writer's landing line says of its own
+//! change. Read from the first commit's author time, which a rebase
+//! keeps, it said how long a change was in the writing too, and the
+//! three changes the gate's owner was asked of on 13 December were
+//! none of them slow to merge (G9XNTT 2b2aafa3): a head a day in the
+//! writing; a pull merged in 28 minutes whose one commit a rebase had
+//! kept, read as 1,608.9; and a merge of another repository's history,
+//! 104 minutes from its last commit, read as that history's age. What
+//! it no longer says: a head mended after a review counts from its
+//! mend, so the rounds before it aren't read.
 //!
 //! And which files many of the day's changes had to touch: a file a tenth
 //! of them changed is one every change queues on, rebasing over the
@@ -101,13 +113,13 @@ const FILES_PER_CHANGE: &str = "files-per-change";
 pub const MEASURES: [&str; 3] = [EDIT_TO_MERGE, FILES_PER_CHANGE, SHARED_FILES];
 
 /// A change merged into the line read: its merge commit, its title, when
-/// its first commit was authored and when it merged, in Unix seconds, and
-/// the files it changed.
+/// the last of its commits was made and when it merged, in Unix seconds,
+/// and the files it changed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Merged {
     pub merge: String,
     pub title: String,
-    pub first: i64,
+    pub written: i64,
     pub landed: i64,
     pub files: Vec<String>,
 }
@@ -354,13 +366,13 @@ pub fn files_per_change(
     ))
 }
 
-/// The day's median minutes from first edit to merge, and each change
+/// The day's median minutes from last commit to merge, and each change
 /// with its minutes, slowest first; none when nothing merged.
 pub fn edit_to_merge(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
     let all: Vec<&Merged> = merged.iter().collect();
     ranked(
         &all,
-        |change| minutes(change.landed - change.first),
+        |change| minutes(change.landed - change.written),
         |_, took| format!("{took} min"),
     )
 }
@@ -406,8 +418,8 @@ fn ranked(
     Some((median, named))
 }
 
-/// Seconds as minutes to a tenth; a merge its edit's clock put before the
-/// edit took none.
+/// Seconds as minutes to a tenth; a merge its last commit's clock put
+/// before that commit took none.
 fn minutes(seconds: i64) -> f64 {
     let tenths = i32::try_from(seconds.max(0) / 6).unwrap_or(i32::MAX);
     f64::from(tenths) / 10.0

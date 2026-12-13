@@ -19,7 +19,7 @@ import { holdOf } from "../hold.ts";
 import { type Account, accountsOf, type Cargo } from "../model.ts";
 import { DRIVE, HOLD, MORE, STORE, WITHIN } from "../outline.ts";
 import { holding, read, type Told, theDaemons, theDay } from "./day.ts";
-import { NOW, words } from "./drawn.ts";
+import { BARE_DAY, NOW, words } from "./drawn.ts";
 
 /**
  * A row as the daemon's record has one, a class's unless `more` says another kind: held
@@ -329,9 +329,9 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       [
         "swap files 16 B to spare 8 B",
         "Under its line by 16 B",
-        "Fullest on 10 Dec 4 B",
-        "the most written to the disk 3 B, on 10 Dec",
-        "programs' memory at its most 6 B, on 10 Dec",
+        "Fullest on 10 Dec UTC 4 B",
+        "the most written to the disk 3 B, on 10 Dec UTC",
+        "programs' memory at its most 6 B, on 10 Dec UTC",
         "may hold 24 B",
       ],
     ],
@@ -374,10 +374,10 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       "the drive",
       opened(DRIVE),
       [
-        "The drive 11 B on 10 Dec, the one day kept · 3 in 100 of its life 99 B",
-        "Written on 10 Dec, the one day kept 11 B",
+        "The drive 11 B on 10 Dec UTC, the one day kept · 3 in 100 of its life 99 B",
+        "Written on 10 Dec UTC, the one day kept 11 B",
         "Rated life used 3 in 100",
-        "Swapped out on 10 Dec 2 B",
+        "Swapped out on 10 Dec UTC 2 B",
         "written in all 99 B, in 12 hours on",
       ],
     ],
@@ -407,6 +407,11 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
     ],
   ];
   for (const [part, drawn, wanted] of parts) {
+    assert.doesNotMatch(
+      drawn,
+      BARE_DAY,
+      `${part} names a day without saying whose clock it is by: ${drawn}`,
+    );
     for (const each of wanted) {
       assert.ok(
         drawn.includes(each),

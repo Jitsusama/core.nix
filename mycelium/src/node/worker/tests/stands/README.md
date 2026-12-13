@@ -65,6 +65,9 @@ helpers:
   it names is held in a sprout's hold too, through its holder's
   start of what was named, and written once the naming is taken
   back, and one named for another session holds no end.
+- `path_named.rs`: a start named for a hold by the path of a
+  session's record holds the end of the session that record is
+  of, and one named by another session's record holds none.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
   held as it started meets a seat that ran across the start or a

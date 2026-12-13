@@ -10,10 +10,13 @@ The server is a Rust program, `local-sites` ([`src/main.rs`][main] says
 how). A page reads a feed at `/feed/<name>`, a WebSocket over which it
 speaks the daemon interface every daemon here speaks
 ([`docs/daemons.md`][daemons]). The server holds one watch on the daemon
-for each kind any page reads, and tells every page and tab from it. A
-page reads and never acts; it sees only the kinds and fields its feed
-declares in `jitsusama.local-sites.feeds`. The server answers only its own
-names on loopback, and opens a feed only to its own pages.
+for each kind any page reads, and tells every page and tab from it. While
+the daemon gives no answer each is told the watch is broken, why and
+since when; a later try that ends for another reason tells them why
+again, since the same time, and one that ends for the same reason tells
+nobody. A page reads and never acts; it sees only the kinds and fields
+its feed declares in `jitsusama.local-sites.feeds`. The server answers
+only its own names on loopback, and opens a feed only to its own pages.
 
 A live site is TypeScript on the kit, built by Nix: [`site.nix`][site]
 typechecks it at its strictest, runs its tests and compiles it beside its

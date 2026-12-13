@@ -160,7 +160,10 @@
 /* A row that asks something of him, or tells of trouble, says it to be
    read and not aside: at the reading size, upright, in the ink of who must
    act, on two lines where one can't hold it, and only then cut. A quiet
-   row's note stays small and italic. */
+   row's note stays small and italic. The ink is said here as well as
+   where every phrase is set (rows.css), since a row inside a thing open
+   says its phrase in the soft ink, and a cell that asks inside an opened
+   machine asks no more softly than one in the list. */
 .ol .says:is(.asks, .alert) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -169,6 +172,14 @@
   font-style: normal;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.ol .says.asks {
+  color: var(--asks-words);
+}
+
+.ol .says.alert {
+  color: var(--alert-words);
 }
 
 /* One step in, what the layout cut is whole: an opened row sets its name

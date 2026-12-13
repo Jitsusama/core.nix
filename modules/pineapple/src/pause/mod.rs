@@ -470,7 +470,7 @@ pub fn left(state: &Path) -> Vec<String> {
         let kept = paused["machines"].as_array().into_iter().flatten();
         let machines: Vec<String> = Reached::once(kept.filter_map(Reached::from_kept))
             .iter()
-            .map(Reached::named)
+            .map(Reached::said)
             .collect();
         if !machines.is_empty() {
             left.push(format!("{}{UNRESUMED}", machines.join(", ")));

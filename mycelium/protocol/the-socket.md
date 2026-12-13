@@ -48,9 +48,9 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "quest", "unattended"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "quest", "unattended"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -488,8 +488,14 @@ asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
 input; its process is the build that started it as the link was
-dialled, which may be older than the node's. To one that doesn't,
-the node answers a run that is fed itself, which its asker reads as
+dialled, which may be older than the node's: each minute the end
+looks at the `mycelium` its search path names, and where that is
+another build, and doesn't say that an end started then would run
+as this end's own, it ends for its dialler to start one anew
+([A Link](a-link.md#a-link)). So a link's end follows what that
+path leads to, and not what its node runs. To a link that doesn't
+say `feeds`, the node answers a run that is fed itself, which its
+asker reads as
 `the link <machine> dialled to <here> is run on <here> by a build
 from before one fed a run over a link another machine dialled, so
 nothing was started and none of its input was sent: what mends it is
@@ -6400,6 +6406,26 @@ sprout` from before then, read an answer that says one by the keys
 they know, as each reads any key added since it was built, and say
 nothing of it.
 
+A `"Started"` says `launched`, as `true`, only where a launcher
+the machine declares began it as another account: `folder` is then
+the folder that launcher was asked to begin it in or, where `tree`
+is said, the checkout that tree is cut from, and where it began
+the node can't read. `tree`, `{"name", "zone"}`, is the tree kept
+with its hold's lines, by the name its cut is given and the zone
+checked out in it; one that couldn't be kept there is said by
+none, cut or not. A start is answered before its cut runs, so
+`tree` is said whether or not the cut then makes it; a `"Sprout"`,
+answered once its session is present, says none where its hold on
+the answering machine was marked as begun with none, and of a
+start on another machine says what that machine's node answered.
+Until 13 December 2026 no node said either key. `mycelium sprout`
+says by them, on the line that says the machine: `started on
+MACHINE in a tree NAME cut for ZONE` where `tree` is said, else
+`started on MACHINE; its launcher was asked to begin it in FOLDER`
+where `launched` is, else `started on MACHINE in FOLDER`; and
+where either is said it judges no folder as begun elsewhere than
+asked.
+
 `mycelium sprout` says on its error stream, before it asks, that
 the node answers once a session of it is present. Once answered it
 says the machine and the folder, and
@@ -7326,6 +7352,18 @@ of MACHINE stopped with HOME's, which the person stopped`, `starts
 of MACHINE resumed with HOME's, which stopped them`, and where a
 room isn't known stopped, `so agents there may start sessions
 still`, with how its ask ended.
+
+From 13 December 2026 a node reads that record from
+`starts.stopped.machines` where that file stands and from
+`starts.stopped.rooms` where it doesn't, writes
+`starts.stopped.rooms` alone, and takes the other away as it
+writes: so a node from before, started again on the same state
+folder, reads what this one kept. A later build keeps it as
+`starts.stopped.machines`. A `starts.stopped.machines` that can't
+be read is read as no record, whatever the other file holds, and
+the log names it and says why once; one that can't be taken away
+is said in the log at each write, and is what a node started again
+there reads.
 
 The person's answer (`"Starts"`) names each machine the stop has
 to do with, as `rooms`: a list of `{"machine", "stands",

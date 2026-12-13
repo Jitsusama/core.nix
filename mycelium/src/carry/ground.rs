@@ -152,7 +152,7 @@ fn in_the_cloud(
 }
 
 /// Whether `machine`, as it `said` itself, is a room its node names for
-/// agents to share ([`crate::made::Book::agent_rooms`]) and reaches no
+/// agents to share ([`crate::made::Book::agent_machines`]) and reaches no
 /// network only a lent machine reaches. The person ruled on 26 November
 /// that carries go to the cloud machines made for sessions with no word
 /// of their own, so the node's naming is enough, and the machine's own

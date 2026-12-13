@@ -5,10 +5,11 @@
    else is quieter than those three and comes after them: what it is for
    and its plans a step smaller, and last what is said aside, who it talks
    with, where it works and its facts, a line each in the soft ink. A row
-   or a line said aside is one line: what doesn't fit is cut by the layout
-   at its end, never counted out by a script, so the page holds every word
-   and a narrower window only hides more of it. Loaded after site.css,
-   whose inks and roles it draws in; the list itself is outline.css's. */
+   or a line said aside is one line: what doesn't fit is cut by the layout,
+   a name at a word's end and a folder at its start, never counted out by
+   a script, so the page holds every word and a narrower window only hides
+   more of it. Loaded after site.css, whose inks and roles it draws in;
+   the list itself is outline.css's. */
 
 .says {
   font-family: var(--serif);
@@ -33,13 +34,7 @@
 }
 
 /* What a thing open holds is read in a row's measure and no wider, so no
-   line of facts runs the width of a window. It is one ground for what is
-   pressed in it: a name said aside takes its press a target tall, behind
-   the words of the lines beside it (below). */
-:is(.in, .deep) {
-  isolation: isolate;
-}
-
+   line of facts runs the width of a window. */
 :is(.in, .deep) > :is(.ask, .for, .kid, .aside, .fact, .ways) {
   max-inline-size: var(--row-measure);
 }
@@ -51,8 +46,9 @@
 /* What it asks of him, or what is wrong with it: the line under its name,
    at the reading size and upright, since it is read and acted on, in the
    ink of who must act, and whole, in as many lines as it takes. Since when
-   follows it, small and soft, and is never parted. A cell that asks
-   nothing has no such line. */
+   follows it, small and soft, and is never parted: a word's space after
+   what is asked and no more, so where it goes to a line of its own it
+   starts on that line's edge. A cell that asks nothing has no such line. */
 .ask {
   margin: 0;
   font-family: var(--serif);
@@ -70,7 +66,6 @@
 }
 
 .since {
-  margin-inline-start: var(--tie);
   font-size: var(--step-small);
   font-style: italic;
   white-space: nowrap;
@@ -201,11 +196,25 @@
   color: var(--text);
 }
 
-/* How far a plan has come: a bar a step, the ticked ones in the page's
-   colour and the rest a rail, as a meter's is on the other pages, then the
-   count in the mono, since it is a figure. They stay whole on the row's
-   line, which is cut in the plan's title and never in these. The line is
-   as tall as any row's phrase, so a plan's row keeps the rows' pitch. */
+/* A cell a receptor fed, or one a husk made, is a row as a cell's is at
+   rest in the list, since it is one: its name in the names' weight at the
+   reading size, and what is said of it aside, in the words' ink. */
+.kid.cell .what {
+  font-weight: 480;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0;
+}
+
+.kid.cell .says {
+  color: var(--text);
+}
+
+/* How far a plan has come: a bar a step, the ticked ones filled and the
+   rest a rail, as a meter's is on the other pages, then the count in the
+   mono, since it is a figure. They stay whole on the row's line, which is
+   cut in the plan's title and never in these. The line is as tall as any
+   row's phrase, so a plan's row keeps the rows' pitch. */
 .kid .says.steps {
   display: inline-flex;
   align-items: baseline;
@@ -215,87 +224,123 @@
   min-block-size: 1lh;
 }
 
+/* The count is a figure, so it is upright, in the mono. It is set part by
+   part, since the shorthand would reset its weight to the browser's own,
+   heavier than the page's words; and a little under the row's size, since
+   the mono draws larger than the serif. */
 .steps .count {
-  font: var(--step-small) / 1.5 var(--mono);
+  font-family: var(--mono);
   font-feature-settings: var(--mono-features);
+  font-size: max(12px, 0.9375em);
+  font-style: normal;
 }
 
 /* The bars stand on the count's line, a little under it, as tall as its
-   capitals and their room. The ticked ones are the page's colour let
-   through a little, as a way out's underline is: a strip is a block of
-   one hue, and at the tint's full strength it drew the eye before the
-   cell's name and what it asks. */
+   capitals and their room. They are drawn in the soft ink the count is
+   said in, let through, the rest a rail fainter than the ticked: a strip
+   in the page's colour is the one block of hue in the cell, and one in
+   the soft ink at its full strength the one block of ink, and either
+   draws the eye before what the cell is for. */
 .bars {
   flex: none;
   translate: 0 1.5px;
-  fill: color-mix(in oklab, var(--muted) 35%, transparent);
+  fill: color-mix(in oklab, var(--muted) 22%, transparent);
 }
 
 .bars .ticked {
-  fill: color-mix(in oklab, var(--tint) 70%, transparent);
+  fill: color-mix(in oklab, var(--muted) 60%, transparent);
 }
 
 /* What is said aside, last and quiet: who made the cell, who it talks
    with and where it works, a line each, then its facts. Each is at the
    small step in the soft ink, the serif, since it is words: only a place,
    named by identifiers, is set in the mono. A line is one line: its mark,
-   the words that lead it, what it names, then how many more and its note.
-   A name too long for the line is cut at its end by the layout, each alike,
-   so what follows the names is always said. */
+   the words that lead it and what it names, then, apart, how many more
+   and its note. Its room is round its words (--press, over and under
+   them), so a line of words is a row tall (--aside-row), its mark on the
+   words' line. */
 :root {
   --aside-row: 1.75rem;
 }
 
 .aside {
+  --press: calc((var(--aside-row) - 1lh) / 2);
+
   display: grid;
   grid-template-columns: var(--mark-column) minmax(0, 1fr);
-  align-items: baseline;
+  align-items: start;
   margin: 0;
-  padding-block: calc((var(--aside-row) - 1lh) / 2);
   font-family: var(--serif);
   font-size: var(--step-small);
   line-height: 1.5;
   color: var(--muted);
 }
 
-.aside .said {
+.aside .g {
+  margin-block-start: var(--press);
+}
+
+.aside :is(.said, .named, .rest) {
   display: flex;
   align-items: baseline;
   gap: 0 0.3em;
+}
+
+.aside :is(.said, .named) {
   min-inline-size: 0;
   white-space: nowrap;
 }
 
-/* The words between the names are a few, and each run of them is whole:
-   where a phone wraps the line, it breaks before one and never inside. */
-.aside :is(i, .part) {
+.aside .named {
+  padding-block: var(--press);
+}
+
+/* The words between the names are a few, and each run of them is whole,
+   as is all that follows the names: only a name gives way. */
+.aside :is(i, .part, .rest) {
   flex: none;
-  white-space: nowrap;
 }
 
 /* What a line names is pressed, so it is in the words' ink, a step out of
-   the soft, and takes its press a whole target tall, round it and behind
-   the words of the lines beside it, so a press on those words is theirs. */
+   the soft. Its press is the line's own box, the words and their room
+   over and under: no taller, so no press lies over the line beside it. */
 .aside a {
-  position: relative;
   display: flex;
   min-inline-size: 0;
+  margin-block: calc(-1 * var(--press));
+  padding-block: var(--press);
   color: var(--text);
   text-decoration: none;
   cursor: pointer;
 }
 
-.aside a::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: calc((100% - var(--target)) / 2) 0;
+/* Under a finger a line that names something stands a target tall, so
+   each name takes a whole target and two never share a px: the lines
+   stand that far apart, and nothing is laid over a neighbour. */
+@media (pointer: coarse) {
+  .aside:has(a) {
+    --aside-row: var(--target);
+  }
 }
 
+/* A name too long for the line is cut by the layout, each alike, so what
+   follows the names is always said, and at a word's end: each word is a
+   box of its own, the space before it inside it (rows.ts's worded), and
+   the line hides a box whole, the ellipsis where the first one hidden
+   began. Only a word wider than the line by itself is cut inside. */
 .aside .cut {
   overflow: hidden;
   min-inline-size: 0;
   text-overflow: ellipsis;
+}
+
+.aside .w {
+  display: inline-block;
+  overflow: hidden;
+  max-inline-size: 100%;
+  vertical-align: bottom;
+  text-overflow: ellipsis;
+  white-space: pre;
 }
 
 /* The mono draws larger than the serif at one size, so it is set a little
@@ -307,13 +352,38 @@
   font-size: max(12px, 0.9375em);
 }
 
+/* A place is pressed as a name is, but it is plumbing and no one's name,
+   and the mono in the words' ink is the brightest line here: so it keeps
+   the soft ink every line said aside is set in. */
+.place a {
+  color: inherit;
+}
+
+/* The folder a cell works in, tied under its place: the quietest line
+   here, and one line. A path's end is what tells, so the line is set from
+   the right and the layout cuts it at its start; the folder's own letters
+   keep their order (rows.ts sets them apart from the line's direction).
+   It lies in its place's press and takes none of its own: resting on the
+   place says it whole. */
+.aside .folder {
+  grid-column: 2;
+  overflow: hidden;
+  margin-block-start: calc(-1 * var(--press));
+  padding-block-end: var(--press);
+  direction: rtl;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* The dot between two parts of a run, as the facts' line and the foot's
    are (rows.ts's part): one space, as wide as a dot with a space either
    side, that draws the dot at its middle. It is the one place a line may
    break between two parts, and a space at a line's break takes no room, so
    the dot goes with it: the browser wraps, and no line starts or ends on a
    dot. The part after it says the dot too, in letters of no size and kept
-   to its first word, for whoever copies the line. */
+   to its first word, for whoever copies the line or hears it read. */
 .sep {
   background: radial-gradient(circle, currentcolor 0.07em, transparent 0.11em);
   word-spacing: 2ch;
@@ -324,8 +394,8 @@
   white-space: nowrap;
 }
 
-/* A line said aside never breaks at a desk, so there its note wears the
-   dot it says, as a letter. */
+/* What follows a line said aside's names never breaks, so there its note
+   wears the dot it says, as a letter. */
 .aside .sep {
   display: none;
 }
@@ -355,17 +425,21 @@
 }
 
 /* The ways out stand on one line under what the cell asks, on its name's
-   edge, before all it holds: they are what he does next. Where a narrow
-   window can't hold them a whole way goes to the next line, its key with
-   it. */
+   edge, before all it holds: they are what he does next. They are set as
+   words are, the room between two a space's, so where a narrow window
+   can't hold them a whole way goes to the next line, its key with it, and
+   the lines are balanced: no way stands alone under the rest. */
 .ways {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--items);
   margin: 0;
   font-family: var(--serif);
   font-size: var(--step-body);
+  word-spacing: calc(var(--items) - 0.25em);
+}
+
+@supports (text-wrap: balance) {
+  .ways {
+    text-wrap: balance;
+  }
 }
 
 .ways a {
@@ -384,6 +458,10 @@
   color: var(--muted);
 }
 
+.ways :is(a, i) {
+  word-spacing: normal;
+}
+
 /* An opened cell's name's line: the name across its outline, and its age
    at the line's end, on the name's first line, as on a row of the list. */
 .opened > .line {
@@ -396,10 +474,12 @@
 }
 
 /* The name is whole, in as many lines as it takes: this is the step in
-   where what a row cut is read, so nothing of it is cut here. */
+   where what a row cut is read, so nothing of it is cut here. It is the
+   size it is as a row opened in the list (outline.css), at every width:
+   one cell, one title. */
 .opened .name {
   overflow-wrap: anywhere;
-  font-size: 1.5rem;
+  font-size: var(--step-large);
   font-weight: 520;
   line-height: 1.25;
   font-variation-settings:
@@ -409,8 +489,11 @@
 }
 
 /* ---- A phone: what a row says goes under what it names, each still one
-   line, the mark on the first; and a line said aside wraps as words do,
-   each name whole, its note's dot gone where the line breaks there. ---- */
+   line, the mark on the first. A line said aside that names who a cell
+   talks with keeps the names to one line, each cut at a word's end, and
+   sets what follows them under them, whole; one that names no one breaks
+   only where it must; a place, which is identifiers, wraps as written.
+   ---- */
 
 @media (max-width: 40rem) {
   .kid {
@@ -428,26 +511,28 @@
     justify-self: start;
   }
 
-  .aside .said {
+  .aside.talk .said:has(a) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .aside.talk .said:not(:has(a)) {
+    flex-wrap: wrap;
+  }
+
+  /* A note that leads its line follows nothing, so no dot leads it. */
+  .aside.talk .rest > .sep:first-child + .part > .sep-said {
+    display: none;
+  }
+
+  .aside.place :is(.said, .named, a, .cut) {
     display: block;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  .aside :is(a, .cut) {
+  .aside.place .w {
     display: inline;
-    overflow: visible;
-  }
-
-  .aside .sep {
-    display: inline;
-  }
-
-  .aside .sep-said {
-    font-size: 0;
-  }
-
-  .opened .name {
-    font-size: 1.25rem;
+    white-space: normal;
   }
 }

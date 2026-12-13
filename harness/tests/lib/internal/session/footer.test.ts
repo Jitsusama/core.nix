@@ -9,8 +9,11 @@ import { describe, expect, it } from "vitest";
 import {
 	type FooterSaid,
 	onFooter,
+	onFooterLaid,
 	SESSION_FOOTER,
+	SESSION_FOOTER_LAID,
 	sayFooter,
+	sayFooterLaid,
 } from "../../../../lib/internal/session/footer.ts";
 
 /** A bus as pi's: emit and on, with a disposer. */
@@ -151,5 +154,48 @@ describe("a footer said on the bus", () => {
 		sayFooter(undefined, session, footer);
 
 		expect(heard).toEqual([{ session, footer }]);
+	});
+});
+
+describe("a footer its presence took, said on the bus", () => {
+	it("is heard with its session and whether it says pi draws the line", () => {
+		const events = bus();
+		const heard: unknown[] = [];
+		onFooterLaid(events, (laid) => heard.push(laid));
+
+		sayFooterLaid(events, session, false);
+		sayFooterLaid(events, "another", true);
+
+		expect(heard).toEqual([
+			{ session, drawn: false },
+			{ session: "another", drawn: true },
+		]);
+	});
+
+	it("hears nothing that names no session or doesn't say who draws", () => {
+		const events = bus();
+		const heard: unknown[] = [];
+		onFooterLaid(events, (laid) => heard.push(laid));
+
+		events.emit(SESSION_FOOTER_LAID, "laid");
+		events.emit(SESSION_FOOTER_LAID, { drawn: false });
+		events.emit(SESSION_FOOTER_LAID, { session: 7, drawn: false });
+		events.emit(SESSION_FOOTER_LAID, { session });
+		events.emit(SESSION_FOOTER_LAID, { session, drawn: "no" });
+
+		expect(heard).toEqual([]);
+	});
+
+	it("hears no more once its listener is taken away, and says nothing with no bus", () => {
+		const events = bus();
+		const heard: unknown[] = [];
+		const stop = onFooterLaid(events, (laid) => heard.push(laid));
+
+		sayFooterLaid(events, session, true);
+		stop();
+		sayFooterLaid(events, session, false);
+		sayFooterLaid(undefined, session, false);
+
+		expect(heard).toEqual([{ session, drawn: true }]);
 	});
 });

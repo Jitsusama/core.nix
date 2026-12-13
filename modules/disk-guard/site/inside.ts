@@ -29,7 +29,16 @@ import {
 } from "./marks.ts";
 import { type Account, atLine, type Cargo, type Mark, TWENTIETH } from "./model.ts";
 import { inAHundred, lineSet, NIX_STORE, oneDaySaid } from "./outline.ts";
-import { capital, counted, countedSaid, dayOf, inWords, moment, sinceSaid, size } from "./words.ts";
+import {
+  capital,
+  counted,
+  countedSaid,
+  daysSaid,
+  inWords,
+  keptDay,
+  moment,
+  size,
+} from "./words.ts";
 
 /** The class the guard counts swap files in, and the one for files under no class's root. */
 const SWAP_FILES = "swap files";
@@ -212,10 +221,8 @@ function holdInside(account: Account, deepest: boolean, context: Context): strin
           says: "data, metadata, and cut but empty",
           figure: size(Math.max(0, pool.devices - pool.unallocated)),
         });
-  // Both sentences of days stand under the hold's facts, so each names its line.
-  const since = line !== null && line.over > 0 ? escaped(sinceSaid(line, "your line")) : "";
-  const budgeted =
-    budget !== null && budget.over > 0 ? escaped(sinceSaid(budget, "the guard's budget")) : "";
+  // The sentences of days stand under the hold's facts, each naming its line.
+  const days = daysSaid(line, budget).map((said) => fact(escaped(said)));
   const ways = deepest
     ? '<p class="ways"><i>open in</i> <a href="../system/" data-way="m">your machines <kbd>m</kbd></a></p>'
     : "";
@@ -231,8 +238,7 @@ function holdInside(account: Account, deepest: boolean, context: Context): strin
     counts,
     goneRow(account),
     facts(holdFacts(account, context.now)),
-    fact(since),
-    fact(budgeted),
+    ...days,
     fact(notesSaid(account)),
     ways,
   ].join("");
@@ -303,7 +309,7 @@ function fullestRow(peaks: readonly Peak[]): string {
     return "";
   }
   const strip = peaks.map((peak) => ({ size: peak.used }));
-  const says = `${bars(strip)}${quiet(`on ${escaped(dayOf(fullest.day))}`)}`;
+  const says = `${bars(strip)}${quiet(`on ${escaped(keptDay(fullest.day))}`)}`;
   return kid({ mark: SWAP, what: "Fullest", says, figure: size(fullest.used) });
 }
 
@@ -315,13 +321,13 @@ function peakFacts(peaks: readonly Peak[]): readonly Pair[] {
   return [
     [
       "the most written to the disk",
-      onDisk === undefined ? "" : `${size(onDisk.onDisk)}, on ${escaped(dayOf(onDisk.day))}`,
+      onDisk === undefined ? "" : `${size(onDisk.onDisk)}, on ${escaped(keptDay(onDisk.day))}`,
     ],
     [
       "programs' memory at its most",
       programs === undefined || held === null
         ? ""
-        : `${size(held)}, on ${escaped(dayOf(programs.day))}, which a hibernation has the swap file hold`,
+        : `${size(held)}, on ${escaped(keptDay(programs.day))}, which a hibernation has the swap file hold`,
     ],
   ];
 }
@@ -518,9 +524,9 @@ function driveFacts(drive: Drive, several: boolean): readonly Pair[] {
     ],
     [
       `${of}the most in a day`,
-      most === undefined ? "" : `${size(most.bytes)}, on ${escaped(dayOf(most.day))}`,
+      most === undefined ? "" : `${size(most.bytes)}, on ${escaped(keptDay(most.day))}`,
     ],
-    [`${of}as the drive said`, worn === undefined ? "" : escaped(dayOf(worn.day))],
+    [`${of}as the drive said`, worn === undefined ? "" : escaped(keptDay(worn.day))],
   ];
 }
 
@@ -537,7 +543,7 @@ function driveInside(log: Log): string {
       : kid({
           mark: SWAP,
           what: "Swapped out",
-          says: `on ${escaped(dayOf(log.swapped.day))}`,
+          says: `on ${escaped(keptDay(log.swapped.day))}`,
           figure: size(log.swapped.bytes),
         });
   const rows = log.drives.map((drive) => driveRows(drive, log)).join("");

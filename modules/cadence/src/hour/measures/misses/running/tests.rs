@@ -1,6 +1,7 @@
 use super::hosts::{host_named, host_unit, listed_host, runtime, shown_host, unit_runtime};
 use super::*;
 
+mod folder;
 mod harness;
 mod merge;
 

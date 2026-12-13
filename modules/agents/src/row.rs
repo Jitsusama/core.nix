@@ -263,7 +263,9 @@ pub fn about(works: &str, titles: &[&str]) -> String {
 }
 
 /// What a session `asks` him, "" where nothing, and what its row notes
-/// of it: that, else what it works on (`about`).
+/// of it: that, else what it is for (`mission::purpose`), else what it
+/// works on (`about`), which is its quest's and so the same on every
+/// session of one.
 ///
 /// What it asks is as its drawer says it (`drawer::wanted`): its line
 /// on one line, its whole ask so where only the line is held back, or
@@ -303,12 +305,8 @@ pub fn about(works: &str, titles: &[&str]) -> String {
 /// readers of a later council). One past a line's letters is cut
 /// there with the cut's mark, in the note and in what is served as
 /// asked alike.
-fn asked_and_noted(
-    presence: Option<&Value>,
-    asks: bool,
-    title: &str,
-    words: &Words,
-) -> (String, String) {
+fn asked_and_noted(session: Session, asks: bool, title: &str, words: &Words) -> (String, String) {
+    let presence = session.presence();
     let wants = presence
         .and_then(|presence| presence.get("wants"))
         .filter(|_| asks);
@@ -325,6 +323,10 @@ fn asked_and_noted(
         return (asked, noted);
     }
     let asked = String::new();
+    let purpose = crate::mission::purpose(session);
+    if !purpose.is_empty() {
+        return (asked, purpose);
+    }
     let quest = text(presence, "/questInfo/id").unwrap_or("");
     let working = about(
         crate::kept_titles::works(text(presence, "/worksOn").unwrap_or(""), quest),
@@ -431,7 +433,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let quest = session.quest();
     let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
-    let (asked, note) = asked_and_noted(presence, asks, &title, words);
+    let (asked, note) = asked_and_noted(session, asks, &title, words);
     let noted = noted(session, &note, asks, words);
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {
@@ -1058,6 +1060,32 @@ mod tests {
         let row = made(&record, Place::default(), &given());
         assert_eq!((row.state, row.side.as_str()), ("needs", "needs your yes"));
         assert_eq!(row.note, "May I push?");
+    }
+
+    /// A session whose record says a mission is noted by what it is
+    /// for, its own line, where what it works on is its quest's and the
+    /// same on every session of one. Its machine still leads where it
+    /// is elsewhere, one out of reach says only that, and what it asks
+    /// him leads all. A presence's own mission is its writing before
+    /// the node judged it, so it is never noted.
+    #[test]
+    fn a_mission_is_noted_before_what_its_quest_is_about() {
+        let mission = json!({"purpose": "Keep the reef whole", "end": {"standing": "keeper"},
+            "by": "cell", "at": "2026-12-12T15:56:00.000Z", "changes": 0});
+        let noted = |record: &Value| made(record, Place::default(), &given()).note;
+        let mut record = working();
+        record["presence"]["mission"] = mission.clone();
+        assert_eq!(noted(&record), "mends the reef", "an unjudged one");
+        record["mission"] = mission;
+        assert_eq!(noted(&record), "Keep the reef whole");
+        let mut far = record.clone();
+        far["here"] = json!(false);
+        far["machine"] = json!("skiff");
+        assert_eq!(noted(&far), "on skiff \u{b7} Keep the reef whole");
+        far["state"] = json!("unreachable");
+        assert_eq!(noted(&far), "skiff, out of reach");
+        record["presence"]["wants"] = json!({"kind": "approval", "said": "May I push?"});
+        assert_eq!(noted(&record), "May I push?");
     }
 
     /// A row that needs him says in its note that it asks something

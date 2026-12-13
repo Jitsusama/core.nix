@@ -48,7 +48,29 @@
 # kernel counts its sectors, beside what the chunks take less: packing
 # moves metadata, so what it hands back is paid for in writes, and what
 # systemd counts for the unit leaves out those the kernel makes for it.
-# A wait for someone between steps is none of that cost.
+# A wait for someone between steps is none of that cost. Each step
+# whose chunks were read after it says the same of itself, in MiB, so
+# what a GiB handed back costs in writes is known for each fullness:
+# on 13 December a laptop's night was written 67 GiB to hand back
+# 5 GiB a copy.
+#
+# The fuller a chunk, the more of it is moved to free what it holds
+# empty. So a unit may name, as CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER,
+# the GiB in no chunk under which the chunks over 40% full are packed
+# too: with that much or more in no chunk a night packs only the
+# chunks up to 40% full, since a disk with room to spare gains little
+# from what the fuller ones hand back for their writes. It is judged
+# as each step of chunks up to 40% full is about to start, so after
+# any wait for someone, which may be hours of their writes and has
+# the room read again; the night says which way it went, and again
+# where a later judging differs. Once a fuller step has begun, the
+# night packs on to 70%. A room no larger than packing itself wants
+# in no chunk, a tenth of the disk and 50 GiB at the most, never
+# packs the fuller chunks, as 0 never does: with less in no chunk a
+# night packs nothing. A disk that stops at 40% may be left chunks
+# that hold empty more than begins packing, so the next night begins
+# again and finds little to move: that is how such a disk rests. A
+# unit that names none packs up to 70% full whatever is in no chunk.
 #
 #   chunks-given-back MOUNT   MOUNT a Btrfs file system's mount point
 #
@@ -148,10 +170,12 @@ chunks-given-back  give Btrfs room for its metadata
   until a quarter of it, 4 GiB at least, is empty
   (CHUNKS_GIVEN_BACK_PACKED_OVER and _TO name another
   percentage and GiB each, as "50 8" and "25 4") or
-  the chunks left are 70% full. Only from 01:00 to
-  06:00, and only while nobody is at the machine,
-  but data chunks a chunk at a time once under a
-  fifth of that room is in no chunk.
+  the chunks left are 70% full, or 40% full with as
+  many GiB in no chunk as
+  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER names. Only
+  from 01:00 to 06:00, and only while nobody is at
+  the machine, but data chunks a chunk at a time
+  once under a fifth of that room is in no chunk.
 
 EXAMPLES
   chunks-given-back /
@@ -201,28 +225,30 @@ read -r to_percent to_gib to_more <<<"${CHUNKS_GIVEN_BACK_PACKED_TO-25 4}" || tr
 # of it is read byte by byte, whatever the locale, where a range of
 # letters would take in another alphabet's. The line is left in try,
 # since a function's own answer asked in a condition would hide a
-# failure inside it.
+# failure inside it, and the mount as the line names it in named, for
+# a refusal that says another line.
 try=()
+named=""
 tried() {
-  local LC_ALL=C at char word=""
+  local LC_ALL=C at char
   if [[ -z $1 || $1 == *[![:print:]]* || $1 == *"  "* ]]; then
     return
   fi
   if [[ $1 =~ ^[A-Za-z0-9_./-]+$ ]]; then
-    word=$1
+    named=$1
   else
     for ((at = 0; at < ${#1}; at++)); do
       char=${1:at:1}
       case "$char" in
-      "'") word+="'\\''" ;;
-      "\\") word+="'\\\\'" ;;
-      *) word+=$char ;;
+      "'") named+="'\\''" ;;
+      "\\") named+="'\\\\'" ;;
+      *) named+=$char ;;
       esac
     done
-    word="'$word'"
+    named="'$named'"
   fi
   try=("  try  CHUNKS_GIVEN_BACK_PACKED_OVER=\"50 8\" CHUNKS_GIVEN_BACK_PACKED_TO=\"25 4\"")
-  try[0]+=" chunks-given-back $word"
+  try[0]+=" chunks-given-back $named"
 }
 tried "$mount"
 # Each of the two that isn't a percentage and GiB is added to wrong, a
@@ -232,14 +258,14 @@ tried "$mount"
 # The value is said on one line whatever it holds: as it is between
 # single quotes where every byte is one a terminal draws and none is
 # a quote or a backslash, and else as bash escapes it; its first 40
-# bytes, with how many more there were, where it is longer.
+# bytes, with how many more there were, where it is longer: left in
+# shown and rest, for whichever refusal says a value.
 wrong=()
-misnamed() {
-  local LC_ALL=C name=$1 value=$2 percent=$3 gib=$4 more=$5 shown rest=""
-  if [[ $percent =~ ^(0|[1-9][0-9]{0,3})$ && $gib =~ ^(0|[1-9][0-9]{0,5})$ &&
-    -z $more && $value != *$'\n'* ]]; then
-    return
-  fi
+shown=""
+rest=""
+said_as() {
+  local LC_ALL=C value=$1
+  rest=""
   if [ "${#value}" -gt 40 ]; then
     rest=" and $((${#value} - 40)) bytes more"
     if [ "${#value}" -eq 41 ]; then
@@ -252,6 +278,14 @@ misnamed() {
   else
     shown="'$value'"
   fi
+}
+misnamed() {
+  local LC_ALL=C name=$1 value=$2 percent=$3 gib=$4 more=$5
+  if [[ $percent =~ ^(0|[1-9][0-9]{0,3})$ && $gib =~ ^(0|[1-9][0-9]{0,5})$ &&
+    -z $more && $value != *$'\n'* ]]; then
+    return
+  fi
+  said_as "$value"
   wrong+=("  $name was $shown$rest, not a percentage up to 9999 and GiB up to 999999")
   wrong[-1]+=", each written with no zero before it"
 }
@@ -269,6 +303,27 @@ if [ "$to_percent" -ge "$over_percent" ] || [ "$to_gib" -ge "$over_gib" ]; then
     "  it was named over $over_percent% and $over_gib GiB, down to $to_percent% and $to_gib GiB" \
     "${try[@]}" >&2
   exit 64
+fi
+# Under how many GiB in no chunk the metadata chunks over 40% full are
+# packed too, where the unit names it: one whole number, each digit
+# named so no locale reads another alphabet's as one. Named as
+# nothing it is refused as a word is, since a unit that means none
+# names none. The line to try names one, where a line holds the mount.
+fuller_under=""
+if [ -n "${CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER+named}" ]; then
+  fuller_under=$CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER
+  if [[ -z $fuller_under || $fuller_under == *[!0123456789]* || $fuller_under == 0?* ||
+    ${#fuller_under} -gt 6 ]]; then
+    said_as "$fuller_under"
+    if [ "${#try[@]}" -gt 0 ]; then
+      try=("  try  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 chunks-given-back $named")
+    fi
+    printf '%s\n' \
+      "chunks-given-back packs the fuller metadata chunks under a whole number of GiB in no chunk" \
+      "  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER was $shown$rest, not GiB up to 999999, written" \
+      "  with no zero before it" "${try[@]}" >&2
+    exit 64
+  fi
 fi
 
 # What a step's btrfs says, kept in a file since the step runs beside
@@ -320,6 +375,7 @@ fi
 # trap's own words, since a function a trap names is taken by its
 # lint (shellcheck) for one never called.
 gib=$((1024 * 1024 * 1024))
+mib=$((1024 * 1024))
 heard=""
 unseen=0
 unseen_said="an account's folder couldn't be looked in for a mark, so the night"
@@ -340,6 +396,7 @@ stepping=0
 started=0
 unread=0
 wrote=0
+step_wrote=""
 from=""
 took=""
 sectors=""
@@ -480,12 +537,14 @@ step_begins() {
 # The step under way, where there is one, ends: what the device was
 # written since it began is added to wrote. A count that can't be
 # read at either end, or one under what the step began at, as a
-# device come again gives, leaves the night's figure unread.
+# device come again gives, leaves the night's figure unread, and the
+# step's own, kept in step_wrote for what the step says of itself.
 step_ends() {
   if [ "$stepping" -eq 0 ]; then
     return
   fi
   stepping=0
+  step_wrote=""
   if [ "$started" -eq 0 ]; then
     return
   fi
@@ -494,8 +553,36 @@ step_ends() {
   if [ -z "$from" ] || [ -z "$sectors" ] || [ "$sectors" -lt "$from" ]; then
     unread=1
   else
-    wrote=$((wrote + sectors - from))
+    step_wrote=$((sectors - from))
+    wrote=$((wrote + step_wrote))
   fi
+}
+
+# Says what the step of packing's that just ended handed back and
+# what the device was written as it ran: the chunks up to FULL% full,
+# which took WAS bytes before it. A step with nowhere to keep its
+# words ends the night before its btrfs starts, so none comes here
+# that didn't start; and one the night was ended under, or that
+# Btrfs gave no reading after, never comes here, its writes said in
+# the night's own line alone. In MiB,
+# since a step moves a few chunks and a tenth of a GiB would round
+# most of one away. The night's own line sums the steps; a step's
+# says what a GiB handed back cost at its fullness, which the room
+# the fuller chunks are packed under is set from. A count that
+# couldn't be read is said so with no figure, as the night's is.
+say_step() {
+  local full=$1 was=$2 chunks
+  if [ "$held" -gt "$was" ]; then
+    chunks="$(((held - was) / mib)) MiB more"
+  else
+    chunks="$(((was - held) / mib)) MiB less"
+  fi
+  chunks="the step of metadata chunks up to $full% full left them taking $chunks a copy"
+  if [ -z "$step_wrote" ]; then
+    echo "$chunks, and what the device under $mount was written during it couldn't be read"
+    return
+  fi
+  echo "$chunks, and the device under $mount was written $((step_wrote / 2048)) MiB during it"
 }
 
 # Says, as the night ends however it does, what the device was
@@ -895,12 +982,17 @@ balance_step() {
 # in them, and more than 8 GiB, and ends the night: well once a quarter
 # of it, 4 GiB at least, is empty (or the percentages and GiB its unit
 # names in their place), the chunks left are 70% full or 06:00
-# came, and failed when no step finished or the last didn't. It comes
+# came, and failed when no step finished or the last didn't. The
+# chunks left are 40% full instead where the unit names the GiB in no
+# chunk under which fuller ones are packed and as much is there as a
+# step up to 40% full is about to start, which the night says where
+# it differs from the last such judging and as it ends. It comes
 # back only where a wait for someone left too little in no chunk: less
 # than is wanted once they have gone, or under the floor with them
 # still there, which data chunks don't wait under.
 pack_metadata() {
-  local empty spare keep full onward again before reread ran=0 last=finished
+  local empty spare keep full onward again before was reread ran=0 last=finished
+  local fullest=70 judged="" far="which is as far as they're packed"
   read_metadata
   empty=$((held - filled))
   spare=$((filled * over_percent / 100))
@@ -918,9 +1010,10 @@ pack_metadata() {
     "of metadata, so they are packed"
   took=$held
   for full in 10 25 40 55 70; do
-    onward=", so the next step is tried"
-    if [ "$full" -eq 70 ]; then
-      onward=""
+    # Asked before any wait, so a night that packs no fuller chunk
+    # waits for nobody to go before it says so.
+    if [ "$full" -gt "$fullest" ]; then
+      break
     fi
     # A step ended for someone who came is run again once they have
     # gone: it finished nothing a fuller step should follow. So is one
@@ -947,7 +1040,35 @@ pack_metadata() {
           return
         fi
       fi
+      # Whether the fuller chunks are packed too, by the room as last
+      # read, which only a wait reads again: judged here and not as
+      # packing begins, since the first wait may be the longest. Not
+      # judged once a fuller step has begun, which the night then
+      # finishes.
+      if [ -n "$fuller_under" ] && [ "$full" -le 40 ]; then
+        fullest=70
+        if [ "$free" -ge $((fuller_under * gib)) ]; then
+          fullest=40
+        fi
+        if [ "$fullest" != "$judged" ]; then
+          judged=$fullest
+          if [ "$fullest" -eq 40 ]; then
+            echo "$((free / gib)) GiB is in no chunk, not under the $fuller_under below" \
+              "which metadata chunks over 40% full are packed too, so packing stops at" \
+              "those up to 40% full"
+          else
+            echo "$((free / gib)) GiB is in no chunk, under the $fuller_under below which" \
+              "metadata chunks over 40% full are packed too, so packing goes on to those" \
+              "up to 70% full"
+          fi
+        fi
+      fi
+      onward=", so the next step is tried"
+      if [ "$full" -eq "$fullest" ]; then
+        onward=""
+      fi
       before=$empty
+      was=$held
       step_begins
       balance_step metadata "$full" "$onward" 4 1
       step_ends
@@ -958,6 +1079,7 @@ pack_metadata() {
         echo "balancing metadata chunks up to $full% full $did," \
           "leaving $((empty / gib)) GiB empty in metadata chunks"
       fi
+      say_step "$full" "$was"
       if [ "$empty" -le "$keep" ]; then
         echo "$((empty / gib)) GiB is empty in metadata chunks now, after chunks up to" \
           "$full% full"
@@ -981,21 +1103,25 @@ pack_metadata() {
       "$((empty / gib)) GiB empty" >&2
     exit 1
   elif [ "$last" != finished ]; then
-    echo "balancing metadata chunks up to 70% full didn't finish, so they" \
+    echo "balancing metadata chunks up to $fullest% full didn't finish, so they" \
       "still hold $((empty / gib)) GiB empty" >&2
     exit 1
   fi
   if [ "$spent" -eq 0 ]; then
     # The last step ran out of no chunks that can be told.
     echo "$((empty / gib)) GiB is empty in metadata chunks after a step of chunks up to" \
-      "70% full that $most_said and left no less, so chunks as full" \
+      "$fullest% full that $most_said and left no less, so chunks as full" \
       "may be left for the next night"
     exit 0
   fi
   # The chunks left are at least 70% full, and packing fuller ones moves
-  # most of the metadata to free little.
-  echo "$((empty / gib)) GiB is empty in metadata chunks after chunks up to 70% full," \
-    "which is as far as they're packed"
+  # most of the metadata to free little; or over 40% full on a disk
+  # with the room in no chunk its unit names.
+  if [ "$fullest" -eq 40 ]; then
+    far+=" while $fuller_under GiB or more is in no chunk"
+  fi
+  echo "$((empty / gib)) GiB is empty in metadata chunks after chunks up to $fullest% full," \
+    "$far"
   exit 0
 }
 

@@ -2,6 +2,8 @@
 //! resume's line says it, run as the command: after the stops it
 //! lists, and by a resume that found no stop its scope names; and of
 //! what a stop paused here that couldn't be read, by such a resume.
+//! And what the list says, after both, of a stop that may stand on
+//! another machine with none standing here for it.
 //!
 //! Run from an agent's shell the resume's case checks only that it is
 //! refused, and says so.
@@ -33,6 +35,32 @@ fn may_stand(unread: &Path) -> String {
         unread.display()
     )
 }
+
+/// Notes under `state` that `machine` may hold a stop kept here no
+/// longer, and answers what the list says of it, each run of blanks
+/// in its name closed to one.
+fn end_owed(state: &Path, machine: &str) -> String {
+    let carried = state.join("pineapple/carried");
+    fs::create_dir_all(&carried).expect("a folder for the notes");
+    let note = json!({"machines": [{"machine": machine, "realm": null, "holds": null}]});
+    fs::write(carried.join("gone.json"), note.to_string()).expect("a note of a stop given");
+    let named = machine.split_whitespace().collect::<Vec<_>>().join(" ");
+    let named = if named.contains(' ') {
+        format!("'{named}'")
+    } else {
+        named
+    };
+    format!(
+        "{named} is still owed the end of a stop kept here no longer, which the daemon \
+         gives, trying until it takes it; the daemon's notes of what it gave are under {}",
+        carried.display()
+    )
+}
+
+/// What the list says a stop on everything that stands no longer
+/// holds still, where it froze the jobs' service.
+const HELD: &str = "a stop on everything that doesn't read as standing here isn't all undone, \
+    as what is kept of it reads: still jobs.service frozen";
 
 /// Takes away the one stop a scratch state is made with.
 fn none_read(state: &Path) {
@@ -73,6 +101,82 @@ fn a_stop_that_couldnt_be_read_is_said_after_the_stops_listed() {
 }
 
 #[test]
+fn a_listing_says_after_what_went_unread_what_may_stand_on_another_machine() {
+    let state = scratch("unseen-elsewhere");
+    let owed = end_owed(&state, "far    off");
+    let alone = listing(&state);
+    let may = may_stand(&unread(&state));
+    let beside = listing(&state);
+    assert_eq!(
+        (alone, beside),
+        (
+            format!("{LISTED}{owed}\n"),
+            format!("{LISTED}{may}\n{owed}\n")
+        ),
+        "a machine noted as one that may hold a stop kept here no longer is named \
+         after the stops listed, none of which is that stop, on a line of its own \
+         laid out as the list's other words from outside are, and after what went \
+         unread where something did"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_listing_with_no_stop_here_says_so_of_here_alone_where_something_is_held_still() {
+    let state = scratch("unseen-none-here");
+    none_read(&state);
+    let owed = end_owed(&state, "far");
+    let alone = listing(&state);
+    let said = pineapple(&state, &["stops", "--json"], false);
+    let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
+    let notes = String::from_utf8_lossy(&said.stderr).trim().to_owned();
+    // A stop on everything whose record is gone, not yet undone.
+    let paused = state.join("pineapple/paused");
+    fs::create_dir_all(&paused).expect("the pauses' folder");
+    let pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs.service"],
+        "machines": [{"machine": "mac", "realm": null, "asked": true}]});
+    fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause not yet undone");
+    let held = format!("{HELD}, mac not yet resumed");
+    assert_eq!(
+        (alone, answer, notes, listing(&state)),
+        (
+            format!("no stop stands here\n{owed}\n"),
+            Some(json!({"schema": "pineapple.stops/1", "stops": []})),
+            owed.clone(),
+            format!("no stop stands here\n{held}\n{owed}\n")
+        ),
+        "with no stop standing here and a machine that may hold one, the list says \
+         none stands here, not that none stands, and names the machine; a program \
+         is answered no stop, with the note; and what a stop on everything that \
+         stands no longer holds still, a machine its press reached among it, is \
+         said before what the daemon's notes say"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_answer_for_a_program_notes_what_may_stand_on_another_machine_too() {
+    let state = scratch("unseen-json-elsewhere");
+    let owed = end_owed(&state, "far");
+    let may = may_stand(&unread(&state));
+    let said = pineapple(&state, &["stops", "--json"], false);
+    let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
+    let notes = String::from_utf8_lossy(&said.stderr);
+    assert_eq!(
+        (answer, notes.trim(), said.status.code()),
+        (
+            Some(json!({"schema": "pineapple.stops/1", "stops": [record(&state)]})),
+            format!("{may}\n{owed}").as_str(),
+            Some(0)
+        ),
+        "a program is answered the stops read and nothing else, and what may stand \
+         on another machine is a note on its error output, after the note of what \
+         went unread: {said:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_listing_names_what_went_unread_first_whatever_holds_an_undo_back() {
     let state = scratch("unseen-first");
     none_read(&state);
@@ -81,15 +185,17 @@ fn a_listing_names_what_went_unread_first_whatever_holds_an_undo_back() {
     fs::create_dir_all(&held).expect("a folder in the place of a paused stop's record");
     let paused = state.join("pineapple/paused");
     fs::create_dir_all(&paused).expect("the pauses' folder");
-    let pause = json!({"id": "stop-all-1", "undone": null});
+    let pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs.service"]});
     fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause not yet undone");
     assert_eq!(
         listing(&state),
-        format!("no stop that could be read stands\n{may}\n"),
-        "the list reads no pause, so of two records unread it names the first as \
+        format!("no stop that could be read stands\n{may}\n{HELD}\n"),
+        "what the list says went unread it takes from no pause, so of two records \
+         unread it names the first as \
          they sort, where what stands after a resume that resumed or undid something \
          names the one that holds its pause's undo back, as the cases of what stands \
-         after a resume hold"
+         after a resume hold; what the stop whose record went unread holds still is \
+         said after it, under no word that no stop stands here, since one may"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -160,6 +266,8 @@ fn the_answer_for_a_program_is_the_same_beside_a_record_unread_which_a_note_says
 #[test]
 fn a_resume_answered_for_a_program_notes_a_record_unread_beside_its_answer() {
     let state = scratch("unseen-json-resumed");
+    // What the list alone says, so the note is weighed against it.
+    let _ = end_owed(&state, "far");
     let may = may_stand(&unread(&state));
     let under_pi = agents_run_this("the resume for a program beside a record unread");
     let said = pineapple(&state, &["resume", "pr:example/shop#12", "--json"], false);
@@ -171,11 +279,12 @@ fn a_resume_answered_for_a_program_notes_a_record_unread_beside_its_answer() {
         } else {
             said.status.code() == Some(0)
                 && answer.is_some_and(|answer| answer["resumed"] == json!(["slack:C1:1.0"]))
-                && note.contains(&may)
+                && note.trim() == may
         },
         "out of pi's reach a resume answers a program what it resumed, as before, \
          and notes on its error output that a stop its read left unread may stand, \
-         which is among none of those resumed; under pi it is refused: {said:?}"
+         which is among none of those resumed, and nothing else; under pi it is \
+         refused: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -209,7 +318,7 @@ fn a_resume_that_finds_no_stop_names_first_the_pause_nothing_undoes() {
         },
         "out of pi's reach a resume that ended and undid nothing says first what a \
          stop paused here that couldn't be read, by its path and why, which nothing \
-         undoes and the list doesn't name; under pi it is refused: {said:?}"
+         undoes, as the list says too; under pi it is refused: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

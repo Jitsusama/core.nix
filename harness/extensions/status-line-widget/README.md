@@ -195,8 +195,9 @@ the fence under a key with neither word crosses, and nothing here
 reads a status for what it says. No status says the fence today,
 and a package case holds a place that sets a status and reads the
 fence to that key. The line is said the same to every window, so
-one on this machine is not told it either, and where pi's line is
-ever stood down such a status would be drawn nowhere.
+one on this machine is not told it either, and pi keeps its line
+while such a status stands, since stood down it would be drawn
+nowhere.
 
 What does cross with the parts is everything else the line shows:
 where pi works (whole where short, else the tail of its path),
@@ -208,7 +209,35 @@ status any of which is painted the theme's `error` or `warning`
 says so on its part, as the meter and git's state do, so a window
 that draws the parts can colour a failed check as pi's line does.
 
-`drawn` says whether pi draws the line itself. It is always true
-for now: pi keeps its line, so no window is ever left with none.
-Standing pi's line down where every window on the session draws
-its own is the next step, and is not built.
+`drawn` says whether pi draws the line itself. Pi asks to stand
+its line down where every window on its conversation said `status`
+as it attached, which its host tells it (`viewersSay` in
+`lib/core/session/host.ts`); `drawn` is then said false. It draws
+no row only once the mesh says the session's node was read to hold
+that footer (`onFooterLaid`), since until then a window has nothing
+to draw the line from: with no mesh, before its peer is made, where
+its node never shows the footer, and for a session started again,
+pi keeps its line. The mesh looks again each minute and takes the
+word back where the node holds the footer no more, answers
+nothing, or another node stands there (`lib/mesh/footer-laid.ts`).
+It has pi draw while a try of the line's tones runs, since a node
+from before tones drops the footer such a try says. A window that
+said no such thing brings pi's line back in the frame its joining
+draws.
+`drawn` stays true for a plain pi, which has no host to ask, under
+a host from before the ask, and while a status that says the fence
+stands.
+
+Known wrong. Each turn of `drawn` keeps the parts' pace, and a
+presence reaches a window at its node's pace: so at a stand-down
+pi's line and the window's are both drawn for some seconds, as
+they are at a join until the window reads `drawn` true. The
+presence keeps `drawn` false after the last window leaves, when
+no line is drawn to say otherwise. A plain pi under a node's hold
+has no host to ask and keeps its line under a window that draws
+one. `drawn` true under windows that all draw the line says a
+status that stays on pi's line stands, and nothing more of it.
+A try of the tones brings pi's line back until it is over, so
+the line comes and goes as a footer first warns: once for a node
+its process meets that takes tones, where both lines are then
+drawn, and at each load of the session on a node that doesn't.

@@ -23,7 +23,12 @@ let
   # Read by its files, so the copy moves only when one of them does:
   # the folder's own path would move with every commit, and the whole
   # folder with a word changed in a skill, moving every home that holds
-  # pi-fence and, on a Mac, the file its nodes are started from.
+  # pi-fence. A Mac's nodes are started from a file that names pi-fence
+  # by the profile's link (../../mycelium/home.nix), so none starts
+  # again when the copy does move. That holds while a Mac's node is told
+  # no other program of this copy by its store path: the reader of
+  # sessions' logs is one, and is told on Linux alone
+  # (../recall-reader/home.nix).
   #
   # An import either program makes as it starts that reaches outside the
   # copy fails its checks (checks.nix, ../recall-reader/checks.nix) at

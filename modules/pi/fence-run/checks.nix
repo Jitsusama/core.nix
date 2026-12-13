@@ -1,5 +1,8 @@
 # The checks of pi-fence, the store's launcher for one command in pi's own
-# fence (package.nix).
+# fence (package.nix). None here lays a fence: a build can't, so the
+# furthest these go is the refusal. That the store's pi-fence lays one
+# and a run stays in it is vm-a-fenced-run-stays-fenced's to show, in a
+# machine (tests/vm/admin/fenced-runs.nix).
 {
   onLinux,
   pkgs,
@@ -10,10 +13,12 @@ let
 in
 onLinux {
   # The build of the harness's programs lays a made-up harness with the
-  # yaml its lock locks, and refuses a version the lock holds only for
-  # another package, and the yaml's own by a hash the lock doesn't give
-  # it, laying nothing and saying where the version is named, so the
-  # lock and the yaml laid can't part unseen.
+  # yaml its lock locks, in either layout pnpm writes its hash in and
+  # with no package the folder held, and refuses a version the lock
+  # holds only for another package or in the document for pnpm itself,
+  # and the yaml's own by a hash the lock doesn't give it, laying
+  # nothing and saying what the lock holds and where the version is
+  # named, so the lock and the yaml laid can't part unseen.
   pi-fence-build-holds-yaml-to-the-lock =
     pkgs.runCommandLocal "pi-fence-build-holds-yaml-to-the-lock" { }
       ''
@@ -22,11 +27,16 @@ onLinux {
         touch $out
       '';
 
-  # The copy of the harness the store's programs are laid from holds what
-  # they can load and nothing else at its top, so it moves only with a
-  # file they could read.
+  # The copy of the harness the store's programs are laid from holds, at
+  # its top, what harness.nix names and nothing else, so a copy widened
+  # back to the whole folder is seen. It judges the top alone. The same
+  # copy with a folder more at its top is refused, saying the folder and
+  # where the copy is named, so the judging is seen to refuse
+  # (refuses-a-widened-copy.sh).
   pi-fence-copy-holds-what-loads = pkgs.runCommandLocal "pi-fence-copy-holds-what-loads" { } ''
     ${pkgs.lib.getExe pkgs.bash} ${./copy-holds-what-loads.sh} ${program.source}
+    ${pkgs.lib.getExe pkgs.bash} ${./refuses-a-widened-copy.sh} \
+      ${./copy-holds-what-loads.sh} ${program.source}
     touch $out
   '';
 

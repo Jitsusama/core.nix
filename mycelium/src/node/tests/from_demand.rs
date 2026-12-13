@@ -25,7 +25,7 @@ fn room_made(dir: &Path, machine: &str) -> (Shared<Memory>, Made) {
     let mut made = made_by("/nowhere/lend", machine, a_day_out());
     made.asker = Some("QK4T7Z".to_owned());
     shared.book.made(&made).expect("the make is booked");
-    fs::write(dir.join(made::AGENT_ROOMS), format!("{machine}\n")).expect("named a room");
+    fs::write(dir.join(made::AGENTS), format!("{machine}\n")).expect("named a room");
     holding(&shared, machine, 0);
     (shared, made)
 }
@@ -291,7 +291,7 @@ async fn a_machine_made_for_the_person_is_let_go_as_its_work_hands_over() {
     made.asker = Some(made::PERSON.to_owned());
     shared.book.made(&made).expect("the make is booked");
     // Another machine is a room, so the rooms file is there and read.
-    fs::write(dir.path().join(made::AGENT_ROOMS), "tern\n").expect("named a room");
+    fs::write(dir.path().join(made::AGENTS), "tern\n").expect("named a room");
     let dial = shared.book_for(&made);
 
     assert!(
@@ -523,7 +523,7 @@ async fn a_make_the_book_cant_keep_counts_against_the_budget_till_it_ends() {
 async fn starts_pack_onto_a_room_with_room_before_any_make() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[("tern", "P9R1KI")]);
-    fs::write(dir.path().join(made::AGENT_ROOMS), "tern\n").expect("named a room");
+    fs::write(dir.path().join(made::AGENTS), "tern\n").expect("named a room");
     shared.lock().promised.insert("tern".to_owned(), 3);
     let agent = Admits::Asker("QK4T7Z".to_owned());
     let placed = || match shared.place(

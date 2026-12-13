@@ -129,17 +129,17 @@ async fn said() -> Result<PathBuf, Unsaid> {
 }
 
 /// The build the search path's `mycelium` says it runs as, or why it
-/// named none: it doesn't say `within` that long, ends in failure, as
-/// a build from before the word does, or no search path is set. What
-/// a search path names may be a program that starts another, as a
-/// room's is, which starts the build its node took once that take has
-/// proved itself: only that program knows which, so it is asked rather
-/// than read. Of `environment` it is given what a login sets
+/// named none: it doesn't say `within` that long, ends in failure, as a
+/// build from before the word does, or no search path is set. What a
+/// search path names may be a program that starts another, as a made
+/// machine's is, which starts the build its node took once that take
+/// has proved itself: only that program knows which, so it is asked
+/// rather than read. Of `environment` it is given what a login sets
 /// ([`LOGIN_SETS`]) and nothing else, since such a program may mark
 /// what it starts so as to choose no second time, and this end may
 /// carry that mark. One that hasn't said in time, or that writes more
-/// than [`MOST_SAID`], is ended, though nothing it started is; and
-/// what it writes of its trouble goes nowhere.
+/// than [`MOST_SAID`], is ended, though nothing it started is; and what
+/// it writes of its trouble goes nowhere.
 async fn said_among(
     environment: impl IntoIterator<Item = (OsString, OsString)>,
     within: Duration,
@@ -201,9 +201,9 @@ async fn said_among(
 /// where this process can't say what it runs.
 ///
 /// A search path may name a program that starts another build, as a
-/// room's does once its node takes one: read alone, such a path names
-/// another build than any end there runs, and each end would end a
-/// minute in, for good (6 December 2026). So the program is asked, at
+/// made machine's does once its node takes one: read alone, such a path
+/// names another build than any end there runs, and each end would end
+/// a minute in, for good (6 December 2026). So the program is asked, at
 /// each look while the path names another, and the end stands for as
 /// long as it says this end's own build. One that says another names
 /// the build installed; one that says nothing, as a build from before
@@ -315,16 +315,16 @@ mod tests {
         );
     }
 
-    /// The program a room's search path names all along, which starts
-    /// the build its node took.
+    /// The program a made machine's search path names all along,
+    /// which starts the build its node took.
     fn image() -> PathBuf {
         PathBuf::from("/store/image/bin/mycelium")
     }
 
-    // A room's take lays a build its search path doesn't name: the path
-    // names the image's program, which starts the one taken. On
-    // 6 December every link dialled into such a room ended itself a
-    // minute in, for good, as its far end read the image's as a newer
+    // A made machine's take lays a build its search path doesn't name:
+    // the path names the image's program, which starts the one taken.
+    // On 6 December every link dialled into such a machine ended itself
+    // a minute in, for good, as its far end read the image's as a newer
     // build installed.
     #[tokio::test(start_paused = true)]
     async fn a_far_end_stands_while_its_paths_program_runs_its_build() {

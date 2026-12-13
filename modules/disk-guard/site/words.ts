@@ -143,6 +143,35 @@ function dayOf(day: string): string {
   return named === undefined ? day : `${Number(date)} ${named}`;
 }
 
+/**
+ * A day the guard kept as the page says it, "8 Dec UTC". The guard keeps its days by the
+ * day in UTC, as its own command says of them, and the page's moments are by this
+ * machine's clock, so every day the page names says whose it is: west of UTC such a day
+ * ends in the evening. One that isn't a day is said as written, with no clock's name.
+ */
+function keptDay(day: string): string {
+  const named = dayOf(day);
+  return named === day ? day : `${named} UTC`;
+}
+
+/**
+ * The kept days from `first` to `last` as a strip's span is said: "1 to 10 Dec UTC", "28
+ * Nov to 3 Dec UTC". The span's last says whose clock both are by, so where either is no
+ * day each is said as it would be alone. Nothing outside this file says a day the guard
+ * kept but through this and keptDay, so none can be said with no clock.
+ */
+function keptSpan(first: string, last: string): string {
+  const [from, to] = [dayOf(first), dayOf(last)];
+  if (from === to) {
+    return keptDay(last);
+  }
+  if (from === first || to === last) {
+    return `${keptDay(first)} to ${keptDay(last)}`;
+  }
+  const [date, month] = from.split(" ");
+  return `${month !== undefined && to.endsWith(` ${month}`) ? date : from} to ${to} UTC`;
+}
+
 /** How many nights old a count is, in words: "three nights". */
 function nightsOld(countedAt: number, now: number): string {
   const nights = Math.max(1, nightsBetween(countedAt, now));
@@ -201,11 +230,11 @@ function standingSaid(row: Cargo, unjudged = false): string {
 /**
  * Since when the disk's use has been past `mark`, as far as the days kept say. `what` names
  * the line, since the hold says your line's days and the guard's budget's under the same
- * facts, where «it» would read as whichever was said last. The record's days are UTC's, as
- * the guard's own command says of them, and the facts above are said by this machine's
- * clock, so each day named says whose it is.
+ * facts, where «it» would read as whichever was said last, and `it` is what the line is
+ * called once named: «both» where `what` names two. Each day is said as a day the guard
+ * kept (keptDay).
  */
-function sinceSaid(mark: Mark, what: string): string {
+function sinceSaid(mark: Mark, what: string, it = "it"): string {
   const { since } = mark;
   if (since === null) {
     return "";
@@ -214,12 +243,34 @@ function sinceSaid(mark: Mark, what: string): string {
     const after =
       since.after === 0
         ? ""
-        : `, and past it on ${since.after === 1 ? "the one day" : `each of the ${since.after} days`} kept since`;
-    return `Last within ${what} on ${dayOf(since.within)} UTC${after}.`;
+        : `, and past ${it} on ${since.after === 1 ? "the one day" : `each of the ${since.after} days`} kept since`;
+    return `Last within ${what} on ${keptDay(since.within)}${after}.`;
   }
   return since.days === 1
-    ? `Past ${what} on ${dayOf(since.oldest)} UTC, the one day the disk's use is kept for.`
-    : `Past ${what} on each of the ${since.days} days the disk's use is kept for, the oldest ${dayOf(since.oldest)} UTC.`;
+    ? `Past ${what} on ${keptDay(since.oldest)}, the one day the disk's use is kept for.`
+    : `Past ${what} on each of the ${since.days} days the disk's use is kept for, the oldest ${keptDay(since.oldest)}.`;
+}
+
+/** The two lines the disk's use is held to, as the hold names each. */
+const YOUR_LINE = "your line";
+const THE_BUDGET = "the guard's budget";
+
+/**
+ * The sentences of days the hold says under its facts: your line's and then the guard's
+ * budget's, each by its name, of whichever the disk's use is past, and an empty one, which
+ * the hold draws nothing of, for a line it is within, at, or held to none. Where the two
+ * would differ by the name alone, the record telling the same days of both, they read as
+ * one said twice, so one sentence says those days of both.
+ */
+function daysSaid(line: Mark | null, budget: Mark | null): readonly string[] {
+  const days = (mark: Mark | null, what: string, it?: string): string =>
+    mark !== null && mark.over > 0 ? sinceSaid(mark, what, it) : "";
+  const both = `${YOUR_LINE} and ${THE_BUDGET}`;
+  const once = days(line, both, "both");
+  if (once !== "" && once === days(budget, both, "both")) {
+    return [once];
+  }
+  return [days(line, YOUR_LINE), days(budget, THE_BUDGET)];
 }
 
 /** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
@@ -385,15 +436,18 @@ function unheardSaid(reason: string | undefined): string {
 /**
  * What the page's middle says where the daemon's socket isn't there, of each machine that
  * may be, since the page can't tell which it is on: one without the daemon has no account
- * to show, and one with it has a unit to look at, named, since it is the account's own and
- * the machine's manager knows none of that name. It says where to look and nothing of how
+ * to show, and one with it has a unit to look at, named, since it is an account's own and
+ * the machine's manager knows none of that name. The account is the one whose sites'
+ * server drew this page, which on a machine with two logged in needn't be the reader's,
+ * so it is said as that and never as «yours». It says where to look and nothing of how
  * the unit stands: the server's reason is the one its watch first broke on, kept until the
  * watch is live, so a socket since come back behind a daemon that still gives no answer
  * reads the same here. It names no command: a machine without the daemon needn't have the
- * guard's either. The unit is `systemd.user.sockets.disk-account` in the daemon's module.
+ * guard's either. The unit is `systemd.user.sockets.disk-account` in the daemon's module,
+ * and the live test is handed its name from that module, so the two can't part unseen.
  */
 const NONE_HERE =
-  "A machine without the daemon shows none. Where it is installed, the unit to look at is your account's disk-account.socket.";
+  "A machine without the daemon shows none. Where it is installed, the unit to look at is disk-account.socket, in the account that serves these pages.";
 /** What the foot's line says with no disk drawn while the sites' server itself is away. */
 const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
 
@@ -444,7 +498,9 @@ export {
   capital,
   counted,
   countedSaid,
-  dayOf,
+  daysSaid,
+  keptDay,
+  keptSpan,
   footSaid,
   inWords,
   listed,
