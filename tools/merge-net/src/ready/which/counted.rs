@@ -8,8 +8,8 @@
 //! checks passed, though the merge may hold more old words in the
 //! file than its line lets it. Only the `sources` program holds a
 //! line to its file, so it is still to run on the merge's tree,
-//! unless it ran on one made since main last moved its half of the
-//! two.
+//! unless it ran on one made since main last moved the list or one
+//! of those files.
 //!
 //! Where both moved the list this reads nothing: the list is then a
 //! file of both's, and its program is asked by that (`list.rs`).
@@ -29,7 +29,7 @@ const ONLY: &str = ", and nothing more, main having moved no file of the head's;
 /// What follows the program's ask before the runs the head's files
 /// that main moved ask.
 const UNLESS: &str = "; and, unless they ran on a merge's tree made since main last moved \
-     one of those files, ";
+     a file of the head's, ";
 
 /// The files the list counts whose lines one of a head and main
 /// changed while the other moved the files.
@@ -43,18 +43,17 @@ pub struct Counted {
 }
 
 impl Counted {
-    /// Whether `touched`, what main moved since a run, holds main's
-    /// half of the two: one of the files, or the list.
+    /// Whether `touched`, what main moved since a run, holds the
+    /// list or one of the files: either moved since, the run read
+    /// another line or another file than the merge holds.
     pub(super) fn moved_in(&self, touched: &BTreeSet<String>) -> bool {
-        if self.by_main {
-            self.files.iter().any(|file| touched.contains(file))
-        } else {
-            touched.contains(list::LIST)
-        }
+        touched.contains(list::LIST) || self.files.iter().any(|file| touched.contains(file))
     }
 
     /// The list's program, as it is asked for these files: unless it
-    /// ran since main last moved its half of the two.
+    /// ran since main last moved the list or one of them. Where main
+    /// moved the files the list is left unsaid: a main that moves it
+    /// under a head that does makes it a file of both's.
     fn asked(&self) -> String {
         let named: Vec<String> = (self.files.iter().take(NAMED))
             .map(|file| plainly(file))
@@ -65,18 +64,27 @@ impl Counted {
         } else {
             format!("{} and {more} more", named.join(", "))
         };
-        let (line, counts, held) = if self.files.len() == 1 {
-            ("a line", "line that counts", "a line and a file")
+        let one = self.files.len() == 1;
+        let held = if one {
+            "a line and a file"
         } else {
-            ("lines", "lines that count", "lines and files")
+            "lines and files"
         };
-        let since = if self.by_main {
-            format!("{files}, counted by {line} of the old-words list the head changes")
-        } else {
-            format!(
-                "the old-words list, where it changed the {counts} {files}, which the head \
-                 moves"
-            )
+        let since = match (self.by_main, one) {
+            (true, true) => {
+                format!("{files}, counted by a line of the old-words list the head changes")
+            }
+            (true, false) => {
+                format!("{files}, counted by lines of the old-words list the head changes")
+            }
+            (false, true) => format!(
+                "the old-words list or {files}, the file the head moves whose line of the \
+                 list main changed"
+            ),
+            (false, false) => format!(
+                "the old-words list or one of {files}, the files the head moves whose lines \
+                 of the list main changed"
+            ),
         };
         format!(
             "`cargo test --test sources`, unless it ran on a merge's tree made since main \
@@ -121,28 +129,13 @@ pub(super) fn first(counted: Option<&Counted>) -> String {
 /// The files whose line of the list reads otherwise at `to` than at
 /// `from`, in the repository at `repo`: each path a line laid or
 /// taken out opens with, a line that opens `#` being the list's own
-/// words.
+/// words. The changes are read as a run past's terms read them, the
+/// list as text whatever git takes it for.
 fn lines(repo: &Path, from: &str, to: &str) -> Result<BTreeSet<String>, String> {
-    let only = format!(":(literal){}", list::LIST);
-    let asked = [
-        "diff",
-        "--unified=0",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-renames",
-        from,
-        to,
-        "--",
-        &only,
-    ];
-    let changed = crate::git_at(repo, &asked)?;
-    // What stands above the first change names the file, twice, in
-    // lines that open as a change does.
-    Ok(changed
-        .lines()
-        .skip_while(|line| !line.starts_with("@@"))
-        .filter_map(|line| line.strip_prefix(['+', '-']))
+    let changes = super::past::lines::between(repo, from, to, Some(list::LIST))?;
+    Ok(changes
+        .iter()
+        .flat_map(|change| change.out.iter().chain(&change.laid))
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| line.split(' ').next().filter(|path| !path.is_empty()))
         .map(|path| format!("{JUDGED}{path}"))

@@ -4,7 +4,9 @@
 //! The folder's binding (`mycelium/AGENTS.md`) lets a head keep its
 //! writers' gate and its second step where main moves under it, and
 //! says what is still to run by which of the head's files main moved.
-//! None of them: nothing. Pages alone, `PROTOCOL.md`, a page under
+//! None of them: nothing, but where the two moved a line of the
+//! old-words list and its file between them (below). Pages alone,
+//! `PROTOCOL.md`, a page under
 //! `protocol/` or `RETRIES.md`: the two programs that read the
 //! pages, the pages' own cases and rumdl, on the merge's tree, and
 //! the library's tests
@@ -185,7 +187,8 @@ pub struct Under<'a> {
     /// Those of them main moved too.
     pub shared: &'a [Shared],
     /// The files the old-words list counts that the head and main
-    /// took one half of each, the file or its line, where any.
+    /// took one half of each, the file or its line, where any: none
+    /// where the list is among `shared`, whose program that asks.
     pub counted: Option<&'a Counted>,
     /// The tree git merges the two as, where it does with no
     /// conflict.
@@ -327,10 +330,7 @@ pub fn told(under: &Under) -> String {
             |still| format!("{none}{still}"),
         );
     }
-    // Where both moved the list its program is asked by that.
-    let counted = under
-        .counted
-        .filter(|_| !shared.iter().any(|shared| shared.list));
+    let counted = under.counted;
     let moved = format!(
         "{opens} {} of the {all} {head} moves under {JUDGED}",
         shared.len()
@@ -604,7 +604,8 @@ pub(super) struct Meeting {
     /// Their merge base.
     pub base: String,
     /// The tree git merges the two as, where main moved a file of
-    /// the head's and the two merge with no conflict.
+    /// the head's, or [`Meeting::counted`] holds files, and the two
+    /// merge with no conflict.
     pub tree: Option<String>,
     /// The head's files main moved too, each with its ids.
     pub shared: Vec<Shared>,

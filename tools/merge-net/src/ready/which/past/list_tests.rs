@@ -38,7 +38,7 @@ fn list(lowered: &[usize]) -> String {
 }
 
 /// Forty lines of code, line `moved` said again.
-fn code(moved: usize) -> String {
+pub(super) fn code(moved: usize) -> String {
     let lines: Vec<String> = (1..=40)
         .map(|line| {
             let again = if line == moved { ", again" } else { "" };
@@ -50,7 +50,13 @@ fn code(moved: usize) -> String {
 
 /// What `head` is told in `repo` against `main`, `ran` named as the
 /// main its run was made with.
-fn told(repo: &Path, head: &str, main: &str, ran: Option<&str>, moves: &[&str]) -> String {
+pub(super) fn told(
+    repo: &Path,
+    head: &str,
+    main: &str,
+    ran: Option<&str>,
+    moves: &[&str],
+) -> String {
     let named = |word: &str| ran.filter(|_| word == RAN_WITH).map(OsString::from);
     let moves: Vec<String> = moves.iter().map(|&file| file.to_owned()).collect();
     here(repo, (head, main), &moves, &named).unwrap_or_default()
