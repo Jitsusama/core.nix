@@ -53,6 +53,21 @@ impl Larger {
         larger
     }
 
+    /// A larger repository holding the fixture's package under
+    /// [`INSIDE`] as its files alone, with none of its history: as one
+    /// repository's tree is laid into a folder of another.
+    fn copying(fixture: &Fixture) -> Self {
+        let dir = fixture.upstream.with_file_name("larger");
+        let inside = dir.join(INSIDE);
+        fs::create_dir_all(&inside).expect("the larger repository");
+        git(&dir, &["init", "--quiet"]);
+        let tree = format!("--work-tree={}", inside.display());
+        git(&fixture.upstream, &[&tree, "checkout", "HEAD", "--", "."]);
+        let larger = Self { dir };
+        larger.change_outside("its own, with the package's files");
+        larger
+    }
+
     fn url(&self) -> String {
         format!("file://{}", self.dir.display())
     }
@@ -591,6 +606,81 @@ fn a_package_whose_repository_moved_keeps_its_place() {
     fixture.change("left behind");
     let next = larger.change_inside("its first change where it lives now");
     assert_eq!(moved_to(&update(&after)), next);
+}
+
+#[test]
+fn a_follower_turned_to_a_repository_without_its_history_takes_what_the_ref_names() {
+    // What is installed is a commit of the repository it left, which
+    // the one it turned to never held, so no step back can be told of
+    // it: what the ref names there is the next version.
+    const JUDGED: &str = "refs/judged/main";
+    let fixture = Fixture::new();
+    git(&fixture.upstream, &["update-ref", JUDGED, "HEAD"]);
+    let whole = fixture.config.packages[0].clone().following(JUDGED);
+    let before = settings(&fixture, whole.expect("a ref to follow"));
+    let left = moved_to(&update(&before)).to_owned();
+    let larger = Larger::copying(&fixture);
+    let judged = larger.head();
+    git(&larger.dir, &["update-ref", JUDGED, &judged]);
+    larger.change_inside("not yet judged");
+    let key = before.packages[0].key.to_string_lossy().into_owned();
+    let turned = larger
+        .package()
+        .kept_at(&key)
+        .and_then(|package| package.following(JUDGED))
+        .expect("a package");
+    let after = settings(&fixture, turned);
+
+    let taken = run::update_one(&after, &after.packages[0], SystemTime::now(), None);
+
+    assert_eq!(
+        taken.map(|outcome| outcome.done),
+        Ok(Done::Moved {
+            from: Some(left),
+            to: judged
+        }),
+        "a follower turned to a repository without its history took no version there"
+    );
+    assert!(
+        place(&after).current().join("extension.ts").is_file(),
+        "the version it turned to holds no extension at its top"
+    );
+}
+
+#[test]
+fn a_follower_turned_where_its_ref_names_nothing_yet_keeps_what_it_has() {
+    // The version it has is the repository's it left, which can't be
+    // laid as a folder of the one it turned to.
+    const JUDGED: &str = "refs/judged/main";
+    let fixture = Fixture::new();
+    git(&fixture.upstream, &["update-ref", JUDGED, "HEAD"]);
+    let whole = fixture.config.packages[0].clone().following(JUDGED);
+    let before = settings(&fixture, whole.expect("a ref to follow"));
+    let left = moved_to(&update(&before)).to_owned();
+    let larger = Larger::copying(&fixture);
+    let key = before.packages[0].key.to_string_lossy().into_owned();
+    let turned = larger
+        .package()
+        .kept_at(&key)
+        .and_then(|package| package.following(JUDGED))
+        .expect("a package");
+    let after = settings(&fixture, turned);
+
+    let kept = run::update_one(&after, &after.packages[0], SystemTime::now(), None);
+
+    assert_eq!(
+        kept.map(|outcome| outcome.done),
+        Ok(Done::Stays {
+            commit: left.clone(),
+            names: None
+        }),
+        "a follower turned where its ref names nothing didn't stay as it was"
+    );
+    assert_eq!(
+        place(&after).current_commit(),
+        Some(left),
+        "what it had installed moved"
+    );
 }
 
 #[test]

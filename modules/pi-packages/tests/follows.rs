@@ -458,9 +458,11 @@ fn what_is_installed_apart_from_its_ref_stays_and_is_said_until_the_ref_holds_it
 }
 
 #[test]
-fn what_is_installed_that_its_branch_doesnt_hold_is_refused_and_not_said_to_stay() {
+fn what_is_installed_that_its_branch_doesnt_hold_gives_way_to_what_its_ref_names() {
     // A branch made again without what is installed never comes to
-    // hold it, so «yet» would be false of it for as long as it stood.
+    // hold it, so it neither stays as one the ref has yet to reach nor
+    // is a step back to guard: the ref's commit is taken, as a package
+    // that follows none takes such a branch's head.
     let fixture = Fixture::new();
     let config = following(&fixture);
     let first = head(&fixture);
@@ -473,7 +475,9 @@ fn what_is_installed_that_its_branch_doesnt_hold_is_refused_and_not_said_to_stay
     let remade = head(&fixture);
     point(&fixture, JUDGED, &remade);
 
-    let refused = update(&config);
+    fixture.change("not yet judged");
+
+    let taken = update(&config);
 
     assert_eq!(
         installed.done,
@@ -483,16 +487,13 @@ fn what_is_installed_that_its_branch_doesnt_hold_is_refused_and_not_said_to_stay
         },
         "what the ref named first wasn't installed"
     );
-    assert!(
-        refused
-            .as_ref()
-            .is_err_and(|why| why.contains(&format!("doesn't hold {dropped}"))),
-        "what its branch doesn't hold wasn't refused by that: {refused:?}"
-    );
     assert_eq!(
-        fixture.place().current_commit(),
-        Some(dropped),
-        "what was installed moved under a refusal"
+        taken.map(|outcome| outcome.done),
+        Ok(Done::Moved {
+            from: Some(dropped),
+            to: remade
+        }),
+        "what its branch doesn't hold didn't give way to what its ref names"
     );
 }
 

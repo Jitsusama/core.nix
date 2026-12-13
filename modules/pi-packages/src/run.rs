@@ -288,7 +288,11 @@ fn update_to(
     } else {
         place.versions().join(&commit)
     };
-    let turned = version::laid_otherwise(package, &named);
+    // A version that stays is made again as its settings turned it only
+    // where its commit can be laid so: one of the repository a package
+    // left stays as it is until the ref names a commit of this one.
+    let turned = version::laid_otherwise(package, &named)
+        && (stays.is_none() || version::lays(config, package, &place, &commit, &env));
     let done = if installed && !stale && !turned {
         match stays {
             Some(told) => Done::Stays {
