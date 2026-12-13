@@ -52,10 +52,11 @@ isn't JSON, or holds no list of sites, keeps the last build. So does one
 that can't be opened, or with rows of which none can be read, and the
 build then fails, saying why in one line: the home's service fails with
 it, and a switch says it and goes on, so a record sessions write never
-keeps the steps after the home's from running. A generation older than the sixth kind, the proposal, fails
-its activation while a proposal's row is recorded, since its builder has
-no word for the kind: roll forward to a generation that has one, or take
-the row out of `sites.json` before switching to the older one.
+keeps the steps after the home's from running. A generation older than
+the sixth kind, the proposal, fails its activation while a proposal's row
+is recorded, since its builder has no word for the kind: roll forward to a
+generation that has one, or take the row out of `sites.json` before
+switching to the older one.
 The system page
 ([`modules/system/site`][system]) is the first, and the mycelium map
 ([`modules/mycelium/site`][map]) is fed live by the node. Code
