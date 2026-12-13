@@ -6,8 +6,9 @@
 # the readers kept here, each of which asks `rust_reader` itself:
 # `words_of`, which asks git for a file as a commit holds it and says a
 # test's words there, `tests_of`, which asks git for one so and says the
-# lines its own tests module opens and closes on, and `weighed`, which
-# reads a patch for the tests it adds, by `names_by`.
+# lines its own tests module opens and closes on, `weighed`, which reads
+# a patch for the tests it adds, by `names_by`, and `apart_said`, which
+# says what the two readings `weighed` makes of a patch differ by.
 #
 # What a line of Rust leaves open for the next, in awk: nothing where it
 # ends in code, `s` in a plain string, `c` and how deep in block
@@ -531,4 +532,37 @@ weighed() {
     $1 in lost { print "N\t" $2; next }
     { print "A\t" $1 "\t" $2 }
   '
+}
+# What the two readings of a patch on standard input differ by, said,
+# and the sentence that counts it left in the variable `$1` names. What
+# the plain reading alone names is said, a line a name, and counted, 0
+# on almost every head: a name above 0 is read by the head's writer, as
+# a test written inside a comment, which is none, or as one this reader
+# lost, which is then judged by hand. A file the reader lost its place
+# in is said beside, once, on standard error, by what the whole change
+# holds of it: a commit of the range read by itself says none. What
+# Rust reads and no rule here would hides an `#[ignore]` or a test, so
+# a head that lays it is not judged, in the words `misleads` has for
+# it, and the run ends there, 2.
+apart_said() {
+  local both apart lone lone_count=0
+  both=$(weighed)
+  awk -F '\t' '
+    $1 == "L" {
+      print "red-first: " $2 " is read here with no place kept in it: it ends inside a" \
+        " comment or a string, or its first line opens `#!` into a comment. The tests" \
+        " the plain reading names there are named as well."
+    }
+  ' <<< "${both}" >&2
+  if apart=$(grep -m 1 '^S' <<< "${both}"); then
+    echo "Can't judge: ${apart#S?}"
+    exit 2
+  fi
+  lone=$(awk -F '\t' '$1 == "A" { print $2 ": " $3 " is named by the plain reading alone" }' \
+    <<< "${both}")
+  if [[ -n ${lone} ]]; then
+    echo "${lone}"
+    lone_count=$(grep -c '' <<< "${lone}")
+  fi
+  printf -v "$1" 'Named by the plain reading alone: %s.' "${lone_count}"
 }

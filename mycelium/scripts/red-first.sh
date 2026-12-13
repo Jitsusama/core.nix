@@ -183,18 +183,19 @@ set -euo pipefail
 # What a line of Rust leaves open for the next is read in awk, by the
 # words red-first-reads-rust.sh keeps beside this file and says once
 # here, as `reads_rust`; a test's words are read by its `words_of`, the
-# lines of a file's own tests module by its `tests_of`, and a patch for
-# the tests it adds by its `weighed`. That file is read before this goes
-# to the crate's folder, since bash is told this file by a path from
-# where it was asked. A shell of its own reads it first and says a word
-# once it holds the four: where no word comes, there being no script
-# there, or one that lacks any of the four or ends the shell that reads
-# it, this says so and judges nothing, since such a file read here ends
-# this in bash's words or with none, at once or part way through a
-# judgement.
+# lines of a file's own tests module by its `tests_of`, a patch for the
+# tests it adds by its `weighed`, and what the two readings of a patch
+# differ by is said by its `apart_said`. That file is read before this
+# goes to the crate's folder, since bash is told this file by a path
+# from where it was asked. A shell of its own reads it first and says a
+# word once it holds the five: where no word comes, there being no
+# script there, or one that lacks any of the five or ends the shell
+# that reads it, this says so and judges nothing, since such a file
+# read here ends this in bash's words or with none, at once or part way
+# through a judgement.
 # shellcheck source=scripts/red-first-reads-rust.sh
 reader=$(source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh" > /dev/null 2>&1 &&
-  declare -F rust_reader words_of tests_of weighed > /dev/null && echo whole) || true
+  declare -F rust_reader words_of tests_of weighed apart_said > /dev/null && echo whole) || true
 if [[ ${reader} != whole ]]; then
   echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file" \
     "whole: lay the two in one folder, as scripts/ holds them, then run this again."
@@ -881,37 +882,11 @@ if grep -qx '?' <<< "${found}"; then
   echo "Can't judge: HEAD adds a test attribute over no function this can name."
   exit 2
 fi
-# What the plain reading alone names is said here, a line a name, and
-# counted in the line this run ends on, 0 on almost every head: a name
-# above 0 is read by the head's writer, as a test written inside a
-# comment, which is none, or as one this reader lost, which is then
-# judged by hand. A file the reader lost its place in is said beside,
-# once, on standard error, by what the whole change holds of it: a
-# commit of the range read by itself says none. A run that ends as a
-# head only taking back what main held reads no names and says no count.
-both=$(weighed <<< "${shown}")
-awk -F '\t' '
-  $1 == "L" {
-    print "red-first: " $2 " is read here with no place kept in it: it ends inside a" \
-      " comment or a string, or its first line opens `#!` into a comment. The tests" \
-      " the plain reading names there are named as well."
-  }
-' <<< "${both}" >&2
-# What Rust reads and no rule here would hides an `#[ignore]` or a test,
-# so a head that lays it is not judged, in the words `misleads` has for
-# it.
-if apart=$(grep -m 1 '^S' <<< "${both}"); then
-  echo "Can't judge: ${apart#S?}"
-  exit 2
-fi
-lone=$(awk -F '\t' '$1 == "A" { print $2 ": " $3 " is named by the plain reading alone" }' \
-  <<< "${both}")
-lone_count=0
-if [[ -n ${lone} ]]; then
-  echo "${lone}"
-  lone_count=$(grep -c '' <<< "${lone}")
-fi
-lone_said="Named by the plain reading alone: ${lone_count}."
+# What the two readings of the change differ by is said, and counted in
+# `lone_said` for the line this run ends on. A run that ends as a head
+# only taking back what main held reads no names and says no count.
+lone_said=""
+apart_said lone_said <<< "${shown}"
 names=$(sort -u <<< "${found}" | sed '/^$/d')
 # The tests that stood and the head changes, by name: those a `test`
 # commit of its own changed, each such commit read by itself, which

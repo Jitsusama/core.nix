@@ -29,7 +29,7 @@ sed -n '1,/^rust_reader() {$/p' "${whole}" > "${work}/alone/red-first-reads-rust
 alone "a reader cut short inside a function is no reader"
 # Whole but for one function the check asks of it, it is a script, and
 # no reader.
-for lacked in rust_reader words_of tests_of weighed; do
+for lacked in rust_reader words_of tests_of weighed apart_said; do
   sed "/^${lacked}() {\$/,/^}\$/d" "${whole}" > "${work}/alone/red-first-reads-rust.sh"
   alone "a reader that lacks ${lacked} is no reader"
 done
