@@ -13,9 +13,12 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
+
+pub use self::standing::Stood;
+use self::standing::{Standing, Told};
 
 /// Every record a watch has heard, by key, as each now reads.
 #[derive(Debug, Default)]
@@ -350,32 +353,96 @@ pub fn follow_asking<Heard: Send + 'static>(
     heard: fn(Value) -> Heard,
     to: Sender<Heard>,
 ) {
-    thread::spawn(move || {
-        let mut said: Option<String> = None;
-        loop {
-            if let Ok(mut watch) = Watch::asking(&socket, &asked) {
-                let ended = loop {
-                    match watch.answer() {
-                        Ok(answer) => {
-                            if to.send(heard(answer)).is_err() {
-                                return;
-                            }
-                        }
-                        Err(ended) => break ended.to_string(),
-                    }
-                };
-                // A daemon outside the interface ends every watch in
-                // the same words, every two seconds, so the journal
-                // hears them once until they change.
-                if said.as_deref() != Some(ended.as_str()) {
-                    eprintln!("the watch at {} ended: {ended}", socket.display());
-                    said = Some(ended);
-                }
-            }
-            thread::sleep(AGAIN);
-        }
-    });
+    let hands = Hands {
+        heard,
+        stood: None,
+        to,
+    };
+    thread::spawn(move || followed(&socket, &asked, &hands, AGAIN, &mut journal));
 }
 
+/// Follows a daemon's watch asking what `asked` says, as
+/// [`follow_asking`] does, and hands its holder how the watch stands as
+/// well, as `stood` names it: away once it ends or can't be opened, and
+/// answering ahead of its first answer after that ([`Stood`]).
+pub fn follow_standing<Heard: Send + 'static>(
+    socket: PathBuf,
+    asked: Value,
+    heard: fn(Value) -> Heard,
+    stood: fn(Stood) -> Heard,
+    to: Sender<Heard>,
+) {
+    let hands = Hands {
+        heard,
+        stood: Some(stood),
+        to,
+    };
+    thread::spawn(move || followed(&socket, &asked, &hands, AGAIN, &mut journal));
+}
+
+/// Says a line of a followed watch to the journal.
+fn journal(line: &str) {
+    eprintln!("{line}");
+}
+
+/// Where a followed watch's answers go, and how it stands where its
+/// holder asked for that.
+struct Hands<Heard> {
+    heard: fn(Value) -> Heard,
+    stood: Option<fn(Stood) -> Heard>,
+    to: Sender<Heard>,
+}
+
+impl<Heard> Hands<Heard> {
+    /// Says what a turn of the watch's standing tells, to the journal
+    /// through `say` and to the holder; false once the holder has gone.
+    fn tell(&self, socket: &Path, told: Told, say: &mut dyn FnMut(&str)) -> bool {
+        if let Some(line) = told.line {
+            say(&format!("the watch at {} {line}", socket.display()));
+        }
+        match (told.stood, self.stood) {
+            (Some(stood), Some(names)) => self.to.send(names(stood)).is_ok(),
+            _ => true,
+        }
+    }
+}
+
+/// Follows the watch until its holder has gone, opening it again
+/// `again` after each end or refused opening, each line for the journal
+/// going through `say`. What is said and handed on of its standing, and
+/// what bounds that, is [`Standing`]'s.
+fn followed<Heard>(
+    socket: &Path,
+    asked: &Value,
+    hands: &Hands<Heard>,
+    again: Duration,
+    say: &mut dyn FnMut(&str),
+) {
+    let mut standing = Standing::default();
+    loop {
+        let went = match Watch::asking(socket, asked) {
+            Ok(mut watch) => loop {
+                match watch.answer() {
+                    Ok(answer) => {
+                        let told = standing.answered(Instant::now());
+                        if !hands.tell(socket, told, say)
+                            || hands.to.send((hands.heard)(answer)).is_err()
+                        {
+                            return;
+                        }
+                    }
+                    Err(ended) => break format!("ended: {ended}"),
+                }
+            },
+            Err(shut) => format!("can't be opened: {shut}"),
+        };
+        if !hands.tell(socket, standing.went(went, Instant::now()), say) {
+            return;
+        }
+        thread::sleep(again);
+    }
+}
+
+mod standing;
 #[cfg(test)]
 mod tests;
