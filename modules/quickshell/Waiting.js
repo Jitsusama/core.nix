@@ -387,21 +387,40 @@ function reachable(session, answers) {
 // bound is KP0L6A's ruling on those two lines of his, not his own word.
 const REDIAL_MS = 60000;
 
-// For how many seconds a session's machine has been out of reach while its want rides a
-// redial, to the nearest ten (10 to 60), or 0 where it rides none: its machine in reach;
-// marked a minute ago or longer, or at no instant its node says
-// (`presence.unreachableSince`, in milliseconds); or with nothing Joel could act on it by
-// were it in reach (`reachable`), `joined` being the words that joined it before the mark
-// (joinedStill), since the node says none for a machine no link reaches. `now` is the
-// instant it's weighed at.
-// A mark may stand ahead of the clock by up to a day (mycelium's PROTOCOL, a clock set back
-// or a hand): one a minute ahead or more rides nothing, so no mark holds a row for a day.
-// In tens, so a list that says the count is made again six times in the minute, not sixty.
+// How long before this run of its node first saw a machine gone (`presence.unreachableSeen`)
+// its mark may be dated for the ride to count from that sight. A node that starts dates the
+// mark of a machine no link carries from when it was last linked, which a link says each
+// minute: as his node came back on 2026-12-13 a want kept its row for 10 s of its minute,
+// then left For You for 1.5 s. Three minutes, as long as mycelium takes a silent link to
+// stand still (SILENT_AFTER); the node's own time down counts against them.
+const UNSEEN_MS = 180000;
+
+// A whole number, as the node writes these and the agents daemon reads them (ride.rs).
+const whole = (read, other) => (Number.isInteger(read) ? read : other);
+
+// The instant a ride is counted from, in milliseconds: the node's sight of the machine gone
+// where that is later than its mark (`presence.unreachableSince`) by less than UNSEEN_MS and
+// earlier runs of the node saw it gone (`unreachableSeenFor`) for under a minute, so a ride
+// had under one run isn't had again at the next; otherwise the mark, NaN where none is said.
+function riddenFrom(presence) {
+    const since = whole(presence?.unreachableSince, Number.NaN);
+    const seen = whole(presence?.unreachableSeen, Number.NaN);
+    const unspent = whole(presence?.unreachableSeenFor, 0) < REDIAL_MS;
+    return unspent && seen > since && seen - since < UNSEEN_MS ? seen : since;
+}
+
+// For how many seconds a want has ridden its machine's redial, counted from that instant to
+// the nearest ten (10 to 60, so a list saying it is made again six times a minute, not
+// sixty), or 0 where it rides none: its machine in reach; counted from a minute ago or
+// longer, a minute ahead of the clock or more (mycelium lets a mark stand a day ahead), or
+// from no instant; or with nothing Joel could act on it by were it in reach (`reachable`),
+// `joined` being the words that joined it before the mark (joinedStill), since the node says
+// none for a machine no link reaches. `now` is the instant it's weighed at.
 function ridesOut(session, answers, now, joined) {
     if (session?.reachable !== false) {
         return 0;
     }
-    const since = Number(session.presence?.unreachableSince ?? Number.NaN);
+    const since = riddenFrom(session.presence);
     const stood = Object.assign({}, session, { reachable: true, attach: joined ?? null });
     const within = Number.isFinite(since) && Math.abs(now - since) < REDIAL_MS;
     if (!(within && reachable(stood, answers))) {

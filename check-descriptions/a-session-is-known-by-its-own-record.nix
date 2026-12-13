@@ -66,7 +66,9 @@
   again keeps its place in what waits on him for a minute from the node's mark, ringing
   nothing, and is named as left off only once that minute is over, one with no window or
   answers riding by the words that joined it before the mark alone, and one that only
-  seems to ride by an instant read long ago having the clock read again and riding none;
+  seems to ride by an instant read long ago having the clock read again and riding none,
+  and one whose node came back and marked it from 55 s before it saw the machine gone
+  keeping its place for a minute from that sight;
   each thing a session asks rides that minute by the answers served of it or the words
   that joined its session, standing through it and no longer, the lists weighed each ten
   seconds while one beside a first that rides nothing does, and the journal told as it
