@@ -1,0 +1,88 @@
+//! How a machine's starts cut trees of their own and how one is
+//! taken down, as it declares it: the programs it names, each read
+//! by itself beside the cut, so one a build can't run spoils no
+//! other.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+/// How a start cuts a tree of its own here ([`super::Declared::trees`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trees {
+    /// The program that cuts one, a whole path: run as `CUT NAME ZONE`
+    /// as the session's account, within its launcher, in the folder the
+    /// start begins in, it cuts a tree called `NAME` with `ZONE` checked
+    /// out and prints the folder to begin in alone; or ends non-zero,
+    /// saying why, and the start begins where it would have, but for
+    /// a strict one left in its sessions' home, which runs no command.
+    pub cut: PathBuf,
+    /// The program that makes a sprout's own folder, a whole path,
+    /// where this machine's launcher runs its sessions as another
+    /// account than the node's, whose home the node can't write: run
+    /// as `OWN NAME` as the session's account, within its launcher, it
+    /// makes the folder `NAME` under that account's
+    /// [`crate::sprout::OWN_ROOT`], closed to every other account,
+    /// and prints the whole folder alone; or ends non-zero, saying
+    /// why, and the start begins in that account's home, as it does
+    /// where none is declared. One that is no whole path is left out,
+    /// and spoils nothing else.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "whole_or_none"
+    )]
+    pub own: Option<PathBuf>,
+    /// The program that takes down a tree `cut` made, a whole path:
+    /// run as `FELL NAME` as the session's account, within its
+    /// launcher, with nothing on its terminal, it takes down the tree
+    /// called `NAME` that this machine's `cut` made and prints
+    /// nothing; or ends non-zero, saying why, and the tree is left.
+    /// It refuses, itself, a tree a session holds and one that holds
+    /// work its repository doesn't, since it alone can see the tree.
+    /// A node of this build reads it and says it again, and runs it
+    /// nowhere: a tree is left, as where none is declared. One that
+    /// is no whole path is left out, and spoils nothing else.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "whole_or_none"
+    )]
+    pub fell: Option<PathBuf>,
+}
+
+#[cfg(test)]
+impl Trees {
+    /// A machine's trees as one declaring `cut` and no program beside
+    /// it has them: what a case's machine declares where it cuts.
+    pub(crate) fn cut_by(cut: impl Into<PathBuf>) -> Self {
+        Self {
+            cut: cut.into(),
+            own: None,
+            fell: None,
+        }
+    }
+}
+
+/// How a start cuts a tree here as declared, or none where it isn't in
+/// the shape this build reads, or its program isn't a whole path, which
+/// spoils only it; with it the program that makes a sprout's own
+/// folder and the one that takes a tree down, each left out alone
+/// where it is no whole path.
+pub(super) fn trees_or_none<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<Trees>, D::Error> {
+    Ok(Option::<serde_json::Value>::deserialize(said)?
+        .and_then(|trees| serde_json::from_value::<Trees>(trees).ok())
+        .filter(|trees| trees.cut.is_absolute()))
+}
+
+/// A program's whole path as `trees` names it beside the cut, or none
+/// where it is said in another shape or is no whole path: such a one
+/// spoils only itself, never the way to cut a tree.
+fn whole_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<PathBuf>, D::Error> {
+    Ok(serde_json::Value::deserialize(said)?
+        .as_str()
+        .filter(|program| program.starts_with('/'))
+        .map(PathBuf::from))
+}

@@ -2612,6 +2612,18 @@ gives no
 runs, whose folder the node makes itself, are as they were. An `own`
 that is no whole path is left out alone, and the machine cuts its
 trees still; a build from before the word reads none.
+Beside those, `trees` may give `fell`, as `"fell": "/bin/tree-down"`:
+a whole path to the program that takes down a tree `cut` made. Run as
+`FELL NAME` as the session's account, within its launcher, reading
+nothing, it takes down the tree called `NAME` that this machine's
+`cut` made and prints nothing; or ends non-zero, saying why, and the
+tree is left. It refuses, itself, a tree a session holds and one that
+holds work its repository doesn't, since it alone can see the tree. A
+node of this build reads `fell` and says it again, and runs it
+nowhere, so a tree cut for a start that began no session stands as it
+did. A `fell` that is no whole path is left out alone, and the machine
+cuts its trees and makes its sprouts' folders still; a build from
+before the word reads none.
 Where given, `carry_takes` says what the program that lays a carried
 session's work down on this machine takes, as the one line that
 program prints of itself: a string of one line, its ends trimmed, with
