@@ -1,0 +1,189 @@
+/**
+ * The machines the nodes named stay in their file, every one of them,
+ * whether one process adds them or several add at once.
+ */
+
+import { spawn } from "node:child_process";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { rememberMachines } from "../../../extensions/session-ending-interceptor/remembered.ts";
+import { WRITING } from "../../../lib/internal/write-whole.ts";
+
+const MODULE = pathToFileURL(
+	join(
+		import.meta.dirname,
+		"../../../extensions/session-ending-interceptor/remembered.ts",
+	),
+).href;
+
+/** How many machines each writer adds, one read at a time. */
+const EACH_ADDS = 150;
+
+let scratch: string;
+let file: string;
+/** Where the list is written before it is renamed into place. */
+let staging: string;
+beforeEach(() => {
+	scratch = mkdtempSync(join(tmpdir(), "remembered-"));
+	file = join(scratch, "session-ending", "machines.json");
+	staging = join(scratch, "session-ending", WRITING);
+});
+afterEach(() => {
+	rmSync(scratch, { recursive: true, force: true });
+});
+
+const kept = (): string[] => JSON.parse(readFileSync(file, "utf8"));
+
+/** A node process ready to add machines, and the word that starts it. */
+interface Writer {
+	/** Settles once the child has loaded and waits for the word. */
+	ready: Promise<void>;
+	ended: Promise<number | null>;
+	go: () => void;
+}
+
+/**
+ * A node process adding `prefix`-1 to `prefix`-EACH_ADDS, one at a time,
+ * once told to go on its stdin. It says it is ready on its stdout once
+ * loaded, and the test tells neither to go before both are, so the two
+ * start together rather than one finishing while the other loads.
+ */
+function writer(prefix: string): Writer {
+	const script = [
+		`import { rememberMachines } from ${JSON.stringify(MODULE)};`,
+		`process.stdout.write("ready\\n");`,
+		`await new Promise((go) => process.stdin.once("data", go));`,
+		"process.stdin.pause();",
+		`for (let i = 1; i <= ${EACH_ADDS}; i++)`,
+		`  await rememberMachines(${JSON.stringify(file)}, [\`${prefix}-\${i}\`]);`,
+	].join("\n");
+	const child = spawn(
+		process.execPath,
+		["--input-type=module", "--no-warnings", "-e", script],
+		{ stdio: ["pipe", "pipe", "inherit"] },
+	);
+	return {
+		ready: new Promise((ready) => child.stdout?.once("data", () => ready())),
+		ended: new Promise((ended) => child.on("exit", ended)),
+		go: () => child.stdin?.end("go\n"),
+	};
+}
+
+describe("the machines kept", () => {
+	it("keeps what one read names, beside what was kept", async () => {
+		await rememberMachines(file, ["osprey"]);
+
+		expect(await rememberMachines(file, ["kestrel"])).toEqual([
+			"osprey",
+			"kestrel",
+		]);
+		expect(kept()).toEqual(["osprey", "kestrel"]);
+	});
+
+	it("loses none when two processes add at once", async () => {
+		const writers = [writer("a"), writer("b")];
+		await Promise.all(writers.map((one) => one.ready));
+		for (const one of writers) one.go();
+		const ended = await Promise.all(writers.map((one) => one.ended));
+
+		expect(ended).toEqual([0, 0]);
+		const all = kept();
+		const missing = ["a", "b"]
+			.flatMap((prefix) =>
+				Array.from({ length: EACH_ADDS }, (_, i) => `${prefix}-${i + 1}`),
+			)
+			.filter((name) => !all.includes(name));
+		expect(missing, "machines one writer dropped of the other's").toEqual([]);
+	}, 60_000);
+
+	it("writes past a lock a writer that died left behind", async () => {
+		await rememberMachines(file, ["osprey"]);
+		const lock = `${file}.lock`;
+		writeFileSync(lock, "999999\n");
+		const longAgo = new Date(Date.now() - 60_000);
+		utimesSync(lock, longAgo, longAgo);
+
+		await rememberMachines(file, ["kestrel"]);
+
+		expect(kept()).toEqual(["osprey", "kestrel"]);
+		expect(existsSync(lock), "the stale lock is gone once written").toBe(false);
+	});
+
+	it("keeps what it read before the lock, though the file was spoilt since", async () => {
+		await rememberMachines(file, ["osprey"]);
+		const lock = `${file}.lock`;
+		// A live process other than this one holds the lock, and lets it go
+		// once the file is spoilt, before the write's first try for it.
+		writeFileSync(lock, String(process.ppid));
+
+		const writing = rememberMachines(file, ["kestrel"]);
+		writeFileSync(file, "spoilt");
+		rmSync(lock);
+		await writing;
+
+		expect(kept()).toEqual(["osprey", "kestrel"]);
+	});
+
+	it("leaves no staged file behind when the write can't land", async () => {
+		mkdirSync(file, { recursive: true });
+
+		expect(await rememberMachines(file, ["osprey"])).toEqual(["osprey"]);
+		expect(readdirSync(staging), "staged files left beside the list").toEqual(
+			[],
+		);
+	});
+
+	it("sweeps what a writer killed mid-write left, and only once it is old", async () => {
+		mkdirSync(staging, { recursive: true });
+		const killed = join(staging, "machines.json.1.dead");
+		const writing = join(staging, "machines.json.2.live");
+		for (const path of [killed, writing]) writeFileSync(path, "[]");
+		const longAgo = new Date(Date.now() - 10 * 60_000);
+		utimesSync(killed, longAgo, longAgo);
+
+		await rememberMachines(file, ["osprey"]);
+
+		expect(existsSync(killed), "an old one is swept").toBe(false);
+		expect(existsSync(writing), "a fresh one may be another's write").toBe(
+			true,
+		);
+		expect(kept()).toEqual(["osprey"]);
+	});
+
+	// Root lists any folder, whatever its mode, so there it tests nothing.
+	it.skipIf(process.getuid?.() === 0)(
+		"still writes where its folder can't be listed for the sweep",
+		async () => {
+			mkdirSync(staging, { recursive: true });
+			chmodSync(staging, 0o300);
+			try {
+				await rememberMachines(file, ["osprey"]);
+			} finally {
+				chmodSync(staging, 0o700);
+			}
+
+			expect(kept()).toEqual(["osprey"]);
+		},
+	);
+
+	it("leaves no lock behind once it has written", async () => {
+		await rememberMachines(file, ["osprey"]);
+
+		expect(existsSync(`${file}.lock`), "no lock outlives the write").toBe(
+			false,
+		);
+	});
+});
