@@ -2,9 +2,10 @@
 //! left: the machine that made this one tells a stub of it on its
 //! new machine, and what the old one said stands in the stub's way
 //! for as long as no link reaches the old one to say the session
-//! ended there. A machine released never links again, so the worker
-//! listed the session on a machine that is gone and refused its
-//! maker's word of it at each making of their link.
+//! ended there. A machine released never links again, so what it
+//! said would stand for good: the maker's stub takes its place once
+//! the worker has seen that machine out of reach for ten minutes
+//! and no link with it stood or was let in within them.
 //!
 //! Skiff is a worker machine tern made. Wren and gull are machines
 //! beside it. Skiff holds lane-1 as wren's word, and tern tells a
@@ -135,7 +136,7 @@ async fn through_keeps_until(lines: &mut FarsLines, so: impl Fn() -> bool) {
 /// What skiff's log said past its first `before` lines of letting a
 /// word go for its maker's.
 fn let_go_said(before: usize) -> Vec<String> {
-    said_past(before, "tern, which made this machine, says")
+    said_past(before, ": let wren's word of it go for tern's")
 }
 
 /// What skiff's log said past its first `before` lines of a word of
@@ -216,6 +217,26 @@ async fn a_makers_stub_takes_the_place_of_a_word_held_out_of_reach() {
         said_past(before, "refused lane-1 from tern"),
         [] as [String; 0],
         "what skiff's log says it refused of tern's word of lane-1"
+    );
+}
+
+// A log read beside those of other machines has to say which
+// machine let the word go: the maker's name and the gone machine's
+// are the same in every worker's line.
+#[tokio::test(start_paused = true)]
+async fn a_word_let_go_is_said_naming_the_machine_that_held_it() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, 11 * MINUTE, 11 * MINUTE);
+    let before = crate::lines::said().len();
+    let _link = told_on(&skiff, HOME, "gull").await;
+    let said = let_go_said(before);
+    assert!(
+        said.iter().any(|line| {
+            line.contains("tern, which made skiff, says")
+                && line.contains("whose word of it was held on skiff")
+        }),
+        "skiff's line of letting wren's word go names skiff as the machine tern made and \
+         as the one that held the word: {said:?}"
     );
 }
 
@@ -329,6 +350,24 @@ async fn a_word_the_store_wont_let_go_stands_and_the_error_is_said_once() {
     );
 }
 
+// The line of an error names the machine whose store wouldn't let
+// the word go, for the same reader.
+#[tokio::test(start_paused = true)]
+async fn a_letting_go_that_ended_in_an_error_is_said_naming_its_machine() {
+    let skiff = skiff_holding_wrens();
+    wren_gone(&skiff, HOUR, HOUR);
+    skiff.fail_removes(true);
+    let before = crate::lines::said().len();
+    let (_dir, (_end, mut lines, _writing)) = told_on(&skiff, HOME, "gull").await;
+    through_keeps_until(&mut lines, || skiff.removes_failed() >= 1).await;
+    let said = error_said(before);
+    assert!(
+        (said.iter()).any(|line| line.contains("wren's word of lane-1, held on skiff, for")),
+        "skiff's line of a letting go that ended in an error names skiff as the machine \
+         that holds the word: {said:?}"
+    );
+}
+
 // A stub told while the old machine was in reach has been refused
 // already by the time a removal is first tried for it: the error
 // of that removal is said all the same, and once.
@@ -424,10 +463,12 @@ async fn a_word_gone_by_a_removal_that_ended_in_an_error_leaves_the_stub_to_land
 }
 
 /// Has tern, which made skiff, tell lane-1 as living on gull, and
-/// holds skiff, two rounds of the link's keeps after, to wren's word
-/// standing and tern's refused once ([`assert_left`]), and then to
-/// that word having waited ([`assert_waited`]): `so` says what was
-/// so of wren.
+/// holds skiff, once its link has said its machine twice after, to
+/// wren's word standing and tern's refused once ([`assert_left`]),
+/// and then to that word having waited ([`assert_waited`]): `so`
+/// says what was so of wren. A machine is said at a keep and apart
+/// from one ([`through_keeps`]), so the two rounds are no count of
+/// keeps: what every run holds is the stub's telling.
 async fn left_through_two_rounds(skiff: &Memory, so: &str) {
     let before = crate::lines::said().len();
     let (_dir, (_end, mut lines, _writing)) = told_on(skiff, HOME, "gull").await;
@@ -460,10 +501,11 @@ async fn a_makers_stub_leaves_a_word_held_in_reach() {
 
 // A link that drops marks its machine's sessions out of reach at
 // once and is made again within seconds: a mark a minute short of one
-// that lets a word go lets none go, at the stub's telling or
-// through two rounds of the link's keeps after it. The keeps move
-// the link's clock and the mark is read by the machine's, so it is
-// as old at each.
+// that lets a word go lets none go, at the stub's telling or at
+// what puts the stub again while the link says its machine twice
+// after it, a keep among them in most runs. Those move the link's
+// clock and the mark is read by the machine's, so it is as old at
+// each.
 #[tokio::test(start_paused = true)]
 async fn a_makers_stub_leaves_a_word_seen_out_of_reach_for_nine_minutes() {
     let skiff = skiff_holding_wrens();
