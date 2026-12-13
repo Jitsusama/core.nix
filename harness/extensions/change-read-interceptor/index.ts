@@ -58,10 +58,10 @@ export default function changeReadInterceptor(pi: ExtensionAPI) {
 		wait: (ms) => delay(ms, undefined, { ref: false }),
 	};
 
-	// This load's hosts: GitHub's forms, and whatever another package
-	// registers, before or after this.
-	const hosts = newChangeReadHosts();
-	hosts.register(GITHUB_READS);
+	// This load's hosts: GitHub's forms, which nothing registered
+	// replaces, and whatever another package registers, before or
+	// after this.
+	const hosts = newChangeReadHosts([GITHUB_READS]);
 	hearChangeReadHosts(pi.events, hosts);
 
 	// A reload ended the watcher the standing watches went by: this

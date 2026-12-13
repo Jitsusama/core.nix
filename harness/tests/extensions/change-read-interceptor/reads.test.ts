@@ -12,8 +12,7 @@ const SKIFF = {
 };
 
 /** The reader's hosts with GitHub's alone, as a session with no other has. */
-const hosts = newChangeReadHosts();
-hosts.register(GITHUB_READS);
+const hosts = newChangeReadHosts([GITHUB_READS]);
 
 const bash = (command: string) => hosts.reads("bash", { command });
 

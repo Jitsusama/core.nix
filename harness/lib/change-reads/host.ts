@@ -16,9 +16,20 @@
  * works: it emits {@link CHANGE_READS_REGISTER_HOST} when it
  * activates, in case the reader is already up, and again whenever the
  * reader announces {@link CHANGE_READS_READY}, in case it was not.
- * Registration is keyed by id, so registering again replaces. The
- * names are versioned because the payload is a public contract; a
- * breaking change ships as `:v2` beside the old one.
+ * Registration is keyed by id, so registering again replaces, except
+ * under an id the reader keeps as its own, as `github`, which nothing
+ * registered replaces. The names are versioned because the payload is
+ * a public contract; a breaking change ships as `:v2` beside the old
+ * one.
+ *
+ * A host registers as its extension loads, in that same step, and its
+ * two functions answer at once: one that answers a promise reads
+ * nothing. The reader takes up a watch a move carried once, when a
+ * session's extensions have loaded, and a watch of a host not
+ * registered by then ends rather than waits for it. pi's bus outlives
+ * a reload, but what each load heard on it is dropped with the load,
+ * so the reader's next load starts from its own hosts and takes each
+ * other host as it registers again.
  *
  * With no host registered, only GitHub's reads are taken as waits.
  */
@@ -38,12 +49,16 @@ export interface ChangeRead {
 
 /** Something that knows how one host's changes are read. */
 export interface ChangeReadHost {
-	/** Its name, which a later registration under it replaces. */
+	/**
+	 * Its name, which a later registration under it replaces. One the
+	 * reader keeps as its own is passed over.
+	 */
 	readonly id: string;
 	/**
 	 * The changes a call of `tool` with `input` reads the state of, told
 	 * by the call's own words without running anything: none for a call
 	 * that reads none, or whose change can't be told from its words.
+	 * More than three of one call are a sweep, and count as none.
 	 */
 	reads(
 		tool: string,

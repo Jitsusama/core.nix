@@ -5,8 +5,15 @@
  * a model and wanted of the machine's node, so nothing is taken as it
  * came: a read counts only in the shape the node names a change in,
  * under a label of plain letters, and only where the host that said
- * it names the same read back from its unit. A host that throws reads
- * nothing; the hosts after it are still asked.
+ * it names the same read back from its unit. Each answer's fields are
+ * read once, so what was judged is what is taken. A host that throws
+ * reads nothing, as does one that answers a promise, whose refusal is
+ * caught rather than left to end pi; the hosts after it are still
+ * asked.
+ *
+ * A change is named to the model by the first host that knows its
+ * unit, whichever host told the read, so a watch reads the same as it
+ * began and as a move carries it.
  *
  * The hosts are kept by whoever makes the list, one for each load of
  * the reader, never by this module.
@@ -34,16 +41,25 @@ const UNIT = new RegExp(`^changes/${PART}/${PART}/${PART}/[1-9]\\d{0,17}$`);
 /** A label fit to say to a model: plain letters, no space and no line. */
 const LABEL = /^[A-Za-z0-9][A-Za-z0-9._/#-]{0,255}$/;
 
-/** The hosts a change reader asks, in the order they registered. */
+/**
+ * The hosts a change reader asks: its own, then each other in the
+ * order it registered.
+ */
 export interface ChangeReadHosts {
-	/** Take `host`, in place of one registered under its id. */
+	/**
+	 * Take `host`, in place of one registered under its id. One under
+	 * the id of a host the reader made the list with is passed over:
+	 * the reader's own are asked whatever else registers.
+	 */
 	register(host: ChangeReadHost): void;
 	/** The id of every host, in the order they are asked. */
 	list(): readonly string[];
 	/**
 	 * The changes a call of `tool` with `input` reads the state of, as
 	 * the hosts tell them: none for a call that reads none, or reads
-	 * more than a session waits on at once.
+	 * more than a session waits on at once. A host that tells more
+	 * than that by itself is passed over, so one host's sweep of every
+	 * call costs the others nothing.
 	 */
 	reads(tool: string, input: unknown): ChangeRead[];
 	/**
@@ -54,21 +70,42 @@ export interface ChangeReadHosts {
 	readOf(unit: string): ChangeRead | undefined;
 }
 
-/** Whether `value` is a read in the shape taken. */
-function isChangeRead(value: unknown): value is ChangeRead {
+/**
+ * `value` as a read in the shape taken, its fields read once: what a
+ * host's object answers the second time it is asked is never seen.
+ */
+function taken(value: unknown): ChangeRead | undefined {
+	if (!isRecord(value)) return undefined;
+	const { unit, label } = value;
+	return typeof unit === "string" &&
+		typeof label === "string" &&
+		UNIT.test(unit) &&
+		LABEL.test(label)
+		? { unit, label }
+		: undefined;
+}
+
+/** Whether `value` is a promise, or anything else waited on as one. */
+function isThenable(value: unknown): value is PromiseLike<unknown> {
 	return (
-		isRecord(value) &&
-		typeof value.unit === "string" &&
-		typeof value.label === "string" &&
-		UNIT.test(value.unit) &&
-		LABEL.test(value.label)
+		typeof value === "object" &&
+		value !== null &&
+		typeof (value as { then?: unknown }).then === "function"
 	);
 }
 
-/** What `asked` answers, or nothing where the host's code throws. */
-function answered<T>(asked: () => T): T | undefined {
+/**
+ * What `asked` answers at once: nothing where the host's code throws,
+ * and nothing where it answers a promise, whose refusal is caught so
+ * that it never ends pi unhandled.
+ */
+function answered(asked: () => unknown): unknown {
 	try {
-		return asked();
+		const answer = asked();
+		if (!isThenable(answer)) return answer;
+		// A host's refusal reads nothing, as its throw does.
+		Promise.resolve(answer).catch(() => {});
+		return undefined;
 	} catch {
 		return undefined;
 	}
@@ -76,56 +113,67 @@ function answered<T>(asked: () => T): T | undefined {
 
 /** The read `host` names at `unit`, where it names one in the shape taken. */
 function namedBy(host: ChangeReadHost, unit: string): ChangeRead | undefined {
-	const read: unknown = answered(() => host.readOf(unit));
-	return isChangeRead(read) && read.unit === unit
-		? { unit, label: read.label }
-		: undefined;
+	const read = taken(answered(() => host.readOf(unit)));
+	return read?.unit === unit ? read : undefined;
 }
 
-/** The reads `host` tells of a call, each as the host names it back. */
+/**
+ * The units `host` tells of a call, each once and each as the host
+ * names it back: none where it tells more than a session waits on.
+ */
 function toldBy(
 	host: ChangeReadHost,
 	tool: string,
 	input: Readonly<Record<string, unknown>>,
-): ChangeRead[] {
-	const told: unknown = answered(() => host.reads(tool, input));
+): string[] {
+	const told = answered(() => host.reads(tool, input));
 	if (!Array.isArray(told)) return [];
-	const reads: ChangeRead[] = [];
-	for (const read of told) {
-		if (!isChangeRead(read)) continue;
-		const named = namedBy(host, read.unit);
-		if (named?.label === read.label) reads.push(named);
+	const units = new Set<string>();
+	for (const one of told) {
+		const read = taken(one);
+		if (read === undefined) continue;
+		if (namedBy(host, read.unit)?.label === read.label) units.add(read.unit);
 	}
-	return reads;
+	return units.size > READS_MOST ? [] : [...units];
 }
 
-/** A list of hosts, empty until one registers. */
-export function newChangeReadHosts(): ChangeReadHosts {
-	const hosts = new Map<string, ChangeReadHost>();
+/**
+ * A list of hosts holding `own`, the reader's own, which are asked
+ * first and which nothing that registers replaces.
+ */
+export function newChangeReadHosts(
+	own: readonly ChangeReadHost[] = [],
+): ChangeReadHosts {
+	const kept = new Map(own.map((host) => [host.id, host]));
+	const registered = new Map<string, ChangeReadHost>();
+	const asked = () => [...kept.values(), ...registered.values()];
+	const readOf = (unit: string): ChangeRead | undefined => {
+		if (!UNIT.test(unit)) return undefined;
+		for (const host of asked()) {
+			const read = namedBy(host, unit);
+			if (read !== undefined) return read;
+		}
+		return undefined;
+	};
 	return {
 		register(host) {
-			hosts.set(host.id, host);
+			if (!kept.has(host.id)) registered.set(host.id, host);
 		},
 		list() {
-			return [...hosts.keys()];
+			return asked().map((host) => host.id);
 		},
 		reads(tool, input) {
 			if (!isRecord(input)) return [];
-			const units = new Map<string, ChangeRead>();
-			for (const host of hosts.values()) {
-				for (const read of toldBy(host, tool, input)) {
-					if (!units.has(read.unit)) units.set(read.unit, read);
+			const reads = new Map<string, ChangeRead>();
+			for (const host of asked()) {
+				for (const unit of toldBy(host, tool, input)) {
+					const read = reads.has(unit) ? undefined : readOf(unit);
+					if (read !== undefined) reads.set(unit, read);
 				}
 			}
-			return units.size > READS_MOST ? [] : [...units.values()];
+			return reads.size > READS_MOST ? [] : [...reads.values()];
 		},
-		readOf(unit) {
-			for (const host of hosts.values()) {
-				const read = namedBy(host, unit);
-				if (read !== undefined) return read;
-			}
-			return undefined;
-		},
+		readOf,
 	};
 }
 

@@ -133,6 +133,22 @@ describe("the change read interceptor", () => {
 		]);
 	});
 
+	it("keeps GitHub's reads its own, whatever registers under their id", async () => {
+		const none = { id: "github", reads: () => [], readOf: () => undefined };
+		const taken = loaded((bus) => registerChangeReadHost(bus, none));
+		registerChangeReadHost(taken.events, none);
+		const checks = result("bash", {
+			command: "gh pr checks 7 -R tideline/skiff",
+		});
+
+		await handed(checks, "a", taken);
+		void handed(checks, "a", taken);
+
+		expect(senses.watches.map((one) => one.said)).toEqual([
+			"changes/github.com/tideline/skiff/7 on=checks,state,queue",
+		]);
+	});
+
 	it("takes a host that registered before the extension loaded", async () => {
 		const late = loaded((bus) => registerChangeReadHost(bus, SHOAL));
 
@@ -235,6 +251,21 @@ describe("the change read interceptor", () => {
 
 		expect(await handed(STATUS)).toMatchObject({
 			content: [{}, { text: expect.stringContaining("(job j4)") }],
+		});
+	});
+
+	// The watch is offered once, so its host registers as it loads.
+	it("takes up no watch a move carried in of a host not yet registered", () => {
+		const alone = loaded();
+		const carried = { kind: WORD_WORK, unit: UNIT, startedAt: Date.now() };
+		const offered = (into: FakePi) =>
+			withSession("a", () => offerCarried(into.events, carried));
+
+		expect(offered(alone)).toBeUndefined();
+		registerChangeReadHost(alone.events, SHOAL);
+		expect(offered(alone)).toEqual({
+			carry: expect.anything(),
+			start: expect.any(Function),
 		});
 	});
 });

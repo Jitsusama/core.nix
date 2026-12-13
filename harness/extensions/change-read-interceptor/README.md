@@ -50,8 +50,14 @@ registers a host over pi's bus, by the contract in
 [`lib/change-reads`](../../lib/change-reads/): which changes a call
 reads, by its tool's name and input, and which read a unit of the
 node's names. A host may register before this extension loads or
-after, and registering again under one id replaces. With no host
-registered, only GitHub's reads are taken as waits.
+after, and registering again under one id replaces, except under
+GitHub's own (`github`), which nothing registered replaces. With no
+host registered, only GitHub's reads are taken as waits.
+
+A host registers as its extension loads, and its two functions
+answer at once: one that answers a promise reads nothing. A watch a
+move carried is taken up once, when the session's extensions have
+loaded, so a watch of a host not registered by then ends there.
 
 What a host tells is held to its shape before it is counted: a unit
 written `changes/HOST/OWNER/NAME/NUMBER`, a label of plain letters,
@@ -59,7 +65,8 @@ digits and `._/#-`, and the same label when the host is asked for
 the unit's read. A read that fails any of them is passed over, as
 is a host that throws, so a registered host can leave a read
 uncounted but can put no words of its own in front of the model
-beyond such a label.
+beyond such a label. Where two hosts know one unit, the change is
+named as the first of them names it, GitHub's before any other.
 
 A command that ended in an error is still a read: `gh pr checks`
 ends in one while checks run or fail. A command that starts
@@ -69,10 +76,10 @@ none of the change's state.
 
 A read whose change its words don't name is passed over: a number
 xargs fills in, or `gh pr view` taking its repository from the
-folder. So is a call that reads more than three changes across
-every host, a sweep rather than a wait. A read made inside a codemode script is not
-seen, and neither is the review tool's own, whose `watch` already
-waits this way.
+folder. So is a call that reads more than three changes, of one
+host or across every host, a sweep rather than a wait. A read made
+inside a codemode script is not seen, and neither is the review
+tool's own, whose `watch` already waits this way.
 
 ## Where Nothing Tells
 

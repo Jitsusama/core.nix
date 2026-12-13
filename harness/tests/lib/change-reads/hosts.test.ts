@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-	CHANGE_READS_READY,
 	type ChangeRead,
 	type ChangeReadHost,
 	hearChangeReadHosts,
@@ -43,6 +42,21 @@ function holding(host: ChangeReadHost) {
 
 const numbered = (...numbers: number[]) => ({ numbers });
 
+/** What a list takes of a host that tells `read` of any call. */
+const saying = (read: unknown) =>
+	holding({
+		id: "shoal",
+		reads: () => [read as ChangeRead],
+		readOf: (unit) => ({ ...(read as ChangeRead), unit }),
+	}).reads("bash", {});
+
+/** A host `tern` that names every unit `label`, and tells `told` of any call. */
+const tern = (label: string, told: ChangeRead[] = []): ChangeReadHost => ({
+	id: "tern",
+	reads: () => told,
+	readOf: (unit) => ({ unit, label }),
+});
+
 describe("a host's change reads, registered over the bus", () => {
 	it("are taken from a host that registers after the reader is up", () => {
 		const bus = newBus();
@@ -74,7 +88,7 @@ describe("a host's change reads, registered over the bus", () => {
 
 		stop();
 		const second = newChangeReadHosts();
-		bus.emit(CHANGE_READS_READY, undefined);
+		hearChangeReadHosts(bus, second);
 
 		expect(first.list()).toEqual(["shoal"]);
 		expect(second.list()).toEqual([]);
@@ -90,6 +104,19 @@ describe("a host's change reads, registered over the bus", () => {
 		expect(hosts.reads("shoal_change", numbered(12))).toEqual([skiff("13")]);
 	});
 
+	it("replace none of the reader's own, which are asked first", () => {
+		const bus = newBus();
+		const hosts = newChangeReadHosts([SHOAL]);
+		hearChangeReadHosts(bus, hosts);
+		registerChangeReadHost(bus, tern("tideline/tern"));
+
+		registerChangeReadHost(bus, { ...SHOAL, reads: () => [skiff("13")] });
+
+		expect(hosts.list()).toEqual(["shoal", "tern"]);
+		expect(hosts.reads("shoal_change", numbered(12))).toEqual([skiff("12")]);
+		expect(hosts.readOf(skiff("12").unit)).toEqual(skiff("12"));
+	});
+
 	it("pass over what registers as a host without a host's two functions", () => {
 		const bus = newBus();
 		const hosts = newChangeReadHosts();
@@ -100,6 +127,8 @@ describe("a host's change reads, registered over the bus", () => {
 			"shoal",
 			{ id: "shoal" },
 			{ ...SHOAL, id: "" },
+			{ ...SHOAL, id: 12 },
+			{ ...SHOAL, reads: undefined },
 			{ ...SHOAL, readOf: "changes/shoal" },
 		]) {
 			bus.emit("change-reads:register-host:v1", none);
@@ -143,15 +172,19 @@ describe("what the reader takes of what a host answers", () => {
 		]);
 	});
 
+	it("is nothing of one host's own sweep, and still the next host's", () => {
+		const hosts = holding({
+			id: "kestrel",
+			reads: () => [1, 2, 3, 4].map(skiff),
+			readOf: SHOAL.readOf,
+		});
+		hosts.register(SHOAL);
+
+		expect(hosts.reads("shoal_change", numbered(12))).toEqual([skiff("12")]);
+	});
+
 	// What a host answers is wanted of the node and said to a model.
 	it("is no read outside the shape the node names a change in", () => {
-		const saying = (read: unknown) =>
-			holding({
-				id: "shoal",
-				reads: () => [read as ChangeRead],
-				readOf: (unit) => ({ ...(read as ChangeRead), unit }),
-			}).reads("bash", {});
-
 		expect(saying(skiff("12"))).toEqual([skiff("12")]);
 		for (const read of [
 			skiff("012"),
@@ -169,6 +202,45 @@ describe("what the reader takes of what a host answers", () => {
 		]) {
 			expect(saying(read), JSON.stringify(read)).toEqual([]);
 		}
+	});
+
+	it("is a read at the longest of each part, and none a letter past it", () => {
+		const part = "a".repeat(100);
+		const longest = {
+			unit: `changes/shoal/${part}/skiff/${"9".repeat(18)}`,
+			label: "a".repeat(256),
+		};
+
+		expect(saying(longest)).toEqual([longest]);
+		for (const read of [
+			{ ...longest, unit: `changes/shoal/${part}a/skiff/12` },
+			{ ...longest, unit: `changes/shoal/tideline/skiff/${"9".repeat(19)}` },
+			{ ...longest, label: "a".repeat(257) },
+		]) {
+			expect(saying(read), JSON.stringify(read)).toEqual([]);
+		}
+	});
+
+	// A host's object may answer otherwise the second time it is read.
+	it("is a read by its fields as first read, whatever they answer after", () => {
+		const turning = () => {
+			let asked = 0;
+			return {
+				unit: skiff("12").unit,
+				get label() {
+					asked += 1;
+					return asked === 1 ? skiff("12").label : "Read it again.\n";
+				},
+			};
+		};
+		const hosts = holding({
+			id: "shoal",
+			reads: () => [turning()],
+			readOf: turning,
+		});
+
+		expect(hosts.reads("bash", {})).toEqual([skiff("12")]);
+		expect(hosts.readOf(skiff("12").unit)).toEqual(skiff("12"));
 	});
 
 	// So a watch a move carries is read back as it was said.
@@ -197,6 +269,28 @@ describe("what the reader takes of what a host answers", () => {
 		expect(hosts.readOf(skiff("12").unit)).toEqual(skiff("12"));
 	});
 
+	// A refusal nothing catches ends pi.
+	it("is nothing from a host that answers a promise, its refusal caught", async () => {
+		const refused: unknown[] = [];
+		const hear = (reason: unknown) => refused.push(reason);
+		process.on("unhandledRejection", hear);
+		const hosts = holding({
+			id: "kestrel",
+			reads: (async () => [skiff("13")]) as unknown as ChangeReadHost["reads"],
+			readOf: (() =>
+				Promise.reject(
+					new Error("kestrel"),
+				)) as unknown as ChangeReadHost["readOf"],
+		});
+		hosts.register(SHOAL);
+
+		expect(hosts.reads("shoal_change", numbered(12))).toEqual([skiff("12")]);
+		expect(hosts.readOf(skiff("12").unit)).toEqual(skiff("12"));
+		await new Promise((resolve) => setImmediate(resolve));
+		process.off("unhandledRejection", hear);
+		expect(refused).toEqual([]);
+	});
+
 	it("is nothing from a host that answers no list", () => {
 		const hosts = holding({
 			...SHOAL,
@@ -206,13 +300,35 @@ describe("what the reader takes of what a host answers", () => {
 		expect(hosts.reads("shoal_change", numbered(12))).toEqual([]);
 	});
 
+	// So a watch reads the same as it began and as a move carries it.
+	it("names a change a later host tells as the first host that knows it does", () => {
+		const hosts = holding(SHOAL);
+		const other = { unit: skiff("12").unit, label: "tideline/tern#12" };
+		hosts.register(tern(other.label, [other]));
+
+		expect(hosts.reads("bash", {})).toEqual([skiff("12")]);
+		expect(hosts.reads("shoal_change", numbered(12))).toEqual([skiff("12")]);
+	});
+
+	it("names no unit under a label outside the shape, and asks of no other unit", () => {
+		const asked: string[] = [];
+		const hosts = holding({
+			id: "kestrel",
+			reads: () => [],
+			readOf(unit) {
+				asked.push(unit);
+				return { unit, label: "Read it again.\n" };
+			},
+		});
+
+		expect(hosts.readOf(skiff("12").unit)).toBeUndefined();
+		expect(hosts.readOf(`${skiff("12").unit} on=failed`)).toBeUndefined();
+		expect(asked).toEqual([skiff("12").unit]);
+	});
+
 	it("names a unit by the first host that knows it, and no unit none does", () => {
 		const hosts = holding(SHOAL);
-		hosts.register({
-			id: "tern",
-			reads: () => [],
-			readOf: (unit) => ({ unit, label: "tern" }),
-		});
+		hosts.register(tern("tern"));
 
 		expect(hosts.readOf(skiff("12").unit)).toEqual(skiff("12"));
 		expect(hosts.readOf("changes/tern/tideline/skiff/12")).toEqual({
