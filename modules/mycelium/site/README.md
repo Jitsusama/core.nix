@@ -27,6 +27,8 @@ that day, in the look he took for Code (the web-design skill's
 | `view.ts`      | the whole map, or in on one cell, and where its outline is  |
 | `zoom.ts`      | how near the web is seen: a view moved and held in bounds   |
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
+| `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
+| `follow.ts`    | the view that follows the keys, and their steps past it     |
 | `glide.ts`     | the view going in to a cell, closer and back out            |
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
 | `said.ts`      | which names are said, and where each stands clear           |
@@ -136,7 +138,25 @@ is open and no name is being found, steps back out a step at a press,
 going up to the sites' home only by a press of its own from the whole web.
 A step by key glides as going in to a cell does, and is there at once
 where less motion is asked for; the wheel and a drag are drawn in the
-frame they are heard in.
+frame they are heard in. Plus at the closest view moves nothing, and the
+foot says so, "The map goes no closer.", anew at each press as it says
+an arrow with nothing its way.
+
+A press stays the page's and a drag is the map's (`presses.ts`). A
+pointer held down becomes a drag once it has wandered 4 px and the web has
+moved with it, so where a drag moves nothing, at the whole web or against
+a view's bound, a press that wanders across its mark still opens it. A
+pointer's lift is heard on the window, wherever it is let go, over an
+opened cell's outline or a word at the foot as over the map, and one that
+moves with no button held drags nothing. The ground wears the hand of a
+drag only where one would move the view: closer, with nothing open. A
+pinch on a trackpad that falls on the map is the map's whether a cell is
+open or not: with one open it moves nothing, and the browser never zooms
+its own page by it. On a touch screen the map takes every drag and pinch
+that lands on it, so no pinch there magnifies the page: a name on the map
+keeps its size however close the view, 13 px on a phone, and is read
+larger in the outline, or in an opened cell's own, where a pinch is the
+browser's still.
 
 Only the view changes (`zoom.ts`): the web's places never move, and a
 turn of the wheel lays nothing out. A view is from the whole web to six
@@ -147,8 +167,28 @@ root of the view, as an opened cell's own do; a line keeps its width and a
 name its size. The ground clears under the head's words, as it does while
 a cell is open, so the web never runs behind them: at a desk the corner
 the title's and the sentence's ink takes and the mark's line across the
-top, the rest of the head's band being open ground the web is seen in; on
-a phone the whole of the head. The arrows walk only the marks in sight.
+top, each a soft edge's room past the words, since a clearing is half
+cleared at its edge, the rest of the head's band being open ground the
+web is seen in; on a phone the whole of the head.
+
+Closer, the view follows the keys (`follow.ts`). An arrow lands on the
+nearest mark in sight its way, as at the whole web. Where none in sight
+lies there and the web has one past the window's edge, or under the
+head's words, the keys step to the nearest of those and the view glides,
+as near as it was, just far enough that the mark stands in sight with
+room for its name: 240 px in from the ground's side, a quarter of a
+narrow window at the most, and 48 px in from its top and its foot and out
+from under the head's words. So an arrow says nothing lies its way only
+where the web itself ends, and the opposite arrow comes straight back,
+the view with it. The view follows wherever else the keys land on a mark
+out of sight: a find and Return; stepping out of a cell that `n`, a press
+or an address opened; a reading or a resized window that moves the mark
+they are on. It glides as a step by key does, is there at once where less
+motion is asked for, and never moves under a pointer held down. It
+follows the keys alone: a drag or the wheel that takes their mark out of
+sight leaves it there until a key next lands, and while no hand has put
+the keys anywhere, a reading that rests them on another cell moves no
+view.
 
 Closer, more is named: the busiest others tried are four times as many
 for each time closer, of those in sight, and from three times in every
@@ -234,7 +274,13 @@ line never cuts what it says at a desk: what one line can't hold wraps to
 a second and a third, inside the room the map leaves it. It breaks before
 the dot that leads a part and never after it, the space after the dot
 being one no line breaks at and a part that is pressed kept whole, so a
-line starts on a part and none ends on a dot.
+line starts on a part and none ends on a dot. The words at the foot's
+right stand on the line's first line and are a line tall, their press
+still a target's, so a second line runs on under them and a part too long
+for the room beside them lies under no word. A window under 1024 px
+leaves out the pairs and when it was read, as a phone's does, so a fleet's
+line with a machine in trouble named in 37 characters stands in two lines
+beside the three words, down to 640 px.
 
 ## The Outline
 
@@ -274,8 +320,9 @@ each still one line.
 - `#web` is the map, `data-map`, its `data-state` `settled` once a
   drawing has come to rest and `gliding` while the view moves, its
   `data-marks` how many marks it drew, and its `data-closer` how many
-  times in the view he has is, to two places, absent at the whole web.
-  It is a listbox, and takes the keys, once it holds a mark.
+  times in the view he has of the web is, to two places, absent at the
+  whole web and kept while a cell is open, since stepping out comes back
+  to it. It is a listbox, and takes the keys, once it holds a mark.
 - Each mark is a `g[data-key="c:<address>"]` with `data-level="cell"`,
   an `option` named by what it is; `data-here` is on the one the keys
   rest on, and `data-within` on those of an opened cell's own the arrows
