@@ -54,8 +54,11 @@ impl From<String> for Unread {
 /// What a daemon decides of its own: what it may release, whether the
 /// session is locked, how a value is read, and what command it runs in.
 pub trait Releaser: Send + Sync {
-    /// Why an ask may not be served at all, where it may not; it's then
-    /// answered refused, unseen.
+    /// Why an ask may not be served at all, where it may not, in words
+    /// for its session. Asked as an ask is first read, where it's then
+    /// answered refused, unseen, and again at each yes, where a why
+    /// ends the ask for good, answered failed: so one that would pass
+    /// by itself costs the asker its ask, not one yes.
     fn refused(&self, ask: &Ask) -> Option<String>;
     /// Whether the session in front is locked, when no yes is taken.
     fn locked(&self) -> bool;
