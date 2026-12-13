@@ -81,7 +81,6 @@ fn held(state: State) -> Held {
         },
         state,
         since_ms: 1_794_459_060_000,
-        put: 0,
     }
 }
 
