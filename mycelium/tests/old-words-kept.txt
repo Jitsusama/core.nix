@@ -31,6 +31,7 @@ src/balance/shown/tests.rs roomy of a machine: with space for more work
 src/carry/ease.rs headroom how far a machine is from full, which placement ranks by
 src/carry/ease.rs roomier of a machine: with more space for more work
 src/carry/ease.rs roomy of a machine: with space for more work
+src/carry/easing/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/kept.rs room when there is space for a carry's start
 src/disk.rs room the space a disk has free
