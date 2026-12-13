@@ -243,8 +243,8 @@ it("a daemon never heard is said by why: none on this machine, or one that didn'
   const socket = "/run/user/1000/daemons/disk-account.sock doesn't answer";
   assert.equal(
     unheardSaid(`${socket}: No such file or directory (os error 2)`),
-    "No disk-account daemon runs on this machine, so there is no account to draw.",
-    "a socket that isn't there is a machine that runs no daemon, as systemd holds one's",
+    "No disk-account daemon is listening on this machine, so there is no account to draw.",
+    "a socket that isn't there is a machine where no daemon listens, as systemd holds one's",
   );
   for (const reason of [
     `${socket}: Connection refused (os error 111)`,

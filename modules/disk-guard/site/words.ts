@@ -347,35 +347,37 @@ function unreached(reason: string | undefined): string | undefined {
 }
 
 /**
- * Whether the server's `reason` for a daemon never heard says no daemon runs here: its own
- * line for a socket it couldn't reach, ending in the kernel's number for one that isn't
+ * Whether the server's `reason` for a daemon never heard says no daemon listens here: its
+ * own line for a socket it couldn't reach, ending in the kernel's number for one that isn't
  * there, and no reason that merely holds those characters.
  */
-function runsNone(reason: string | undefined): boolean {
+function noneListens(reason: string | undefined): boolean {
   return unreached(reason)?.endsWith(NO_SOCKET) ?? false;
 }
 
 /**
  * What the page says after "Not hearing the disk's account" of a daemon it never heard,
  * from the server's reason for it. Systemd holds the daemon's socket from login on every
- * machine that runs it, so a socket that isn't there is a machine that runs none: one that
- * imports the local sites without the daemon's module, which the workstation role brings
- * to every account, or one whose socket is gone. The page says so in its own words. Any
- * other reason is a daemon that is there and didn't answer. The foot's line says why
+ * machine that runs it, so a socket that isn't there is a machine where none listens: one
+ * that imports the local sites without the daemon's module, which the workstation role
+ * brings to every account, or one whose socket is gone, as a socket unit that failed takes
+ * its socket with it. The page can't tell the two apart, so it says only what holds of
+ * both, that none is listening, and never that none runs. Any other reason is a daemon
+ * that is there and didn't answer. The foot's line says why
  * while the watch stands broken, and these words point at no line, since they stay while
  * the sites' server is away and that line says another thing.
  */
 function unheardSaid(reason: string | undefined): string {
-  return runsNone(reason)
-    ? "No disk-account daemon runs on this machine, so there is no account to draw."
+  return noneListens(reason)
+    ? "No disk-account daemon is listening on this machine, so there is no account to draw."
     : "Its daemon isn't answering on this machine.";
 }
 
 /**
- * What the page's middle says on a machine that runs no daemon, where none will. It names
- * no command: a machine without the daemon needn't have the guard's either.
+ * What the page's middle says on a machine where no daemon listens. It names no command:
+ * a machine without the daemon needn't have the guard's either.
  */
-const NONE_HERE = "The disk's account shows on a machine that runs its daemon.";
+const NONE_HERE = "The disk's account shows on a machine where its daemon is listening.";
 /** What the foot's line says with no disk drawn while the sites' server itself is away. */
 const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
 
@@ -436,7 +438,7 @@ export {
   mountSaid,
   NONE_HERE,
   namedBy,
-  runsNone,
+  noneListens,
   setPoint,
   share,
   sinceSaid,

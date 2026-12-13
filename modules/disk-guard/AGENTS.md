@@ -1417,10 +1417,12 @@ or launchd, and [`home.nix`][2] the account's.
   then holds that socket from login and starts the daemon at the first
   ask there. On a machine that imports the sites without that module,
   which the workstation role brings to every account, or one whose
-  socket is gone, the page says where its outline would stand that no
-  disk-account daemon runs on this machine and draws no disk, the line
-  after says only that the account shows on a machine that runs its
-  daemon, and the foot that none is here to reach: it names no command,
+  socket is gone, as a socket unit that failed takes its socket with
+  it, the page says where its outline would stand that no disk-account
+  daemon is listening on this machine and draws no disk, the line after
+  says only that the account shows on a machine where its daemon is
+  listening, and the foot that none is here to reach: it can't tell the
+  two apart, so it never says that none runs; it names no command,
   since such a machine needn't have the guard's, and promises no
   reading, since none will come. The page
   tells that machine by the server's own line for a socket it couldn't

@@ -88,10 +88,10 @@ terminal says the same account.
   is said as that, never drawn empty.
 - **At the foot, whether what it shows is live.** When the daemon or the
   sites' server can't be reached, it says since when and why, and the
-  page keeps showing how things stood then. On a machine that runs no
-  disk-account daemon the page says so where the outline would stand and
-  draws no disk, and where a daemon it never heard isn't answering it
-  says why. Where the daemon tells of a disk only in a record the page
+  page keeps showing how things stood then. On a machine where no
+  disk-account daemon listens the page says so where the outline would
+  stand and draws no disk, and where a daemon it never heard isn't
+  answering it says why. Where the daemon tells of a disk only in a record the page
   can't read, it says it couldn't read the disk's account, and the foot
   names the record. With no disk drawn, the keys that walk the outline
   do nothing.

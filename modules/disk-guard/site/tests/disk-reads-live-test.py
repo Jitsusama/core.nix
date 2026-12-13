@@ -120,12 +120,13 @@ LIVE = re.compile(
 UNDECLARED = "/home/someone/undeclared"
 HELD_BACK = "/home/someone/held-back"
 NESTED = "/home/someone/nested"
-# What the page says on a machine that runs no daemon, on the two lines in its outline's place.
-NONE_RUNS = (
-    "Not hearing the disk's account. No disk-account daemon runs on this machine, "
+# What the page says on a machine where no daemon listens, on the two lines in its outline's
+# place.
+NONE_LISTENS = (
+    "Not hearing the disk's account. No disk-account daemon is listening on this machine, "
     "so there is no account to draw."
 )
-NONE_HERE = "The disk's account shows on a machine that runs its daemon."
+NONE_HERE = "The disk's account shows on a machine where its daemon is listening."
 # What its second line says as it opens, of a daemon that will tell an account.
 ONE_WILL = (
     "The disk's account shows here once its daemon tells one. Until then, "
@@ -1751,7 +1752,9 @@ def heard_once_told(page: Page, asked: Path, day: Record) -> None:
 
 def none_here(page: Page, stands: str) -> None:
     """Read the page as a machine that runs no daemon leaves it, its foot saying `stands`."""
-    expect(page.locator("#lede"), "the page didn't say no daemon runs here").to_have_text(NONE_RUNS)
+    expect(page.locator("#lede"), "the page didn't say no daemon listens here").to_have_text(
+        NONE_LISTENS
+    )
     expect(page.locator("#asof"), "the foot said more or other").to_have_text(stands)
     expect(
         page.locator("#waiting"), "the page promised an account no daemon here will tell"

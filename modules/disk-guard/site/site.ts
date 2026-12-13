@@ -28,7 +28,7 @@ import {
   mountSaid,
   NONE_HERE,
   namedBy,
-  runsNone,
+  noneListens,
   unheardSaid,
   wantedAt,
 } from "./words.ts";
@@ -181,7 +181,7 @@ function sayWhen(): void {
  */
 function sayNone(): void {
   const opening = readNone() ? UNREAD : OPENING;
-  write(waiting, runsNone(unheardFor) ? NONE_HERE : opening.waiting);
+  write(waiting, noneListens(unheardFor) ? NONE_HERE : opening.waiting);
   if (wanted !== undefined && missing()) {
     write(ledeLine, unheardOf(wanted));
   } else {
