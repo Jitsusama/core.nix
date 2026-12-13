@@ -45,7 +45,7 @@ const WEEK: i64 = 7 * 24 * 60 * 60 * 1000;
 /// folders are ones its group may write in, and the claims the account's
 /// alone. With them, its messages folder and the folder of the account's
 /// own that keeps a copy of each message it writes there.
-fn room() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+fn worker_store() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
     let (dir, mesh, claims) = unopened();
     let store = Folders::open(&mesh, &claims).expect("the folders open");
     // Each folder is opened once before anything is laid, as a node's
@@ -60,7 +60,7 @@ fn room() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
     )
 }
 
-/// A worker machine's mesh as [`room`] makes one, which no store has
+/// A worker machine's mesh as [`worker_store`] makes one, which no store has
 /// opened yet: its folder, and the claims'. An answering end of a
 /// build that keeps copies has answered on it, as its mark among the
 /// claims says, so its folders are closed at their strictest.
@@ -158,7 +158,7 @@ fn lines_saying(what: &str) -> usize {
 /// makes of the file every end reads: written over, or taken away.
 #[test]
 fn a_message_the_node_put_is_read_from_its_own_copy() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let id = sent_by("OSPREY01", 1_000, "a1");
     let said = says(&id, "OSPREY01", "as it was said");
     assert!(store.put_message(&id, &said).expect("put"), "newly put");
@@ -208,7 +208,7 @@ fn a_message_the_node_put_is_read_from_its_own_copy() {
 /// that says one.
 #[test]
 fn a_message_is_put_without_a_session_of_its_own() {
-    let (_dir, store, _messages, _own) = room();
+    let (_dir, store, _messages, _own) = worker_store();
     let id = sent_by("OSPREY01", 1_000, "b1");
     let mut said = says(&id, "OSPREY01", "word");
     said["session"] = json!("s-osprey");
@@ -228,7 +228,7 @@ fn a_message_is_put_without_a_session_of_its_own() {
 /// from then on; any other file of that account's is none.
 #[test]
 fn a_file_of_the_nodes_account_with_no_copy_is_taken_by_its_mark() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let (older, moved) = (
         sent_by("OSPREY01", 3_000, "c1"),
         sent_by("OSPREY01", 2_500, "c2"),
@@ -306,7 +306,7 @@ fn a_file_of_the_nodes_account_with_no_copy_is_taken_by_its_mark() {
 /// name. It is judged once, and what is taken is kept as a copy.
 #[test]
 fn a_message_another_account_laid_speaks_only_as_a_session_held_here() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let far = json!({"session": "s-tern", "addresses": ["TERN0001"], "groups": []});
     store
@@ -413,7 +413,7 @@ fn a_message_another_account_laid_speaks_only_as_a_session_held_here() {
 /// nothing of whether the message was said.
 #[test]
 fn a_message_is_put_over_a_file_laid_under_its_id() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     let id = sent_by("GULL0001", 1_000, "e1");
     lay(&messages, &id, &says(&id, "GULL0001", "laid first"), true);
     assert_eq!(store.message(&id), None, "the laid file is none");
@@ -430,7 +430,7 @@ fn a_message_is_put_over_a_file_laid_under_its_id() {
 /// whether its file went with it or was taken away before.
 #[test]
 fn a_copy_is_let_go_once_its_message_is_a_week_old() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let old = sent_by("OSPREY01", WEEK + 60_000, "f1");
     let orphan = sent_by("OSPREY01", WEEK + 30_000, "f2");
     let new = sent_by("OSPREY01", 1_000, "f3");
@@ -460,7 +460,7 @@ fn a_copy_is_let_go_once_its_message_is_a_week_old() {
 /// again, so nothing reads it at every pass.
 #[test]
 fn a_file_that_reads_as_no_message_is_refused_once() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let large = sent_by("OSPREY01", 4_000, "g1");
     let mut padded = says(&large, "OSPREY01", "padded");
@@ -510,7 +510,7 @@ fn a_file_that_reads_as_no_message_is_refused_once() {
 /// only judged again.
 #[test]
 fn the_refused_are_remembered_up_to_a_bound() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     let ids: Vec<String> = (0..70)
         .map(|nth| sent_by("GULL0001", 100_000 - nth * 1_000, &format!("h{nth}")))
         .collect();
@@ -547,7 +547,7 @@ fn the_refused_are_remembered_up_to_a_bound() {
 /// allows a message said through its socket.
 #[test]
 fn a_file_stamped_past_the_nodes_clock_is_refused() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     // The minute is held to the millisecond against a fixed clock
     // elsewhere, so the one ahead stands ten minutes clear of it.
@@ -574,7 +574,7 @@ fn a_file_stamped_past_the_nodes_clock_is_refused() {
 /// one let go vouches for none after.
 #[test]
 fn each_new_file_is_judged_by_who_is_held_as_it_is_read() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     let laid_from = |sender: &str, from: &str, tail: &str| {
         let id = sent_by(sender, 1_000, tail);
         lay(&messages, &id, &says(&id, from, "word"), true);
@@ -616,7 +616,7 @@ fn each_new_file_is_judged_by_who_is_held_as_it_is_read() {
 /// judged as one at the top is.
 #[test]
 fn a_file_in_its_days_folder_is_judged_as_one_at_the_top() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let held = sent_by("OSPREY01", 2_000, "l1");
     let unheld = sent_by("GULL0001", 1_000, "l2");
@@ -639,7 +639,7 @@ fn a_file_in_its_days_folder_is_judged_as_one_at_the_top() {
 /// file of the node's account stands.
 #[test]
 fn the_accounts_own_file_in_its_day_stands_over_anothers_at_the_top() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let id = sent_by("OSPREY01", 1_000, "m1");
     let nodes = says(&id, "OSPREY01", "the node's, moved since");
@@ -661,7 +661,7 @@ fn the_accounts_own_file_in_its_day_stands_over_anothers_at_the_top() {
 /// node's account takes or puts the message, it is read and listed.
 #[test]
 fn a_refusal_is_forgotten_once_a_copy_is_kept() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let id = sent_by("GULL0001", 1_000, "n1");
     lay(&messages, &id, &says(&id, "GULL0001", "as nobody"), true);
     assert_eq!(store.message(&id), None, "refused");
@@ -680,7 +680,7 @@ fn a_refusal_is_forgotten_once_a_copy_is_kept() {
 /// no copy stamped within the week nothing says the clock is right.
 #[test]
 fn a_clock_far_ahead_lets_no_copy_go() {
-    let (_dir, store, _messages, own) = room();
+    let (_dir, store, _messages, own) = worker_store();
     let id = sent_by("OSPREY01", 1_000, "o1");
     let said = says(&id, "OSPREY01", "word");
     store.put_message(&id, &said).expect("put");
@@ -700,7 +700,7 @@ type Cause = (&'static str, &'static str, fn(&str) -> Value);
 /// file after: the log names what to look for without a line a file.
 #[test]
 fn each_cause_of_a_refusal_is_said_once() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let causes: [Cause; 6] = [
         ("from nobody", "OSPREY01", |id| json!({"id": id})),

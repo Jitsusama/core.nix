@@ -488,7 +488,7 @@ fn an_end_that_takes_again_takes_nothing_other_accounts_laid() {
 /// node reads a message by its id all the same, from its copy.
 #[test]
 fn a_listing_that_cant_list_the_copies_lists_nothing_left_unread() {
-    let (dir, store, messages, own) = room();
+    let (dir, store, messages, own) = worker_store();
     if bounds::opens_anything(dir.path()) {
         return;
     }
@@ -541,7 +541,7 @@ fn where_the_accounts_own_was_taken_what_others_laid_is_judged() {
 /// of its coming on.
 #[test]
 fn under_the_mark_a_listing_leaves_out_what_an_end_from_before_wrote() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     let ids = ["l1", "l2", "l3", "l4"].map(|tail| sent_by("HERON001", 2_000, tail));
     let [top, in_day, tight, tight_day] = &ids;
     let said = |id: &str| says(id, "HERON001", "a line home relays");
@@ -573,7 +573,7 @@ fn under_the_mark_a_listing_leaves_out_what_an_end_from_before_wrote() {
 /// read at a node's start only if the listing names it.
 #[test]
 fn under_the_mark_a_loose_line_of_a_session_held_here_is_taken_as_it_is_listed() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let id = sent_by("OSPREY01", 2_000, "h1");
     let said = says(&id, "OSPREY01", "a line of a seat here");
@@ -593,7 +593,7 @@ fn under_the_mark_a_loose_line_of_a_session_held_here_is_taken_as_it_is_listed()
 /// Other words under its name are new, as ever.
 #[test]
 fn a_line_left_unread_and_sent_again_is_read_and_wakes_nobody_twice() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let top = sent_by("HERON001", 60_000, "n1");
     let in_day = sent_by("HERON001", 0, "n2");
     let said = |id: &str| says(id, "HERON001", "a line home relays");
@@ -627,7 +627,7 @@ fn a_line_left_unread_and_sent_again_is_read_and_wakes_nobody_twice() {
 /// line, and wakes nobody a second time.
 #[test]
 fn a_line_sent_again_by_another_far_machine_wakes_nobody_either() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let id = sent_by("HERON001", 2_000, "k1");
     let heard = |from: &str| {
         let mut said = says(&id, "HERON001", "a line two machines hold");
