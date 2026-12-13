@@ -51,7 +51,9 @@ use mycelium::wire::{
     Answer, Draft, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, RoomsAct, Run,
     Sprout, StartsAct, title_refused,
 };
-use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
+use mycelium::{
+    carry, from_before, hold, hosted_attach, install, link, node, place, rejoin, served,
+};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 
 #[path = "main/asking.rs"]
@@ -3092,10 +3094,7 @@ fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Resul
         Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
         Err(why) if why.starts_with(NO_SUCH_ASK) => ended(
             Exit::Unavailable,
-            &format!(
-                "the node here was started before it said what a cell senses through its \
-                 worker socket: restart it on this build ({why})"
-            ),
+            &from_before::told("said what a cell senses", Some(&why)),
         ),
         Err(why) if why.starts_with(mycelium::sense::WORKER_SOCKET_SHUT) => {
             ended(Exit::Unavailable, &why)
@@ -3418,10 +3417,9 @@ fn say_found(
         Ok(other) => Err(cut(true)(io::Error::other(format!(
             "the node answered what was found with {other:?}"
         )))),
-        Err(why) if why.starts_with(NO_SUCH_ASK) => Err(cut(false)(io::Error::other(format!(
-            "the node here was started before it took what was found through its worker \
-             socket: restart it on this build ({why})"
-        )))),
+        Err(why) if why.starts_with(NO_SUCH_ASK) => Err(cut(false)(io::Error::other(
+            from_before::told("took what was found", Some(&why)),
+        ))),
         Err(why) if why.starts_with(mycelium::sense::TAKING_FAILED) => {
             Err(cut(true)(io::Error::other(why)))
         }
@@ -7869,9 +7867,9 @@ fn holder_of(path: &Path) -> Option<u32> {
 /// its words for an ask it doesn't know.
 fn read_reply(reply: Reply) -> io::Result<Reply> {
     match reply {
-        Err(why) if why.starts_with(NO_SUCH_ASK) => Err(io::Error::other(format!(
-            "the node here was started before it read the realm through its worker socket: \
-             restart it on this build ({why})"
+        Err(why) if why.starts_with(NO_SUCH_ASK) => Err(io::Error::other(from_before::told(
+            "read the realm",
+            Some(&why),
         ))),
         reply => Ok(reply),
     }
@@ -7989,8 +7987,8 @@ fn say_alone(why: Option<&str>) {
     SAID.call_once(|| match why {
         Some(why) => tell!("mycelium: these are this machine's cells alone: {why}"),
         None => tell!(
-            "mycelium: these are this machine's cells alone: the node here was started before \
-             it read the realm through its worker socket, so restart it on this build"
+            "mycelium: these are this machine's cells alone: {}",
+            from_before::told("read the realm", None)
         ),
     });
 }
@@ -9944,10 +9942,7 @@ fn run_below(worker: &Path, room: &str, command: &[String]) -> io::Result<ExitCo
         Ok(Response::Running { .. }) => {}
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) if why.starts_with(NO_SUCH_ASK) => {
-            tell!(
-                "mycelium: the node here was started before it took a run through its \
-                 worker socket: restart it on this build ({why})"
-            );
+            tell!("mycelium: {}", from_before::told("took a run", Some(&why)));
             return Ok(ExitCode::from(DIDNT_RUN));
         }
         Err(why) => {
@@ -12021,9 +12016,9 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
     asked_of_worker(worker, &ask).map_err(|error| {
         let why = error.to_string();
         if why.starts_with(NO_SUCH_ASK) {
-            io::Error::other(format!(
-                "the node here was started before it took a seat's carry of itself \
-                 through its worker socket: restart it on this build ({why})"
+            io::Error::other(from_before::told(
+                "took a session's carry of itself",
+                Some(&why),
             ))
         } else {
             error

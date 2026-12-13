@@ -185,9 +185,9 @@ pub fn wanted_roomed(socket: &Path, source: &str, within: Duration) -> io::Resul
     if let Some(why) = answer.get("Err") {
         let why = why.as_str().unwrap_or("it refused, giving no reason");
         if why.starts_with(NO_SUCH_ASK) {
-            return Err(io::Error::other(format!(
-                "the node here was started before it said what its cells want through its \
-                 worker socket: restart it on this build ({why})"
+            return Err(io::Error::other(crate::from_before::told(
+                "said what its cells want",
+                Some(why),
             )));
         }
         return Err(io::Error::other(format!(

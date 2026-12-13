@@ -66,6 +66,8 @@
 //! - [`watching`]: watches of folders that hear only what changes them
 //! - [`lines`]: the lines a node says in its log, which a test reads
 //! - [`client`]: a client of the socket
+//! - [`from_before`]: what a session is told where the node behind its
+//!   worker socket was started before what it asked there
 //! - [`health`]: how a realm's network stands, for a daily read
 //! - [`timings`]: how long each carry, resume and fork took, step by
 //!   step
@@ -111,6 +113,7 @@ pub mod flow;
 pub mod follow;
 pub mod forage;
 pub mod fork;
+pub mod from_before;
 pub mod gate;
 pub mod group;
 pub mod guarded;
