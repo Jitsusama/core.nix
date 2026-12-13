@@ -14,7 +14,7 @@
 # the guard. A guard built where its code can't be run, as an ARM
 # machine's is on an x86 builder, would hold them and run none, so it
 # holds none either: system.nix warns that machine until it names the
-# source that passed them, and has its config refused by a guard made
+# source its guard is built from, and has its config refused by a guard made
 # for its builder, which holds none whatever that builder's system.
 #
 # A test's change still makes a new guard where it is to what the guard

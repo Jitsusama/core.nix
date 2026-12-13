@@ -95,8 +95,8 @@ in
         what the guard is built from, the machine says nothing. Once the
         guard's source moves, the machine warns again and says both
         paths, so a source changed later doesn't go unproven unsaid; a
-        move of the compiler, or of a scenario alone, moves no source and
-        isn't said. A source named by the expression that gives it, and
+        move of the compiler, of how the guard is built, or of a scenario
+        alone, moves no source and isn't said. A source named by the expression that gives it, and
         not as text, follows each later one and vouches for them all
         unproven. A machine built where its code runs, or for
         x86_64-linux, whose scenarios the checks run, warns of nothing
