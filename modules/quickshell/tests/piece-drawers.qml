@@ -383,31 +383,46 @@ QtObject {
     }
 
     // A press on the row says he is back (pieces/MarkedAway.qml). What it
-    // became is read from the door's exit alone, and its line is the last
-    // the door said, held to one line; the note says a press being asked
-    // and what one became before what the mark holds, since that is what
-    // changed under his hand; and the drawer says the door's own line
-    // where it refused, which names the other way back.
+    // became is read from the door's exit, an older door's 1 and 3 only
+    // under its name, since node ends so too; its line is the last the
+    // door said on the stream it answers by, and a fault's all its program
+    // left, for the journal; the note says a press being asked and what
+    // one became before what the mark holds; and the drawer says the
+    // door's own line where it refused, which names the other way back.
     function awayPress() {
-        const pressed = (code, said) => {
-            const one = AwayMark.pressed(code, said);
+        const pressed = (code, out, err) => {
+            const one = AwayMark.pressed(code, out, err);
             return `${one.kind} | ${one.line}`;
         };
         expect("what a press became is read from the door's exit, and its line is the last "
-            + "the door said, without the program's name, on one line and cut",
-            [pressed(0, "pi-here: marked here at 2026\n"),
-                pressed(1, "say-back: couldn't mark\npi-here: nothing was marked\n\n"),
-                pressed(3, "pi-here: this is a cloud machine"),
-                pressed(2, "pi-here: back takes nothing"),
-                pressed(64, "say-back needs the door's path\n  try  say-back --help"),
-                pressed(127, ""), pressed(1, undefined), pressed(1, "pi-here: a\tb\u0007c"),
-                pressed("constructor", "x"),
-                pressed(1, `pi-here: ${"x".repeat(600)}`).length], [
+            + "the door said on its own stream, without the program's name, on one line and cut",
+            [pressed(0, "pi-here: marked here at 2026\n", "say-back: couldn't mark"),
+                pressed(20, "out", "say-back: couldn't mark\npi-here: nothing was marked\n\n"),
+                pressed(21, "", "pi-here: this is a cloud machine"),
+                pressed(20, "say-back: only here", ""), pressed(0, "", "pi-here: marked"),
+                pressed(20, "", "pi-here: a\tb\u0007c"), pressed(69, "", "say-back: no door"),
+                pressed(20, "", `pi-here: ${"x".repeat(600)}`).length], [
                 "back | marked here at 2026", "refused | nothing was marked",
-                "never | this is a cloud machine", "fault | back takes nothing",
-                "fault | try  say-back --help", "fault | ", "refused | ", "refused | a b c",
-                "fault | x", 490
-            ]);
+                "never | this is a cloud machine", "refused | only here", "back | marked",
+                "refused | a b c", "refused | no door", 490]);
+        expect("an older door's 1 and 3 are its word only where stderr's last line bears its "
+            + "name; any other exit is a fault, whose line is all stderr bore, names kept, "
+            + "or all stdout did, and cut with its whole length said",
+            [pressed(1, "", "say-back: couldn't mark\npi-here: an older door refused"),
+                pressed(3, "out", "pi-here: an older door's cloud"),
+                pressed(1, "pi-here: on stdout", "SyntaxError: stood\tin\n\nNode.js v22\n"),
+                pressed(3, "", ""), pressed(1, "", "pi-here: first\nsay-back: last"),
+                pressed(1, undefined, undefined),
+                pressed(2, "out", "pi-here: back takes nothing"),
+                pressed(64, "", "say-back needs the door's path\n  try  say-back --help"),
+                pressed(127, "only stdout\nsaid this", ""), pressed("constructor", "", "x"),
+                pressed(9, "", "y".repeat(2400)).slice(2004)], [
+                "refused | an older door refused", "never | an older door's cloud",
+                "fault | SyntaxError: stood in | Node.js v22", "fault | ",
+                "fault | pi-here: first | say-back: last", "fault | ",
+                "fault | pi-here: back takes nothing",
+                "fault | say-back needs the door's path | try  say-back --help",
+                "fault | only stdout | said this", "fault | x", "yyyy (cut, of 2400 characters)"]);
         const words = {
             holds: "holds", soundless: "soundless", asking: "asking", told: "told",
             refused: "refused"
