@@ -317,7 +317,7 @@ for apart in '#/* */[ignore]' $'#[ // why\n  ignore]' $'#\n[ignore]' '# [ignore]
   moves "apart$((parted += 1))" "${one}" "${one}" '' "${apart}"$'\n#[test]'
   expect 2 "from-apart${parted}" "to-apart${parted}" \
     "tests/to.rs holds an attribute whose hash, bracket and first word stand apart" \
-    "a head that lays an attribute apart is not judged: ${apart//$'\n'/ }"
+    "a head that lays an attribute apart is not judged: ${apart//$'\n'/\\n}"
 done
 git checkout -q -b pin-apart from-noted-whole
 printf '%s\n' 'mod a {' "${unbroken[@]}" '    #/* */[ignore]' '    #[test]' '    fn twin() {' \
