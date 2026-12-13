@@ -5,11 +5,20 @@
  * This is the single place in the codebase where command
  * rewriting (event.input.command mutation) occurs. All
  * guardians route through here.
+ *
+ * A command is reviewed where it is written. A bash call's is its
+ * own; a wait on the person may name checks, commands run later for
+ * its session or by the desktop's daemon with no tool call of their
+ * own, so each is reviewed as the wait is said, and a refusal of one
+ * refuses the call. Not held: an interceptor that is no guardian
+ * reads a bash call alone.
  */
 
 import {
 	type ExtensionAPI,
+	type ExtensionContext,
 	isToolCallEventType,
+	type ToolCallEvent,
 	type ToolCallEventResult,
 } from "@earendil-works/pi-coding-agent";
 import { record, register } from "../internal/guardian/registry.ts";
@@ -19,6 +28,48 @@ import { declareGuard, type GuardDeclaration, guardMode } from "./policy.ts";
 import { reportGuard } from "./report.ts";
 import { saidOnResults } from "./said.ts";
 import type { CommandGuardian } from "./types.ts";
+
+/** A command a tool call holds, and how a rewrite of it is written back. */
+interface Held {
+	readonly command: string;
+	readonly rewrite: (to: string) => void;
+}
+
+/** The tool whose call names checks, and where each is in its input. */
+const WAIT_TOOL = "mesh_wait";
+const WAIT_CHECKS = ["doneWhen", "readyWhen"] as const;
+
+/**
+ * The commands `event` holds: a bash call's own, and the checks of a
+ * wait that is not being settled. Any other call holds none.
+ */
+function commandsHeld(event: ToolCallEvent): Held[] {
+	if (isToolCallEventType("bash", event)) {
+		return [
+			{
+				command: event.input.command,
+				rewrite: (to) => {
+					(event.input as { command: string }).command = to;
+				},
+			},
+		];
+	}
+	const input: Record<string, unknown> = event.input;
+	if (event.toolName !== WAIT_TOOL || input.done === true) return [];
+	return WAIT_CHECKS.flatMap((name): Held[] => {
+		const when = input[name];
+		if (typeof when !== "object" || when === null) return [];
+		if (!("check" in when) || typeof when.check !== "string") return [];
+		return [
+			{
+				command: when.check,
+				rewrite: (to) => {
+					(when as { check: string }).check = to;
+				},
+			},
+		];
+	});
+}
 
 /** Options for guardian registration. */
 export interface RegisterGuardianOptions {
@@ -97,97 +148,108 @@ export function registerGuardian<T>(
 		if (line !== undefined) say(toolCallId, line);
 	};
 
+	/** One command through the pipeline: its refusal, or nothing. */
+	const reviewed = async (
+		held: Held,
+		toolCallId: string,
+		ctx: ExtensionContext,
+	): Promise<ToolCallEventResult | undefined> => {
+		if (!ctx.hasUI && !options?.enforceWithoutUI) {
+			if (trackedName) record(trackedName, { kind: "skipped", why: "no-ui" });
+			return;
+		}
+		// An off guard still runs, so the person sees what it saw; only a
+		// bypass, which predates the policy, skips it outright.
+		const mode = modeNow();
+		if (options?.bypass?.()) {
+			if (trackedName)
+				record(trackedName, { kind: "skipped", why: "bypassed" });
+			return;
+		}
+
+		const command = held.command;
+		const detectable = options?.detectsData
+			? command
+			: stripShellData(stripHeredocBodies(command));
+		if (!guardian.detect(detectable)) {
+			if (trackedName)
+				record(trackedName, { kind: "skipped", why: "detect-miss" });
+			return;
+		}
+
+		// A detected guardable command in a shape the gate cannot fully
+		// parse. A blocking guard fails closed, since passing it would
+		// skip the review it promised. Any other promised only to show
+		// what it saw, so it says it could not and lets it run.
+		const unsupported = options?.readsShell
+			? undefined
+			: blockIfUnsupported(command);
+		// Unless the guardian reads enough of it to say it holds nothing
+		// of its own, which counts as a line it never detected.
+		if (unsupported && guardian.unreadGoes?.(detectable, command)) {
+			if (trackedName)
+				record(trackedName, { kind: "skipped", why: "detect-miss" });
+			return;
+		}
+		if (unsupported) {
+			if (mode === "block") {
+				if (trackedName)
+					record(trackedName, {
+						kind: "blocked",
+						reason: unsupported.reason,
+					});
+				return unsupported;
+			}
+			if (trackedName) {
+				reportGuard({
+					guard: trackedName,
+					kind: "waved",
+					title: "Ran without review",
+					body: `This command is in a shape the gate cannot read, so it ran unreviewed.\n\n\`\`\`bash\n${command}\n\`\`\``,
+				});
+				record(trackedName, { kind: "allowed" });
+			}
+			return;
+		}
+
+		const parsed = guardian.parse(command, ctx);
+		if (!parsed) {
+			if (trackedName)
+				record(trackedName, { kind: "skipped", why: "parse-null" });
+			return;
+		}
+
+		const result = await guardian.review(parsed, ctx, mode);
+		if (!result) {
+			if (trackedName) record(trackedName, { kind: "allowed" });
+			letRun(toolCallId, parsed);
+			return;
+		}
+
+		// The one sanctioned place a guardian rewrite is applied. The
+		// history guardian uses it to turn a bare force push into a
+		// leased one, and to keep a copy before a command that throws
+		// work away.
+		if ("rewrite" in result) {
+			held.rewrite(result.rewrite);
+			if (trackedName) record(trackedName, { kind: "rewritten" });
+			letRun(toolCallId, parsed);
+			return;
+		}
+
+		if (trackedName)
+			record(trackedName, { kind: "blocked", reason: result.reason });
+		return result;
+	};
+
 	pi.on(
 		"tool_call",
 		async (event, ctx): Promise<ToolCallEventResult | undefined> => {
-			if (!isToolCallEventType("bash", event)) return;
-
-			if (!ctx.hasUI && !options?.enforceWithoutUI) {
-				if (trackedName) record(trackedName, { kind: "skipped", why: "no-ui" });
-				return;
+			for (const held of commandsHeld(event)) {
+				const refused = await reviewed(held, event.toolCallId, ctx);
+				if (refused) return refused;
 			}
-			// An off guard still runs, so the person sees what it saw; only a
-			// bypass, which predates the policy, skips it outright.
-			const mode = modeNow();
-			if (options?.bypass?.()) {
-				if (trackedName)
-					record(trackedName, { kind: "skipped", why: "bypassed" });
-				return;
-			}
-
-			const command = event.input.command;
-			const detectable = options?.detectsData
-				? command
-				: stripShellData(stripHeredocBodies(command));
-			if (!guardian.detect(detectable)) {
-				if (trackedName)
-					record(trackedName, { kind: "skipped", why: "detect-miss" });
-				return;
-			}
-
-			// A detected guardable command in a shape the gate cannot fully
-			// parse. A blocking guard fails closed, since passing it would
-			// skip the review it promised. Any other promised only to show
-			// what it saw, so it says it could not and lets it run.
-			const unsupported = options?.readsShell
-				? undefined
-				: blockIfUnsupported(command);
-			// Unless the guardian reads enough of it to say it holds nothing
-			// of its own, which counts as a line it never detected.
-			if (unsupported && guardian.unreadGoes?.(detectable, command)) {
-				if (trackedName)
-					record(trackedName, { kind: "skipped", why: "detect-miss" });
-				return;
-			}
-			if (unsupported) {
-				if (mode === "block") {
-					if (trackedName)
-						record(trackedName, {
-							kind: "blocked",
-							reason: unsupported.reason,
-						});
-					return unsupported;
-				}
-				if (trackedName) {
-					reportGuard({
-						guard: trackedName,
-						kind: "waved",
-						title: "Ran without review",
-						body: `This command is in a shape the gate cannot read, so it ran unreviewed.\n\n\`\`\`bash\n${command}\n\`\`\``,
-					});
-					record(trackedName, { kind: "allowed" });
-				}
-				return;
-			}
-
-			const parsed = guardian.parse(command, ctx);
-			if (!parsed) {
-				if (trackedName)
-					record(trackedName, { kind: "skipped", why: "parse-null" });
-				return;
-			}
-
-			const result = await guardian.review(parsed, ctx, mode);
-			if (!result) {
-				if (trackedName) record(trackedName, { kind: "allowed" });
-				letRun(event.toolCallId, parsed);
-				return;
-			}
-
-			// The one sanctioned place a guardian rewrite is applied. The
-			// history guardian uses it to turn a bare force push into a
-			// leased one, and to keep a copy before a command that throws
-			// work away.
-			if ("rewrite" in result) {
-				(event.input as { command: string }).command = result.rewrite;
-				if (trackedName) record(trackedName, { kind: "rewritten" });
-				letRun(event.toolCallId, parsed);
-				return;
-			}
-
-			if (trackedName)
-				record(trackedName, { kind: "blocked", reason: result.reason });
-			return result;
+			return undefined;
 		},
 	);
 }
