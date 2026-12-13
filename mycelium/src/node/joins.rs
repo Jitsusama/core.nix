@@ -20,7 +20,12 @@
 //! on 9 December 2026: the node listed no session of another machine
 //! in any window here, so nothing could say which cell it showed.
 
+use tokio::io::BufReader;
+
+use super::{Shared, asker, write};
 use crate::record::{Session, Window};
+use crate::store::Store;
+use crate::wire::{Reply, Response};
 
 /// The most joins a node keeps: past it one more is refused in words.
 pub const MOST: usize = 256;
@@ -221,6 +226,49 @@ impl Standing {
         let later = |later: &&Join| later.key > join.key && later.on != here;
         !(self.joins.iter().filter(later)).any(|later| pane(&later.window))
     }
+}
+
+/// Keeps the window a join here says it runs in, of the session it joins
+/// on another machine or through a pi host here, until the join hangs up,
+/// judging the sessions again as it comes and as it goes. Only a process judged
+/// the person's own here says one: a link key's command is, whoever ran it on the far machine.
+pub(super) async fn be_joined<S: Store>(
+    shared: &Shared<S>,
+    (on, joins, window): (String, Result<Joins, String>, Window),
+    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let (client, processes) = (shared.client, shared.processes.clone());
+    let asked = tokio::task::spawn_blocking(move || {
+        asker::persons_own(client, &processes, "say which window a join is in")
+    });
+    let judged = match asked.await {
+        Ok(judged) => judged.and(joins),
+        Err(error) => Err(format!("who asks couldn't be told: {error}")),
+    };
+    let judged = judged.and_then(|joins| bounded(&on, &joins, &window).map(|()| joins));
+    let key = judged
+        .and_then(|joins| (shared.lock().joins).join(on, joins, window, jiff::Timestamp::now()));
+    let key = match key {
+        Ok(key) => key,
+        Err(refused) => {
+            // A join that hung up already hears nothing either way.
+            let _ = write(&mut writing, &Reply::Err(refused)).await;
+            return;
+        }
+    };
+    shared.judge_sessions_apart();
+    if write(&mut writing, &Reply::Ok(Response::Joined))
+        .await
+        .is_ok()
+    {
+        // A join says nothing more; its hanging up is its end. What it
+        // says anyway is read as bytes and dropped, as a present
+        // process's is.
+        let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
+    }
+    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
+    shared.judge_sessions_apart();
 }
 
 /// Why a join's words are refused, if one is past [`LONGEST`] bytes.
