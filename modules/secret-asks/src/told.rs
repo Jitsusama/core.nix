@@ -48,7 +48,10 @@ const MOST_WORDS: usize = 128;
 
 // The four shares and the engine's words stand inside a line's most,
 // so the line's own cut reaches none of them.
-const _: () = assert!(MOST_SESSION + MOST_ITEM + MOST_COMMAND + MOST_PLACE + MOST_WORDS <= MOST);
+const _: () = assert!(
+    MOST_SESSION + MOST_ITEM + MOST_COMMAND + MOST_PLACE + MOST_WORDS <= MOST,
+    "the four fields' shares and the engine's words come to more than a line's most"
+);
 
 /// What ends a line that was cut.
 const CUT: &str = " (cut)";
@@ -65,7 +68,10 @@ const ENDS: usize = 8;
 // A command's share, less its brackets, the words between its
 // arguments and the count of those left out, leaves each argument
 // said more than a cut one's mark.
-const _: () = assert!((MOST_COMMAND - 2 - 2 * (2 * ENDS) - MOST_MARK) / (2 * ENDS) > MOST_MARK);
+const _: () = assert!(
+    (MOST_COMMAND - 2 - 2 * (2 * ENDS) - MOST_MARK) / (2 * ENDS) > MOST_MARK,
+    "a command's share leaves a word kept from either end no more than a cut one's mark"
+);
 
 /// `said` held to `most` bytes: what is past them is left out, at a
 /// character's end, and said to be.
