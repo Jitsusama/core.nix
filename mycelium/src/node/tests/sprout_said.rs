@@ -381,3 +381,139 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
         "the log says one line, the socket and a clause, and no letter of the word"
     );
 }
+
+/// What skiff's node, asked by `by`, answers the sprout `asked` makes
+/// of its folder, and what its log says of it.
+async fn answered_and_said(by: By, asked: impl FnOnce(&Path) -> Sprout) -> (Answer, String) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], by);
+    let logged = logged_by(&mut skiff);
+    let answered = skiff.sprout(asked(dir.path())).await;
+    (answered, logged())
+}
+
+/// Holds that the person's sprout `asked` makes is refused by `code`
+/// once who asks is read, and that the log says one line of it, the
+/// socket and `clause`: its code's own words, and so no letter of the
+/// folder, the place or the cell its asker named.
+async fn says_its_codes_clause(
+    asked: impl FnOnce(&Path) -> Sprout,
+    code: flow::Code,
+    clause: &str,
+) {
+    let (answered, said) = answered_and_said(By::Person, asked).await;
+    let Answer::Refused(refused) = answered else {
+        panic!("it is refused by a code: {answered:?}");
+    };
+    assert_eq!(
+        refused.code, code,
+        "by the code a launcher knows: {}",
+        refused.why
+    );
+    assert_eq!(
+        said,
+        format!("a sprout is refused at the node's socket: {clause}\n"),
+        "the log says one line of it, the socket and its code's clause, where its asker \
+         heard: {}",
+        refused.why
+    );
+}
+
+// A sprout the node's own socket refuses once it has read who asks
+// says a line in the log, so whoever keeps the machine tells one
+// refused from one never asked. One that says no work says its code's.
+#[tokio::test]
+async fn a_sprout_that_says_no_work_says_one_line_of_its_refusal() {
+    let no_work = |dir: &Path| Sprout {
+        words: Vec::new(),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(no_work, flow::Code::NoWork, "it says no work").await;
+}
+
+// The cell a sprout says its work comes from is said back to its
+// asker where it is none, so the line says a clause in its place.
+#[tokio::test]
+async fn a_sprout_from_what_is_no_cell_says_one_line_and_no_letter_of_the_word() {
+    let from_none = |dir: &Path| Sprout {
+        from: Some("Typed;By its asker".to_owned()),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        from_none,
+        flow::Code::NotACell,
+        "the cell it says its work comes from isn't a cell",
+    )
+    .await;
+}
+
+// A folder that isn't one here is said back by its whole path.
+#[tokio::test]
+async fn a_sprout_naming_a_folder_that_isnt_here_says_one_line_and_not_the_folder() {
+    let gone = |dir: &Path| Sprout {
+        folder: Some(dir.join("gone")),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        gone,
+        flow::Code::NotHere,
+        "the folder it names isn't one here",
+    )
+    .await;
+}
+
+// A home folder is refused for a session's work, whoever's it is. The
+// folder named is the runner's own home: where the runner has none the
+// node refuses for that and by no code, and the case fails saying so.
+#[tokio::test]
+async fn a_sprout_naming_a_home_folder_says_one_line_of_its_refusal() {
+    let home = |dir: &Path| Sprout {
+        folder: std::env::home_dir(),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        home,
+        flow::Code::NeedsFolder,
+        "the folder it names is a home folder",
+    )
+    .await;
+}
+
+// A repository spelled by a forge this node doesn't know is refused
+// naming the word, which is its asker's.
+#[tokio::test]
+async fn a_sprout_naming_a_forge_unknown_here_says_one_line_and_not_the_word() {
+    let spelled = |dir: &Path| Sprout {
+        folder: Some("gull:kestrel/tea".into()),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        spelled,
+        flow::Code::NoSuchPlace,
+        "the place it names is none here",
+    )
+    .await;
+}
+
+// An agent's sprout is judged on the disk as its asker sees it, and
+// refused where that can't be read, in words that say nothing typed:
+// the line says them whole.
+#[tokio::test]
+async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusals_words() {
+    let agent = By::Agent(crate::declared::Kind::Strict);
+    let (answered, said) = answered_and_said(agent, sprout_on_skiff).await;
+    let Answer::Err(why) = answered else {
+        panic!("an agent's sprout whose folders can't be read is refused: {answered:?}");
+    };
+    assert_eq!(
+        why,
+        "an agent's sprout is judged on the disk as it sees it, and the asker's folders \
+         can't be read here; the person can start it",
+        "its asker is told why, and who can start it"
+    );
+    assert_eq!(
+        said,
+        format!("a sprout is refused at the node's socket: {why}\n"),
+        "the log says one line of it, the socket and the refusal's own words"
+    );
+}

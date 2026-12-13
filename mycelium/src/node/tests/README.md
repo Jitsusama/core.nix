@@ -904,8 +904,14 @@ areas sharing one would hide one from a reader:
   count, one of them too long or not, in words that end on the call;
   and a key of 64 characters said whole, whatever bytes it takes, one
   of 65 refused, the one line of a sprout refused so saying the
-  socket and why and no key; and one refused for a quest that is no
-  id said in one line, a clause in place of the word it named.
+  socket and why and no key; one refused for a quest that is no
+  id said in one line, a clause in place of the word it named; and
+  one refused once who asks is read said in one line too: by its
+  code's clause where it says no work, comes from what is no cell,
+  or names a folder that isn't here, a home folder or a forge
+  unknown here, so no word it named is said; and an agent's whose
+  folders can't be read in the refusal's own words. The clause of
+  each of the ten codes is held word for word.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
