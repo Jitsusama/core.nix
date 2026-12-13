@@ -126,8 +126,8 @@
   # as now, why a day can't be said, which reading a mark is held against,
   # the piece's own words where the vocabulary gives none and the
   # vocabulary's where it gives one, its drawer's sentences among them, what
-  # a press that says he is back became, by the door's exit, and what the
-  # row's note says through one.
+  # a press that says he is back became, by the door's exit, what the
+  # journal says of it, and what the row's note says through one.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -245,8 +245,9 @@
   # someone at the keys before it asks the harness's door, passes on what
   # the door says and exits with, and runs no door that isn't there, as
   # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
-  # to, with a node stood in; and the Options an account writes name
-  # say-back and the door in the harness's install for the press.
+  # to, with a node stood in, its help's exits held to the ones those runs
+  # ended with; and the Options an account writes name say-back and the
+  # door in the harness's install for the press.
   a-press-marks-the-desk-before-it-asks =
     let
       options =
