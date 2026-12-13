@@ -7,8 +7,9 @@ area, each a module of its `tests` that shares its helpers:
   one that names none. One that names none has its session make a
   quest, word for word as it ever was, from a seed of the first
   shape, and its start says nothing of a quest; and where it came
-  from a cell it is told what one that came from none is, tying
-  nothing, since no map reads such a tie. One that names a
+  from a cell it is told that cell, in the clause a lane at a worker
+  socket is, and no call that ties its quest, since no map reads
+  such a tie. One that names a
   quest tells its session to load it and make none, a refused load
   said to the cell it came from or in its own session; seeds it in
   a shape of its own that names the quest and hashes as the first

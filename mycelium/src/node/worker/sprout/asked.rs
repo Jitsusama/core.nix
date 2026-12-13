@@ -263,13 +263,10 @@ pub(super) fn first_words(
     words: &str,
 ) -> String {
     let from = from.filter(|from| !from.eq_ignore_ascii_case(address));
-    let (named, answers, too) = match from {
-        Some(from) => (
-            format!(", naming {from} as the cell the work comes from,"),
-            from,
-            format!(", and {address}, which asked for this lane"),
-        ),
-        None => (String::new(), address, String::new()),
+    let named = crate::sprout::came_from(from);
+    let (answers, too) = match from {
+        Some(from) => (from, format!(", and {address}, which asked for this lane")),
+        None => (address, String::new()),
     };
     let quested = match quest {
         Some(quest) => crate::sprout::works_in("them", quest, Some(address)),
