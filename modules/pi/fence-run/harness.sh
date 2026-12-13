@@ -5,6 +5,8 @@
 # so the two can't drift apart unseen. Each refusal says what the lock
 # does hold.
 # Usage: harness.sh HARNESS YAML_TARBALL YAML_VERSION YAML_INTEGRITY OUT
+# Needs awk, chmod, cp, find, grep, mkdir, rm, sed, sort and tar on its
+# path, which a build's standard environment holds.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -32,6 +34,12 @@ held() {
   done <<<"$1"
 }
 
+if [[ ! -f $lock ]]; then
+  printf '%s\n' "the harness holds no pnpm-lock.yaml, so nothing locks the yaml named" \
+    "$named." >&2
+  exit 1
+fi
+
 # pnpm writes the lock as YAML documents, one for the pnpm it runs and
 # then the harness's, each with importers and packages of its own. The
 # harness's is what follows the last `---`, or the whole of a lock with
@@ -46,8 +54,9 @@ own=$(awk '/^---$/ { document = ""; next }
 locked=$(sed -n '/^importers:/,/^packages:/p' <<<"$own" |
   grep -A2 -x '      yaml:' | sed -n 's/^        version: //p' | sort -u) || true
 if [[ $locked != "$version" ]]; then
+  holds=$(held "$locked")
   printf '%s\n' "the harness's lock doesn't name yaml $version as its own; it names:" \
-    "$(held "$locked")" \
+    "$holds" \
     "Name that version, and its tarball's hash, $named." \
     "$reading" >&2
   exit 1
@@ -59,8 +68,9 @@ hashes=$(sed -n '/^packages:/,/^snapshots:/p' <<<"$own" |
   grep -A1 -xF "  yaml@$version:" |
   sed -n 's/^    resolution: {integrity: \([^,}]*\)[,}].*$/\1/p' | sort -u) || true
 if [[ $hashes != "$integrity" ]]; then
+  holds=$(held "$hashes")
   printf '%s\n' "the harness's lock doesn't lock yaml $version by the hash given; it gives:" \
-    "$(held "$hashes")" \
+    "$holds" \
     "Name that hash $named." \
     "$reading" >&2
   exit 1
@@ -69,7 +79,8 @@ cp -r "$harness" "$out"
 chmod -R u+w "$out"
 # A harness read from a folder as it stands may hold packages its
 # checkout ignores, and node takes one beside the file importing it
-# before the yaml laid here, so none is kept.
-find "$out" -name node_modules -prune -exec rm -rf {} +
+# before the yaml laid here, so none is kept, under the name in any
+# case, as a disk that folds case reads them all as the one.
+find "$out" -iname node_modules -prune -exec rm -rf {} +
 mkdir -p "$out/node_modules/yaml"
 tar -xzf "$yaml" -C "$out/node_modules/yaml" --strip-components=1
