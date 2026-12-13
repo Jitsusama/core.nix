@@ -81,8 +81,9 @@ src/machines.rs 118
 src/machines/tests/unanswered.rs 5
 src/made/agent_machines.rs 1
 src/made/tests/agent_machines.rs 1
-src/main.rs 109
+src/main.rs 103
 src/main/sharing.rs 3
+src/main/taken.rs 3
 src/main/tests/share_flags.rs 6
 src/networks/kept.rs 1
 src/networks/made.rs 9
