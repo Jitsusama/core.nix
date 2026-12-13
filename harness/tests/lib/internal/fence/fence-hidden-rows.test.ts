@@ -87,6 +87,32 @@ describe("a machine's rows held against the disk's spelling", () => {
 		).not.toHaveProperty("places");
 	});
 
+	// A command that makes a config where a link out leads after the
+	// first look, and takes it away once it is read, is seen standing by
+	// neither look: the read that found rows is what says one stood.
+	it("refuse rows read past a link out though their config is gone again", () => {
+		const linked = `${HOME}/.config/pi`;
+		const hidden = hiddenBy([KEPT], {
+			kind: () => undefined,
+			links: {
+				pointsTo: (path) => (path === linked ? "/srv/kestrel" : undefined),
+				leads: (path) => path.replace(linked, "/srv/kestrel"),
+				stands: () => false,
+			},
+		});
+
+		expect(hidden).toMatchObject({
+			refused: expect.stringContaining(
+				`leads out of the home folder's .config, where the fence keeps nothing from a command (${linked})`,
+			),
+			read: [KEPT],
+		});
+		expect(
+			hidden,
+			"what was read through the link hides nothing",
+		).not.toHaveProperty("places");
+	});
+
 	it.each([
 		[
 			"a folder in another case",

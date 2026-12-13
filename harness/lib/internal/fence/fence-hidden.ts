@@ -391,15 +391,18 @@ const LINKS_ON_DISK: LinkReader = {
  * cancel as written, and not on a disk where that folder is a link.
  * Both are spelt
  * as they resolve, so a home named with a closing stroke is walked as
- * any other, and a home that is the disk's top is walked too.
+ * any other, and a home that is the disk's top is walked too. `stood`
+ * says a config was there whatever the disk says now: one a read just
+ * found may be gone again by this look.
  */
 function strayedLink(
 	path: string,
 	home: string,
 	links: LinkReader,
+	stood = false,
 ): Strayed | undefined {
 	const root = resolve(home);
-	const there = links.stands(path);
+	const there = stood || links.stands(path);
 	let real: string;
 	try {
 		real = links.leads(root);
@@ -498,8 +501,12 @@ export function machineHidden(
 	const loaded = load(own);
 	const settled = settledHidden(loaded);
 	// Judged again once the file is read: a config made, or a link
-	// moved, while it was read is one the first look didn't judge.
-	const strayed = strayedLink(own, home, links);
+	// moved, while it was read is one the first look didn't judge. A
+	// read that found anything said found a config, so it is judged as
+	// standing though a command took it away since; one that names
+	// nothing reads as none does, and leaves nothing to take.
+	const said = settled.unread !== undefined || settled.places.length > 0;
+	const strayed = strayedLink(own, home, links, said);
 	if (strayed !== undefined) {
 		return linkRefused(
 			strayed,
