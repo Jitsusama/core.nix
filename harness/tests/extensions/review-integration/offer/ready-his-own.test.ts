@@ -32,7 +32,7 @@ const answers = (repo: string): ExecAnswers => ({
 			merged_at: null,
 			user: { login: "joel" },
 			base: { ref: "main" },
-			head: { ref: "topic", sha: "abc1234" },
+			head: { ref: "topic", sha: `abc1234${"0".repeat(33)}` },
 			html_url: `https://github.com/${repo}/pull/31`,
 			created_at: "2026-08-01T00:00:00Z",
 			updated_at: "2026-08-02T00:00:00Z",
@@ -156,39 +156,28 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 	const SIZE =
 		"20 program, 100 test, 0 comment and 0 document lines added, 0 removed, in 2 files of 2 zones (lib, tests); 5.0 lines of test, comment and document to each of program";
 	const WHY = "The fix is one branch and the cases pin its four ends.";
-	const KEPT = `body=Size at abc1234: ${SIZE}. Why: ${WHY}`;
 
 	it.each([
-		["asks why, and marks nothing", {}, {}, "isn't marked ready", undefined],
+		["asks why, and marks nothing", {}, {}, "isn't marked ready"],
 		[
-			"goes ahead on the why and keeps it on the change",
+			"takes no why as its own comment, since marking ready says nothing",
 			{},
 			{ comment: WHY },
-			"is now ready for review",
-			KEPT,
+			"isn't marked ready",
 		],
 		[
-			"asks once for a head: a why kept for it stands",
-			remarked("Looks right.", `Size at abc1234: ${SIZE}. Why: ${WHY}`),
+			"goes ahead where a remark on the change says why at its head",
+			remarked("Looks right.", `Size at abc1234: ${WHY}`),
 			{},
 			"is now ready for review",
-			undefined,
 		],
 		[
 			"asks again once the head has moved",
-			remarked(`Size at 0000000: ${SIZE}. Why: ${WHY}`),
+			remarked(`Size at 0000000: ${WHY}`),
 			{},
 			"isn't marked ready",
-			undefined,
 		],
-		[
-			"says a why its host wouldn't keep, and unmarks nothing",
-			{ "--method POST": { code: 1, stderr: "the host is away" } },
-			{ comment: WHY },
-			"its why wasn't kept on the change: ",
-			KEPT,
-		],
-	])("%s", async (_what, remarks, params, said, kept) => {
+	])("%s", async (_what, remarks, params, said) => {
 		const { offer, commands } = unread("Joel/widgets", {
 			...HEAVY,
 			...remarks,
@@ -204,15 +193,15 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 		).toBe(said !== "isn't marked ready");
 		expect(
 			ran.find((line) => line.includes("--method POST")),
-			"what was said on the change",
-		).toEqual(kept === undefined ? undefined : expect.stringContaining(kept));
+			"what marking it ready said on the change",
+		).toBeUndefined();
 	});
 
-	it("says what it asks: one line of why, or fewer lines", async () => {
+	it("says what it asks: a remark that opens with its head, or fewer lines", async () => {
 		const { offer } = unread("Joel/widgets", HEAVY);
 
-		expect(await offer({ action: "ready" })).toMatch(
-			/isn't marked ready: 20 program, 100 test[^\n]*\. Say in one line, as comment, why/,
+		expect(await offer({ action: "ready" })).toContain(
+			`isn't marked ready: ${SIZE}. Say why its tests, comments and documents must outweigh its program so, in one line, as a remark on the change that opens "Size at abc1234: " (review_say comment), then mark it ready again; or cut them down first: a row in a standing table over a new test.`,
 		);
 	});
 });

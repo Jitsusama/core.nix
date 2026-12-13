@@ -216,6 +216,7 @@ describe("counting a change by what its lines are", () => {
 		["a change Joel named: 85 of program under 632", 85, 632, true],
 		["just under five times", 72, 357, false],
 		["five times a fix too small to matter", 3, 40, false],
+		["nine times its program, a line under a hundred", 11, 99, false],
 		["past its budget, whatever its program", 400, 801, true],
 		["at its budget, under five times", 400, 800, false],
 		["no program and past its budget", 0, 801, true],
