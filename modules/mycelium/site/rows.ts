@@ -56,15 +56,26 @@ const LINE_MARKS: Readonly<Record<Exclude<Line["kind"], "cell">, string>> = {
 };
 
 /**
- * The facts of a thing open, parted by a dot; nothing where it has none.
- * Each fact is a part of its own that holds the dot after it, so the sheet
- * can keep one whole: a line breaks between two facts and inside none.
+ * One part of a run of parts with a dot between each, as the facts' line
+ * and the foot's are: `words`, as markup, with `more` classes, and before
+ * it, where it is `led` by another part, the dot between the two. The dot
+ * is drawn by a space of its own (rows.css's .sep), the one place a line
+ * may break between two parts, and a space at a line's break is gone: so
+ * the browser wraps the parts as it does words, and no line starts or
+ * ends on a dot. The part still says the dot, in letters of no size, to
+ * whoever copies the line or reads its text.
  */
+function part(words: string, led: boolean, more = ""): string {
+  const between = `<span class="sep${more}" aria-hidden="true"> </span>`;
+  const copied = '<span class="sep-said" aria-hidden="true">· </span>';
+  return `${led ? between : ""}<span class="part${more}">${led ? copied : ""}${words}</span>`;
+}
+
+/** The facts of a thing open, parted by a dot; nothing where it has none. */
 function fact(parts: readonly string[]): string {
   const said = parts.filter(Boolean).map(escaped);
-  const dot = '<span aria-hidden="true"> ·</span>';
-  const each = said.map((words, at) => `<span>${words}${at < said.length - 1 ? dot : ""}</span>`);
-  return said.length === 0 ? "" : `<p class="fact">${each.join(" ")}</p>`;
+  const each = said.map((words, at) => part(words, at > 0));
+  return said.length === 0 ? "" : `<p class="fact">${each.join("")}</p>`;
 }
 
 /** The ways out of a thing open, each a link wearing its own key. */
@@ -226,4 +237,4 @@ function outline(lines: readonly Line[], drawing: Drawing): string {
   return lines.map((each) => node(each, 1, drawing)).join("");
 }
 
-export { escaped, hung, outline };
+export { escaped, hung, outline, part };

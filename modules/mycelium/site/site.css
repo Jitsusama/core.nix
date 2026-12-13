@@ -403,8 +403,12 @@ kbd {
 
 /* The line never loses the end of what it says: what one line can't hold
    wraps to a second, and a third, set tight so the three stand inside the
-   room the map leaves the foot (layout.ts's groundOf). */
+   room the map leaves the foot (layout.ts's groundOf). Its words are a run
+   of parts with a dot between each (rows.css's .sep), so no line starts
+   or ends on a dot; and it is no wider than the foot's acts leave it,
+   however long a part that is kept to one line. */
 .foot [role="status"] {
+  min-inline-size: 0;
   line-height: 1.4;
 }
 
@@ -436,8 +440,7 @@ kbd {
   inset: calc((100% - var(--target)) / 2) 0;
 }
 
-/* A part that is pressed is kept whole, its dot with it, at every width:
-   a line breaks before the dot and never ends on one. */
+/* A part that is pressed is kept whole on one line, its key with it. */
 .foot .part:has(> :is(a, button)) {
   white-space: nowrap;
 }
@@ -446,8 +449,19 @@ kbd {
   color: var(--asks-words);
 }
 
+/* One in trouble is no wider than its line: where even a line to itself is
+   too short for it, as a phone's is for a lent machine's name, the name is
+   cut at its end with an ellipsis and why is still said, a space after it. */
 .foot .trouble {
+  gap: 1ch;
+  max-inline-size: 100%;
   color: var(--alert-words);
+}
+
+.foot .who {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
 }
 
 .foot .acts {
@@ -499,10 +513,11 @@ kbd {
 
 /* ---- A window under 1024 px, where an opened cell's outline hangs under
    its cell: the foot's line says what a phone's does, so it and the words
-   at its right stand in two lines at the most. ---- */
+   at its right stand in two lines at the most. A part left out takes the
+   dot before it along, so none is left behind. ---- */
 
 @media (width < 64rem) {
-  .foot .part.wide {
+  .foot :is(.part, .sep).wide {
     display: none;
   }
 }
