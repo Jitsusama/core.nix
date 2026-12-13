@@ -415,13 +415,16 @@ impl Running {
         std::env::temp_dir().join(format!("passwords-{test}-{}", std::process::id()))
     }
 
-    /// That folder, made anew and empty.
+    /// That folder, made anew and empty, named where it really is: the
+    /// daemon counts every link on the way to a hidden row, so a
+    /// temporary folder reached through a link took one from the forty
+    /// a case lays, and failed it for nothing in the code.
     fn made(test: &str) -> PathBuf {
         let folder = Running::folder_of(test);
         // None is there on a first run, which is no fault.
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        folder
+        std::fs::canonicalize(&folder).expect("the folder just made isn't there")
     }
 
     /// The daemon as `started` makes it, with `also`'s fields beside

@@ -24,18 +24,25 @@ that is awesome" (2026-11-11).
 - **One record, never the home by hand.** The home and its `llms.txt` are
   built from `sites.json` at the root, a row per site: its path, name, what
   it is in a sentence, what it asks of him (or nothing), its date, its kind
-  (mock, record, explainer, test or app), its status (growing, settled or
-  withdrawn), the quest it came from, the kinds of thing it's home to, if
-  any (One Home for Every Thing, below), and `pages`, its own pages whose
-  strip says another kind (a test page beside a record). A new site adds
-  its row there, and that's all: core's local-sites module rebuilds the
-  home, its `llms.txt` and every page's strip within a second of the
-  record changing. Write the whole record to a file beside it and rename
-  it over, so the builder never reads it half written; a record it can't
-  read keeps the last build. A turned-down or settled site moves to the
-  home's Kept for Reference, below the rest.
+  (mock, record, explainer, test, app or proposal), its status (growing,
+  settled or withdrawn), the quest it came from, the kinds of thing it's
+  home to, if any (One Home for Every Thing, below), and `pages`, its own
+  pages whose strip says another kind (a test page beside a record). A
+  page that asks him to decide something is a proposal, never an
+  explainer: the home lists it with what's to try, where he looks for
+  what waits on his word. A new site adds its row there, and that's all:
+  core's local-sites module rebuilds the home, its `llms.txt` and every
+  page's strip within a second of the record changing. Write the whole
+  record to a file beside it and rename it over, so the builder never
+  reads it half written; a record it can't read keeps the last build. A
+  row it can't read, one with no path, name or kind, or of a kind that is
+  none of the six, is left out alone while the rest are built, so a site
+  missing from the home is looked for in the builder's log,
+  `journalctl --user -u local-sites-home`, which names the row and says
+  why. A turned-down or settled site moves to the home's Kept for
+  Reference, below the rest.
 - **A live site's row is declared with it.** For a live site (system,
-  network, forage, mycelium, web or code, on a machine that serves it),
+  network, mycelium or code, on a machine that serves it),
   what the home says of it comes from `jitsusama.local-sites.rows` in
   core's `modules/local-sites/home.nix`, beside its mount, and stands in
   for its row in `sites.json`. Its words change there, as a change to
@@ -259,9 +266,9 @@ a new page's head to the look he took, not to this one.
 
 An interface (`data-kind="interface"` on the root) starts the same parts on
 its gutter's edge rather than the centre, unless it's composed on one centre
-axis, as the home and murmurs are: its head then says `data-axis="centre"`.
+axis, as the home is: its head then says `data-axis="centre"`.
 The glyph is the kit's dot, a `span`; a site that turns it to its own world
-draws it as an `svg class="glyph"` (murmurs' bird) and styles it itself,
+draws it as an `svg class="glyph"` and styles it itself,
 saying the feed's state by its shape too.
 
 **A long list folds** with `fold.ts`: at most seven rows, ranked by the
@@ -274,9 +281,9 @@ snapshots, is counted, never listed: `fold.ts` gives that count apart as
 `unlisted`, and the page says it in its own sentence.
 
 **An empty place says what will fill it**, as a `.empty` sentence where
-the rows would be ("Murmurs land here as sessions talk to each other"),
-and is no listbox or grid until it holds a row: an empty listbox is read
-out as a broken control.
+the rows would be ("No repository is read here yet; one shows once the
+repos daemon finds it under its roots."), and is no listbox or grid until
+it holds a row: an empty listbox is read out as a broken control.
 
 Preload the faces the first screen draws: the heading's italic turn and a
 label put all three on most of them.

@@ -15,7 +15,13 @@
 import { count } from "../../result/counts.ts";
 import type { Change } from "../change.ts";
 import type { DiffFile, DiffModel } from "../diff.ts";
-import { changeCounts, filePath, hunkHeader } from "../diff.ts";
+import {
+	changeCounts,
+	filePath,
+	hunkHeader,
+	sizeOf,
+	sizeSaid,
+} from "../diff.ts";
 import { anchorableRanges, describeRanges } from "./anchorable.ts";
 
 /**
@@ -209,6 +215,7 @@ export function councilPrompt(input: PromptInput): string {
 		anchorGuidance(input.diff),
 		intentSection(input.intent),
 		guidanceSection(input.guidance),
+		sizeSection(input.diff),
 		changeSection(input.proposal),
 		diffSection(input.diff, input.unsent),
 		ANSWER_AS_CONTRACTED,
@@ -291,6 +298,7 @@ export function judgePrompt(input: JudgePromptInput): string {
 		anchorGuidance(input.diff),
 		intentSection(input.intent),
 		guidanceSection(input.guidance),
+		sizeSection(input.diff),
 		changeSection(input.proposal),
 		"## What the reviewers said",
 		input.findings.trim() === ""
@@ -437,6 +445,23 @@ function anchorGuidance(diff: DiffModel): string {
 function intentSection(intent: string | undefined): string {
 	const trimmed = intent?.trim() ?? "";
 	return trimmed === "" ? "" : `## For this pass in particular\n\n${trimmed}`;
+}
+
+/**
+ * How big the change is by what its lines are, and what a finding's
+ * cure is weighed against: a round that knows a change is 85 lines of
+ * program can say when a cure would outgrow it, and one never told
+ * asked for a new test each time (13 December 2026). It stands above
+ * the author's words, which a reviewer takes no order from. A stack's
+ * round and a critic's are not told: the first reads several changes
+ * and the second proposes no cure.
+ */
+function sizeSection(diff: DiffModel): string {
+	return [
+		"## How big the change is",
+		`${sizeSaid(sizeOf(diff))}.`,
+		"Weigh a finding's cure against the size of the behaviour it guards, and say so where a cure would outgrow it. Where a cure is a test, prefer a row in a standing table or a case in a standing test over a new test or a new file, and name the table or the test.",
+	].join("\n\n");
 }
 
 /** The change, as its author described it. */

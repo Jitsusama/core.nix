@@ -15,6 +15,12 @@ pub const IDENTIFIER: &str = "secret-asks";
 /// A yes sooner than this after the ask was drawn wasn't read.
 const READ_IN_MS: i64 = 1_000;
 
+/// What a yes of his can come to: the secret released, or the ask found
+/// ended, the screen locked, the ask changed since it was drawn or no
+/// longer to be served. Each is written with how long the line was
+/// shown, and an ask that ends with no yes is written with no time.
+const YES_CAME_TO: [&str; 5] = ["released", "expired", "locked", "changed", "withheld"];
+
 /// One answered ask, as its line says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
@@ -50,7 +56,7 @@ pub fn of(text: impl Fn(&str) -> Option<String>) -> Option<Ask> {
 pub struct Asks {
     /// Asks drawn for him: all but those refused unseen.
     pub shown: u64,
-    /// Yeses given sooner than a line can be read.
+    /// Yeses given sooner than a line can be read, whatever came of them.
     pub unread_yeses: u64,
     /// Asks for an item and command asked for already in the day.
     pub again: u64,
@@ -76,7 +82,9 @@ impl Asks {
             return;
         }
         self.shown += 1;
-        if ask.outcome == "released" && ask.shown_ms.is_some_and(|shown| shown < READ_IN_MS) {
+        if YES_CAME_TO.contains(&ask.outcome.as_str())
+            && ask.shown_ms.is_some_and(|shown| shown < READ_IN_MS)
+        {
             self.unread_yeses += 1;
         }
         if !self.asked.insert((ask.item.clone(), ask.argv.clone())) {
@@ -127,6 +135,37 @@ mod tests {
             item: item.into(),
             argv: "argv".into(),
             avoidable: avoidable.into(),
+        }
+    }
+
+    #[test]
+    fn a_quick_yes_is_unread_whatever_came_of_it() {
+        let mut asks = Asks::default();
+        asks.took(&ask("withheld", Some(300), "d", "no"));
+        assert_eq!(
+            (asks.shown, asks.unread_yeses, asks.granted),
+            (1, 1, 0),
+            "an ask he said yes to that was then withheld wasn't counted as shown, or \
+             its quick yes wasn't counted as unread"
+        );
+        for (outcome, shown_ms, unread) in [
+            ("released", Some(999), 1),
+            ("changed", Some(300), 1),
+            ("expired", Some(300), 1),
+            ("locked", Some(300), 1),
+            ("withheld", Some(1_000), 0),
+            ("changed", None, 0),
+            ("expired", None, 0),
+            ("refused", Some(300), 0),
+        ] {
+            let mut asks = Asks::default();
+            asks.took(&ask(outcome, shown_ms, "e", "no"));
+            assert_eq!(
+                (asks.shown, asks.unread_yeses),
+                (1, unread),
+                "an ask that ended {outcome}, shown for {shown_ms:?} ms, wasn't counted \
+                 as shown, or was miscounted as a yes given unread or as one read"
+            );
         }
     }
 

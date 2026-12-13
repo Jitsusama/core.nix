@@ -49,13 +49,15 @@
   of keys; the wheel still scrolling the outline; a name found; n
   stepping through the cells that need him; new work's line handing his words to the launcher,
   from the open cell until its tick is cleared; Tab reaching each control once; a pointer taking
-  the cursor; an opened cell saying who made it, its strongest tie, how many more it talks with,
-  its place, its facts and its three ways out, each taken by its key, what it is for under its
-  name, cut by the page at two lines, and a row for each document it keeps, plans first, a
-  plan's steps a strip of bars with its count in the mono saying steps and never done, neither
-  a stop for Tab, both following the node and gone with the forage, a cell with neither
-  showing no line and no room for one, and on a phone its outline never over its own cell and
-  scrolled to its ways out, a receptor and an ended
+  the cursor; an opened cell leading with its name, what it asks or that it is stuck, with since
+  when, and its three ways out, each taken by its key and reached by Tab before all else in it, then
+  what it is for, cut by the page at two lines, and a row for each document it keeps, plans first, a
+  plan's steps a strip of bars with its count in the mono saying steps and never done, neither a
+  stop for Tab, both following the node and gone with the forage, a cell with neither showing no
+  line and no room for one, and last, said aside, who made it, the two it talks with most and how
+  many more, its maker named once, its place with its folder in no line and a sprouted tree cut at
+  its stamp, how it stands where it asks nothing, and its facts; on a phone its outline never over
+  its own cell, its ways out in sight at once and its facts scrolled to, a receptor and an ended
   maker opening to what the node holds of them, the rest fallen back, the ground cleared under
   its outline and the lit ties staying its own while the keys walk its neighbours; the same
   cells as an outline, those that need him and are stuck first, then a machine in trouble, the
@@ -80,16 +82,26 @@
   its budget of files, bytes and elements, both visits reaching only the sites' server and the
   second answered unchanged, and nothing logged; and the same page beside that fleet, its 131
   cells named in a long line and fifty machines named in 37 characters, measured as it is
-  laid out: at 1728, 1280 and 1024 px each row of the list one line a target tall, its mark on
-  the line's middle and its age on one edge, the list the window wide to 72 rem from the
+  laid out: at 1728, 1280 and 1024 px each row of the list one line a target tall, taller only by a
+  second line of what it asks, its mark on its first line and its age on one edge, what a row at
+  rest asks of him at the reading size, upright and in its own ink on two lines at the most, at a
+  laptop's window, the narrowest desk's and a phone's in both looks, a quiet row's note small and
+  aside, the list the window wide to 72 rem from the
   title's edge, a name or a phrase too long cut by the layout and whole once its row is open,
   no row moving as the keys walk, a fold set apart from the rows above it, a machine's row its
-  name whole and only its trouble, its figures its facts once open, a phone's row its name
-  over its phrase, each one line, and a cell opened there one-line rows inside the list; and
-  an opened cell's outline with no part through another, nothing past its sides, its name on
-  two lines at the most, what it asks whole, a plan's bars and count whole beside a title cut
-  at its end, a folder cut at its start, each fact whole on its line, its ways out under them,
-  and it clear of the head, of the foot's line, two lines tall at 1024 px, of every name on the
+  name whole and only its trouble, its figures its facts once open, a phone's row its name over its
+  phrase, each one line but what it asks, and a cell opened there one-line rows inside the list; a
+  cell opened in the list and on the map, at those three windows in both looks, in the order of the
+  eye: its name whole and wider than half the cell, what it asks no smaller than the reading size
+  nor than any line said aside, upright and whole, its ways out before what is said aside for the
+  eye and for Tab, each line said aside at the small step or under, no heavier than the page's
+  words, in the mono only where it names a place, one line tall at a desk, each name taking a press
+  a target tall, and a cell that asks nothing with no line for it and no room for one; and an opened
+  cell's outline with no part through another, nothing past its sides, its name whole, what it asks
+  whole, a plan's bars and count whole beside a title cut at its end, two names said aside each cut
+  at its end, its facts one line under its ways out at a desk, and from a phone's width to 1024 px
+  broken between two facts with no line starting or ending on a dot, and it clear of the head, of
+  the foot's line, two lines tall at 1024 px, of every name on the
   map, and of the hair to the keys' own name with the pointer on each of its own in turn, on a
   phone too; the foot's line, at every width from 1728 px down to a phone's 390, and an opened
   cell's facts, at 1728 and 1024 px and a phone's, starting and ending no line on the dot

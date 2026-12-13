@@ -304,3 +304,66 @@ async fn a_lane_in_a_hold_its_node_started_in_the_agent_fence_is_refused_as_fenc
         crate::lines::said()
     );
 }
+
+// A session whose account is its own parks with its marker in that
+// account, where the node doesn't read, so no park of it stood for
+// the gathering, which let go of every sense it held as its program
+// quit. The node marks beside the hold that it kept the presence for
+// the parked hold, so a node started after it takes that presence up
+// again; that mark is the node's own word of the same park, and holds
+// its senses at its hold's fence.
+#[tokio::test]
+async fn a_lane_its_node_kept_parked_keeps_its_senses_while_its_hold_is_parked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let both = [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")];
+    let program = presented(&skiff, "none").await;
+    assert_eq!(sensed(&skiff, &open).await, both, "running, it senses both");
+
+    let record = skiff.held.join("5e551011.json");
+    let mut hold: Value =
+        serde_json::from_slice(&fs::read(&record).expect("its record")).expect("its fields");
+    tokio::task::spawn_blocking(move || {
+        let mut program = program;
+        let mut parking = lane("none");
+        parking["state"] = json!("parked");
+        let said = program.ask(&json!({"Presence": {"presence": parking}}));
+        assert_eq!(said, json!({"Ok": "Present"}), "it says it parks");
+    })
+    .await
+    .expect("it parks");
+    hold["parked"] = json!(true);
+    hold["pid"] = json!(0);
+    fs::write(&record, hold.to_string()).expect("its holder writes the park");
+    let kept = skiff.held.join("5e551011.kept");
+    for _ in 0..10_000 {
+        skiff.lanes.let_go_ended(&skiff);
+        if kept.exists() {
+            break;
+        }
+        tokio::task::yield_now().await;
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(
+        fs::read_to_string(&kept)
+            .expect("the node marks what it kept")
+            .trim(),
+        "01b2",
+        "its node keeps its presence for the parked hold"
+    );
+
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        both,
+        "parked, it senses what it did at its hold's fence"
+    );
+    hold["parked"] = json!(false);
+    hold["pid"] = json!(P4242);
+    fs::write(&record, hold.to_string()).expect("its holder starts it again");
+    fs::remove_file(&kept).expect("its program takes the presence over");
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        Vec::<String>::new(),
+        "once the park went and no program presents it, nothing it said stands"
+    );
+}

@@ -159,11 +159,14 @@ fn a_row_led_into_a_cache_once_its_ask_is_drawn_has_its_yes_refused() {
         (Some("refused"), Some(why.as_str())),
         "a yes to an ask whose row was led into a cache since it was drawn: {said}"
     );
+    // Told as failed, as a command not made after the yes is: an asker
+    // reads refused, where it isn't his own no, as refused before a
+    // line reached him (a council, 2026-12-13).
     let answered = answer(&running, id);
     assert_eq!(
         (answered["state"].as_str(), answered["why"].as_str()),
-        (Some("refused"), Some(why.as_str())),
-        "the asker isn't told which row its ask was refused over at the yes: {answered}"
+        (Some("failed"), Some(why.as_str())),
+        "the asker isn't told its ask failed at the yes, or over which row: {answered}"
     );
     assert_eq!(
         couldnt(&mut client, id),
@@ -200,10 +203,21 @@ fn a_row_led_into_a_cache_once_the_yes_is_said_runs_no_command() {
     assert!(said["error"].is_null(), "the yes was refused: {said}");
     let answered = answer(&running, id);
     let cache = std::fs::canonicalize(home.join(".cache")).unwrap();
+    let why = movable(row, &cache);
     assert_eq!(
         (answered["state"].as_str(), answered["why"].as_str()),
-        (Some("failed"), Some(movable(row, &cache).as_str())),
+        (Some("failed"), Some(why.as_str())),
         "the answer over a row led into a cache once the yes was said: {answered}"
+    );
+    // The journal says why too: his row's words are fixed and the
+    // answer is the session's, so the machine's own reader had the
+    // reason nowhere (a council, 2026-12-13). At warning, its mark
+    // read here as the daemon wrote it: a command that couldn't be
+    // made is a fault of the machine's own.
+    let logged = running.logged();
+    assert!(
+        logged.contains(&format!("<4>secret-asks: {id} failed after its yes: {why}")),
+        "the journal doesn't say at warning why the yes came to nothing: {logged}"
     );
     // His row says what came of his yes, and never the sentence written
     // for the session, which ends on what a session does about it.

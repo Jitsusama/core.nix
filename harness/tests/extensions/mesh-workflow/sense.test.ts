@@ -507,9 +507,47 @@ describe("waiting on the tray", () => {
 		expect(finished[0]?.summary).toMatch(
 			/^No word in 60 seconds of what this cell wants\. Its senses still stand/,
 		);
+		expect(finished[0]?.summary, "and how to wait with no such end").toContain(
+			"leave seconds out",
+		);
 		expect(await call({ action: "wait", seconds: 30 })).toMatch(/as j8/);
 		await until("the second wait's end", () => finished.length > 1);
 		expect(waited()).toHaveLength(2);
+	});
+
+	// An hour's end was told to a cell with nothing to do but wait again:
+	// one was woken so 85 times, for $137.68 (13 December 2026).
+	it("waits on past each hour where no time is named, and says nothing until word comes", async () => {
+		const slow = later();
+		const { call, finished, waited, paused, pass } = cell({
+			waits: [{ records: [] }, slow.wait, holding(record({ seq: 9 }))],
+		});
+		await call({ action: "want", said: UNIT });
+
+		const answered = await call({ action: "wait" });
+		await until("its second ask", () => waited().length === 2);
+		const second = await call({ action: "wait", seconds: 60 });
+		pass(3600);
+		slow.change({ records: [] });
+		await until("the wait's word", () => finished.length > 0);
+
+		expect(answered).toMatch(
+			/^Waiting for word of 1 sense, as j7, until one changes/,
+		);
+		expect(second, "a wait asked beside it says how to have its own").toMatch(
+			/already under way as j7.*stop j7 and wait again/,
+		);
+		expect(finished, "two hours passed, and neither was said").toHaveLength(1);
+		expect(finished[0]?.summary).toContain("checks=passing");
+		expect(waited()).toEqual([
+			["wait", 3600, 0],
+			["wait", 3600, 0],
+			["wait", 3600, 0],
+		]);
+		expect(
+			paused,
+			"a tray that says the time passed before it did is asked again a quarter minute on, and one whose hour passed at once",
+		).toEqual([15_000]);
 	});
 
 	// A node restarting answers nothing for a moment (exit 69), which is
@@ -578,9 +616,10 @@ describe("waiting on the tray", () => {
 		expect(signals[0]?.aborted, "the command is stopped with the job").toBe(
 			true,
 		);
-		expect(await call({ action: "wait" }), "a stopped wait holds none").toMatch(
-			/as j8/,
-		);
+		expect(
+			await call({ action: "wait", seconds: 60 }),
+			"a stopped wait holds none",
+		).toMatch(/as j8/);
 		await until("the second wait's end", () => finished.length > 0);
 		change(holding(record({ seq: 9 })));
 		await settled();
@@ -619,6 +658,20 @@ describe("a wait a move carries", () => {
 		expect(sensing.state.waiting).toBeUndefined();
 		expect(finished, "handed on, it says nothing here").toEqual([]);
 		expect(carries[0]?.what(), "nothing is left to carry").toBeUndefined();
+
+		const still = cell({ waits: [later().wait] });
+		await still.call({ action: "want", said: UNIT });
+		await still.call({ action: "wait" });
+		await settled();
+		still.pass(7200);
+		expect(
+			still.carries[0]?.what(),
+			"a wait of no named time says so, and an hour from the move for a version that knows none",
+		).toMatchObject({
+			until: Date.parse("2026-12-05T02:40:00.000Z"),
+			still: true,
+		});
+		still.carries[0]?.handed();
 	});
 
 	it("waits on where a move carried it to, for the time it had left, from what it had read", async () => {
@@ -668,13 +721,43 @@ describe("a wait a move carries", () => {
 				kind: "mesh-sense-wait",
 				until: Date.parse("2026-12-04T23:00:00Z"),
 				cell: "7M6JKG",
+				still: "true",
 			},
 			past.sensing,
 		)?.start(past.start());
 		await until("the past wait's end", () => past.finished.length > 0);
 
+		const still = cell({
+			waits: [{ records: [] }, holding(record({ seq: 9 }))],
+		});
+		const standing = takeUpWait(
+			{
+				kind: "mesh-sense-wait",
+				until: Date.parse("2026-12-04T23:00:00Z"),
+				cell: "7M6JKG",
+				still: true,
+			},
+			still.sensing,
+		);
+		expect(standing?.carry?.what(), "carried on as one").toMatchObject({
+			still: true,
+		});
+		standing?.start(still.start());
+		await until("the still wait's word", () => still.finished.length > 0);
+
 		expect(far.waited()).toEqual([["wait", 3600, 0]]);
-		expect(past.waited()).toEqual([["wait", 1, 0]]);
+		expect(
+			past.waited(),
+			"and only a still that is true itself has no end",
+		).toEqual([["wait", 1, 0]]);
+		expect(
+			still.waited(),
+			"one carried with no named time waits by the hour, whatever time was written",
+		).toEqual([
+			["wait", 3600, 0],
+			["wait", 3600, 0],
+		]);
+		expect(still.finished[0]?.summary).toContain("checks=passing");
 		expect(
 			takeUpWait(
 				{ kind: "mesh-sense-wait", until: Number.NaN, cell: "7M6JKG" },

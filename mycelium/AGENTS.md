@@ -129,7 +129,8 @@ How this repository keeps Joel's repository standard:
   runs the command's own tests, those in `src/main.rs` and under
   `src/main/`, those of
   `tests/sources/`, which read the source alone, and those of
-  `tests/written.rs`, which read the protocol's pages against what the
+  `tests/written.rs` and `tests/mission_written.rs`, which read the
+  protocol's pages against what the
   crate makes public, and no other test, so a red there is clippy's
   or those tests', and its last lines say which. Another,
   `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac
@@ -336,8 +337,9 @@ How this repository keeps Joel's repository standard:
   when it comes.
   Of the tests, in `src/` or of the command as its own process, a
   merge waits for those in `src/main.rs` and under `src/main/`,
-  `tests/sources/` and
-  `tests/written.rs` alone, which clippy's check runs, and on 7
+  `tests/sources/`,
+  `tests/written.rs` and `tests/mission_written.rs` alone, which
+  clippy's check runs, and on 7
   December 2026 eight
   mains stood red on two that held a refusal's old words. Main is
   grepped since a test it gained after the head was cut is the join
@@ -352,7 +354,9 @@ How this repository keeps Joel's repository standard:
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
   `tests/sources/`, and one that reads the protocol's pages against
-  the crate in `tests/written.rs`: every merge's checks run both.
+  the crate in `tests/written.rs`, or in `tests/mission_written.rs`
+  where it is of a mission, the first being full: every merge's
+  checks run all three.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or

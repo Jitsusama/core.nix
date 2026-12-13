@@ -1,6 +1,7 @@
 use super::*;
 use serde_json::{Value, json};
 
+mod either_name;
 mod stubs;
 
 /// When the tests stand: 17 November 2026, 06:00 UTC.

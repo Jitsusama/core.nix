@@ -102,14 +102,30 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 		]);
 	});
 
-	it("reads on for the whole of the longest wait", async () => {
+	it("reads on for the whole of the longest wait, and past it where no time is named", async () => {
+		const told = holding(record({ seq: 3 }));
 		const one = cell({ waits: [cantWait] });
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 3600 });
 		await until("the wait's end", () => one.finished.length > 0);
 
+		const on = cell({
+			reads: [...Array.from({ length: 300 }, () => QUIET), told],
+			waits: [cantWait],
+		});
+		await on.call({ action: "want", said: UNIT });
+		await on.call({ action: "wait" });
+		await until("the standing wait's word", () => on.finished.length > 0);
+
 		expect(one.paused, "an hour of quarter minutes").toHaveLength(240);
 		expect(one.finished[0]?.summary).toMatch(/^No word in 3600 seconds/);
+		expect(on.finished[0]?.summary, "one of no named time reads on").toContain(
+			"checks=passing",
+		);
+		expect(
+			on.waited(),
+			"and asks its node to wait no second time",
+		).toHaveLength(1);
 	});
 
 	it("asks the node once more in the session's next wait, which a node replaced since answers", async () => {

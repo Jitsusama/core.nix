@@ -12,34 +12,40 @@ each reading must hold is fleet_live.py's, which says every fault it finds.
 
 Each case measures the page as it is laid out, at the windows a desk has, 1728,
 1280 and 1024 px wide, and a phone's: a row of the list is one line a target
-tall, cut by the layout and whole once it is open; an opened cell's outline
-holds its name, stands clear of the foot and lets nothing run through
-anything else; and no line of the foot or of an opened cell's facts starts
-or ends on the dot between two of its parts. The page's clock is held at the
-moment the fleet is told at, so each case reads the same picture at every run.
+tall, cut by the layout and whole once it is open, but for what a row asks of
+him, which is said to be read, on two lines at the most; an opened cell leads
+with its name, what it asks and its ways out, and says the rest aside, small
+and last; its outline holds its name, stands clear of the foot and lets
+nothing run through anything else; and no line of the foot or of an opened
+cell's facts starts or ends on the dot between two of its parts. The page's
+clock is held at the moment the fleet is told at, so each case reads the same
+picture at every run.
 """
 
 from typing import TYPE_CHECKING
 
 import pytest
 from fleet_live import (
+    ASK_LINES,
     BOX_READ,
     DOTS_READ,
     FOOT_LINES,
     LINES_READ,
     LIST_READ,
-    NAME_LINES,
     PRESSED_READ,
     STILLED,
     Reading,
+    asks_faults,
     box_faults,
     dot_faults,
     hung_faults,
+    led_faults,
     measure_faults,
     phone_faults,
     pressed_faults,
     rows_faults,
 )
+from live_page import LOOKS
 from map_live import (
     PHONE_SIZE,
     SOON_MS,
@@ -72,9 +78,11 @@ NAME_REM = {1728: (29, 31.5), 1280: (29, 31.5), 1024: (24, 27)}
 ASKS_AND_PLANS, THREE_PLANS, ASKS_ALONE, MADE = "F0001", "F0009", "F0070", "F0021"
 OPENED = [ASKS_AND_PLANS, THREE_PLANS, ASKS_ALONE, MADE]
 WAITS = "F0041"
-# How many rows the first of those opens to at the least: its plan, its strongest tie, how
-# many more it talks with, and its place.
-ROWS = 4
+# The lines the first of those says aside: who it talks with, and its place.
+ASIDES = ["talk", "place"]
+# The windows he reads an opened cell in, and the two looks: a laptop's, the narrowest desk,
+# and a phone's.
+LED = [(size, look) for size in [(1280, 800), (1024, 700), PHONE_SIZE] for look in LOOKS]
 
 
 # The fleet's machine in trouble, the one that isn't ready.
@@ -89,6 +97,22 @@ def fleet_page(
     size: tuple[int, int] = getattr(request, "param", DESKS[0])
     with visiting_the_fleet(browser, fleet_served, size) as tab:
         yield tab.page
+
+
+@pytest.fixture
+def looked(
+    browser: Browser, fleet_served: Served, request: pytest.FixtureRequest
+) -> Iterator[Page]:
+    """Hand over the map of the fleet at rest, at the size and in the look a case asks."""
+    size, look = request.param
+    with visiting_the_fleet(browser, fleet_served, size, look) as tab:
+        yield tab.page
+
+
+def desk(page: Page) -> bool:
+    """Say whether `page`'s window is a desk's, 1024 px wide or wider."""
+    across = page.viewport_size
+    return across is not None and across["width"] >= DESKS[-1][0]
 
 
 def listed(page: Page) -> Reading:
@@ -120,9 +144,13 @@ def presses(page: Page, row: str) -> None:
 
 
 @pytest.mark.parametrize("fleet_page", DESKS, indirect=True)
-def test_a_fleets_list_reads_in_lines_each_row_one_line_a_target_tall(fleet_page: Page) -> None:
+def test_a_fleets_list_reads_in_lines_each_row_a_target_tall_and_taller_only_by_what_it_asks(
+    fleet_page: Page,
+) -> None:
     read = listed(fleet_page)
     assert rows_faults(read) == [], f"at rest: {rows_faults(read)}"
+    asked = [row["says"]["lines"] for row in read["rows"] if row["tone"] == "asks"]
+    assert ASK_LINES in asked, f"no row asked in two lines, so no taller row was held: {asked}"
     # A fold's cells are rows at its own level, and the row counting the rest another.
     presses(fleet_page, "f:quiet")
     unfolded = read_list(fleet_page)
@@ -146,7 +174,8 @@ def test_a_name_too_long_for_its_row_is_cut_by_the_page_and_whole_once_the_row_i
     whole = {f"c:{each['name']}": each for each in fleet()["cell"]}
     names = fleet_names()
     read = listed(fleet_page)
-    cut = [row for row in read["rows"] if row["name"]["cut"] and row["says"]["cut"]]
+    # A name is cut at its line's end, and what a row asks at the end of its second line.
+    cut = [row for row in read["rows"] if row["name"]["cut"] and row["says"]["clamped"]]
     assert cut != [], "no row of a fleet's names was too long for a window of 1024 px"
     row = cut[0]
     cell = whole[row["id"]]
@@ -157,11 +186,19 @@ def test_a_name_too_long_for_its_row_is_cut_by_the_page_and_whole_once_the_row_i
     assert (row["name"]["cuts"], row["says"]["cuts"]) == ("ellipsis", "ellipsis"), (
         f"a cut is shown by {row['name']['cuts']} and {row['says']['cuts']}"
     )
+    assert row["says"]["lines"] == ASK_LINES, f"it asks in {row['says']['lines']} lines at rest"
     presses(fleet_page, row["id"])
-    again = next(each for each in read_list(fleet_page)["rows"] if each["id"] == row["id"])
-    assert not again["name"]["cut"], "opened, its name is cut still"
-    assert not again["says"]["cut"], "opened, what it asks is cut still"
-    assert again["says"]["lines"] > 1, "what it asks was too long for a line, and takes one"
+    again = read_block(fleet_page, f'#outline [data-id="{row["id"]}"]')
+    assert again["name"]["words"] == name, f"opened, its name reads {again['name']['words']}"
+    assert not again["name"]["cut"], "opened, its name is cut at its side still"
+    assert not again["name"]["clamped"], "opened, its name is cut at its foot"
+    assert again["says"] is None, "opened, what it asks stands beside its name still"
+    asked = again["ask"]
+    assert asked is not None, "opened, it asks nothing under its name"
+    assert asked["words"] == cell["asks"], f"opened, it asks {asked['words']}"
+    assert not asked["cut"], "opened, what it asks is cut at its side"
+    assert not asked["clamped"], "opened, what it asks is cut at its foot still"
+    assert asked["lines"] >= ASK_LINES, f"it asks in {asked['lines']} line, so none was cut"
 
 
 def test_nothing_jumps_as_the_keys_walk_the_list_the_cursors_row_as_tall_as_any(
@@ -225,12 +262,125 @@ def test_a_cell_opened_in_the_list_holds_one_line_rows_inside_the_lists_measure(
 ) -> None:
     read = listed(fleet_page)
     presses(fleet_page, f"c:{ASKS_AND_PLANS}")
-    inside = read_block(fleet_page, f'#outline [data-id="c:{ASKS_AND_PLANS}"] > [role=group]')
-    assert len(inside["kids"]) >= ROWS, f"it opened to {len(inside['kids'])} rows"
-    assert box_faults(inside) == [], f"{box_faults(inside)}"
+    inside = read_block(fleet_page, f'#outline [data-id="c:{ASKS_AND_PLANS}"]')
+    assert len(inside["kids"]) == 1, f"it opened to {len(inside['kids'])} rows, not its plan's"
+    assert [each["kind"] for each in inside["asides"]] == ASIDES, (
+        f"it says aside {[each['kind'] for each in inside['asides']]}"
+    )
+    faults = box_faults(inside) + led_faults(inside)
+    assert faults == [], f"{faults}"
     left, _, right, _ = read["tree"]
     assert left <= inside["panel"][0], f"its block starts at {inside['panel'][0]}, off the list"
     assert inside["panel"][2] <= right + 1, f"its block runs past the list, {read['tree']}"
+
+
+def opened_in(page: Page, cell: str, *, on_the_map: bool) -> Reading:
+    """Open `cell` on the map, or its row in the list, and give it as it is laid out."""
+    if on_the_map:
+        return hangs(page, cell)
+    listed(page)
+    presses(page, f"c:{cell}")
+    return read_block(page, f'#outline [data-id="c:{cell}"]')
+
+
+# What he read on his fleet, a cell open in the list at 1260 px: its title wrapped in a third
+# of its row beside empty ground; what it asked of him the smallest words there, in italic;
+# and under them, as large as the title, a cell it talks with, how many more, its repository
+# with its whole folder in the mono, and two wrapped mono lines of facts, its ways out last.
+# Held in both places a cell opens, the list and the map, at a laptop's window, the
+# narrowest desk's and a phone's, in both looks.
+@pytest.mark.parametrize("looked", LED, indirect=True)
+@pytest.mark.parametrize("on_the_map", [False, True], ids=["in the list", "on the map"])
+def test_an_opened_cell_leads_with_its_name_what_it_asks_and_its_ways_out_the_rest_aside(
+    looked: Page, *, on_the_map: bool
+) -> None:
+    whole = {str(each["name"]): each for each in fleet()["cell"]}
+    read = opened_in(looked, ASKS_AND_PLANS, on_the_map=on_the_map)
+    faults = led_faults(read, desk=desk(looked))
+    assert faults == [], f"{faults}"
+    name, asked = read["name"], read["ask"]
+    assert name["words"] == fleet_names()[ASKS_AND_PLANS], f"its name reads {name['words']}"
+    across = read["panel"][2] - read["panel"][0]
+    assert name["box"][2] - name["box"][0] > across / 2, (
+        f"a name of {len(name['words'])} characters has {name['box']} of a cell {read['panel']}"
+    )
+    assert asked is not None, "it asks nothing under its name"
+    assert asked["words"] == whole[ASKS_AND_PLANS]["asks"], f"it asks {asked['words']}"
+    assert asked["tone"] == "asks", f"what it asks is drawn as {asked['tone']}"
+    assert asked["ink"] != read["fact"]["ink"], "what it asks is in the soft ink of its facts"
+    assert asked["since"] is not None, "it doesn't say since when"
+    assert asked["since"]["words"].startswith("since "), f"since when reads {asked['since']}"
+    assert [each["kind"] for each in read["asides"]] == ASIDES, f"aside: {read['asides']}"
+    talk, place = read["asides"]
+    assert len(talk["names"]) > 1, f"it names {len(talk['names'])} of those it talks with"
+    assert " more" in talk["said"]["words"], f"it counts no more: {talk['said']['words']}"
+    # Its folder is in no line: resting on its place says it.
+    assert place["said"]["words"] == "harbour · a-heron-reads-the-tide-tables-as-a-gull-does-1"
+    assert str(place["names"][0]["title"]).endswith("as-a-gull-does"), f"{place['names'][0]}"
+    assert "wren-workspace" not in read["said"], f"its folder is drawn: {read['said']}"
+    assert "waiting on you" not in read["said"], f"since when is said twice: {read['said']}"
+
+
+# Tab meets an opened cell's parts as the eye does: its ways out, each by its key, then the
+# names said aside, by what each line is of.
+TABBED = """() => {
+  const on = document.activeElement;
+  return on.dataset.way ?? on.closest(".aside")?.classList[1] ?? on.id;
+}"""
+
+
+@pytest.mark.parametrize("fleet_page", [(1280, 800), (1024, 700), PHONE_SIZE], indirect=True)
+def test_tab_reaches_an_opened_cells_ways_out_before_what_is_said_aside(fleet_page: Page) -> None:
+    listed(fleet_page)
+    presses(fleet_page, f"c:{ASKS_AND_PLANS}")
+    fleet_page.locator("#outline").focus()
+    reached: list[str] = []
+    for _ in range(6):
+        fleet_page.keyboard.press("Tab")
+        reached.append(fleet_page.evaluate(TABBED))
+    assert reached == ["o", "g", "c", "talk", "talk", "place"], f"Tab stopped at {reached}"
+
+
+@pytest.mark.parametrize("looked", LED, indirect=True)
+def test_an_opened_cell_that_asks_nothing_has_no_line_for_it_and_no_room_for_one(
+    looked: Page,
+) -> None:
+    read = hangs(looked, WAITS)
+    assert read["ask"] is None, f"a cell that waits was given a line to ask in: {read['ask']}"
+    head, first = read["parts"][:2]
+    assert first["kind"] == "ways", f"under its name comes {first['kind']}"
+    gap = first["box"][1] - head["box"][3]
+    assert gap <= read["rem"] / 4 + 1, f"its ways out stand {gap} px under its name"
+    # How it stands is a quiet line over its facts, since it has no line under its name.
+    assert read["stands"]["words"].startswith("waiting since "), f"{read['stands']}"
+    assert led_faults(read, desk=desk(looked)) == [], f"{led_faults(read, desk=desk(looked))}"
+
+
+@pytest.mark.parametrize("looked", LED, indirect=True)
+def test_a_row_at_rest_that_asks_says_it_at_the_reading_size_upright_on_two_lines_at_the_most(
+    looked: Page,
+) -> None:
+    read = listed(looked)
+    rows = read["rows"]
+    asking = [row for row in rows if row["tone"] == "asks"]
+    quiet = next(row for row in rows if row["tone"] == "" and row["says"]["words"])
+    assert len(asking) == len(OPENED) + 5, f"{len(asking)} rows ask"
+    faults = [fault for row in rows for fault in asks_faults(row, read["set"])]
+    assert faults == [], f"{faults}"
+    for row in asking:
+        says, name = row["says"], row["name"]
+        assert says["ink"] != quiet["says"]["ink"], f"{row['id']} asks in a quiet note's ink"
+        assert name["lines"] == 1, f"{row['id']}: its name takes {name['lines']} lines"
+        # At a desk the name keeps its column, and what it asks takes the room to its right.
+        beside = says["box"][0] >= name["box"][2] - 1 and says["box"][1] < name["box"][3]
+        under = says["box"][1] >= name["box"][3] - 1
+        assert beside if desk(looked) else under, f"{row['id']}: {name['box']}, {says['box']}"
+    assert any(row["says"]["lines"] == ASK_LINES for row in asking), "none asked in two lines"
+    # A quiet row's note stays small and said aside.
+    assert quiet["says"]["px"] < asking[0]["says"]["px"], (
+        f"a quiet note is {quiet['says']['px']} px"
+    )
+    assert not quiet["says"]["upright"], "a quiet note is set upright"
 
 
 def hangs(page: Page, cell: str) -> Reading:
@@ -348,10 +498,11 @@ def test_the_foots_lines_and_an_opened_cells_facts_start_and_end_on_no_dot(
     assert faults == [], f"{faults}, of {foot}"
     dots: list[Reading] = fleet_page.evaluate(DOTS_READ, "#asof")["dots"]
     hangs(fleet_page, WAITS)
-    facts, faults = dotted(fleet_page, "#opened .fact", "the facts")
+    facts, faults = dotted(fleet_page, "#opened .fact:not(.stands)", "the facts")
     assert faults == [], f"{faults}, of {facts}"
     across = fleet_page.viewport_size
-    assert across is None or across["width"] > DESKS[-1][0] or len(facts) > 1, (
+    # A desk's facts are one line, small and said aside, so a phone's alone hold a break.
+    assert across is None or across["width"] >= DESKS[-1][0] or len(facts) > 1, (
         f"the facts fit one line at {across}, so no line's break was held: {facts}"
     )
     assert any(dot["wide"] > 1 for dot in dots), f"the foot draws no dot between two parts: {foot}"
@@ -387,58 +538,95 @@ def test_a_phones_foot_cuts_a_long_machines_name_with_an_ellipsis_and_still_says
     assert (said["why"], said["lines"]) == ("unreachable", 1), f"why isn't said on its line: {said}"
 
 
-def test_an_opened_cell_says_what_it_asks_whole_and_its_name_on_two_lines_at_the_most(
-    fleet_page: Page,
-) -> None:
+def test_an_opened_cell_says_what_it_asks_whole_and_its_name_whole(fleet_page: Page) -> None:
     whole = {str(each["name"]): each for each in fleet()["cell"]}
     read = hangs(fleet_page, ASKS_ALONE)
     asks = whole[ASKS_ALONE]["asks"]
-    assert read["says"]["words"] == asks, f"it asks {read['says']['words']}"
-    assert not read["says"]["cut"], "what it asks is cut at its side"
-    assert not read["says"]["clamped"], "what it asks is cut at its foot"
+    asked = read["ask"]
+    assert asked is not None, "it asks nothing under its name"
+    assert asked["words"] == asks, f"it asks {asked['words']}"
+    assert not asked["cut"], "what it asks is cut at its side"
+    assert not asked["clamped"], "what it asks is cut at its foot"
     # Whole and in sight: beside a name that took the line, it was set past the outline's side.
-    assert read["says"]["box"][2] <= read["panel"][2] + 1, (
-        f"what it asks, {read['says']['box']}, runs out of its outline, {read['panel']}"
+    assert asked["box"][2] <= read["panel"][2] + 1, (
+        f"what it asks, {asked['box']}, runs out of its outline, {read['panel']}"
     )
     assert read["name"]["box"][2] <= read["panel"][2] + 1, (
         f"its name, {read['name']['box']}, runs out of its outline, {read['panel']}"
     )
     assert read["name"]["words"] == fleet_names()[ASKS_ALONE], "its name isn't written whole"
-    assert read["name"]["lines"] in (1, NAME_LINES), f"its name takes {read['name']['lines']} lines"
+    assert not read["name"]["cut"], "its name is cut at its side"
+    assert not read["name"]["clamped"], "its name is cut at its foot"
 
 
-def test_a_plans_row_keeps_its_bars_and_its_count_and_a_folder_is_cut_at_its_start(
+def test_a_plans_row_keeps_its_bars_and_its_count_and_its_title_is_cut_at_its_end(
     fleet_page: Page,
 ) -> None:
     read = hangs(fleet_page, ASKS_AND_PLANS)
-    plan, place = read["kids"][0], read["kids"][-1]
+    plan = read["kids"][0]
     assert plan["count"]["words"] == "plan · 19 of 19 steps", f"it counts {plan['count']}"
     assert plan["what"]["cut"], "a title of 93 characters fit a row, so nothing was held"
     assert plan["what"]["ends"] == [True, False], f"its title is cut at {plan['what']['ends']}"
     assert not plan["count"]["cut"], "its count was cut to give its title room"
     assert plan["bars"] is not None, "its bars aren't drawn"
     assert plan["bars"][2] <= plan["count"]["box"][0], "its bars lie under its count"
-    assert place["folder"], f"its last row isn't its place: {place['what']['words']}"
-    assert place["says"]["cut"], "a folder of 137 characters fit a row, so nothing was held"
-    assert place["says"]["ends"] == [False, True], (
-        f"its folder shows its ends as {place['says']['ends']}, not its last parts"
+    # Each of the two it talks with most is cut at its end where the line can't hold both,
+    # so how many more and what its talk came to are always said.
+    assert [each["kind"] for each in read["asides"]] == ASIDES, f"aside: {read['asides']}"
+    talk = read["asides"][0]
+    assert all(each["cut"] for each in talk["names"]), (
+        f"two names of 44 characters or more fit a line, so no cut was held: {talk['names']}"
     )
-    assert place["says"]["words"].endswith("as-a-gull-does"), "its folder isn't written whole"
+    assert talk["said"]["words"].endswith(" notes this hour"), f"{talk['said']['words']}"
+    assert talk["said"]["lines"] == 1, f"its talk takes {talk['said']['lines']} lines"
 
 
 @pytest.mark.parametrize("fleet_page", [DESKS[1]], indirect=True)
-def test_an_opened_cells_facts_break_between_two_and_its_ways_out_stand_under_them(
+def test_an_opened_cells_ways_out_stand_on_one_line_over_its_facts_on_one(
     fleet_page: Page,
 ) -> None:
     read = hangs(fleet_page, WAITS)
-    lines = [each["lines"] for each in read["facts"]]
-    assert lines == [1, 1, 1], f"its three facts take {lines} lines, so one breaks in itself"
-    assert read["fact"]["lines"] > 1, "its facts fit one line, so no break was held"
+    facts = [each["words"] for each in read["facts"]]
+    assert len(facts) == len(["context", "turns"]), f"its facts read {facts}"
+    assert read["fact"]["lines"] == 1, f"a desk's facts take {read['fact']['lines']} lines"
     ways = [each["words"] for each in read["ways"]]
     assert ways == ["the launcher o", "its window g", "Code c"], f"its ways out read {ways}"
     tops = {each["box"][1] for each in read["ways"]}
     assert len(tops) == 1, f"its ways out stand on {len(tops)} lines"
-    assert read["waysLine"][1] >= read["fact"]["box"][3], "its ways out stand on its facts"
+    assert read["waysLine"][3] <= read["fact"]["box"][1] + 1, "its facts stand on its ways out"
+
+
+# An opened cell's facts ended a line on a dot, "context 12% of 1M ·", with the last fact
+# under it. Held at every width from a phone's to the narrowest desk's, since which fact a
+# line breaks before changes with each few px: the line breaks between two facts and inside
+# none, and none starts or ends on the dot between two.
+FACTS_NARROWED = range(PHONE_SIZE[0], DESKS[-1][0] + 1, 23)
+
+
+@pytest.mark.parametrize("fleet_page", [PHONE_SIZE], indirect=True)
+def test_an_opened_cells_facts_break_between_two_and_no_line_starts_or_ends_on_a_dot(
+    fleet_page: Page,
+) -> None:
+    listed(fleet_page)
+    presses(fleet_page, f"c:{ASKS_ALONE}")
+    found = f'#outline [data-id="c:{ASKS_ALONE}"]'
+    broke = 0
+    for width in FACTS_NARROWED:
+        fleet_page.set_viewport_size({"width": width, "height": PHONE_SIZE[1]})
+        read = read_block(fleet_page, found)
+        facts = [each["words"] for each in read["facts"]]
+        assert len(facts) > 1, f"it has {facts} for facts, so no dot stands between two"
+        lines: list[str] = fleet_page.evaluate(LINES_READ, f"{found} .fact:not(.stands)")
+        drawn: Reading = fleet_page.evaluate(DOTS_READ, f"{found} .fact:not(.stands)")
+        dots: list[Reading] = drawn["dots"]
+        faults = dot_faults(lines, drawn, "the facts")
+        assert faults == [], f"at {width} px: {faults}, of {lines}"
+        within = [each["words"] for each in read["facts"] if each["lines"] != 1]
+        assert within == [], f"at {width} px a line breaks inside {within}"
+        assert len(dots) == len(facts) - 1, f"at {width} px it has {len(dots)} dots for {facts}"
+        broke += len(lines) > 1
+    assert broke > 0, "its facts fit one line at every width, so no break was held"
+    assert broke < len(FACTS_NARROWED), "and broke at every width, so no dot was held drawn"
 
 
 @pytest.mark.parametrize("fleet_page", [PHONE_SIZE], indirect=True)

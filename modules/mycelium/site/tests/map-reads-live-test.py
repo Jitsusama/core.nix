@@ -2588,47 +2588,110 @@ def opens(page: Page, cell: str) -> None:
     goes_in(page, cell)
 
 
-# What an opened cell's outline holds, as it reads: its name's line, what it is for, each row
-# as what it names, what it says of it and where it leads, its line of facts and its ways out.
-OUTLINE_READ = """() => {
+# What a cell opened at `found` holds, as it reads, hung from its mark on the map (#opened)
+# or under its row in the outline: its name; what it asks under it, in which ink, and since
+# when, or nothing where it asks nothing; what it is for; each row as what it names, what it
+# says of it and where it leads; each line said aside as what it is of, its words whole and
+# where each thing it names leads; how it stands, where it asks nothing, then its line of
+# facts; its ways out; and what each part under its name is, in the order they come.
+OUTLINE_READ = """(found) => {
   const words = (each) => (each?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  const hung = document.querySelector("#opened");
+  const hung = document.querySelector(found ?? "#opened");
+  const inside = hung.querySelector(":scope > [role=group], :scope > .in");
+  const ask = inside.querySelector(":scope > .ask");
+  const less = (each, part) => {
+    const copy = each.cloneNode(true);
+    copy.querySelector(part)?.remove();
+    return words(copy);
+  };
   return {
-    name: words(hung.querySelector(".line .name")),
-    says: words(hung.querySelector(".line .says")),
-    asks: hung.querySelector(".line .says").classList.contains("asks"),
-    purpose: words(hung.querySelector(".for")),
-    rows: [...hung.querySelectorAll(".kid")].map((each) =>
+    name: words(hung.querySelector(".name")),
+    says: words(hung.firstElementChild.querySelector(".says")),
+    ask: ask === null ? null : less(ask, ".since"),
+    tone: ask === null ? "" : ask.classList[1],
+    since: words(ask?.querySelector(".since")),
+    purpose: words(inside.querySelector(".for")),
+    rows: [...inside.querySelectorAll(":scope > .kid")].map((each) =>
       [words(each.querySelector(".what")), words(each.querySelector(".says")),
         each.getAttribute("href")]),
-    facts: words(hung.querySelector(".fact")),
-    ways: [...hung.querySelectorAll(".ways a")].map((each) => words(each)),
+    asides: [...inside.querySelectorAll(":scope > .aside")].map((each) =>
+      [each.classList[1], words(each.querySelector(".said")),
+        [...each.querySelectorAll("a")].map((name) => name.getAttribute("href"))]),
+    facts: [...inside.querySelectorAll(":scope > .fact")].map((each) => words(each)),
+    ways: [...inside.querySelectorAll(".ways a")].map((each) => words(each)),
+    order: [...inside.children].map((each) => each.classList[0]),
   };
 }"""
 
 
-def test_an_opened_cell_says_who_made_it_its_strongest_tie_how_many_more_and_its_place(
-    page: Page, node: StandIn
+def test_an_opened_cell_says_aside_who_made_it_who_it_talks_with_and_its_place_then_its_facts(
+    page: Page,
 ) -> None:
-    # Heard now, so it is the strongest tie of both its ends, whatever the old ones fade to.
-    heard = {"key": "tie:SKIFF1~TERN01", "heard": now_ms(), "strength": 40}
-    node.tell("tie", changed=[heard])
-    page.wait_for_function(
-        f"(pair) => ({LINE_INK})(pair).solid >= {STRONG}", arg=[BUSIEST, "TERN01"], timeout=SOON_MS
-    )
     opens(page, "TERN01")
     read = page.evaluate(OUTLINE_READ)
     assert read["name"] == "Mend The Sails", f"the outline was named {read['name']}"
-    assert read["says"] == "Stitch the jib", f"it said {read['says']}, not what its turn does"
-    made, talk, more, place = read["rows"]
-    assert made[0] == NAMED[BUSIEST], f"its maker was said as {made}"
-    assert re.fullmatch(r"made it \d+d ago", made[1]), f"its making was said as {made}"
-    assert made[2] == f"#cell={BUSIEST}", f"its maker's row led to {made[2]}"
-    assert talk == [NAMED[BUSIEST], "10 notes between them this hour", f"#cell={BUSIEST}"]
-    assert more == ["1 more it talks with", "none in the last hour", None]
-    assert place == ["harbour", "~/src/harbour", "../code/#repo=harbour"]
-    assert read["facts"] == "context 8% of 1M · 12 turns and $1.25 today at list prices"
+    # It asks nothing, so it has no line under its name: what its turn does is a quiet line
+    # over its facts.
+    assert read["ask"] is None, f"a cell at work was given a line to ask in: {read['ask']}"
+    assert read["rows"] == [], f"a cell that keeps nothing has rows: {read['rows']}"
+    made, talk, place = read["asides"]
+    assert made[0] == "made", f"its first line aside is {made}"
+    assert re.fullmatch(rf"made by {NAMED[BUSIEST]} \d+d ago", made[1]), f"its making read {made}"
+    assert made[2] == [f"#cell={BUSIEST}"], f"its maker's name led to {made[2]}"
+    # Who made it is named once: among those it talks with it is said as its maker.
+    assert talk == [
+        "talk",
+        f"talks with {NAMED['TERN03']} and its maker · 10 notes this hour",
+        ["#cell=TERN03"],
+    ], f"its talk read {talk}"
+    assert place == ["place", "harbour", ["../code/#repo=harbour"]], f"its place read {place}"
+    assert read["facts"] == [
+        "Stitch the jib",
+        "context 8% of 1M · 12 turns and $1.25 today at list prices",
+    ], f"its facts read {read['facts']}"
     assert read["ways"] == ["the launcher o", "its window g", "Code c"]
+    assert read["order"] == ["ways", "aside", "aside", "aside", "fact", "fact"], (
+        f"its ways out don't come before what is said aside: {read['order']}"
+    )
+
+
+def test_the_busiest_cell_names_the_two_it_talks_with_most_and_counts_the_rest(
+    page: Page,
+) -> None:
+    opens(page, BUSIEST)
+    talk = [each for each in page.evaluate(OUTLINE_READ)["asides"] if each[0] == "talk"]
+    assert talk == [
+        [
+            "talk",
+            f"talks with {NAMED['TERN01']}, {NAMED['TERN02']} and 2 more · 14 notes this hour",
+            ["#cell=TERN01", "#cell=TERN02"],
+        ]
+    ], f"its talk read {talk}"
+
+
+# The folder a cell works in is longer than any line, and stood in the mono beside its
+# repository as large as the cell's own name. It is in no line now: resting on the place
+# says it, and the line is the repository and the tree, a tree sprouted for new work said
+# to its stamp.
+def test_a_cells_folder_is_in_no_line_and_is_what_resting_on_its_place_says(
+    page: Page, node: StandIn
+) -> None:
+    tree: Record = {"repo": "github:skiff/harbour", "branch": "sprout-1796500007919-0a1b2c3d"}
+    folder = "/home/tester/trees/w-sprout-1796500007919-0a1b2c3d/src/harbour"
+    node.tell(
+        "cell", changed=[{"key": "cell:GULL01", "repo": "harbour", "trees": [tree], "cwd": folder}]
+    )
+    opens(page, "GULL01")
+    place = page.locator("#opened .aside.place a")
+    expect(place, "the tree was never said").to_have_text(
+        "harbour · sprout-1796500007919", timeout=SOON_MS
+    )
+    expect(place, "resting on its place doesn't say its folder").to_have_attribute(
+        "title", "~/trees/w-sprout-1796500007919-0a1b2c3d/src/harbour"
+    )
+    drawn = page.locator("#opened").inner_text()
+    assert "/src/harbour" not in drawn, f"its folder is drawn in its outline: {drawn}"
+    assert "0a1b2c3d" not in drawn, f"its tree's name isn't cut at its stamp: {drawn}"
 
 
 def test_a_cell_in_a_tree_names_it_and_leads_to_its_repository_in_the_launcher_and_on_code(
@@ -2639,11 +2702,9 @@ def test_a_cell_in_a_tree_names_it_and_leads_to_its_repository_in_the_launcher_a
     tree: Record = {"repo": "github:skiff/harbour", "branch": "joel/sails"}
     node.tell("cell", changed=[{"key": "cell:GULL01", "repo": "harbour", "trees": [tree]}])
     opens(page, "GULL01")
-    place = page.locator("#opened a.kid").last
-    expect(place.locator(".what"), "the tree was never said").to_have_text(
-        "harbour, in the tree sails", timeout=SOON_MS
-    )
-    expect(place, "its row didn't lead to the launcher's repository").to_have_attribute(
+    place = page.locator("#opened .aside.place a")
+    expect(place, "the tree was never said").to_have_text("harbour · sails", timeout=SOON_MS)
+    expect(place, "its place didn't lead to the launcher's repository").to_have_attribute(
         "href", "mycelium:repository/github:skiff/harbour"
     )
     expect(page.locator('#opened .ways [data-way="c"]'), "Code misread").to_have_attribute(
@@ -2654,12 +2715,33 @@ def test_a_cell_in_a_tree_names_it_and_leads_to_its_repository_in_the_launcher_a
 def test_a_cell_that_needs_him_opens_on_what_it_asks_and_since_when(page: Page) -> None:
     opens(page, NEEDS)
     read = page.evaluate(OUTLINE_READ)
-    assert read["says"] == "Which thread: the waxed or the plain?", f"it said {read['says']}"
-    assert read["asks"], "what it asks wasn't drawn as asked of him"
+    assert read["ask"] == "Which thread: the waxed or the plain?", f"it asked {read['ask']}"
+    assert read["tone"] == "asks", "what it asks wasn't drawn as asked of him"
+    assert read["says"] == "", f"what it asks is said beside its name too: {read['says']}"
     # Its last turn ended on 16 November, said with its year once that is no longer this one.
-    assert re.match(r"waiting on you since 16 Nov\D.*at \d\d:\d\d · context", read["facts"]), (
+    assert re.fullmatch(r"since 16 Nov\D.*at \d\d:\d\d", read["since"]), (
+        f"since when read {read['since']}"
+    )
+    # Since when is said once, with what it asks: its facts are its context and its turns.
+    assert read["facts"] == ["context 4% of 1M · 6 turns and $0.75 today at list prices"], (
         f"its facts read {read['facts']}"
     )
+    assert read["order"][:2] == ["ask", "ways"], f"under its name come {read['order']}"
+    # Its maker is all it talks with, and is named once.
+    made, talk = read["asides"][:2]
+    assert re.fullmatch(rf"made by {NAMED[BUSIEST]} \d+d ago", made[1]), f"its making read {made}"
+    assert talk == ["talk", "talks with its maker alone · 3 notes this hour", []], (
+        f"its talk read {talk}"
+    )
+
+
+def test_a_cell_that_is_stuck_opens_on_that_in_the_alerts_ink(page: Page) -> None:
+    opens(page, STUCK)
+    read = page.evaluate(OUTLINE_READ)
+    assert (read["ask"], read["tone"]) == ("stuck, waiting to be resumed", "alert"), (
+        f"it opened on {read['ask']} as {read['tone']}"
+    )
+    assert read["since"].startswith("since 16 Nov"), f"since when read {read['since']}"
 
 
 # node.json's forages: the cell that needs him says what it is for and keeps one plan; the
@@ -2673,14 +2755,15 @@ QUOTED = 'Their keeper said at 09:15: "RIG THE SKIFF FOR THE SEASON BEFORE THE F
 SAYS_NOTHING = "TERN03"
 FORAGELESS = "TERN01"
 # What an opened cell says of its forage, as it is drawn: what it is for, with how many lines
-# it takes, whether the page cut it and how far under the name's line it starts; each row of
+# it takes, whether the page cut it and how far under its ways out it starts; each row of
 # a document it keeps, with how many of its bars are ticked and not, the face its count is
-# set in beside the facts' own, and whether it is anything a key or a press could land on;
-# how far under the name's line the first row starts; and whether its words run past its side.
+# set in beside the mono's own, and whether it is anything a key or a press could land on;
+# how far under its ways out what follows them starts; and whether its words run past its
+# side.
 KEPT_READ = """() => {
   const words = (each) => (each?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const hung = document.querySelector("#opened");
-  const line = hung.querySelector(".line").getBoundingClientRect();
+  const line = hung.querySelector(".ways").getBoundingClientRect();
   const said = hung.querySelector(".for");
   const bars = (path) => (path?.getAttribute("d") ?? "").split("M").length - 1;
   const under = (each) => Math.round(each.getBoundingClientRect().top - line.bottom);
@@ -2702,19 +2785,20 @@ KEPT_READ = """() => {
       face: getComputedStyle(each.querySelector(".count")).fontFamily,
       lands: each.matches("a, button, [tabindex], [role=treeitem], [role=option]"),
     })),
-    mono: getComputedStyle(hung.querySelector(".fact")).fontFamily,
-    first: under(hung.querySelector(".kid")),
+    mono: getComputedStyle(document.querySelector("#asof")).fontFamily,
+    first: hung.querySelector(".ways + *") === null ? null
+      : under(hung.querySelector(".ways + *")),
     wide: hung.scrollWidth - hung.clientWidth,
   };
 }"""
-# How far under its name's line an opened cell's first row starts where it says no purpose:
-# the kit's --mark, half a rem.
+# How far under its ways out an opened cell's purpose may start: the kit's --mark, half a
+# rem, at the most.
 ROWS_UNDER_PX = 8
 # Words that would say a plan is over, or how far through it is as a share.
 OVER_OR_A_SHARE = re.compile(r"done|%|percent|finished|complete", re.IGNORECASE)
 
 
-def test_an_opened_cell_says_what_it_is_for_under_its_name_and_its_plan_as_a_row_of_bars(
+def test_an_opened_cell_says_what_it_is_for_after_its_ways_out_and_its_plan_as_a_row_of_bars(
     page: Page,
 ) -> None:
     opens(page, NEEDS)
@@ -2723,8 +2807,8 @@ def test_an_opened_cell_says_what_it_is_for_under_its_name_and_its_plan_as_a_row
     assert said is not None, "the cell said nothing of what it is for"
     assert said["words"] == PURPOSE, f"it said it is for {said['words']}"
     assert said["by"] == "its quest", f"its purpose was marked as said by {said['by']}"
-    assert (said["lines"], said["cut"]) == (2, False), f"a purpose that fits was drawn as {said}"
-    assert 0 <= said["under"] < ROWS_UNDER_PX, f"it starts {said['under']} px under its name"
+    assert (said["lines"], said["cut"]) == (1, False), f"a purpose that fits was drawn as {said}"
+    assert 0 <= said["under"] <= ROWS_UNDER_PX, f"it starts {said['under']} px under its ways out"
     assert read["kept"] == [
         {
             "name": "Mend the Seam",
@@ -2736,9 +2820,13 @@ def test_an_opened_cell_says_what_it_is_for_under_its_name_and_its_plan_as_a_row
             "lands": False,
         }
     ], f"its plan was drawn as {read['kept']}"
-    rows = page.evaluate(OUTLINE_READ)["rows"]
-    assert rows[0] == ["Mend the Seam", "plan · 7 of 12 steps", None], f"its first row is {rows[0]}"
-    assert rows[1][2] == f"#cell={BUSIEST}", f"its maker's row didn't follow its plan's: {rows}"
+    whole = page.evaluate(OUTLINE_READ)
+    assert whole["rows"] == [["Mend the Seam", "plan · 7 of 12 steps", None]], (
+        f"its rows are {whole['rows']}"
+    )
+    assert whole["order"] == ["ask", "ways", "for", "kid", "aside", "aside", "aside", "fact"], (
+        f"its parts come as {whole['order']}"
+    )
 
 
 def test_a_cell_keeping_several_documents_gives_each_a_row_plans_first_and_says_only_steps(
@@ -2781,7 +2869,7 @@ def test_a_cell_with_no_purpose_and_no_plan_shows_neither_line_and_no_room_for_o
     read = page.evaluate(KEPT_READ)
     assert read["purpose"] is None, f"a cell with no purpose written said {read['purpose']}"
     assert read["kept"] == [], f"a cell that keeps nothing drew {read['kept']}"
-    assert read["first"] == ROWS_UNDER_PX, f"its rows start {read['first']} px under its name"
+    assert read["first"] == 0, f"what follows its ways out starts {read['first']} px under them"
 
 
 def test_a_purpose_written_and_a_step_ticked_follow_the_node_and_go_with_its_forage(
@@ -2811,7 +2899,19 @@ def test_a_purpose_written_and_a_step_ticked_follow_the_node_and_go_with_its_for
     expect(page.locator("#opened .steps"), "and its plan's row").to_have_count(0)
 
 
-def test_on_a_phone_an_opened_cell_stays_in_sight_over_an_outline_that_scrolls_to_its_ways(
+# The busiest cell's forage with seven plans, each with steps, and how many rows that is: as
+# many as a cell's documents are listed in before the rest are counted.
+MANY_KEPT: Record = {
+    "key": f"forage:{BUSIEST}",
+    "documents": [
+        {"id": f"PLAN-{nth}", "kind": "plan", "title": f"Reeve Sheet {nth}", "ticked": nth}
+        for nth in range(1, 8)
+    ],
+}
+KEPT_ROWS = 7
+
+
+def test_on_a_phone_an_opened_cell_stays_in_sight_over_an_outline_that_scrolls_to_its_facts(
     browser: Browser, served: Served, node: StandIn
 ) -> None:
     with visiting(browser, home(served), PHONE_SIZE) as tab:
@@ -2830,11 +2930,22 @@ def test_on_a_phone_an_opened_cell_stays_in_sight_over_an_outline_that_scrolls_t
         assert outline["y"] + outline["height"] <= room, (
             f"its outline runs to {outline['y'] + outline['height']} px, under the foot's {room}"
         )
+        # Its ways out come before all it holds, so they are in sight with nothing scrolled.
         ways = hung.locator(".ways a").last
-        ways.scroll_into_view_if_needed()
         reached = ways.bounding_box()
         assert reached is not None, "its last way out isn't drawn"
-        assert reached["y"] + reached["height"] <= room, "its ways out can't be scrolled to"
+        assert reached["y"] + reached["height"] <= room, "its ways out aren't in sight at once"
+        assert hung.evaluate("(panel) => panel.scrollTop") == 0, "it opened scrolled"
+        # Its facts are the last of it, under seven rows of what it keeps: scrolled to.
+        node.tell("forage", changed=[MANY_KEPT])
+        expect(hung.locator(".kid"), "its documents never came").to_have_count(
+            KEPT_ROWS, timeout=SOON_MS
+        )
+        facts = hung.locator(".fact").last
+        facts.scroll_into_view_if_needed()
+        last = facts.bounding_box()
+        assert last is not None, "its facts aren't drawn"
+        assert last["y"] + last["height"] <= room, "its facts can't be scrolled to"
         # A reading draws the opened cell again, and leaves its reader where they scrolled to.
         scrolled = hung.evaluate("(panel) => panel.scrollTop")
         assert scrolled > 0, "the outline fit its room, so nothing was scrolled"
@@ -2846,9 +2957,11 @@ def test_on_a_phone_an_opened_cell_stays_in_sight_over_an_outline_that_scrolls_t
         assert again == scrolled, f"a reading scrolled the outline from {scrolled} px to {again}"
 
 
-def test_a_row_inside_an_opened_cell_leads_to_its_cell(page: Page) -> None:
+def test_a_name_said_aside_in_an_opened_cell_leads_to_its_cell(page: Page) -> None:
     opens(page, NEEDS)
-    page.locator("#opened a.kid").first.click()
+    maker = page.locator("#opened .aside.made a")
+    expect(maker, "who made it isn't a name said aside").to_have_text(NAMED[BUSIEST])
+    maker.click()
     goes_in(page, BUSIEST)
     expect(page.locator("#opened .name"), "the row's cell wasn't opened").to_have_text(
         NAMED[BUSIEST]
@@ -2861,8 +2974,11 @@ def test_a_receptor_opens_to_the_cells_it_fed_and_offers_no_way_out(
     opens(page, RECEPTOR)
     read = page.evaluate(OUTLINE_READ)
     assert read["name"] == "Calls", f"the receptor was named {read['name']}"
-    assert read["says"] == "nothing heard today", f"it said {read['says']}"
-    assert read["facts"] == "no cell took what it heard in the last ten minutes"
+    assert read["ask"] is None, f"a receptor, which asks nothing, asked {read['ask']}"
+    assert read["facts"] == [
+        "nothing heard today",
+        "no cell took what it heard in the last ten minutes",
+    ], f"its facts read {read['facts']}"
     assert read["rows"] == [], f"a receptor that fed no cell listed {read['rows']}"
     assert read["ways"] == [], f"a receptor, which is never talked to, offered {read['ways']}"
     node.tell("fed", changed=[feeding(BUSIEST)])
@@ -2879,20 +2995,33 @@ def test_a_husk_opens_to_the_cells_it_made(page: Page, node: StandIn) -> None:
     opens(page, HUSK)
     read = page.evaluate(OUTLINE_READ)
     assert read["name"] == "A cell that has ended", f"the husk was named {read['name']}"
-    assert read["says"] == "it made 1 cell still here", f"it said {read['says']}"
+    assert read["facts"] == ["it made 1 cell still here"], f"its facts read {read['facts']}"
     assert read["rows"] == [["Paint The Hull", "it made this", "#cell=GULL01"]]
     assert read["ways"] == [], f"a cell that has ended offered {read['ways']}"
 
 
-def test_tab_from_the_map_reaches_an_opened_cells_rows_and_ways_before_the_foot(
+# What holds focus in an opened cell, by the part of it that holds it: a way out by its key,
+# a name said aside by what its line is of, and else as FOCUSED names it.
+FOCUSED_IN = f"""() => {{
+  const on = document.activeElement;
+  const aside = on.closest(".aside");
+  return on.dataset.way ?? (aside === null ? ({FOCUSED})() : aside.classList[1]);
+}}"""
+
+
+def test_tab_from_the_map_reaches_an_opened_cells_ways_then_what_is_said_aside_then_the_foot(
     page: Page,
 ) -> None:
     opens(page, NEEDS)
     page.locator("#web").focus()
-    # Its maker's row, its tie's and its place's, then its three ways out, then the foot: what
-    # it is for and its plan's row are words and a drawing, which lead nowhere, so no stop.
-    reached = tabbed(page, 7)
-    assert reached == ["kid", "kid", "kid", "a", "a", "a", "needs"], f"Tab stopped at {reached}"
+    # Its three ways out, then its maker's name and its place, said aside, then the foot: what
+    # it asks, what it is for and its plan's row are words and a drawing, which lead nowhere,
+    # so no stop; and its maker is all it talks with, so that line names no one.
+    reached: list[str] = []
+    for _ in range(6):
+        page.keyboard.press("Tab")
+        reached.append(page.evaluate(FOCUSED_IN))
+    assert reached == ["o", "g", "c", "made", "place", "needs"], f"Tab stopped at {reached}"
 
 
 # The cell a day's realm rests its keys on: the busiest that needs him, which leads a work.
@@ -2914,7 +3043,8 @@ ROUND_THE_OUTLINE = f"""() => {{
     return box.right > hung.left && box.left < hung.right &&
       box.bottom > hung.top && box.top < hung.bottom;
   }});
-  const rows = [...document.querySelectorAll("#opened :is(.line, .kid, .fact, .ways)")];
+  const rows = [...document.querySelectorAll(
+    "#opened :is(.line, .ask, .kid, .aside, .fact, .ways)")];
   return {{
     own: document.querySelectorAll("#cells .mark:not(.recedes)").length,
     back: document.querySelectorAll("#cells .recedes").length,
@@ -3288,21 +3418,19 @@ def test_a_row_opens_in_place_to_what_its_cell_opens_to_on_the_map_and_shuts_aga
     opens(page, NEEDS)
     on_the_map = page.evaluate(OUTLINE_READ)
     outlined(page)
-    page.keyboard.press(opening)
     needing = row(page, f"c:{NEEDS}")
+    asked = said_of(needing)
+    assert asked.startswith(f"{NAMED[NEEDS]} {on_the_map['ask']}"), f"at rest it read {asked}"
+    page.keyboard.press(opening)
     expect(needing, f"{opening} didn't open the row").to_have_class(OPEN)
     expect(needing, "the row didn't say it is open").to_have_attribute("aria-expanded", "true")
-    held = needing.locator(":scope > [role=group]")
-    drawn = [
-        [each.locator(".what").inner_text(), each.locator(".says").inner_text()]
-        for each in held.locator(".kid").all()
-    ]
-    assert drawn == [each[:2] for each in on_the_map["rows"]], f"the row opened to {drawn}"
-    expect(held.locator(":scope > .for"), "the row didn't say what its cell is for").to_have_text(
-        on_the_map["purpose"]
+    expect(needing.locator(":scope > [role=group] > .ways a"), "no ways out").to_have_count(
+        len(OUT)
     )
-    assert " ".join(held.locator(".fact").inner_text().split()) == on_the_map["facts"]
-    expect(held.locator(".ways a"), "the row opened with no ways out").to_have_count(len(OUT))
+    # The row reads as the cell does on the map, part for part: its name, what it asks under
+    # it and said once, its ways out, what it is for, its plan, and what is said aside.
+    in_the_row = page.evaluate(OUTLINE_READ, f'#outline [data-id="c:{NEEDS}"]')
+    assert in_the_row == on_the_map, f"the row opened to {in_the_row}, the map to {on_the_map}"
     assert rows(page) == OUTLINE, "opening a row moved the rows round it"
     page.keyboard.press(shutting)
     expect(needing, f"{shutting} didn't shut the row").not_to_have_class(OPEN)
@@ -4014,8 +4142,10 @@ def test_a_records_words_are_drawn_as_words_and_never_as_markup(page: Page, node
     opens(page, NEEDS)
     read = page.evaluate(OUTLINE_READ)
     assert read["name"] == MARKUP_TITLE, f"the opened cell was named {read['name']}"
-    assert read["says"] == MARKUP_ASKS, f"the opened cell said {read['says']}"
-    assert read["rows"][-1][1] == "~/<u>src</u>", f"its folder read {read['rows'][-1]}"
+    assert read["ask"] == MARKUP_ASKS, f"the opened cell asked {read['ask']}"
+    expect(page.locator("#opened .aside.place a"), "its folder misread").to_have_attribute(
+        "title", "~/<u>src</u>"
+    )
     assert read["purpose"] == MARKUP_ASKS, f"what it is for read {read['purpose']}"
     assert read["rows"][0][:2] == [MARKUP_TITLE, "<u>plan</u> · 1 of 1 step"], (
         f"its plan read {read['rows'][0]}"
@@ -4102,13 +4232,15 @@ def test_with_less_motion_asked_for_a_cell_is_opened_at_once(
 # gives it, with the left edge of the ink of each thing that starts on the page's one edge.
 LOOKED = """() => {
   const box = (found) => document.querySelector(found).getBoundingClientRect();
-  const px = (found) => Number.parseFloat(getComputedStyle(document.querySelector(found)).fontSize);
+  // A size no thing is set at stands for a thing that isn't drawn.
+  const px = (found) => document.querySelector(found) === null ? -1
+    : Number.parseFloat(getComputedStyle(document.querySelector(found)).fontSize);
   const ink = (found) => {
     const range = document.createRange();
     range.selectNodeContents(document.querySelector(found));
     return range.getBoundingClientRect().left;
   };
-  const rows = [...document.querySelectorAll("#opened .kid")].map((each) =>
+  const asides = [...document.querySelectorAll("#opened .aside")].map((each) =>
     each.getBoundingClientRect().top);
   const marks = [...document.querySelectorAll("#cells .cell")].map((each) =>
     each.getBoundingClientRect().top);
@@ -4118,9 +4250,11 @@ LOOKED = """() => {
       title: box("#title").top, title_px: px("#title"),
       sentence: box(".purpose").top, sentence_px: px(".purpose"),
       foot_tall: box(".foot").height, foot_px: px("#asof"),
-      row_pitch: rows[1] - rows[0], row_px: px("#opened .kid .what"),
+      ask_px: px("#opened .ask"),
       way_px: px("#opened .ways a"), key_tall: box("#opened .ways kbd").height,
-      age_px: px("#opened .when"),
+      aside_pitch: asides.length > 1 ? asides[1] - asides[0] : -1,
+      aside_px: px("#opened .aside"),
+      fact_px: px("#opened .fact"), age_px: px("#opened .when"),
     },
     edges: { title: ink("#title"), sentence: ink(".purpose"), foot: box(".foot .dot").left },
     foot: innerHeight - box(".foot").bottom,
@@ -4132,8 +4266,11 @@ LOOKED = """() => {
 # Accepted) that a page which is a walked map shares with the outline they were taken from,
 # in the order LOOKED names them, at a desk's window and a phone's: the mark's line and how
 # tall it is, the title and its size, the sentence and its size, the foot's line and its
-# size, a row inside what is open by its pitch and its size, a way out's size and its key's
-# height, and an age's size.
+# size, a way out's size and its key's height, the facts' line's size and an age's size.
+# Three are this page's own, set since he read an opened cell on his fleet and found its
+# ties, its folder and its turns louder than its name and what it asked: what a cell asks is
+# at the look's phrase's size, upright; and a line said aside stands at the facts' size, the
+# small step, on a pitch of 1.75 rem, where the look's rows inside stood at 16 px on 36.
 MEASURES = (
     "line",
     "line_tall",
@@ -4143,15 +4280,17 @@ MEASURES = (
     "sentence_px",
     "foot_tall",
     "foot_px",
-    "row_pitch",
-    "row_px",
+    "ask_px",
     "way_px",
     "key_tall",
+    "aside_pitch",
+    "aside_px",
+    "fact_px",
     "age_px",
 )
 LOOK: dict[int, tuple[float, ...]] = {
-    DESK_SIZE[0]: (16, 44, 64, 44, 120, 16, 44, 12.8, 36, 16, 16, 19, 12.8),
-    PHONE_SIZE[0]: (4, 44, 52, 30, 92, 14, 44, 12, 47, 14, 14, 18, 12),
+    DESK_SIZE[0]: (16, 44, 64, 44, 120, 16, 44, 12.8, 16, 16, 19, 28, 12.8, 12.8, 12.8),
+    PHONE_SIZE[0]: (4, 44, 52, 30, 92, 14, 44, 12, 14, 14, 18, 26, 12, 12, 12),
 }
 # The page's one left edge at each, and how near a measure must stand to the look's, in px.
 EDGE_AT = {DESK_SIZE[0]: 24, PHONE_SIZE[0]: 23}
@@ -4218,7 +4357,7 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, 64 files, 587.7 KB (601,824 bytes) and 244 elements, and
+# cost when this line was last set, 64 files, 591.8 KB (605,954 bytes) and 244 elements, and
 # over it the room local-sites/AGENTS.md (The map holds room) gives the map, four files,
 # 8 KB and 16 elements. The files are the page, its three sheets, its icon and its 43
 # modules, the three faces, the theme's two sheets, and the kit's two sheets and nine
@@ -4240,10 +4379,13 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # placing that tries near before long, the ground's colour under a hair, and in the foot a
 # part for its first words and a troubled machine's name set apart from why. Marks first,
 # words few and light, cost 0.6 KB and gave an element back, the note a name at rest no
-# longer says. A change that grows the map says in its commit what it cost and why; one
-# that would pass the line sets it again to its measured cost plus the room, writing that
-# cost here. Every run's summary says the cost.
-BUDGET = Budget(files=68, kilobytes=596, elements=260)
+# longer says. An opened cell that leads with its name, what it asks and its ways out, the
+# rest said aside, cost 4.0 KB and no file: 2.0 KB in the two sheets that set them and
+# 2.0 KB in the two modules that say them, the lines said aside, each name a link cut by
+# the layout, being more markup than the rows they were. A change that grows the map says
+# in its commit what it cost and why; one that would pass the line sets it again to its
+# measured cost plus the room, writing that cost here. Every run's summary says the cost.
+BUDGET = Budget(files=68, kilobytes=600, elements=260)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

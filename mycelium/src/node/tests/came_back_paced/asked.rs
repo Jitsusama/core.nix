@@ -97,7 +97,7 @@ pub(super) async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) 
         heads: Some(ORDERERS.to_owned()),
         quests: vec![QUEST.to_owned()],
     };
-    let claimed = answered(&skiff, Ok(orchestrates)).await;
+    let claimed = Box::pin(answered(&skiff, Ok(orchestrates))).await;
     assert!(
         matches!(claimed, Answer::Ok(Response::Orchestrated)),
         "its orchestration is recorded: {claimed:?}"

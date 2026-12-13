@@ -428,14 +428,14 @@ def drawn_whole(page: Page, marks: int) -> None:
 
 @contextmanager
 def visiting_the_fleet(
-    browser: Browser, served: Served, size: tuple[int, int] = DESK_SIZE
+    browser: Browser, served: Served, size: tuple[int, int] = DESK_SIZE, look: str = "dark"
 ) -> Iterator[Opened]:
-    """Open the map beside the fleet's node at `size`, drawn whole, at the fleet's moment.
+    """Open the map beside the fleet's node at `size` in `look`, drawn whole, at its moment.
 
     Every page that reads the fleet comes through here, so none reads it by the day's own
     clock, where its ties would be a day old and its layout another at each run.
     """
-    with visiting(browser, home(served), size, before=at_the_fleets_moment) as tab:
+    with visiting(browser, home(served), size, look, at_the_fleets_moment) as tab:
         tab.first(lambda page: drawn_whole(page, FLEET_MARKS))
         yield tab
 

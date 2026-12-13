@@ -574,7 +574,15 @@ async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_e
         // node says as it stops is none of this case's to read.
         let _ = reached.send(());
         let _ = looking.recv_timeout(PATIENCE);
-        (asker.says.shutdown(std::net::Shutdown::Both)).expect("it lets go");
+        // Skiff's node has stopped by now, so the far end of this
+        // socket may have closed first: a Mac answers a shutdown
+        // then as not connected, where Linux answers nothing, and
+        // the asker has let go either way.
+        let let_go = (asker.says.shutdown(std::net::Shutdown::Both)).map_err(|why| why.kind());
+        assert!(
+            matches!(let_go, Ok(()) | Err(io::ErrorKind::NotConnected)),
+            "it lets go: {let_go:?}"
+        );
     });
     let looks = async {
         tokio::time::timeout(PATIENCE, crossed)
@@ -641,11 +649,11 @@ async fn a_fed_run_for_a_machine_whose_link_here_carries_no_input_names_who_dial
         Err(format!(
             "the link tern dialled to skiff is run on skiff by a build from before one fed a \
              run over a link another machine dialled, so nothing was started and none of its \
-             input was sent: the line of skiff's authorized keys that lets tern in names the \
-             program that runs that link; where that program now runs a build that feeds such \
-             a run, tern dialling skiff again mends it, which is for whoever keeps tern to \
-             bring about; where it doesn't, it running one that does comes first, which is \
-             for whoever keeps skiff; no call of mycelium's does either: {}",
+             input was sent: what mends it is what starts tern's link on skiff running a \
+             build that feeds such a run, which is for whoever keeps skiff to bring about; a \
+             link that sees its build replaced ends by itself and tern dials again unasked, \
+             and where this is still answered then, tern dialling skiff again is for whoever \
+             keeps tern; asking the run again changes nothing until then: {}",
             crate::acts::TELLS
         )),
         "the asker reads tern as the machine that dialled and skiff as where its link runs"

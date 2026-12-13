@@ -73,8 +73,12 @@
 # judged-main.sh was told to move it, names a main on main's first
 # parents that holds the same tree in the folder: the package this
 # main holds is then one a run passed. Otherwise it ends 96 naming the
-# main that last moved the folder, whose net is the one to ask, or to
-# wait for where it is running still.
+# main whose net is the one to ask, or to wait for where it is running
+# still: the first main ahead of the ref that moved the folder where
+# the ref is on main's first parents behind this main, since the ref
+# steps over no main no run judged and a main that moved nothing there
+# has nothing of its own to judge, and the main that last moved the
+# folder otherwise.
 #
 # Known wrongs in a folder. The install runs in a folder of the
 # head's whole checkout, where pnpm reads upward for a workspace file
@@ -358,12 +362,14 @@ if [[ -n $unmoved ]]; then
     names=$(JUDGED_MAIN_REMOTE=$ORIGIN bash "$gate/judged-main.sh" read 2>> "$here/out/judged.log" | tail -n 1)
   [[ $names =~ ^[0-9a-f]{40}$ ]] || names=
   holds=
+  among=
   if [[ -z $names ]]; then
     said="no main, or couldn't be read (out/judged.log says which)"
   else
     on_main "$names" ||
       git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
     if on_main "$names"; then
+      among=1
       holds=$(package_tree "$names")
       said="$names, which holds ${holds:-no folder} there, not this main's $judging"
     else
@@ -374,8 +380,27 @@ if [[ -n $unmoved ]]; then
     say "net: main $HEAD_SHA moved nothing under $PACKAGE, and the judged ref names $names, which holds the same tree there, $judging, so nothing new was judged"
     ended 0
   fi
-  last=$(git rev-list -1 --first-parent "$HEAD_SHA" -- "$PACKAGE" 2>> ../out/clone.log)
-  say "stopped: main $HEAD_SHA moved nothing under $PACKAGE, so it has no package of its own to judge, and the judged ref names $said. The main that last moved the folder is ${last:-unread}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask"
+  # Whose net to ask. The ref steps over no main no run judged, so a
+  # ref behind this main waits on the first main ahead of it that
+  # moved the folder, which may be an earlier one than the folder's
+  # last mover; a main between them that moved nothing there has a
+  # net that judges nothing. Only a ref found among main's first
+  # parents is read so, and one that isn't behind this main has no
+  # such main among this main's own parents: the last mover is then
+  # all there is to name. The log holds what the move said, which is
+  # why the ref stayed only where it moved nothing.
+  next=
+  if [[ -n $among ]]; then
+    next=$(git rev-list --first-parent --reverse "$names..$HEAD_SHA" -- "$PACKAGE" 2>> ../out/clone.log)
+    next=${next%%$'\n'*}
+  fi
+  if [[ -n $next ]]; then
+    ask="The first main ahead of the ref that moved the folder is $next: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask; out/judged.log says what this run's move did with the ref"
+  else
+    last=$(git rev-list -1 --first-parent "$HEAD_SHA" -- "$PACKAGE" 2>> ../out/clone.log)
+    ask="The main that last moved the folder is ${last:-unread}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask"
+  fi
+  say "stopped: main $HEAD_SHA moved nothing under $PACKAGE, so it has no package of its own to judge, and the judged ref names $said. $ask"
   ended 96
 fi
 

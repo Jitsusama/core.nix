@@ -348,7 +348,8 @@ impl<S: Store> Shared<S> {
                 Err(failed) => Some(Err(failed)),
             };
             if let Some(ended) = ended {
-                let mut told = crate::carry::ended_said((quest, &names, to), ended);
+                let carry = self.told_of((quest, names.as_str(), to));
+                let mut told = crate::carry::ended_said(carry, ended);
                 told.push_str(&here_again.said(&self.machine, to));
                 telling.tell_carried(address, told);
             }

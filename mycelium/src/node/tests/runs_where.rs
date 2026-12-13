@@ -128,15 +128,29 @@ async fn a_run_no_launcher_runs_as_another_account_still_begins_at_home() {
 fn no_folder_at(folder: &Path) -> String {
     format!(
         "skiff{}{}, which is no folder there; ask again naming a folder that is: --folder \
-         /tmp names one on every machine",
+         /var/empty names one",
         enters::CANT_BEGIN_IN,
         folder.display()
     )
 }
 
+/// How the refusal of a start `machine` won't begin ends, where a
+/// run's ends on a folder that works: `barred` stops an account the
+/// start's folder must let in, the node's own `too` where it is that
+/// one. Held here beside the run's, for the cases of a start.
+pub(super) fn a_starts_mend(machine: &str, barred: &Path, too: &str) -> String {
+    format!(
+        "ask again naming a folder that account can enter{too}. Where the work lies in none, \
+         or the start named none and {machine} chose this one, what mends it is {} opened to \
+         that account on {machine}, which is for whoever keeps {machine} to bring about: {}",
+        barred.display(),
+        crate::acts::TELLS
+    )
+}
+
 /// Whether `why` refuses a run that would begin in `folder`, since
 /// the node's own account can't enter `barred` on its way there, and
-/// ends on the call that works.
+/// ends on the call that works, whether it named a folder or none.
 fn bars_its_node(why: &str, folder: &Path, barred: &Path) -> bool {
     why.starts_with(&format!(
         "skiff{}{}, since its node starts it as account ",
@@ -144,8 +158,8 @@ fn bars_its_node(why: &str, folder: &Path, barred: &Path) -> bool {
         folder.display()
     )) && why.contains(&format!(", which can't enter {}; ", barred.display()))
         && why.ends_with(
-            "ask again naming a folder that account can enter too: --folder /tmp names one \
-             on every machine",
+            "ask again naming a folder that account can enter too: --folder /var/empty names \
+             one",
         )
 }
 
@@ -321,6 +335,7 @@ fn another_account() -> (u32, String) {
 // machine, and what a session that meets it does.
 #[tokio::test]
 async fn a_run_handed_on_that_its_launchers_account_cant_enter_is_told_no_call_that_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut link = a_room_sharing(dir.path());
     let (uid, account) = another_account();
@@ -354,5 +369,57 @@ async fn a_run_handed_on_that_its_launchers_account_cant_enter_is_told_no_call_t
             crate::acts::TELLS
         ),
         "it ends on what mends it and whose that is, and names no call that is refused"
+    );
+    // An agent's own run there may name its folder, so one that
+    // account can't enter is refused on the call that works. The case
+    // closes the folder itself, and names it with a line break and
+    // quotes: the refusal says it as it was asked, and the log keeps
+    // the refusal in those words on one line, its break alone escaped.
+    let closed = dir.path().canonicalize().expect("the folder's own path");
+    let closed = closed.join("closed \"so\"\nhere");
+    fs::create_dir(&closed).expect("made");
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).expect("closed");
+    let why = refused(&link, a_cells_run_in(&closed)).await;
+    let opens = format!(
+        "skiff{}{}, since its launcher runs it as account {account}, which can't enter ",
+        enters::CANT_BEGIN_IN,
+        closed.display()
+    );
+    assert!(
+        why.starts_with(&opens)
+            && why.ends_with(
+                "; ask again naming a folder that account can enter: --folder /var/empty names \
+                 one"
+            ),
+        "a run that may name its folder is told one that works: {why}"
+    );
+    let logged = crate::lines::said_holding("a run is refused");
+    assert!(
+        logged.contains(&format!("a run is refused: {}", why.replace('\n', "\\n"))),
+        "and the log keeps it as its asker heard it, on one line: {logged:?}"
+    );
+}
+
+// What a refusal says back may hold a line break, a quote or a
+// backslash, as a folder's name may. The node's log keeps a refusal
+// as one line, in the words its asker heard: a break in it is
+// escaped, so it splits no line, and its quotes and backslashes are
+// as asked. So a break and a backslash before an n that was asked
+// read alike there. The refusal here is made by hand. That what
+// builds one escapes nothing is held where a builder's case names
+// such a folder: the opening's, beside its own, and the launcher's
+// account's, above.
+#[test]
+fn a_refusal_naming_a_folder_with_a_line_break_is_one_line_of_the_log() {
+    let why = "skiff has no folder /srv/two\nlines \"so\" \\n, which the run names";
+    let kept = || crate::lines::said_holding("a run is refused");
+    let before = kept().len();
+    crate::node::refused(why);
+    let logged = kept().split_off(before);
+    let whole = r#"skiff has no folder /srv/two\nlines "so" \n, which the run names"#;
+    assert_eq!(
+        logged,
+        [format!("a run is refused: {whole}")],
+        "the log keeps it once, as one line, its break escaped and the rest as asked"
     );
 }

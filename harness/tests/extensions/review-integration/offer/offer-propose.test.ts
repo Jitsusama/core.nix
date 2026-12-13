@@ -93,7 +93,10 @@ type ProposeRequest = {
  * A provider that maps any checkout onto one hosted repo and records
  * every propose it is asked for.
  */
-function recordingProvider(can: Partial<AuthoringCapabilities> = {}) {
+function recordingProvider(
+	can: Partial<AuthoringCapabilities> = {},
+	diff?: string,
+) {
 	const asked: ProposeRequest[] = [];
 	const provider = stubProvider({
 		id: "meteorite",
@@ -101,6 +104,14 @@ function recordingProvider(can: Partial<AuthoringCapabilities> = {}) {
 		claimRepo: () => world,
 		capabilities: { authoring: { ...CAN_ONLY_PROPOSE, ...can } },
 		facets: {
+			...(diff === undefined
+				? {}
+				: {
+						changes: {
+							fetch: unused("fetch a change"),
+							diff: async () => diff,
+						},
+					}),
 			authoring: {
 				edit: unused("edit a change"),
 				close: unused("close a change"),
@@ -238,6 +249,35 @@ describe("proposing through the tool", () => {
 				data: { urls: ["https://example.invalid/1"] },
 			},
 		]);
+	});
+
+	it("says how big what it put up is, by what its lines are", async () => {
+		const { provider } = recordingProvider(
+			{},
+			[
+				"diff --git a/lib/a.ts b/lib/a.ts",
+				"--- a/lib/a.ts",
+				"+++ b/lib/a.ts",
+				"@@ -1 +1,2 @@",
+				"-const a = 0;",
+				"+// why",
+				"+const a = 1;",
+			].join("\n"),
+		);
+		registerReviewProvider(provider);
+
+		expect(JSON.stringify(await offer(proposal))).toContain(
+			"\\n   size: 1 program, 0 test, 1 comment and 0 document lines added, 1 removed, in 1 file of 1 zone (lib); 1.0 lines of test, comment and document to each of program",
+		);
+	});
+
+	it("says its size went unread where the backend gives no diff", async () => {
+		const { provider } = recordingProvider();
+		registerReviewProvider(provider);
+
+		expect(JSON.stringify(await offer(proposal))).toContain(
+			"\\n   size not read: the meteorite provider gives no diff of a change",
+		);
 	});
 
 	it("refuses a login where the backend names people by email", async () => {

@@ -268,7 +268,7 @@ fn gates(
         super::writers::here(commit, main, files, writers.as_deref()),
         super::harness::here(repo, commit, main, files, harness.as_deref()),
         super::lists::here(repo, commit, main, files),
-        super::lists::rows::here(repo, commit, main, files),
+        super::lists::rows::here(repo, commit, main),
         Ok(super::which::here(repo, commit, main, files)),
     ]
 }

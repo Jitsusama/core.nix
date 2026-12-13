@@ -187,7 +187,7 @@ impl Readers {
         self.let_go(ask);
         let running = self.running.clone();
         self.reading.spawn(async move {
-            let stopped = Ran::Failed(fed::out_of_turn());
+            let stopped = Ran::Failed(fed::out_of_the_nodes_turn());
             // The connection may have closed; then nobody needs telling.
             let _ = running.send((ask, Some(stopped))).await;
         });

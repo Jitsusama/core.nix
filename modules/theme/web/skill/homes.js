@@ -207,8 +207,9 @@
       );
     } else if (!built.has(folderOf(path))) {
       missing.push(
-        `${JSON.stringify(path)} in sites.json isn't in rows.json, so the home hasn't built `
-          + "since it was written: read `journalctl --user -u local-sites-home`",
+        `${JSON.stringify(path)} in sites.json isn't in rows.json: either the home hasn't built `
+          + "since it was written, or it left the row out as one it can't read, which "
+          + "`journalctl --user -u local-sites-home` names with the reason",
       );
     }
   }

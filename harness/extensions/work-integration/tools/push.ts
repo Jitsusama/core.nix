@@ -6,6 +6,11 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { Exec } from "../../../lib/core/exec/index.ts";
+import {
+	parseUnifiedDiff,
+	sizeOf,
+	sizeSaid,
+} from "../../../lib/core/review/diff.ts";
 import type { HeldTree } from "../../../lib/core/work/broker.ts";
 import type { WorkHistory } from "../../../lib/core/work/history.ts";
 import { cautionsFrom, refusalFrom } from "../../../lib/core/work/objection.ts";
@@ -29,6 +34,53 @@ const FENCED_NO_CHECK =
 /** Why a fenced session's push takes no road, said in its answer. */
 const FENCED_NO_ROAD =
 	"this session's commands are fenced and can write the tree's git settings, by which a road's own git would run outside that fence";
+
+/**
+ * What git answers in the tree at `path`, or nothing where it fails:
+ * a push's size is said beside the push and never holds it.
+ */
+async function read(
+	exec: Exec,
+	path: string,
+	args: string[],
+): Promise<string | undefined> {
+	try {
+		const result = await exec("git", ["-C", path, ...args]);
+		return result.code === 0 ? result.stdout : undefined;
+	} catch {
+		// No git, or no such ref: nothing is said of the push's size.
+		return undefined;
+	}
+}
+
+/**
+ * What the commits `branch` holds past `before`, the tip this tree
+ * kept for it where the push went, add by what their lines are, as the
+ * line a push says it in: the branch's own commits alone, so a merge
+ * of its trunk brings none of the trunk's lines. Nothing where no tip
+ * was kept before; that it went unread where git can't say, since a
+ * size left out reads as one too small to say.
+ */
+async function pushSaid(
+	exec: Exec,
+	path: string,
+	before: string | undefined,
+	branch: string,
+): Promise<string | undefined> {
+	if (before === undefined) return undefined;
+	const patches = await read(exec, path, [
+		"log",
+		"--first-parent",
+		"--no-merges",
+		"--no-color",
+		"--no-ext-diff",
+		"--no-textconv",
+		"--format=",
+		"-p",
+		`${before}..refs/heads/${branch}`,
+	]);
+	return `   this push: ${patches === undefined ? "size not read: git couldn't list its commits" : sizeSaid(sizeOf(parseUnifiedDiff(patches)))}`;
+}
 
 /** Push a tree's branch, replacing what the remote has when asked. */
 export async function publish(
@@ -82,6 +134,16 @@ export async function publish(
 		}),
 		...(fenced ? { unrunnable: FENCED_NO_CHECK } : {}),
 	});
+	// The tip this tree keeps for the branch on each remote, read before
+	// the push moves the one it goes to, which only its outcome names.
+	const kept =
+		head.branch === undefined
+			? undefined
+			: await read(exec, found.path, [
+					"for-each-ref",
+					"--format=%(refname) %(objectname)",
+					`refs/remotes/*/${head.branch}`,
+				]);
 	const outcome = await publisher.push(
 		found.path,
 		replace ? { replace: true } : undefined,
@@ -117,6 +179,19 @@ export async function publish(
 		where: repositoryKey(found.path) ?? "",
 		title: outcome.branch,
 	});
+	// A push that replaced what was there added nothing to it.
+	const tip = `refs/remotes/${outcome.remote}/${outcome.branch} `;
+	const added = outcome.replaced
+		? undefined
+		: await pushSaid(
+				exec,
+				found.path,
+				kept
+					?.split("\n")
+					.find((line) => line.startsWith(tip))
+					?.slice(tip.length),
+				outcome.branch,
+			);
 	const notes = [
 		outcome.tracked ? "tracking it from now on" : undefined,
 		outcome.untracked !== undefined
@@ -141,6 +216,7 @@ export async function publish(
 					]
 				: []),
 			...cautions.map((caution) => `   ${GLYPH.dirty} ${caution}`),
+			...(added === undefined ? [] : [added]),
 		].join("\n"),
 		{
 			ok: true,

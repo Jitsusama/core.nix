@@ -1,9 +1,12 @@
 # The Link's Tests, by Area
 
 The link's tests past those in `../mod.rs`, one file to an area, each
-a module of its `tests` that shares its helpers, so that file's tests
-grow no further. An area of more than one file is a folder, and
-`../README.md` says which file is its module:
+a module of its `tests` that shares its helpers.
+Many entries because each area is kept out of `../mod.rs`, so that
+file's tests grow no further, and has a file of its own, so two
+areas sharing one would hide one from a reader. An area of more than
+one file is a folder, and `../README.md` says which file is its
+module:
 
 - `copies_alone.rs`: a link with the machine that keeps copies of the
   quests this machine shares. Nothing crosses it either way but a
@@ -28,13 +31,16 @@ grow no further. An area of more than one file is a folder, and
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that
   node's reader says, no more than a window past what its asker took
-  and two asks at once. An end no key proved, a worker, and a node
-  that answers amiss are each refused or failed in this end's words.
+  and two asks at once, with eight that follow apart from them. An
+  end no key proved, a worker, and a node that answers amiss are each
+  refused or failed in this end's words.
 - `fed_runs.rs`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
   one and none before, an end from before the word is asked nothing
   and a run the far end refuses was sent none, and input that stops
-  short of its end has no end said for it; the end that runs it
+  short of its end has no end said for it; a word that a piece is
+  taken, said again before its asker gave one or come with the
+  piece awaited, sends no piece more; the end that runs it
   takes a piece as its node runs the command and another as each is
   written, stops a run a piece came out of turn for, hangs up on its
   node with no end said where the link drops, and refuses a fed run
@@ -99,9 +105,23 @@ grow no further. An area of more than one file is a folder, and
   presence. What it answers to and what its presence lists are the
   ones it is judged by: of more than 64 the first, its own and the
   newest, as a worker's refusal and a cell's finder read them.
+- `left_behind.rs`: a session a worker machine holds as the word of
+  a machine it has left. The stub the machine that made this one
+  tells of it, naming the machine it lives on now, takes that word's
+  place once this node has seen the machine left out of reach for
+  ten minutes, at its telling, as presence moves or at a keep, which
+  the log says, as it says once a letting go that ended in an error.
+  No other end's stub does, nor that of a maker kept on its own
+  first word or that the record names no more, nor the maker's own
+  word, nor its stub while that machine is in reach, linked again,
+  let in within the ten minutes, bearing no mark of a link, seen out
+  of reach a shorter while though dropped longer ago, or the very
+  machine the stub names. Each word so refused lands once the word
+  in its way goes.
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
-  tests and in those of the files beside `../mod.rs`.
+  tests and in those of the files beside `../mod.rs`, and the record
+  that tern made the machine a case keeps.
 - `nobody_attends.rs`: a start that says nobody attends its session,
   asked over a link. It crosses, saying so, only to an end whose
   hello says its node keeps the word; the asker of any other is
@@ -204,6 +224,10 @@ grow no further. An area of more than one file is a folder, and
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link
   that has stood an hour of the runtime's clock.
+- `parks_ended.rs`: a park of this machine's own that names no wake,
+  told ended once the hold it parked in has ended and it has written
+  nothing since, its last word saying no park; and a park written
+  after its hold ended, or one naming a wake, left standing.
 - `person_ends.rs`: the person's end of a hold held here, asked over
   a link its key proved. Asked under a name that is a path it ends
   nothing and takes away nothing beside the held sessions. Asked of

@@ -9,7 +9,7 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use super::steered::{asked_from, movable, of_row, unread};
-use super::{LISTED, beside, found, holds, release_in, released, saying, stored_bash};
+use super::{LISTED, beside, found, holds, released, released_beside, row_keys};
 use crate::common::Running;
 
 /// The rows the build's check judges too, which reads the same file
@@ -25,6 +25,15 @@ fn judged(kind: &str) -> Vec<String> {
         .collect()
 }
 
+/// Has the daemon answer once, which it does only past its start. It
+/// is started with no wait for it, so a case that lays a place and
+/// then reads the journal for what the start said of its rows, or for
+/// what a release said after, raced the start: what is laid after this
+/// is laid after the start's line.
+fn past_its_start(running: &Running) {
+    row_keys(&mut running.client());
+}
+
 /// The caches every released command writes, as the home names them.
 const WRITTEN: [&str; 3] = [".cache", ".npm/_cacache", ".npm/_logs"];
 
@@ -35,17 +44,16 @@ fn written_in(home: &Path) {
     }
 }
 
-/// bubblewrap's arguments for an ask made beside the home and released.
-fn released_args(running: &Running, id: &str) -> Vec<String> {
-    release_in(running, &beside(running), id, &saying(&stored_bash())).args
-}
-
 #[test]
 fn a_row_the_build_refuses_as_under_a_cache_refuses_every_ask_here() {
     // The build judges a row by its name and the daemon by what is
-    // there. Held to one file of rows, neither passes for a cache what
-    // the other refuses, so no switch carries a row that turns every
-    // ask off.
+    // there. Held to one file of rows, the build passes for a cache
+    // nothing the daemon refuses where each cache is a folder, as
+    // `written_in` makes them here, so no switch carries a row that
+    // turns every ask off. The other way they part, and are meant to:
+    // where a cache is a link or isn't there the daemon hides a row
+    // the build refuses by its name (the link case below, and
+    // home.nix's option text).
     for (at, row) in judged("cached").iter().enumerate() {
         let test = format!("asks-walked-cached-{at}");
         let running = Running::releasing_hiding(&test, &[LISTED], &[row.as_str()]);
@@ -72,26 +80,68 @@ fn a_row_the_build_refuses_as_under_a_cache_refuses_every_ask_here() {
 #[test]
 fn the_rows_the_build_passes_refuse_no_ask_here() {
     // A cache named whole is no row under one: it is read from the home,
-    // which no command writes, and made empty as any folder is.
+    // which no command writes, and made empty as any folder is. Each
+    // row's place is laid, a folder where the row ends in a stroke or
+    // names a cache and a file otherwise: with none there, a row beside
+    // a cache (`.cachet/token`) ended at its first entry and was never
+    // held against the cache, so a daemon that told a cache by the
+    // opening of a name passed here (a council, 2026-12-13).
     let fine = judged("fine");
     let rows: Vec<&str> = fine.iter().map(String::as_str).collect();
     let running = Running::releasing_hiding("asks-walked-fine", &[LISTED], &rows);
     let home = running.folder.join("home");
     written_in(&home);
-    let args = released_args(&running, "9223456789abcdef0123456789abcdef");
-    let home = std::fs::canonicalize(home).unwrap();
-    for cache in WRITTEN {
-        let cache = home.join(cache);
-        holds(
-            &args,
-            &[
-                Path::new("--tmpfs"),
-                &cache,
-                Path::new("--remount-ro"),
-                &cache,
-            ],
-        );
+    past_its_start(&running);
+    let named = |row: &str| row.trim_end_matches('/').to_owned();
+    let folder = |row: &str| row.ends_with('/') || WRITTEN.contains(&named(row).as_str());
+    for row in &fine {
+        let place = home.join(named(row));
+        if folder(row) {
+            std::fs::create_dir_all(&place).unwrap();
+        } else {
+            std::fs::create_dir_all(place.parent().unwrap()).unwrap();
+            std::fs::write(&place, "a token").unwrap();
+        }
     }
+    let args = released_beside(&running, "9223456789abcdef0123456789abcdef");
+    let home = std::fs::canonicalize(home).unwrap();
+    let null = Path::new("/dev/null");
+    for row in &fine {
+        let place = home.join(named(row));
+        // A row inside a folder another row makes empty is hidden by
+        // that folder, and given no mount of its own.
+        let emptied = fine
+            .iter()
+            .any(|other| folder(other) && named(row).starts_with(&format!("{}/", named(other))));
+        if folder(row) {
+            let run = [
+                Path::new("--tmpfs"),
+                &place,
+                Path::new("--remount-ro"),
+                &place,
+            ];
+            assert!(
+                found(&args, &run).is_some(),
+                "the folder the row {row:?} names wasn't made empty: {args:?}"
+            );
+        } else {
+            assert_eq!(
+                found(&args, &[Path::new("--ro-bind"), null, &place]).is_some(),
+                !emptied,
+                "whether the file the row {row:?} names was read as empty by a mount of its \
+                 own, which it is but inside a folder made empty: {args:?}"
+            );
+        }
+    }
+    let logged = running.logged();
+    assert!(
+        logged
+            .lines()
+            .rfind(|line| line.contains("s rows") && line.contains("that is there"))
+            .is_some_and(|line| line.contains("names something that is there again")),
+        "the journal's last line on rows that name nothing doesn't say each names something \
+         once every row's place was laid: {logged}"
+    );
 }
 
 #[test]
@@ -177,7 +227,7 @@ fn a_row_under_an_asks_history_refuses_that_ask_alone() {
         "the answer to an ask made from a folder of the repository the row is in: {answered}"
     );
     assert!(!released(&running), "the manager was asked to release");
-    let args = released_args(&running, "9723456789abcdef0123456789abcdef");
+    let args = released_beside(&running, "9723456789abcdef0123456789abcdef");
     holds(
         &args,
         &[
@@ -201,7 +251,7 @@ fn a_row_under_a_cache_that_is_a_link_is_hidden_where_it_leads() {
     std::fs::write(kept.join("tool/token"), "a token").unwrap();
     std::fs::remove_dir_all(home.join(".cache")).unwrap();
     symlink(&kept, home.join(".cache")).unwrap();
-    let args = released_args(&running, "9823456789abcdef0123456789abcdef");
+    let args = released_beside(&running, "9823456789abcdef0123456789abcdef");
     let kept = std::fs::canonicalize(kept).unwrap();
     holds(
         &args,
@@ -227,15 +277,26 @@ fn a_row_that_steps_through_a_file_names_nothing_and_refuses_no_ask() {
     // isn't there does: read as a failure, it refused every ask over a
     // row that was only mistyped.
     let row = ".own-plain/token";
-    let running = Running::releasing_hiding("asks-walked-file", &[LISTED], &[row]);
+    // A second row names nothing as the daemon starts and a file by the
+    // release, so the journal's last line on such rows is one the
+    // release wrote: with the one row, the line read was the start's,
+    // said before the file was there (a council, 2026-12-13).
+    let late = ".own-late";
+    let running = Running::releasing_hiding("asks-walked-file", &[LISTED], &[row, late]);
     let home = running.folder.join("home");
+    past_its_start(&running);
     std::fs::write(home.join(".own-plain"), "a file").unwrap();
-    let args = released_args(&running, "9923456789abcdef0123456789abcdef");
+    std::fs::write(home.join(late), "a token").unwrap();
+    let args = released_beside(&running, "9923456789abcdef0123456789abcdef");
     let home = std::fs::canonicalize(home).unwrap();
-    assert!(
-        found(&args, &[&home.join(".own-plain")]).is_none(),
-        "bubblewrap was told to mount on the file a row steps through: {args:?}"
-    );
+    for place in [home.join(".own-plain"), home.join(row)] {
+        assert!(
+            found(&args, &[&place]).is_none(),
+            "bubblewrap was told to mount on {}, the file a row steps through or the \
+             place past it: {args:?}",
+            place.display()
+        );
+    }
     let logged = running.logged();
     assert!(
         logged
@@ -271,7 +332,7 @@ fn a_row_is_walked_through_forty_links_and_no_more() {
     let running = Running::releasing_hiding("asks-walked-forty", &[LISTED], &[row]);
     let home = running.folder.join("home");
     assert_eq!(chain(&home, 40), row, "the chain's first link");
-    let args = released_args(&running, "9a23456789abcdef0123456789abcdef");
+    let args = released_beside(&running, "9a23456789abcdef0123456789abcdef");
     let home = std::fs::canonicalize(home).unwrap();
     holds(
         &args,

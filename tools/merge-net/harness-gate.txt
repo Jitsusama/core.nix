@@ -16,13 +16,16 @@
 #
 # A line is a check's name, of letters, digits, dashes, dots and
 # underscores. The harness's gate runs its own programs from its folder,
-# and builds none of this repository's checks. Named below are five of
+# and builds none of this repository's checks. Named below are six of
 # the checks that read the whole tree, the folder with it, and keep
 # entries for the folder's files that only shrink, so a head that moves
 # the folder alone can break one and still pass the harness's gate. The
-# tree that brought the harness in named them here.
+# tree that brought the harness in named five of them here;
+# stands-alone-waits joined as the harness's gate stopped running a
+# names rule of its own, which had held the same spellings.
 stands-alone
 stands-alone-dated
+stands-alone-waits
 every-script-meets-shellcheck-at-its-strictest
 every-fixed-wait-says-why
 every-folder-says-what-it-holds

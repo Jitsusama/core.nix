@@ -184,8 +184,12 @@ set -euo pipefail
 # words red-first-reads-rust.sh keeps beside this file and says once
 # here, as `reads_rust`. It is read before this goes to the crate's
 # folder, since bash is told this file by a path from where it was
-# asked; laid with no such file beside it, this ends here in bash's own
-# words.
+# asked; with no such file beside it, this says so and judges nothing.
+if [[ ! -r $(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh ]]; then
+  echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file:" \
+    "lay the two in one folder, as scripts/ holds them, then run this again."
+  exit 2
+fi
 # shellcheck source=scripts/red-first-reads-rust.sh
 source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh"
 reads_rust=$(rust_reader)
@@ -225,12 +229,8 @@ if [[ -n ${shell_names} ]]; then
   [[ ${named_at} == /* ]] || named_at=./${named_at}
   named_at=$(CDPATH="" cd -- "${named_at}" 2> /dev/null && pwd -P) || named_at=""
 fi
-if [[ ${GIT_CONFIG_COUNT:-0} != 0 ]]; then
-  shell_hands=GIT_CONFIG_COUNT
-fi
-if [[ -n ${GIT_CONFIG_PARAMETERS:-} ]]; then
-  shell_hands+=${shell_hands:+ and }GIT_CONFIG_PARAMETERS
-fi
+[[ ${GIT_CONFIG_COUNT:-0} == 0 ]] || shell_hands=GIT_CONFIG_COUNT
+[[ -z ${GIT_CONFIG_PARAMETERS:-} ]] || shell_hands+=${shell_hands:+ and }GIT_CONFIG_PARAMETERS
 locals=$(git rev-parse --local-env-vars)
 while IFS= read -r git_name; do
   [[ -z ${git_name} ]] || unset -v "${git_name}"
@@ -408,7 +408,9 @@ fi
 # Read less its comments it says a file with `!` for a name where the
 # reader can't have kept its place in it: its lines end inside a comment
 # or a string on either side, which no file Rust builds does, or its
-# first line left `unplaced` set.
+# first line left `unplaced` set; and with `#`, and what `misleads` says
+# of it, where a line of the head's side holds what Rust reads and no
+# rule here would, but for a first line that left `unplaced` set.
 names_by() {
   awk -v only="${1:-}" -v plain="${2:-}" "${reads_rust}"'
   function of(line) {
@@ -424,11 +426,8 @@ names_by() {
     split("", cut)
     split("", barred)
     if (lost || open_adds != "" || open_cuts != "") print file "\t!"
-    lost = 0
-  }
-  function spans(line,  opened) {
-    opened = gsub(/\[/, "", line)
-    return opened - gsub(/\]/, "", line)
+    if (apart) print file "\t#\t" apart
+    lost = apart = 0
   }
   function quiet(line) {
     if (!plain) return line ~ /^.[[:space:]]*$/
@@ -463,9 +462,11 @@ names_by() {
   {
     adds = cuts = adds_lean = cuts_lean = $0
     if (!plain && /^[+ ]/) {
+      top = first["adds"]
       open_adds = side($0, "adds")
       adds = substr($0, 1, 1) bare
       adds_lean = lean
+      if (!(top && unplaced) && !apart) apart = misleads(lean)
     }
     if (!plain && /^[- ]/) {
       open_cuts = side($0, "cuts")
@@ -548,12 +549,13 @@ names_by() {
 '
 }
 # Both readings of a patch weighed, a line each: `N` and a name the
-# reading less its comments has, which is what is judged; `L` and a file
-# that reader can't have kept its place in, each name the plain reading
-# has there and it lacks said as `N` beside, so that no such file is
-# named fewer than the plain reading named it; and `A`, a file and a
-# name the plain reading alone has anywhere else: a test written inside
-# a comment, or one below a line the reader misread and closed again,
+# reading less its comments has, which is what is judged; `S`, a file
+# and what of its head's side would be misread; `L` and a file that
+# reader can't have kept its place in, each name the plain reading has
+# there and it lacks said as `N` beside, so that no such file is named
+# fewer than the plain reading named it; and `A`, a file and a name the
+# plain reading alone has anywhere else: a test written inside a
+# comment, or one below a line the reader misread and closed again,
 # which no file's end shows. A name is weighed in its own file and as
 # often as each reading has it there. Either reading failing fails this,
 # so that a reader that died names nothing rather than leaving its names
@@ -573,6 +575,7 @@ weighed() {
     $0 == "" { next }
     $0 == "=" { plain = 1; next }
     !plain && $2 == "!" { lost[$1] = 1; print "L\t" $1; next }
+    !plain && $2 == "#" { print "S\t" $1 " " $3; next }
     !plain { got[$1, $2]++; print "N\t" $2; next }
     got[$1, $2] > 0 { got[$1, $2]--; next }
     $1 in lost { print "N\t" $2; next }
@@ -679,21 +682,20 @@ named() {
 # comments' lines with them: `#[ignore]`, `#[should_panic]` and
 # `#[cfg(...)]` may be laid there, and a test that gains or loses one is
 # another test asked. An attribute is one all the same where a `/* */`
-# comment stands before it on its line, or shuts there with no `//`
-# before the mark, and a line that opens with one, or stands in one laid
-# over lines, is read whole and never from past a mark. The first
-# reading of them, raw lines and raw brackets, is run beside this one,
-# each run the lines since its reading last met one that is no
-# attribute's, and a test's words are kept twice, once under each
-# reading's run, each whole by itself: a test is in the same words only
-# where both keepings are, on BASE's side as on the head's, so the two
-# together let by nothing either refuses. This reading's brackets, like
-# those of an attribute under a test attribute, are counted less
-# comments and less what a string or a character holds, on whichever
-# line it began; this reading's never below none, and anew in each file.
-# A file a side of which holds one of the four bytes a test's words are
-# told with is read less surely and says none: written into a comment,
-# the byte a line's end is kept as would stand for one.
+# comment stands before it on its line or shuts there, and none where
+# its line stands inside one: a comment is found as Rust finds one, from
+# its file's first line on. The first reading of them, raw lines and raw
+# brackets, is run beside this one, each run the lines since its reading
+# last met one that is no attribute's, and a test's words are kept
+# twice, once under each reading's run, each whole by itself: a test is
+# in the same words only where both keepings are, on BASE's side as on
+# the head's, so the two together let by nothing either refuses. This
+# reading's brackets, like those of an attribute under a test attribute,
+# are counted less comments and less what a string or a character holds,
+# on whichever line it began; this reading's never below none, and anew
+# in each file. A file a side of which holds one of the four bytes a
+# test's words are told with is read less surely and says none: written
+# into a comment, the byte a line's end is kept as would stand for one.
 stood_by() {
   awk -v texts="${1:-}" "${reads_rust}"'
   function packed(words, next_up,  out, at, count, part, name, mark, digits, parted) {
@@ -764,10 +766,6 @@ stood_by() {
     sub(/[^A-Za-z0-9_].*$/, "", line)
     return line
   }
-  function spans(line,  opened) {
-    opened = gsub(/\[/, "", line)
-    return opened - gsub(/\]/, "", line)
-  }
   function ends(s) {
     held[s, named[s]] = held[s, named[s]] "\037" lead[s] text[s]
     held[s "0", named[s]] = held[s "0", named[s]] "\037" lead[s "0"] text[s]
@@ -832,7 +830,7 @@ stood_by() {
     }
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe, at, rest, plain) {
+  function reads(s, line,    probe, at) {
     lit[s] = left_open(nth[s]++ ? line : opens_file(line), lit[s])
     if (line ~ /\034|\035|\036|\037/) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) {
@@ -869,7 +867,6 @@ stood_by() {
         }
       }
       armed[s] = 1
-      veil[s] = 0
       deep[s] = spans(lean)
       first[s] = ""
       lead[s] = over[s]
@@ -881,23 +878,12 @@ stood_by() {
     }
     if (!armed[s]) {
       firstly(s "0", line)
-      probe = line
-      gsub(/"([^"\\]|\\.)*"/, "", probe)
-      at = index(probe, "*/")
-      plain = !veil[s] && line ~ /^[[:space:]]*#\[/
-      if (!plain && high[s] <= 0 && !veil[s] && at && !index(substr(probe, 1, at), "/*") &&
-        !index(substr(probe, 1, at), "//")) probe = substr(probe, at + 2)
-      rest = bared(s, probe)
-      if (high[s] > 0 || plain || rest ~ /^[[:space:]]*#\[/) {
+      if (high[s] > 0 || bare ~ /^[[:space:]]*#\[/) {
         over[s] = over[s] line "\n"
         high[s] += spans(lean)
         if (high[s] < 0) high[s] = 0
-      } else if (over[s] != "" && rest ~ /^[[:space:]]*$/) {
-        over[s] = over[s] line "\n"
-      } else {
-        over[s] = ""
-        veil[s] = 0
-      }
+      } else if (over[s] != "" && bare ~ /^[[:space:]]*$/) over[s] = over[s] line "\n"
+      else over[s] = ""
       return
     }
     if (deep[s] > 0 || bare ~ /^[[:space:]]*#/) {
@@ -912,7 +898,7 @@ stood_by() {
       text[s] = text[s] line "\n"
       return
     }
-    armed[s] = veil[s] = 0
+    armed[s] = 0
     if (bare !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) return
     named[s] = of(bare)
     text[s] = text[s] line "\n"
@@ -1111,6 +1097,13 @@ awk -F '\t' '
       " the plain reading names there are named as well."
   }
 ' <<< "${both}" >&2
+# What Rust reads and no rule here would hides an `#[ignore]` or a test,
+# so a head that lays it is not judged, in the words `misleads` has for
+# it.
+if apart=$(grep -m 1 '^S' <<< "${both}"); then
+  echo "Can't judge: ${apart#S?}"
+  exit 2
+fi
 lone=$(awk -F '\t' '$1 == "A" { print $2 ": " $3 " is named by the plain reading alone" }' \
   <<< "${both}")
 lone_count=0

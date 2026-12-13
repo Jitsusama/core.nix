@@ -28,6 +28,10 @@ use serde::Deserialize;
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
 
+mod opening;
+
+use opening::{Unjudged, opened};
+
 /// Where a far agent's run stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ground {
@@ -83,9 +87,10 @@ pub struct Trees {
 ///
 /// When it stands in a work tree held for any quest not shared with
 /// `asker`, or its folder can't be opened and named, so it can't be
-/// judged, or may not be entered, which the run is refused, so nothing
-/// runs there. Either of the last two ends on what its asker does
-/// next, and on who is told where that fails ([`crate::acts::TELLS`]).
+/// judged, or may not be entered, or can't be asked whether it may,
+/// which the run is refused, so nothing runs there. Each of the last
+/// three ends on what its asker does next, and on who is told where
+/// that fails ([`crate::acts::TELLS`]).
 pub fn ground(
     machine: &str,
     folder: &Path,
@@ -93,19 +98,8 @@ pub fn ground(
     trees: &Trees,
     shares: Option<&Places>,
 ) -> Result<Footing, String> {
-    let (opened, real) = opened(folder).map_err(|unjudged| {
-        let (which, error) = match unjudged {
-            Unjudged::Shut(error) => ("can't be opened to be judged".to_owned(), error),
-            Unjudged::Barred(error) => (format!("{machine}'s node may not enter"), error),
-        };
-        format!(
-            "{asker} asked to run in {}, which {which}: {error}. Asked again it is opened \
-             anew; a run that may name its folder may name one {machine}'s node can \
-             enter, and --folder /var/empty names one. Where neither mends it, {}",
-            folder.display(),
-            crate::acts::TELLS
-        )
-    })?;
+    let refused = |unjudged: Unjudged| unjudged.refusal(machine, folder, asker);
+    let (opened, real) = opened(folder).map_err(refused)?;
     Ok(Footing {
         ground: judged(&real, asker, trees, shares)?,
         opened,
@@ -228,60 +222,6 @@ fn unknown(asker: &str, tree: &Path, named: &str, quest: &str, error: &io::Error
          then: {}",
         crate::acts::TELLS
     )
-}
-
-/// Why a folder asked for isn't judged, with what the kernel said.
-enum Unjudged {
-    /// It didn't open, or once open the kernel named no path for it.
-    Shut(io::Error),
-    /// It opened, and the node's account may not enter it.
-    Barred(io::Error),
-}
-
-/// How a folder is opened to be judged and entered: by its path alone,
-/// which asks nothing of the folder itself. A worker machine's node
-/// may enter its worker's home and may not read it, and judging reads
-/// nothing in the folder; whether it may enter is asked once open.
-#[cfg(not(target_os = "macos"))]
-const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::PATH;
-
-/// How a folder is opened to be judged and entered on a Mac: to read,
-/// its kernel having no `O_PATH`. Its node runs as the person, so the
-/// home a run that names no folder begins in is its own.
-#[cfg(target_os = "macos")]
-const OPENED_AS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY;
-
-/// `folder`, opened, and the path the opened folder has: what the run
-/// enters and what it is judged by, one and the same. The opened
-/// folder is asked whether the node's account, by the ids it acts
-/// with, may enter it: the run's process enters it as that account,
-/// before any launcher runs it as another.
-fn opened(folder: &Path) -> Result<(OwnedFd, PathBuf), Unjudged> {
-    use rustix::fs::{Access, AtFlags, Mode, OFlags};
-    let flags = OPENED_AS | OFlags::DIRECTORY | OFlags::CLOEXEC;
-    let opened = rustix::fs::open(folder, flags, Mode::empty())
-        .map_err(|error| Unjudged::Shut(error.into()))?;
-    rustix::fs::accessat(&opened, ".", Access::EXEC_OK, AtFlags::EACCESS)
-        .map_err(|error| Unjudged::Barred(error.into()))?;
-    let real = path_of(&opened).map_err(Unjudged::Shut)?;
-    Ok((opened, real))
-}
-
-/// The path the kernel has for `opened`, an open folder.
-#[cfg(target_os = "macos")]
-fn path_of(opened: &OwnedFd) -> io::Result<PathBuf> {
-    use std::os::unix::ffi::OsStringExt;
-    let path = rustix::fs::getpath(opened)?;
-    Ok(PathBuf::from(std::ffi::OsString::from_vec(
-        path.into_bytes(),
-    )))
-}
-
-/// The path the kernel has for `opened`, an open folder.
-#[cfg(not(target_os = "macos"))]
-fn path_of(opened: &OwnedFd) -> io::Result<PathBuf> {
-    use std::os::fd::AsRawFd;
-    fs::read_link(format!("/proc/self/fd/{}", opened.as_raw_fd()))
 }
 
 /// The tree `real`, a resolved folder, stands in under `root`, where

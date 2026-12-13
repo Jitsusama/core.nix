@@ -6,7 +6,7 @@
 //! reads: the disk's size and room as they are now, and what the two disk
 //! guards kept (the classes as last counted, each day's writes, swap's
 //! most, what keeps the store), read by the guard's own code
-//! (../disk-guard, `cli::account_answer`). Neither guard serves it, so
+//! (../disk-guard, `cli::account_answer_beside`). Neither guard serves it, so
 //! root answers no page and a guard that is busy clearing holds up none.
 //! A record tells no path and no folder's name, which the command still
 //! says to whoever runs it (serve/told.rs).

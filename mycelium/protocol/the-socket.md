@@ -66,6 +66,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
+| `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
@@ -486,18 +487,18 @@ go the run of a link that writes one more while it does, too; its
 asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
-input, and to one that doesn't the node answers a run that is fed
-itself, which its asker reads as `the link <machine> dialled to
-<here> is run on <here> by a build from before one fed a run over a
-link another machine dialled, so nothing was started and none of its
-input was sent: the line of <here>'s authorized keys that lets
-<machine> in names the program that runs that link; where that
-program now runs a build that feeds such a run, <machine> dialling
-<here> again mends it, which is for whoever keeps <machine> to bring
-about; where it doesn't, it running one that does comes first, which
-is for whoever keeps <here>; no call of mycelium's does either:` and
-who to tell. The link's process is the build that program ran as the
-link was dialled, which may be older than the node's. To one that
+input; its process is the build that started it as the link was
+dialled, which may be older than the node's. To one that doesn't,
+the node answers a run that is fed itself, which its asker reads as
+`the link <machine> dialled to <here> is run on <here> by a build
+from before one fed a run over a link another machine dialled, so
+nothing was started and none of its input was sent: what mends it is
+what starts <machine>'s link on <here> running a build that feeds
+such a run, which is for whoever keeps <here> to bring about; a link
+that sees its build replaced ends by itself and <machine> dials
+again unasked, and where this is still answered then, <machine>
+dialling <here> again is for whoever keeps <machine>; asking the run
+again changes nothing until then:` and who to tell. To one that
 does, the node hands a fed run as any other,
 its `"fed"` as it came, and its input after it: the link writes
 `{"fed": ask}` each time it takes one more piece, first once its
@@ -511,8 +512,13 @@ refuses the run, that piece reached the link's process and none
 crossed the link. A `feed` written with no `fed` before it has the
 link let the run go, its asker told that a piece came out of turn,
 and one for a run that ended or was let go is dropped. A `fed`
-written of a run the link hasn't answered is paid no piece, and one
-written twice with no piece between is paid one. No clock
+written of a run the link hasn't answered is paid no piece. One
+written again while the node still waits on its asker for the piece
+the first is owed is paid nothing more. One the node reads after
+that piece went is paid the next, whether or not the link had taken
+the piece: the word names no piece, so the node can't tell a word
+said twice from the next turn. One read as that piece goes is paid
+either. No clock
 bounds the wait for a `fed`: the run's end, its asker's hang-up or
 the connection's ends it, and the node then lets go where the input
 came, whether or not its asker says a piece more. A node from before
@@ -675,9 +681,18 @@ asking it (below).
 
 A session says its `mission` where its presence says one: why it
 exists and what ends it. A mission is an object of exactly five keys,
-no more and no fewer. `purpose` is one line of at most 240 bytes of
+no more and no fewer, a key written twice read by its last value,
+since a presence is read as JSON before its mission is judged.
+`purpose` is one line of at most 240 bytes of
 UTF-8, not empty, with no control character and no line or paragraph
-separator in it. `end` is an object of exactly one key, in one of two
+separator in it, and no character that hides or turns its line: one
+that turns a line's direction (U+061C, U+200E, U+200F, U+202A to
+U+202E, U+2066 to U+2069), a tag character (U+E0000 to U+E007F), one
+nothing draws (U+00AD, U+180E, U+200B to U+200D, U+2060 to U+2064,
+U+FEFF), or any other of Unicode's format characters, its category
+Cf, where an Arabic number sign is, each of which the node's log
+escapes, so an emoji joined by U+200D is refused with them. `end` is
+an object of exactly one key, in one of two
 forms: `{"when": TEXT}`, TEXT a line held as `purpose` is, or
 `{"standing": "keeper"}`, `{"standing": "owner"}` or
 `{"standing": "lead"}`, and no fourth. `by` is `starter` or `cell`.
@@ -690,24 +705,43 @@ no string. A presence with no `mission` key at all says none, which
 is no fault, and the log says nothing of it. One whose `mission` is
 anything else, a `null` among them, carries no mission: its session
 is listed with none, and every other word of that presence stands as
-if the key were not there. The node's log says why once, for a
-session and a way it failed, for as long as the node runs: the same
-session failing the same way again says nothing more, failing
-another way says that way once, and a node started again says each
-once more. The line names the session by its id and the way in the
+if the key were not there.
+
+A refused mission's why is in the log of the node that lists its
+session, once for a session and a way it failed, and the writer
+learns of it by reading its own record, which has none. The same
+session failing the same way again says nothing more, and failing
+another way says that way once, for as long as the node holds that
+session's presence: once it holds it no more, the session ended and
+its presence let go or a link having dropped it, a session that
+comes back failing is said anew, as each is by a node started again.
+The line names the session by its id and the way in the
 node's own words, which name the key, as `mission.end holds two
 keys`, and never what the mission held: of a line too long it says
-only that it is longer than 240 bytes. A node keeps the 1,024
-sessions it has said so of and no more: past them it says no other
-session's, saying once that it says none, and a session among them
-is still said a way it has not failed in before. Each node that
+only that it is longer than 240 bytes. A node keeps what it said of
+1,024 sessions at once and no more: while it keeps that many it says
+no other session's, saying so once, and again only after it has had
+room and filled again; a session among them is still said a way it
+has not failed in before, and one that went unsaid is said once a
+presence has gone and left it room. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
 no node's judging of them (A Link), and a stub of a session, which
-says only who it is, says no mission. A record's `presence` is its
-session's own writing, where the key stands as it was written
-whether or not it was kept, so a reader takes a session's `mission`
-and never its `presence`'s.
+says only who it is, says no mission.
+
+A reader takes a record's `mission` and never `presence.mission`,
+which is the unjudged word: a record's `presence` is its session's
+own writing, where the key stands as it was written whether or not
+it was kept. `by`, `at`, `end.standing` and `changes` are the
+session's own claim, and decide nothing a reader does for anyone but
+that session. A mission moves no `told`, the digest a shut launcher
+wakes on, since no launcher draws a mission: a session's record says
+the same `told` with a mission, with another and with none, and its
+cell's record says no `told` at all (The Daemon Interface), so a
+reader that comes to draw a mission reads the record when it draws.
+A wider mission, a sixth key or a longer line, is a change every
+reader and writer takes together, since an older node refuses the
+whole mission.
 
 A session a boot ended says `returning` while its own machine's
 node keeps a line of the hold the boot ended it in (A Held Session),
@@ -3684,11 +3718,18 @@ where its group is the account's primary group or one naming it in
 the account and the first folder that stops it, as `` tern can't begin
 this in /home/kestrel/src, since its launcher runs it as account 1001
 (worker), which can't enter /home/kestrel; ask again naming a folder
-that account can enter: --folder /tmp names one on every machine ``.
+that account can enter. Where the work lies in none, or the start
+named none and tern chose this one, what mends it is /home/kestrel
+opened to that account on tern, which is for whoever keeps tern to
+bring about: a session that meets this tells its orchestrator, as a
+finding ``.
 An account its machine's records don't
 hold is never judged so, since its groups are unknown, and a node
 given no worker account, or its own, judges no folder. An agent's
-`"Run"` there is held to the same. And one naming a `folder` that
+`"Run"` there is held to the same, its refusal ending instead on a
+folder that works, whether it named one or none: `` ask again naming
+a folder that account can enter: --folder /var/empty names one ``.
+And one naming a `folder` that
 machine hasn't, or its node can't look at, is refused before anything
 runs, as `tern has no folder /srv/reef, which the run names`, or of
 one named from home as `tern has no folder src/reef under
@@ -3706,11 +3747,11 @@ account can't enter is refused before anything runs, that account
 judged before its launcher's, as `` tern can't begin this in
 /home/worker, since its node starts it as account 1000 (mycelium),
 which can't enter /home/worker; ask again naming a folder that
-account can enter too: --folder /tmp names one on every machine ``;
+account can enter too: --folder /var/empty names one ``;
 and one that would begin in what is no folder, as a home the
 machine's records name that isn't there, is refused as `` tern can't
 begin this in /home/worker, which is no folder there; ask again
-naming a folder that is: --folder /tmp names one on every machine ``.
+naming a folder that is: --folder /var/empty names one ``.
 A room beside's run, which may name no folder, is told neither: it
 begins in the scratch of its quest or is refused as beginning
 nowhere. Where the account its launcher runs it as can't enter that
@@ -3729,7 +3770,11 @@ its folder, as the kernel answers the node, a list of who may enter a
 folder counted with its bits: `` tern can't begin this in
 /home/worker, since its node holds it as account 1000 (mycelium),
 which can't enter /home/worker; ask again naming a folder that
-account can enter too: --folder /tmp names one on every machine ``.
+account can enter too. Where the work lies in none, or the start
+named none and tern chose this one, what mends it is /home/worker
+opened to that account on tern, which is for whoever keeps tern to
+bring about: a session that meets this tells its orchestrator, as a
+finding ``.
 A worker machine opens its worker's home to
 the node's account, or a start naming no folder is refused so there.
 The answer is the `machine`, the `held`
@@ -5500,7 +5545,12 @@ or waits its turn is not told. A lane held on another machine is
 judged by less, as a link says only that a session ended: it is told,
 as `ended, and how is kept on <machine>, not said to this node`, with
 when its presence was last written, once the node has known it gone
-for ten minutes, where its presence didn't say `parked`, carries no
+for ten minutes, where its presence didn't say `parked` (a link takes
+`parked` from the last presence it tells of a park of its machine's
+own that names no `wake`, saying `ended` there at the time the hold it
+parked in ended, once the end its node kept of that hold says the
+hold's program ran as its `owner.pid`, began by its `at` and ended no
+earlier, so nothing is left to start it), carries no
 `unreachableSince` (a session given up after its link dropped, which
 nothing said ended), its id is present on no machine, no later
 presence of its id went from another machine (a lane carried on is
@@ -8980,8 +9030,9 @@ starts in the folder opened, not by its path again, so a link
 swapped since leads it nowhere else, and the record of runs keeps
 that folder as `entered` and the quests as a list, `spared`. Any
 other agent's run from another machine starting in a work tree, or
-in a folder the node can't open or its account may not enter, is
-refused, saying why there and in the node's log, and runs nothing.
+in a folder the node can't open, or its account may not enter, or of
+which that can't be asked, is refused, saying why there and in the
+node's log, and runs nothing.
 The folder is opened by its path alone, which asks nothing of the folder
 itself, and once open it is asked whether the node's account may enter
 it, as a worker machine's node may enter its worker's home and may not

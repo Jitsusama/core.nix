@@ -43,13 +43,17 @@
 # A package may follow a ref of its repository in place of its branch's
 # head (`follows`): it takes the commit the ref names, once that is on
 # the branch's own line and at or past what is installed, and stays
-# where it is while the ref names nothing past it (src/follows.rs). It
-# is for a repository whose gate moves a ref to the newest landing it
-# judged whole, so a machine that updates between switches, as a Mac
-# does, takes by itself only what that ref named. The ref says no more
-# than whoever may push to the repository does. It is for the days until
-# the harness is in this repository: after that what a machine follows
-# is this repository's main, and no ref is kept here for it.
+# where it is while the ref names nothing past it. What is installed
+# that the branch no longer holds, as after the package turned to a
+# repository without its history or its branch was wound back, gives way
+# to what the ref names, and the update says it crossed and keeps that on
+# file, where `pi-packages status` says the last (src/follows.rs,
+# src/crossing.rs). It is for a repository whose gate moves a ref to the
+# newest landing it judged whole, so a machine that updates between
+# switches, as a Mac does, takes by itself only what that ref named. The
+# ref says no more than whoever may push to the repository does. Once the
+# harness is in this repository, the ref a machine follows is one of this
+# repository's.
 {
   config,
   lib,
@@ -198,8 +202,14 @@ in
         The mirror kept at that place is the holding repository's from
         then on, so what reads it as the package's own history turns
         with this. A commit an update is told to take is weighed against
-        the one installed, so the holding repository must hold the
-        package's history, as one that merged it in does. One folder
+        the one installed where the holding repository holds the
+        package's history, as one that merged it in does. Where it
+        holds the files alone, nothing says the commit taken is the
+        newer: a package that follows a ref takes what the ref names
+        there, one that follows none its branch's head, and either
+        says in its update that it crossed and keeps that on file,
+        where `pi-packages status` says the last. Until the ref names a
+        commit there, the version installed stays as it is. One folder
         turned to another of the same repository is installed at the
         new folder's next move.
       '';
@@ -228,16 +238,22 @@ in
         the commit that ref names and not the branch's head: only one
         the branch's own line stood at, and never one behind what is
         installed, which stays until the ref names a commit at or past
-        it. A ref that names nothing yet moves nothing, and installs
-        nothing where the package has no version. A package not named
-        here follows its branch's head.
+        it. The one exception is a version the branch no longer holds,
+        as after the branch was made again or wound back, or the
+        package turned to a repository without its history
+        (`folders`): no commit the ref can come to name is past it, so
+        the ref's commit is taken, an older one among them, and the
+        update says it crossed and keeps that on file, where
+        `pi-packages status` says the last. A ref that names nothing
+        yet moves nothing, and installs nothing where the package has
+        no version. A package not named here follows its branch's
+        head.
 
         It is for a repository whose gate moves a ref to the newest
         landing it judged whole; whoever may push to the repository may
-        move the ref too, so it says no more than they do. It is for
-        the days until the harness is
-        in this repository: after that what a machine follows is this
-        repository's main, and no ref is kept here for it. A package in
+        move the ref too, so it says no more than they do. Once the
+        harness is in this repository, the ref a machine follows is one
+        of this repository's. A package in
         `folders` may be named here too, and follows the ref of the
         repository that holds its folder.
       '';

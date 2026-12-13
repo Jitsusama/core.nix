@@ -131,7 +131,7 @@ What holds it together:
    mounted wherever the sites are imported, says it isn't live and why,
    as the kit's `status.ts` words it, rather than failing, and where it
    draws nothing says in its own words what is missing, as the disk's
-   says no disk-account daemon runs on this machine: one that imports
+   says its daemon's socket isn't there: one that imports
    the sites without the daemon's module, which the workstation role
    brings to every account, or one whose socket is gone. Its feed asks at
    the socket its daemon's unit listens on, read from one file where

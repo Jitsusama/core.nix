@@ -44,7 +44,11 @@ src/hindsight.rs roomier of a machine: with more space for more work
 src/hindsight/filled.rs room how much more a machine can take
 src/networks/tests.rs Roomy a made-up quest's name, for a long folder
 src/networks/tests.rs roomy a made-up quest's key, for a long folder
+src/node/ended/either_name.rs seats a kept file's earlier name, still read and written
+src/node/ended/tests/either_name.rs seats a kept file's earlier name and its reader's module
 src/node/sensing/tests/waited.rs room how many more a line of sensing can take
+src/node/tests/agent_machines.rs Rooms the request's earlier word, still answered
+src/node/tests/agent_machines.rs rooms an answer's earlier key and a file's earlier name
 src/placement.rs headroom how far a machine is from full, which placement ranks by
 src/placement.rs roomier of a machine: with more space for more work
 src/placement.rs roomiest of a machine: with the most space for more work
@@ -58,7 +62,7 @@ src/stand_in.rs ROOMY of a folder's path: short enough for a socket's
 src/within.rs Room how much more a machine can take
 src/within.rs room how much more a machine can take
 tests/asked.rs room an old form of a machine's name, written so a case refuses it in help
-tests/asked.rs rooms a form the case refuses, to hold that no help says it
+tests/asked.rs rooms a form a case refuses in help, and the word the command is typed by
 tests/featured.rs ROOMY of a folder's path: short enough for a socket's
 tests/gone.rs ROOMY of a folder's path: short enough for a socket's
 tests/held.rs ROOMY of a folder's path: short enough for a socket's

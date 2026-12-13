@@ -166,6 +166,13 @@ areas sharing one would hide one from a reader:
   about as often as while the same messages are folded with no lock
   at all, as it couldn't were the lock held while the fold read; held
   by that share, with no clock.
+- `read_abreast.rs`: a long read of the messages a store holds, made
+  by sixteen readers at once. Sixteen reads begin while every read is
+  held and no more are ever under way; messages read while an earlier
+  one's read waits are kept in the order of their ids; held by what
+  waits at the store, with no clock. A read of fewer than 512 is
+  made by one reader, and a message whose read fails is left out
+  with every other kept.
 - `stood_asked.rs`: a room saying how the take of the build it runs
   went. The build and its commit, when it was taken and proved, how
   often its node started on it since, the sessions it held before and
@@ -305,13 +312,23 @@ areas sharing one would hide one from a reader:
   found of it and what the book names that hold. Nothing is kept of
   a presence that is gone, and a judgement after another hand set
   the sessions gives the state every one.
+- `missions_told.rs`: what a node's log is told of a mission that
+  is not kept. Why, once of a session and a way it failed, in the
+  judging's words and with nothing the mission held, for as long as
+  the node holds the session's presence: one whose presence went is
+  told of anew when it comes back failing the same way, and one a
+  short reading left out is not. Of 1,024 sessions at once: the
+  log says once that it is full and again only after it had room
+  and filled, and the 1,025th is told of once the first has left.
 - `told_shut.rs`: what a shut launcher's watch hears through a
   running node of a session whose presence moves. Nothing while it
   moves only what a harness says as the session works; one line,
   holding the session as it stands, once it moves a field the
   launcher reads shut. And the record of a session the node first
   sees in a fence says another digest, since the node lays that on
-  the record itself.
+  the record itself, while its mission moves none: a session's
+  record says one digest with a mission, with another and with
+  none, and its cell's says no digest at all.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold
@@ -385,7 +402,10 @@ areas sharing one would hide one from a reader:
   stand name, and one a single presence names is told all the same.
   A lane whose presence reads as of a process that
   ended, as one a node before this kept, senses nothing until its
-  process presents it, and no sense of a parked lane is gathered.
+  process presents it, and no sense of a parked lane is gathered. A
+  lane whose account is its own, whose presence its node kept for a
+  parked hold, keeps the senses it held at its hold's fence while
+  that hold stays parked, the node's mark standing for its park.
 - `shares_quest.rs`: a share of a quest made on a room that a seat
   there asks of its own node's worker socket. The node shares one
   whose record is a folder of its own quests, with its handover
@@ -504,6 +524,10 @@ areas sharing one would hide one from a reader:
   make booked; a machine nobody booked is lent nothing; and the log
   says once when a line read ahead of a start's waits lends it
   nothing at its placing.
+- `agent_machines.rs`: the machines made for agents to share, as a
+  node is asked of them by either of the request's two words. It
+  answers each in the word it was asked in, key for key, and judges
+  an ask alike whichever word brought it.
 - `made_as_copies.rs`: a machine made under the name of the machine
   that keeps copies. A start whose make a provider names so is
   refused and the machine asked released, one the book holds from
@@ -545,7 +569,9 @@ areas sharing one would hide one from a reader:
   that would begin in a folder the node's own account can't enter, or
   in what is no folder, is refused before it runs. A run a machine
   beside hands on, refused the scratch its launcher's account can't
-  enter, is told what mends it and no folder to ask with.
+  enter, is told what mends it and no folder to ask with. A refusal
+  that holds a line break, a quote and a backslash is one line of
+  the node's log, its break escaped.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
@@ -939,15 +965,30 @@ areas sharing one would hide one from a reader:
   ninth is refused in words of its own. A follow asked on its own
   machine stands past 300 seconds, and an hour on, with the one
   reader it began with; an asker of one that takes no line for 30
-  seconds is hung up on, the log saying so once by what it asked,
-  and asking again after the last entry it took loses none; a
-  reader that ends badly under a follow fails it in the reader's
-  own last words, a second on at the latest where what it started
-  holds its error stream open. A follow that stands is cut at the
-  beat after the record shows its session on another machine,
-  after the last entry said whole or naming none, said no `Quiet`
-  after it, its reader ended, and asked again it is that machine's
-  to answer. Each time passes on a clock the case holds.
+  seconds is hung up on, not a moment short of them and a moment
+  past them, on a clock the case holds from before the line was
+  begun, the log saying so once by what it asked, and asking
+  again after the last entry it took loses none. Each time passes
+  on a clock the case holds.
+- `entries_ended.rs`: what ends a follow that stands. A reader
+  that ends badly under a follow fails it in the reader's own last
+  words, a second on at the latest where what it started holds its
+  error stream open, and within a case's patience where that
+  writes there without end, the turn it held another's. The log
+  says how the reader ended, by its status or its signal, and none
+  of its words, though they name a session and quote an entry. The
+  words are the last 256 bytes of the reader's last line, after
+  `...` where the line was longer, though it wrote a mebibyte. The
+  same second holds a read made over a link; an asker that left
+  within it leaves the log saying the failure; a reader that ended
+  well is said to have at once, whatever holds its error stream. A
+  follow that stands is cut at the beat after the record shows its
+  session on another machine, once that beat was said: after the
+  last entry said whole, after the entry it named or naming none,
+  nothing said after it, its reader ended, and asked again it is
+  that machine's to answer. An asker that reads nothing of a
+  follow at rest is hung up on having been written 32 lines at the
+  most, the log naming it by what it asked, after no entry.
 - `entries_paged.rs`: a page of a session's entries asked of a
   node. An ask for the last entries alone is handed the reader as
   said, with no word it left out; a reader's first line that names

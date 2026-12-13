@@ -5,7 +5,10 @@
 //! own wake file for that question ([`crate::wake::wake`]), as a sender
 //! here wakes a parked peer it questions. The question goes to an
 //! address the park's own marker says it answers to, never to one only
-//! its presence says, so no other cell is asked of what it senses.
+//! its presence says, so no other cell is asked of what it senses;
+//! where the park is one the node kept the presence of, for a session
+//! whose marker is in an account of its own, the address that kept
+//! presence goes by, which is the node's own word of it.
 //!
 //! Only a move the node's own reader, the person's own login or, on a
 //! room, the machine that made it said rouses a cell: one a room's lane
@@ -201,9 +204,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 }
 
-/// The address `park`'s cell is asked at: the one of those its marker
-/// says it answers to that its records' `cell` names, ignoring case,
-/// or else the first; none where that isn't letters and digits alone.
+/// The address `park`'s cell is asked at: the one of those its marker,
+/// or the presence the node kept of it, says it answers to that its
+/// records' `cell` names, ignoring case, or else the first; none where
+/// that isn't letters and digits alone.
 fn asked_at<'a>(park: &'a Parked, cell: &str) -> Option<&'a str> {
     let named = |address: &&String| address.eq_ignore_ascii_case(cell);
     let address = (park.addresses.iter().find(named)).or(park.addresses.first())?;

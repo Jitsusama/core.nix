@@ -31,15 +31,12 @@ export const CODE_RULES = "tests/package/code";
 export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
 	"linters-stay-on.test.ts",
-	"names-stay-out.test.ts",
 	"package-files.ts",
 ];
 /** The long-file rule's list on main: nothing waits. */
 export const LONG_LIST = `${CODE_RULES}/long-files-waiting.txt`;
 /** The suppression rule's list, whose one line on main is OLD's. */
 export const SUPPRESSION_LIST = `${CODE_RULES}/suppressions-waiting.txt`;
-/** The names rule's list on main: nothing waits. */
-const NAMES_LIST = `${CODE_RULES}/names-waiting.txt`;
 /** A script on main that turns shellcheck off once, and waits. */
 export const OLD = "scripts/old.sh";
 /** A script that turns shellcheck off once. */
@@ -85,7 +82,6 @@ export function judgedOnMain(): Record<string, string> {
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",
 		[SUPPRESSION_LIST]: suppressionList(`${OLD} 1`),
-		[NAMES_LIST]: "# Nothing waits.\n",
 		[OLD]: LOOSE,
 	};
 	for (const rule of COUNT_RULES) {

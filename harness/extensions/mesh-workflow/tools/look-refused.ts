@@ -36,6 +36,14 @@ import { type Answer, answer } from "./local.ts";
 export const REFUSED_LINE = "show_person refused:";
 
 /**
+ * The line kept for a look that asks his go and was taken for the
+ * stake it says, counted beside the refusal it would have met: were
+ * every such look to pass by its stake, the rule would hold nothing.
+ */
+const PASSED_BY_STAKE =
+	"show_person passed: a look that asks his go, by its stake";
+
+/**
  * What show_person answers where this pi keeps no look list. No call
  * of the session's makes the folder, and it isn't the person's to
  * make, so it names who is told and the call that tells them.
@@ -77,6 +85,8 @@ interface Refusals {
 		quests: string | undefined,
 		quest: string | undefined,
 	): Answer;
+	/** Note, as a refusal is noted, a look kept for the stake it says. */
+	passedByStake(quests: string | undefined, quest: string | undefined): void;
 	/**
 	 * Keep in each quest's harness log the refusals met since the last
 	 * keeping, a line for each, with how often where more than once.
@@ -91,27 +101,33 @@ interface Refusals {
 export function refusalsMet(
 	keepLine: (dir: string, line: string) => unknown = appendHarnessLog,
 ): Refusals {
-	// By a quest's folder, then by which refusal, how often.
+	// By a quest's folder, then by the line to keep, how often.
 	const met = new Map<string, Map<string, number>>();
+	const note = (
+		line: string,
+		quests: string | undefined,
+		quest: string | undefined,
+	) => {
+		if (!(quests && quest && isQuestId(quest))) return;
+		const dir = join(quests, quest);
+		const lines = met.get(dir) ?? new Map<string, number>();
+		lines.set(line, (lines.get(line) ?? 0) + 1);
+		met.set(dir, lines);
+	};
 	return {
 		answer(refused, quests, quest) {
-			if (quests && quest && isQuestId(quest)) {
-				const dir = join(quests, quest);
-				const which = whichRefusal(refused);
-				const refusals = met.get(dir) ?? new Map<string, number>();
-				refusals.set(which, (refusals.get(which) ?? 0) + 1);
-				met.set(dir, refusals);
-			}
+			note(`${REFUSED_LINE} ${whichRefusal(refused)}`, quests, quest);
 			return answer(`⊘ Nothing was added. ${refused}`);
 		},
+		passedByStake: (quests, quest) => note(PASSED_BY_STAKE, quests, quest),
 		keep() {
 			const waiting = [...met];
 			met.clear();
-			for (const [dir, refusals] of waiting) {
-				for (const [which, times] of refusals) {
+			for (const [dir, lines] of waiting) {
+				for (const [line, times] of lines) {
 					const often = times > 1 ? ` (${times} times in one run)` : "";
 					try {
-						keepLine(dir, `${REFUSED_LINE} ${which}${often}`);
+						keepLine(dir, `${line}${often}`);
 					} catch {
 						// The line is a count for later. A log that can't be
 						// written, its quest's lock held past its wait or its

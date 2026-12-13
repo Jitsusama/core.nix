@@ -123,6 +123,34 @@ impl Skiff {
             .await;
     }
 
+    /// Asks skiff's end, as `ask`, to follow the entries of the
+    /// session `s1`.
+    async fn asked_to_follow(&mut self, ask: u64) {
+        let asked = json!({"session": "s1", "follow": true});
+        self.hears(&json!({"Entries": {"ask": ask, "asked": asked}}))
+            .await;
+    }
+
+    /// The next `many` asks for entries skiff's node is put, as how
+    /// many of them follow and how many don't: each is put by a
+    /// connection of its own, so they come in no order.
+    async fn node_asked_next(&mut self, many: usize) -> (usize, usize) {
+        let (mut follow, mut read) = (0, 0);
+        for nth in 0..many {
+            let asked = tokio::time::timeout(PATIENCE, self.asks.recv())
+                .await
+                .unwrap_or_else(|_| panic!("its node is put ask {nth} of {many}"))
+                .expect("the node tells");
+            if asked == for_machine("kestrel", true) {
+                read += 1;
+            } else {
+                assert_eq!(asked, to_follow_for("kestrel"), "ask {nth} its node is put");
+                follow += 1;
+            }
+        }
+        (follow, read)
+    }
+
     /// The next skiff's end says of entries: for which ask, and
     /// what, as JSON.
     async fn entered(&mut self) -> (u64, Value) {
@@ -173,6 +201,14 @@ fn for_machine(from: &str, made: bool) -> Value {
     if made {
         asked["EntriesFor"]["made"] = json!(true);
     }
+    asked
+}
+
+/// An ask to follow as skiff's node is put it for `from`, the
+/// machine that made skiff.
+fn to_follow_for(from: &str) -> Value {
+    let mut asked = for_machine(from, true);
+    asked["EntriesFor"]["asked"]["follow"] = json!(true);
     asked
 }
 
@@ -346,6 +382,176 @@ async fn a_third_ask_for_entries_at_once_is_refused_until_one_is_let_go() {
         .await
         .expect("its node is asked again");
     assert_eq!(asked, Some(for_machine("kestrel", true)));
+}
+
+#[tokio::test]
+async fn follows_that_stand_leave_both_turns_of_a_read_free() {
+    // Proves a follow takes none of the turns a read has: with two
+    // that stand, two reads are put to the node all the same, and
+    // the third read is the one refused, in the reads' own words.
+    let mut skiff = skiff_reading(Carrier::Maker, vec![ENTERING.to_owned()], true).await;
+    skiff.asked_to_follow(1).await;
+    skiff.asked_to_follow(2).await;
+    skiff.asked(3).await;
+    skiff.asked(4).await;
+    skiff.asked(5).await;
+    assert_eq!(
+        skiff.entered().await,
+        (
+            5,
+            json!({"Failed":
+                "skiff answers 2 asks for a session's entries over one link at once, the \
+                 most: ask again once one has ended"
+            })
+        ),
+        "the first of them refused is the third read, in the words of the reads' count"
+    );
+    assert_eq!(
+        skiff.node_asked_next(4).await,
+        (2, 2),
+        "how many follows and how many reads its node was put"
+    );
+    assert_eq!(
+        skiff.node_asked(),
+        [Value::Null; 0],
+        "and the third read never is"
+    );
+}
+
+#[tokio::test]
+async fn a_ninth_follow_at_once_is_refused_until_one_is_let_go() {
+    // Proves follows are counted over one link, eight of them, and
+    // that one past it is refused at once in words that say what
+    // its asker does, its node put nothing for it.
+    let mut skiff = skiff_reading(Carrier::Maker, vec![ENTERING.to_owned()], true).await;
+    for ask in 1..=9 {
+        skiff.asked_to_follow(ask).await;
+    }
+    assert_eq!(
+        skiff.entered().await,
+        (
+            9,
+            json!({"Failed":
+                "skiff answers 8 asks to follow a session's entries over one link at once, \
+                 the most: ask without following, and follow again once one has ended"
+            })
+        ),
+        "the first of them refused is the ninth, saying how many and what to ask"
+    );
+    assert_eq!(
+        skiff.node_asked_next(8).await,
+        (8, 0),
+        "how many follows and how many reads its node was put"
+    );
+    assert_eq!(
+        skiff.node_asked(),
+        [Value::Null; 0],
+        "and the ninth never is"
+    );
+    skiff.hears(&json!({"Unentries": {"ask": 1}})).await;
+    tokio::time::timeout(PATIENCE, skiff.left.recv())
+        .await
+        .expect("its end hangs up on its node")
+        .expect("the node tells");
+    // Its turn is another follow's from then.
+    skiff.asked_to_follow(10).await;
+    assert_eq!(
+        skiff.node_asked_next(1).await,
+        (1, 0),
+        "a follow asked once one was let go is put to its node"
+    );
+}
+
+#[tokio::test]
+async fn eight_follows_that_stand_refuse_no_read() {
+    // Proves the follows' count full leaves the reads' count as it
+    // was: both reads are put to the node, and no ask is refused.
+    let mut skiff = skiff_reading(Carrier::Maker, vec![ENTERING.to_owned()], true).await;
+    for ask in 1..=8 {
+        skiff.asked_to_follow(ask).await;
+    }
+    skiff.asked(9).await;
+    skiff.asked(10).await;
+    assert_eq!(
+        skiff.node_asked_next(10).await,
+        (8, 2),
+        "how many follows and how many reads its node was put"
+    );
+}
+
+#[tokio::test]
+async fn reads_that_stand_cost_no_follow_its_turn() {
+    // Proves the follows' count is of follows alone: with both
+    // reads' turns taken, eight follows are put to the node, and the
+    // one refused is the ninth follow, in the follows' own words.
+    let mut skiff = skiff_reading(Carrier::Maker, vec![ENTERING.to_owned()], true).await;
+    skiff.asked(1).await;
+    skiff.asked(2).await;
+    for ask in 3..=11 {
+        skiff.asked_to_follow(ask).await;
+    }
+    assert_eq!(
+        skiff.entered().await,
+        (
+            11,
+            json!({"Failed":
+                "skiff answers 8 asks to follow a session's entries over one link at once, \
+                 the most: ask without following, and follow again once one has ended"
+            })
+        ),
+        "the first of them refused is the ninth follow, in the words of the follows' count"
+    );
+    assert_eq!(
+        skiff.node_asked_next(10).await,
+        (8, 2),
+        "how many follows and how many reads its node was put"
+    );
+}
+
+#[tokio::test]
+async fn a_follow_its_node_cut_gives_its_turn_to_the_next() {
+    // Proves a follow's turn is free again as its node ends it,
+    // with no word from its asker: a follow over a link is cut by
+    // its node and asked again for as long as its page stays open,
+    // so one more than the follows' count, cut one after another,
+    // are each put to the node. An end's count of follows is its
+    // node's count of those made over links, which is read here.
+    let cut = json!({"Cut": {"why": "followed for 300 s: ask again"}});
+    let says = vec![ENTERING.to_owned(), cut.to_string()];
+    let mut skiff = skiff_reading(Carrier::Maker, says, false).await;
+    let many = crate::node::entries_bounds::FOLLOWS_AFAR_AT_ONCE + 1;
+    for ask in (1..).take(many) {
+        skiff.asked_to_follow(ask).await;
+        assert_eq!(
+            skiff.entered().await,
+            (ask, cut.clone()),
+            "what skiff's end says of follow {ask}, the others before it cut"
+        );
+    }
+    assert_eq!(
+        skiff.node_asked_next(many).await,
+        (many, 0),
+        "how many follows and how many reads its node was put"
+    );
+}
+
+#[tokio::test]
+async fn a_follow_ends_at_its_node_as_its_link_ends() {
+    // Proves a follow that stands holds its reader no longer than
+    // its link does: as the other end goes, this end hangs up on
+    // its node, which ends the reader there.
+    let mut skiff = skiff_reading(Carrier::Maker, vec![ENTERING.to_owned()], true).await;
+    skiff.asked_to_follow(1).await;
+    assert_eq!(
+        skiff.node_asked_next(1).await,
+        (1, 0),
+        "the follow is put to its node"
+    );
+    skiff.far.shutdown().await.expect("the far end hangs up");
+    tokio::time::timeout(PATIENCE, skiff.left.recv())
+        .await
+        .expect("its end hangs up on its node as its link ends")
+        .expect("the node tells");
 }
 
 #[tokio::test]

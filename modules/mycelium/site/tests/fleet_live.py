@@ -1,12 +1,15 @@
 """What the map's live test reads of the page drawn from a fleet, and what each reading holds.
 
 A realm of a few short names hides what a long one shows: on a real fleet the list's names
-wrapped to four lines in a narrow column, and an opened cell's name ran out of its outline
-while its rows wrapped beside a sliver. These read the page as it is laid out, each thing's
-box, how many lines its words take and whether the page cut them, and say in words where
-that isn't what the page is held to: a row one line, a thing cut by the layout and whole one
-step in, an outline whose parts stand clear of each other, of its own edge and of the foot.
-Nothing here asks for a class to prove a thing: a class only finds what is measured.
+wrapped to four lines in a narrow column, an opened cell's name ran out of its outline
+while its rows wrapped beside a sliver, and what a cell asked of him was the smallest words
+of its row, under ties, a folder and turns set as large as its title. These read the page as
+it is laid out, each thing's box, how many lines its words take, whether the page cut them
+and what they are set in, and say in words where that isn't what the page is held to: a row
+one line, a thing cut by the layout and whole one step in, an opened cell that leads with
+its name, what it asks and its ways out, and an outline whose parts stand clear of each
+other, of its own edge and of the foot. Nothing here asks for a class to prove a thing: a
+class only finds what is measured.
 
 Each `..._faults` answers what is wrong, a line each, and nothing where all holds, so a case
 fails saying every fault at once. They read plain values and import no browser, so they can
@@ -68,6 +71,32 @@ READS = """
     };
     return [inside(0), inside(text.length - 1)];
   };
+  // What the page reads in: the reading size and the small step in px, the weight its words
+  // are set in, and the mono's own family, each read off a thing set in the theme's own word.
+  const setOf = () => {
+    const probe = document.createElement("i");
+    document.body.append(probe);
+    const read = (style, what) => {
+      probe.style.cssText = style;
+      return getComputedStyle(probe)[what];
+    };
+    const set = {
+      body: Number.parseFloat(read("font-size: var(--step-body)", "fontSize")),
+      small: Number.parseFloat(read("font-size: var(--step-small)", "fontSize")),
+      weight: Number(getComputedStyle(document.body).fontWeight),
+      mono: read("font-family: var(--mono)", "fontFamily"),
+    };
+    probe.remove();
+    return set;
+  };
+  // What a thing's words are set in: how large, how heavy, upright or not, the face and ink.
+  const inkOf = (each) => {
+    const set = getComputedStyle(each);
+    return {
+      px: Number.parseFloat(set.fontSize), weight: Number(set.fontWeight),
+      upright: set.fontStyle === "normal", face: set.fontFamily, ink: set.color,
+    };
+  };
 """
 
 STILLED = """() => Promise.race([
@@ -86,18 +115,24 @@ LIST_READ = f"""() => {{{READS}
     const line = row.firstElementChild;
     const [mark, name, says, when] = ["g", "name", "says", "when"].map((part) =>
       line.querySelector(`:scope > .${{part}}`));
-    const told = (each) => ({{
-      box: boxOf(each), lines: linesOf(each), cut: cutOf(each), words: wordsOf(each),
-      cuts: getComputedStyle(each).textOverflow,
-    }});
+    // What a row's words are set in: how large, upright or not, and in which ink.
+    const told = (each) => {{
+      const set = getComputedStyle(each);
+      return {{
+        box: boxOf(each), lines: linesOf(each), cut: cutOf(each), clamped: clampedOf(each),
+        words: wordsOf(each), cuts: set.textOverflow,
+        px: Number.parseFloat(set.fontSize), upright: set.fontStyle === "normal", ink: set.color,
+      }};
+    }};
     return {{
       id: row.dataset.id,
       level: Number(row.getAttribute("aria-level")),
       open: row.getAttribute("aria-expanded") === "true",
+      tone: ["asks", "alert"].find((tone) => says?.classList.contains(tone)) ?? "",
       box: boxOf(line),
       mark: boxOf(mark.firstElementChild),
       name: told(name),
-      says: told(says),
+      says: says === null ? null : told(says),
       when: when === null ? null : told(when),
     }};
   }});
@@ -109,19 +144,21 @@ LIST_READ = f"""() => {{{READS}
     across: [root.scrollWidth, root.clientWidth],
     target: Number.parseFloat(getComputedStyle(root).getPropertyValue("--target")),
     rem: Number.parseFloat(getComputedStyle(root).fontSize),
+    set: setOf(),
   }};
 }}"""
 
 # What a thing open holds, as it is laid out, for the outline hung from a cell on the map
-# (`#opened`) or the block under a row of the list: its parts in order, how far anything in
-# it runs past its sides, its name's line where it has one, each row with its mark, what it
-# names and what it says, a plan's bars and count, a folder's two ends, each fact, each way
-# out, and round it the foot, the head's words, the map's names and the hair from a mark
-# to each name stood off it.
+# (`#opened`), a row of the list that is open, or the block under one: its parts in order,
+# how far anything in it runs past its sides, its name's line where it has one, what it asks
+# and since when, each row with its mark, what it names and what it says, a plan's bars and
+# count, each line said aside with what it names, how it stands where it asks nothing, each
+# fact, each way out, what each is set in, and round it the foot, the head's words, the
+# map's names and the hair from a mark to each name stood off it.
 BOX_READ = f"""(found) => {{{READS}
   const box = document.querySelector(found);
-  const head = box.querySelector(":scope > .line");
-  const inside = box.querySelector(":scope > .in") ?? box;
+  const head = box.querySelector(":scope > .line, :scope > button.kid");
+  const inside = box.querySelector(":scope > [role=group], :scope > .in") ?? box;
   const edge = box.getBoundingClientRect();
   // What is drawn of each thing in it: its box, less what a part round it cuts away, as a
   // row cuts the end of a name too long for it.
@@ -141,35 +178,68 @@ BOX_READ = f"""(found) => {{{READS}
     .filter((each) => each.right > each.left);
   const told = (each) => each === null ? null : ({{
     box: boxOf(each), lines: linesOf(each), cut: cutOf(each), clamped: clampedOf(each),
-    words: wordsOf(each), ends: endsOf(each),
+    words: wordsOf(each), ends: endsOf(each), ...inkOf(each),
   }});
   const part = (of, name) => of.querySelector(`:scope > ${{name}}`);
+  const asked = part(inside, ".ask");
+  // What an ask says less since when, which follows it in a part of its own.
+  const lessSince = (each) => {{
+    const copy = each.cloneNode(true);
+    copy.querySelector(".since")?.remove();
+    return wordsOf(copy);
+  }};
   return {{
     panel: boxOf(box),
     scrolls: [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight],
     parts: [...(head === null ? [] : [head]), ...inside.children]
       .filter((each) => each.checkVisibility())
-      .map((each) => ({{ words: wordsOf(each).slice(0, 40), box: boxOf(each) }})),
+      .map((each) => ({{
+        words: wordsOf(each).slice(0, 40), box: boxOf(each), kind: each.classList[0],
+      }})),
     past: [
       Math.max(0, ...drawn.map((each) => each.right - edge.right)),
       Math.max(0, ...drawn.map((each) => edge.left - each.left)),
     ].map((far) => Math.round(far * 10) / 10),
     name: head === null ? null : told(part(head, ".name")),
-    says: head === null ? null : told(part(head, ".says")),
+    says: head === null || part(head, ".says") === null ? null : told(part(head, ".says")),
     when: head === null || part(head, ".when") === null ? null : told(part(head, ".when")),
+    ask: asked === null ? null : {{
+      ...told(asked), words: lessSince(asked),
+      tone: ["asks", "alert"].find((tone) => asked.classList.contains(tone)) ?? "",
+      since: told(asked.querySelector(".since")),
+    }},
     kids: [...inside.querySelectorAll(":scope > .kid")].map((kid) => ({{
       box: boxOf(kid),
       mark: boxOf(part(kid, ".g").firstElementChild),
       what: told(part(kid, ".what") ?? part(kid, ".name")),
       says: told(part(kid, ".says")),
-      folder: part(kid, ".says").querySelector("bdi") !== null,
       bars: kid.querySelector(".bars") === null ? null : boxOf(kid.querySelector(".bars")),
       count: told(kid.querySelector(".count")),
     }})),
-    facts: [...inside.querySelectorAll(":scope > .fact > span:not(.sep)")].map(told),
-    fact: told(part(inside, ".fact")),
+    // A line said aside: what it is of, its mark, its words as they are set and how many
+    // lines they take, and each thing it names, with where it leads, what resting on it
+    // says, whether the layout cut it and how tall a press it takes.
+    asides: [...inside.querySelectorAll(":scope > .aside")].map((line) => ({{
+      kind: line.classList[1],
+      box: boxOf(line),
+      mark: boxOf(part(line, ".g").firstElementChild),
+      said: told(part(line, ".said")),
+      names: [...line.querySelectorAll("a")].map((name) => ({{
+        ...told(name), cut: cutOf(name.firstElementChild),
+        href: name.getAttribute("href"), title: name.getAttribute("title"),
+        press: Number.parseFloat(getComputedStyle(name, "::before").height),
+      }})),
+    }})),
+    stands: told(part(inside, ".fact.stands")),
+    facts: [...inside.querySelectorAll(":scope > .fact:not(.stands) > span:not(.sep)")]
+      .map(told),
+    fact: told(part(inside, ".fact:not(.stands)")),
     ways: [...inside.querySelectorAll(":scope > .ways a")].map(told),
     waysLine: part(inside, ".ways") === null ? null : boxOf(part(inside, ".ways")),
+    said: wordsOf(box),
+    target: Number.parseFloat(getComputedStyle(document.documentElement)
+      .getPropertyValue("--target")),
+    set: setOf(),
     foot: boxOf(document.querySelector("#asof")),
     headWords: boxOf(document.querySelector(".page-head .purpose")),
     names: [...document.querySelectorAll("#names text")].map((each) => (
@@ -258,15 +328,25 @@ DOTS_READ = """(found) => {
 
 # How near two measures must stand to be taken as one, in px.
 NEAR = 1
+# How near two sizes of type must be to be taken as one, in px: what rounding leaves.
+SAME = 0.05
+# How far a small mark's middle may stand from its line's first line's and be on it, in px:
+# the line is taller than the mark by its leading.
+MARK_NEAR = 6
 # The most lines the foot's line takes of a fleet at rest in a desk's window, however narrow.
 FOOT_LINES = 2
 # How far a plan's bars may stand off its words' line and be on it still, in px: they are
 # shorter than the words and stand on their baseline.
 BARS_NEAR = 4
-# The most lines an opened cell's name takes before the page cuts it.
-NAME_LINES = 2
+# The most lines a row at rest takes to say what it asks of him before the page cuts it.
+ASK_LINES = 2
 # How tall a row inside a thing open may stand at a desk, in rem: the look's 36 px.
 KID_REM = 2.25
+# The order an opened cell's parts come in under its name, by what each is: what it asks,
+# its ways out, what it is for, its rows, and last what is said aside and its facts.
+ORDER = ("ask", "ways", "for", "kid", "aside", "fact")
+# The parts of it that are said aside: its plumbing, which is small and quiet.
+ASIDE = ("aside", "fact")
 
 
 def tall(box: Box) -> float:
@@ -345,10 +425,35 @@ def folds(row: Reading) -> bool:
     return str(row["id"]).startswith(("f:", "more:"))
 
 
+def asks_faults(row: Reading, set_in: Reading) -> list[str]:
+    """Say where a row at rest that asks, or tells of trouble, doesn't say it to be read.
+
+    What it asks is at the reading size or over, upright, and on two lines at the most
+    before the page cuts it; a row that does neither says its note small and aside.
+    """
+    says = row["says"]
+    if row["tone"] == "":
+        quiet = says["px"] <= set_in["small"] + SAME and not says["upright"]
+        return [] if quiet or not says["words"] else [f"{row['id']}: a quiet note is set large"]
+    faults: list[str] = []
+    if says["px"] < set_in["body"] - SAME:
+        faults.append(
+            f"{row['id']}: what it asks is {says['px']} px, under the reading size, "
+            f"{set_in['body']}"
+        )
+    if not says["upright"]:
+        faults.append(f"{row['id']}: what it asks is said aside, in italic")
+    if says["lines"] > ASK_LINES:
+        faults.append(f"{row['id']}: what it asks takes {says['lines']} lines")
+    return faults
+
+
 def rows_faults(read: Reading) -> list[str]:
     """Say which rows of a desk's list aren't one line a target tall, set as the list's are.
 
-    A row that is open is one step in, where what was cut is whole, so it may take more.
+    A row that is open is one step in, where what was cut is whole, so it may take more. A
+    row that asks says it to be read, on two lines where one can't hold it, and is taller by
+    that line and no more; its mark stands on its first line, where its name is.
     """
     faults: list[str] = []
     rows: list[Reading] = read["rows"]
@@ -356,17 +461,27 @@ def rows_faults(read: Reading) -> list[str]:
         name, says, when = row["name"], row["says"], row["when"]
         if row["open"] and not folds(row):
             continue
-        if name["lines"] != 1 or says["lines"] > 1:
+        faults += asks_faults(row, read["set"])
+        asked = ASK_LINES if row["tone"] else 1
+        if name["lines"] != 1 or says["lines"] > asked:
             faults.append(
                 f"{row['id']}: its name takes {name['lines']} lines and what it says "
                 f"{says['lines']}"
             )
-        if abs(tall(row["box"]) - read["target"]) > NEAR:
-            faults.append(f"{row['id']}: {tall(row['box'])} px tall, not a target")
-        if abs(middle(row["mark"]) - middle(row["box"])) > NEAR:
+        line = tall(name["box"])
+        over = tall(row["box"]) - read["target"] - (max(1, says["lines"]) - 1) * line
+        if abs(over) > NEAR + 1:
+            faults.append(
+                f"{row['id']}: {tall(row['box'])} px tall, {over:.1f} px off a target and "
+                f"the lines it takes"
+            )
+        # A row's first line is its middle where it is one line, and its name's where what
+        # it asks took a second.
+        first = middle(row["box"]) if says["lines"] <= 1 else middle(name["box"])
+        if abs(middle(row["mark"]) - first) > NEAR + 1:
             faults.append(
                 f"{row['id']}: its mark's middle is at {middle(row['mark'])} px and its "
-                f"line's at {middle(row['box'])}"
+                f"first line's at {first}"
             )
         if name["box"][2] > says["box"][0] + NEAR:
             faults.append(f"{row['id']}: its name runs under what it says")
@@ -383,7 +498,10 @@ def rows_faults(read: Reading) -> list[str]:
 
 
 def phone_faults(read: Reading) -> list[str]:
-    """Say which rows of a phone's list aren't a name over what it says, each one line."""
+    """Say which rows of a phone's list aren't a name over what it says, each one line.
+
+    But for what a row asks of him, which is said to be read there too: two lines at the most.
+    """
     faults: list[str] = []
     rows: list[Reading] = read["rows"]
     left, _, right, _ = read["tree"]
@@ -391,7 +509,8 @@ def phone_faults(read: Reading) -> list[str]:
         name, says = row["name"], row["says"]
         if row["open"] and not folds(row):
             continue
-        if name["lines"] != 1 or says["lines"] > 1:
+        faults += asks_faults(row, read["set"])
+        if name["lines"] != 1 or says["lines"] > (ASK_LINES if row["tone"] else 1):
             faults.append(
                 f"{row['id']}: its name takes {name['lines']} lines and what it says "
                 f"{says['lines']}"
@@ -434,13 +553,96 @@ def measure_faults(read: Reading, most_rem: float, name_rem: tuple[float, float]
     return faults
 
 
+def led_faults(read: Reading, *, desk: bool = True) -> list[str]:
+    """Say where an opened cell doesn't lead with its name, what it asks and its ways out.
+
+    The order of the eye: its name whole, then what it asks at the reading size or over,
+    upright and whole, since when after it and smaller; then its ways out; then what it
+    holds; and last what is said aside, each line no larger than the small step and no
+    heavier than the page's words, in the mono only where it names a place by identifiers,
+    one line tall at a desk (`desk`), each thing it names taking a press a target tall.
+    """
+    faults: list[str] = []
+    kinds = [each["kind"] for each in read["parts"][1:]]
+    ranks = [ORDER.index(kind) if kind in ORDER else -1 for kind in kinds]
+    if -1 in ranks or ranks != sorted(ranks):
+        faults.append(f"its parts come as {kinds}, not in the order of {ORDER}")
+    name: Reading = read["name"]
+    if name["cut"] or name["clamped"]:
+        faults.append(f'its name is cut: "{name["words"]}"')
+    quiet: list[Reading] = [each["said"] for each in read["asides"]]
+    quiet += [each for each in (read["stands"], read["fact"]) if each is not None]
+    return faults + asked_faults(read, quiet) + aside_faults(read, quiet, desk=desk)
+
+
+def asked_faults(read: Reading, quiet: list[Reading]) -> list[str]:
+    """Say where what an opened cell asks isn't set to be read, over all that is said aside.
+
+    At the reading size or over and no larger than its name, upright, whole, no smaller than
+    any of the `quiet` lines, and since when after it smaller than it is.
+    """
+    ask: Reading | None = read["ask"]
+    if ask is None:
+        return []
+    faults: list[str] = []
+    name: Reading = read["name"]
+    if ask["px"] < read["set"]["body"] - SAME:
+        faults.append(f"what it asks is {ask['px']} px, under the reading size")
+    if not ask["upright"]:
+        faults.append("what it asks is said aside, in italic")
+    if ask["cut"] or ask["clamped"]:
+        faults.append(f'what it asks is cut: "{ask["words"]}"')
+    if ask["px"] > name["px"] + SAME:
+        faults.append(f"what it asks, {ask['px']} px, is larger than its name, {name['px']}")
+    faults += [
+        f'what it asks, {ask["px"]} px, is smaller than "{each["words"]}", {each["px"]} px'
+        for each in quiet
+        if each["px"] > ask["px"] + SAME
+    ]
+    since: Reading | None = ask["since"]
+    if since is not None and since["px"] >= ask["px"]:
+        faults.append(f"since when, {since['px']} px, is as large as what it asks")
+    return faults
+
+
+def aside_faults(read: Reading, quiet: list[Reading], *, desk: bool) -> list[str]:
+    """Say where one of the `quiet` lines of an opened cell isn't small, light and one line.
+
+    No larger than the small step, no heavier than the page's words, one line at a desk
+    (`desk`), in the mono only where it names a place, and each name a press a target tall.
+    """
+    faults: list[str] = []
+    set_in: Reading = read["set"]
+    for each in quiet:
+        said = f'"{each["words"][:40]}"'
+        if each["px"] > set_in["small"] + SAME:
+            faults.append(f"{said} is {each['px']} px, over the small step, {set_in['small']}")
+        if each["weight"] > set_in["weight"]:
+            faults.append(f"{said} is set at {each['weight']}, heavier than the page's words")
+        if desk and each["lines"] != 1:
+            faults.append(f"{said} takes {each['lines']} lines")
+    asides: list[Reading] = read["asides"]
+    places = [line["said"] for line in asides if line["kind"] == "place"]
+    faults += [
+        f'"{each["words"][:40]}" is set in {each["face"]}'
+        for each in quiet
+        if (each["face"] == set_in["mono"]) != (each in places)
+    ]
+    return faults + [
+        f'"{each["words"][:40]}" takes a press {each["press"]} px tall'
+        for line in asides
+        for each in line["names"]
+        if not each["press"] >= read["target"]
+    ]
+
+
 def box_faults(read: Reading, *, stacked: bool = False) -> list[str]:
     """Say where a thing open doesn't hold together.
 
     Its parts stand under one another and none through the next; nothing in it runs past its
     sides; a row is one line, or on a phone (`stacked`) its words then what it says, each one
-    line; a plan's bars and count are whole on its row; a folder cut is cut at its start; each
-    fact and each way out is on one line of its own.
+    line; a plan's bars and count are whole on its row; each line said aside has its mark on
+    its words' first line; each fact and each way out is on one line of its own.
     """
     faults: list[str] = []
     parts: list[Reading] = read["parts"]
@@ -472,9 +674,12 @@ def box_faults(read: Reading, *, stacked: bool = False) -> list[str]:
         for each in ways
         if each["lines"] != 1
     ]
-    ways_line: Box | None = read["waysLine"]
-    if fact is not None and ways_line is not None and ways_line[1] < fact["box"][3] - NEAR:
-        faults.append("its ways out stand on its facts")
+    asides: list[Reading] = read["asides"]
+    faults += [
+        f"the mark of \"{each['said']['words'][:40]}\" isn't on its words' first line"
+        for each in asides
+        if abs(middle(each["mark"]) - each["said"]["box"][1] - tall(each["mark"]) / 2) > MARK_NEAR
+    ]
     return faults
 
 
@@ -493,8 +698,6 @@ def kid_faults(kid: Reading, rem: float, *, stacked: bool) -> list[str]:
         faults.append(f"the mark of \"{named}\" isn't on its words' line")
     if what["cut"] and what["ends"] != [True, False]:
         faults.append(f'"{named}" is cut, and not at its end')
-    if kid["folder"] and says["cut"] and says["ends"] != [False, True]:
-        faults.append(f'the folder of "{named}" is cut, and not at its start: {says["ends"]}')
     return faults + ([] if kid["count"] is None else plan_faults(kid, stacked=stacked))
 
 
@@ -517,22 +720,18 @@ def plan_faults(kid: Reading, *, stacked: bool) -> list[str]:
 def hung_faults(read: Reading, *, stacked: bool = False) -> list[str]:
     """Say where an outline hung from a cell on the map isn't whole and alone on its ground.
 
-    All that `box_faults` holds, and: its name inside it, on two lines at the most; what it
-    says whole; it under the head's words and over the foot's, on neither; and no name of the
+    All that `box_faults` and `led_faults` hold, and: its name inside it, whole; what it asks
+    inside it; it under the head's words and over the foot's, on neither; and no name of the
     map under it, nor the hair to one through it.
     """
-    faults = box_faults(read, stacked=stacked)
+    faults = box_faults(read, stacked=stacked) + led_faults(read, desk=not stacked)
     left, top, right, bottom = read["panel"]
     name: Reading = read["name"]
-    said: Reading = read["says"]
+    asked: Reading | None = read["ask"]
     if name["box"][0] < left - NEAR or name["box"][2] > right + NEAR:
         faults.append(f"its name, {name['box']}, runs out of it, {read['panel']}")
-    if name["lines"] > NAME_LINES or name["cut"]:
-        faults.append(f"its name takes {name['lines']} lines, or is cut at a side")
-    if said["cut"] or said["clamped"]:
-        faults.append(f'what it says is cut: "{said["words"]}"')
-    if said["box"][0] < left - NEAR or said["box"][2] > right + NEAR:
-        faults.append(f"what it says, {said['box']}, runs out of it, {read['panel']}")
+    if asked is not None and (asked["box"][0] < left - NEAR or asked["box"][2] > right + NEAR):
+        faults.append(f"what it asks, {asked['box']}, runs out of it, {read['panel']}")
     if bottom > read["foot"][1] + NEAR:
         faults.append(
             f"it ends at {bottom} px, on the foot's line, which starts at {read['foot'][1]}"
