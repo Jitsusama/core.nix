@@ -22,6 +22,7 @@ use mycelium::node::recall_bounds::{
     WORD_LONGEST, WORDS_MOST,
 };
 use mycelium::receptor::Source;
+use mycelium::run::fed;
 use mycelium::share::exchange::{
     LARGEST_FILE, MOST_BYTES, MOST_FILES, WORKER_LARGEST, kept_from_a_keeper,
 };
@@ -751,4 +752,20 @@ fn what_is_written_of_a_sessions_share_names_each_word_its_answer_says() {
             "PROTOCOL.md says, where it tells the answer: {said}"
         );
     }
+}
+
+// What a fed run's asker reads of a link another machine dialled that
+// an older build runs says whose act mends it, and whoever keeps a
+// machine goes by the page's copy: the two are laid by hand apart.
+#[test]
+fn what_is_written_of_a_fed_run_for_a_link_an_older_build_runs_is_what_the_node_says() {
+    let said = fed::afar(fed::FROM_AN_OLDER_LINK.to_owned(), ("<machine>", "<here>"));
+    let quoted = said
+        .strip_suffix(mycelium::acts::TELLS)
+        .map(str::trim_end)
+        .expect("it ends with who to tell");
+    assert!(
+        protocol().contains(&format!("`{quoted}` and who to tell")),
+        "PROTOCOL.md quotes, and then says who is told: {quoted}"
+    );
 }

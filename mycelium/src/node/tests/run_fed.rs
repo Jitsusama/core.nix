@@ -13,7 +13,9 @@
 //! A fed run placed on a machine this node dialled is fed across the
 //! link: the same bytes reach the command there, both nodes keep the
 //! count, and an asker or a link that goes before the input's end
-//! stops the command there, which reads no end.
+//! stops the command there, which reads no end. One placed on a
+//! machine that dialled this node, whose link here carries no input,
+//! is refused in words that name which machine dialled which.
 
 use std::io::{BufRead as _, Write as _};
 use std::os::unix::net::UnixStream;
@@ -21,6 +23,7 @@ use std::os::unix::net::UnixStream;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
+use super::carried::{carried, heard, node};
 use super::*;
 use crate::run::fed;
 
@@ -605,5 +608,46 @@ async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_e
     assert!(
         matches!(stopped, Ok(Ok(Ok(())))),
         "kestrel's node stops cleanly: {stopped:?}"
+    );
+}
+
+// The node's end of a link another machine dialled answers a fed run
+// itself where that link's process didn't say it carries a run's
+// input, in words that name neither machine. What the node makes of
+// them for the run's asker names both: the one that dialled, and
+// this one as where the link's process runs. Whoever keeps each goes
+// by which is which, and the link is handed nothing of the run. The
+// run is asked as the node asks one it placed on tern, by no socket:
+// no case here has a realm that places a run on a machine that
+// dialled in.
+#[tokio::test]
+async fn a_fed_run_for_a_machine_whose_link_here_carries_no_input_names_who_dialled_whom() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let older = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let run = fed_run_of("tern", "cat", 3);
+    let (_feeder, pieces) = fed::pieces();
+    let asking = run_asked::afar(&shared.asks, ("tern", "skiff"), run, Some(pieces));
+    let answered = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link that carries no input was handed {handed}"),
+        answered = asking => answered.map(drop),
+    };
+    assert_eq!(
+        answered,
+        Err(format!(
+            "the link tern dialled to skiff is run on skiff by a build from before one fed a \
+             run over a link another machine dialled, so nothing was started and none of its \
+             input was sent: the line of skiff's authorized keys that lets tern in names the \
+             program that runs that link; where that program now runs a build that feeds such \
+             a run, tern dialling skiff again mends it, which is for whoever keeps tern to \
+             bring about; where it doesn't, it running one that does comes first, which is \
+             for whoever keeps skiff; no call of mycelium's does either: {}",
+            crate::acts::TELLS
+        )),
+        "the asker reads tern as the machine that dialled and skiff as where its link runs"
     );
 }

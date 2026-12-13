@@ -384,8 +384,8 @@ async fn a_piece_said_before_this_end_takes_one_stops_the_run_which_is_said_no_e
     says(&mut far_writing, &[early]).await;
     let ended = heard_until(&mut lines, |frame| matches!(frame, Frame::Ran { .. })).await;
     let stopped = format!(
-        "the run was stopped: a piece of its input was sent before the one before it was \
-         taken: {TELLS}"
+        "the run was stopped: a piece of its input was sent before the end that runs it said \
+         it takes one: {TELLS}"
     );
     assert_eq!(
         of_the_run(ended),
@@ -451,9 +451,10 @@ async fn a_sibling_rooms_fed_run_is_refused_and_this_machines_node_is_handed_not
     assert_eq!(
         failed,
         [format!(
-            "skiff feeds no run a room beside it asks yet, so nothing was started: {TELLS}"
+            "skiff feeds no run that a worker machine beside it asks yet, so nothing was \
+             started: {TELLS}"
         )],
-        "the room is told that no run of its asking is fed here"
+        "the machine is told that no run of its asking is fed here"
     );
     assert_eq!(handed.len(), 0, "skiff's node is handed none: {handed:?}");
     let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
