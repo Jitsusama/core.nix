@@ -24,14 +24,37 @@
 # the door, and which of them the journal hears of moves with how the
 # cases are grouped into events (a council, 2026-12-12).
 #
-# Usage: marked-away-said.sh QS, QS being Quickshell's own program.
+# Then ./clocked.qml, tests/marked-away-clock.qml, whose cases say all
+# they hold themselves; and ./unsaid.qml once more over BARE, a
+# vocabulary with the mark's own words taken out, put where the shell
+# reads its words, with MARKED_AWAY_WORDS naming that stage.
+#
+# A test that waits on the piece is ended by a bound of sixty seconds,
+# and one ended so once failed with no word of its own (a council,
+# 2026-12-13): that it was the bound is said, and the log's last line
+# that opens "marked-away-unsaid: waiting" names what was waited on.
+#
+# Usage: marked-away-said.sh QS BARE, QS being Quickshell's own program
+# and BARE the vocabulary's file.
 set -euo pipefail
 
 qs=$1
-if ! timeout 60 "$qs" -p shell.qml > heard 2>&1; then
-  cat heard
-  exit 1
-fi
+bare=$2
+
+# Runs the test in the file named, its log kept in ./heard.
+ran() {
+  local ended=0
+  timeout 60 "$qs" -p "$1" > heard 2>&1 || ended=$?
+  if [ "$ended" -eq 124 ]; then
+    echo "FAIL $1 was stopped at its bound of 60 seconds, still waiting on the piece" >&2
+  fi
+  if [ "$ended" -ne 0 ]; then
+    cat heard
+    exit 1
+  fi
+}
+
+ran shell.qml
 
 # grep exits 1 where it finds none, which is an answer here.
 press="launcher: (said back at the desk|the press to say he's back ended)"
@@ -65,10 +88,7 @@ if [ "$unowned_said" != 2 ]; then
   exit 1
 fi
 
-if ! timeout 60 "$qs" -p unsaid.qml > heard 2>&1; then
-  cat heard
-  exit 1
-fi
+ran unsaid.qml
 undated="launcher: Marked Away can't say since when:"
 stamp='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z'
 grep -a -o -E "${undated}[^[:cntrl:]]*" heard > unsaid || true
@@ -82,3 +102,9 @@ LINES
   cat heard
   exit 1
 fi
+
+ran clocked.qml
+
+cp -f "$bare" launcher/words.json
+export MARKED_AWAY_WORDS=bare
+ran unsaid.qml

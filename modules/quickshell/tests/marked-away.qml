@@ -7,15 +7,14 @@
 // it with the row's note, says the whole day, how the mark comes off and
 // what it holds once each, in the words the shell ships, and first that
 // the node hasn't answered where it isn't answering, or hasn't yet
-// answered this watch whole, or is none. A mark just said, lighting the
-// piece anew, is dated, and the piece's clock then reads its minute's
-// start and runs while the piece is lit and only then; a mark a moment
-// under a minute ahead of now is dated whatever that minute was; where
-// the machine sets no knock's sound, as the shell is given it or as none
-// at all, the note promises his safe word none; and each word the piece
-// keeps of its own, for a vocabulary that leaves one out, is the shipped
-// vocabulary's. What the piece does given less, a mark with no day to
-// say or a vocabulary with no words for the mark, is
+// answered this watch whole, or is none. Where the machine sets no
+// knock's sound, as the shell is given it or as none at all, the note
+// promises his safe word none; and each word the piece keeps of its own,
+// for a vocabulary that leaves one out, is the shipped vocabulary's, the
+// drawer's sentences it hands on being every one shipped. What the piece
+// reads a mark's time against, its clock and the time its line is made,
+// is tests/marked-away-clock.qml's; and what it does given less, a mark
+// with no day to say or a vocabulary with no words for the mark, is
 // tests/marked-away-unsaid.qml's.
 //
 // Its row offers a press that says he is back where the machine's door for
@@ -39,7 +38,6 @@ import "Expect.js" as Expect
 import "launcher/Showing.js" as Showing
 import "pieces"
 import "pieces/AwayMark.js" as AwayMark
-import "When.js" as When
 
 ShellRoot {
     id: root
@@ -69,68 +67,27 @@ ShellRoot {
         return shown();
     }
 
-    // What When.js's day takes to say a mark's day, as the piece gives it.
-    readonly property var days: ({
-        yesterday: "yesterday",
-        date: (date, format) => Qt.formatDate(date, format)
-    })
-    // What a mark's side may say of `since`: read at `before`, a time
-    // taken before the piece was asked, or at now, after it. The piece
-    // reads its line between the two, so a day that turns there fails
-    // nothing.
-    function sides(since, before) {
-        return [before, Date.now()].map(now => `since ${When.moment(since, now, root.days)}`);
-    }
-
-    // A mark said a second ago that lights the piece anew, as a mark
-    // does on a desktop, where the piece has stood unlit for hours: its
-    // clock is read as it is lit. That reading is the minute's start, the
-    // grain the piece's clock is set to, and no time of the shell's own
-    // taken as the piece was made (a council, 2026-12-12). A clock left
-    // at an old reading is beyond a case: none can set the clock, and a
-    // reading milliseconds old dates this mark the same.
-    function fresh(heard) {
-        marked(false, 0, heard);
-        const before = Date.now();
-        const said = marked(true, before - 1000, heard)[1];
-        const starts = [before, Date.now()].map(now => now - now % 60000);
-        Expect.same("a mark just said that lights the piece is dated, and the piece's "
-            + "clock reads its minute's start and runs while the piece is lit and only then",
-            [sides(before - 1000, before).includes(said) ? "dated" : said,
-                starts.includes(piece.readAt) ? "the minute's start" : piece.readAt,
-                piece.ticking, marked(false, 0, heard)[0], piece.ticking],
-            ["dated", "the minute's start", true, false, false]);
-    }
-
-    // A mark stamped a moment under a minute ahead of now is inside the
-    // allowance of the time its line is made, and more than a minute
-    // ahead of the clock's minute once the run is a second into its
-    // minute: read against the minute alone it said only "on", with a
-    // reason for the journal, and no case failed (a council, 2026-12-12).
-    // No case can set the clock, and this one needs none set. That the
-    // line is made again at the tick is still read, not run.
-    function ahead(heard) {
-        const said = marked(true, Date.now() + 59000, heard);
-        Expect.same("a mark a moment under a minute ahead of now is dated, whatever the "
-            + "clock's minute last read, and bears no reason for the journal",
-            [said[1] === "on" ? "on" : "dated", piece.undated], ["dated", ""]);
-    }
-
     // The piece's own words are said only where a machine's vocabulary
     // leaves one out, so one that drifted from the shipped word, or a
     // word shipped with none of the piece's own beside it, was seen by
     // nobody (a council, 2026-12-13). The eyebrow has none: with no word
-    // for it the drawer bears no eyebrow.
+    // for it the drawer bears no eyebrow. The drawer's sentences reach it
+    // only through what the piece hands on (AwayMark.js's tells), which
+    // names each: a fifth shipped and never named there would have been
+    // dropped without a word, over the shipped vocabulary too (a later
+    // council, that day).
     function ownWords() {
+        const each = given => Object.keys(given).sort().map(name => `${name}: ${given[name]}`);
         const mark = Words.of("on:away");
         const shipped = Object.assign({}, mark.said, mark.tells,
             { outside: Words.of("verb:on:away:back").said.outside });
         delete shipped.eyebrow;
         const names = Object.keys(shipped).sort();
         Expect.same("each word the vocabulary ships for the mark and its press, thirteen, "
-            + "has one of the piece's own, the same letter for letter",
-            [names.length, names.map(name => AwayMark.own({}, name))],
-            [13, names.map(name => shipped[name])]);
+            + "has one of the piece's own, the same letter for letter, and the sentences "
+            + "the piece hands its drawer, given none, are every one the vocabulary ships",
+            [names.length, names.map(name => AwayMark.own({}, name)), each(AwayMark.tells({}))],
+            [13, names.map(name => shipped[name]), each(mark.tells)]);
     }
 
     // The node's link as the cases leave it, and what a council found
@@ -172,8 +129,6 @@ ShellRoot {
         links(long, off, held);
         Expect.same("a mark whose time is ten minutes ahead of the clock says only that it "
             + "is on", marked(true, Date.now() + 600000, heard).slice(0, 2), [true, "on"]);
-        fresh(heard);
-        ahead(heard);
         ownWords();
         // The knock's sound is the machine's to set, and with none set
         // his safe word knocks no more than a message does: the note

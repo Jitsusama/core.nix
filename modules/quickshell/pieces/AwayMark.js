@@ -1,5 +1,5 @@
 // What the Marked Away piece says of its mark (MarkedAway.qml), worked
-// out here, where a case reaches it (tests/piece-drawers.qml).
+// out here, where a case reaches it (tests/away-mark.qml).
 .pragma library
 .import "../When.js" as When
 
