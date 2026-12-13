@@ -206,3 +206,14 @@ async fn a_session_whose_id_is_no_plain_name_is_sought_no_note_and_counts_as_wai
                    sought for it and it counts as waiting on a job";
     assert_eq!(said_opening(unnamed), 1, "said once, by its id");
 }
+
+#[tokio::test]
+async fn a_notes_folder_that_isnt_there_is_no_job_out_for_any_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_told(dir.path(), None);
+
+    let waiting = waiting(&skiff, &[("s-harbour", "skiff"), ("s-quay", "skiff")]);
+
+    assert_eq!(waiting, HashSet::new(), "no folder, no note, no job out");
+    assert_eq!(said_opening("the job note"), 0, "and nothing is said of it");
+}
