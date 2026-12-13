@@ -37,7 +37,7 @@ async fn business(skiff: &Home, settled: impl Fn(&Value) -> bool) -> Value {
 // any link is ended, the node says of each machine it links what it
 // has there, so the number is read at home and not guessed.
 #[tokio::test]
-async fn a_room_is_said_with_its_living_sessions_and_an_empty_one_with_nothing() {
+async fn a_machine_is_said_with_its_living_sessions_and_an_empty_one_with_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern", "wren"], &[]);
@@ -260,7 +260,7 @@ async fn a_session_held_out_of_reach_is_counted_as_living() {
 // pull that rests a link must weigh them; this holds what is said
 // until it does.
 #[tokio::test]
-async fn a_room_that_tells_of_the_room_beside_it_is_said_with_nothing_of_that() {
+async fn a_machine_that_tells_of_the_room_beside_it_is_said_with_nothing_of_that() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);

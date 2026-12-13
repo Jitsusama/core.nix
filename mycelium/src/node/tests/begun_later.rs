@@ -140,7 +140,7 @@ fn asked_ago(dir: &Path, id: &str, seconds: i64) {
 // session that stood there when the boot took it. A return is no new
 // seat: it is begun.
 #[tokio::test]
-async fn a_return_is_begun_on_a_machine_marked_to_take_no_new_seat() {
+async fn a_return_is_begun_on_a_machine_marked_to_take_no_new_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = booted(dir.path());
     declares(&skiff, |said| {
@@ -398,7 +398,7 @@ async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
 // says why once; the look after the record is kept again begins the
 // session.
 #[tokio::test]
-async fn a_return_waits_while_nobody_keeps_its_rooms_record() {
+async fn a_return_waits_while_nobody_keeps_its_machines_record() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());
@@ -432,7 +432,7 @@ async fn a_return_waits_while_nobody_keeps_its_rooms_record() {
 // would lack either: none is begun, no line is marked and the log
 // says why once, until a look reads it.
 #[tokio::test]
-async fn a_return_waits_while_its_rooms_record_cannot_be_read() {
+async fn a_return_waits_while_its_machines_record_cannot_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());

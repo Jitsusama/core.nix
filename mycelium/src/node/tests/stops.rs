@@ -286,7 +286,7 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_keeps_no
 }
 
 #[tokio::test]
-async fn a_room_told_of_no_stops_folder_says_so_to_its_maker_alone() {
+async fn a_machine_told_of_no_stops_folder_says_so_to_its_maker_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, stops) = skiff_a_machine(dir.path());
     room.stops = None;
@@ -388,7 +388,7 @@ async fn an_id_that_names_no_file_is_refused_unread_and_never_logged() {
 }
 
 #[tokio::test]
-async fn a_rooms_stops_folder_holds_so_many_records_and_a_record_is_only_so_long() {
+async fn a_machines_stops_folder_holds_so_many_records_and_a_record_is_only_so_long() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, stops) = skiff_a_machine(dir.path());
     // Every record there is counted, whoever laid it.

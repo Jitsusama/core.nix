@@ -107,7 +107,7 @@ fn nth(nth: i32) -> u32 {
 // far cell's last turn, its process or its memory. The view says
 // those and nothing a cell's own files hold.
 #[tokio::test]
-async fn a_rooms_node_says_how_its_own_cells_stand_in_the_views_fields_alone() {
+async fn a_machines_node_says_how_its_own_cells_stand_in_the_views_fields_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path());
     let long = "t".repeat(200);
@@ -543,7 +543,7 @@ async fn a_look_at_cells_takes_a_turn_and_is_told_to_ask_again_where_none_comes(
 // asked the machine that knows where it runs; and the log named
 // what a view was asked of, which is the asker's to choose.
 #[tokio::test]
-async fn a_room_asks_above_for_a_cell_that_ended_here_and_its_log_names_none() {
+async fn a_machine_asks_above_for_a_cell_that_ended_here_and_its_log_names_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = hanging(dir.path(), "\"fence\"");
     living(&room, ("carried", "CARRD1"), &json!({"state": "parked"}));

@@ -322,7 +322,7 @@ fn a_node_from_before_the_word_is_said_so_and_sent_none_of_the_input() {
 // node's worker socket, which takes no input. The command says so,
 // with who is told, and asks nothing: no socket stands here to ask.
 #[test]
-fn a_seats_fed_run_of_a_room_beside_its_own_is_refused_with_nothing_asked() {
+fn a_sessions_fed_run_of_a_machine_beside_its_own_is_refused_with_nothing_asked() {
     let home = tempfile::tempdir().expect("a home");
     let (_all, input) = input_of(home.path(), 10);
     let ran = mycelium(

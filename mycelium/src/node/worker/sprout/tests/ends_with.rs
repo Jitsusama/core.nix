@@ -267,7 +267,7 @@ async fn an_end_asked_before_a_hold_began_again_ends_nothing_it_sprouts_since() 
 // and the node's own socket isn't a room's session's to open. It
 // ends it as that socket ends a hold for its starter.
 #[tokio::test]
-async fn a_rooms_session_ends_the_lane_it_sprouted_below_its_own_hold() {
+async fn a_machines_session_ends_the_lane_it_sprouted_below_its_own_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_machines(dir.path());
     let below = sprouts(&room, json!({"words": ["Look"]}))

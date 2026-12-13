@@ -215,7 +215,7 @@ async fn an_arrival_sent_afar_never_says_none_joined_as_the_ask_says() {
 // machine over a link a key proved. Each of the rest begins as it did,
 // its holder told nothing, so its session is listed from its arrival.
 #[tokio::test]
-async fn a_room_tells_no_holder_none_joined_of_any_other_relay() {
+async fn a_machine_tells_no_holder_none_joined_of_any_other_relay() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -278,7 +278,7 @@ async fn a_room_tells_no_holder_none_joined_of_any_other_relay() {
 // hold kept here says a terminal left, which is listed whatever
 // another machine says of it.
 #[tokio::test]
-async fn a_room_tells_no_holder_none_joined_unclaimed_or_against_a_hold_it_kept() {
+async fn a_machine_tells_no_holder_none_joined_unclaimed_or_against_a_hold_it_kept() {
     let bare = tempfile::tempdir().expect("a temporary folder");
     let (unclaimed, fenced) = a_machine(bare.path(), Keeps::AsAWorker, false);
     let start = saying_none_joined(&arriving(&fenced, "s-lark", MAKER, None));
@@ -365,7 +365,7 @@ async fn an_arrival_sent_afar_says_none_ever_joined_a_session_whose_hold_here_sa
 // it keeps a starter said by: its holder is told none ever joined, so
 // the session's record says no time it lost a terminal it never had.
 #[tokio::test]
-async fn a_room_tells_the_holder_none_joined_where_a_proved_end_says_so_of_an_arrival() {
+async fn a_machine_tells_the_holder_none_joined_where_a_proved_end_says_so_of_an_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -582,7 +582,7 @@ async fn the_log_says_of_an_arrival_sent_afar_what_it_says_of_its_joins_and_why(
 // word dropped, since no carry takes it anywhere. Neither had a test
 // (000102, F18 and F25).
 #[tokio::test]
-async fn the_log_says_of_an_arrival_out_of_its_seat_or_landing_here_that_it_says_nothing() {
+async fn the_log_says_of_an_arrival_out_of_its_session_or_landing_here_that_it_says_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;

@@ -53,7 +53,7 @@ fn beside(on: &str) -> Value {
 // is the asking node's: the lane is strict and declares the agent
 // fence, as on any room.
 #[tokio::test]
-async fn a_room_the_makers_record_names_is_sprouted_on_whatever_its_node_says_of_a_person() {
+async fn a_machine_the_makers_record_names_is_sprouted_on_whatever_its_node_says_of_a_person() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
@@ -430,7 +430,7 @@ pub(in crate::node::worker) fn declares_a_worker(room: &Shared<Memory>) {
 // names it a room beside, on the bars a room its maker names is held
 // to.
 #[tokio::test]
-async fn a_room_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unnamed_by_that_maker() {
+async fn a_machine_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unnamed_by_that_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, given, _book) = skiff_beside_machines(dir.path());
     declares_a_worker(&room);
@@ -537,7 +537,7 @@ async fn reads_no_maker(room: &Shared<Memory>, why: &str) {
 // said that first word to a room is not thereby a room beside every
 // room it names. Why goes to the log, as it names this node's files.
 #[tokio::test]
-async fn a_room_that_reads_no_maker_for_itself_names_none_on_a_nodes_word_of_its_own() {
+async fn a_machine_that_reads_no_maker_for_itself_names_none_on_a_nodes_word_of_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
@@ -566,7 +566,7 @@ async fn a_room_that_reads_no_maker_for_itself_names_none_on_a_nodes_word_of_its
 // that opens no forge and no secret, a way to cut a tree, and a link
 // here must reach it now.
 #[tokio::test]
-async fn a_room_its_nodes_word_of_its_maker_names_is_held_to_every_bar_a_named_room_is() {
+async fn a_machine_its_nodes_word_of_its_maker_names_is_held_to_every_bar_a_named_machine_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, given, _book) = skiff_beside_machines(dir.path());
     declares_a_worker(&room);

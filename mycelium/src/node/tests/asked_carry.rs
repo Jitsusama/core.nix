@@ -55,7 +55,7 @@ fn untold(dir: &Path) -> bool {
 // the room that asks it a seat's arrival, and names the unit that
 // asked in the reason and in a word of the kept line.
 #[tokio::test]
-async fn a_rooms_node_carries_its_seat_beside_as_a_program_on_its_maker_asks() {
+async fn a_machines_node_carries_its_session_beside_as_a_program_on_its_maker_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -187,7 +187,7 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
 // take; a hold its node says runs strict; and a quest with a second
 // session standing here, since a program's asking carries one seat.
 #[tokio::test]
-async fn a_seat_is_told_nothing_of_a_programs_carry_its_node_would_not_carry() {
+async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;

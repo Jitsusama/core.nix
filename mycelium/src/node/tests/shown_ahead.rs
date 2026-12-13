@@ -102,7 +102,7 @@ async fn one_said_in_a_breath_with_the_facts_that_first_name_its_room_is_listed(
 // one of a session on heron, said in a breath with facts that add
 // gull, is let go in the words it is let go by when heard in turn.
 #[tokio::test]
-async fn one_said_in_a_breath_with_facts_that_name_another_room_is_let_go() {
+async fn one_said_in_a_breath_with_facts_that_name_another_machine_is_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;

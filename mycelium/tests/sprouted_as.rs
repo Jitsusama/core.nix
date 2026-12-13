@@ -500,7 +500,7 @@ fn a_sprout_asked_for_no_repository_says_last_what_opens_it() {
 /// asker is told so in words that are true of it: the folder asked
 /// wasn't one that machine lacked, and no guard ends the session.
 #[test]
-fn a_sprout_with_no_repository_begun_in_a_rooms_home_is_told_so_plainly() {
+fn a_sprout_with_no_repository_begun_in_a_machines_home_is_told_so_plainly() {
     let (home, rows) = checkout_on_tern();
     let socket = home.path().join("room.sock");
 

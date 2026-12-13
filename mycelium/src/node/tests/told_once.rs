@@ -255,7 +255,7 @@ async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
 // a program's asking is refused all the same, the line saying this
 // node's run.
 #[tokio::test]
-async fn a_carry_this_node_told_holds_its_seat_though_timed_before_the_node_began() {
+async fn a_carry_this_node_told_holds_its_session_though_timed_before_the_node_began() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -327,7 +327,7 @@ async fn a_carry_another_run_told_holds_no_asking_back_though_timed_since_this_n
 // seat's next asking back as every line did before one said its
 // run.
 #[tokio::test]
-async fn a_carry_whose_line_says_no_run_holds_its_seat_where_ordered_since_the_node_began() {
+async fn a_carry_whose_line_says_no_run_holds_its_session_where_ordered_since_the_node_began() {
     let no_run = |line: &mut Value, _| {
         if let Some(line) = line.as_object_mut() {
             line.remove("run");
@@ -410,7 +410,7 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
 // none of this node's files, which the node's log alone does: a seat
 // in a fence is told nothing of where its node keeps what.
 #[tokio::test]
-async fn a_seat_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_are() {
+async fn a_session_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_are() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -433,7 +433,7 @@ async fn a_seat_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_ar
 // seat's own asking read no carry on its way, so it was told a second
 // to tern and two were kept.
 #[tokio::test]
-async fn a_seat_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
+async fn a_session_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -466,7 +466,7 @@ async fn a_seat_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
 // program or to ease the room, so the seat was told a second to
 // heron.
 #[tokio::test]
-async fn a_seat_told_its_own_carry_is_told_no_programs_meanwhile() {
+async fn a_session_told_its_own_carry_is_told_no_programs_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -498,7 +498,7 @@ async fn a_seat_told_its_own_carry_is_told_no_programs_meanwhile() {
 // program's carry of the seat to heron is made while tern holds its
 // answer, so tern's yes lets nothing.
 #[tokio::test]
-async fn a_yes_to_a_seats_own_carry_lets_none_once_a_programs_was_told() {
+async fn a_yes_to_a_sessions_own_carry_lets_none_once_a_programs_was_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;

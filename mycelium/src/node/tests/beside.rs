@@ -128,7 +128,7 @@ fn carried_from(from: &str, session: &str) -> Start {
 // marked it the person's carry. Each missing in turn, it is a new
 // cell, as it was.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_beside_stands_as_the_cell_it_was() {
+async fn a_session_carried_from_a_machine_beside_stands_as_the_cell_it_was() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-harbour", "HARBOR"));
@@ -251,7 +251,7 @@ async fn a_seat_carried_from_a_room_beside_stands_as_the_cell_it_was() {
 // refuses it where one does; and one that keeps its maker where no
 // person works looks at the carry, a new cell, as it did.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
+async fn a_session_carried_from_a_machine_beside_brings_no_more_than_any_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-harbour", "HARBOR"));
@@ -356,7 +356,7 @@ async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
 // since, and a session of this machine's own that runs or is parked
 // here keeps its name whatever file is left there for it.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_beside_renames_nothing_that_stands_here() {
+async fn a_session_carried_from_a_machine_beside_renames_nothing_that_stands_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-harbour", "HARBOR"));
@@ -454,7 +454,7 @@ async fn native_keeps_its_name(link: &Shared<Memory>, dir: &Path, how: &str) {
 // so. A carry asked back names none such; a room beside's word, held
 // to the record alone, still named it by the file left there.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() {
+async fn a_session_carried_from_a_machine_beside_renames_none_a_host_here_just_woke() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
@@ -476,7 +476,7 @@ async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() 
 // the record held the session as parked. From then the room
 // beside's word named it again.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_beside_renames_none_whose_wake_no_host_finished() {
+async fn a_session_carried_from_a_machine_beside_renames_none_whose_wake_no_host_finished() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
@@ -499,7 +499,7 @@ async fn a_seat_carried_from_a_room_beside_renames_none_whose_wake_no_host_finis
 // lists none stands by its presence alone, however lately the
 // record was read. The room beside's word named it too.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_beside_renames_none_its_presence_alone_says_stands() {
+async fn a_session_carried_from_a_machine_beside_renames_none_its_presence_alone_says_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-native", "FORGED"));

@@ -168,7 +168,7 @@ async fn a_run_let_as_made_alike_is_taken_only_where_the_node_reads_its_maker() 
 // link's end let as given, four at once for one room, and it runs
 // where this machine puts it or nowhere.
 #[tokio::test]
-async fn a_run_let_as_made_alike_is_counted_and_held_as_a_room_besides() {
+async fn a_run_let_as_made_alike_is_counted_and_held_as_a_machine_besides() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(dir.path());
     let mut going = Vec::new();
@@ -228,7 +228,7 @@ async fn runs_let_as_made_alike_and_as_given_fill_the_same_eight() {
 // holds the room's folder as a work tree, it runs nothing, and is
 // told of its room's scratch, since it has no quest's.
 #[tokio::test]
-async fn a_run_let_as_made_alike_begins_only_in_its_rooms_scratch_itself() {
+async fn a_run_let_as_made_alike_begins_only_in_its_machines_scratch_itself() {
     let planted = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(planted.path());
     let machines = planted.path().join("scratch").join("beside.wren");

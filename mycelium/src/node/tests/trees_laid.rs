@@ -48,7 +48,7 @@ fn a_machine_filled(dir: &Path) -> (Shared<Memory>, Start, jiff::Timestamp) {
 // relayed it over a link a key proved, and counts no start for it:
 // with the first start's place given back, a session still begins.
 #[tokio::test]
-async fn a_room_holding_all_it_may_starts_the_quests_own_trees_a_proved_end_relays() {
+async fn a_machine_holding_all_it_may_starts_the_quests_own_trees_a_proved_end_relays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced, placed) = a_machine_filled(dir.path());
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -110,7 +110,7 @@ async fn a_room_holding_all_it_may_starts_the_quests_own_trees_a_proved_end_rela
 // taken so, and they read the same. Either way the room's holder
 // is given nothing.
 #[tokio::test]
-async fn a_room_holding_all_it_may_refuses_a_sessions_arrival_as_nothing_begun() {
+async fn a_machine_holding_all_it_may_refuses_a_sessions_arrival_as_nothing_begun() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced, _placed) = a_machine_filled(dir.path());
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -147,7 +147,7 @@ async fn a_room_holding_all_it_may_refuses_a_sessions_arrival_as_nothing_begun()
 // claim on that machine, over a link a key proved, word for word.
 // Each of the rest is refused as full, as it was.
 #[tokio::test]
-async fn a_room_holding_all_it_may_starts_no_trees_relayed_any_other_way() {
+async fn a_machine_holding_all_it_may_starts_no_trees_relayed_any_other_way() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced, _placed) = a_machine_filled(dir.path());
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -238,7 +238,7 @@ pub(super) async fn trees_relayed(
 // already: a second is weighed as any start, so refused a room
 // holding all it may, while another quest's still begins.
 #[tokio::test]
-async fn a_room_where_a_quests_trees_arrival_runs_weighs_a_second_as_any_start() {
+async fn a_machine_where_a_quests_trees_arrival_runs_weighs_a_second_as_any_start() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine_filled_holding(dir.path());
     runs_the_trees_of(&link, "hharbor", QUEST);
@@ -268,7 +268,7 @@ pub(super) const OTHERS: [&str; 4] = [
 // trees' arrivals at once, whatever quests they are of. With four
 // running, one more is weighed as any start.
 #[tokio::test]
-async fn a_room_where_four_trees_arrivals_run_weighs_one_more_as_any_start() {
+async fn a_machine_where_four_trees_arrivals_run_weighs_one_more_as_any_start() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine_filled_holding(dir.path());
     for (at, quest) in OTHERS.iter().enumerate() {
@@ -286,7 +286,7 @@ async fn a_room_where_four_trees_arrivals_run_weighs_one_more_as_any_start() {
 // The same order, its other side: with three running, a fourth
 // quest's trees still begin in a room holding all it may.
 #[tokio::test]
-async fn a_room_where_three_trees_arrivals_run_starts_a_fourth_holding_all_it_may() {
+async fn a_machine_where_three_trees_arrivals_run_starts_a_fourth_holding_all_it_may() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine_filled_holding(dir.path());
     for (at, quest) in OTHERS[..3].iter().enumerate() {
@@ -350,7 +350,7 @@ async fn begins_slowly(
 // start, and begins once the fourth's start answered and no hold of
 // it runs.
 #[tokio::test]
-async fn a_room_counts_the_trees_arrival_it_is_beginning_among_the_four() {
+async fn a_machine_counts_the_trees_arrival_it_is_beginning_among_the_four() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine_filled_holding(dir.path());
     for (at, quest) in OTHERS[..3].iter().enumerate() {
@@ -401,7 +401,7 @@ async fn a_second_arrival_of_a_quests_trees_is_refused_as_the_first_begins() {
 // a dash among them, was laid past the count too. Trees that name no
 // quest's id are weighed as any start.
 #[tokio::test]
-async fn a_room_weighs_trees_that_name_no_quests_id_as_any_start() {
+async fn a_machine_weighs_trees_that_name_no_quests_id_as_any_start() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine_filled_holding(dir.path());
     for named in ["", "--help", "QEST-HARBOR", "QEST-20261107-harbor"] {
@@ -650,7 +650,7 @@ fn holds_what(link: &Shared<Memory>, held: &str, command: &[String], holder: u32
 // alone. With the quest's trees' arrival running in a room that has
 // a place, a second is placed there and counted, as any start is.
 #[tokio::test]
-async fn a_room_with_a_place_starts_a_quests_second_trees_arrival_and_counts_it() {
+async fn a_machine_with_a_place_starts_a_quests_second_trees_arrival_and_counts_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced, placed) = a_machine_filled(dir.path());
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -678,7 +678,7 @@ async fn a_room_with_a_place_starts_a_quests_second_trees_arrival_and_counts_it(
 // arrival running: with three running beside them, a fourth quest's
 // trees still begin in a room holding all it may.
 #[tokio::test]
-async fn a_room_counts_among_the_four_no_hold_that_runs_no_trees_arrival() {
+async fn a_machine_counts_among_the_four_no_hold_that_runs_no_trees_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine_filled_holding(dir.path());
     for (at, quest) in OTHERS[..3].iter().enumerate() {
@@ -747,7 +747,7 @@ pub(super) fn said_weighed(quest: &str, why: &str) -> bool {
 // the bound weighed so: the hold that runs that quest's trees
 // already, or how many run.
 #[tokio::test]
-async fn a_room_says_what_kept_a_quests_trees_inside_its_count() {
+async fn a_machine_says_what_kept_a_quests_trees_inside_its_count() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine_filled_holding(dir.path());
     runs_the_trees_of(&link, "hharbor", QUEST);

@@ -193,7 +193,7 @@ async fn stopped(
 // reads who lives, while the node still reads its messages. What the
 // seat sends on that connection waits for the read, in its turn.
 #[tokio::test]
-async fn a_seat_says_its_presence_and_stands_while_its_node_reads_its_store() {
+async fn a_session_says_its_presence_and_stands_while_its_node_reads_its_store() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
@@ -443,7 +443,7 @@ async fn logged(before: usize, what: &str) -> String {
 // word that reads no message waits behind its presence as one that
 // sends does, where the fake store's held reads would not hold it.
 #[tokio::test]
-async fn a_word_behind_a_seats_presence_waits_though_it_reads_no_message() {
+async fn a_word_behind_a_sessions_presence_waits_though_it_reads_no_message() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
@@ -545,7 +545,7 @@ const LET_GO: &str = "is let go unanswered, since its asker hung up";
 // whose seat stays and whose same send is answered `Sent`.
 #[cfg(target_os = "linux")]
 #[tokio::test]
-async fn a_seat_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends() {
+async fn a_session_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");

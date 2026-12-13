@@ -308,7 +308,7 @@ fn settles_with(far: &Far, told: &mut BTreeMap<String, Value>, seats: usize, who
 // Told as who it is, each can be written to (the owner's go for the
 // slice with no hub, 5 December 2026).
 #[test]
-fn a_room_tells_a_sibling_each_session_past_the_first_as_who_it_is() {
+fn a_machine_tells_a_sibling_each_session_past_the_first_as_who_it_is() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     seated(&presences(home));
@@ -365,7 +365,7 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
 // first sixty-four whole once a session of its own works where they
 // do.
 #[test]
-fn a_room_tells_a_sibling_whole_only_once_a_session_of_its_own_works_with_them() {
+fn a_machine_tells_a_sibling_whole_only_once_a_session_of_its_own_works_with_them() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     seated(&presences(home));
@@ -388,7 +388,7 @@ fn a_room_tells_a_sibling_whole_only_once_a_session_of_its_own_works_with_them()
 // The end that hears held to sixty-four too, whatever it was told, so
 // a sibling that told more had the rest left out.
 #[test]
-fn a_room_keeps_each_session_a_sibling_tells_past_the_first() {
+fn a_machine_keeps_each_session_a_sibling_tells_past_the_first() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let kept = presences(home);
@@ -662,7 +662,7 @@ fn hears_its_node(home: &Path, machine: &str, word: &str) -> bool {
 // where that is the machine the record laid here names, the far
 // end's node is heard under its machine's name.
 #[test]
-fn a_room_hears_the_node_of_a_sibling_whose_way_its_maker_passed_on() {
+fn a_machine_hears_the_node_of_a_sibling_whose_way_its_maker_passed_on() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     made_by(home, "osprey");

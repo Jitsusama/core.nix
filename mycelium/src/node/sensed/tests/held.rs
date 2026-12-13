@@ -42,7 +42,7 @@ async fn held_ask(
 // thirty rooms would look sixty times a minute. Held, a quiet room
 // costs one held ask a source and asks nothing more.
 #[tokio::test(start_paused = true)]
-async fn a_rooms_ask_of_what_hasnt_moved_is_held_until_it_moves() {
+async fn a_machines_ask_of_what_hasnt_moved_is_held_until_it_moves() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;

@@ -236,7 +236,7 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
 // own index holds none of it. Once its files come, it is the room's
 // own, listed once and with no machine.
 #[tokio::test]
-async fn a_quest_the_rooms_own_index_comes_to_hold_is_listed_as_its_own() {
+async fn a_quest_the_machines_own_index_comes_to_hold_is_listed_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = hanging(dir.path(), "\"fence\"");
     let mut osprey = dialled(&room, &carry("osprey")).await;

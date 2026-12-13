@@ -357,7 +357,7 @@ fn line_of(dir: &Path, session: &str) -> Option<Value> {
 // the id of a session carried away, or of one this node never knew,
 // had it told ended here, and what was held in its name purged.
 #[tokio::test]
-async fn a_session_a_held_program_only_said_moves_nothing_on_a_room() {
+async fn a_session_a_held_program_only_said_moves_nothing_on_a_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let day = jiff::SignedDuration::from_hours(24);
     let (carried, unknown) = (minted(day * 3, 1), minted(day * 4, 2));
@@ -477,7 +477,7 @@ async fn a_park_a_held_program_says_of_another_session_is_no_end() {
 // (`--session-id`) and as a carry arrives; none by a line laid in
 // the book of starts, which a room's node writes for none of them.
 #[tokio::test]
-async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_room() {
+async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_machine() {
     const QUEST: &str = "QEST-20261115-HARBOR";
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
@@ -541,7 +541,7 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_room() {
 // again, and the end of the hold it came back into is noted of it,
 // as a leaving still within the hour of the carry ordered.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_is_kept_as_left_until_a_start_brings_it_back() {
+async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_it_back() {
     const QUEST: &str = "QEST-20261115-HARBOR";
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
@@ -621,7 +621,7 @@ async fn a_seat_carried_from_a_room_is_kept_as_left_until_a_start_brings_it_back
 // word, so a held program holds back another session's end no
 // longer than its own hold lives.
 #[tokio::test]
-async fn an_old_holds_end_ends_no_seat_the_node_sees_in_a_living_hold() {
+async fn an_old_holds_end_ends_no_session_the_node_sees_in_a_living_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
     let session = minted(jiff::SignedDuration::from_secs(5), 11);
@@ -717,7 +717,7 @@ async fn a_hosts_holds_end_ends_no_conversation_it_ran() {
 // end, so its old hold's end is not its end, and one kept as ended
 // is forgotten, as before seats were kept.
 #[tokio::test]
-async fn an_old_holds_end_ends_no_seat_that_runs_here_in_no_hold() {
+async fn an_old_holds_end_ends_no_session_that_runs_here_in_no_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
     let session = minted(jiff::SignedDuration::from_secs(5), 14);

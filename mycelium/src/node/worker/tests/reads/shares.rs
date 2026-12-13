@@ -103,7 +103,7 @@ fn times_said(line: &str) -> usize {
 // hold was refused that room's word for a link's wait apiece. A
 // hold has two of the four, and one refused takes no place.
 #[tokio::test]
-async fn a_hold_with_two_asks_of_a_room_in_hand_is_refused_a_third_and_another_hold_is_taken() {
+async fn a_hold_with_two_asks_of_a_machine_in_hand_is_refused_a_third_and_another_hold_is_taken() {
     let (ours, theirs) = (
         tempfile::tempdir().expect("a temporary folder"),
         tempfile::tempdir().expect("a temporary folder"),
@@ -179,7 +179,7 @@ async fn a_hold_with_two_asks_of_a_room_in_hand_is_refused_a_third_and_another_h
 // And each that waits is answered in the order it asked, which each
 // reply's own count shows (F12).
 #[tokio::test]
-async fn a_room_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_they_are() {
+async fn a_machine_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_they_are() {
     let dirs: Vec<_> = (0..3)
         .map(|_| tempfile::tempdir().expect("a temporary folder"))
         .collect();
@@ -264,7 +264,7 @@ async fn a_room_with_four_in_hand_refuses_a_third_hold_and_the_log_says_whose_th
 // lines are said out of a memory of its own: 64 within the minute,
 // and that more were left unsaid once.
 #[tokio::test]
-async fn a_hold_that_asks_of_many_rooms_has_its_lines_bounded_and_pushes_no_other_holds_out() {
+async fn a_hold_that_asks_of_many_machines_has_its_lines_bounded_and_pushes_no_other_holds_out() {
     // What a hold's memory keeps lapses a minute after it was said,
     // so a run that took most of one shows nothing of it: such a run
     // is made again, by holds and of rooms of its own, and not judged

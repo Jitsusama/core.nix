@@ -431,7 +431,7 @@ impl Log {
 // machine it names, so the name a far end says is held to the way kept
 // for it (the owner's ruling on the reader, 6 December 2026).
 #[test]
-fn a_room_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
+fn a_machine_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let _node = room(home);
@@ -473,7 +473,7 @@ fn a_room_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
 // that other was given (FCF1K1's finding, our council 000075). One the
 // ways kept speak against is answered as one nothing proved.
 #[test]
-fn a_room_answers_no_quest_to_one_a_line_reached_that_its_ways_speak_against() {
+fn a_machine_answers_no_quest_to_one_a_line_reached_that_its_ways_speak_against() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let _node = room(home);
@@ -577,7 +577,7 @@ fn kept_anew(ways: &Path, machine: &str, address: &str) {
 // Judging is only ever upward: a way passed on since against one a
 // line already reached proves nothing.
 #[test]
-fn a_room_dialled_before_its_way_is_kept_is_held_once_it_is() {
+fn a_machine_dialled_before_its_way_is_kept_is_held_once_it_is() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     furnished(
@@ -635,7 +635,7 @@ fn a_room_dialled_before_its_way_is_kept_is_held_once_it_is() {
 // as what keeps the ways does: a way a day unsaid is removed, and one
 // is written beside its file and put in its place.
 #[test]
-fn a_room_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
+fn a_machine_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     furnished(
@@ -707,7 +707,7 @@ fn written_over(ways: &Path, machine: &str, address: &str) {
 // it, since nothing a process shows tells that a sixth change was
 // judged before the next was made (our council 000036: F1, F12, F26).
 #[test]
-fn a_room_tells_its_log_four_times_at_most_what_else_speaks_against_one_unheld() {
+fn a_machine_tells_its_log_four_times_at_most_what_else_speaks_against_one_unheld() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
@@ -757,7 +757,7 @@ fn a_room_tells_its_log_four_times_at_most_what_else_speaks_against_one_unheld()
 // for a minute, where the ways are said from such a folder at every
 // look (our council 000035: F7).
 #[test]
-fn a_room_judges_at_each_look_one_unheld_while_its_ways_read_changed_ahead_of_its_clock() {
+fn a_machine_judges_at_each_look_one_unheld_while_its_ways_read_changed_ahead_of_its_clock() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     furnished(
@@ -801,7 +801,7 @@ fn a_room_judges_at_each_look_one_unheld_while_its_ways_read_changed_ahead_of_it
 // and let go each way it passed on, for that hour (our council on
 // judging again, F1, F11, F12 and F20).
 #[test]
-fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
+fn a_machine_keeps_what_a_far_end_said_unheld_once_it_is_held() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
@@ -923,7 +923,7 @@ fn a_room_keeps_the_way_a_far_end_last_said_of_a_machine_while_unheld() {
 // does (the owner's seat, 448f2113, 10 December 2026). One its file
 // names nothing for is held to none, as before.
 #[test]
-fn a_room_keeps_as_its_own_word_the_way_of_a_line_its_file_names_as_it_says() {
+fn a_machine_keeps_as_its_own_word_the_way_of_a_line_its_file_names_as_it_says() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren"), ("192.0.2.11", "osprey")];
@@ -960,7 +960,7 @@ fn a_room_keeps_as_its_own_word_the_way_of_a_line_its_file_names_as_it_says() {
 // as it dialled them was read from what followed (our council
 // 000032: F6 and F26). It says so as the link opens.
 #[test]
-fn a_room_says_as_a_link_opens_that_its_line_is_held_to_the_name_its_file_gives() {
+fn a_machine_says_as_a_link_opens_that_its_line_is_held_to_the_name_its_file_gives() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -984,7 +984,7 @@ fn a_room_says_as_a_link_opens_that_its_line_is_held_to_the_name_its_file_gives(
 // first it found would hold one of them to it (our councils 000032,
 // F10, and 000036, F6 and F11).
 #[test]
-fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
+fn a_machine_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [
@@ -1029,7 +1029,7 @@ fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
 // its own way while unheld is kept as its own word (our council
 // 000032: F2, F8 and F25).
 #[test]
-fn a_room_holds_a_line_its_file_names_once_its_ways_say_nothing_against_it() {
+fn a_machine_holds_a_line_its_file_names_once_its_ways_say_nothing_against_it() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1082,7 +1082,7 @@ fn a_room_holds_a_line_its_file_names_once_its_ways_say_nothing_against_it() {
 // said then, and not while the ways kept speak against it (our
 // council 000036: F3, F4, F8, F9, F17, F18 and F23).
 #[test]
-fn a_room_says_a_line_is_held_to_its_files_name_once_it_is_and_not_before() {
+fn a_machine_says_a_line_is_held_to_its_files_name_once_it_is_and_not_before() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1123,7 +1123,7 @@ fn a_room_says_a_line_is_held_to_its_files_name_once_it_is_and_not_before() {
 // name is held to no name, which the log says, with what has its
 // name read anew (our council 000038: F20).
 #[test]
-fn a_room_holds_to_no_name_a_line_its_files_unended_last_line_names_and_says_so() {
+fn a_machine_holds_to_no_name_a_line_its_files_unended_last_line_names_and_says_so() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1162,7 +1162,7 @@ const HELD_AHEAD: &str = "wren is reached by a line of this node's SSH file that
 // written from was heard from the maker, and holds the line's far
 // end as any name does.
 #[test]
-fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_its_makers_word() {
+fn a_machine_holds_to_its_name_a_line_its_ways_file_names_by_its_makers_word() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1198,7 +1198,7 @@ fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_that_machines_own_word
 // as it did whatever the ways kept say of whom a way was heard
 // from: each line of it is the maker's word.
 #[test]
-fn a_room_holds_to_its_name_a_line_named_by_a_file_that_lies_apart_from_its_ways() {
+fn a_machine_holds_to_its_name_a_line_named_by_a_file_that_lies_apart_from_its_ways() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1224,7 +1224,7 @@ fn a_room_holds_to_its_name_a_line_named_by_a_file_that_lies_apart_from_its_ways
 // way is kept under it as heard from the machine that made this
 // one or from the machine itself.
 #[test]
-fn a_room_holds_to_no_name_a_line_its_ways_file_names_by_a_siblings_word() {
+fn a_machine_holds_to_no_name_a_line_its_ways_file_names_by_a_siblings_word() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1253,7 +1253,7 @@ fn a_room_holds_to_no_name_a_line_its_ways_file_names_by_a_siblings_word() {
 // written from the ways held, so a name with none is no word of
 // any machine this node heard.
 #[test]
-fn a_room_holds_to_no_name_a_line_its_ways_file_names_with_no_way_kept() {
+fn a_machine_holds_to_no_name_a_line_its_ways_file_names_with_no_way_kept() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1278,7 +1278,7 @@ fn a_room_holds_to_no_name_a_line_its_ways_file_names_with_no_way_kept() {
 // name is weighed again as the ways kept change, upward only: it
 // holds from the moment a way kept bears it out.
 #[test]
-fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_a_way_kept_bears_it_out() {
+fn a_machine_holds_to_its_name_a_line_its_ways_file_names_once_a_way_kept_bears_it_out() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1308,7 +1308,7 @@ fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_a_way_kept_bears_it_
 // waiting name out as the machine's own does (our council on the
 // weighing again, 000050: F23).
 #[test]
-fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_its_maker_says_that_way() {
+fn a_machine_holds_to_its_name_a_line_its_ways_file_names_once_its_maker_says_that_way() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1350,7 +1350,7 @@ fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_its_maker_says_that_
 // ways kept leave its line the address it reached, and the log says
 // why one still waits.
 #[test]
-fn a_room_holds_to_no_name_a_line_whose_name_a_way_at_another_address_bears_out() {
+fn a_machine_holds_to_no_name_a_line_whose_name_a_way_at_another_address_bears_out() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1393,7 +1393,7 @@ fn a_room_holds_to_no_name_a_line_whose_name_a_way_at_another_address_bears_out(
 // after: only a way kept at the address its line reaches bears it
 // out.
 #[test]
-fn a_room_holds_to_no_name_a_line_its_ways_file_names_while_the_way_kept_is_elsewhere() {
+fn a_machine_holds_to_no_name_a_line_its_ways_file_names_while_the_way_kept_is_elsewhere() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1418,7 +1418,7 @@ fn a_room_holds_to_no_name_a_line_its_ways_file_names_while_the_way_kept_is_else
 // line weighs its name as it opens, by the rule it was first weighed
 // by, and where no way kept bears it out the name waits from then.
 #[test]
-fn a_room_weighs_as_each_link_opens_a_name_that_held_as_its_line_was_first_dialled() {
+fn a_machine_weighs_as_each_link_opens_a_name_that_held_as_its_line_was_first_dialled() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1480,7 +1480,7 @@ fn a_room_weighs_as_each_link_opens_a_name_that_held_as_its_line_was_first_diall
 // reads it to look for another maker (our council, 000048: F3, F17,
 // F20; no test laid the mark: F2, F7, F15, F23).
 #[test]
-fn a_room_holds_to_no_name_a_line_named_by_a_maker_kept_on_its_own_first_word() {
+fn a_machine_holds_to_no_name_a_line_named_by_a_maker_kept_on_its_own_first_word() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1511,7 +1511,7 @@ fn a_room_holds_to_no_name_a_line_named_by_a_maker_kept_on_its_own_first_word() 
 // F7, F18). A way heard from a maker kept on its own first word
 // stays that maker's word.
 #[test]
-fn a_room_keeps_a_first_word_makers_way_as_heard_though_an_end_unheld_says_it_its_own() {
+fn a_machine_keeps_a_first_word_makers_way_as_heard_though_an_end_unheld_says_it_its_own() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1550,7 +1550,7 @@ fn a_room_keeps_a_first_word_makers_way_as_heard_though_an_end_unheld_says_it_it
 // that works (the security desk's row, and our council, 000048: F18,
 // F22). The node says it once, as it starts.
 #[test]
-fn a_room_says_which_file_of_ssh_links_it_takes_as_written_from_its_ways() {
+fn a_machine_says_which_file_of_ssh_links_it_takes_as_written_from_its_ways() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1568,7 +1568,7 @@ fn a_room_says_which_file_of_ssh_links_it_takes_as_written_from_its_ways() {
 
 // And where none lies beside the file the ways are written to.
 #[test]
-fn a_room_says_that_no_file_of_ssh_links_lies_beside_the_ways_it_writes() {
+fn a_machine_says_that_no_file_of_ssh_links_lies_beside_the_ways_it_writes() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -1679,7 +1679,7 @@ fn maker(home: &Path) -> Running {
 // stands as it was heard (the owner's ruling on our council 000027,
 // 650b0f94, 10 December 2026).
 #[test]
-fn a_home_dialling_a_room_at_a_place_not_its_name_says_ways_and_keeps_none_as_its_own() {
+fn a_home_dialling_a_machine_at_a_place_not_its_name_says_ways_and_keeps_none_as_its_own() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let _node = maker(home);
@@ -1734,7 +1734,7 @@ fn stood(home: &Path, machine: &str) -> (bool, String, String) {
 // line its file names nothing for, whatever way it keeps, and says
 // what the line lacks.
 #[test]
-fn a_room_asks_how_a_take_went_of_no_line_of_its_ssh_file_whatever_way_it_keeps() {
+fn a_machine_asks_how_a_take_went_of_no_line_of_its_ssh_file_whatever_way_it_keeps() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     // The machine at each address, as it says its name: the one the
@@ -1786,7 +1786,7 @@ fn a_room_asks_how_a_take_went_of_no_line_of_its_ssh_file_whatever_way_it_keeps(
 // of a line its file names as it says, and of none it names
 // otherwise.
 #[test]
-fn a_room_asks_how_a_take_went_of_a_line_its_file_names_as_it_says() {
+fn a_machine_asks_how_a_take_went_of_a_line_its_file_names_as_it_says() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren"), ("192.0.2.12", "gull")];
@@ -1928,7 +1928,7 @@ fn keeping(home: &Path, own: &[(&str, &str)]) -> Running {
 // place it names itself as was held to its name before it spoke, so
 // only its word of its own way is kept as its own.
 #[test]
-fn a_home_keeps_as_its_own_word_only_the_way_of_a_room_at_the_place_it_names_itself_as() {
+fn a_home_keeps_as_its_own_word_only_the_way_of_a_machine_at_the_place_it_names_itself_as() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let _node = keeping(home, &[("skiff", "192.0.2.19"), ("tern", "192.0.2.17")]);
@@ -1958,7 +1958,7 @@ fn a_home_keeps_as_its_own_word_only_the_way_of_a_room_at_the_place_it_names_its
 // home asks how a take went of the room at the place it names itself
 // as, and of no machine that says another name than its place.
 #[test]
-fn a_home_asks_how_a_take_went_only_of_a_room_at_the_place_it_names_itself_as() {
+fn a_home_asks_how_a_take_went_only_of_a_machine_at_the_place_it_names_itself_as() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let _node = keeper(home);
@@ -2034,7 +2034,7 @@ const REFUSED: &str = "a way wren said is let go: it is a way to osprey, and one
 // passed on ways under any name not held (our council 000067: F55,
 // F62, F66, F72).
 #[test]
-fn a_room_keeps_no_way_passed_on_over_a_line_written_from_a_first_word_makers_way() {
+fn a_machine_keeps_no_way_passed_on_over_a_line_written_from_a_first_word_makers_way() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -2061,7 +2061,7 @@ fn a_room_keeps_no_way_passed_on_over_a_line_written_from_a_first_word_makers_wa
 // line: it is that file's line all the same, at a place a way kept
 // gave (the security desk's row on a line passed on, 295c125e).
 #[test]
-fn a_room_keeps_no_way_passed_on_over_a_nameless_line_of_its_ways_file_by_a_first_word() {
+fn a_machine_keeps_no_way_passed_on_over_a_nameless_line_of_its_ways_file_by_a_first_word() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -2085,7 +2085,7 @@ fn a_room_keeps_no_way_passed_on_over_a_nameless_line_of_its_ways_file_by_a_firs
 // kept bore its name out or its file names nothing for it, so the
 // rooms of a laid maker go on passing ways among themselves.
 #[test]
-fn a_room_keeps_a_way_passed_on_over_a_line_of_its_ways_file_by_a_laid_makers_word() {
+fn a_machine_keeps_a_way_passed_on_over_a_line_of_its_ways_file_by_a_laid_makers_word() {
     for names in [true, false] {
         let home = tempfile::tempdir().expect("the node's home");
         let home = home.path();
@@ -2119,7 +2119,7 @@ fn a_room_keeps_a_way_passed_on_over_a_line_of_its_ways_file_by_a_laid_makers_wo
 // maker passed each case above (our council on the dial of a ways
 // line, 000072: F9, F17).
 #[test]
-fn a_room_keeps_a_way_passed_on_over_a_hands_line_by_a_first_word_makers_word() {
+fn a_machine_keeps_a_way_passed_on_over_a_hands_line_by_a_first_word_makers_word() {
     for names in [true, false] {
         let home = tempfile::tempdir().expect("the node's home");
         let home = home.path();
@@ -2169,7 +2169,7 @@ const PLACED: &str = "wren, which a line of the file written from the ways this 
 // proves nothing, and the line says so of a name no way bears out
 // (the case below the next two).
 #[test]
-fn a_room_says_as_a_link_opens_that_the_place_of_a_line_of_its_ways_file_proves_it() {
+fn a_machine_says_as_a_link_opens_that_the_place_of_a_line_of_its_ways_file_proves_it() {
     for (laid, said) in [
         (false, UNPROVED.to_owned()),
         (true, format!("{PLACED}, its name borne out by a way kept")),
@@ -2194,7 +2194,7 @@ fn a_room_says_as_a_link_opens_that_the_place_of_a_line_of_its_ways_file_proves_
 // by nothing until none does: what its line's place makes of it is
 // said then, and not before.
 #[test]
-fn a_room_says_a_ways_lines_place_proves_its_far_end_once_no_way_speaks_against_it() {
+fn a_machine_says_a_ways_lines_place_proves_its_far_end_once_no_way_speaks_against_it() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -2224,7 +2224,7 @@ fn a_room_says_a_ways_lines_place_proves_its_far_end_once_no_way_speaks_against_
 // would count as proved by a place alone the links a kept way now
 // names (our council on this line, 000079: F21).
 #[test]
-fn a_room_says_a_ways_lines_name_is_borne_out_once_a_way_kept_bears_it_out() {
+fn a_machine_says_a_ways_lines_name_is_borne_out_once_a_way_kept_bears_it_out() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -2277,7 +2277,7 @@ const UNHELD: &str = "{\"Err\":\"kestrel starts nothing for wren, a worker no pi
 // what ends it, since nothing asks again by itself as that comes:
 // the far end does.
 #[test]
-fn a_room_takes_a_ways_lines_far_end_for_no_sibling_until_a_way_kept_bears_its_name_out() {
+fn a_machine_takes_a_ways_lines_far_end_for_no_sibling_until_a_way_kept_bears_its_name_out() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];
@@ -2361,7 +2361,7 @@ fn a_quest_refused_until_a_way_bears_a_name_out_says_to_ask_again() {
 // the count of all a room dials. The whole log is read, which the
 // line it says of the file its ways are written to shows.
 #[test]
-fn a_room_says_of_no_hands_line_that_its_place_alone_proves_its_far_end() {
+fn a_machine_says_of_no_hands_line_that_its_place_alone_proves_its_far_end() {
     for names in [true, false] {
         let home = tempfile::tempdir().expect("the node's home");
         let home = home.path();
@@ -2406,7 +2406,7 @@ fn a_room_says_of_no_hands_line_that_its_place_alone_proves_its_far_end() {
 // name is no mesh name is refused before any line says it, by its
 // length alone.
 #[test]
-fn a_room_says_nothing_of_the_name_a_hello_gives_that_is_no_mesh_name() {
+fn a_machine_says_nothing_of_the_name_a_hello_gives_that_is_no_mesh_name() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let forged = "wren, which a line of the file written from the ways this node holds reached \
@@ -2440,7 +2440,7 @@ fn a_room_says_nothing_of_the_name_a_hello_gives_that_is_no_mesh_name() {
 // the other is caught as one said before it is (our council on the
 // pins of this line, 000087: F1).
 #[test]
-fn a_room_says_of_no_link_opened_borne_out_that_its_place_alone_proves_it() {
+fn a_machine_says_of_no_link_opened_borne_out_that_its_place_alone_proves_it() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];

@@ -142,7 +142,7 @@ fn starts_asks_this_machines_node_to_have_a_room_stop_resume_or_list_its_starts(
 // another road, or not at all. A status or a word shared by two of
 // them would have it guess whether a room's agents still start.
 #[test]
-fn starts_of_a_room_end_each_way_with_a_word_and_a_status_of_their_own_and_say_why() {
+fn starts_of_a_machine_end_each_way_with_a_word_and_a_status_of_their_own_and_say_why() {
     let home = tempfile::tempdir().expect("a home");
     let why = "{\"why\":\"as tern said\"}";
     let ways = [
@@ -225,7 +225,7 @@ fn starts_of_a_room_end_each_way_with_a_word_and_a_status_of_their_own_and_say_w
 // ending of the ask: the command fails as any does, and says no
 // word, so whatever asks tells it from a room no link reaches.
 #[test]
-fn starts_of_a_room_fail_as_any_command_does_where_no_node_here_answers() {
+fn starts_of_a_machine_fail_as_any_command_does_where_no_node_here_answers() {
     let home = tempfile::tempdir().expect("a home");
     let _ = socket_in(home.path());
     let began = std::time::Instant::now();

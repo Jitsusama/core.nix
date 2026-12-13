@@ -222,7 +222,7 @@ async fn a_cells_start_begun_under_another_accounts_home_is_refused_a_folder_it_
 // where that folder is gone it begins at home there too, since a
 // rescue that is refused leaves its seat closed.
 #[tokio::test]
-async fn the_persons_start_and_a_session_brought_back_still_begin_in_a_rooms_home() {
+async fn the_persons_start_and_a_session_brought_back_still_begin_in_a_machines_home() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, theirs) = skiff_apart(dir.path(), false);
     declares_agent_fence(&link.declared, |_| {});

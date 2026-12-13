@@ -91,7 +91,7 @@ fn a_take_asked_onward_to_all_says_so_to_its_node() {
 // And said bare the word names no rooms, so the command refuses it
 // where it is typed, before any node is asked: no node runs here.
 #[test]
-fn a_bare_onward_is_refused_where_it_is_typed_and_says_to_name_the_rooms() {
+fn a_bare_onward_is_refused_where_it_is_typed_and_says_to_name_the_machines() {
     let home = tempfile::tempdir().expect("a home");
     let build = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-mycelium";
     let asked = mycelium(

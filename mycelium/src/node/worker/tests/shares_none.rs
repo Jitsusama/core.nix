@@ -9,7 +9,7 @@ use super::*;
 // it and looks for none, so its refusal says that it shares none and
 // nothing of a maker it never read.
 #[tokio::test]
-async fn a_seats_share_asked_of_a_node_that_shares_no_quests_says_that_it_shares_none() {
+async fn a_sessions_share_asked_of_a_node_that_shares_no_quests_says_that_it_shares_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");

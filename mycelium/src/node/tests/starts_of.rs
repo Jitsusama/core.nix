@@ -63,7 +63,7 @@ fn said_of_starts(before: usize) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_rooms_starts_asked_where_the_person_works_cross_the_link_for_the_person_alone() {
+async fn a_machines_starts_asked_where_the_person_works_cross_the_link_for_the_person_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     let (mut lines, mut writing) = carried(&shared, &carries()).await;
@@ -125,7 +125,7 @@ async fn a_rooms_starts_asked_where_the_person_works_cross_the_link_for_the_pers
 }
 
 #[tokio::test]
-async fn a_rooms_starts_asked_of_a_room_no_link_reaches_are_unreached_and_dial_nothing() {
+async fn a_machines_starts_asked_of_a_machine_no_link_reaches_are_unreached_and_dial_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     let before = crate::lines::said().len();
@@ -145,7 +145,7 @@ async fn a_rooms_starts_asked_of_a_room_no_link_reaches_are_unreached_and_dial_n
 }
 
 #[tokio::test]
-async fn a_rooms_starts_asked_through_a_build_from_before_the_ask_are_too_old() {
+async fn a_machines_starts_asked_through_a_build_from_before_the_ask_are_too_old() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     // This machine's own link process is from before the ask.
@@ -196,7 +196,7 @@ async fn a_rooms_starts_asked_through_a_build_from_before_the_ask_are_too_old() 
 }
 
 #[tokio::test]
-async fn a_rooms_starts_asked_over_a_link_that_drops_or_answers_amiss_are_unknown() {
+async fn a_machines_starts_asked_over_a_link_that_drops_or_answers_amiss_are_unknown() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     let (mut lines, mut writing) = carried(&shared, &carries()).await;
@@ -230,7 +230,7 @@ async fn a_rooms_starts_asked_over_a_link_that_drops_or_answers_amiss_are_unknow
 }
 
 #[tokio::test]
-async fn a_rooms_starts_are_stopped_and_resumed_at_the_word_its_makers_link_hands_on() {
+async fn a_machines_starts_are_stopped_and_resumed_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_a_machine(dir.path());
     let before = crate::lines::said().len();
@@ -288,7 +288,7 @@ async fn a_rooms_starts_are_stopped_and_resumed_at_the_word_its_makers_link_hand
 }
 
 #[tokio::test]
-async fn a_rooms_starts_are_changed_and_listed_for_no_asker_but_its_makers_link() {
+async fn a_machines_starts_are_changed_and_listed_for_no_asker_but_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_a_machine(dir.path());
     // An asker at the room's own socket that hands on no machine's

@@ -378,7 +378,7 @@ fn a_sprout_asks_the_socket_it_names_not_the_worker_socket_it_was_told() {
 /// socket its shell was told, which judges them, and no folder of
 /// this machine's goes with them.
 #[test]
-fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
+fn a_sprout_below_names_a_machine_beside_and_its_zone_to_the_worker_socket() {
     let (home, rows) = checkout_on_tern();
     let worker = home.path().join("worker.sock");
     let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));

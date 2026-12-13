@@ -86,7 +86,7 @@ fn keys(listed: &Value) -> BTreeSet<String> {
 // node's own socket lists them, to a hold that reads the realm, and
 // nothing is asked of another machine for them.
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_lists_the_cells_ties_and_hubs_a_need_reads() {
+async fn a_fenced_hold_on_a_machine_lists_the_cells_ties_and_hubs_a_need_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     talked(&room);
@@ -143,7 +143,7 @@ async fn a_fenced_hold_on_a_room_lists_the_cells_ties_and_hubs_a_need_reads() {
 // and every tie of talk as before. Which source a cell wants is said
 // in its presence all the same, and is no part of what this keeps.
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_is_handed_no_tie_a_receptor_ends() {
+async fn a_fenced_hold_on_a_machine_is_handed_no_tie_a_receptor_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     talked(&room);
@@ -179,7 +179,7 @@ async fn a_fenced_hold_on_a_room_is_handed_no_tie_a_receptor_ends() {
 // after reach it as one build here: a watch woken by a find alone is
 // sent no line, which nothing here could wait on.
 #[tokio::test]
-async fn a_watch_of_the_ties_at_a_rooms_door_is_sent_no_tie_a_receptor_ends() {
+async fn a_watch_of_the_ties_at_a_machines_door_is_sent_no_tie_a_receptor_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     talked(&room);
@@ -261,7 +261,7 @@ async fn a_tie_of_talk_named_as_a_receptor_in_capitals_is_handed_to_no_hold() {
 // finds reach which cell, when and how often. The door hands a hold
 // neither, listed or got, and every tie between cells as before.
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_is_handed_no_tie_of_talk_a_receptors_cell_ends() {
+async fn a_fenced_hold_on_a_machine_is_handed_no_tie_of_talk_a_receptors_cell_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     talked(&room);
@@ -324,7 +324,7 @@ const DESK_FED: &str = "slack: your person's review is asked on a change of tern
 // of a feeding, and what the node says else as itself is handed as
 // before, but for its ties, which are no cell's.
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_is_handed_nothing_of_a_feeding_by_any_kind_it_lists() {
+async fn a_fenced_hold_on_a_machine_is_handed_nothing_of_a_feeding_by_any_kind_it_lists() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     talked(&room);
@@ -509,7 +509,7 @@ async fn a_machines_count_orders_no_cell_of_the_rooms_own_at_the_same_address() 
 // one of the room's own cells holds, declaring the subject and never
 // heard, stood that name first among the fits, and twice.
 #[tokio::test]
-async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_rooms_holds() {
+async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_machines_holds() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {
@@ -550,7 +550,7 @@ async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_rooms_ho
 // had that cell's talk folded to its session: the cell read as never
 // heard, and stood first among its subject's fits.
 #[tokio::test]
-async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_rooms_own() {
+async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_machines_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {

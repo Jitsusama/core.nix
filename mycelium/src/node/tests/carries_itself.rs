@@ -178,7 +178,7 @@ fn found(store: &Memory) -> Vec<Message> {
 // asks its own node's worker socket, and the node tells it to carry
 // its work and end as it tells a session at home.
 #[tokio::test]
-async fn a_rooms_seat_asks_its_own_node_to_carry_it_to_the_room_beside() {
+async fn a_machines_session_asks_its_own_node_to_carry_it_to_the_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_seated(dir.path(), &store).await;
@@ -248,7 +248,7 @@ async fn a_rooms_seat_asks_its_own_node_to_carry_it_to_the_room_beside() {
 // nowhere. Read from the code that day, while the room a carry was to
 // be tried on still declared such a taint; no seat was lost to it.
 #[tokio::test]
-async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
+async fn a_session_isnt_told_to_end_for_a_machine_whose_taint_refuses_its_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_seated(dir.path(), &store).await;
@@ -300,7 +300,7 @@ async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
 // the fence its node said it started that hold in, whatever fence
 // its presence says.
 #[tokio::test]
-async fn a_seat_its_node_keeps_the_presence_of_is_carried_in_its_holds_fence() {
+async fn a_session_its_node_keeps_the_presence_of_is_carried_in_its_holds_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_seated(dir.path(), &store).await;
@@ -337,7 +337,7 @@ async fn a_seat_its_node_keeps_the_presence_of_is_carried_in_its_holds_fence() {
 // that seat's session, and the carry it asks finds no seat in the
 // hold it runs in.
 #[tokio::test]
-async fn a_process_in_another_hold_isnt_carried_as_a_seat_it_claims() {
+async fn a_process_in_another_hold_isnt_carried_as_a_session_it_claims() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
@@ -443,7 +443,7 @@ async fn sessions_fence(
 // can't read as no claim, the fence its hold started in. The worker
 // socket says such a hold strict before; this holds the judging.
 #[tokio::test]
-async fn a_seat_saying_a_fence_this_build_cant_read_is_carried_strict() {
+async fn a_session_saying_a_fence_this_build_cant_read_is_carried_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
@@ -464,7 +464,7 @@ async fn a_seat_saying_a_fence_this_build_cant_read_is_carried_strict() {
 // So a session its node never took was proved such a hold's seat.
 #[cfg(target_os = "linux")] // A Mac's disk refuses such a name.
 #[tokio::test]
-async fn a_hold_whose_wake_cant_be_said_proves_no_seat() {
+async fn a_hold_whose_wake_cant_be_said_proves_no_session() {
     use std::os::unix::ffi::OsStrExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
@@ -550,7 +550,7 @@ async fn a_hold_said_strict_or_no_longer_said_or_unread_at_its_carrys_turn_is_re
 // its hold (000102) found untested: a seat is carried in the fence its
 // hold was started in, never looser than it says or was seen in.
 #[tokio::test]
-async fn a_seats_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in() {
+async fn a_sessions_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in() {
     use crate::declared::Kind;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
@@ -616,7 +616,7 @@ async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
 // refuse is refused here, before the seat is told and ends: it would
 // have ended on skiff and started nowhere.
 #[tokio::test]
-async fn a_seat_is_carried_only_where_its_rooms_maker_gave_the_room_beside_its_quest() {
+async fn a_session_is_carried_only_where_its_machines_maker_gave_the_room_beside_its_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_seated(dir.path(), &store).await;
@@ -726,7 +726,7 @@ async fn a_strict_hold_or_a_machine_nothing_made_asks_no_carry_of_itself() {
 // its own. Its node carries on one at a time for a hold, tells its
 // cell how that one ended, and tells its seat no other that minute.
 #[tokio::test]
-async fn a_seats_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_ended() {
+async fn a_sessions_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_seated(dir.path(), &store).await;

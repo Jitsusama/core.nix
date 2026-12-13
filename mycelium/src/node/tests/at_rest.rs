@@ -87,7 +87,7 @@ fn times_said(line: &str) -> usize {
 // road is the room beside it, which tells home who lives on a room
 // home links no longer; the bound is one look after it tells.
 #[tokio::test]
-async fn a_room_let_rest_is_dialled_again_as_a_room_beside_tells_of_a_session_on_it() {
+async fn a_machine_let_rest_is_dialled_again_as_a_machine_beside_tells_of_a_session_on_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "osprey", "tern", "wren"];
@@ -364,7 +364,7 @@ async fn a_machine_at_rest_reads_stopped_to_who_asks_and_out_of_reach_to_the_nod
 // longest first, when fewer rooms than the ground stand linked with
 // nothing on them. Each dial is one line in the log, saying why.
 #[tokio::test]
-async fn a_room_at_rest_is_dialled_as_ground_runs_short_as_none_names_it_and_after_an_hour() {
+async fn a_machine_at_rest_is_dialled_as_ground_runs_short_as_none_names_it_and_after_an_hour() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut claims) = linking_machines(dir.path());
     let began = jiff::Timestamp::now();

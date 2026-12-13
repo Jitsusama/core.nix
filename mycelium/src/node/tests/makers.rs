@@ -148,7 +148,7 @@ fn run_from(from: &str, by: By, made: bool) -> Run {
 // on judges one: the fence it declares kept over a link a key proved,
 // strict otherwise, booked as an agent's and held to an agent's bounds.
 #[tokio::test]
-async fn a_room_a_person_works_on_takes_a_room_besides_relay_as_an_agents() {
+async fn a_machine_a_person_works_on_takes_a_machine_besides_relay_as_an_agents() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     let agents = |kind: &str| (json!({ "Agent": kind }), json!(BESIDE), false);
@@ -311,7 +311,7 @@ async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as(
 // it, it takes what its link's end says that one relayed as a machine
 // a person works on takes its link's relay.
 #[tokio::test]
-async fn a_room_no_person_works_on_takes_its_makers_relay_as_the_persons() {
+async fn a_machine_no_person_works_on_takes_its_makers_relay_as_the_persons() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let none = declaring_none(&fenced);
@@ -425,7 +425,7 @@ async fn a_machine_keeping_a_maker_says_an_arrival_keeps_its_fence_as_a_room_doe
 // on a machine a person works on, the person's as theirs and an
 // agent's in the fence its maker's node judged it in.
 #[tokio::test]
-async fn a_room_no_person_works_on_runs_what_its_maker_asks() {
+async fn a_machine_no_person_works_on_runs_what_its_maker_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let nothing = "runs nothing asked from another machine but the one its link's end says \
@@ -471,7 +471,7 @@ async fn a_room_no_person_works_on_runs_what_its_maker_asks() {
 // for itself: its record names the machine that relayed, and what it
 // declares was read and is a worker's.
 #[tokio::test]
-async fn a_room_no_person_works_on_believes_its_makers_word_only_on_what_it_reads_itself() {
+async fn a_machine_no_person_works_on_believes_its_makers_word_only_on_what_it_reads_itself() {
     /// What a case leaves in the room's state and of what it declares.
     type Left = fn(&Path, &Path);
     /// Leaves a folder where `file` was, which can't be read as one.
@@ -549,7 +549,7 @@ async fn a_room_no_person_works_on_believes_its_makers_word_only_on_what_it_read
 // changes: the maker's relay stood on that record before the word
 // granted anything.
 #[tokio::test]
-async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_first_word() {
+async fn a_machine_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_first_word() {
     /// What lays a mark of some shape at its path.
     type Laid = fn(&Path);
     let nothing = "runs nothing asked from another machine but the one its link's end says \
@@ -649,7 +649,7 @@ async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_fir
 // the person's, unfenced. It runs as an agent's, strictly fenced,
 // whoever the room beside says asked it, and its maker's as before.
 #[tokio::test]
-async fn a_room_a_person_works_on_runs_a_room_besides_ask_strictly_fenced() {
+async fn a_machine_a_person_works_on_runs_a_machine_besides_ask_strictly_fenced() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     assert_eq!(
@@ -733,7 +733,7 @@ async fn a_machine_keeping_no_maker_takes_a_relay_as_it_always_did() {
 // its seat as starting what a cell on the room beside it sprouted, and
 // started it strict, as its asker was no link's end.
 #[tokio::test]
-async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_links() {
+async fn a_machine_whose_node_owns_its_sessions_presence_takes_its_links_relay_as_a_links() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     // The link's end is one the node dialled, so the node is its parent.

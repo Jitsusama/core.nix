@@ -48,7 +48,7 @@ fn said_of_stays(before: usize) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_rooms_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on() {
+async fn a_machines_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
@@ -125,7 +125,7 @@ const NO_MAKERS: &str = "skiff lays and lifts its mark only at the word of the m
                          this asker isn't believed to hand on that machine's word";
 
 #[tokio::test]
-async fn a_rooms_mark_is_laid_and_lifted_for_no_asker_but_the_end_of_its_makers_link() {
+async fn a_machines_mark_is_laid_and_lifted_for_no_asker_but_the_end_of_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
@@ -313,7 +313,7 @@ async fn a_brake_asked_of_another_machine_is_handed_only_to_a_link_that_says_it_
 // Council 000156: a lift asked at the room's own socket was told to
 // run the command that lays the mark.
 #[tokio::test]
-async fn a_lift_asked_at_the_rooms_own_socket_is_told_the_command_that_lifts() {
+async fn a_lift_asked_at_the_machines_own_socket_is_told_the_command_that_lifts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _) = skiff_a_machine(dir.path());
     let unsaid = asked_to_stay(&room, json!({"machine": "skiff", "lift": true})).await;
@@ -364,7 +364,7 @@ async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names
 // marked or not, and a brake isn't: the node reads for itself that
 // its record of the maker is one its own make laid.
 #[tokio::test]
-async fn a_room_whose_maker_an_end_said_first_lays_no_mark_until_that_is_unsaid() {
+async fn a_machine_whose_maker_an_end_said_first_lays_no_mark_until_that_is_unsaid() {
     for attended in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut room, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);

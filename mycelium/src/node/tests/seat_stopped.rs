@@ -24,7 +24,7 @@ fn stop_refused(said: &Value) -> bool {
 // told nothing, so it runs on where it is. Once the person resumes
 // them the same asking is carried.
 #[tokio::test]
-async fn a_seats_own_carry_is_refused_while_the_person_holds_agents_starts() {
+async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -55,7 +55,7 @@ async fn a_seats_own_carry_is_refused_while_the_person_holds_agents_starts() {
 // room beside is being asked is seen once that room has said yes,
 // before the seat is told.
 #[tokio::test]
-async fn a_seats_own_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
+async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;

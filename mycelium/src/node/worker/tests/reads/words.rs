@@ -40,7 +40,7 @@ fn asked(room: &Shared<Memory>) -> String {
 // by a hold that reads the realm, and nothing is asked of another
 // machine for it.
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_reads_the_words_its_node_holds() {
+async fn a_fenced_hold_on_a_machine_reads_the_words_its_node_holds() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let id = asked(&room);
@@ -101,7 +101,7 @@ async fn a_fenced_hold_on_a_room_reads_the_words_its_node_holds() {
 // the node never said. Each is told that, in the line that refuses it,
 // so the refusal says what it is for.
 #[tokio::test]
-async fn a_strict_hold_reads_no_words_of_another_seats_and_is_told_why() {
+async fn a_strict_hold_reads_no_words_of_another_sessions_and_is_told_why() {
     for (said, why) in [
         (Some("\"strict\""), "runs in the strict fence"),
         (None, "said no fence"),
@@ -174,7 +174,7 @@ async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
 // what it was fed; the latest messages hand no hold one a receptor
 // said, and still the latest it asked for of the rest.
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_reads_no_message_a_receptor_fed_a_cell() {
+async fn a_fenced_hold_on_a_machine_reads_no_message_a_receptor_fed_a_cell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let asked = asked(&room);
@@ -215,7 +215,7 @@ async fn a_fenced_hold_on_a_room_reads_no_message_a_receptor_fed_a_cell() {
 // reaches it one way: its own watch of this socket, which sends a
 // session what goes to its own groups.
 #[tokio::test]
-async fn a_fed_cells_own_watch_at_a_rooms_door_is_sent_its_feeding() {
+async fn a_fed_cells_own_watch_at_a_machines_door_is_sent_its_feeding() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let holdings = Holdings::default();

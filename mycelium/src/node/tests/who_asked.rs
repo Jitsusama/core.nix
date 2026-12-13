@@ -36,7 +36,7 @@ fn asked_last(dir: &Path) -> Value {
 // room keeps that only as it keeps its maker's other words: of a
 // start it takes as its maker's, over a link whose key proved it.
 #[tokio::test]
-async fn a_room_keeps_who_its_makers_node_says_asked_a_start() {
+async fn a_machine_keeps_who_its_makers_node_says_asked_a_start() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let none = declaring_none(&fenced);
@@ -90,7 +90,7 @@ async fn a_room_keeps_who_its_makers_node_says_asked_a_start() {
 // address, a hash that is no SHA-256 in lowercase hex, a time before
 // any, a key left out.
 #[tokio::test]
-async fn a_room_keeps_nothing_of_an_asker_it_cant_read_and_starts_all_the_same() {
+async fn a_machine_keeps_nothing_of_an_asker_it_cant_read_and_starts_all_the_same() {
     let hash = "c0".repeat(32);
     for unfit in [
         json!("person"),
@@ -151,7 +151,7 @@ async fn a_room_keeps_nothing_of_an_asker_it_cant_read_and_starts_all_the_same()
 // F12): each names the true maker, begins as before, and the log
 // says which reading held.
 #[tokio::test]
-async fn a_room_keeps_who_asked_of_no_relay_it_doesnt_read_as_its_makers() {
+async fn a_machine_keeps_who_asked_of_no_relay_it_doesnt_read_as_its_makers() {
     let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
@@ -250,7 +250,7 @@ async fn an_arrival_home_saying_who_asked_it_is_the_persons_as_one_saying_nothin
 // as it keeps who asked: of its maker's relay alone, each word that
 // can't be read costing the line that word and never the start.
 #[tokio::test]
-async fn a_room_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
+async fn a_machine_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
     let hash = "0a".repeat(32);
     let typed = json!({"line": "7e".repeat(32), "at": ASKED_AT - 9, "changes": ["harbour#12"]});
     let whole = json!({

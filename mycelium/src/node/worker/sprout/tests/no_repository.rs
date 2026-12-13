@@ -223,7 +223,7 @@ async fn a_path_ending_in_the_word_names_a_folder_still() {
 // a tree cut for a zone, so the word is a folder still: refused as
 // any folder named with a room, before that room is asked anything.
 #[tokio::test]
-async fn on_a_room_beside_the_word_is_a_folder_and_refused_as_one() {
+async fn on_a_machine_beside_the_word_is_a_folder_and_refused_as_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _, _) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");

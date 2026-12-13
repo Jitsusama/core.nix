@@ -164,7 +164,7 @@ async fn woken_across_a_start_read_for(
 // after, and is owed a seat from when the seat is first read, since
 // that is when its harness can first have heard it.
 #[tokio::test(start_paused = true)]
-async fn a_line_read_as_a_node_starts_is_owed_a_seat_that_ran_across_the_start() {
+async fn a_line_read_as_a_node_starts_is_owed_a_session_that_ran_across_the_start() {
     for (later, woken) in [(299_999, true), (300_000, false)] {
         assert_eq!(
             woken_across_a_start(None, later, true).await,
@@ -309,7 +309,7 @@ async fn the_lines_let_go_over_the_most_kept_are_the_first_to_reach_the_room() {
 // the end of those five minutes, and no longer: one that lands as
 // they end is a line as any other.
 #[tokio::test(start_paused = true)]
-async fn a_line_that_lands_soon_after_a_node_starts_is_owed_a_seat_that_ran_across_the_start() {
+async fn a_line_that_lands_soon_after_a_node_starts_is_owed_a_session_that_ran_across_the_start() {
     for (live, later, woken) in [
         (0, 299_999, true),
         (299_998, 1, true),
@@ -359,7 +359,7 @@ async fn a_line_kept_as_a_node_starts_is_a_line_as_any_other_five_minutes_on() {
 // start for nothing once the seat next parked. A folder that can't
 // be listed says nothing of its holds, as it ends none.
 #[tokio::test]
-async fn a_look_that_cant_list_its_holds_forgets_no_seat_being_started() {
+async fn a_look_that_cant_list_its_holds_forgets_no_session_being_started() {
     if own_uid() == 0 {
         // An account that is refused nothing lists any folder.
         return;

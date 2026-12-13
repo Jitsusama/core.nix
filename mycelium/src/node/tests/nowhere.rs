@@ -1618,7 +1618,7 @@ async fn a_links_word_of_a_line_already_judged_changes_nothing_told() {
 // its node now, which tells the sender as it would of a link of its
 // own; of the line that link sent to skiff it tells nobody.
 #[tokio::test(start_paused = true)]
-async fn a_rooms_node_tells_of_a_line_its_dialled_link_held_back() {
+async fn a_machines_node_tells_of_a_line_its_dialled_link_held_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let far_socket = socket_in(dir.path(), "kestrel");
     let far_store = Memory::default();

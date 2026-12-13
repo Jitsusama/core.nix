@@ -82,7 +82,7 @@ async fn sprouts_below(room: &Shared<Memory>, given: &Path) -> Result<&'static s
 // from a machine a person works at by more than how its node was
 // started: its node reads for itself the machine that made it.
 #[tokio::test]
-async fn a_sprout_below_its_hold_on_a_room_its_maker_made_begins_at_its_fence_level() {
+async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_begins_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, given) = skiff(dir.path());
     kestrel_made(&mut room, dir.path());
@@ -229,7 +229,7 @@ async fn a_sprout_below_its_hold_is_strict_where_its_node_reads_no_maker_for_its
 // where the node reads its maker the lane is strict, as it was where
 // no person works.
 #[tokio::test]
-async fn a_sprout_below_its_hold_on_a_room_its_maker_made_is_no_looser_than_its_hold() {
+async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_is_no_looser_than_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, given) = skiff(dir.path());
     kestrel_made(&mut room, dir.path());
@@ -302,7 +302,7 @@ async fn a_sprout_below_its_hold_is_refused_where_strict_holds_none_and_it_may_b
 // that opens a forge each leave the lane strict where the node reads
 // its maker, and refused where the strict fence holds none.
 #[tokio::test]
-async fn neither_word_of_a_room_lets_a_lane_below_past_a_bar_on_its_hold_or_its_fence() {
+async fn neither_word_of_a_machine_lets_a_lane_below_past_a_bar_on_its_hold_or_its_fence() {
     use std::os::unix::fs::PermissionsExt as _;
     for by_its_maker in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");

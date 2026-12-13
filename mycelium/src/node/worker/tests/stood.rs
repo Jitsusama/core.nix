@@ -20,7 +20,7 @@ use super::reads::{client_with, room, room_below};
 // node, as a seat there asks to be marked parked, and the node writes
 // `<id>.stood` for the hold its asker runs in.
 #[tokio::test]
-async fn a_rooms_run_begun_with_no_tree_marks_its_hold_through_the_node() {
+async fn a_machines_run_begun_with_no_tree_marks_its_hold_through_the_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), None);
     let held = dir.path().join("held");

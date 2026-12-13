@@ -22,7 +22,7 @@ use super::*;
 // stopped, with the word its answer ended in, so the person reads
 // that agents there may start sessions.
 #[tokio::test]
-async fn the_list_names_a_room_that_said_its_starts_allowed_to_the_stop_as_not_known_stopped() {
+async fn the_list_names_a_machine_that_said_its_starts_allowed_to_the_stop_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -43,7 +43,7 @@ fn carries_as(machine: &str) -> Value {
 // order they linked in: every capital before every small letter, so
 // a reader that sorts as the node does finds each where it looks.
 #[tokio::test]
-async fn the_stops_answer_names_rooms_of_two_letter_cases_in_the_order_of_their_bytes() {
+async fn the_stops_answer_names_machines_of_two_letter_cases_in_the_order_of_their_bytes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -124,7 +124,7 @@ async fn a_book_of_makes_unread_is_never_read_where_no_stop_was_said() {
 // A make that names no asker is the person's own. It stands in the
 // book as an agent's does, so it is named as one is.
 #[tokio::test]
-async fn the_list_names_a_room_the_person_made_themselves_that_no_link_reaches() {
+async fn the_list_names_a_machine_the_person_made_themselves_that_no_link_reaches() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -138,7 +138,7 @@ async fn the_list_names_a_room_the_person_made_themselves_that_no_link_reaches()
 // A make past its time stands in the book until it is booked let
 // go, and its machine may be there still: it is named until then.
 #[tokio::test]
-async fn the_list_names_a_room_whose_make_is_past_its_time_and_not_yet_let_go() {
+async fn the_list_names_a_machine_whose_make_is_past_its_time_and_not_yet_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -172,7 +172,7 @@ async fn the_stops_answer_names_no_room_another_realm_made() {
 // book holds it apart from this realm's. It may be a room all the
 // same, so it is named as the realm's own are.
 #[tokio::test]
-async fn the_stops_answer_names_a_room_whose_make_names_no_realm() {
+async fn the_stops_answer_names_a_machine_whose_make_names_no_realm() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -198,7 +198,7 @@ async fn short(person: &Shared<Memory>, act: &str) -> Value {
 // reaches is left out, and until this word the answer read as whole:
 // it says the names may be too few, and why in one word.
 #[tokio::test]
-async fn the_answer_says_its_rooms_may_be_too_few_where_the_book_cant_be_read() {
+async fn the_answer_says_its_machines_may_be_too_few_where_the_book_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -221,7 +221,7 @@ const BOOK_TORN: &str = "the machines skiff made are read from a book with lines
 // can say are named, the answer says they may be too few, and the
 // log says so once however often the person asks.
 #[tokio::test]
-async fn the_answer_says_its_rooms_may_be_too_few_where_a_line_of_the_book_is_torn() {
+async fn the_answer_says_its_machines_may_be_too_few_where_a_line_of_the_book_is_torn() {
     use std::io::Write as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
@@ -368,7 +368,7 @@ async fn the_answer_is_held_no_longer_than_its_time_for_a_book_that_stalls() {
 // answer over a word it doesn't know: the answer is read whole and
 // said again as given, a word of today's with it.
 #[test]
-fn an_answer_saying_its_rooms_too_few_by_a_word_of_tomorrow_is_read_whole() {
+fn an_answer_saying_its_machines_too_few_by_a_word_of_tomorrow_is_read_whole() {
     for word in [
         json!("book-slow"),
         json!({"frozen": {"since": 7}}),
@@ -391,7 +391,7 @@ async fn rooms(person: &Shared<Memory>, act: &str) -> Value {
 // the book isn't read in its time the answer names what the last
 // read that read it named, and says they may be too few.
 #[tokio::test]
-async fn a_book_that_stalls_names_the_rooms_its_last_read_named() {
+async fn a_book_that_stalls_names_the_machines_its_last_read_named() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -412,7 +412,7 @@ async fn a_book_that_stalls_names_the_rooms_its_last_read_named() {
 
 // So does one whose book can't be read now and could before.
 #[tokio::test]
-async fn a_book_that_cant_be_read_names_the_rooms_its_last_read_named() {
+async fn a_book_that_cant_be_read_names_the_machines_its_last_read_named() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -616,7 +616,7 @@ fn set_aside(dir: &Path) -> (PathBuf, Stalled) {
 // read: a room made since is not among them until a read reads the
 // book, which then names it.
 #[tokio::test]
-async fn a_room_made_since_the_last_read_is_named_only_once_the_book_is_read() {
+async fn a_machine_made_since_the_last_read_is_named_only_once_the_book_is_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);

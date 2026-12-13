@@ -307,7 +307,7 @@ fn unread_as_maker(from: &str) -> String {
 }
 
 #[test]
-fn a_room_becomes_for_its_makers_key_the_words_its_node_says_join_over_its_link() {
+fn a_machine_becomes_for_its_makers_key_the_words_its_node_says_join_over_its_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), SKIFF);
     fs::write(dir.path().join("state").join("made-by"), "kestrel\n").expect("laid");
@@ -343,7 +343,7 @@ fn a_room_becomes_for_its_makers_key_the_words_its_node_says_join_over_its_link(
 // read too.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_room_asked_from_a_terminal_holds_it_raw_for_the_join_and_as_found_where_none_runs() {
+fn a_machine_asked_from_a_terminal_holds_it_raw_for_the_join_and_as_found_where_none_runs() {
     use rustix::termios::{InputModes, LocalModes, tcgetattr};
     use std::os::fd::AsFd as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -472,7 +472,7 @@ fn a_room_asked_plainly_from_a_terminal_holds_it_raw_while_the_join_runs_and_lea
 // ends as a shell says one a signal ended, 128 and the signal.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_room_asked_plainly_and_signalled_ends_its_join_and_leaves_the_terminal_as_found() {
+fn a_machine_asked_plainly_and_signalled_ends_its_join_and_leaves_the_terminal_as_found() {
     use rustix::termios::{InputModes, LocalModes, tcgetattr};
     use std::os::fd::AsFd as _;
     use std::time::{Duration, Instant};
@@ -572,7 +572,7 @@ fn a_pinned_key_that_says_the_plain_commands_word_is_refused_and_nothing_is_run(
 // the code alone read; the refusal worded here, for a machine named
 // and no hold, was run by nothing.
 #[test]
-fn a_room_asked_plainly_with_no_hold_named_says_what_the_word_takes() {
+fn a_machine_asked_plainly_with_no_hold_named_says_what_the_word_takes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, asked) = stood(dir.path(), SKIFF);
 
@@ -646,7 +646,7 @@ fn a_join_through_a_programs_room_is_tried_again_only_where_the_program_ends_as_
 // temporary one, where any account could stand a socket. A key's ask
 // refused such a folder; the plain one asked whatever answered.
 #[test]
-fn a_room_asked_plainly_asks_only_what_answers_in_a_folder_its_logins_alone() {
+fn a_machine_asked_plainly_asks_only_what_answers_in_a_folder_its_logins_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, asked) = stood(dir.path(), SKIFF);
     let run = dir.path().join("run");
@@ -691,7 +691,7 @@ fn a_room_asked_plainly_asks_only_what_answers_in_a_folder_its_logins_alone() {
 // words of the other asker, a link's dialled end, of where a node
 // keeps its folders (F7).
 #[test]
-fn a_room_asked_plainly_at_a_socket_named_with_no_folder_judges_the_one_it_stands_in() {
+fn a_machine_asked_plainly_at_a_socket_named_with_no_folder_judges_the_one_it_stands_in() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (_, asked) = stood(dir.path(), SKIFF);
     let run = dir.path().join("run");
@@ -726,7 +726,7 @@ fn a_room_asked_plainly_at_a_socket_named_with_no_folder_judges_the_one_it_stand
 // looked in. The filesystem's root is another account's wherever a
 // test runs as no administrator.
 #[test]
-fn a_room_asked_plainly_in_another_accounts_folder_says_whose_it_is() {
+fn a_machine_asked_plainly_in_another_accounts_folder_says_whose_it_is() {
     use std::os::unix::fs::MetadataExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (..) = stood(dir.path(), SKIFF);
@@ -754,7 +754,7 @@ fn a_room_asked_plainly_in_another_accounts_folder_says_whose_it_is() {
 // word the person never typed, and nothing here said it was the
 // room's build.
 #[test]
-fn a_room_that_ends_as_one_asked_wrongly_is_said_to_be_of_a_build_from_before_the_word() {
+fn a_machine_that_ends_as_one_asked_wrongly_is_said_to_be_of_a_build_from_before_the_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let by_a_program = Node {
         sessions: ON_KESTREL_BY_A_PROGRAM,
@@ -777,7 +777,7 @@ fn a_room_that_ends_as_one_asked_wrongly_is_said_to_be_of_a_build_from_before_th
 // node says none of its folders read no record, so it refused no key
 // for what it is, and kept that it had among the keys it refused.
 #[test]
-fn a_room_whose_node_says_no_folders_says_so_to_any_key_and_keeps_no_refusal() {
+fn a_machine_whose_node_says_no_folders_says_so_to_any_key_and_keeps_no_refusal() {
     for (unsaid, told) in [
         (
             "not a request: unknown variant `Keeps`, expected one of `Sessions`, `Machine`",
@@ -821,7 +821,7 @@ fn a_room_whose_node_says_no_folders_says_so_to_any_key_and_keeps_no_refusal() {
 }
 
 #[test]
-fn a_room_tells_a_key_that_isnt_its_makers_only_that_and_asks_its_node_of_no_session() {
+fn a_machine_tells_a_key_that_isnt_its_makers_only_that_and_asks_its_node_of_no_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, asked) = stood(dir.path(), SKIFF);
     fs::write(dir.path().join("state").join("made-by"), "kestrel\n").expect("laid");
@@ -871,7 +871,7 @@ fn a_room_tells_a_key_that_isnt_its_makers_only_that_and_asks_its_node_of_no_ses
 // is, its node is asked of no session, nothing is run, and why is
 // kept beside the record for the room's own person.
 #[test]
-fn a_room_opens_no_session_on_another_for_a_ways_key_under_its_makers_name() {
+fn a_machine_opens_no_session_on_another_for_a_ways_key_under_its_makers_name() {
     for word in ["1", "", "0"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (socket, asked) = stood(dir.path(), SKIFF);
@@ -917,7 +917,7 @@ fn a_room_opens_no_session_on_another_for_a_ways_key_under_its_makers_name() {
 }
 
 #[test]
-fn a_room_whose_record_names_no_maker_laid_opens_for_none() {
+fn a_machine_whose_record_names_no_maker_laid_opens_for_none() {
     let unshared = Node {
         shares: false,
         ..SKIFF
@@ -980,7 +980,7 @@ fn a_room_whose_record_names_no_maker_laid_opens_for_none() {
 // word writes the record in the folder its line names, so read there,
 // a line could name a folder that names its own key the maker's.
 #[test]
-fn a_room_whose_line_names_a_state_folder_reads_its_maker_where_its_node_keeps_it() {
+fn a_machine_whose_line_names_a_state_folder_reads_its_maker_where_its_node_keeps_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), SKIFF);
     let named = dir.path().join("named");
@@ -1007,7 +1007,7 @@ fn a_room_whose_line_names_a_state_folder_reads_its_maker_where_its_node_keeps_i
 }
 
 #[test]
-fn a_room_tells_its_maker_what_it_lacks_and_keeps_no_refusal_of_it() {
+fn a_machine_tells_its_maker_what_it_lacks_and_keeps_no_refusal_of_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), SKIFF);
     fs::write(dir.path().join("state").join("made-by"), "kestrel\n").expect("laid");
@@ -1118,7 +1118,7 @@ fn a_cell_no_link_reaches_is_asked_of_the_room_named_by_the_way_the_node_says_th
 // its session ended was replayed by no test, so a join that asked
 // skiff again for a session that is no more passed every one.
 #[test]
-fn a_cell_opened_through_a_room_that_ended_as_the_way_dropped_is_said_and_asked_no_more() {
+fn a_cell_opened_through_a_machine_that_ended_as_the_way_dropped_is_said_and_asked_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let ended = Node {
         sessions: on_kestrel!("ended"),
@@ -1149,7 +1149,7 @@ fn a_cell_opened_through_a_room_that_ended_as_the_way_dropped_is_said_and_asked_
 // drop, so a join run once and never again, or one that asked its node
 // of the session on the wrong machine, passed every test.
 #[test]
-fn a_cell_opened_through_a_room_is_joined_again_when_the_way_drops() {
+fn a_cell_opened_through_a_machine_is_joined_again_when_the_way_drops() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), KESTREL);
     fs::write(dir.path().join("drops"), "").expect("the way drops once");
@@ -1196,7 +1196,7 @@ const ON_KESTREL_REACHING_TERN: &str = concat!(
 // still reached it. So a join through a room keeps its way, whatever
 // its node comes to say joins the session.
 #[test]
-fn a_cell_opened_through_a_room_keeps_its_way_though_the_node_says_words_that_join_it() {
+fn a_cell_opened_through_a_machine_keeps_its_way_though_the_node_says_words_that_join_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let reaching = Node {
         sessions: ON_KESTREL_REACHING_TERN,
@@ -1227,7 +1227,7 @@ fn a_cell_opened_through_a_room_keeps_its_way_though_the_node_says_words_that_jo
 }
 
 #[test]
-fn a_room_named_with_no_cell_or_with_one_nothing_goes_by_says_so() {
+fn a_machine_named_with_no_cell_or_with_one_nothing_goes_by_says_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), KESTREL);
 

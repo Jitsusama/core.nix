@@ -104,7 +104,7 @@ fn asked_of(runs: &Mutex<Vec<(Run, mpsc::Sender<Ran>)>>) -> Vec<Run> {
 // takes its sprout, for the quest the node's own listing of that
 // session says, never one the ask names.
 #[tokio::test]
-async fn a_session_runs_a_command_on_a_room_beside_its_own_for_the_quest_its_presence_says() {
+async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_presence_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_machines(dir.path());
     let said = vec![Ran::Out("cmFuCg==".to_owned()), Ran::Exited(3)];
@@ -254,7 +254,7 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
 // that made this one made it too, and told which bar that word
 // failed where it says another, or none.
 #[tokio::test]
-async fn a_run_names_a_room_on_that_rooms_own_word_of_its_maker() {
+async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_machines(dir.path());
     declares_a_worker(&room);
@@ -392,7 +392,7 @@ async fn a_process_below_no_hold_of_the_nodes_asks_no_run() {
 // hold is judged as a sprout beside judges it, before any machine is
 // named, and the run is an agent's in the agent fence.
 #[tokio::test]
-async fn a_run_is_asked_only_from_a_hold_its_rooms_node_says_it_started_looser_than_strict() {
+async fn a_run_is_asked_only_from_a_hold_its_machines_node_says_it_started_looser_than_strict() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_machines(dir.path());

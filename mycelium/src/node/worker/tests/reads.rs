@@ -145,7 +145,7 @@ fn sessions_in(answer: &Value) -> Vec<&str> {
 // Machines and Place "unknown variant", and Cells for its own machine
 // alone (36FE9CE7, and LHUSRO on the same room).
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_reads_the_realm_as_the_node_answers_it() {
+async fn a_fenced_hold_on_a_machine_reads_the_realm_as_the_node_answers_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let sessions = answered(&room, Request::Sessions);

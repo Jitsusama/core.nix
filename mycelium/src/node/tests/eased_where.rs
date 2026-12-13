@@ -343,7 +343,7 @@ async fn looks_after_one_to(
 // the step that the failure arose there, and such a share holds the
 // room as a failed start does; the look says the share, not a start.
 #[tokio::test]
-async fn a_share_the_room_never_held_holds_that_room() {
+async fn a_share_the_room_never_held_holds_that_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (lines, said) = looks_after_one_where(&socket, ("share", "there")).await;
@@ -545,7 +545,7 @@ async fn looks_at_two_machines(socket: &Path, to: &str, arose: &str) -> Vec<Valu
 // rooms with room, whichever the carry named is left out, and the
 // next look carries to the other.
 #[tokio::test]
-async fn a_start_placed_nowhere_for_one_room_leaves_the_look_to_carry_to_the_other() {
+async fn a_start_placed_nowhere_for_one_machine_leaves_the_look_to_carry_to_the_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let folder = dir.path().join("kept");
     let kept = Box::pin(carry_failed::kept_of_a_start_placed_nowhere(&folder)).await;

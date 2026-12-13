@@ -117,7 +117,7 @@ async fn a_node_gives_no_words_to_join_a_presence_naming_its_machine() {
 // look's line is what a room with no such presence says, so each
 // case holds first that the node lists it, on skiff.
 #[tokio::test]
-async fn a_rooms_look_chooses_no_presence_naming_it_whatever_host_it_says() {
+async fn a_machines_look_chooses_no_presence_naming_it_whatever_host_it_says() {
     let unsaid = "whether REED01 is on the person's screen can't be told";
     let cases = [
         ("idle", false, unsaid),

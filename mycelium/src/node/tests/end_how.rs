@@ -191,7 +191,7 @@ async fn no_how_is_looked_for_of_an_end_older_than_an_outcome_is_kept() {
 // and no other: a hold whose command names the session, ended after
 // its seat's, says nothing of how the session ended.
 #[tokio::test]
-async fn on_a_room_an_end_says_how_its_seats_hold_ended_and_no_other() {
+async fn on_a_machine_an_end_says_how_its_sessions_hold_ended_and_no_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
     let session = minted(jiff::SignedDuration::from_secs(5), 51);

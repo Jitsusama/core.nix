@@ -20,7 +20,7 @@ fn running_beside(revision: &str) -> (Stood, PathBuf, PathBuf) {
 }
 
 #[tokio::test]
-async fn a_room_passed_another_build_of_the_revision_it_runs_keeps_its_own() {
+async fn a_machine_passed_another_build_of_the_revision_it_runs_keeps_its_own() {
     let (tern, ran, same) = running_beside("2000\n");
     let said = passed_here(&tern.given, &mycelium_at(&same))
         .await

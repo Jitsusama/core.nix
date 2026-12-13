@@ -97,7 +97,7 @@ pub(super) async fn later(minutes: u64) {
 // which let a seat choose by a name who hears (council 000063):
 // the starter and owner the book names are told beside it.
 #[tokio::test(start_paused = true)]
-async fn a_seat_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and_book_once() {
+async fn a_session_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and_book_once() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -182,7 +182,7 @@ async fn one_nobody_leads_is_said_in_the_log_alone() {
 // address as its orchestrator, as a hub may, and whose hold the book
 // names no starter or owner of, leads to nobody, and the log says so.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_itself_with_no_book_is_told_to_nobody() {
+async fn a_session_that_names_itself_with_no_book_is_told_to_nobody() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -199,7 +199,7 @@ async fn a_seat_that_names_itself_with_no_book_is_told_to_nobody() {
 // then runs. Should it hang up again, the wait is counted from that
 // close.
 #[tokio::test(start_paused = true)]
-async fn a_seat_said_again_within_the_wait_is_told_to_nobody() {
+async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -274,7 +274,7 @@ async fn a_seat_whose_hold_comes_up_as_another_session_is_told_at_once() {
 // ended, which the record of lanes lost tells where it was no end
 // asked.
 #[tokio::test(start_paused = true)]
-async fn a_seat_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
+async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -325,7 +325,7 @@ async fn a_seat_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
 // wait counted from the close told every woken seat's lead at once.
 // One whose waking never says it is told then.
 #[tokio::test(start_paused = true)]
-async fn a_parked_seat_woken_is_given_the_wait_anew_from_its_waking() {
+async fn a_parked_session_woken_is_given_the_wait_anew_from_its_waking() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -409,7 +409,7 @@ pub(super) fn presents<'a>(
 // its hold, and again had its hold parked, each notice saying it was
 // said once (council 000049).
 #[tokio::test(start_paused = true)]
-async fn a_seat_told_at_five_minutes_is_told_of_no_more() {
+async fn a_session_told_at_five_minutes_is_told_of_no_more() {
     for parks in [false, true] {
         let room = tempfile::tempdir().expect("a temporary folder");
         let shared = super::super::reads::room(room.path(), None);
@@ -476,7 +476,7 @@ pub(super) fn told_to(shared: &Shared<Memory>) -> Vec<String> {
 // that said it was said once (council 000050). Once a close holds
 // through a park.
 #[tokio::test(start_paused = true)]
-async fn a_seat_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken() {
+async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -551,7 +551,7 @@ async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
 // orchestrator was told of itself there (council 000050). It falls
 // to the book, as one that names its first does.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_another_of_its_addresses_is_told_by_the_book() {
+async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -606,7 +606,7 @@ async fn a_reading_that_came_up_short_spends_no_telling() {
 // hold, in a log line that said it named none (council 000049). It
 // falls to the book, as one that names none does.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_itself_its_lead_is_told_by_the_book() {
+async fn a_session_that_names_itself_its_lead_is_told_by_the_book() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -632,7 +632,7 @@ async fn a_seat_that_names_itself_its_lead_is_told_by_the_book() {
 // then, it is told all the same, by the book, which is the node's
 // own word, and not by the lead it can't read.
 #[tokio::test(start_paused = true)]
-async fn a_seat_let_go_as_its_reading_comes_up_short_is_told_by_the_book() {
+async fn a_session_let_go_as_its_reading_comes_up_short_is_told_by_the_book() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -765,7 +765,7 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
 // told beside the owner, and each reads that the seat's own
 // connection answered to the starter's address.
 #[tokio::test(start_paused = true)]
-async fn a_seat_the_book_names_as_its_own_starter_has_that_starter_told_beside_the_owner() {
+async fn a_session_the_book_names_as_its_own_starter_has_that_starter_told_beside_the_owner() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();

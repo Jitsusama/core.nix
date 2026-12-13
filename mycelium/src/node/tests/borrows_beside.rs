@@ -77,7 +77,7 @@ async fn unreached(shared: &Shared<Memory>, machine: &str) {
 // the rooms beside it at once where its ask finds no link to its
 // lender, and never while one stands, whatever that lender answers.
 #[tokio::test(start_paused = true)]
-async fn a_room_no_link_to_its_lender_reaches_borrows_of_the_room_beside_it_at_once() {
+async fn a_machine_no_link_to_its_lender_reaches_borrows_of_the_room_beside_it_at_once() {
     let (lend, _) = asked_and_refused_as_stopping();
     let shared = borrowing_from("osprey");
     let tern = shared.asks.lending_as("tern", vec![an_answer()]);
@@ -209,7 +209,7 @@ async fn the_journal_says_once_a_change_that_lends_go_beside_and_come_back() {
 // by its own name, whether one piece of it came or more: once the
 // lender was blamed for the second.
 #[tokio::test(start_paused = true)]
-async fn a_room_beside_whose_answer_ends_partway_is_named_as_the_one_that_ended_it() {
+async fn a_machine_beside_whose_answer_ends_partway_is_named_as_the_one_that_ended_it() {
     let (lend, _) = asked_and_refused_as_stopping();
     let partway = refusing(503, "the link to tern ended partway through its answer");
     for pieces in 1..=2 {
@@ -253,7 +253,7 @@ fn stands(status: u16, kept: &str) -> Lent {
 // which no other test borrows from, as what it last said is kept by
 // the lender's name.
 #[tokio::test(start_paused = true)]
-async fn a_room_its_lender_cut_off_asks_no_room_beside_it_while_no_link_reaches_that_lender() {
+async fn a_machine_its_lender_cut_off_asks_no_room_beside_it_while_no_link_reaches_that_lender() {
     let (lend, _) = asked_and_refused_as_stopping();
     let shared = borrowing_from("wren");
     let tern = shared.asks.lending_as("tern", vec![an_answer()]);
@@ -337,7 +337,7 @@ async fn a_room_its_lender_cut_off_asks_no_room_beside_it_while_no_link_reaches_
 // asked, so a room slower than that wait left none of it and the lend
 // was refused with its lender never asked again.
 #[tokio::test(start_paused = true)]
-async fn a_room_beside_that_says_nothing_is_let_go_once_a_link_reaches_the_lender_again() {
+async fn a_machine_beside_that_says_nothing_is_let_go_once_a_link_reaches_the_lender_again() {
     let (lend, _) = asked_and_refused_as_stopping();
     let busy = vec![vec![refusing(503, "tern is busy")]];
 

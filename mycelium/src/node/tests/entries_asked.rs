@@ -230,7 +230,7 @@ fn entering_on_tern() -> Value {
 // after 11 December 2026 a node refused the entries of a session
 // the record showed on another machine, naming where it ran.
 #[tokio::test]
-async fn the_entries_of_a_session_a_room_runs_are_said_by_the_rooms_reader() {
+async fn the_entries_of_a_session_a_machine_runs_are_said_by_the_machines_reader() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let lines = format!("{}{}", entry("e1", 5), entry("e2", 5));
     tern_reads(dir.path(), &lines, "true");
@@ -264,7 +264,7 @@ async fn the_entries_of_a_session_a_room_runs_are_said_by_the_rooms_reader() {
 // crosses back, so the person's page is told the same of a session
 // on a room as of one here.
 #[tokio::test]
-async fn a_follow_of_a_session_a_room_runs_is_the_rooms_readers_and_its_quiet_crosses_back() {
+async fn a_follow_of_a_session_a_machine_runs_is_the_machines_readers_and_its_quiet_crosses_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let lines = entry("e1", 5);
     tern_reads(dir.path(), &lines, "sleep 30");
@@ -422,7 +422,7 @@ async fn a_session_reached_by_a_link_its_machine_dialled_is_asked_through_that_l
 // refuses the ask in its own words: what skiff's node refuses is
 // said as `skiff refused the entries:` and its why.
 #[tokio::test]
-async fn a_room_that_asks_its_maker_is_told_its_maker_says_none_for_a_worker() {
+async fn a_machine_that_asks_its_maker_is_told_its_maker_says_none_for_a_worker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let _nodes = linked_as(dir.path(), Some("skiff"), Back::AsItsRoom).await;
 

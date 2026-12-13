@@ -692,7 +692,7 @@ pub(super) async fn turns_asked(socket: &Path, machine: &str, asks: usize) -> Ve
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_turn_held_for_a_room_whose_count_is_spent_is_given_as_its_fifteen_seconds_clear() {
+async fn a_turn_held_for_a_machine_whose_count_is_spent_is_given_as_its_fifteen_seconds_clear() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = socket_in(dir.path());
     let _node = alone(&Memory::default(), "skiff", &socket);

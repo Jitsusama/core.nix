@@ -107,7 +107,7 @@ fn told_carrying(told: &Answer, carries_on: bool) -> bool {
 // was. So the leaving room's node carries it on, which runs its seat
 // again where nothing started.
 #[tokio::test]
-async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
+async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -163,7 +163,7 @@ async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
 // the handover, which is what carrying it on is for. So each tell is
 // carried on and kept, as an orchestrator's order told twice is.
 #[tokio::test]
-async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
+async fn a_session_told_the_persons_carry_again_is_carried_on_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -201,7 +201,7 @@ async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
 // the harness writes it, and the node keeps that the carry failed at
 // its push, beside the line it kept as the person's.
 #[tokio::test]
-async fn the_carry_a_room_says_it_carries_on_runs_here_to_its_end() {
+async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -260,7 +260,7 @@ async fn the_carry_a_room_says_it_carries_on_runs_here_to_its_end() {
 // no room beside; and of several sessions of a quest only the carry
 // that tells them knows which it told.
 #[tokio::test]
-async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as_it_did() {
+async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_goes_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -308,7 +308,7 @@ async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as
 // there the person's carry to a room beside is refused before its
 // seat is told, as it was: nothing is carried on, and nothing ends.
 #[tokio::test]
-async fn a_room_where_no_person_works_refuses_the_persons_carry_to_the_room_beside() {
+async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -365,7 +365,7 @@ async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is(
 // head that brought it). It is said once for a seat and a cause, and
 // the tells go on as they did.
 #[tokio::test]
-async fn why_a_carry_isnt_carried_on_is_said_once_for_a_seat_and_a_cause() {
+async fn why_a_carry_isnt_carried_on_is_said_once_for_a_session_and_a_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -620,7 +620,7 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room
 // carry was refused: the person's, one this node would keep, or a
 // look's.
 #[tokio::test]
-async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_seat_and_a_cause() {
+async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_session_and_a_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;

@@ -33,7 +33,7 @@ fn word_of(take: &Value) -> [Option<Value>; 4] {
 }
 
 #[tokio::test]
-async fn a_bare_word_said_at_a_socket_is_refused_and_says_to_name_the_rooms() {
+async fn a_bare_word_said_at_a_socket_is_refused_and_says_to_name_the_machines() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
@@ -63,7 +63,7 @@ async fn a_bare_word_said_at_a_socket_is_refused_and_says_to_name_the_rooms() {
 }
 
 #[tokio::test]
-async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
+async fn machines_named_past_the_most_or_by_no_name_are_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
@@ -110,7 +110,7 @@ async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
 }
 
 #[tokio::test]
-async fn a_take_crosses_with_the_rooms_it_names_and_never_the_bare_word_beside_them() {
+async fn a_take_crosses_with_the_machines_it_names_and_never_the_bare_word_beside_them() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;

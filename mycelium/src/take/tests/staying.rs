@@ -40,7 +40,7 @@ fn names(tern: &Stood) -> [Option<PathBuf>; 3] {
 }
 
 #[tokio::test]
-async fn a_room_marked_to_stay_takes_no_build_passed_to_it() {
+async fn a_machine_marked_to_stay_takes_no_build_passed_to_it() {
     let tern = stood();
     let path = tern.build("ggg-mycelium", true);
     let mark = marked(&tern.given);
@@ -74,7 +74,7 @@ async fn a_room_marked_to_stay_takes_no_build_passed_to_it() {
 }
 
 #[tokio::test]
-async fn a_room_marked_to_stay_still_says_the_build_it_has_on_trial() {
+async fn a_machine_marked_to_stay_still_says_the_build_it_has_on_trial() {
     let tern = stood();
     let path = tern.build("ggg-mycelium", true);
     marked(&tern.given);
@@ -147,7 +147,7 @@ async fn a_mark_that_is_no_file_holds_a_build_passed_on_too() {
 // Our council 000134, 7 December 2026: the mark holds a take of either
 // kind, and only a build of mycelium was shown held.
 #[tokio::test]
-async fn a_room_marked_to_stay_takes_no_harness_passed_to_it() {
+async fn a_machine_marked_to_stay_takes_no_harness_passed_to_it() {
     let tern = stood();
     let take = Take {
         kind: Kind::Harness,
@@ -398,7 +398,7 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
 // Our council 000137, F3: the same on a room's first passed build,
 // which has no link and no root to put back, so both roots go.
 #[tokio::test]
-async fn a_mark_laid_while_nix_holds_a_rooms_first_passed_build_leaves_none_held() {
+async fn a_mark_laid_while_nix_holds_a_machines_first_passed_build_leaves_none_held() {
     let tern = stood();
     let held = tern.dir.path().join("held");
     let made = std::process::Command::new("mkfifo")
@@ -526,7 +526,7 @@ fn a_late_mark_is_said_as_the_room_restarts_whatever_it_stands_as() {
 // as held, where nothing restarts for it, so the room that passed it
 // read a room behind. It took it already, and says so.
 #[tokio::test]
-async fn a_room_marked_to_stay_took_the_build_it_runs_already() {
+async fn a_machine_marked_to_stay_took_the_build_it_runs_already() {
     let mut tern = stood();
     let path = tern.build("jjj-mycelium", true);
     std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");

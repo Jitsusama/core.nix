@@ -484,7 +484,7 @@ async fn a_start_refused_for_that_name_is_answered_before_its_make_is_released()
 // agent's work would else be sent to a machine this node links no
 // more, until its time.
 #[test]
-fn a_make_under_that_name_that_was_a_room_is_one_no_longer_as_the_node_finds_it() {
+fn a_make_under_that_name_that_was_a_machine_is_one_no_longer_as_the_node_finds_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let book = book_in(dir.path());
     // Named in other letters, as a provider may say it. The make
@@ -519,7 +519,7 @@ fn a_make_under_that_name_that_was_a_room_is_one_no_longer_as_the_node_finds_it(
 // one is: the name stays, and the log says so, since nothing else
 // would.
 #[test]
-fn a_make_under_that_name_that_cant_be_taken_out_of_the_rooms_is_said_to_stay_one() {
+fn a_make_under_that_name_that_cant_be_taken_out_of_the_machines_is_said_to_stay_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let book = book_in(dir.path());
     book.made(&made_by(LENDER, "wren", a_day_out()))
@@ -639,7 +639,7 @@ fn a_make_under_that_name_is_said_let_go_in_the_book_only_once_the_book_says_so(
 }
 
 #[tokio::test]
-async fn an_ask_to_name_that_name_a_room_is_said_in_the_log_as_any_refused() {
+async fn an_ask_to_name_that_name_a_machine_is_said_in_the_log_as_any_refused() {
     use crate::wire::AgentMachinesAct;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[]);
@@ -672,7 +672,7 @@ async fn an_ask_to_name_that_name_a_room_is_said_in_the_log_as_any_refused() {
 // Only naming is refused: taking a name out sends work back to the
 // machines it would go to anyway, so that name is taken out as any.
 #[tokio::test]
-async fn that_name_is_taken_out_of_the_rooms_as_any_is() {
+async fn that_name_is_taken_out_of_the_machines_as_any_is() {
     use crate::wire::AgentMachinesAct;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[]);

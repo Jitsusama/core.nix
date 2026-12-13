@@ -460,7 +460,7 @@ async fn what_a_receptor_found_shows_among_the_nodes_ties_and_in_no_network() {
 }
 
 #[tokio::test]
-async fn what_a_rooms_lanes_say_was_found_ties_too_and_says_whose_word_it_is() {
+async fn what_a_machines_lanes_say_was_found_ties_too_and_says_whose_word_it_is() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = node(dir.path());
     shared.sensing.tray.stand(&one(&[TERN]), 1_000);

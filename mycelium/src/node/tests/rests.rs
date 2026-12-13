@@ -120,7 +120,7 @@ pub(super) fn others<'a>(names: &[&'a str], but: &str) -> Vec<&'a str> {
 // presence counts. A node that hasn't said what it holds may hold
 // work, so its room is kept too.
 #[tokio::test]
-async fn a_room_with_a_session_or_a_program_its_node_holds_is_kept() {
+async fn a_machine_with_a_session_or_a_program_its_node_holds_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "tern", "wren"];

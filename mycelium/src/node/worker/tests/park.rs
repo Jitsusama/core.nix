@@ -33,7 +33,7 @@ const TAKEN: &str = "can't be told from one that took its number since";
 // park couldn't say so, and the signal that ended a quit that hung
 // ended its hold. The node writes the mark for it.
 #[tokio::test]
-async fn a_rooms_seat_marks_its_hold_parked_through_the_node() {
+async fn a_machines_session_marks_its_hold_parked_through_the_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), None);
     let held = dir.path().join("held");
@@ -157,7 +157,7 @@ async fn told(room: &Shared<Memory>) -> Value {
 // to say, so it had nobody to ask who started the hold it runs in. The
 // node answers from its book, of the hold the kernel shows.
 #[tokio::test]
-async fn a_rooms_seat_is_told_which_cell_its_nodes_book_says_started_its_hold() {
+async fn a_machines_session_is_told_which_cell_its_nodes_book_says_started_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), None);
     let unknown = json!({"Ok": {"StartedOwn": {"held": "5e551011", "by": "unknown"}}});
@@ -211,7 +211,7 @@ async fn a_rooms_seat_is_told_which_cell_its_nodes_book_says_started_its_hold() 
 // keeps as the person's is answered as unknown, relayed or not, and so
 // is an agent's that no cell's session claimed.
 #[tokio::test]
-async fn a_rooms_node_says_of_no_start_that_the_person_asked_it() {
+async fn a_machines_node_says_of_no_start_that_the_person_asked_it() {
     let persons = json!({"at": AT, "by": "Person", "started_by": null});
     let mut relayed = persons.clone();
     relayed["relayed_from"] = json!("kestrel");
@@ -247,7 +247,7 @@ async fn a_rooms_node_says_of_no_start_that_the_person_asked_it() {
 // machine relaying it tells none, since nobody is left to have said
 // so.
 #[tokio::test]
-async fn a_rooms_seat_is_told_who_its_makers_node_said_asked_its_start() {
+async fn a_machines_session_is_told_who_its_makers_node_said_asked_its_start() {
     let asked = json!({"by": "person", "at": AT - 40, "words": "c0".repeat(32)});
     let relayed = json!({
         "at": AT,
@@ -294,7 +294,7 @@ async fn a_rooms_seat_is_told_who_its_makers_node_said_asked_its_start() {
 // then on, and the rest of what the book keeps of it as before;
 // another hold's naming takes nothing from it.
 #[tokio::test]
-async fn a_seat_in_a_hold_that_named_its_next_program_is_told_of_no_asker() {
+async fn a_session_in_a_hold_that_named_its_next_program_is_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = room(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
@@ -677,7 +677,7 @@ async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
 // start's asker until a look came. It tells no seat of an asker,
 // from before its first look.
 #[tokio::test]
-async fn a_node_whose_seats_cant_be_read_tells_no_seat_who_asked() {
+async fn a_node_whose_sessions_cant_be_read_tells_no_session_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut unread = room(dir.path(), None);
     let folder = dir.path().join("seats-unread.jsonl");
@@ -724,7 +724,7 @@ async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
 // each session of the room runs in. The node answers the one record,
 // of the hold the kernel shows.
 #[tokio::test]
-async fn a_rooms_seat_reads_the_record_of_its_own_hold_and_no_others() {
+async fn a_machines_session_reads_the_record_of_its_own_hold_and_no_others() {
     for said in [None, Some("\"fence\""), Some("\"strict\"")] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = room(dir.path(), said);

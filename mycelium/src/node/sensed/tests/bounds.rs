@@ -36,7 +36,7 @@ fn reached(shared: &Shared<Memory>, count: u32) -> Vec<String> {
 }
 
 #[tokio::test(start_paused = true)]
-async fn each_room_past_its_share_is_said_once_an_hour_whatever_another_asks() {
+async fn each_machine_past_its_share_is_said_once_an_hour_whatever_another_asks() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
@@ -95,7 +95,7 @@ async fn each_room_past_its_share_is_said_once_an_hour_whatever_another_asks() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
+async fn the_sixteenth_machine_past_its_share_in_an_hour_is_said_as_the_last() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let machines = reached(&shared, 17);
@@ -140,7 +140,7 @@ async fn the_sixteenth_room_past_its_share_in_an_hour_is_said_as_the_last() {
 }
 
 #[tokio::test]
-async fn a_room_past_its_share_and_the_rooms_bound_at_once_is_told_its_share() {
+async fn a_machine_past_its_share_and_the_machines_bound_at_once_is_told_its_share() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
@@ -166,7 +166,7 @@ async fn a_room_past_its_share_and_the_rooms_bound_at_once_is_told_its_share() {
 }
 
 #[tokio::test]
-async fn the_rooms_bound_names_the_sixteen_rooms_that_ask_of_most_and_counts_the_rest() {
+async fn the_machines_bound_names_the_sixteen_machines_that_ask_of_most_and_counts_the_rest() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let machines = reached(&shared, 18);
@@ -196,7 +196,7 @@ async fn the_rooms_bound_names_the_sixteen_rooms_that_ask_of_most_and_counts_the
 }
 
 #[tokio::test]
-async fn the_rooms_bound_says_what_of_the_ask_is_open_and_whose_place_it_would_take() {
+async fn the_machines_bound_says_what_of_the_ask_is_open_and_whose_place_it_would_take() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many = terns(1024);
@@ -228,7 +228,7 @@ async fn the_rooms_bound_says_what_of_the_ask_is_open_and_whose_place_it_would_t
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_ask_refused_leaves_its_rooms_last_of_that_source_standing_until_it_lapses() {
+async fn an_ask_refused_leaves_its_machines_last_of_that_source_standing_until_it_lapses() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
@@ -273,7 +273,7 @@ async fn an_ask_refused_leaves_its_rooms_last_of_that_source_standing_until_it_l
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_ask_refused_at_the_rooms_bound_leaves_its_rooms_last_standing_until_it_lapses() {
+async fn an_ask_refused_at_the_machines_bound_leaves_its_machines_last_standing_until_it_lapses() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many = terns(1034);

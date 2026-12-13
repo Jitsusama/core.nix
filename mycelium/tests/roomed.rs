@@ -777,7 +777,7 @@ fn no_seats_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &Mu
 // that node wants and who to tell of it. The node's own answer is
 // said back in quotes, with no backtick left in it.
 #[test]
-fn a_seats_share_asked_of_a_node_started_before_it_took_one_says_who_to_tell() {
+fn a_sessions_share_asked_of_a_node_started_before_it_took_one_says_who_to_tell() {
     let quest = "QEST-20261210-MADE01";
     let home = tempfile::tempdir().expect("a home");
     let (worker, asked) = worker_of(home.path(), Node::Older);

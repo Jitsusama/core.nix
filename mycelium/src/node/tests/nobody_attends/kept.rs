@@ -170,7 +170,8 @@ async fn the_log_says_a_start_was_marked_by_its_askers_hold_only_where_the_node_
 // seat orders of itself keeps the word: a seat is no more attended
 // for saying a host holds it.
 #[tokio::test]
-async fn a_seat_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its_seat_is_kept_so() {
+async fn a_session_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its_session_is_kept_so()
+ {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;

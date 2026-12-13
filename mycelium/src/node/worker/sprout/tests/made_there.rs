@@ -82,7 +82,7 @@ fn own_then_began(words: &[String], home: &Path, began: &Path) -> (bool, String,
 // words end with the words that run it for this sprout, by its name,
 // and the lane's command begins in the folder it printed.
 #[tokio::test]
-async fn a_room_that_declares_how_has_a_lanes_own_folder_made_within_its_launcher() {
+async fn a_machine_that_declares_how_has_a_lanes_own_folder_made_within_its_launcher() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
@@ -202,7 +202,7 @@ async fn an_own_folder_that_isnt_made_leaves_the_lane_to_begin_where_it_would_ha
 // launcher is given no words of an own folder, and the lane begins in
 // its sessions' home with nothing made.
 #[tokio::test]
-async fn a_room_that_declares_none_begins_the_lane_in_its_sessions_home_as_before() {
+async fn a_machine_that_declares_none_begins_the_lane_in_its_sessions_home_as_before() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, given, cut) = a_machine(dir.path(), "skiff");
     runs_apart(&mut room, None);

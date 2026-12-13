@@ -107,7 +107,7 @@ fn three_machines() -> Vec<String> {
 // asked only once the one before it answered, whatever it answered
 // short of a trial that failed.
 #[tokio::test(start_paused = true)]
-async fn a_room_is_asked_only_once_the_room_before_it_answered() {
+async fn a_machine_is_asked_only_once_the_room_before_it_answered() {
     let take = a_build();
     let (machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();
@@ -150,7 +150,7 @@ async fn a_room_is_asked_only_once_the_room_before_it_answered() {
 // The same order: a room whose trial of the build failed ends the
 // passing for that proof, and the closing line names it.
 #[tokio::test(start_paused = true)]
-async fn a_room_whose_trial_of_the_build_failed_ends_the_passing_and_is_named() {
+async fn a_machine_whose_trial_of_the_build_failed_ends_the_passing_and_is_named() {
     for ended in [POINTED_BACK, UNPROVED] {
         let take = a_build();
         let (_machines, moved) = watch::channel(0_u64);
@@ -184,7 +184,7 @@ async fn a_room_whose_trial_of_the_build_failed_ends_the_passing_and_is_named() 
 // minutes reach few rooms; one whose turn never came is said, apart
 // from one that was asked and one whose ask never left.
 #[tokio::test(start_paused = true)]
-async fn rooms_whose_turn_never_came_are_said_as_the_five_minutes_end() {
+async fn machines_whose_turn_never_came_are_said_as_the_five_minutes_end() {
     let take = a_build();
     let (_machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();
@@ -309,7 +309,7 @@ async fn a_look_that_cant_read_asks_nobody_and_the_next_look_reads_again() {
 // fact and not its answer. A room seen to have pointed back from this
 // build ends any room's passing of it, in reach or not.
 #[test]
-fn a_room_seen_to_have_failed_its_trial_of_the_build_ends_any_rooms_passing_of_it() {
+fn a_machine_seen_to_have_failed_its_trial_of_the_build_ends_any_machines_passing_of_it() {
     let take = a_build();
     let path = take.path.display().to_string();
     let took = |name: &str, path: &str, ended: &str| Machine {
@@ -393,7 +393,7 @@ fn a_room_seen_to_have_failed_its_trial_of_the_build_ends_any_rooms_passing_of_i
 // so the closing line said a room waited that nothing could have
 // asked. A room the last look no longer names is said apart.
 #[tokio::test(start_paused = true)]
-async fn a_room_that_left_before_its_turn_is_said_apart_from_one_that_waited() {
+async fn a_machine_that_left_before_its_turn_is_said_apart_from_one_that_waited() {
     let take = a_build();
     let one_left = "it asked 1 of the 2 machines it found in them, and the turn of the other never \
                     came, each asked only once the one before it answered; 1 more it found had \

@@ -111,7 +111,7 @@ fn ids(answer: &Value) -> Vec<String> {
 // December: "do we have a plan for sharing quest details across cells
 // when they want to look stuff up?").
 #[tokio::test]
-async fn a_fenced_hold_on_a_room_reads_the_index_a_record_and_a_document_from_its_node() {
+async fn a_fenced_hold_on_a_machine_reads_the_index_a_record_and_a_document_from_its_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = roomed(dir.path(), Some("\"fence\""));
     let index = answered(&room, json!({"Hyphae": {}})).await;

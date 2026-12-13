@@ -194,7 +194,7 @@ pub(super) async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Start
 // d29c68d1: a room's image starts no session strict, so the start
 // declares the agent fence, which the room asked keeps or refuses.
 #[tokio::test]
-async fn a_session_sprouts_a_lane_on_a_room_beside_its_own_at_its_fence_level() {
+async fn a_session_sprouts_a_lane_on_a_machine_beside_its_own_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, given, book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
@@ -380,7 +380,7 @@ async fn a_sprout_beside_names_no_machine_that_doesnt_say_no_person_works_there(
 // the person's; refused, nothing begun, anywhere else, since strict it
 // would begin at home (9R6RA6, 23 November).
 #[tokio::test]
-async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_level() {
+async fn a_machine_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _, _) = skiff_beside_machines(dir.path());
     let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
@@ -464,7 +464,7 @@ async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_le
 // agent fence opens something of the person's, it is strict as it
 // was; and a hold started strict sprouts strict whatever the machine.
 #[tokio::test]
-async fn a_sprout_below_its_hold_on_a_room_begins_at_the_rooms_fence_level() {
+async fn a_sprout_below_its_hold_on_a_machine_begins_at_the_machines_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, given, _) = a_machine(dir.path(), "skiff");
     let book = dir.path().join("mycelium").join("starts.jsonl");

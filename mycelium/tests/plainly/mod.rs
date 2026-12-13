@@ -12,7 +12,7 @@ use super::*;
 // its own and none of what the room's node says, and a session was
 // opened through no such room (KP0L6A 5ad54de2).
 #[test]
-fn a_room_asked_as_a_plain_command_becomes_the_words_its_node_says_join_over_its_link() {
+fn a_machine_asked_as_a_plain_command_becomes_the_words_its_node_says_join_over_its_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, asked) = stood(dir.path(), SKIFF);
 
@@ -38,7 +38,7 @@ fn a_room_asked_as_a_plain_command_becomes_the_words_its_node_says_join_over_its
 }
 
 #[test]
-fn a_room_asked_as_a_plain_command_says_what_it_lacks_and_runs_nothing() {
+fn a_machine_asked_as_a_plain_command_says_what_it_lacks_and_runs_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), SKIFF);
 
@@ -69,7 +69,7 @@ fn a_room_asked_as_a_plain_command_says_what_it_lacks_and_runs_nothing() {
 }
 
 #[test]
-fn a_cell_is_asked_of_a_room_a_program_reaches_as_a_plain_command_there() {
+fn a_cell_is_asked_of_a_machine_a_program_reaches_as_a_plain_command_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let by_a_program = Node {
         sessions: ON_KESTREL_BY_A_PROGRAM,

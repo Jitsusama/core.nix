@@ -230,7 +230,7 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
 // own hold to be the reason said beside a stray word, where the first
 // mark must win whatever else stands.
 #[tokio::test]
-async fn a_rooms_hold_is_the_reason_said_beside_a_stray_word() {
+async fn a_machines_hold_is_the_reason_said_beside_a_stray_word() {
     let (tern, before, path) = restarted_on("jjj-mycelium");
     word_of(&tern, &before);
     let mark = tern.given.links.join("mycelium.alone");

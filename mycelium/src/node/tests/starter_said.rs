@@ -102,7 +102,7 @@ pub(super) fn ends_link_with(room: &mut Shared<Memory>, dir: &Path, machine: &st
 // arrival keeps it by the proof it counts a relay beside its
 // machine's alone by.
 #[tokio::test]
-async fn a_room_books_the_starter_a_proved_end_says_a_carried_session_left_with() {
+async fn a_machine_books_the_starter_a_proved_end_says_a_carried_session_left_with() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -144,7 +144,7 @@ async fn a_room_books_the_starter_a_proved_end_says_a_carried_session_left_with(
 // holding this node's claim on that machine over a link a key proved.
 // Each of the rest begins as it did and is booked naming none.
 #[tokio::test]
-async fn a_room_books_no_starter_said_of_any_other_relay() {
+async fn a_machine_books_no_starter_said_of_any_other_relay() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -383,7 +383,7 @@ async fn a_node_proving_no_end_keeps_a_said_starter_its_own_carry_there_kept_too
 // own carry there kept that cell. And what a proved end says stands
 // over the room's own line, its saying none too.
 #[tokio::test]
-async fn a_room_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_over_it() {
+async fn a_machine_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_over_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut room, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     room.carries = dir.path().join("carries.jsonl");
@@ -789,7 +789,7 @@ async fn the_person_asking_an_ordered_carrys_arrival_books_what_its_line_kept() 
 // ordered the carry seated there too, and the book names none
 // already, where it names the starter a relay says.
 #[tokio::test]
-async fn a_room_names_no_starter_of_an_arrival_a_room_besides_relay_says_none_of() {
+async fn a_machine_names_no_starter_of_an_arrival_a_machine_besides_relay_says_none_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), BESIDE);
@@ -1102,7 +1102,7 @@ async fn an_arrival_of_a_carry_this_node_made_to_ease_itself_says_the_starter_it
 // (`starter_left`). No test read, as that carry does, the line a
 // relayed arrival booked.
 #[tokio::test]
-async fn a_seat_its_makers_node_carried_to_ease_itself_leaves_a_room_by_the_starter_booked() {
+async fn a_session_its_makers_node_carried_to_ease_itself_leaves_a_machine_by_the_starter_booked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     ends_link_with(&mut link, dir.path(), MAKER);
@@ -1368,7 +1368,7 @@ async fn a_carrys_line_keeps_the_starter_of_the_hold_its_sessions_process_runs_i
 // the name a carry gives it. The arrival is built here as a carry
 // builds the person's, naming nobody; no carry is run to its start.
 #[tokio::test]
-async fn the_persons_carry_of_a_rooms_seat_says_the_starter_the_rooms_book_names() {
+async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -1503,7 +1503,7 @@ pub(super) fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
 // host's conversations say it, so the starter is read of the hold
 // this node's own record seats the session in, alone.
 #[tokio::test]
-async fn a_rooms_seat_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
+async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;

@@ -107,7 +107,7 @@ async fn a_node_started_to_guard_a_network_gives_a_machine_that_reaches_it_a_wor
 // each say that they always reach `cove`, cost nothing and never
 // leave, and wrentit keeps kestrel as its maker.
 #[test]
-fn a_room_rests_on_a_room_beside_it_by_a_reach_only_where_its_node_named_the_network() {
+fn a_machine_rests_on_a_machine_beside_it_by_a_reach_only_where_its_node_named_the_network() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let reaching_cove = |name: &str| {

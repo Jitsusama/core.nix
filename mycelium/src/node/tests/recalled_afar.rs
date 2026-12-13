@@ -312,7 +312,7 @@ async fn a_recall_over_a_link_is_answered_only_the_machine_the_node_reads_as_its
 // over every log it names. Four are read at once and a fifth is
 // refused at once, never queued behind them.
 #[tokio::test]
-async fn a_room_reads_four_recalls_asked_over_links_at_once_and_refuses_a_fifth() {
+async fn a_machine_reads_four_recalls_asked_over_links_at_once_and_refuses_a_fifth() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let (marks, go) = (dir.path().join("marks"), dir.path().join("go"));

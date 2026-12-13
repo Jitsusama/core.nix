@@ -13,7 +13,7 @@ use super::*;
 // have, as it always has, whatever fence it declares; and an agent's
 // whose folder is there begins in it whatever the cut does.
 #[tokio::test]
-async fn a_room_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
+async fn a_machine_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let theirs = dir.path().join("worker");

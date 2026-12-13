@@ -158,7 +158,7 @@ const UNSAID: &str = "7WRKR1 isn't carried to tern, and still runs here: tern wa
                       whether it would let its arrival, and didn't say it would: ";
 
 #[tokio::test]
-async fn a_room_asks_the_room_beside_once_before_its_seat_is_told_and_carries_on_its_yes() {
+async fn a_machine_asks_the_room_beside_once_before_its_session_is_told_and_carries_on_its_yes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -208,7 +208,7 @@ async fn a_room_asks_the_room_beside_once_before_its_seat_is_told_and_carries_on
 }
 
 #[tokio::test]
-async fn a_no_from_the_room_beside_refuses_the_carry_with_its_seat_told_nothing() {
+async fn a_no_from_the_room_beside_refuses_the_carry_with_its_session_told_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -241,7 +241,7 @@ async fn a_no_from_the_room_beside_refuses_the_carry_with_its_seat_told_nothing(
 }
 
 #[tokio::test]
-async fn a_room_beside_with_no_link_or_one_too_old_to_weigh_is_carried_no_seat() {
+async fn a_machine_beside_with_no_link_or_one_too_old_to_weigh_is_carried_no_session() {
     // No link to tern stands at all.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
@@ -274,7 +274,7 @@ async fn a_room_beside_with_no_link_or_one_too_old_to_weigh_is_carried_no_seat()
 // The ask is bounded and never made again of itself: a room that
 // answers nothing within its ten seconds is no room to carry to.
 #[tokio::test]
-async fn a_room_beside_that_answers_nothing_in_time_is_carried_no_seat() {
+async fn a_machine_beside_that_answers_nothing_in_time_is_carried_no_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -312,7 +312,7 @@ pub(super) fn asks_heron() -> Request {
 // to heron, which says yes, is asked, judged and made. Told by the
 // order of the two answers, and by no clock.
 #[tokio::test]
-async fn a_room_beside_that_answers_nothing_holds_no_other_carry_back() {
+async fn a_machine_beside_that_answers_nothing_holds_no_other_carry_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -349,7 +349,7 @@ async fn a_room_beside_that_answers_nothing_holds_no_other_carry_back() {
 // carry to heron is made while tern holds its answer, so tern's yes
 // lets nothing: its seat was told a carry already, and is told once.
 #[tokio::test]
-async fn a_yes_that_comes_once_its_seat_was_told_another_carry_lets_none() {
+async fn a_yes_that_comes_once_its_session_was_told_another_carry_lets_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -443,7 +443,7 @@ async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
 // counted across the ask: the second asking is refused at once and
 // the room beside is asked once.
 #[tokio::test]
-async fn a_seat_that_asks_its_carry_again_while_its_room_is_asked_costs_that_room_one_ask() {
+async fn a_session_that_asks_its_carry_again_while_its_room_is_asked_costs_that_machine_one_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -519,7 +519,7 @@ async fn a_looks_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
 // the carries' lock held throughout. The ten seconds are over the
 // whole of it, the dial among them.
 #[tokio::test]
-async fn a_room_beside_whose_link_rests_is_waited_on_ten_seconds_with_its_dial() {
+async fn a_machine_beside_whose_link_rests_is_waited_on_ten_seconds_with_its_dial() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -565,7 +565,7 @@ fn tern_says_of_arrivals(store: &Memory, word: Option<Value>) {
 // of its seat's quest itself, and tern, which would say yes, is
 // asked nothing.
 #[tokio::test]
-async fn a_carry_to_ease_a_room_that_its_own_disk_refuses_asks_the_room_beside_nothing() {
+async fn a_carry_to_ease_a_machine_that_its_own_disk_refuses_asks_the_room_beside_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -588,7 +588,8 @@ async fn a_carry_to_ease_a_room_that_its_own_disk_refuses_asks_the_room_beside_n
 // whose node would have said yes. Said in any shape but `true` it is
 // not said, and all else tern declares is still read.
 #[tokio::test]
-async fn a_room_beside_that_doesnt_declare_its_launcher_takes_an_arrival_is_carried_no_seat() {
+async fn a_machine_beside_that_doesnt_declare_its_launcher_takes_an_arrival_is_carried_no_session()
+{
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -671,7 +672,7 @@ fn stopped(room: &Shared<Memory>) {
 // for two of these faults by reads ahead of it, and a made node that
 // serves a quests' record comes to it with nothing ahead.
 #[tokio::test]
-async fn a_room_that_cant_read_its_rooms_beside_lets_no_carry_go_unasked() {
+async fn a_machine_that_cant_read_its_machines_beside_lets_no_carry_go_unasked() {
     for (fault, record) in FAULTS {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
@@ -694,7 +695,7 @@ async fn a_room_that_cant_read_its_rooms_beside_lets_no_carry_go_unasked() {
 // run where it was asked, held to nothing the room beside declares:
 // it is refused the same, with the seat told nothing.
 #[tokio::test]
-async fn the_persons_carry_from_a_room_that_cant_read_its_rooms_beside_tells_no_seat() {
+async fn the_persons_carry_from_a_machine_that_cant_read_its_machines_beside_tells_no_session() {
     for (fault, record) in FAULTS {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
@@ -718,7 +719,7 @@ async fn the_persons_carry_from_a_room_that_cant_read_its_rooms_beside_tells_no_
 // person's carry there was told as any carry home is, and is refused
 // the same now, since a room beside would read as home by it.
 #[tokio::test]
-async fn the_persons_carry_home_from_a_room_that_cant_read_its_maker_tells_no_seat() {
+async fn the_persons_carry_home_from_a_machine_that_cant_read_its_maker_tells_no_session() {
     for (fault, record) in &FAULTS[1..] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
@@ -742,7 +743,7 @@ async fn the_persons_carry_home_from_a_room_that_cant_read_its_maker_tells_no_se
 // machine and a carry there is told as it was, by the machine the
 // person sits at.
 #[tokio::test]
-async fn the_persons_carry_home_from_a_room_that_cant_read_its_rooms_beside_goes_as_it_did() {
+async fn the_persons_carry_home_from_a_machine_that_cant_read_its_machines_beside_goes_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_unread(dir.path(), &store, "unkept").await;

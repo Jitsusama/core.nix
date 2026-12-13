@@ -21,7 +21,7 @@ use crate::store::Store as _;
 // filing was to leave asleep. The node holds a filed line, so no
 // later read opens it again, and wakes nobody for it.
 #[tokio::test]
-async fn a_line_filed_here_wakes_no_seat_when_the_store_is_read_again() {
+async fn a_line_filed_here_wakes_no_session_when_the_store_is_read_again() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let (shared, _holdings) = parked_room(room.path()).await;
     let (_, wake, _) = hold_of(&shared);

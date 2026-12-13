@@ -160,7 +160,7 @@ async fn a_command_a_held_program_named_for_its_hold_seats_no_session() {
 // and the presence went, its old hold's end was noted as its end,
 // while it ran elsewhere.
 #[tokio::test]
-async fn a_seat_that_left_is_kept_as_left_though_said_here_before_the_node_looked() {
+async fn a_session_that_left_is_kept_as_left_though_said_here_before_the_node_looked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(2);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -239,7 +239,7 @@ async fn a_turn_for_a_session_whose_seat_is_over_forgets_no_line_that_it_left() 
 // gone is, was seen in no living hold and in none at all, so its old
 // hold's end was noted of it while it ran.
 #[tokio::test]
-async fn an_old_holds_end_ends_no_seat_running_in_a_hold_the_list_leaves_out() {
+async fn an_old_holds_end_ends_no_session_running_in_a_hold_the_list_leaves_out() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(4);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -373,7 +373,7 @@ async fn a_turn_forgets_no_line_that_its_session_left_while_its_seat_lives() {
 // left was cleared away and the turn let go, that hold's end was
 // its end, while it ran elsewhere.
 #[tokio::test]
-async fn a_turn_keeps_no_seat_whose_hold_is_over_from_being_judged_as_having_left() {
+async fn a_turn_keeps_no_session_whose_hold_is_over_from_being_judged_as_having_left() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(8);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -507,7 +507,7 @@ async fn an_old_seats_end_ends_no_session_a_living_holds_command_names() {
 // it, it is forgotten as any seen living is: the carry it refused
 // says no leaving of it.
 #[tokio::test]
-async fn a_seat_that_refused_its_carry_and_runs_here_again_is_forgotten_as_ended() {
+async fn a_session_that_refused_its_carry_and_runs_here_again_is_forgotten_as_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = fresh(10);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -548,7 +548,7 @@ async fn a_seat_that_refused_its_carry_and_runs_here_again_is_forgotten_as_ended
 // A seat whose program went, to be started again in its own hold,
 // stands through the turn asked for it there.
 #[tokio::test]
-async fn a_turn_lets_a_seat_stand_whose_hold_lives() {
+async fn a_turn_lets_a_session_stand_whose_hold_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = fresh(11);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -584,7 +584,7 @@ async fn a_turn_lets_a_seat_stand_whose_hold_lives() {
 // says it ended a moment ago: with no turn its end is noted, and the
 // turn asked for it in its own living hold forgets that.
 #[tokio::test]
-async fn a_turn_forgets_the_end_of_a_seat_whose_hold_lives() {
+async fn a_turn_forgets_the_end_of_a_session_whose_hold_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = fresh(14);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);

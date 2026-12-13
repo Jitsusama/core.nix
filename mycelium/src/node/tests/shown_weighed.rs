@@ -22,7 +22,7 @@ fn holds_its_own(store: &Memory) {
 // session is, which no end says: every word a real room told would
 // have been let go.
 #[tokio::test]
-async fn one_told_as_a_rooms_end_says_it_with_a_list_of_no_leases_is_listed() {
+async fn one_told_as_a_machines_end_says_it_with_a_list_of_no_leases_is_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
@@ -268,7 +268,7 @@ async fn a_word_let_go_is_said_once_however_often_its_room_says_it() {
 // a session a room at each of some seventy links' openings. The node
 // hears of that session itself, so there is nothing to say.
 #[tokio::test]
-async fn a_word_of_a_room_this_node_links_itself_is_let_go_with_no_line() {
+async fn a_word_of_a_machine_this_node_links_itself_is_let_go_with_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern", "gull"], &["gull", "wren"]);
@@ -421,7 +421,7 @@ async fn one_listing_a_name_that_is_no_address_is_let_go_however_many_it_lists()
 // ninth name showed at no maker until every room was laid again.
 // Council 000177 (F16); KP0L6A's 15375f38.
 #[tokio::test]
-async fn one_an_older_room_tells_by_more_than_eight_addresses_is_listed_by_eight() {
+async fn one_an_older_machine_tells_by_more_than_eight_addresses_is_listed_by_eight() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
@@ -446,7 +446,7 @@ async fn one_an_older_room_tells_by_more_than_eight_addresses_is_listed_by_eight
 // counted from it, and says it once a link, since such a room tells
 // so of every session of nine names at each move of its state.
 #[tokio::test]
-async fn a_room_that_tells_more_than_a_row_keeps_is_said_once_a_link() {
+async fn a_machine_that_tells_more_than_a_row_keeps_is_said_once_a_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);

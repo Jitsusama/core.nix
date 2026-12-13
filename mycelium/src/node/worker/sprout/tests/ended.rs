@@ -516,7 +516,7 @@ async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() 
 // noted as ended on purpose all the same. Neither is noted. What
 // the cell is answered is held by the cases below.
 #[tokio::test]
-async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
+async fn an_end_a_machine_answers_as_another_hold_is_noted_of_neither() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "0a0a0a0a");
@@ -613,7 +613,7 @@ async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_word
 // asked: each character a log line would escape as a space, and no
 // more of it than a refusal passed on holds.
 #[tokio::test]
-async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_bounded() {
+async fn why_a_machine_refused_an_end_reaches_its_cell_as_that_machines_plain_and_bounded() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_machines(dir.path());
     // A line of its own, a terminal's escape and a mark that turns
@@ -702,7 +702,7 @@ async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
 // own command, before a session as the node's. One that is no id is
 // refused at once, named by no character of it.
 #[tokio::test]
-async fn a_hold_a_room_answers_that_is_no_id_reaches_its_cell_by_no_character() {
+async fn a_hold_a_machine_answers_that_is_no_id_reaches_its_cell_by_no_character() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_machines(dir.path());
     // An end of its own choosing within the command, a terminal's
@@ -732,7 +732,7 @@ async fn a_hold_a_room_answers_that_is_no_id_reaches_its_cell_by_no_character() 
 // node and by one started since. It is refused where it is answered
 // now: kept as a start that failed, under no hold, its name let go.
 #[tokio::test]
-async fn a_hold_a_room_answers_that_is_no_id_is_kept_under_no_hold_and_holds_no_name() {
+async fn a_hold_a_machine_answers_that_is_no_id_is_kept_under_no_hold_and_holds_no_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, book) = skiff_beside_machines(dir.path());
     let _ends = room

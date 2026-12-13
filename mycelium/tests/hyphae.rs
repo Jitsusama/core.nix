@@ -338,7 +338,7 @@ fn a_machine_shows_a_quest_and_a_document_as_its_node_answers() {
 }
 
 #[test]
-fn a_room_reads_quests_through_the_worker_socket_it_was_told() {
+fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
     let (home, socket) = home();
     let asked = stand_in(&socket, worker);
 

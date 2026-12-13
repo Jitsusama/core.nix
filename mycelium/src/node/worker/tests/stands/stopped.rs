@@ -36,7 +36,7 @@ fn floor_left(shared: &Shared<Memory>, back: i64) -> i64 {
 // count left unwoken was passed over by a node started before the
 // minute was out, and slept on its line.
 #[tokio::test(start_paused = true)]
-async fn a_seat_the_count_left_after_a_long_stop_is_woken_by_the_node_started_next() {
+async fn a_session_the_count_left_after_a_long_stop_is_woken_by_the_node_started_next() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let before = reads::room(room.path(), None);
     let wakes = more_parked(&before, 7);
@@ -80,7 +80,7 @@ async fn a_seat_the_count_left_after_a_long_stop_is_woken_by_the_node_started_ne
 // wakes of the last minute are kept beside the holds with what was
 // settled, and a node started within that minute counts them.
 #[tokio::test(start_paused = true)]
-async fn the_count_of_seats_woken_in_a_minute_outlasts_a_start() {
+async fn the_count_of_sessions_woken_in_a_minute_outlasts_a_start() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let before = reads::room(room.path(), None);
     let wakes = more_parked(&before, 7);

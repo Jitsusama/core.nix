@@ -392,7 +392,7 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
 // agent's: the end of a link another machine dialled is a process SSH
 // started that nothing marks, and a session's is marked by its fence.
 #[test]
-fn a_rooms_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
+fn a_machines_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
     reading_on_one().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut room = a_machine(dir.path());

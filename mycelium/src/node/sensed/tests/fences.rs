@@ -22,7 +22,7 @@ fn asks_fenced(shared: &Shared<Memory>, units: &[&str], fences: &Value) -> Reply
 // no fence of theirs; so a cell with no fence on a room couldn't sense
 // a repository the table opens to such cells alone.
 #[tokio::test]
-async fn a_unit_asked_at_the_fence_its_rooms_cell_runs_in_is_judged_at_it() {
+async fn a_unit_asked_at_the_fence_its_machines_cell_runs_in_is_judged_at_it() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -54,7 +54,7 @@ async fn a_unit_asked_at_the_fence_its_rooms_cell_runs_in_is_judged_at_it() {
 // opened the repository to every cell there, and home refused it, as
 // though a fence on a room reached what that fence reaches at home.
 #[tokio::test]
-async fn a_unit_home_reads_is_told_to_a_rooms_cell_whatever_fence_it_runs_in() {
+async fn a_unit_home_reads_is_told_to_a_machines_cell_whatever_fence_it_runs_in() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -82,7 +82,7 @@ async fn a_unit_home_reads_is_told_to_a_rooms_cell_whatever_fence_it_runs_in() {
 // tells it no more on a room than it would here: only what its table
 // opens to every cell, as before a room said any fence.
 #[tokio::test]
-async fn a_unit_asked_for_a_rooms_strict_cell_is_told_only_where_open_to_every_cell() {
+async fn a_unit_asked_for_a_machines_strict_cell_is_told_only_where_open_to_every_cell() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -114,7 +114,7 @@ const KAYAK: &str = "changes/git.example/jsama/kayak";
 // A room's word of a loose fence reaches only what home's table names:
 // a unit it names nowhere is shut however loosely its cell runs.
 #[tokio::test]
-async fn a_unit_home_names_nowhere_is_shut_to_a_rooms_cell_however_loose() {
+async fn a_unit_home_names_nowhere_is_shut_to_a_machines_cell_however_loose() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     for fence in ["fence", "none"] {
@@ -134,7 +134,7 @@ async fn a_unit_home_names_nowhere_is_shut_to_a_rooms_cell_however_loose() {
 // A unit home's table opens to an agent's fence is told to a room's
 // cell said to run in one, or in none.
 #[tokio::test]
-async fn a_unit_open_to_a_fence_is_told_to_a_rooms_fenced_or_unfenced_cell() {
+async fn a_unit_open_to_a_fence_is_told_to_a_machines_fenced_or_unfenced_cell() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;

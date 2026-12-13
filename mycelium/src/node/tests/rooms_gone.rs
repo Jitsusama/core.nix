@@ -118,7 +118,7 @@ async fn the_list_names_no_room_released_while_it_is_owed_a_resume() {
 // What is let go is struck from the record, so a node started
 // again, which may not be able to read its book, names it no more.
 #[tokio::test]
-async fn a_room_gone_for_good_is_struck_from_the_record_of_the_stop() {
+async fn a_machine_gone_for_good_is_struck_from_the_record_of_the_stop() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (book, made) = stopped_wren_and_ended(dir.path(), true).await;
     book.released(&made, "its work ended")
@@ -138,7 +138,7 @@ async fn a_room_gone_for_good_is_struck_from_the_record_of_the_stop() {
 // The log says what was let go and why, once: the next answer finds
 // nothing kept of the room to let go.
 #[tokio::test]
-async fn a_room_gone_for_good_is_said_let_go_in_the_log_once() {
+async fn a_machine_gone_for_good_is_said_let_go_in_the_log_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (book, made) = stopped_wren_and_ended(dir.path(), false).await;
     book.released(&made, "its work ended")
@@ -154,7 +154,7 @@ async fn a_room_gone_for_good_is_said_let_go_in_the_log_once() {
 // A machine made again under a released name stands in the book: it
 // may link and start sessions, so what is kept of its name stays.
 #[tokio::test]
-async fn a_room_made_again_under_a_released_name_is_named_still() {
+async fn a_machine_made_again_under_a_released_name_is_named_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (book, made) = stopped_wren_and_ended(dir.path(), false).await;
     book.released(&made, "its work ended")
@@ -167,7 +167,7 @@ async fn a_room_made_again_under_a_released_name_is_named_still() {
 // A machine released that a link reaches still answers for itself:
 // it is named by what it said until that link is gone.
 #[tokio::test]
-async fn a_room_released_that_a_link_reaches_still_is_named_as_it_answered() {
+async fn a_machine_released_that_a_link_reaches_still_is_named_as_it_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -187,7 +187,7 @@ async fn a_room_released_that_a_link_reaches_still_is_named_as_it_answered() {
 // is kept of a room stays, and with no stop standing the log says
 // nothing of the book, which names no room then.
 #[tokio::test]
-async fn a_room_owed_a_resume_stays_named_where_the_book_cant_be_read() {
+async fn a_machine_owed_a_resume_stays_named_where_the_book_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (book, made) = stopped_wren_and_ended(dir.path(), true).await;
     book.released(&made, "its work ended")

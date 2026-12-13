@@ -23,7 +23,7 @@ pub(super) fn home(dir: &Path, by: By) -> Shared<Memory> {
 }
 
 #[tokio::test]
-async fn a_stop_asked_of_a_room_goes_to_the_link_that_is_up_and_only_from_the_person() {
+async fn a_stop_asked_of_a_machine_goes_to_the_link_that_is_up_and_only_from_the_person() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stops": true}});
@@ -101,7 +101,7 @@ async fn a_stop_asked_of_a_room_goes_to_the_link_that_is_up_and_only_from_the_pe
 }
 
 #[tokio::test]
-async fn a_stop_asked_of_a_room_no_link_reaches_is_unreached_and_dials_nothing() {
+async fn a_stop_asked_of_a_machine_no_link_reaches_is_unreached_and_dials_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     let before = crate::lines::said().len();

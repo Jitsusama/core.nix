@@ -284,7 +284,7 @@ async fn entries_asked_over_a_link_are_refused_every_asker_but_the_maker() {
 // and they are four of their own, so nothing asked over a link
 // takes a turn from the person's own login here.
 #[tokio::test]
-async fn a_room_answers_four_asks_for_entries_over_links_at_once_and_refuses_a_fifth() {
+async fn a_machine_answers_four_asks_for_entries_over_links_at_once_and_refuses_a_fifth() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut link = made_by_tern(dir.path());
     asks_as(dir.path(), false);
@@ -349,7 +349,7 @@ async fn a_room_answers_four_asks_for_entries_over_links_at_once_and_refuses_a_f
 // readers at the most, never one of the four that read, and a ninth
 // is refused at once in words of its own.
 #[tokio::test]
-async fn a_room_answers_eight_follows_over_links_beside_four_reads_and_refuses_a_ninth() {
+async fn a_machine_answers_eight_follows_over_links_beside_four_reads_and_refuses_a_ninth() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut link = made_by_tern(dir.path());
     asks_as(dir.path(), false);

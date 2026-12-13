@@ -500,7 +500,7 @@ fn a_machine_of_the_persons_in_the_cloud_takes_any_carry_on_ground_as_firm() {
 }
 
 #[test]
-fn a_room_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
+fn a_machine_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
     let fences = BTreeMap::from([
         (Kind::None, doors(&[], &[], &[])),
         (Kind::Fence, doors(&[], &[], &[])),
@@ -551,7 +551,7 @@ fn a_room_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
 // #501's council (26 November): a room reaching a guarded network only by a
 // probe, or as its node last reached, passed as the person's own.
 #[test]
-fn a_room_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_worker() {
+fn a_machine_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_worker() {
     let guarded = Guarded::of(&["moorage"]);
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
     let mut room = in_the_cloud(BTreeMap::new());
@@ -714,7 +714,7 @@ fn a_carry_to_a_machine_that_says_a_reach_is_refused_where_no_node_answered_and_
 }
 
 #[test]
-fn a_room_probing_for_a_guarded_network_in_a_later_builds_way_stays_a_worker() {
+fn a_machine_probing_for_a_guarded_network_in_a_later_builds_way_stays_a_worker() {
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
     let mut room = in_the_cloud(BTreeMap::new());
     room.worker = true;
@@ -733,7 +733,7 @@ fn a_room_probing_for_a_guarded_network_in_a_later_builds_way_stays_a_worker() {
 }
 
 #[test]
-fn a_room_that_declares_nothing_is_a_worker_taking_none_until_it_does() {
+fn a_machine_that_declares_nothing_is_a_worker_taking_none_until_it_does() {
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
     let mut room = in_the_cloud(BTreeMap::new());
     room.worker = true;

@@ -96,7 +96,7 @@ async fn refused_with_the_rest(
 // council 000130 the end that asks is told by the claim it holds on
 // skiff, not by its word.
 #[tokio::test]
-async fn a_room_counts_a_lane_from_beside_it_toward_that_rooms_relays_alone() {
+async fn a_machine_counts_a_lane_from_beside_it_toward_that_machines_relays_alone() {
     let start = sent_to_tern().await;
     let far = tempfile::tempdir().expect("a temporary folder");
     // Others spent the hour of the agents no cell is charged for.

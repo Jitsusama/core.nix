@@ -132,7 +132,7 @@ pub(super) fn unanswered(session: &Client) -> bool {
 // reads the realm asks it there, as it asks the machines, and hears
 // what the node's own socket answers.
 #[tokio::test]
-async fn a_hold_that_reads_the_realm_asks_how_its_own_rooms_take_went() {
+async fn a_hold_that_reads_the_realm_asks_how_its_own_machines_take_went() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let own = serde_json::to_value(Answer::from(room.stood("skiff").await)).expect("an answer");
@@ -176,7 +176,7 @@ async fn a_hold_that_reads_the_realm_asks_how_its_own_rooms_take_went() {
 // a time, which leaves the other of the two to whoever asks at the
 // node's own socket while that room's node answers.
 #[tokio::test]
-async fn a_seat_asks_how_a_room_besides_take_went_over_its_link_one_at_a_time() {
+async fn a_session_asks_how_a_machine_besides_take_went_over_its_link_one_at_a_time() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("wren")).await;
@@ -263,7 +263,7 @@ pub(super) fn next(mut session: Client) -> JoinHandle<Value> {
 // a time had its second seat ask of a room no link reaches, so one
 // that let two asks of a room cross its link at once went unseen.
 #[tokio::test]
-async fn a_second_seats_ask_of_a_room_crosses_its_link_once_the_first_is_answered() {
+async fn a_second_sessions_ask_of_a_machine_crosses_its_link_once_the_first_is_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("avocet")).await;
@@ -302,7 +302,7 @@ async fn a_second_seats_ask_of_a_room_crosses_its_link_once_the_first_is_answere
 // that hung up once its ask had crossed keeping its turn, which is
 // what holds a room's link to one frame of a seat's at a time.
 #[tokio::test]
-async fn a_seat_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is_answered() {
+async fn a_session_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("knot")).await;
@@ -346,7 +346,7 @@ async fn a_seat_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is_an
 // room was said to take a turn as a read of the sessions does, and
 // nothing held it to one.
 #[tokio::test]
-async fn an_ask_of_its_own_rooms_take_waits_its_turn_among_the_reads() {
+async fn an_ask_of_its_own_machines_take_waits_its_turn_among_the_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     // Taken only where all four are free, never waited for: a waiter
@@ -389,7 +389,7 @@ async fn an_ask_of_its_own_rooms_take_waits_its_turn_among_the_reads() {
 // a room slow to answer kept each seat from its own room's word,
 // which is read here and crosses no link.
 #[tokio::test]
-async fn an_ask_of_its_own_rooms_take_waits_on_no_room_beside() {
+async fn an_ask_of_its_own_machines_take_waits_on_no_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("dunlin")).await;
@@ -418,7 +418,7 @@ async fn an_ask_of_its_own_rooms_take_waits_on_no_room_beside() {
 // nobody and held the turn every other seat waits on. One gone by
 // its turn has no room asked for it.
 #[tokio::test]
-async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
+async fn a_session_gone_by_its_turn_has_no_room_asked_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("godwit")).await;
@@ -477,7 +477,7 @@ async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
 // for, and hears how it went. It asks of a room no other test names
 // (council 000175): the turns asks of a room take are the process's.
 #[tokio::test]
-async fn a_seat_that_ends_its_sending_once_it_asked_of_a_room_beside_hears_how_it_went() {
+async fn a_session_that_ends_its_sending_once_it_asked_of_a_machine_beside_hears_how_it_went() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("turnstone")).await;
@@ -544,7 +544,7 @@ async fn a_hold_that_said_strict_as_its_ask_waited_has_no_room_asked_for_it() {
 // from before the ask. A room chooses its words, so one that begins
 // so is said under that room's name.
 #[tokio::test]
-async fn a_refusal_a_room_chose_is_never_read_as_this_sockets_own() {
+async fn a_refusal_a_machine_chose_is_never_read_as_this_sockets_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("curlew")).await;
@@ -585,7 +585,7 @@ pub(super) async fn soon<T>(doing: impl Future<Output = T>) -> T {
 // word for as long as a link's ask is waited on. What the turn
 // leaves free is each link's own, so the turn is each room's.
 #[tokio::test]
-async fn an_ask_of_one_room_waits_on_no_ask_of_another() {
+async fn an_ask_of_one_machine_waits_on_no_ask_of_another() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut silent, mut to_silent) = carried(&room, &beside("stint")).await;
@@ -612,7 +612,7 @@ async fn an_ask_of_one_room_waits_on_no_ask_of_another() {
 // reaches crosses none, yet it waited its turn behind every ask that
 // does. It is refused the moment it is asked, whatever else is.
 #[tokio::test]
-async fn a_room_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
+async fn a_machine_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("sanderling")).await;
@@ -672,7 +672,7 @@ async fn a_refusal_of_as_many_characters_as_are_passed_on_is_said_whole() {
 // keeps it under its row of a far end's words read as the node's own
 // until it is plain and bounded.
 #[tokio::test]
-async fn a_refusal_a_room_chose_reaches_a_session_plain_and_no_longer_than_its_bound() {
+async fn a_refusal_a_machine_chose_reaches_a_session_plain_and_no_longer_than_its_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("whimbrel")).await;
@@ -702,7 +702,7 @@ async fn a_refusal_a_room_chose_reaches_a_session_plain_and_no_longer_than_its_b
 // for, a name the node's own links hold, and never a name a seat
 // chose nor a word of the answer.
 #[tokio::test]
-async fn the_log_says_which_hold_read_how_which_rooms_take_went_and_nothing_it_heard() {
+async fn the_log_says_which_hold_read_how_which_machines_take_went_and_nothing_it_heard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("phalarope")).await;

@@ -175,7 +175,7 @@ fn kept_today(dir: &Path, kind: &str) -> Value {
 // login's session scope, while the node runs in its account's service
 // manager's unit.
 #[tokio::test]
-async fn a_rooms_node_lends_a_room_beside_it_of_its_hand_when_a_links_end_asks() {
+async fn a_machines_node_lends_a_machine_beside_it_of_its_hand_when_a_links_end_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
 
@@ -215,7 +215,7 @@ async fn a_rooms_node_lends_a_room_beside_it_of_its_hand_when_a_links_end_asks()
 // Only a link's end says which room it speaks for: a session in a room
 // could otherwise name any sibling and spend the hand under its name.
 #[tokio::test]
-async fn a_rooms_node_lends_no_room_beside_it_for_an_asker_that_is_no_links_end() {
+async fn a_machines_node_lends_no_room_beside_it_for_an_asker_that_is_no_links_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), FENCED, 4);
 
@@ -236,7 +236,7 @@ async fn a_rooms_node_lends_no_room_beside_it_for_an_asker_that_is_no_links_end(
 // it borrow until the hand's day, their lends and its own, is half
 // made, and its own go on to the whole.
 #[tokio::test]
-async fn a_room_beside_is_lent_until_half_the_hands_day_is_made_and_the_rooms_own_go_on() {
+async fn a_machine_beside_is_lent_until_half_the_hands_day_is_made_and_the_machines_own_go_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
 
@@ -292,7 +292,7 @@ async fn a_room_beside_is_lent_until_half_the_hands_day_is_made_and_the_rooms_ow
 // The half holds of the hand's dollars as of its requests: what its
 // day has spent or holds reserved, its own lends' and every room's.
 #[tokio::test]
-async fn a_room_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_or_held() {
+async fn a_machine_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_or_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     let kept = dir.path().join("own").join("handed");
@@ -334,7 +334,7 @@ async fn a_room_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_or_
 // as a room beside it either, and the lend's own line names the
 // borrower and whose hand it was.
 #[tokio::test]
-async fn a_room_beside_cut_off_is_refused_and_one_lent_is_named_in_the_lends_line() {
+async fn a_machine_beside_cut_off_is_refused_and_one_lent_is_named_in_the_lends_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     // As `mycelium lend cut` writes it, beside the hand's own folder.
@@ -389,7 +389,7 @@ async fn a_room_beside_cut_off_is_refused_and_one_lent_is_named_in_the_lends_lin
 // end, charged whole, where PROTOCOL.md says a cut ends each lend being
 // answered within a second.
 #[tokio::test]
-async fn a_room_beside_cut_off_while_its_answer_streams_has_it_ended_short() {
+async fn a_machine_beside_cut_off_while_its_answer_streams_has_it_ended_short() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     // A relay whose answer begins and never ends, as a model's stream.
@@ -425,7 +425,7 @@ async fn a_room_beside_cut_off_while_its_answer_streams_has_it_ended_short() {
 // the day's dollars past half. The room keeps its half whole: a lend
 // that would pass it is refused.
 #[tokio::test]
-async fn a_room_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_keeps() {
+async fn a_machine_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_keeps() {
     let one = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(one.path(), SSHDS_CHILD, 1);
     let lent = lent_beside(&shared, "tern").await;
@@ -485,7 +485,7 @@ async fn a_room_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_
 // its own sessions, "this machine holds no lend handed it now", which
 // the borrower's agent reads as its own machine's.
 #[tokio::test]
-async fn a_room_holding_nothing_handed_it_refuses_a_room_beside_it_in_its_own_name() {
+async fn a_machine_holding_nothing_handed_it_refuses_a_machine_beside_it_in_its_own_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     shared
@@ -511,7 +511,7 @@ async fn a_room_holding_nothing_handed_it_refuses_a_room_beside_it_in_its_own_na
 // as PROTOCOL.md says, yet nothing kept it from a forge's budget the
 // hand held too, whose key it then pushed with.
 #[tokio::test]
-async fn a_room_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budget() {
+async fn a_machine_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budget() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     let mut with_a_forge = hands(dir.path(), 4);

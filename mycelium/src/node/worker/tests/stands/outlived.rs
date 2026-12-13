@@ -93,7 +93,7 @@ fn left(kept: Option<&Value>) -> bool {
 // the while, was noted ended as that hold ended, while it ran where
 // it went.
 #[tokio::test]
-async fn a_hold_that_outlives_a_seat_that_hung_up_and_left_ends_no_such_seat() {
+async fn a_hold_that_outlives_a_session_that_hung_up_and_left_ends_no_such_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 21);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -120,7 +120,7 @@ async fn a_hold_that_outlives_a_seat_that_hung_up_and_left_ends_no_such_seat() {
 // it. Where that hold is ended later than one leaving could still
 // speak here, its end is no end of that seat.
 #[tokio::test]
-async fn a_hold_a_carried_seat_left_parked_ends_no_such_seat_hours_after() {
+async fn a_hold_a_carried_session_left_parked_ends_no_such_session_hours_after() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 22);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -148,7 +148,7 @@ async fn a_hold_a_carried_seat_left_parked_ends_no_such_seat_hours_after() {
 // it: of a seat kept before any node kept that, when it was taken
 // as the hold's. Neither node saw a presence of either since.
 #[tokio::test]
-async fn a_node_started_since_knows_what_a_seat_last_said_as_the_one_before_kept_it() {
+async fn a_node_started_since_knows_what_a_session_last_said_as_the_one_before_kept_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (spoke, taken) = (minted(mins(400), 23), minted(mins(400), 24));
     let sessions = [
@@ -174,7 +174,7 @@ async fn a_node_started_since_knows_what_a_seat_last_said_as_the_one_before_kept
 // What the node started after reads is written as a seat's presence
 // is first seen there no more: what it last said, as it said it.
 #[tokio::test]
-async fn what_a_seat_last_said_is_kept_once_its_presence_is_gone() {
+async fn what_a_session_last_said_is_kept_once_its_presence_is_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 25);
     let (room, _file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -199,7 +199,7 @@ async fn what_a_seat_last_said_is_kept_once_its_presence_is_gone() {
 // cleared away and the program said it no more (our round 000020
 // F7).
 #[tokio::test]
-async fn a_seat_another_hold_says_is_judged_as_having_left_though_its_hold_ended_late() {
+async fn a_session_another_hold_says_is_judged_as_having_left_though_its_hold_ended_late() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 28);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -230,7 +230,7 @@ async fn a_seat_another_hold_says_is_judged_as_having_left_though_its_hold_ended
 // that seat spoke. What purges on an end reads them (HBZALA,
 // 323d7b21), and a line an older node wrote says none.
 #[tokio::test]
-async fn an_end_a_room_notes_keeps_the_rules_it_was_judged_by() {
+async fn an_end_a_machine_notes_keeps_the_rules_it_was_judged_by() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 29);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -252,7 +252,7 @@ async fn an_end_a_room_notes_keeps_the_rules_it_was_judged_by() {
 // A seat that spoke on past the hour its carry is taken for never
 // left by it: its hold's end is its end, as it was.
 #[tokio::test]
-async fn a_seat_that_spoke_on_past_its_carrys_hour_is_ended_by_its_holds_end() {
+async fn a_session_that_spoke_on_past_its_carrys_hour_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 26);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -275,7 +275,7 @@ async fn a_seat_that_spoke_on_past_its_carrys_hour_is_ended_by_its_holds_end() {
 // One with nothing saying it left is ended as its hold ended, by
 // when the holder says it did, whatever it last said.
 #[tokio::test]
-async fn a_seat_with_no_word_of_leaving_is_ended_as_its_hold_ended() {
+async fn a_session_with_no_word_of_leaving_is_ended_as_its_hold_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 27);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -300,7 +300,7 @@ async fn a_seat_with_no_word_of_leaving_is_ended_as_its_hold_ended() {
 // one whose presence says a later time than its hold ended, with a
 // carry that hold's end falls within, left by it as it did.
 #[tokio::test]
-async fn a_seat_is_taken_to_have_spoken_no_later_than_its_hold_ended() {
+async fn a_session_is_taken_to_have_spoken_no_later_than_its_hold_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 30);
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -320,7 +320,7 @@ async fn a_seat_is_taken_to_have_spoken_no_later_than_its_hold_ended() {
 // before kept it, over when the seat was taken: one kept as having
 // spoken past its carry's hour is ended by its hold's end.
 #[tokio::test]
-async fn what_was_kept_of_a_seats_last_word_is_read_over_when_it_was_taken() {
+async fn what_was_kept_of_a_sessions_last_word_is_read_over_when_it_was_taken() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = minted(mins(400), 31);
     let kept = json!({"session": session, "hold": HOLD, "since": back(mins(390)).to_string(),
@@ -339,7 +339,7 @@ async fn what_was_kept_of_a_seats_last_word_is_read_over_when_it_was_taken() {
 // past its carry's hour: both readings of one look take the same
 // last word (our round 000020 F8, F13).
 #[tokio::test]
-async fn a_claimed_seat_with_an_ended_presence_in_its_seat_stands_by_one_reading() {
+async fn a_claimed_session_with_an_ended_presence_in_its_session_stands_by_one_reading() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(300), 32);
     let (room, file) = room_keeping(dir.path(), Some(P4343), &[]);
@@ -455,7 +455,7 @@ fn started(handover: &Path, session: &str, to: &str) {
 // the presence let go with it, such a seat was noted ended, the
 // done file standing or cleared away with its quest's scratch.
 #[tokio::test]
-async fn a_leaving_seen_while_a_seat_stood_is_kept_once_what_said_it_is_gone() {
+async fn a_leaving_seen_while_a_session_stood_is_kept_once_what_said_it_is_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 41);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -480,7 +480,7 @@ async fn a_leaving_seen_while_a_seat_stood_is_kept_once_what_said_it_is_gone() {
 // on a carry, and of a node started after the one that saw it
 // leave: the leaving is kept with the seat, in its file.
 #[tokio::test]
-async fn a_leaving_kept_with_a_parked_seat_is_read_by_a_node_started_since() {
+async fn a_leaving_kept_with_a_parked_session_is_read_by_a_node_started_since() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 42);
     let (mut room, _file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -515,7 +515,7 @@ async fn a_leaving_kept_with_a_parked_seat_is_read_by_a_node_started_since() {
 // does each minute, and is no cause to write while what is kept
 // covers what the seat last said.
 #[tokio::test]
-async fn a_leaving_kept_of_a_seat_is_kept_once_though_what_says_it_moves() {
+async fn a_leaving_kept_of_a_session_is_kept_once_though_what_says_it_moves() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 46);
     let (mut room, _file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -595,7 +595,7 @@ async fn a_leaving_a_done_file_said_outlives_the_refusal_of_a_carry() {
 // later leaving: one kept that no longer covers what the seat last
 // said gives way to one seen that does.
 #[tokio::test]
-async fn a_leaving_seen_after_a_seat_spoke_past_the_one_kept_takes_its_place() {
+async fn a_leaving_seen_after_a_session_spoke_past_the_one_kept_takes_its_place() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 56);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -627,7 +627,7 @@ async fn a_leaving_seen_after_a_seat_spoke_past_the_one_kept_takes_its_place() {
 // The mark alone names that machine, and is cleared away with the
 // rest of its quest's scratch.
 #[tokio::test]
-async fn the_machine_a_seat_started_on_is_kept_with_it_where_it_is_a_machines_name() {
+async fn the_machine_a_session_started_on_is_kept_with_it_where_it_is_a_machines_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (seat, other) = (minted(mins(200), 57), minted(mins(200), 58));
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -674,7 +674,7 @@ async fn the_machine_a_seat_started_on_is_kept_with_it_where_it_is_a_machines_na
 // it: its hold's end is its end, what said it left cleared away or
 // not.
 #[tokio::test]
-async fn a_seat_that_spoke_on_past_what_said_it_left_is_ended_by_its_holds_end() {
+async fn a_session_that_spoke_on_past_what_said_it_left_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 47);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -701,7 +701,7 @@ async fn a_seat_that_spoke_on_past_what_said_it_left_is_ended_by_its_holds_end()
 // again is ended: the carry it refused says no leaving, whatever a
 // look before the refusal saw of it.
 #[tokio::test]
-async fn a_seat_that_refused_its_carry_and_ended_within_a_look_is_ended() {
+async fn a_session_that_refused_its_carry_and_ended_within_a_look_is_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 48);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -723,7 +723,7 @@ async fn a_seat_that_refused_its_carry_and_ended_within_a_look_is_ended() {
 // A seat that runs on while a carry of it is in its hour stands:
 // what is seen of a leaving unseats none that speaks.
 #[tokio::test]
-async fn a_seat_that_runs_on_through_its_carrys_hour_stands() {
+async fn a_session_that_runs_on_through_its_carrys_hour_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(20), 49);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -747,7 +747,7 @@ async fn a_seat_that_runs_on_through_its_carrys_hour_stands() {
 // refuses its newest carry, though the order kept is an older one:
 // the person orders again, and the session refuses that.
 #[tokio::test]
-async fn a_seat_that_refused_a_later_carry_than_the_one_kept_of_it_is_ended() {
+async fn a_session_that_refused_a_later_carry_than_the_one_kept_of_it_is_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 53);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -773,7 +773,7 @@ async fn a_seat_that_refused_a_later_carry_than_the_one_kept_of_it_is_ended() {
 // left by the later of the two, as its ends line says until when:
 // what one sign says never hides what a later one does.
 #[tokio::test]
-async fn a_seat_that_left_later_than_the_leaving_kept_of_it_left_by_the_later() {
+async fn a_session_that_left_later_than_the_leaving_kept_of_it_left_by_the_later() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 54);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -815,7 +815,7 @@ async fn a_seat_that_left_later_than_the_leaving_kept_of_it_left_by_the_later() 
 // a carry's order is kept with the seat, and a refusal has nothing
 // kept to take back (our council 000025, F1, F6, F11, F17).
 #[tokio::test]
-async fn a_carrys_order_alone_keeps_nothing_with_its_seat() {
+async fn a_carrys_order_alone_keeps_nothing_with_its_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 45);
     let (mut room, _file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -839,7 +839,7 @@ async fn a_carrys_order_alone_keeps_nothing_with_its_seat() {
 // carry was, ended as its hold ended. The carry's hour, kept beside
 // the done file, outlived the refusal in the head before this one.
 #[tokio::test]
-async fn a_seat_that_refused_and_spoke_past_its_done_file_is_ended_by_its_holds_end() {
+async fn a_session_that_refused_and_spoke_past_its_done_file_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 59);
     let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
@@ -869,7 +869,7 @@ async fn a_seat_that_refused_and_spoke_past_its_done_file_is_ended_by_its_holds_
 // line says. A word of its leaving that doesn't read costs that
 // word and never the seat, so its hold's end is still its end.
 #[tokio::test]
-async fn a_seat_whose_kept_leaving_doesnt_read_is_a_seat_still() {
+async fn a_session_whose_kept_leaving_doesnt_read_is_a_session_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = minted(mins(200), 60);
     let (room, _file) = room_keeping(dir.path(), Some(P4242), &[]);

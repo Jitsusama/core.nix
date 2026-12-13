@@ -287,7 +287,7 @@ fn still_told(room: &Shared<Memory>, after: &Value, which: &str) {
 // sits beside it, and the later one doesn't, whichever id sorts
 // first.
 #[tokio::test]
-async fn a_holds_first_seat_stays_its_own_beside_a_later_one_whichever_id_sorts_first() {
+async fn a_holds_first_session_stays_its_own_beside_a_later_one_whichever_id_sorts_first() {
     for (mark, other) in [(1, 2), (2, 1)] {
         let (first, next) = two_looks();
         // Minted in one millisecond, so the marks alone order the ids.
@@ -386,7 +386,7 @@ async fn a_command_that_names_its_session_inside_one_word_names_none() {
 // conversation seated first that says a host runs it no more is
 // taken as a seat.
 #[tokio::test]
-async fn a_first_seat_moved_away_or_hosted_no_more_leaves_the_open_ends_the_page_says() {
+async fn a_first_session_moved_away_or_hosted_no_more_leaves_the_open_ends_the_page_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = unseated(dir.path());
     let (first, next) = two_looks();
@@ -467,7 +467,7 @@ async fn marks_its_hold(room: &Shared<Memory>, session: &str) -> bool {
 // alone. The seat taken alone at the hold's second look stays its
 // own once another sits beside it, and the later one marks the hold.
 #[tokio::test]
-async fn a_seat_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_after_it() {
+async fn a_session_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_after_it() {
     let (first, next) = two_looks();
     let last = next + jiff::SignedDuration::from_mins(1);
     let (made, later) = (minted(next, 1), minted(last, 2));
@@ -529,7 +529,7 @@ async fn sessions_seated_at_two_looks_of_one_moment_are_neither_that_holds_own()
 // is the hold's own from then on, and the one seated before it
 // marks the hold by naming itself.
 #[tokio::test]
-async fn a_seat_taken_at_a_look_whose_clock_was_set_back_is_its_holds_first() {
+async fn a_session_taken_at_a_look_whose_clock_was_set_back_is_its_holds_first() {
     let (back, first) = two_looks();
     let (its, later) = (minted(first, 1), minted(back, 2));
     for own in [true, false] {
@@ -592,7 +592,7 @@ async fn a_session_present_and_never_seated_marks_a_hold_whose_command_names_non
 // the seats are kept in a file, and a node that reads them holds
 // the first seat as its hold's own, and one seated after it as not.
 #[tokio::test]
-async fn a_holds_first_seat_is_its_own_for_the_node_started_after_the_one_that_took_it() {
+async fn a_holds_first_session_is_its_own_for_the_node_started_after_the_one_that_took_it() {
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
     for own in [true, false] {

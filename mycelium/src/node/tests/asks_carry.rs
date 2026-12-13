@@ -65,7 +65,7 @@ fn handed() -> Response {
 // from the person's own login alone, and its end of a link said no
 // word a room would take from a program.
 #[tokio::test]
-async fn a_program_at_home_asks_a_room_to_carry_its_seat_beside_and_says_who_asks() {
+async fn a_program_at_home_asks_a_machine_to_carry_its_session_beside_and_says_who_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
     tern.client.ask(carry(2, "wren", WHY)).await;
@@ -93,7 +93,7 @@ async fn a_program_at_home_asks_a_room_to_carry_its_seat_beside_and_says_who_ask
 // names. Anything else is refused as an agent's carry always was,
 // word for word.
 #[tokio::test]
-async fn a_programs_carry_is_asked_only_between_rooms_made_for_agents() {
+async fn a_programs_carry_is_asked_only_between_machines_made_for_agents() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nskiff\n").await;
     let persons = "this asks from mover.service, an agent's, so it can't carry a quest: only \
@@ -130,7 +130,7 @@ async fn a_programs_carry_is_asked_only_between_rooms_made_for_agents() {
 // room given it only to read doesn't come home, so a carry there is
 // asked of no room until the quest is given there to write.
 #[tokio::test]
-async fn a_programs_carry_is_asked_only_to_a_room_given_the_quest_to_write() {
+async fn a_programs_carry_is_asked_only_to_a_machine_given_the_quest_to_write() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
     let socket = dir.path().join("skiff").join("work.sock");
@@ -197,7 +197,7 @@ async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_room() {
 // refused in words that say which quest holds the turn, and a
 // refusal by the room lets the turn go at once.
 #[tokio::test]
-async fn a_pair_of_rooms_carries_one_seat_at_a_time_and_a_refusal_lets_the_turn_go() {
+async fn a_pair_of_machines_carries_one_session_at_a_time_and_a_refusal_lets_the_turn_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
     tern.client.ask(carry(2, "wren", WHY)).await;
@@ -274,7 +274,7 @@ async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call
 // the call that gives one is said of no such room: the refusal says
 // who is told, the room's name said back in quotes, with no call.
 #[tokio::test]
-async fn a_programs_carry_to_a_room_no_quest_is_given_by_is_refused_with_no_call() {
+async fn a_programs_carry_to_a_machine_no_quest_is_given_by_is_refused_with_no_call() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
     let socket = dir.path().join("skiff").join("work.sock");

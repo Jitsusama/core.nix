@@ -332,7 +332,7 @@ pub(super) fn said_of(before: usize, session: &str) -> Vec<String> {
 // that his lists hold every session; a room that links the room beside
 // it can say who lives there instead, once the list alone reads that.
 #[tokio::test]
-async fn a_session_a_room_tells_of_the_room_it_links_is_listed_and_kept_nowhere() {
+async fn a_session_a_machine_tells_of_the_room_it_links_is_listed_and_kept_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
@@ -473,7 +473,7 @@ async fn one_said_to_live_here_or_on_its_teller_is_listed_nowhere() {
 }
 
 #[tokio::test]
-async fn one_on_a_room_this_node_links_is_listed_only_by_that_rooms_word() {
+async fn one_on_a_machine_this_node_links_is_listed_only_by_that_machines_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let book = ["gull", "heron", "wren"];
@@ -571,7 +571,7 @@ async fn one_its_teller_ends_or_links_no_longer_leaves_the_list() {
 }
 
 #[tokio::test]
-async fn one_on_a_room_its_teller_never_said_it_links_is_listed_nowhere() {
+async fn one_on_a_machine_its_teller_never_said_it_links_is_listed_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
@@ -592,7 +592,7 @@ async fn one_on_a_room_its_teller_never_said_it_links_is_listed_nowhere() {
 }
 
 #[tokio::test]
-async fn no_more_of_one_room_than_a_link_is_told_are_listed_from_one_teller() {
+async fn no_more_of_one_machine_than_a_link_is_told_are_listed_from_one_teller() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
@@ -625,7 +625,7 @@ async fn no_more_of_one_room_than_a_link_is_told_are_listed_from_one_teller() {
 // another room's session is read by the list and by nothing that
 // judges, a carry's arrival first among them.
 #[tokio::test]
-async fn a_carry_to_a_room_isnt_judged_arrived_by_what_another_room_tells() {
+async fn a_carry_to_a_machine_isnt_judged_arrived_by_what_another_machine_tells() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let store = Memory::default();

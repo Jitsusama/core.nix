@@ -93,7 +93,7 @@ pub(super) fn as_a_machine_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
 }
 
 #[tokio::test]
-async fn a_rooms_look_chooses_its_seat_telling_who_orchestrates_by_its_claims() {
+async fn a_machines_look_chooses_its_session_telling_who_orchestrates_by_its_claims() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
@@ -114,7 +114,7 @@ async fn a_rooms_look_chooses_its_seat_telling_who_orchestrates_by_its_claims() 
 // record at home names as orchestrating is carried as any seat. One
 // that claimed a quest to this node is kept here by its claim.
 #[tokio::test]
-async fn a_rooms_look_keeps_a_seat_that_claimed_to_orchestrate_a_quest() {
+async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (mut room, _holdings, _session) =
@@ -175,7 +175,7 @@ fn short_of_its_memory(socket: &Path) {
 // memory, with no machine beside that has room, puts no seat to
 // sleep: its look chooses none, and its line says why.
 #[tokio::test]
-async fn a_rooms_look_short_of_memory_puts_no_seat_to_sleep() {
+async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
@@ -215,7 +215,7 @@ async fn a_rooms_look_short_of_memory_puts_no_seat_to_sleep() {
 // word, so the look gives no fence to a session that said its
 // presence some other way, and it lands nowhere.
 #[tokio::test]
-async fn a_rooms_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
+async fn a_machines_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
@@ -240,7 +240,7 @@ async fn a_rooms_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
 }
 
 #[tokio::test]
-async fn a_rooms_node_carries_its_seat_by_the_quest_the_seat_says_it_runs() {
+async fn a_machines_node_carries_its_session_by_the_quest_the_session_says_it_runs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_sharing(dir.path(), &store).await;
@@ -484,7 +484,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
 // A session in no hold its node started: the fence it runs in is
 // some program's word, as its look judged it.
 #[tokio::test]
-async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
+async fn a_machines_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
@@ -520,7 +520,7 @@ async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
 // A seat whose presence says a quest that is no plain name: a room
 // has no record to hold it against, so it takes none on that word.
 #[tokio::test]
-async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
+async fn a_machines_carry_refuses_a_session_that_says_no_plain_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (room, _holdings, session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
@@ -563,7 +563,7 @@ async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
 // refuses what it can tell would be refused there, before that room
 // is asked or the seat told.
 #[tokio::test]
-async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
+async fn a_machines_carry_refuses_a_machine_beside_that_is_full() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_sharing(dir.path(), &store).await;
@@ -594,7 +594,7 @@ async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
 // tern does, and kestrel never said it was given the quest, so the
 // carry is refused with nothing told and nothing kept.
 #[tokio::test]
-async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
+async fn a_machines_carry_refuses_a_machine_its_maker_never_gave_the_sessions_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_sharing(dir.path(), &store).await;
@@ -621,7 +621,7 @@ async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
 // to tern too, in words that name none of this node's files and
 // send their reader to this node's log.
 #[tokio::test]
-async fn a_rooms_carry_refuses_where_what_its_maker_gave_cant_be_read() {
+async fn a_machines_carry_refuses_where_what_its_maker_gave_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_sharing(dir.path(), &store).await;
@@ -648,7 +648,7 @@ async fn a_rooms_carry_refuses_where_what_its_maker_gave_cant_be_read() {
 // does and was never given the quest; with tern's mark gone too, no
 // room is left and the look says why of each.
 #[tokio::test]
-async fn a_rooms_look_passes_over_a_room_its_maker_never_gave_the_seats_quest() {
+async fn a_machines_look_passes_over_a_machine_its_maker_never_gave_the_sessions_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;

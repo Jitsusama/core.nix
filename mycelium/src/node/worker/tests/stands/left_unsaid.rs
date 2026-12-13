@@ -26,7 +26,7 @@ use crate::store::memory::Memory;
 // a presence it never read (council 000052). The log says that the
 // node can't read it.
 #[tokio::test(start_paused = true)]
-async fn an_unread_seat_the_book_names_nobody_for_is_said_so_in_the_log() {
+async fn an_unread_session_the_book_names_nobody_for_is_said_so_in_the_log() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -98,7 +98,7 @@ pub(super) fn started_alone(shared: &Shared<Memory>, starter: &str) {
 // 64 are kept, as they were until 11 December 2026, or the first
 // and of the rest those listed last, as now.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
+async fn a_session_that_names_its_65th_address_is_told_by_the_book() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -125,7 +125,7 @@ async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
 // can't read it, as of one the store reads none of, and its lead is
 // not told (council 000055).
 #[tokio::test(start_paused = true)]
-async fn a_seat_whose_presence_lists_no_address_is_said_as_unread_in_the_log() {
+async fn a_session_whose_presence_lists_no_address_is_said_as_unread_in_the_log() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -179,7 +179,7 @@ pub(super) fn lists(
 // nobody was told what it left unsaid (council 000055). A name
 // another session here answers to is not the seat's own.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_lists_its_lead_as_an_address_of_its_own_is_told_of_to_that_lead() {
+async fn a_session_that_lists_its_lead_as_an_address_of_its_own_is_told_of_to_that_lead() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -201,7 +201,7 @@ async fn a_seat_that_lists_its_lead_as_an_address_of_its_own_is_told_of_to_that_
 // itself, and neither was told (council 000055). One answers here,
 // the other on another machine.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_lists_its_holds_starter_and_owner_is_told_of_to_them() {
+async fn a_session_that_lists_its_holds_starter_and_owner_is_told_of_to_them() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -248,7 +248,7 @@ async fn a_cell_of_the_book_its_presence_alone_lists_is_still_told() {
 // session's. One that named an orchestrator reading as no address
 // was said to name none but itself (council 000055).
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_what_reads_as_no_address_is_said_so_in_the_log() {
+async fn a_session_that_names_what_reads_as_no_address_is_said_so_in_the_log() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -273,7 +273,7 @@ async fn a_seat_that_names_what_reads_as_no_address_is_said_so_in_the_log() {
 // orchestrator is told by the book, never of itself (council
 // 000056).
 #[tokio::test(start_paused = true)]
-async fn a_seat_whose_id_and_first_address_another_lists_is_still_told_by_the_book() {
+async fn a_session_whose_id_and_first_address_another_lists_is_still_told_by_the_book() {
     for own in ["3wrkr5", "05f6"] {
         let room = tempfile::tempdir().expect("a temporary folder");
         let shared = super::super::reads::room(room.path(), None);
@@ -379,7 +379,7 @@ async fn a_lead_its_presence_alone_lists_is_said_as_one_no_other_session_answers
 // is the seat's own, and its lead and the book's cells are both
 // told, the notice saying why.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_lists_its_lead_is_told_of_to_lead_and_book_where_the_reading_is_short() {
+async fn a_session_that_lists_its_lead_is_told_of_to_lead_and_book_where_the_reading_is_short() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -519,7 +519,7 @@ fn answered_more(shared: &Shared<Memory>, holdings: &Holdings) {
 // its presence lists now: a presence written again with its lead
 // first makes that lead no name of the seat's.
 #[tokio::test(start_paused = true)]
-async fn a_seat_whose_presence_lists_its_lead_first_is_told_of_to_that_lead() {
+async fn a_session_whose_presence_lists_its_lead_first_is_told_of_to_that_lead() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -588,7 +588,7 @@ async fn a_cell_of_the_book_its_connection_and_presence_both_say_is_still_told()
 // book's cells read that in their notice. No test read it (council
 // 000061).
 #[tokio::test(start_paused = true)]
-async fn a_later_name_of_its_own_that_a_seat_names_as_its_lead_is_said_as_unanswered() {
+async fn a_later_name_of_its_own_that_a_session_names_as_its_lead_is_said_as_unanswered() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -621,7 +621,7 @@ async fn a_later_name_of_its_own_that_a_seat_names_as_its_lead_is_said_as_unansw
 // own, and nobody was told (council 000061). The first address a
 // connection took stays its first through each presence after.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_says_itself_again_with_its_starter_first_has_that_starter_told() {
+async fn a_session_that_says_itself_again_with_its_starter_first_has_that_starter_told() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -647,7 +647,7 @@ async fn a_seat_that_says_itself_again_with_its_starter_first_has_that_starter_t
 // lead listed first made that lead its own, and the lead, which
 // another session answers to, was passed over (council 000061).
 #[tokio::test(start_paused = true)]
-async fn a_lead_a_seat_lists_first_as_it_says_itself_again_is_still_told() {
+async fn a_lead_a_session_lists_first_as_it_says_itself_again_is_still_told() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -678,7 +678,7 @@ async fn a_lead_a_seat_lists_first_as_it_says_itself_again_is_still_told() {
 // told whatever the seat calls itself; the notice and the log say
 // that the seat's own connection answered to it.
 #[tokio::test(start_paused = true)]
-async fn a_seat_the_book_names_as_its_own_starter_is_told_of_at_that_address() {
+async fn a_session_the_book_names_as_its_own_starter_is_told_of_at_that_address() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -715,7 +715,7 @@ async fn a_seat_the_book_names_as_its_own_starter_is_told_of_at_that_address() {
 // of two, was that starter to this node, and nobody was told. The
 // starter is told.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_connects_under_its_starters_address_first_has_that_starter_told() {
+async fn a_session_that_connects_under_its_starters_address_first_has_that_starter_told() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -741,7 +741,7 @@ async fn a_seat_that_connects_under_its_starters_address_first_has_that_starter_
 // the first address its connection took. That address is its
 // session's word, so the starter is told beside the owner.
 #[tokio::test(start_paused = true)]
-async fn an_unread_seat_the_book_names_as_its_own_starter_has_both_its_cells_told() {
+async fn an_unread_session_the_book_names_as_its_own_starter_has_both_its_cells_told() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();

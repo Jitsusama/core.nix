@@ -66,7 +66,7 @@ async fn a_refusal_is_bounded_by_its_characters_and_not_its_bytes() {
 // no room's name before it, and `mycelium stood` told its reader a
 // hand restarts the node here.
 #[tokio::test]
-async fn a_refusal_that_begins_as_this_sockets_own_once_plain_is_said_under_its_rooms_name() {
+async fn a_refusal_that_begins_as_this_sockets_own_once_plain_is_said_under_its_machines_name() {
     let rest = ": unknown variant `Stood`";
     for broken in ["\n", "\u{1b}", "\u{202e}", "\u{200b}"] {
         let chosen = format!("{}{rest}", NO_SUCH_ASK.replacen(' ', broken, 1));
