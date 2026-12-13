@@ -61,6 +61,9 @@ reader.
   beside a claim that names none, the counts last, more ids than one ask
   takes asked in several, no socket asked that isn't named, a node
   that refuses any ask freeing nothing, and nothing removed
+- `claims_node/`: the stand-in node of the cases of `claims.rs`: the
+  socket it answers at, and how it says each session a case names
+  stands
 - `counted.rs`: the node the command starts counting how busy its
   machine's processors are, as a test's node built in the crate is told
   not to
