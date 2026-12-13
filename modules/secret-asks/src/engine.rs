@@ -953,22 +953,36 @@ impl Engine {
     /// not. Where both read what stood there, the ask changed.
     /// Where either couldn't, the file may hold anything: ended
     /// there, a newer ask written over it and shut was taken away
-    /// unread by a yes, which the tidy alone may do. No yes is
-    /// weighed at a locked screen, so the lock is said before a
-    /// file that couldn't be read is: said after, a key nobody at
-    /// the desk pressed wrote the journal a line (a council,
+    /// unread by a yes that had read another. A file shut alike at
+    /// both readings is as it was when the yes began, and past the
+    /// wait a yes ends that ask as the tidy does, its file taken
+    /// unread.
+    ///
+    /// No yes is weighed at a locked screen, so the lock is said
+    /// before anything of the file is, written over or shut: said
+    /// after, a key nobody at the desk pressed wrote the journal a
+    /// line and the day's readings a change (two councils,
     /// 2026-12-13).
-    fn unlike(&self, ask: &Ask, unlike: &Unlike, locked: bool, said: &Value) -> Value {
+    ///
+    /// `late` says the ask is past its wait. Nothing here ends it,
+    /// so it is left to the tidy, and the daemon is woken to that:
+    /// its own wait to tidy runs on a clock that stands still while
+    /// the lid is shut, and until it ran his row drew a stale ask
+    /// as waiting, each yes to it failing (a council, 2026-12-13).
+    fn unlike(&self, ask: &Ask, unlike: &Unlike, locked: bool, late: bool, said: &Value) -> Value {
+        if late {
+            self.changed();
+        }
+        if locked {
+            self.reading(ask, Outcome::Locked, said);
+            return self.refusal("refused", "the screen is locked", "locked");
+        }
         match unlike {
             Unlike::Otherwise => {
                 // The reading says only that the ask changed, as a
                 // yes for a line drawn before its tree moved does.
                 self.tell(5, &format!("{}'s file changed as a yes read it", ask.id));
                 self.moved(ask, said)
-            }
-            Unlike::Shut(..) if locked => {
-                self.reading(ask, Outcome::Locked, said);
-                self.refusal("refused", "the screen is locked", "locked")
             }
             Unlike::Shut(began, held) => self.unread(&ask.id, began.as_ref(), held.as_ref()),
         }
@@ -980,7 +994,12 @@ impl Engine {
     /// told each at its own level, and of the first only that it
     /// was: said to have cleared, a file gone by the second reading
     /// was written down as one that could be read (a council,
-    /// 2026-12-13).
+    /// 2026-12-13). One fault alike at both is told once. A file
+    /// shut at the second alone is told in words of its own: in the
+    /// words of one shut at both, the journal didn't hold which
+    /// reading failed, in the order an asker would pick (a council,
+    /// 2026-12-13). They say only that it wasn't shut as the yes
+    /// began, where it may have been read, gone or no plain file.
     ///
     /// Such a file, shut for want of a right or a descriptor, shows
     /// neither the ask held nor another. Its asker chooses whether
@@ -993,16 +1012,21 @@ impl Engine {
     /// had changed, he looked for a difference nobody wrote, and the
     /// day's readings counted one.
     fn unread(&self, id: &str, began: Option<&Shut>, held: Option<&Shut>) -> Value {
-        if let Some(shut) = began {
+        if let Some(shut) = began.filter(|shut| Some(*shut) != held) {
             self.tell(
                 shut.level(),
                 &format!("{id}'s file couldn't be read as a yes began: {}", shut.why),
             );
         }
         if let Some(shut) = held {
+            let alone = if began.is_some() {
+                ""
+            } else {
+                ", and wasn't shut as the yes began"
+            };
             self.tell(
                 shut.level(),
-                &format!("{id}'s file can't be read at a yes: {}", shut.why),
+                &format!("{id}'s file can't be read at a yes{alone}: {}", shut.why),
             );
         }
         // His row and the yes's answer say fixed words: the system's
@@ -1078,7 +1102,8 @@ impl Engine {
             Err(unlike) => {
                 let ask = one.ask.clone();
                 drop(held);
-                return self.unlike(&ask, &unlike, locked, said);
+                let late = !ask.waits_at(now_ms);
+                return self.unlike(&ask, &unlike, locked, late, said);
             }
         };
         // An ask past its ten minutes is ended here, though tidy may not
@@ -1104,7 +1129,7 @@ impl Engine {
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
             Err(Unserved::Unread(shut)) => {
                 drop(held);
-                return self.unread(&id, None, Some(&shut));
+                return self.unread(&id, Some(&shut), Some(&shut));
             }
             // Left waiting, it was told gone or changed at each yes and
             // its asker nothing until its ten minutes ended: so too an
