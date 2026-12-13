@@ -14,6 +14,7 @@ import { laidWatcher, windowsDrawAt } from "../../../lib/mesh/footer-laid.ts";
 import {
 	cellFooterAt,
 	socketMade,
+	tonePasses,
 	toneTrier,
 } from "../../../lib/mesh/footer-tone.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
@@ -66,6 +67,7 @@ export function offerFooter(
 				read: () => cellFooterAt(nodeSocket(m.env), addresses(), peer.session),
 				node,
 				later,
+				passes: tonePasses,
 			}),
 		};
 	}

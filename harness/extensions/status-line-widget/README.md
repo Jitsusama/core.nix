@@ -237,5 +237,7 @@ no line is drawn to say otherwise. A plain pi under a node's hold
 has no host to ask and keeps its line under a window that draws
 one. `drawn` true under windows that all draw the line says a
 status that stays on pi's line stands, and nothing more of it.
-A try of the tones draws both lines on a node that takes them,
-until the try is over.
+A try of the tones brings pi's line back until it is over, so
+the line comes and goes as a footer first warns: once for a node
+its process meets that takes tones, where both lines are then
+drawn, and at each load of the session on a node that doesn't.

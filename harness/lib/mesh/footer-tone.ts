@@ -19,7 +19,12 @@
  * a tone by the last read, the footer is said again without them in
  * the same pass, and no tone after. A try is made once for each node
  * a trier meets, told apart by when its socket was made, never on a
- * clock; with no socket there is no try and no tone. A node that
+ * clock, and none at the node another trier of its process last
+ * passed at ({@link tonePasses}): a host is one process for every
+ * session it holds, and a try has pi draw its line again until it is
+ * over (footer-laid.ts). A failure is kept by no other trier, since
+ * a try may fail for slowness. With no socket there is no try and no
+ * tone. A node that
  * never shows the plain footer is never tried, and after
  * {@link TONE_WAITS} waits is read no more. A read answered once
  * another node stands behind the socket is no verdict of either.
@@ -51,6 +56,7 @@
  */
 
 import { statSync } from "node:fs";
+import { processGlobal } from "../internal/process/process-global.ts";
 import { isRecord } from "../internal/record.ts";
 import { isTone, type SaidFooter } from "../internal/session/footer.ts";
 import { getAt } from "./node.ts";
@@ -188,6 +194,12 @@ export function socketMade(socket: string | undefined): string | undefined {
 	}
 }
 
+/** The node this process's triers last read to take tones, at the most one. */
+export const tonePasses = processGlobal<Set<string>>(
+	"agentic-harness.mesh.footer-tone-passes",
+	() => new Set(),
+);
+
 /** What a trier says through, reads by and waits with. */
 export interface ToneTrying {
 	/**
@@ -247,6 +259,10 @@ export function toneTrier(at: ToneTrying): ToneTrier {
 	};
 	const settle = (next: "passed" | "failed") => {
 		verdict = next;
+		if (next === "passed" && triedOn !== undefined) {
+			at.passes?.clear();
+			at.passes?.add(triedOn);
+		}
 		sayAs(next === "passed");
 	};
 	/** Take back what is under way, as before any try at this node. */
@@ -310,6 +326,11 @@ export function toneTrier(at: ToneTrying): ToneTrier {
 			if (stopped) return;
 			const node = at.node();
 			if (verdict !== "untried" && node !== triedOn) forget();
+			if (verdict === "untried" && node !== undefined && at.passes?.has(node)) {
+				forget();
+				verdict = "passed";
+				triedOn = node;
+			}
 			if (verdict === "trying") return;
 			sayAs(verdict === "passed");
 			if (verdict !== "untried" || node === undefined) return;

@@ -41,6 +41,9 @@
  *   a footer in three: one that slow shows it only to the next
  *   wait, begun as the footer is next said or at the next look,
  *   and both lines are drawn until then.
+ * - Pi's line comes back, and goes again, around each try of its
+ *   tones: once for a node a process meets that takes them, and at
+ *   each load of a session whose footer warns on one that doesn't.
  * - The read is of this machine's node alone: what a window on
  *   another machine holds of the footer is not read here.
  */
