@@ -149,7 +149,7 @@ vi.mock("../../lib/internal/calls/probe.ts", () => ({
 
 vi.mock("../../lib/core/work/sweep.ts", () => ({
 	sweepEndedTrees: async (deps: {
-		claims: () => SweepClaims;
+		claims: () => SweepClaims | Promise<SweepClaims>;
 		restMs?: number;
 		idleTakes?: number;
 		idleWithinMs?: number;
@@ -169,7 +169,7 @@ vi.mock("../../lib/core/work/sweep.ts", () => ({
 	}) => {
 		seen.lockWaits.push(deps.lockWaitMs);
 		seen.listsMerged.push(deps.mergedHeads !== undefined);
-		seen.claims.push(deps.claims());
+		seen.claims.push(await deps.claims());
 		seen.rests.push(deps.restMs);
 		seen.idleTakes.push(deps.idleTakes);
 		seen.idleWithin.push(deps.idleWithinMs);
