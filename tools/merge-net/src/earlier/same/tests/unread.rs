@@ -244,6 +244,7 @@ fn a_pin_is_a_key_given_a_value() {
         "cargoHash=\"x\";",
         "tag = \"v1\"",
         r#"  "resolved": "https://registry","#,
+        r#""resolved" = "https://registry";"#,
         r#""url" = "x";"#,
     ] {
         assert!(sets_a_pin(line), "{line} wasn't read as a pin");
@@ -255,6 +256,11 @@ fn a_pin_is_a_key_given_a_value() {
         "# the url = below",
         "{ hashing = 1; }",
         "  description = \"a hash\";",
+        // 12 December: a Nix binding, a function of a lock's path,
+        // held its head for a round with no outside code to read.
+        "      resolved =",
+        "resolved = lock: lib.importTOML lock;",
+        "{ a = 1; resolved = \"https://registry\"; }",
     ] {
         assert!(!sets_a_pin(line), "{line} was read as a pin");
     }

@@ -106,11 +106,11 @@ pub fn beside(judged: Result<(), Unread>) -> Result<Option<String>, String> {
 /// outside code only through a locked input or a fixed-output hash, so a
 /// head bringing any in adds one of these: a flake's `url`, a lock's `rev`
 /// and `narHash`, a fetcher's `url`, `rev`, `tag` and `hash`, a crate's
-/// `checksum` or a package lock's `integrity` and `resolved`. On 2
+/// `checksum` or a package lock's `integrity`. On 2
 /// December a council found that matching only flake.lock, flake.nix and
 /// Cargo.lock by name let an inline pin in any other .nix file (the
 /// kernel's tarball, the microcode, a `fetchFromGitHub`) merge unread.
-const PIN_NAMES: [&str; 10] = [
+const PIN_NAMES: [&str; 9] = [
     "hash",
     "sha256",
     "sha512",
@@ -120,8 +120,12 @@ const PIN_NAMES: [&str; 10] = [
     "urls",
     "checksum",
     "integrity",
-    "resolved",
 ];
+
+/// A package lock's `resolved`, a pin only quoted, as JSON writes it:
+/// on 12 December a Nix binding of that name, a function reading two
+/// of the tree's own lock files, held its head for a round.
+const QUOTED_PIN: &str = "resolved";
 
 /// Whether `line` sets a pin: a [`PIN_NAMES`] name, or one ending in
 /// `Hash`, as the last part of a key given a value with `=`, or quoted and
@@ -152,7 +156,8 @@ pub(super) fn sets_a_pin(line: &str) -> bool {
             let given = (rest.starts_with('=') && !rest.starts_with("=="))
                 || (quoted && rest.starts_with(':'));
             let name = key.rsplit('.').next().unwrap_or(key);
-            given && !name.is_empty() && (PIN_NAMES.contains(&name) || name.ends_with("Hash"))
+            let named = PIN_NAMES.contains(&name) || name.ends_with("Hash");
+            given && !name.is_empty() && (named || (quoted && name == QUOTED_PIN))
         })
 }
 
