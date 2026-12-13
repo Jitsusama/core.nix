@@ -253,4 +253,49 @@ mod tests {
         );
         assert_eq!(shown, b"bye", "what it showed before it went");
     }
+
+    #[tokio::test]
+    async fn a_new_size_known_as_a_key_waits_is_said_before_the_key() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let socket = dir.path().join("held");
+        let listener = tokio::net::UnixListener::bind(&socket).expect("listening");
+        let wider = Size {
+            rows: 40,
+            cols: 120,
+        };
+        // Each join begins with a new size and a key both waiting. An
+        // order left to chance says the key first in about half of
+        // them, and a program that reads its size at that key reads
+        // the one it had.
+        for join_number in 1..=32 {
+            let (tell, sizes) = mpsc::unbounded_channel();
+            tell.send(wider).expect("a new size is told");
+            let key = &b"k"[..];
+            let joining = join(&socket, SIZE_UNSAID, None, key, tokio::io::sink(), sizes);
+            let holding = async {
+                let (mut stream, _) = listener.accept().await.expect("joined");
+                let mut said = Vec::new();
+                while said.len() < 3 {
+                    let frame = Said::read(&mut stream).await.expect("a frame is read");
+                    said.push(frame.expect("three frames are said"));
+                }
+                said
+            };
+            let both = async { tokio::join!(joining, holding) };
+            let (joined, said) = tokio::time::timeout(std::time::Duration::from_secs(60), both)
+                .await
+                .expect("the join says its three frames and is let go");
+
+            assert!(joined.is_ok(), "the holder let it go: {joined:?}");
+            assert_eq!(
+                said,
+                [
+                    Said::Size(SIZE_UNSAID),
+                    Said::Size(wider),
+                    Said::Typed(b"k".to_vec())
+                ],
+                "join {join_number} said its new size before the key typed"
+            );
+        }
+    }
 }
