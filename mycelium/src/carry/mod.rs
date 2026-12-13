@@ -2337,7 +2337,7 @@ fn find(
             ordered,
             ..Taking::of(starts)
         })
-        .map_err(|untaken| untaken.said(quest, to))?;
+        .map_err(|untaken| untaken.said(quest, here, to))?;
     Ok(Found { sessions, skipped })
 }
 
