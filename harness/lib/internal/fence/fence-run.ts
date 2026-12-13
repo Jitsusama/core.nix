@@ -76,6 +76,11 @@ import { keptConfigHome } from "./fence-config-home.ts";
 import type { Disk } from "./fence-disk.ts";
 import { dockerHoldsCredentials } from "./fence-docker.ts";
 import { offloadHidden } from "./fence-grant-folder.ts";
+import {
+	hiddenHome,
+	type MachineHidden,
+	machineHidden,
+} from "./fence-hidden.ts";
 import { repositoryHomes } from "./fence-home.ts";
 import { layNest, NEST_JOURNAL_FD } from "./fence-nest.ts";
 import { agentsNixDoor, noNixDoorBecause } from "./fence-nix-door.ts";
@@ -315,6 +320,8 @@ export interface FenceRunPlace {
 	readonly home: string;
 	/** The fence this machine can lay, `sandbox.ts`'s reading of it. */
 	readonly sandbox?: Sandbox;
+	/** What reads the places the machine hides of its own, unless `machineHidden`. */
+	readonly hidden?: () => MachineHidden;
 	/** The system it runs on, this one's unless given. */
 	readonly platform?: NodeJS.Platform;
 	/** On a Mac, sandbox-exec, or nothing where it isn't there. */
@@ -376,6 +383,11 @@ export function fenceRunText(
 	const spelling = (path: string) =>
 		mac ? onDisk(real(resolve(path))) : real(resolve(path));
 	const treesRoot = spelling(place.treesRoot ?? cutTreeDir());
+	// Read once for this run and handed to all that lays it. A machine
+	// whose rows can't be read runs nothing fenced, of either kind.
+	const machine = place.hidden?.() ?? machineHidden(home);
+	if ("refused" in machine) return machine;
+	const hides = hiddenHome(machine);
 	// The fence lays the temporary folder's code caches as its own, and a
 	// Mac's profile denies them again, so a folder such as /tmp that holds
 	// one is still its to grant; the compiled code anywhere else is refused
@@ -386,6 +398,7 @@ export function fenceRunText(
 		treesRoot,
 		mac,
 		cachesClosed: true,
+		hides,
 	});
 	if (unfenced) return { refused: unfenced };
 	const away = fencedAway(folder, asker, {
@@ -404,7 +417,13 @@ export function fenceRunText(
 		mac,
 	});
 	if ("refused" in away) return away;
-	if (mac) return macFenceText(ask, folder, place, treesRoot, away.tree);
+	if (mac) {
+		return macFenceText(ask, folder, place, {
+			treesRoot,
+			tree: away.tree,
+			hides,
+		});
+	}
 	// fence-child.ts hands the text to bash in a variable, never as its
 	// argument, since it can hold Delta's token (`delta-token.ts`).
 	const sandbox = place.sandbox ?? sandboxFor(env);
@@ -418,7 +437,7 @@ export function fenceRunText(
 	}
 	const command = ask.words.map(quoted).join(" ");
 	if (ask.kind === "fence") {
-		const wrap = wrapFor(sandbox, { cwd: folder, env }, home);
+		const wrap = wrapFor(sandbox, { cwd: folder, env }, home, () => machine);
 		return wrap
 			? { folder, text: wrap(command) }
 			: { refused: "this machine lays no fence, so nothing runs" };
@@ -481,6 +500,7 @@ export function fenceRunText(
 				home,
 				...offload,
 				runtimeDir,
+				hidden: hides,
 				...sessionWorktrees(folder, undefined, treesRoot),
 				npmrc: fenceNpmrc(home, runtimeDir),
 				docker: dockerHoldsCredentials(home),
@@ -665,9 +685,14 @@ function macFenceText(
 	ask: FenceRunAsk,
 	folder: string,
 	place: FenceRunPlace,
-	treesRoot: string,
-	tree: string | undefined,
+	laid: {
+		readonly treesRoot: string;
+		readonly tree: string | undefined;
+		/** What the fence hides in the home, the machine's own rows with it. */
+		readonly hides: readonly string[];
+	},
 ): FenceRunMade {
+	const { treesRoot, tree, hides } = laid;
 	const sandboxExec =
 		"sandboxExec" in place
 			? place.sandboxExec
@@ -686,7 +711,7 @@ function macFenceText(
 	// grant folder is settled too, since sandbox-exec judges a path as a
 	// link resolves, so a grant written through a planted link would land
 	// where the profile never hides it.
-	makeFoldersFirst(home);
+	makeFoldersFirst(home, hides);
 	const offload = offloadHidden(home);
 	if ("refused" in offload) return offload;
 	// The Mac's, asked once, so the account's own temporary folder is
@@ -715,6 +740,7 @@ function macFenceText(
 		home,
 		...offload,
 		runtimeDir: undefined,
+		hidden: hides,
 		...sessionWorktrees(tree ?? folder, undefined, treesRoot),
 		scratch,
 		share,

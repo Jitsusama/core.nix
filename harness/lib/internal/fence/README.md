@@ -66,7 +66,28 @@ would miss what another binds over it.
   or name the keychain's helper, and are then emptied inside.
 - **`fence-hidden.ts`**: what the fence keeps from every command,
   read from `data/fence-hidden.json`, which core's secret asks read
-  too.
+  too, and after it the places this machine hides of its own
+  (`machineHidden`), read each time a fence is laid or a file tool's
+  call is judged, from the home folder's own config alone
+  (`~/.config/pi/agentic-harness.pi/config.json`), the one file the
+  fence keeps from every command, whatever config home pi was
+  started with. Nothing fenced runs where that config tried to name
+  such places and can't be read, where it is reached through a link
+  that leads nowhere, or out of the home's `.config` to a config the
+  fence doesn't keep, where a row names a folder as a
+  file or a file as a folder, which would hide nothing, or where the
+  config home pi was started with names rows nothing reads: a
+  command's wrap, `pi-fence`'s run, a file tool's call and the
+  census each refuse in the reader's words, naming the file, how it
+  failed and that a session outside the fence mends it. A slip
+  anywhere in that file, in any section, so stops every fenced
+  command on the machine until it is mended. Sessions with no
+  sandbox run as they did, and a copy pi's own process makes for
+  one is judged meanwhile by the package's list and whatever rows
+  the refusal still read, a row the disk contradicts or another
+  config home's leaving the home's own read whole, since it is who
+  mends the file. The preflight's check of the hidden files says
+  how many of the machine's rows it read and from which file.
 - **`grantArgs` in `fence.ts`**: what the machine grants the strict
   profile (`../sandbox/machine-grants.ts`), bound into the strict
   fence's root after its own `/dev` and emptied runtime folder, which

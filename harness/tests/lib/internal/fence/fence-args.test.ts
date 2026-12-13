@@ -19,6 +19,7 @@ import {
 } from "../../../../lib/internal/fence/fence.ts";
 import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
 import { githubDoorFolder } from "../../../../lib/internal/fence/fence-github.ts";
+import { hiddenHome } from "../../../../lib/internal/fence/fence-hidden.ts";
 import {
 	foldersMadeFirst,
 	READ_ONLY,
@@ -1101,14 +1102,12 @@ describe("the fence's arguments", () => {
 	});
 
 	// The rule is where a hidden folder lies, so what it takes in is
-	// pinned whole: the host's raw heap snapshots and the work World's
-	// trees held by hand ride it beside the portal's two, each made
-	// outside every fence at a first write.
-	it("makes first each hidden folder within a deeper read-only path, those four, and no hidden file", () => {
+	// pinned whole: the host's raw heap snapshots ride it beside the
+	// portal's two, each made outside every fence at a first write.
+	it("makes first each hidden folder within a deeper read-only path, those three, and no hidden file", () => {
 		const made = foldersMadeFirst(place.home);
 		const within = [
 			".local/state/pi/agentic-harness.pi/host-service/heap-snapshots/.raw",
-			".local/state/pi/shopify-world-tree-provider/aside",
 			".local/state/portal/history",
 			".local/state/portal/searches",
 		].map((path) => join(place.home, path));
@@ -1120,6 +1119,30 @@ describe("the fence's arguments", () => {
 		expect(made, "a hidden file is made by nobody").not.toContain(
 			join(place.home, ".pi/agent/vault.json"),
 		);
+	});
+
+	// A machine's own rows ride the same rule: one within a read-only
+	// path is made first, so a command can't make it later and be read
+	// there; one elsewhere, or a file, is made by nobody.
+	it("makes first a folder the machine hides of its own within a deeper read-only path, and no other of its rows", () => {
+		const hides = hiddenHome({
+			places: [
+				{ home: ".local/state/pi/shoal/aside/" },
+				{ home: ".local/state/tideline/" },
+				{ home: ".local/state/pi/shoal/token" },
+			],
+			from: "/home/someone/.config/pi/tern/config.json",
+		});
+		const made = foldersMadeFirst(place.home, hides);
+
+		expect(
+			made.filter((path) => /shoal|tideline/u.test(path)),
+			"the one within pi's read-only state, and neither other",
+		).toEqual([join(place.home, ".local/state/pi/shoal/aside")]);
+		expect(
+			foldersMadeFirst(place.home).filter((path) => /shoal/u.test(path)),
+			"a machine that names none makes none",
+		).toEqual([]);
 	});
 
 	it("keeps the desktop shell's cache read-only, since the shell runs the compiled code it finds there", () => {
@@ -2422,13 +2445,18 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 		).toBe(false);
 	});
 
-	it("empties a work project's cells' state whole, where each basin's provider login lies, for commands and pi's file tools alike", () => {
-		const cells = `${home}/.local/state/aquifer-cell`;
-		const login = `${cells}/basin-1/aquifer/credentials/basin-1.json`;
-		const given = fenceArgs(
-			{ home, runtimeDir: "/run/user/1000" },
-			diskOf([login]),
-		);
+	it("empties a folder the machine hides of its own whole, for commands and pi's file tools alike, and leaves it be on a machine that names none", () => {
+		const cells = `${home}/.local/state/tideline`;
+		const login = `${cells}/skiff/credentials/skiff.json`;
+		const place = {
+			home,
+			runtimeDir: "/run/user/1000",
+			hidden: hiddenHome({
+				places: [{ home: ".local/state/tideline/" }],
+				from: "/home/someone/.config/pi/tern/config.json",
+			}),
+		};
+		const given = fenceArgs(place, diskOf([login]));
 		const at = given.indexOf(cells);
 
 		expect(
@@ -2436,9 +2464,18 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 			"the folder, empty and read-only",
 		).toEqual(["--tmpfs", cells, "--remount-ro", cells]);
 		expect(
-			fenceRefusesRead(login, { home, runtimeDir: "/run/user/1000" }),
+			fenceRefusesRead(login, place),
 			"pi's read tool is refused the login",
 		).toBe(true);
+		const elsewhere = { home, runtimeDir: "/run/user/1000" };
+		expect(
+			fenceArgs(elsewhere, diskOf([login])),
+			"a machine that names no such row lays nothing over it",
+		).not.toContain(cells);
+		expect(
+			fenceRefusesRead(login, elsewhere),
+			"and its read tool reads there",
+		).toBe(false);
 	});
 
 	it("empties the pi host's raw heap snapshots whole, every secret its process held in each, keeping their summaries readable", () => {
@@ -2463,13 +2500,20 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 		).toBe(false);
 	});
 
-	it("empties the work World's trees held by hand whole, where the tree provider saves it, keeping what the provider judged readable", () => {
+	it("empties a folder the machine hides of its own within pi's read-only state whole, keeping what lies beside it readable", () => {
 		const state = `${home}/.local/state/pi`;
-		const provider = `${state}/shopify-world-tree-provider`;
+		const provider = `${state}/shoal`;
 		const aside = `${provider}/aside`;
 		const patch = `${aside}/20261211T060000Z-w-example/changes.patch`;
 		const judged = `${provider}/judged/trees.json`;
-		const place = { home, runtimeDir: "/run/user/1000" };
+		const place = {
+			home,
+			runtimeDir: "/run/user/1000",
+			hidden: hiddenHome({
+				places: [{ home: ".local/state/pi/shoal/aside/" }],
+				from: "/home/someone/.config/pi/tern/config.json",
+			}),
+		};
 		const given = fenceArgs(place, diskOf([patch, judged]));
 		const at = given.indexOf(aside);
 
@@ -2490,7 +2534,7 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 		);
 		expect(
 			fenceRefusesRead(judged, place),
-			"what the provider judged stays readable",
+			"what lies beside the folder stays readable",
 		).toBe(false);
 	});
 

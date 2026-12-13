@@ -1,0 +1,756 @@
+[
+	{
+		"what": "a section naming no hidden places",
+		"workplace": {
+			"ownMachine": "tern"
+		},
+		"read": true
+	},
+	{
+		"what": "an empty list",
+		"workplace": {
+			"hidden": []
+		},
+		"read": true
+	},
+	{
+		"what": "a folder",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/"
+				}
+			]
+		},
+		"read": true
+	},
+	{
+		"what": "a file, and a folder saying its way back",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/token"
+				},
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside, which the person brings back."
+				}
+			]
+		},
+		"read": true
+	},
+	{
+		"what": "a row holding a key this reader doesn't know",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/",
+					"later": 7
+				}
+			]
+		},
+		"read": true
+	},
+	{
+		"what": "sixteen rows",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/0/"
+				},
+				{
+					"home": ".local/state/tideline/1/"
+				},
+				{
+					"home": ".local/state/tideline/2/"
+				},
+				{
+					"home": ".local/state/tideline/3/"
+				},
+				{
+					"home": ".local/state/tideline/4/"
+				},
+				{
+					"home": ".local/state/tideline/5/"
+				},
+				{
+					"home": ".local/state/tideline/6/"
+				},
+				{
+					"home": ".local/state/tideline/7/"
+				},
+				{
+					"home": ".local/state/tideline/8/"
+				},
+				{
+					"home": ".local/state/tideline/9/"
+				},
+				{
+					"home": ".local/state/tideline/10/"
+				},
+				{
+					"home": ".local/state/tideline/11/"
+				},
+				{
+					"home": ".local/state/tideline/12/"
+				},
+				{
+					"home": ".local/state/tideline/13/"
+				},
+				{
+					"home": ".local/state/tideline/14/"
+				},
+				{
+					"home": ".local/state/tideline/15/"
+				}
+			]
+		},
+		"read": true
+	},
+	{
+		"what": "seventeen rows",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/0/"
+				},
+				{
+					"home": ".local/state/tideline/1/"
+				},
+				{
+					"home": ".local/state/tideline/2/"
+				},
+				{
+					"home": ".local/state/tideline/3/"
+				},
+				{
+					"home": ".local/state/tideline/4/"
+				},
+				{
+					"home": ".local/state/tideline/5/"
+				},
+				{
+					"home": ".local/state/tideline/6/"
+				},
+				{
+					"home": ".local/state/tideline/7/"
+				},
+				{
+					"home": ".local/state/tideline/8/"
+				},
+				{
+					"home": ".local/state/tideline/9/"
+				},
+				{
+					"home": ".local/state/tideline/10/"
+				},
+				{
+					"home": ".local/state/tideline/11/"
+				},
+				{
+					"home": ".local/state/tideline/12/"
+				},
+				{
+					"home": ".local/state/tideline/13/"
+				},
+				{
+					"home": ".local/state/tideline/14/"
+				},
+				{
+					"home": ".local/state/tideline/15/"
+				},
+				{
+					"home": ".local/state/tideline/16/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a path where a list goes",
+		"workplace": {
+			"hidden": ".local/state/tideline/"
+		},
+		"read": false
+	},
+	{
+		"what": "a path where a row goes",
+		"workplace": {
+			"hidden": [".local/state/tideline/"]
+		},
+		"read": false
+	},
+	{
+		"what": "a row with no home",
+		"workplace": {
+			"hidden": [
+				{
+					"route": "It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home that isn't text",
+		"workplace": {
+			"hidden": [
+				{
+					"home": 7
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "an empty home",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ""
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home from the disk's top",
+		"workplace": {
+			"hidden": [
+				{
+					"home": "/var/lib/tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home led by a tilde",
+		"workplace": {
+			"hidden": [
+				{
+					"home": "~/.local/state/tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home led by a variable",
+		"workplace": {
+			"hidden": [
+				{
+					"home": "$HOME/.local/state/tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home that climbs",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/../../tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home with a part that stays put",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/./tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home with an empty part",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local//tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home ending in two strokes",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline//"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home with a space at its end",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/ "
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home holding a tab",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tide\tline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home holding a character nobody sees",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tide\u200bline/"
+				}
+			]
+		},
+		"read": false,
+		"built": true
+	},
+	{
+		"what": "two rows naming one place, one with its stroke",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/"
+				},
+				{
+					"home": ".local/state/tideline"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back that isn't text",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": 7
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back of two lines",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\nThe person brings it back."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back past its length",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back of the most characters read",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. Yes."
+				}
+			]
+		},
+		"read": true
+	},
+	{
+		"what": "a way back one character past the most",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. It is work set aside. Fine."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back within the most characters and past as many bytes",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Cela a été mis à part. Oui."
+				}
+			]
+		},
+		"read": true,
+		"built": false
+	},
+	{
+		"what": "a way back of two lines parted by a line separator",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u2028The person brings it back."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back of two lines parted by the next-line character",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "It is work set aside.\u0085The person brings it back."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home led by a space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": " .local/state/tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a home of the most characters read",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/abcdefghi/"
+				}
+			]
+		},
+		"read": true
+	},
+	{
+		"what": "a home one character past the most",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/0123456789abcde/abcdefghij/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "the key in another case",
+		"workplace": {
+			"Hidden": [
+				{
+					"home": ".local/state/tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "the key core's secret asks take",
+		"workplace": {
+			"alsoHidden": [".local/state/tideline/"]
+		},
+		"read": false
+	},
+	{
+		"what": "that key with its words parted",
+		"workplace": {
+			"also_hidden": [".local/state/tideline/"]
+		},
+		"read": false
+	},
+	{
+		"what": "a row's home in another case",
+		"workplace": {
+			"hidden": [
+				{
+					"Home": ".local/state/tideline/"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a row's way back in another case",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"Route": "It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a section that is a list",
+		"workplace": [
+			{
+				"home": ".local/state/tideline/"
+			}
+		],
+		"read": false
+	},
+	{
+		"what": "a section that is nothing",
+		"workplace": null,
+		"read": false
+	},
+	{
+		"what": "a home with a no-break space at its end",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/\u00a0"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by a wide space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u3000It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "no settings at all",
+		"config": {},
+		"read": true
+	},
+	{
+		"what": "settings for another section alone",
+		"config": {
+			"version": 1,
+			"sections": {
+				"quest-workflow": {
+					"budgetWhenCapped": "a-budget"
+				}
+			}
+		},
+		"read": true
+	},
+	{
+		"what": "the section beside the sections, naming places",
+		"config": {
+			"workplace": {
+				"hidden": [
+					{
+						"home": ".local/state/tideline/"
+					}
+				]
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a second section beside the sections, naming places the one in place doesn't",
+		"config": {
+			"sections": {
+				"workplace": {
+					"ownMachine": "tern"
+				}
+			},
+			"workplace": {
+				"hidden": [
+					{
+						"home": ".local/state/tideline/"
+					}
+				]
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a section beside the sections that is no object",
+		"config": {
+			"workplace": "tern"
+		},
+		"read": false
+	},
+	{
+		"what": "a section beside the sections that names no places",
+		"config": {
+			"workplace": {
+				"ownMachine": "tern"
+			}
+		},
+		"read": true
+	},
+	{
+		"what": "a copy beside the sections that tries to name places, though the section in place names some",
+		"config": {
+			"sections": {
+				"workplace": {
+					"hidden": [
+						{
+							"home": ".local/state/tideline/"
+						}
+					]
+				}
+			},
+			"workplace": {
+				"hidden": "shoal"
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a copy beside the sections that names another place, though the section in place names none",
+		"config": {
+			"sections": {
+				"workplace": {
+					"hidden": []
+				}
+			},
+			"workplace": {
+				"hidden": [
+					{
+						"home": ".local/state/shoal/aside/"
+					}
+				]
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a copy beside the sections that names no places, passed over for those the section in place names",
+		"config": {
+			"sections": {
+				"workplace": {
+					"hidden": [
+						{
+							"home": ".local/state/tideline/"
+						}
+					]
+				}
+			},
+			"workplace": {
+				"ownMachine": "tern"
+			}
+		},
+		"read": true
+	},
+	{
+		"what": "the section's name in another case",
+		"config": {
+			"sections": {
+				"Workplace": {
+					"hidden": []
+				}
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "the section's name with its letters parted, beside the sections",
+		"config": {
+			"work-place": {}
+		},
+		"read": false
+	},
+	{
+		"what": "the sections in another case, naming places",
+		"config": {
+			"Sections": {
+				"workplace": {
+					"hidden": [
+						{
+							"home": ".local/state/tideline/"
+						}
+					]
+				}
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "the sections named as one section, beside sections that name none",
+		"config": {
+			"sections": {},
+			"section": {
+				"workplace": {
+					"hidden": [
+						{
+							"home": ".local/state/tideline/"
+						}
+					]
+				}
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a key beside the sections that is no spelling of them",
+		"config": {
+			"sections": {},
+			"selections": {
+				"workplace": {
+					"ownMachine": "tern"
+				}
+			}
+		},
+		"read": true
+	},
+	{
+		"what": "a version that is text",
+		"config": {
+			"version": "1"
+		},
+		"read": false
+	},
+	{
+		"what": "sections that are a list",
+		"config": {
+			"sections": []
+		},
+		"read": false
+	},
+	{
+		"what": "sections that are nothing",
+		"config": {
+			"sections": null
+		},
+		"read": false
+	}
+]

@@ -24,6 +24,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { MachineHidden } from "../../../../lib/internal/fence/fence-hidden.ts";
 import {
 	FENCE_RUN_HELP,
 	type FenceRunAsk,
@@ -49,16 +50,22 @@ describe("the fence on a Mac", () => {
 
 	afterAll(() => rmSync(home, { recursive: true, force: true }));
 
-	const onMac = (kind: FenceRunAsk["kind"]) => {
-		const made = fenceRunText(
+	/** What a run on a Mac is answered, its config hiding `hidden` of its own. */
+	const answered = (kind: FenceRunAsk["kind"], hidden?: () => MachineHidden) =>
+		fenceRunText(
 			{ kind, folder, words: ["echo", "it's here"] },
 			{
 				env: {},
 				home,
 				platform: "darwin",
 				sandboxExec: "/usr/bin/sandbox-exec",
+				...(hidden ? { hidden } : {}),
 			},
 		);
+
+	/** That run's text. */
+	const onMac = (kind: FenceRunAsk["kind"], hidden?: () => MachineHidden) => {
+		const made = answered(kind, hidden);
 		if (!("text" in made)) throw new Error(JSON.stringify(made));
 		return made.text;
 	};
@@ -83,19 +90,25 @@ describe("the fence on a Mac", () => {
 		);
 	});
 
-	it("hides a work project's cells' provider logins, under either kind", () => {
-		const logins = join(
-			home,
-			".local/state/aquifer-cell/basin-1/aquifer/credentials",
-		);
+	it("hides a folder the machine hides of its own, under either kind, and runs nothing where its rows can't be read", () => {
+		const logins = join(home, ".local/state/tideline/skiff/credentials");
 		mkdirSync(logins, { recursive: true });
-		const login = join(logins, "basin-1.json");
+		const login = join(logins, "skiff.json");
 		writeFileSync(login, "{}");
+		const unread = { refused: "the rows can't be told" };
+		const names = (): MachineHidden => ({
+			places: [{ home: ".local/state/tideline/" }],
+			from: join(home, ".config/pi/tern/config.json"),
+		});
 
 		for (const kind of ["fence", "strict"] as const) {
-			expect(deciding(onMac(kind), login, "file-read*"), kind).toMatch(
+			expect(deciding(onMac(kind, names), login, "file-read*"), kind).toMatch(
 				/^\(deny /,
 			);
+			expect(
+				answered(kind, () => unread),
+				`${kind}, its rows unread`,
+			).toEqual(unread);
 		}
 	});
 

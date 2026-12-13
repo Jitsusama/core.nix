@@ -4,6 +4,7 @@
 {
   account,
   bareDarwin,
+  holds,
   lib,
   pkgs,
   self,
@@ -60,4 +61,67 @@
       ${lib.getExe pkgs.bash} ${./tests/pi-harness-takes-its-settings.sh} ${program}
       touch $out
     '';
+
+  # The harness runs nothing fenced on a machine whose own hidden places
+  # it can't read, so a machine declaring them out of shape fails its
+  # build rather than reaching that. The cases are the harness's own,
+  # which its reader is held to as well, so the two can't part unseen;
+  # one that names what it is `built` as is a case Nix can't judge as the
+  # harness does, and passes here to be refused there. A case holds a
+  # `workplace` section, or a whole `config` where what it shows lies
+  # outside one. The rows are read from the home's own config alone, so
+  # a machine declaring them with its config home elsewhere is refused
+  # too.
+  pi-harness-hides-only-rows-it-reads =
+    let
+      hidden = import ./harness-hidden.nix { inherit lib; };
+      cases = lib.importJSON ../../harness/tests/lib/internal/workplace/hidden-cases.json;
+      declared = case: case.config or { sections = { inherit (case) workplace; }; };
+      parted = lib.filter (case: hidden.shaped (declared case) != (case.built or case.read)) cases;
+      declaringWith =
+        more: workplace:
+        account (
+          workstation.extendModules {
+            modules = [
+              { home-manager.users.someone.jitsusama.pi.harness.settings.sections = { inherit workplace; }; }
+              { home-manager.users.someone = more; }
+            ];
+          }
+        );
+      declaring = declaringWith { };
+      elsewhere = map (check: check.message) (
+        refused (
+          declaringWith { xdg.configHome = "/srv/kestrel"; } {
+            hidden = [ { home = ".local/state/tideline/"; } ];
+          }
+        )
+      );
+      refused = home: lib.filter (check: !check.assertion) home.assertions;
+      said = map (check: check.message) (
+        refused (declaring {
+          hidden = [ { home = "/var/lib/tideline/"; } ];
+        })
+      );
+    in
+    assert lib.assertMsg (parted == [ ])
+      "Nix and the harness part on whether a machine's hidden places are read, where it declares: ${
+        lib.concatMapStringsSep "; " (case: case.what) parted
+      }.";
+    assert lib.assertMsg
+      (cases != [ ] && lib.any (case: case.read) cases && lib.any (case: !case.read) cases)
+      "The harness's cases of hidden places hold none read, or none refused, so they hold Nix to nothing.";
+    holds "pi-harness-hides-only-rows-it-reads"
+      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one declaring its places with its config home elsewhere does (${toString (builtins.length elsewhere)}, wanted one naming xdg.configHome), or one declaring its places in shape, or none, is refused."
+      (
+        builtins.length said == 1
+        && lib.hasInfix "a list of at most 16 rows" (lib.head said)
+        && builtins.length elsewhere == 1
+        && lib.hasInfix "xdg.configHome is /srv/kestrel" (lib.head elsewhere)
+        && refused (declaringWith { xdg.configHome = "/srv/kestrel"; } { ownMachine = "tern"; }) == [ ]
+        &&
+          refused (declaring {
+            hidden = [ { home = ".local/state/tideline/"; } ];
+          }) == [ ]
+        && refused (account workstation) == [ ]
+      );
 }

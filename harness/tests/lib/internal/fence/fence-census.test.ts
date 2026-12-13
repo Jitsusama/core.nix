@@ -59,6 +59,12 @@ const FENCED = "mnt:[4026532999]";
 
 /** The person's home and runtime folders, as every process sees them named. */
 const HOME = "/home/someone";
+
+/**
+ * What the fence hides in the home, as the census is handed it: the
+ * package's list and one row a made-up machine hides of its own.
+ */
+const HIDDEN = [...FENCE_HIDDEN.home, ".local/state/tideline/"];
 const RUNTIME = "/run/user/1000";
 
 /** Where the bash tool keeps its calls, and one call's path there. */
@@ -230,6 +236,7 @@ function place(
 		kept: KEPT,
 		sightings,
 		now: NOW,
+		hidden: HIDDEN,
 	};
 }
 
@@ -563,6 +570,11 @@ describe("the fence's census", () => {
 		[
 			"a folder the fence empties",
 			`${HOME}/.local/share/keyrings/login.keyring`,
+			"PRIVATE\n",
+		],
+		[
+			"a folder the machine hides of its own",
+			`${HOME}/.local/state/tideline/kept`,
 			"PRIVATE\n",
 		],
 	])(

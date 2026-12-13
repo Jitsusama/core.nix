@@ -56,13 +56,27 @@ describe("a strict session on a machine that grants more", () => {
 	// The package is installed on machines whose owners name their
 	// branches as they like, so the rule names no one's prefix.
 	it("is told which branches it may push, and that they go signed", () => {
+		// The sentence whole, so a prefix written into it fails here.
 		expect(said).toContain(
-			"Push only branches this session made, signed by the machine's key;",
+			" Push only branches this session made, signed by the machine's key; never main, and never force a branch you didn't make.",
 		);
-		expect(said).not.toMatch(/joel-gerber|jitsusama/u);
-		expect(said).toContain(
-			"never main, and never force a branch you didn't make",
-		);
+	});
+
+	// A prefix is a name ending in a slash, whatever follows it, and
+	// nothing else said has that shape: a path said here starts with its
+	// slash, its dot or its tilde. By shape, so no one's name is spelt.
+	it("is told no branch prefix anywhere in what is said", () => {
+		const prefix = /(?<![\w/~.-])[A-Za-z][\w.-]*\//u;
+		for (const named of [
+			"Push only tern/ branches.",
+			"Push only branches under kestrel/*, signed.",
+			"Push only tern/NAME branches.",
+			"Name it Tern/your-branch.",
+			"Push under a_tern/ alone.",
+		]) {
+			expect(named).toMatch(prefix);
+		}
+		expect(said).not.toMatch(prefix);
 	});
 
 	it("is not told where a granted credential lies", () => {
