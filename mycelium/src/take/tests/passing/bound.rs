@@ -1,18 +1,18 @@
-//! A take's word names the rooms its build may go onward to: what it
-//! lays beside the link, whom a proof asks by it, and what becomes of
-//! a word that names none.
+//! A take's word names the machines its build may go onward to: what
+//! it lays beside the link, whom a proof asks by it, and what becomes
+//! of a word that names none.
 //!
-//! KP0L6A a64e853f, 7 December 2026: one take said to go onward went
-//! from the room asked to every room in its reach, seat rooms that
-//! had said no to a restart among them. The word carried no bound,
-//! and the only brakes were marks a room's own account lays. So the
-//! word names its rooms, and a word that names none goes nowhere.
+//! A word with no bound would send one take from the machine asked to
+//! every machine in its reach, those whose sessions said no to a
+//! restart among them, with no brake but the marks a machine's own
+//! account lays. So the word names its machines, and a word that
+//! names none goes nowhere.
 
 use super::super::proving::beside;
 use super::*;
 
 /// The file beside a node's link that keeps a take's word where it
-/// names its rooms.
+/// names its machines.
 const NAMED: &str = "mycelium.onward-to";
 
 /// How a line of the log ends that says the file stood as something
@@ -33,7 +33,7 @@ fn worded(path: &Path, word: &Value) -> Take {
     serde_json::from_value(said).expect("a take reads")
 }
 
-/// The take of the build at `path` that names `rooms` to go onward to.
+/// The take of the build at `path` that names `machines` to go onward to.
 fn to(path: &Path, machines: &[&str]) -> Take {
     worded(path, &json!({"to": machines}))
 }
@@ -55,14 +55,14 @@ fn about_to_take() -> (Stood, PathBuf) {
 }
 
 /// The take kept beside `tern`'s link as the word of one that named
-/// its rooms, if one is.
+/// its machines, if one is.
 fn kept(tern: &Stood) -> Option<Take> {
     let kept = std::fs::read(tern.links().join(NAMED)).ok()?;
     serde_json::from_slice(&kept).ok()
 }
 
 /// Lays beside `tern`'s link the word of `take` as a take that names
-/// its rooms leaves it there.
+/// its machines leaves it there.
 fn keep_word_of(tern: &Stood, take: &Take) {
     let word = serde_json::to_vec(take).expect("a take writes");
     std::fs::write(tern.links().join(NAMED), word).expect("the word is laid");
@@ -80,7 +80,7 @@ async fn proved(tern: &Stood) -> (Option<Take>, Vec<String>) {
 }
 
 /// What a node's log says of the build at `path` it proved and passes
-/// to no room, for `why`.
+/// to no machine, for `why`.
 fn no_further(path: &Path, why: &str) -> String {
     format!(
         "take passed on no further: mycelium at {}, which this node proved: {why}",
@@ -160,8 +160,8 @@ async fn a_take_keeps_the_machines_it_names_beside_the_link_and_lays_no_bare_wor
          and would read it as going to every room"
     );
 
-    // One said to go to every room is kept the same way, and as the
-    // bare word too, since a build from before rooms were named
+    // One said to go to every machine is kept the same way, and as the
+    // bare word too, since a build from before machines were named
     // reads only that.
     let (tern, path) = about_to_take();
     let all = worded(&path, &json!({"onward": true, "to_all": true}));
@@ -176,7 +176,7 @@ async fn a_take_keeps_the_machines_it_names_beside_the_link_and_lays_no_bare_wor
         "both stand, each naming the build"
     );
 
-    // A take says so only for itself: the rooms an earlier one left
+    // A take says so only for itself: the machines an earlier one left
     // there are taken away by one that asks for no passing.
     let (tern, path) = about_to_take();
     keep_word_of(&tern, &to(&path, &["wren"]));
@@ -206,9 +206,9 @@ async fn a_build_proved_goes_onward_to_the_machines_its_take_named() {
 }
 
 // What an older node lays for a take said to go onward is the bare
-// word alone. Read by a build that knows rooms are named, it names
-// none, so the build goes to none: tonight's word, heard by a room
-// that runs this, stops there.
+// word alone. Read by a build that knows machines are named, it names
+// none, so the build goes to none: a bare word heard by a machine
+// that runs this stops there.
 #[tokio::test]
 async fn a_bare_word_an_older_node_laid_is_proved_and_goes_to_no_room() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
@@ -293,9 +293,9 @@ fn machines_named_with_no_build_on_trial_are_taken_away_as_the_node_starts() {
     );
 }
 
-// A room that knows rooms are named takes a build asked with the
+// A machine that knows machines are named takes a build asked with the
 // bare word, by a node from before, and lays no word of it, whoever
-// asked: its own maker's node or a room beside it that passed it on.
+// asked: its own maker's node or a machine beside it that passed it on.
 #[tokio::test]
 async fn a_bare_word_is_taken_and_laid_nowhere_whoever_said_it() {
     for passed in [false, true] {
@@ -329,11 +329,9 @@ async fn a_bare_word_is_taken_and_laid_nowhere_whoever_said_it() {
     }
 }
 
-// Our council 000150 (F17), 7 December 2026: the word moved from a
-// link, which is read without being followed or opened, to a file
-// whose content says which rooms restart. So it is read only where
-// it is a plain file, of a size a take's word could be, and what it
-// says is judged as a take asked at a socket is.
+// The word is a file whose content says which machines restart, so it
+// is read only where it is a plain file, of a size a take's word could
+// be, and what it says is judged as a take asked at a socket is.
 #[tokio::test]
 async fn a_word_kept_as_no_plain_file_sends_a_build_no_further() {
     // A link in its place, to a file that holds the very take.
@@ -474,10 +472,9 @@ fn a_word_left_naming_a_build_in_words_that_end_a_line_is_said_on_one_line() {
     );
 }
 
-// Our council 000150 (F16), 7 December 2026: a line of the log named
-// each room a take named before the take was judged, so a room named
-// as no machine is, in letters that turn a line about or stand as
-// two rooms, was said there, and on each room the take went on to.
+// A name a take says that no machine bears, in letters that turn a
+// line about or stand as two names, is counted in what the log says
+// of the take's word and never said there.
 #[test]
 fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
     let path = a_build().path;
@@ -500,9 +497,8 @@ fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
     );
 }
 
-// Our council 000150 (F4, F10), 7 December 2026: nothing held that a
-// link let go takes the rooms a take named with it, so a build
-// taken after it could have been read as asking for them.
+// A link let go takes the machines a take named with it, so a build
+// taken after it can't be read as asking for them.
 #[test]
 fn a_link_let_go_takes_the_machines_a_take_named_with_it() {
     let (tern, path) = about_to_take();

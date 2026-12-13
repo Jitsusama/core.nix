@@ -1,11 +1,11 @@
-//! A room's own no to a build passed to it.
+//! A machine's own no to a build passed to it.
 //!
-//! A build asked to go onward reaches every room in its reach, and a
-//! room that must not restart, one a person watches, can't be left to
+//! A build asked to go onward reaches every machine in its reach, and
+//! one that must not restart, one a person watches, can't be left to
 //! whoever asked. A mark beside its link says so: while it stands the
-//! room takes no build a room beside it passes on, and looks at none.
-//! What the machine that made it asks of it, or its own socket, it
-//! takes as ever.
+//! machine takes no build a machine beside it passes on, and looks at
+//! none. What the machine that made it asks of it, or its own socket,
+//! it takes as ever.
 
 use super::*;
 
@@ -18,7 +18,7 @@ fn marked(given: &Given) -> PathBuf {
 }
 
 /// Has `tern` run the build `ran` by its link, taken last, with the
-/// build `older` held as the one before it, as a room that took a
+/// build `older` held as the one before it, as a machine that took a
 /// build stands. Answers what its link and nix's two roots name.
 fn taken_before(tern: &mut Stood, ran: &Path, older: &Path) -> [Option<PathBuf>; 3] {
     tern.given.runs = ran.join("bin/mycelium");
@@ -65,7 +65,7 @@ async fn a_machine_marked_to_stay_takes_no_build_passed_to_it() {
     assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
 
     // The same build, asked at its own socket, is taken as ever: the
-    // mark holds only what a room beside passes on or asks.
+    // mark holds only what a machine beside passes on or asks.
     let taken = here(&tern.given, &mycelium_at(&path))
         .await
         .expect("a take at its own socket is taken");
@@ -82,7 +82,7 @@ async fn a_machine_marked_to_stay_still_says_the_build_it_has_on_trial() {
         .await
         .expect("asked at its own socket, it is taken");
 
-    // Refused, the room that passed it would go on to the next while
+    // Refused, the machine that passed it would go on to the next while
     // this one's trial may yet fail; answered, it waits.
     let said = passed_here(&tern.given, &mycelium_at(&path))
         .await
@@ -99,8 +99,8 @@ async fn a_machine_marked_to_stay_still_says_the_build_it_has_on_trial() {
     assert!(held.contains("hasn't proved itself yet"), "{held}");
 }
 
-// Our council 000132, 7 December 2026: the mark was read at each take,
-// and nothing showed a refusal leaves the room as it found it.
+// The mark is read at each take, and a refusal leaves the machine as
+// it found it.
 #[tokio::test]
 async fn a_mark_lifted_lets_the_next_build_passed_on_in() {
     let tern = stood();
@@ -122,8 +122,8 @@ async fn a_mark_lifted_lets_the_next_build_passed_on_in() {
     assert_eq!(taken["ended"], "restarting");
 }
 
-// The same council: a mark that is no file was read by `stays` alone,
-// and by no take.
+// A mark that is no file holds a build passed on too: a take reads
+// it as `stays` does.
 #[tokio::test]
 async fn a_mark_that_is_no_file_holds_a_build_passed_on_too() {
     let tern = stood();
@@ -259,12 +259,11 @@ async fn ends<T>(held: &Path, taking: tokio::task::JoinHandle<T>) -> T {
     ended.expect("the take ends")
 }
 
-// Our council 000132, 7 December 2026: the mark was read once, before
-// the fetch. It is laid by whoever hears that a build is going round,
-// which may be while this room fetches it, and a fetch takes minutes.
-// And our council 000134: read again only after another build of the
-// room's revision was answered, a mark laid meanwhile was said in the
-// words of no hold.
+// The mark is laid by whoever hears that a build is going round, which
+// may be while this machine fetches it, and a fetch takes minutes, so
+// it is read again once the build is fetched. A mark laid meanwhile
+// holds a build of the machine's own revision too, and is said in a
+// hold's words.
 #[tokio::test]
 async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
     for revision in ["2001\n", "2000\n"] {
@@ -311,7 +310,7 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
             "nix holds nothing apart for a build held off"
         );
 
-        // And the refusal leaves the room as it found it: the mark
+        // And the refusal leaves the machine as it found it: the mark
         // lifted, the same build passed on again is answered as ever.
         std::fs::remove_file(&mark).expect("the mark is lifted");
         let taking = passed();
@@ -384,7 +383,7 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
     // left the record of a take would refuse every take after it.
     assert_eq!(pointed::read(&tern.given.links), None, "and no take waits");
 
-    // F3: and the room is left as it was found. The mark lifted, the
+    // And the machine is left as it was found. The mark lifted, the
     // same build passed on again is taken, and nix holds it and the
     // build before it.
     std::fs::remove_dir(&mark).expect("the mark is lifted");
@@ -399,8 +398,8 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
     );
 }
 
-// Our council 000137, F3: the same on a room's first passed build,
-// which has no link and no root to put back, so both roots go.
+// The same on a machine's first passed build, which has no link and
+// no root to put back, so both roots go.
 #[tokio::test]
 async fn a_mark_laid_while_nix_holds_a_machines_first_passed_build_leaves_none_held() {
     let tern = stood();
@@ -432,12 +431,11 @@ async fn a_mark_laid_while_nix_holds_a_machines_first_passed_build_leaves_none_h
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
 }
 
-// The same council: there is always a last read, and a room that
-// restarted with the mark standing said nothing of it, so whoever laid
-// it couldn't tell a mark laid too late from one not read.
-// Our council 000137, F19: it said the mark `came after` the last
-// read, which nobody knows of one that only can't be looked at now,
-// and read as said of the error such a mark ends in.
+// There is always a last read, and a machine that restarts with the
+// mark standing says so, or whoever laid it couldn't tell a mark laid
+// too late from one not read. It says which read found none, never
+// that the mark came after it, which nobody knows of one that only
+// can't be looked at now.
 #[tokio::test]
 async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     let mut tern = stood();
@@ -526,9 +524,9 @@ fn a_late_mark_is_said_as_the_room_restarts_whatever_it_stands_as() {
     );
 }
 
-// Our council 000132: a passed build the room runs already was refused
-// as held, where nothing restarts for it, so the room that passed it
-// read a room behind. It took it already, and says so.
+// A passed build the machine runs already isn't refused as held, where
+// nothing restarts for it, or the machine that passed it would read
+// one behind. It took it already, and says so.
 #[tokio::test]
 async fn a_machine_marked_to_stay_took_the_build_it_runs_already() {
     let mut tern = stood();

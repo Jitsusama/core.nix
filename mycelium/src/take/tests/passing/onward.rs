@@ -1,19 +1,19 @@
 //! A build goes onward only where its take asked: what a take that
-//! says so of every room lays beside the link, and what a proof does
-//! by it. What a take that names its rooms does is in `bound.rs`.
+//! says so of every machine lays beside the link, and what a proof does
+//! by it. What a take that names its machines does is in `bound.rs`.
 
 use super::super::proving::beside;
 use super::*;
 
 /// The take of the build of mycelium at `path` that asks for it to go
-/// onward to every room, read as it crosses a socket or a link.
+/// onward to every machine, read as it crosses a socket or a link.
 fn onward(path: &Path) -> Take {
     let said = json!({"kind": "mycelium", "path": path, "onward": true, "to_all": true});
     serde_json::from_value(said).expect("a take reads")
 }
 
 /// Lays beside `tern`'s link what a take that asked onward to every
-/// room of the build at `path` leaves there: the link an older build
+/// machine of the build at `path` leaves there: the link an older build
 /// reads, naming the build, and the take as it was said.
 fn word_of(tern: &Stood, path: &Path) {
     link_of(tern, path);
@@ -22,7 +22,7 @@ fn word_of(tern: &Stood, path: &Path) {
 }
 
 /// Lays beside `tern`'s link what a node from before a take named its
-/// rooms leaves there for one that asked onward of the build at
+/// machines leaves there for one that asked onward of the build at
 /// `path`: the link alone.
 fn link_of(tern: &Stood, path: &Path) {
     std::os::unix::fs::symlink(path, tern.given.links.join("mycelium.onward"))
@@ -51,12 +51,10 @@ fn stray(tern: &Stood, path: &Path, what: &str) -> String {
     )
 }
 
-// KP0L6A ae8eebc8, 6 December 2026: a proof passed its build on
-// whoever asked its take and whatever they meant by it, and then no
-// proof did, since a take had no word to ask a passing with. The word
-// is `onward`, kept beside the link across the restart the take ends
-// in: a proof tells its node only of a take that said it, and tells it
-// the take as it was said, so each room asked is asked the same.
+// A take asks a passing by the word `onward`, kept beside the link
+// across the restart the take ends in: a proof tells its node only of
+// a take that said it, and tells it the take as it was said, so each
+// machine asked is asked the same.
 #[tokio::test]
 async fn a_build_proved_goes_onward_where_its_take_asked_and_no_mark_holds_it() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
@@ -82,7 +80,7 @@ async fn a_build_proved_goes_onward_where_its_take_asked_and_no_mark_holds_it() 
         "the word is let go with the trial it was said of"
     );
 
-    // A room's own no stands over the word: the mark holds a build
+    // A machine's own no stands over the word: the mark holds a build
     // whatever its take asked.
     let (tern, _, path) = restarted_on("kkk-mycelium");
     word_of(&tern, &path);
@@ -166,13 +164,11 @@ async fn a_take_that_asked_onward_is_told_to_its_node_once_its_build_proves() {
     );
 }
 
-// Our council 000131, F1, 7 December 2026: the word was an empty
-// file, so it named no build. A node of a build older than the word
-// neither lays it nor takes it away: one asked onward onto such a
-// build left the word standing, and the next build taken there, by a
-// take that asked for no passing, read it as its own and went onward
-// to every room. The word names the build it was said of, and counts
-// for no other.
+// The word names the build it was said of, and counts for no other. A
+// node of a build older than the word neither lays it nor takes it
+// away, so one asked onward onto such a build leaves the word
+// standing: the next build taken there, by a take that asked for no
+// passing, must not read it as its own and go onward to every machine.
 #[tokio::test]
 async fn a_word_said_of_another_build_sends_this_one_no_further() {
     // What an older node leaves standing through a take of its own:
@@ -226,9 +222,8 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
     assert_eq!(said_of_passing().last(), Some(&unasked(&path)));
 }
 
-// Our council 000136, F13, 7 December 2026: nothing held the room's
-// own hold to be the reason said beside a stray word, where the first
-// mark must win whatever else stands.
+// A machine's own hold is the reason said beside a stray word: the
+// first mark wins whatever else stands.
 #[tokio::test]
 async fn a_machines_hold_is_the_reason_said_beside_a_stray_word() {
     let (tern, before, path) = restarted_on("jjj-mycelium");
@@ -252,11 +247,10 @@ async fn a_machines_hold_is_the_reason_said_beside_a_stray_word() {
     );
 }
 
-// The same council, F10: PROTOCOL.md says a take onward of the build
-// a node runs already is answered `took` and passes nothing, and a
-// log line sends its reader to rely on that, with no test of it. The
-// tempting mend, a re-ask that tells the node, would pass a build on
-// the say of a take that proved nothing.
+// A take onward of the build a node runs already is answered `took`
+// and passes nothing, as the protocol's page says and a log line
+// sends its reader to rely on. A re-ask that told the node would pass
+// a build on the say of a take that proved nothing.
 #[tokio::test]
 async fn a_take_onward_of_the_build_a_node_runs_passes_nothing() {
     let mut tern = stood();
@@ -273,9 +267,9 @@ async fn a_take_onward_of_the_build_a_node_runs_passes_nothing() {
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
 }
 
-// Our council 000131, F19: the word was seen let go only where the
-// proof passed. A trial that fails takes it too, and tells its node
-// nothing, so a build pointed back from goes to no room.
+// The word is let go where the proof passes, and a trial that fails
+// takes it too and tells its node nothing, so a build pointed back
+// from goes to no machine.
 #[tokio::test]
 async fn a_trial_that_fails_takes_its_word_with_it() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
@@ -313,10 +307,10 @@ fn a_trial_started_twice_takes_its_word_with_it() {
     );
 }
 
-// The same finding: a build on trial keeps the word its own take said.
-// A room beside that passes the same build on, saying onward, is
-// answered that it is on trial and adds nothing, so a sibling can't
-// turn a take of the one machine into a passing.
+// A build on trial keeps the word its own take said. A machine beside
+// it that passes the same build on, saying onward, is answered that it
+// is on trial and adds nothing, so a sibling can't turn a take of the
+// one machine into a passing.
 #[tokio::test]
 async fn a_build_on_trial_gains_no_word_from_a_take_passed_on_after() {
     let tern = stood();

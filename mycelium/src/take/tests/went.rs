@@ -12,10 +12,10 @@ fn kept_of_its_take(tern: &Stood) -> Option<Value> {
     Some(serde_json::from_slice(&said).expect("what it keeps is JSON"))
 }
 
-// Z3U3FS 53ade50b, 7 December 2026: `proved` must never move onto a
-// main some room went back from. A build that crashes as it starts
-// is pointed back from by the unit's script, before any node runs,
-// so the node started next keeps that it was.
+// `proved` must never move onto a main some machine went back from. A
+// build that crashes as it starts is pointed back from by the unit's
+// script, before any node runs, so the node started next keeps that
+// it was.
 #[test]
 fn a_build_its_unit_pointed_back_from_is_kept_as_one_gone_back_from() {
     let tern = stood();

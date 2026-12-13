@@ -391,9 +391,9 @@ async fn more_needs_than_a_command_names_are_asked_in_another() {
         "a thousand are asked by name"
     );
 
-    // Our round on this (000003 F3, F9, F21): one more fell back to
-    // the whole check, which refuses a room's take the change before
-    // this took; it is asked in a second command, the build with it.
+    // One more doesn't fall back to the whole check, which refuses a
+    // take the named one lets in: it is asked in a second command, the
+    // build with it.
     says(&tern, "needs", &named(1_001));
     fetched(&tern.given, &path, None, None)
         .await
