@@ -567,3 +567,24 @@ fn every_arm_of_a_tallys_kind_answers_the_name_of_the_kind_it_matches() {
         );
     }
 }
+
+// A word a link was handed is set aside by no keep until a catch-up
+// of that link has judged all it holds, and the cases of what an
+// end holds back say so by hand. What has a catch-up say it is a
+// whole end kept a minute, so the call is held here at the source:
+// once the catch-up has sent or held each word it judges, and not
+// where that sending failed.
+#[test]
+fn a_catch_up_that_judged_all_held_has_each_handed_word_read_as_any_from_then_on() {
+    let sent = src().join("link/messages/sent/catching_up.rs");
+    let catching_up = std::fs::read_to_string(sent).expect("the catch-up");
+    let opening = "    pub(in crate::link) async fn send_reached_or_held(";
+    let body = uncommented(body_of(&catching_up, opening));
+    assert!(
+        body.contains(
+            "self.send_messages(ids, writing, true).await?;\n        \
+             self.held_back.caught_up();\n"
+        ),
+        "a catch-up no longer says it judged all held, once it has: {body}"
+    );
+}
