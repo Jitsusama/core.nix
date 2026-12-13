@@ -4,12 +4,20 @@
  * own words name each source it was told of, before it is loaded and
  * after.
  */
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { delimiter, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadableIndex } from "../../../extensions/loadout-workflow/loadable.ts";
+import { withSession } from "../../../lib/core/session/identity.ts";
 import { offerCarried } from "../../../lib/jobs/take-up.ts";
 import { SENSE_WAIT_WORK, senseRefusal } from "../../../lib/mesh/sense.ts";
+import { until } from "../../support/until.ts";
 import { fixture, session, startSession } from "./support/mesh.ts";
 
 afterEach(() => {
@@ -57,18 +65,36 @@ it("asks the node as the session whose call it is, over what pi inherited", asyn
 });
 
 // Whoever opens a log next offers the wait a quit wrote down in it:
-// the machine a move went to, and the pi a start again began.
-it("answers for a carried wait offered on its bus, and for no other work", async () => {
+// the machine a move went to, and the pi a start again began. It asks
+// its node as the cell written down, which the session may not be yet,
+// and as the session it was offered in, long after that offer.
+it("answers for a carried wait offered on its bus, asking its node as the cell it names, and for no other work", async () => {
+	const asked = standInMycelium();
 	const bus = { emit: (await startSession()).emit };
 
-	const taking = offerCarried(bus, {
-		kind: SENSE_WAIT_WORK,
-		until: Date.now() + 60_000,
-		cell: "7M6JKG",
-		seen: {},
-	});
+	const taking = withSession("the-session-offered-in", () =>
+		offerCarried(bus, {
+			kind: SENSE_WAIT_WORK,
+			until: Date.now() + 60_000,
+			cell: "7M6JKG",
+			seen: {},
+		}),
+	);
+	const stop = new AbortController();
 
 	expect(taking?.carry, "taken up, and carried on again").toBeDefined();
+	taking?.start({
+		id: "j1",
+		signal: stop.signal,
+		finish: () => {},
+		onDelivered: () => {},
+		withdraw: () => false,
+	});
+	await until("its node to be asked", () => existsSync(asked));
+	stop.abort();
+	expect(readFileSync(asked, "utf8")).toMatch(
+		/^the-session-offered-in sensed --cell 7M6JKG( --wait \d+ --after \d+)?$/,
+	);
 	expect(offerCarried(bus, { kind: "review-checks" })).toBeUndefined();
 });
 

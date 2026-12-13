@@ -1435,6 +1435,9 @@ describe("a room's seat choosing its moment", () => {
 		room.gate.hold = true;
 		room.follower?.consider(true);
 		await until("the node to be asked", () => room.asked.length > 0);
+		// Its exit is armed by now, so a quit by another hand starts it
+		// again: that quit must carry what is out, as its own would.
+		expect(quitsToStartAgain(room.log), "marked while armed").toBe(true);
 
 		room.state.underWay = true;
 		room.gate.hold = false;
@@ -1442,6 +1445,7 @@ describe("a room's seat choosing its moment", () => {
 		await quietFor(LOOK_MS);
 
 		expect(room.quits, "the run goes on").toEqual([]);
+		expect(quitsToStartAgain(room.log), "and its mark taken back").toBe(false);
 		expect(room.entries).toEqual([]);
 		expect(room.restarts).toEqual([]);
 		expect(room.parks, "and one that stays says no park").toEqual([]);
@@ -1610,6 +1614,7 @@ describe("a room's seat choosing its moment", () => {
 		await until("the naming to be refused", () => room.whys().length > 0);
 
 		expect(room.steps).toEqual(["take back", "arm", "name", "disarm"]);
+		expect(quitsToStartAgain(room.log), "its mark with its exit").toBe(false);
 		expect(room.quits).toEqual([]);
 	});
 
@@ -2256,8 +2261,6 @@ describe("a seat with jobs out as its node lays another harness", () => {
 			"a wait that stands until word comes",
 			[{ ...WAIT, work: { ...WAIT.work, kind: SENSE_WAIT_WORK, still: true } }],
 		],
-		["a bash call within its watch", [call(MINUTE)]],
-		["a wait and a call", [WAIT, call(MINUTE)]],
 	])("goes with %s out, its quit marked to carry", async (_what, out) => {
 		const room = seat({ spreadMs: MINUTE });
 		jobsOut(room, out);
@@ -2268,30 +2271,75 @@ describe("a seat with jobs out as its node lays another harness", () => {
 		expect(quitsToStartAgain(room.log), "its quit carries them").toBe(true);
 	});
 
-	it.each<[string, Out[], number, boolean]>([
-		["a wait where no job workflow carries at a start", [WAIT], 0, false],
-		["a review round beside its wait", [WAIT, ROUND], 0, true],
+	// A room's pi is the second process of a pid space of its own, which
+	// ends with it: a bash call there can't be known to outlive its quit,
+	// as one beside a plain pi on a desktop does.
+	it.each<[string, Out[], string, number, boolean]>([
 		[
-			"a job naming nothing to take up",
-			[{ ...WAIT, work: undefined }],
+			"a wait where no job workflow carries at a start",
+			[WAIT],
+			"background jobs are out",
+			0,
+			false,
+		],
+		[
+			"a review round beside its wait",
+			[WAIT, ROUND],
+			"a review watch is out (j3: a council)",
 			0,
 			true,
 		],
-		["a bash call past its watch", [call(CALLS_WATCHED_MS)], 0, true],
-		["an end not yet said beside its wait", [WAIT], 1, true],
-	])("stays with %s", async (_what, out, unsaid, carrier) => {
-		const room = seat({ spreadMs: MINUTE });
-		jobsOut(room, out, unsaid, carrier);
+		[
+			"a job naming nothing to take up",
+			[{ ...WAIT, work: undefined }],
+			"a sense job is out (j1: word of what it wants)",
+			0,
+			true,
+		],
+		[
+			"a bash call within its watch",
+			[call(MINUTE)],
+			"a command is out (j2: a build)",
+			0,
+			true,
+		],
+		[
+			"a bash call beside its wait",
+			[WAIT, call(MINUTE)],
+			"a command is out (j2: a build)",
+			0,
+			true,
+		],
+		[
+			"a bash call past its watch",
+			[call(CALLS_WATCHED_MS)],
+			"a command is out (j2: a build)",
+			0,
+			true,
+		],
+		[
+			"an end not yet said beside its wait",
+			[WAIT],
+			"background jobs are out",
+			1,
+			true,
+		],
+	])(
+		"stays with %s, and says which",
+		async (_what, out, holds, unsaid, carrier) => {
+			const room = seat({ spreadMs: MINUTE });
+			jobsOut(room, out, unsaid, carrier);
 
-		room.follower?.consider(true);
-		await quietFor(LOOK_MS);
+			room.follower?.consider(true);
+			await quietFor(LOOK_MS);
 
-		expect(room.asked, "its node is asked nothing").toEqual([]);
-		expect(room.whys()).toEqual([
-			"another harness is laid, and background jobs are out, so it keeps the code it runs",
-		]);
-		expect(quitsToStartAgain(room.log), "no quit of it carries").toBe(false);
-	});
+			expect(room.asked, "its node is asked nothing").toEqual([]);
+			expect(room.whys()).toEqual([
+				`another harness is laid, and ${holds}, so it keeps the code it runs`,
+			]);
+			expect(quitsToStartAgain(room.log), "no quit of it carries").toBe(false);
+		},
+	);
 
 	// Its park watch may have armed this process's exit before it, and
 	// nothing takes that exit back.
