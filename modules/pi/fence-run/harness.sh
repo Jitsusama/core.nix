@@ -5,8 +5,8 @@
 # so the two can't drift apart unseen. Each refusal says what the lock
 # does hold.
 # Usage: harness.sh HARNESS YAML_TARBALL YAML_VERSION YAML_INTEGRITY OUT
-# Needs awk, chmod, cp, find, grep, mkdir, rm, sed, sort and tar on its
-# path, which a build's standard environment holds.
+# Needs awk, chmod, cp, find, grep, gzip, mkdir, rm, sed, sort and tar on
+# its path, which a build's standard environment holds.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -75,7 +75,11 @@ if [[ $hashes != "$integrity" ]]; then
     "$reading" >&2
   exit 1
 fi
-cp -r "$harness" "$out"
+# What the folder holds, into a folder made here: a harness given by a
+# link would otherwise be laid as that link, and the folder it leads to
+# written into below.
+mkdir "$out"
+cp -r "$harness/." "$out"
 chmod -R u+w "$out"
 # A harness read from a folder as it stands may hold packages its
 # checkout ignores, and node takes one beside the file importing it

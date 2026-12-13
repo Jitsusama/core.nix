@@ -134,7 +134,9 @@ let
   # again there, so its fence moves with its node, at the node's next
   # start, and a home with no such link still fences its runs. A Mac's
   # home with no system to link its packages is refused below, as it would
-  # run nothing fenced.
+  # run nothing fenced. A node a Mac names for itself (`nodeFrom`) must be
+  # a build that follows such a link, as the one core holds does; no check
+  # here builds an older one to tell what it would do with the name.
   fenceRun =
     if isDarwin then
       "/etc/profiles/per-user/${config.home.username}/bin/${fenceRunPackage.meta.mainProgram}"
@@ -1280,7 +1282,9 @@ in
         callIsOnPackage
       ]
       # Where a Mac's declared launcher finds it; Linux names its store path.
-      ++ lib.optional isDarwin fenceRunPackage;
+      # Ahead of any other package holding a program of its name, so the
+      # link the launcher names is never another's unsaid.
+      ++ lib.optional isDarwin (lib.hiPrio fenceRunPackage);
       # Every realm's kit holds the shared tools; a machine adds its own.
       jitsusama.mycelium.kit = shared;
 

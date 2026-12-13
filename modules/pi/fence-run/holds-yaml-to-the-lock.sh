@@ -8,10 +8,13 @@
 # where its tarball is fetched from. It passes only where the script
 # lays the harness with that yaml beside it and no package the folder
 # held, at its top as a folder or a link or beside a library under the
-# name in any case, and refuses, laying nothing and saying what the lock
-# holds and where the version is named: the other version, the yaml's
-# own under a hash the lock doesn't give it, a yaml the harness's
-# document doesn't name or gives no hash, and a harness with no lock.
+# name in any case, the harness given as a folder or through a link,
+# which it leaves as it was, and its yaml named by one importer or by
+# two at the one version; and refuses, laying nothing and saying what
+# the lock holds and where the version is named: the other version, the
+# yaml's own under a hash the lock doesn't give it, a yaml the
+# harness's document doesn't name or gives no hash, one two importers
+# name at two versions, both said, and a harness with no lock.
 # Usage: holds-yaml-to-the-lock.sh HARNESS_SH YAML_TARBALL VERSION INTEGRITY
 set -o errexit
 set -o nounset
@@ -76,7 +79,8 @@ LOCK
 }
 
 # The harness's document, its own yaml locked by the resolution $1 and
-# named among its importers as $2. It names the other version under a
+# named among its importers as $2, and by a second importer at the
+# version $3 where one is given. It names the other version under a
 # package's `yaml:` line outside its importers, a shape pnpm doesn't
 # write today, there so a reading not held to the importers fails here.
 owns() {
@@ -90,6 +94,18 @@ importers:
       $2:
         specifier: ^$version
         version: $version
+LOCK
+  if [[ -n ${3-} ]]; then
+    cat <<LOCK
+
+  beside:
+    dependencies:
+      yaml:
+        specifier: ^$3
+        version: $3
+LOCK
+  fi
+  cat <<LOCK
 
 packages:
 
@@ -119,7 +135,8 @@ LOCK
 
 # Writes the made-up lock in $1 documents, two as pnpm writes it today
 # and one as it did, its own yaml locked by the resolution $2 and named
-# among its importers as $3, or as yaml.
+# among its importers as $3, or as yaml, a second importer naming it at
+# the version $4 where one is given.
 locks() {
   local lock=$harness/pnpm-lock.yaml
   : >"$lock"
@@ -130,7 +147,7 @@ locks() {
       echo "---"
     } >>"$lock"
   fi
-  owns "$2" "${3-yaml}" >>"$lock"
+  owns "$2" "${3-yaml}" "${4-}" >>"$lock"
 }
 
 # Whether the script, asked for yaml $1 by the hash $2, refuses in the
@@ -169,7 +186,13 @@ while read -r documents installed resolution <&3; do
   installs "$installed"
   laid=$TMPDIR/laid
   rm -rf "$laid"
-  bash "$script" "$harness" "$yaml" "$version" "$integrity" "$laid"
+  # The harness itself as its packages are: a folder, or a link to it.
+  given=$harness
+  if [[ $installed == link ]]; then
+    given=$TMPDIR/led
+    ln -sfn "$harness" "$given"
+  fi
+  bash "$script" "$given" "$yaml" "$version" "$integrity" "$laid"
   if [[ ! -f $laid/scripts/kept.ts || ! -f $laid/node_modules/yaml/package.json ]]; then
     echo "the build laid no harness with yaml beside it for a lock of $documents" \
       "saying $resolution" >&2
@@ -192,6 +215,16 @@ while read -r documents installed resolution <&3; do
   refuses "$other" "$otherIntegrity" "doesn't name yaml $other as its own" "$version"
   refuses "$version" "$otherIntegrity" "doesn't lock yaml $version by the hash given" \
     "$integrity"
+  if [[ -L $given ]]; then
+    if [[ ! -d $harness/lib/node_modules || ! -e $harness/node_modules ]]; then
+      echo "the build wrote into the folder a harness given through a link leads to" >&2
+      exit 1
+    fi
+    if [[ -L $laid ]]; then
+      echo "the build laid a harness given through a link as that link" >&2
+      exit 1
+    fi
+  fi
 done 3<<CASES
 two folder $alone
 two link {integrity: $integrity, $fetched}
@@ -205,5 +238,20 @@ locks two "$alone" not-yaml
 refuses "$version" "$integrity" "doesn't name yaml $version as its own" none
 locks two "{$fetched}"
 refuses "$version" "$integrity" "doesn't lock yaml $version by the hash given" none
+
+# Two importers naming yaml at the one version name one yaml, which is
+# laid; at two versions the harness has no one yaml of its own, and the
+# refusal says both, each on a line of its own.
+locks two "$alone" yaml "$version"
+rm -rf "$TMPDIR/laid"
+bash "$script" "$harness" "$yaml" "$version" "$integrity" "$TMPDIR/laid"
+if [[ ! -f $TMPDIR/laid/node_modules/yaml/package.json ]]; then
+  echo "the build laid no yaml for a lock whose two importers name the one version" >&2
+  exit 1
+fi
+locks two "$alone" yaml "$other"
+refuses "$version" "$integrity" "doesn't name yaml $version as its own" "$version"
+refuses "$version" "$integrity" "doesn't name yaml $version as its own" "$other"
+refuses "$other" "$otherIntegrity" "doesn't name yaml $other as its own" "$other"
 rm "$harness/pnpm-lock.yaml"
 refuses "$version" "$integrity" "holds no pnpm-lock.yaml"

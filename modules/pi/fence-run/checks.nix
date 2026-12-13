@@ -29,9 +29,27 @@ onLinux {
 
   # The copy of the harness the store's programs are laid from holds, at
   # its top, what harness.nix names and nothing else, so a copy widened
-  # back to the whole folder is seen. It judges the top alone.
+  # back to the whole folder is seen. It judges the top alone. The same
+  # copy with a folder more at its top is refused, saying the folder and
+  # where the copy is named, so the judging is seen to refuse.
   pi-fence-copy-holds-what-loads = pkgs.runCommandLocal "pi-fence-copy-holds-what-loads" { } ''
-    ${pkgs.lib.getExe pkgs.bash} ${./copy-holds-what-loads.sh} ${program.source}
+    judge() {
+      ${pkgs.lib.getExe pkgs.bash} ${./copy-holds-what-loads.sh} "$1"
+    }
+    judge ${program.source}
+    cp -r ${program.source} widened
+    chmod u+w widened
+    mkdir widened/tideline
+    status=0
+    judge widened 2> said || status=$?
+    held="data lib package.json pnpm-lock.yaml scripts tideline"
+    if [ "$status" -ne 1 ] ||
+      ! grep -qF "the copy holds at its top: $held" said ||
+      ! grep -qF "modules/pi/fence-run/harness.nix" said; then
+      echo "a copy with a folder more at its top ended $status, saying:" >&2
+      cat said >&2
+      exit 1
+    fi
     touch $out
   '';
 
