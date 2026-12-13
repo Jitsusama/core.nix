@@ -159,6 +159,9 @@ export const HAPPENED_CHARACTERS = 100;
 /** The most characters a look's matters runs to: two lines. */
 export const MATTERS_CHARACTERS = 200;
 
+/** The fewest words a stake says something in: "None." says nothing. */
+const STAKE_WORDS = 4;
+
 /** The most words a look's act runs to: what he presses. */
 export const ACT_WORDS = 4;
 
@@ -317,6 +320,12 @@ export interface Pointing {
 	readonly follows?: readonly string[];
 	/** Whether he may answer in his own words. */
 	readonly words?: boolean;
+	/**
+	 * What he would notice or what can't be undone, in one sentence, for
+	 * a look whose choices say only when or whether to begin: read after
+	 * why it matters, in both forms.
+	 */
+	readonly stake?: string;
 }
 
 /**
@@ -327,7 +336,7 @@ export interface Pointing {
 export function inBothForms(pointing: Pointing): Pointing {
 	if (pointing.happened === undefined) return pointing;
 	const happened = sentence(pointing.happened);
-	const matters = sentence(pointing.matters ?? "");
+	const matters = sentence(mattersOf(pointing));
 	const labels = (pointing.choices ?? []).map((one) => one.trim());
 	const act = (pointing.act ?? "").trim();
 	return {
@@ -335,6 +344,17 @@ export function inBothForms(pointing: Pointing): Pointing {
 		why: [happened, matters].join(" ").trim(),
 		ask: labels.length > 0 ? `${act}: ${labels.join(", or ")}.` : act,
 	};
+}
+
+/**
+ * Why a pointing matters with its stake after it, where it says one:
+ * no reader knows a stake, so each reads it where it reads why the
+ * look matters, and the two share that part's bound.
+ */
+function mattersOf(pointing: Pointing): string {
+	const matters = (pointing.matters ?? "").trim();
+	const stake = sentence(pointing.stake ?? "");
+	return stake === "" ? matters : `${sentence(matters)} ${stake}`;
 }
 
 /** `text` trimmed, ending as a sentence ends. */
@@ -433,7 +453,7 @@ function secondForm(pointing: Pointing): Partial<Look> {
 	};
 	return {
 		happened: pointing.happened.trim(),
-		matters: (pointing.matters ?? "").trim(),
+		matters: mattersOf(pointing),
 		act: (pointing.act ?? "").trim(),
 		...(wants.choices || wants.words ? { wants } : {}),
 		about: {
@@ -476,8 +496,67 @@ export function refusalOf(said: Pointing): string | undefined {
 	if (talk) return talk;
 	const choices = choiceRefusal(pointing.choices ?? []);
 	if (choices) return choices;
+	// Only as show_person says a look: the ask tool parks a question in
+	// the first form by its own options, where Yes and No are his answer.
+	if (second && asksOnlyAGo(pointing) && !saysAStake(pointing)) return GO_ASKED;
 	const opens = targetRefusal(pointing.kind, pointing.target);
 	return opens ? `${opens} ${targetCall(pointing.kind)}` : undefined;
+}
+
+/** The words a choice says when or whether to begin in. */
+const GO_WORDS: ReadonlySet<string> = new Set(
+	`go ahead start begin proceed continue approve ok okay yes no not yet
+	hold wait do don't let's run now tonight today tomorrow later soon
+	morning afternoon evening night noon midnight am pm minute minutes
+	hour hours day days week weeks weekend month monday tuesday wednesday
+	thursday friday saturday sunday`.split(/\s+/),
+);
+
+/** The words that join those and say nothing alone: On and Off is a switch. */
+const JOINING_WORDS: ReadonlySet<string> = new Set(
+	"it on off the at a an in and or this next first then for until after to".split(
+		" ",
+	),
+);
+
+/**
+ * Whether every choice of `pointing` says only when or whether to
+ * begin. Such a look asks his go, and work he asked for needs none
+ * (Joel, 13 December 2026, of one that offered Tonight, Sunday
+ * Afternoon and Not Yet): the session decides, does it and says what
+ * it decided. It is read off the choices alone, so a go asked in
+ * other words passes, and a real choice said as Yes and No is sent
+ * back to name what each does.
+ */
+function asksOnlyAGo(pointing: Pointing): boolean {
+	const labels = pointing.choices ?? [];
+	return labels.length > 0 && labels.every(saysOnlyAGo);
+}
+
+/**
+ * Whether `label` holds a word for when or whether to begin and, past
+ * the words that join them, no other: a figure is no word, so 9 PM is
+ * a time and 2 is a count.
+ */
+function saysOnlyAGo(label: string): boolean {
+	const words = label.toLowerCase().match(/[a-z']+/g) ?? [];
+	return (
+		words.some((word) => GO_WORDS.has(word)) &&
+		words.every((word) => GO_WORDS.has(word) || JOINING_WORDS.has(word))
+	);
+}
+
+function saysAStake(pointing: Pointing): boolean {
+	return (pointing.stake ?? "").trim() !== "";
+}
+
+/**
+ * Whether `pointing` asks his go and is kept for the stake it says:
+ * what the tool counts beside the refusals, since a door every look
+ * passes by is no rule.
+ */
+export function goByStake(pointing: Pointing): boolean {
+	return asksOnlyAGo(pointing) && saysAStake(pointing);
 }
 
 /** What a look that names the agents' own talk is told of writing. */
@@ -561,6 +640,7 @@ function agentTalkIn(pointing: Pointing): string | undefined {
 function secondFormRefusal(pointing: Pointing): string | undefined {
 	const happened = (pointing.happened ?? "").trim();
 	const matters = (pointing.matters ?? "").trim();
+	const stake = (pointing.stake ?? "").trim();
 	const act = (pointing.act ?? "").trim();
 	if (happened === "")
 		return `A look needs what happened, in a sentence written for him. ${CALL_AGAIN} happened set to that sentence.`;
@@ -572,8 +652,15 @@ function secondFormRefusal(pointing: Pointing): string | undefined {
 		return `A look's happened is at most ${HAPPENED_CHARACTERS} characters; it is ${happened.length}. ${CALL_AGAIN} happened as ${ONE_SENTENCE}, in at most ${HAPPENED_CHARACTERS} characters, and ${THE_REST}.`;
 	if (moreThanASentence(happened))
 		return `A look's happened is one plain sentence, since its why reads it beside what matters. ${CALL_AGAIN} happened as ${ONE_SENTENCE}, and ${THE_REST}.`;
-	if (matters.length > MATTERS_CHARACTERS)
-		return `A look's matters is at most ${MATTERS_CHARACTERS} characters; it is ${matters.length}. ${CALL_AGAIN} matters cut to at most ${MATTERS_CHARACTERS} characters.`;
+	if (
+		stake !== "" &&
+		(moreThanASentence(stake) || wordsIn(stake) < STAKE_WORDS)
+	)
+		return `A look's stake is one sentence of what he would notice or what can't be undone. ${CALL_AGAIN} stake as ${ONE_SENTENCE}, of at least ${STAKE_WORDS} words.`;
+	const whole = mattersOf(pointing).length;
+	const both = stake === "" ? "matters" : "matters with its stake";
+	if (whole > MATTERS_CHARACTERS)
+		return `A look's ${both} is at most ${MATTERS_CHARACTERS} characters; it is ${whole}. ${CALL_AGAIN} ${both} cut to at most ${MATTERS_CHARACTERS} characters.`;
 	if (wordsIn(act) > ACT_WORDS || !titleCased(act))
 		return `A look's act is a button: at most ${ACT_WORDS} words in Title Case, such as Review It. ${CALL_AGAIN} act so written.`;
 	const labels = pointing.choices ?? [];
@@ -587,6 +674,7 @@ function secondFormRefusal(pointing: Pointing): string | undefined {
 	const parts: readonly (readonly [string, string])[] = [
 		["happened", happened],
 		["matters", matters],
+		...(stake === "" ? [] : [["stake", stake] as const]),
 		["act", act],
 		...follows.map((one) => ["follows", one] as const),
 	];
@@ -607,6 +695,9 @@ function secondFormRefusal(pointing: Pointing): string | undefined {
  */
 const ONE_SENTENCE =
 	"one sentence, which has no . ! or ? before a space or a line break";
+
+/** What a look that asks only his go, and says no stake, is told. */
+const GO_ASKED = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"). Unless he would notice it or it can't be undone, decide it, do it, and say what you decided. ${CALL_AGAIN} stake as ${ONE_SENTENCE}, of what he would notice or what can't be undone, fitting with matters in ${MATTERS_CHARACTERS} characters, or with choices that each name what it does, such as Keep It and Roll It Back.`;
 
 /**
  * Where a call says what a happened can't hold goes, with what that
