@@ -2,7 +2,7 @@
 //! name them beside its hold's record: the one its program names as it
 //! parks, the one anyone else names for it, and the one its node
 //! resumes it by. Its holder reads each as it starts the program again,
-//! and takes each away once read.
+//! and takes each away once its record keeps the one it chose.
 
 use std::fs;
 use std::io;
@@ -91,6 +91,27 @@ pub fn name_resume(dir: &Path, id: &str, command: &[String]) -> io::Result<()> {
         &resume(dir, id),
         command,
     )
+}
+
+/// The command the file `named` names, a JSON list of its program
+/// and arguments, left where it stands and read as a record is
+/// ([`super::recorded`]): without waiting, through no link and only
+/// from a plain file of [`super::RECORD_MOST`] bytes at the most,
+/// which is past any command a kernel starts. None where it is none
+/// of those, is no list of words, or names nothing a program could
+/// be started as: no command, and the last one is kept.
+pub(super) fn standing(named: &Path) -> Option<Vec<String>> {
+    use std::io::Read as _;
+    let file = super::open_small(named).ok()?;
+    let looked = file.metadata().ok()?;
+    if !looked.is_file() || looked.len() > super::RECORD_MOST {
+        return None;
+    }
+    let mut said = Vec::new();
+    file.take(super::RECORD_MOST).read_to_end(&mut said).ok()?;
+    let command: Vec<String> = serde_json::from_slice(&said).ok()?;
+    let runs = command.first().is_some_and(|program| !program.is_empty());
+    runs.then_some(command)
 }
 
 /// The hold `id` in `dir` that `command` is named for.
