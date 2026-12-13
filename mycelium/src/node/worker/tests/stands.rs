@@ -5,6 +5,7 @@
 //! the hold ends.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use serde_json::json;
@@ -61,6 +62,12 @@ fn left(worker: &Path, session: &str) {
 /// Whether `store` keeps a presence of `session`.
 fn stands(store: &impl Store, session: &str) -> bool {
     store.presences().iter().any(|kept| kept.session == session)
+}
+
+/// Sets the mode of `folder`, as a case does that has this account
+/// refused a listing or a search of it, and again to set it back.
+fn moded(folder: &Path, mode: u32) {
+    fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("its mode is set");
 }
 
 /// Has the stand-in for `/proc` under `dir` say this process runs

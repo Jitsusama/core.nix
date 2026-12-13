@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::super::own_uid;
 use super::kept::{parks, rests, said_as};
-use super::{connects, records, restarts, stands};
+use super::{connects, moded, records, restarts, stands};
 use crate::node::Shared;
 use crate::node::worker::Holdings;
 use crate::store::memory::Memory;
@@ -131,6 +131,34 @@ async fn the_log_names_a_hold_that_parked_under_a_session_saying_no_park_as_park
         let_go_for("the hold it ran in, 5e551011, has parked"),
         1,
         "a hold that parked is said so, once"
+    );
+}
+
+// A folder of holds that lists and can't be searched gives its
+// names and none of its records, so a look reads no hold in it as
+// living or parked. Read as every hold gone, each presence that
+// stands would be let go, that of a park whose holder runs among
+// them; so such a look ends nothing, as one that can't list the
+// folder ends nothing.
+#[tokio::test]
+async fn a_look_that_cant_search_its_holds_lets_no_presence_go() {
+    if own_uid() == 0 {
+        // An account that is refused nothing searches any folder.
+        return;
+    }
+    let (_dir, shared, holdings, hold) = machine();
+    kept_parked(&shared, &holdings, &hold);
+    moded(&shared.held, 0o400);
+    holdings.let_go_ended(&shared);
+    moded(&shared.held, 0o700);
+    assert!(
+        stands(&shared.store, "05f6"),
+        "a park whose holder runs stands through a look that read no record"
+    );
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|line| line.contains("is let go")),
+        "and no line says a presence was let go: {said:?}"
     );
 }
 

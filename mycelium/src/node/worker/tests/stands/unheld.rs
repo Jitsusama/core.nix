@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use super::super::presence;
+use super::super::{own_uid, presence};
 use super::drawn::stands_as;
 use super::let_go_said::DIED;
-use super::{records, restarts};
+use super::{moded, records, restarts};
 use crate::node::Shared;
 use crate::node::standing::Boot;
 use crate::store::memory::Memory;
@@ -73,6 +73,20 @@ fn read_as_ended() -> usize {
                  this node finds running";
     let said = crate::lines::said();
     said.iter().filter(|line| line.ends_with(whole)).count()
+}
+
+/// How session 0n4p stands, as its node says it while the folder of
+/// holds the record `hold` lies in has `mode`; none where this
+/// account is refused nothing, since no mode stops it.
+fn stands_while(shared: &Shared<Memory>, hold: &Path, mode: u32) -> Option<serde_json::Value> {
+    if own_uid() == 0 {
+        return None;
+    }
+    let folder = hold.parent().expect("the folder of holds");
+    moded(folder, mode);
+    let stood = stands_as(shared, "0n4p");
+    moded(folder, 0o700);
+    Some(stood)
 }
 
 // A holder killed where it stands takes away neither the marker its
@@ -143,4 +157,23 @@ async fn a_marked_park_whose_holds_cant_be_listed_stands_parked() {
         "a park whose holds can't be listed is not said parked"
     );
     assert_eq!(read_as_ended(), 0, "and it is said to have lost its holder");
+}
+
+// A folder of holds that lists and can't be searched gives its
+// names and none of its records: read as no holder running, every
+// park in it would be said closed, one whose holder runs among
+// them. Such a park stands as its marker says.
+#[tokio::test]
+async fn a_marked_park_whose_holds_cant_be_searched_stands_parked() {
+    let (_dir, shared) = machine();
+    let hold = parked_in_a_hold(&shared);
+    let Some(stood) = stands_while(&shared, &hold, 0o400) else {
+        return;
+    };
+    assert_eq!(
+        stood,
+        json!("parked"),
+        "a park whose holder runs is said parked where no record could be read"
+    );
+    assert_eq!(read_as_ended(), 0, "and no line says it lost its holder");
 }
