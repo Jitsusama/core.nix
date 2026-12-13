@@ -464,17 +464,21 @@ fn told_over(of_head: &Said, of_main: &Said, moved: bool) -> Result<Option<Strin
 
 #[test]
 fn what_is_said_over_a_main_that_moved_is_told_as_that_and_never_as_mains_own_red() {
-    // The script's line of a commit that doesn't hold main as it
-    // fetched it, which it says of the landing and of the older main.
+    // How the script ends of a commit that doesn't hold main as it
+    // fetched it, the landing and the older main alike: 4, on its line.
     let behind = |sha: &str| {
-        not(&format!(
-            "merge-gate: {} doesn't hold main as it is now, {}",
+        Said::Nothing(format!(
+            "it ended 4, saying «merge-gate: {} doesn't hold main as it is now, {}»",
             short(sha),
             short(NEWER)
         ))
     };
-    let nothing = Said::Nothing("it ended 128".to_owned());
-    for (of_head, of_main) in [(behind(LANDS), behind(MAIN)), (nothing.clone(), nothing)] {
+    // A line of the script's that main itself ends 1 on.
+    let refuses = |sha: &str| not(&format!("merge-gate: counts.sh refuses {}", short(sha)));
+    for (of_head, of_main) in [
+        (behind(LANDS), behind(MAIN)),
+        (refuses(LANDS), refuses(MAIN)),
+    ] {
         let gone = told_over(&of_head, &of_main, true);
         assert!(
             matches!(&gone, Ok(Some(told)) if told.contains("main has since moved to 7a1b2c3d4e5f")
@@ -483,8 +487,8 @@ fn what_is_said_over_a_main_that_moved_is_told_as_that_and_never_as_mains_own_re
             "what was said over a main that moved wasn't told as that: {gone:?}"
         );
     }
-    // The same two lines over a main that stands are main's own.
-    let stood = told_over(&behind(LANDS), &behind(MAIN), false);
+    // The one line of both over a main that stands is main's own.
+    let stood = told_over(&refuses(LANDS), &refuses(MAIN), false);
     assert!(
         matches!(&stood, Ok(Some(told)) if told.contains("so that is main's own")),
         "a line main itself ends on, over a main that didn't move, wasn't told as its own: \
@@ -598,14 +602,15 @@ fn the_script_is_called_with_no_word_of_passes_and_a_bound_its_caller_may_set() 
 /// A stand-in for the script: it answers `--lists SHA` by the word in
 /// the crate's `verdict` at that commit, as the script reads a file of
 /// the crate's from the folder it runs in, and only of a commit that
-/// holds origin's main where the checkout names one, as the script
-/// does of main as it fetched it.
+/// holds origin's main where the checkout names one: of another it
+/// judges nothing and ends 4, as the script does of main as it
+/// fetched it.
 const STAND_IN: &str = r#"usage="merge-gate: Name the commit by its whole sha: x"
 [ "$1" = --lists ] || { echo "$usage" >&2; exit 1; }
 main=$(git rev-parse -q --verify refs/remotes/origin/main) || main=
 if [ -n "$main" ] && ! git merge-base --is-ancestor "$main" "$2"; then
   echo "merge-gate: $2 doesn't hold main as it is now, $main" >&2
-  exit 1
+  exit 4
 fi
 case "$(git show "$2:./verdict")" in
   yes) echo "merge-gate: $2 keeps the counts" ;;
