@@ -3179,7 +3179,7 @@ and `disk-filling` (its `disk_band` past `healthy`; work tolerating
 `disk-pressure`, its key before, tolerates it too, and a node older
 than the new key knows only the old one), and `room-unsaid` (its
 `room` says a `lacks_unsaid`, its `why` the room's word after
-`its room doesn't say what a session there would lack`: a start, a
+`it doesn't say what a session there would lack`: a start, a
 carry or an eased session goes to a machine that says what it lacks
 where one will take it and lands there still where none will, so it
 refuses nothing, nothing waits for it and keepers stopped on every
@@ -3910,10 +3910,10 @@ that names no machine goes wherever one takes it`. What a machine
 says a session there would lack is said as it was: no flag is told
 for it, since a start that tolerates the lack fails in its first
 minute, and the refusal ends
-`; what its room lacks is for whoever keeps kestrel to mend, and a
-start that names no machine goes wherever one takes it: a session
-that meets this tells its orchestrator, as a finding`. No flag is
-told either for a battery so low its machine is let sleep, or a
+`; what a session there would lack is for whoever keeps kestrel to
+mend, and a start that names no machine goes wherever one takes it: a
+session that meets this tells its orchestrator, as a finding`. No flag
+is told either for a battery so low its machine is let sleep, or a
 disk critically full, since a session told one would land where its
 work is put to sleep or fails to write; a toleration does lift
 those, so where they alone refuse the refusal says nothing of flags
