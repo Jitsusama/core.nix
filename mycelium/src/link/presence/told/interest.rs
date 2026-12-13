@@ -111,10 +111,15 @@ pub const UNTOLD: &str = "fence";
 /// ([`told_code`]): which build of its harness a session runs and
 /// whether it follows its install, by which a watch on a worker
 /// counts this machine's sessions still on a build a fix replaced.
+/// So does `ended` ([`ENDED`]), a time the node holding a park sets
+/// where the park ended, which a link's last word of it says in place
+/// of its `state`: without it a far end reads that word as a session
+/// running. It goes as the instant it names ([`instant`]), and is
+/// left out where it names none.
 /// What else the node's records read of it
 /// (`doing`, `step`, `events`) goes only where it is wanted. `owner`, the
 /// process facts the receiving store drops, goes in neither.
-pub const STUB: [&str; 24] = [
+pub const STUB: [&str; 25] = [
     "session",
     "machine",
     "addresses",
@@ -138,8 +143,21 @@ pub const STUB: [&str; 24] = [
     "joined",
     "cwd",
     "signsSince",
+    ENDED,
     CODE,
 ];
+
+/// When a park its node says ended ended, as the link's last word of
+/// it says: a time the node sets, no word of the session's.
+const ENDED: &str = "ended";
+
+/// The instant `said` names, spelled as one: a parser lets a zone and
+/// words in brackets ride behind a time, and a time spelled anew would
+/// send a stub again with nothing of it moved. Nothing, where it names
+/// none.
+fn instant(said: &str) -> Option<String> {
+    Some(said.parse::<jiff::Timestamp>().ok()?.to_string())
+}
 
 /// What a session's harness says of the code it runs: an object, as
 /// the harness writes it.
@@ -153,22 +171,19 @@ const FOLLOWS: [&str; 3] = ["following", "waiting", "cannot"];
 /// to 200 and says `...` behind it.
 const RUNS_MOST: usize = 203;
 
-/// What a cut short of the whole says of `code`, a session's word
-/// of the code it runs: its `runs`, the build, which is a commit or
-/// the name of the folder it loaded from, so [`RUNS_MOST`]
-/// characters at most, each a visible ASCII one or a space; its
-/// `follow`, one of [`FOLLOWS`]; and its `since` and `loaded`, each
-/// a time. A stub goes to machines the session's own never chose,
-/// what a presence holds here is its harness's to write, and a
-/// watch on another machine shows the build: so a key out of its
-/// shape goes with none, as does one not named here. Its `why` is
-/// the follower's own words, which a whole body alone says. A time
-/// goes as the instant it names and not as it was spelled: a parser
-/// lets a zone and words in brackets ride behind one, and a time
-/// spelled anew would send the stub again with nothing of it moved.
-/// Nothing, where it says no build of that shape: a build is what a
-/// watch counts, and one that counts none reads a stub with no
-/// `code` so. All of it is the session's own claim.
+/// What a cut short of the whole says of `code`, a session's word of
+/// the code it runs: its `runs`, the build, which is a commit or the
+/// name of the folder it loaded from, so [`RUNS_MOST`] characters at
+/// most, each a visible ASCII one or a space; its `follow`, one of
+/// [`FOLLOWS`]; and its `since` and `loaded`, each a time
+/// ([`instant`]). A stub goes to machines the session's own never
+/// chose, what a presence holds here is its harness's to write, and a
+/// watch on another machine shows the build: so a key out of its shape
+/// goes with none, as does one not named here. Its `why` is the
+/// follower's own words, which a whole body alone says. Nothing, where
+/// it says no build of that shape: a build is what a watch counts, and
+/// one that counts none reads a stub with no `code` so. All of it is
+/// the session's own claim.
 fn told_code(code: &Value) -> Option<Value> {
     let word = |name: &str| code.get(name).and_then(Value::as_str);
     let seen = |runs: &&str| {
@@ -178,7 +193,7 @@ fn told_code(code: &Value) -> Option<Value> {
     };
     let runs = word("runs").filter(seen)?;
     let follow = word("follow").filter(|follow| FOLLOWS.contains(follow));
-    let time = |name| Some(word(name)?.parse::<jiff::Timestamp>().ok()?.to_string());
+    let time = |name| word(name).and_then(instant);
     let mut told = serde_json::Map::new();
     let each = [
         ("runs", Some(runs.to_owned())),
@@ -334,7 +349,7 @@ fn within(inner: &str, outer: &str) -> bool {
 /// So a need asked on a worker finds no such session by what it works
 /// on, which is the mark's own meaning, and a field added to a stub
 /// goes to no such stub until it is named here.
-pub const HOME: [&str; 18] = [
+pub const HOME: [&str; 19] = [
     "session",
     "machine",
     "addresses",
@@ -353,6 +368,7 @@ pub const HOME: [&str; 18] = [
     "orchestrates",
     "joined",
     "signsSince",
+    ENDED,
 ];
 
 /// The quest `body` says its session works on: its `quest`, or, of a
@@ -435,12 +451,13 @@ impl Reads {
 }
 
 /// `body` as a worker reads it, as far as `reads` says: but for the
-/// [`LAUNCHER`]'s fields, or cut to its [`STUB`] fields, or to those
-/// of them a quest kept home leaves ([`HOME`]), without its fence
-/// ([`UNTOLD`]) each way. Any but a whole body says of its `code`
-/// what is of its shape ([`told_code`]), where it is named to say
-/// it at all. A room beside this one reads of its usage
-/// when its last turn ended ([`LAST_TURN`]) and nothing else.
+/// [`LAUNCHER`]'s fields, or cut to its [`STUB`] fields, or to those of
+/// them a quest kept home leaves ([`HOME`]), without its fence
+/// ([`UNTOLD`]) each way. Any but a whole body says of its `code` what
+/// is of its shape ([`told_code`]), and of its `ended` the instant it
+/// names ([`instant`]), where it is named to say it at all. A room
+/// beside this one reads of its usage when its last turn ended
+/// ([`LAST_TURN`]) and nothing else.
 #[must_use]
 pub fn cut(body: &Value, reads: Reads) -> Value {
     let Some(fields) = body.as_object() else {
@@ -456,6 +473,12 @@ pub fn cut(body: &Value, reads: Reads) -> Value {
         && let Some(told) = told_code(&code)
     {
         cut.insert(CODE.to_owned(), told);
+    }
+    if !matches!(reads, Reads::Whole | Reads::Beside)
+        && let Some(ended) = cut.remove(ENDED)
+        && let Some(told) = ended.as_str().and_then(instant)
+    {
+        cut.insert(ENDED.to_owned(), Value::String(told));
     }
     let ended = fields
         .get("usage")
