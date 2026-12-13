@@ -146,3 +146,160 @@ fn a_session_taken_at_one_time_by_both_names_sits_as_the_file_a_node_writes_says
         );
     }
 }
+
+/// Each line `file` keeps, as JSON.
+fn lines_of(file: &Path) -> Vec<Value> {
+    let kept = fs::read_to_string(file).expect("the file is read");
+    let lines = kept.lines().map(serde_json::from_str);
+    lines.collect::<Result<_, _>>().expect("each line is JSON")
+}
+
+// The step back, one way: a machine run by a build that writes the
+// later name is put back on this one. A hold marked meanwhile is
+// marked in the later file alone, and a node that read only the file
+// it writes would take that hold's command as its starter's word.
+#[test]
+fn a_mark_kept_by_the_later_name_is_known_to_a_node_that_writes_the_earlier() {
+    let dir = tempfile::tempdir().expect("a folder");
+    lay(dir.path(), LATER, &[marked("aaaa0001")]);
+    for earlier in [None, Some(vec![]), Some(vec![marked("bbbb0002")])] {
+        if let Some(lines) = &earlier {
+            lay(dir.path(), EARLIER, lines);
+        }
+        let kept = seats::kept_in(&dir.path().join(EARLIER));
+        assert!(
+            kept.is_marked("aaaa0001"),
+            "the later file marks it, beside an earlier that keeps {earlier:?}"
+        );
+        assert!(
+            !kept.is_marked("dddd0004"),
+            "and a hold neither marks isn't"
+        );
+    }
+}
+
+// The same the other way: a build that writes the later name, run
+// after one that reads and writes the earlier alone, knows each mark
+// that one made.
+#[test]
+fn a_mark_kept_by_the_earlier_name_is_known_to_a_node_that_writes_the_later() {
+    let dir = tempfile::tempdir().expect("a folder");
+    lay(dir.path(), EARLIER, &[marked("aaaa0001")]);
+    let alone = seats::kept_in(&dir.path().join(LATER));
+    assert!(
+        alone.is_marked("aaaa0001"),
+        "the earlier file marks it, and nothing stands by the later name"
+    );
+    lay(dir.path(), LATER, &[marked("bbbb0002")]);
+    let kept = seats::kept_in(&dir.path().join(LATER));
+    for hold in ["aaaa0001", "bbbb0002"] {
+        assert!(kept.is_marked(hold), "a mark in either file stands: {hold}");
+    }
+    assert!(
+        !kept.is_marked("dddd0004"),
+        "and a hold neither marks isn't"
+    );
+}
+
+// A start that names a session moves it to another hold, so of two
+// holds the files keep it in, the one it was taken as later is where
+// it is, whichever file says so.
+#[test]
+fn a_session_kept_by_both_names_sits_where_it_was_taken_later() {
+    for (later_in, hold) in [(EARLIER, "aaaa0001"), (LATER, "bbbb0002")] {
+        let dir = tempfile::tempdir().expect("a folder");
+        let since = |name| ago(if name == later_in { 2 } else { 5 });
+        let earlier = sat("0193-ab", "aaaa0001", since(EARLIER));
+        let later = sat("0193-ab", "bbbb0002", since(LATER));
+        lay(dir.path(), EARLIER, &[earlier]);
+        lay(dir.path(), LATER, &[later]);
+        for name in [EARLIER, LATER] {
+            let kept = seats::kept_in(&dir.path().join(name));
+            assert!(
+                kept.sits("0193-ab", hold),
+                "{later_in} took it later, so a node that writes {name} keeps it in {hold}"
+            );
+        }
+    }
+}
+
+// A node that finds the file by its other name alone is not the first
+// here to keep any: the first takes each session it finds in a hold
+// as that hold's, which is nobody's to say once a node has kept them.
+#[test]
+fn a_node_that_finds_only_the_other_name_is_not_the_first_here() {
+    for (name, other) in [(EARLIER, LATER), (LATER, EARLIER)] {
+        let dir = tempfile::tempdir().expect("a folder");
+        lay(dir.path(), other, &[]);
+        assert!(
+            !first_here(&dir.path().join(name)),
+            "a node that writes {name} where a node before it wrote {other}"
+        );
+    }
+}
+
+// What a node writes is the whole of what it keeps, what it read by
+// the other name with it, so a build that reads that file alone
+// misses nothing; and the other file is neither written nor taken
+// away, so a build that writes it finds it as the last such left it.
+#[test]
+fn a_node_writes_what_both_names_kept_and_leaves_the_other_file_as_it_was() {
+    for (name, other) in [(EARLIER, LATER), (LATER, EARLIER)] {
+        let dir = tempfile::tempdir().expect("a folder");
+        lay(dir.path(), name, &[marked("aaaa0001")]);
+        let theirs = [marked("bbbb0002"), sat("0193-ab", "bbbb0002", ago(2))];
+        lay(dir.path(), other, &theirs);
+        let kept = seats::kept_in(&dir.path().join(name));
+        kept.name("cccc0003", jiff::Timestamp::now())
+            .expect("the mark is written");
+        let written = lines_of(&dir.path().join(name));
+        for hold in ["aaaa0001", "bbbb0002", "cccc0003"] {
+            assert!(
+                written.iter().any(|line| line["named"] == hold),
+                "{name} keeps the mark of {hold}: {written:?}"
+            );
+        }
+        let theirs_too = |line: &Value| line["session"] == "0193-ab" && line["hold"] == "bbbb0002";
+        assert!(
+            written.iter().any(theirs_too),
+            "{name} keeps the session {other} kept: {written:?}"
+        );
+        assert_eq!(
+            lines_of(&dir.path().join(other)),
+            theirs,
+            "{other} stands as it was"
+        );
+    }
+}
+
+// The file by the other name may hold a mark this node must know, so
+// one that stands and can't be read is as the node's own unread: it
+// trusts no hold's command and is not the first, and the log says so
+// in the same words, whether or not its own file reads.
+#[test]
+fn a_node_that_cant_read_the_other_name_trusts_none() {
+    for (name, other) in [(EARLIER, LATER), (LATER, EARLIER)] {
+        for own in [None, Some(marked("aaaa0001"))] {
+            let dir = tempfile::tempdir().expect("a folder");
+            fs::create_dir(dir.path().join(other)).expect("a folder where the other is kept");
+            if let Some(own) = &own {
+                lay(dir.path(), name, std::slice::from_ref(own));
+            }
+            let before = unread();
+            let kept = seats::kept_in(&dir.path().join(name));
+            assert_eq!(
+                unread(),
+                before + 1,
+                "the log says {other} can't be read, beside a {name} that keeps {own:?}"
+            );
+            assert!(
+                kept.is_marked("dddd0004"),
+                "a hold no file marks is marked to a node that can't read {other}"
+            );
+            assert!(
+                !first_here(&dir.path().join(name)),
+                "a node that can't read {other} is not the first here"
+            );
+        }
+    }
+}
