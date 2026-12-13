@@ -11,6 +11,7 @@
   unsaid, and lines past what waits to be written are counted rather than waited on; the
   daemon answers its own asks; and a watch followed tells its holder, where that asked, each
   time it goes away, ended or refused its opening, and ahead of its first answer after, and
-  says both to the journal, an end's words once while it stays away, and one that ends within
-  a minute of answering again says so once and then nothing until it has answered for a minute
+  says both to the journal, each of its words once while it stays away and four at most, and
+  one that ends within a minute of answering again says so once and then nothing until it has
+  answered or been away for a minute; a control character in a daemon's words is said as a space
 ''

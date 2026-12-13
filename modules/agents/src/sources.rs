@@ -794,11 +794,15 @@ mod tests {
     fn a_node_going_away_stamps_each_session_it_last_said_in_reach() {
         let paths = paths_in(&std::env::temp_dir().join("agents-node-away-unwritten"));
         let mut inputs = Inputs::default();
+        let noon = 1_794_312_000_000;
+        // One the node says out of reach all along, beside the one in reach.
+        let gone = json!({"addresses": ["GONE"], "unreachableSince": noon - 60_000});
         let far = |state: &str, presence: Value| {
             json!({"records": [{"key": "session:far", "here": false, "standing": "running",
-                "state": state, "presence": presence}]})
+                "state": state, "presence": presence},
+                {"key": "session:gone", "here": false, "standing": "running",
+                "state": "unreachable", "presence": gone}]})
         };
-        let noon = 1_794_312_000_000;
         inputs.hear_sessions(&far("running", json!({"addresses": ["FAR"]})), &paths, noon);
         let away = || Stands::Away("ended: the daemon hung up".to_owned());
         assert!(
@@ -814,6 +818,11 @@ mod tests {
             Some(&(noon + 40_000)),
             "in reach until the node went away, not until its last answer"
         );
+        assert_eq!(
+            inputs.reached.get("GONE"),
+            None,
+            "one the node said out of reach is stamped by no going away"
+        );
         let at = (Instant::now(), noon + 90_000);
         let heard = vec![Heard::SessionsStand(Stands::Answers)];
         let _ = inputs.heard_all(heard, &mut Still::default(), &paths, at);
@@ -828,10 +837,9 @@ mod tests {
         // Told the loop's other way, with no clock given, it is stamped by the wall's.
         inputs.hear_sessions(&far("running", json!({"addresses": ["FAR"]})), &paths, noon);
         inputs.hear(Heard::SessionsStand(away()), &paths);
-        assert_ne!(
-            inputs.reached.get("FAR"),
-            Some(&noon),
-            "stamped again as the node went away"
+        assert!(
+            inputs.reached.get("FAR").is_some_and(|at| *at > noon),
+            "stamped again as the node went away, by a clock past the case's noon"
         );
     }
 

@@ -319,9 +319,12 @@ fn reason(error: &Value) -> String {
         .map_or_else(|| "it gave no reason".to_owned(), bounded)
 }
 
-/// `words` cut to [`WORDS`] characters, never inside one.
+/// `words` cut to [`WORDS`] characters, never inside one, each control
+/// character in them a space: a daemon's words are said in one line
+/// wherever they're said, and move nothing on a terminal that shows them.
 fn bounded(words: &str) -> String {
-    let mut cut: String = words.trim().chars().take(WORDS).collect();
+    let plain = |one: char| if one.is_control() { ' ' } else { one };
+    let mut cut: String = words.trim().chars().take(WORDS).map(plain).collect();
     if words.trim().chars().nth(WORDS).is_some() {
         cut.push_str("...");
     }
@@ -358,7 +361,7 @@ pub fn follow_asking<Heard: Send + 'static>(
         stood: None,
         to,
     };
-    thread::spawn(move || followed(&socket, &asked, &hands, AGAIN, &mut journal));
+    thread::spawn(move || followed(&socket, &asked, &hands, AGAIN, &Instant::now, &mut journal));
 }
 
 /// Follows a daemon's watch asking what `asked` says, as
@@ -377,7 +380,7 @@ pub fn follow_standing<Heard: Send + 'static>(
         stood: Some(stood),
         to,
     };
-    thread::spawn(move || followed(&socket, &asked, &hands, AGAIN, &mut journal));
+    thread::spawn(move || followed(&socket, &asked, &hands, AGAIN, &Instant::now, &mut journal));
 }
 
 /// Says a line of a followed watch to the journal.
@@ -394,11 +397,12 @@ struct Hands<Heard> {
 }
 
 impl<Heard> Hands<Heard> {
-    /// Says what a turn of the watch's standing tells, to the journal
-    /// through `say` and to the holder; false once the holder has gone.
-    fn tell(&self, socket: &Path, told: Told, say: &mut dyn FnMut(&str)) -> bool {
+    /// Says what a turn of the standing of the watch `watch` tells, to
+    /// the journal through `say` and to the holder; false once the
+    /// holder has gone.
+    fn tell(&self, watch: &str, told: Told, say: &mut dyn FnMut(&str)) -> bool {
         if let Some(line) = told.line {
-            say(&format!("the watch at {} {line}", socket.display()));
+            say(&format!("{watch} {line}"));
         }
         match (told.stood, self.stood) {
             (Some(stood), Some(names)) => self.to.send(names(stood)).is_ok(),
@@ -409,23 +413,27 @@ impl<Heard> Hands<Heard> {
 
 /// Follows the watch until its holder has gone, opening it again
 /// `again` after each end or refused opening, each line for the journal
-/// going through `say`. What is said and handed on of its standing, and
-/// what bounds that, is [`Standing`]'s.
+/// going through `say` and naming the socket and what was asked of it,
+/// since one daemon may follow several watches at a socket. What is said
+/// and handed on of its standing, and what bounds that, is
+/// [`Standing`]'s, each turn taken at the instant `now` gives.
 fn followed<Heard>(
     socket: &Path,
     asked: &Value,
     hands: &Hands<Heard>,
     again: Duration,
+    now: &dyn Fn() -> Instant,
     say: &mut dyn FnMut(&str),
 ) {
+    let named = format!("the watch at {} asking {asked}", socket.display());
     let mut standing = Standing::default();
     loop {
         let went = match Watch::asking(socket, asked) {
             Ok(mut watch) => loop {
                 match watch.answer() {
                     Ok(answer) => {
-                        let told = standing.answered(Instant::now());
-                        if !hands.tell(socket, told, say)
+                        let told = standing.answered(now());
+                        if !hands.tell(&named, told, say)
                             || hands.to.send((hands.heard)(answer)).is_err()
                         {
                             return;
@@ -436,7 +444,7 @@ fn followed<Heard>(
             },
             Err(shut) => format!("can't be opened: {shut}"),
         };
-        if !hands.tell(socket, standing.went(went, Instant::now()), say) {
+        if !hands.tell(&named, standing.went(went, now()), say) {
             return;
         }
         thread::sleep(again);

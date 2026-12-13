@@ -364,6 +364,13 @@ fn a_line_outside_the_interface_ends_with_its_words_bounded_or_none() {
         let ended = spoken(line).expect_err("a line outside the interface ends it");
         assert_eq!(ended.to_string(), said, "no words but an Err's: {line}");
     }
+    let forged = r#"{"Err": "no\nthe watch at x answers again\u001b[2J"}"#;
+    let ended = spoken(forged).expect_err("an old node's refusal ends it");
+    assert_eq!(
+        ended.to_string(),
+        "the daemon doesn't speak the daemon interface: no the watch at x answers again [2J",
+        "a newline or an escape in its words is a space, so they stay one line"
+    );
     let long = format!(r#"{{"Err": "{}"}}"#, "é".repeat(WORDS + 5));
     let ended = spoken(&long).expect_err("an old node's refusal ends it");
     assert_eq!(
@@ -428,6 +435,23 @@ enum Handed {
     Stood(Stood),
 }
 
+/// What `from` gives within ten seconds, so a thing never handed or said
+/// fails its case rather than holding the build: a follower keeps each
+/// sender for as long as it runs, so a bare `recv` would never end.
+fn in_time<T>(from: &std::sync::mpsc::Receiver<T>) -> Option<T> {
+    from.recv_timeout(Duration::from_secs(10)).ok()
+}
+
+/// A stand-in daemon's socket put at `socket` already listening: bound
+/// under another name and moved there, so a follower trying the path
+/// each millisecond never finds it bound and not yet listening.
+fn listening_at(socket: &Path) -> UnixListener {
+    let laid = socket.with_extension("laying");
+    let listener = UnixListener::bind(&laid).expect("the stand-in daemon listens");
+    std::fs::rename(&laid, socket).expect("its socket put in place");
+    listener
+}
+
 /// A stand-in daemon's turn with one watch: it reads the hello and the
 /// watch, answers both, and hangs up once told to, or once nobody is
 /// left to tell it.
@@ -444,103 +468,150 @@ fn answered_once(listener: &UnixListener, until: &std::sync::mpsc::Receiver<()>)
     let _ = until.recv();
 }
 
-#[test]
-fn a_followed_watch_tells_its_holder_and_the_journal_as_it_goes_and_answers_again() {
-    let folder = std::env::temp_dir().join(format!("daemon-serve-stood-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).expect("a folder for the socket");
-    let socket = folder.join("node.sock");
-    let _ = std::fs::remove_file(&socket);
+/// What a case reads of a followed watch: what it hands its holder,
+/// what it says to the journal, and word of its ending.
+type Followed = (
+    std::sync::mpsc::Receiver<Handed>,
+    std::sync::mpsc::Receiver<String>,
+    std::sync::mpsc::Receiver<()>,
+);
+
+/// A watch of sessions at `socket` followed on a thread of its own with
+/// `stood` naming its standing, opened again a millisecond after each
+/// end, its clock `ticks` milliseconds past its start.
+fn following(
+    socket: &Path,
+    stood: Option<fn(Stood) -> Handed>,
+    ticks: &std::sync::Arc<std::sync::atomic::AtomicU64>,
+) -> Followed {
     let (to, handed) = std::sync::mpsc::channel();
     let (lines, said) = std::sync::mpsc::channel();
+    let (ends, ended) = std::sync::mpsc::channel();
     let hands = Hands {
         heard: Handed::Answer,
-        stood: Some(Handed::Stood),
+        stood,
         to,
     };
-    let at = socket.clone();
-    let following = thread::spawn(move || {
-        let asked = json!({"kind": "session"});
+    let (at, ticks) = (socket.to_owned(), std::sync::Arc::clone(ticks));
+    thread::spawn(move || {
+        let start = Instant::now();
+        let ticked = || ticks.load(std::sync::atomic::Ordering::SeqCst);
+        let now = || start + Duration::from_millis(ticked());
+        // The journal outlives the holder in each case, so a line always lands.
         let mut say = |line: &str| lines.send(line.to_owned()).expect("the journal is read");
-        followed(&at, &asked, &hands, Duration::from_millis(1), &mut say);
+        let asked = json!({"kind": "session"});
+        followed(
+            &at,
+            &asked,
+            &hands,
+            Duration::from_millis(1),
+            &now,
+            &mut say,
+        );
+        let _ = ends.send(());
     });
-    let records = json!({"id": 2, "records": [{"key": "session:a"}]});
-    let name = socket.display();
-    // No daemon listens yet: the opening is refused, said and handed on.
-    let shut = "can't be opened: No such file or directory (os error 2)";
-    assert_eq!(
-        handed.recv().ok(),
-        Some(Handed::Stood(Stood::Away(shut.to_owned())))
-    );
-    assert_eq!(
-        said.recv().ok(),
-        Some(format!("the watch at {name} {shut}"))
-    );
-    let listener = UnixListener::bind(&socket).expect("the stand-in daemon listens");
-    let (hang_up, until) = std::sync::mpsc::channel();
-    let daemon = thread::spawn(move || {
-        answered_once(&listener, &until);
-        answered_once(&listener, &until);
-    });
-    // Its answering is handed ahead of the answer, and said.
-    assert_eq!(handed.recv().ok(), Some(Handed::Stood(Stood::Answers)));
-    assert_eq!(handed.recv().ok(), Some(Handed::Answer(records.clone())));
-    let again = format!("the watch at {name} answers again");
-    assert_eq!(said.recv().ok(), Some(again));
-    hang_up.send(()).expect("the daemon hangs up");
-    let away = Stood::Away("ended: the daemon hung up".to_owned());
-    assert_eq!(handed.recv().ok(), Some(Handed::Stood(away)));
-    // Its end is said in the watch's own words; what follows them, by
-    // how long the watch answered, is Standing's to say.
-    let ended = format!("the watch at {name} ended: the daemon hung up");
-    let end = said.recv().expect("the end is said");
-    assert!(end.starts_with(&ended), "the end said: {end}");
-    assert_eq!(handed.recv().ok(), Some(Handed::Stood(Stood::Answers)));
-    assert_eq!(handed.recv().ok(), Some(Handed::Answer(records)));
-    // The holder gone, the following ends at the watch's next end.
-    drop(handed);
-    hang_up.send(()).expect("the daemon hangs up again");
-    following.join().expect("the following ends");
-    daemon.join().expect("the stand-in daemon ends");
-    let _ = std::fs::remove_dir_all(&folder);
+    (handed, said, ended)
 }
 
 #[test]
-fn a_watch_followed_for_its_answers_alone_is_handed_no_standing() {
-    let folder = std::env::temp_dir().join(format!("daemon-serve-plain-{}", std::process::id()));
+fn a_followed_watch_tells_its_holder_and_the_journal_as_it_goes_and_answers_again() {
+    let folder = std::env::temp_dir().join(format!("daemon-serve-stood-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the socket");
     let socket = folder.join("node.sock");
-    let _ = std::fs::remove_file(&socket);
-    let listener = UnixListener::bind(&socket).expect("the stand-in daemon listens");
+    let ticks = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let (handed, said, ended) = following(&socket, Some(Handed::Stood), &ticks);
+    let records = json!({"id": 2, "records": [{"key": "session:a"}]});
+    let named = format!(
+        r#"the watch at {} asking {{"kind":"session"}}"#,
+        socket.display()
+    );
+    let line = |words: &str| Some(format!("{named} {words}"));
+    let away = |how: &str| Some(Handed::Stood(Stood::Away(how.to_owned())));
+    // No daemon listens yet: the opening is refused, said and handed on.
+    let shut = "can't be opened: No such file or directory (os error 2)";
+    assert_eq!(in_time(&handed), away(shut), "its refused opening handed");
+    assert_eq!(in_time(&said), line(shut), "its refused opening said");
+    let listener = listening_at(&socket);
     let (hang_up, until) = std::sync::mpsc::channel();
-    let daemon = thread::spawn(move || {
+    thread::spawn(move || {
         for _ in 0..3 {
             answered_once(&listener, &until);
         }
     });
-    let (to, handed) = std::sync::mpsc::channel();
-    let hands = Hands {
-        heard: Handed::Answer,
-        stood: None,
-        to,
-    };
-    let at = socket.clone();
-    let following = thread::spawn(move || {
-        let asked = json!({"kind": "session"});
-        followed(&at, &asked, &hands, Duration::from_millis(1), &mut |_| ());
+    // Its answering is handed ahead of the answer, and said.
+    let answers = || Some(Handed::Stood(Stood::Answers));
+    let answer = || Some(Handed::Answer(records.clone()));
+    assert_eq!(in_time(&handed), answers(), "its answering, first");
+    assert_eq!(in_time(&handed), answer(), "then its answer");
+    assert_eq!(in_time(&said), line("answers again"), "its return said");
+    // An end within the minute, by the follower's clock, says so once.
+    let ended_so = "ended: the daemon hung up";
+    hang_up.send(()).expect("the daemon hangs up");
+    assert_eq!(in_time(&handed), away(ended_so), "its end handed");
+    let hush = format!(
+        "{ended_so}, within a minute of answering again, so no more is said of it until it \
+         has answered or been away for a minute"
+    );
+    assert_eq!(
+        in_time(&said),
+        line(&hush),
+        "its quick end said, and why no more is"
+    );
+    assert_eq!(in_time(&handed), answers(), "its answering, hushed or not");
+    assert_eq!(in_time(&handed), answer(), "then its answer again");
+    // A minute on by that clock its next end is said plainly, and the
+    // next line the journal holds: nothing was said of its hushed return.
+    ticks.store(60_000, std::sync::atomic::Ordering::SeqCst);
+    hang_up.send(()).expect("the daemon hangs up again");
+    assert_eq!(in_time(&handed), away(ended_so), "its later end handed");
+    assert_eq!(in_time(&said), line(ended_so), "its later end said plainly");
+    assert_eq!(in_time(&handed), answers(), "its answering once more");
+    assert_eq!(in_time(&handed), answer(), "then its answer once more");
+    assert_eq!(in_time(&said), line("answers again"), "its return said");
+    // The holder gone, the following ends at the watch's next end.
+    drop(handed);
+    hang_up.send(()).expect("the daemon hangs up a last time");
+    assert_eq!(in_time(&ended), Some(()), "the following ends");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_watch_followed_for_its_answers_alone_says_its_end_and_opens_again() {
+    let folder = std::env::temp_dir().join(format!("daemon-serve-plain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the socket");
+    let socket = folder.join("node.sock");
+    let listener = listening_at(&socket);
+    let (hang_up, until) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        for _ in 0..3 {
+            answered_once(&listener, &until);
+        }
     });
+    let ticks = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let (handed, said, ended) = following(&socket, None, &ticks);
     let records = json!({"id": 2, "records": [{"key": "session:a"}]});
-    assert_eq!(handed.recv().ok(), Some(Handed::Answer(records.clone())));
+    let named = format!(
+        r#"the watch at {} asking {{"kind":"session"}}"#,
+        socket.display()
+    );
+    let answer = || Some(Handed::Answer(records.clone()));
+    assert_eq!(in_time(&handed), answer(), "its first answer");
     hang_up.send(()).expect("the daemon hangs up");
     assert_eq!(
-        handed.recv().ok(),
-        Some(Handed::Answer(records)),
-        "its next answer comes with no standing between"
+        in_time(&handed),
+        answer(),
+        "its next answer, the watch opened again"
     );
+    // Its journal is told as any follower's is, though its holder isn't.
+    let ended_line = format!("{named} ended: the daemon hung up");
+    assert_eq!(in_time(&said), Some(ended_line), "its end said");
+    let again = format!("{named} answers again");
+    assert_eq!(in_time(&said), Some(again), "its return said");
     // The holder gone, the following ends at the watch's next answer.
     drop(handed);
     hang_up.send(()).expect("the daemon hangs up again");
-    drop(hang_up);
-    following.join().expect("the following ends");
-    daemon.join().expect("the stand-in daemon ends");
+    assert_eq!(in_time(&ended), Some(()), "the following ends");
     let _ = std::fs::remove_dir_all(&folder);
 }

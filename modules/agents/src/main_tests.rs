@@ -4,7 +4,6 @@ use std::sync::Mutex;
 use std::thread;
 
 use agents::floor::{Lift, Whose};
-use daemon_serve::watch::Stood as Stands;
 
 use super::*;
 
@@ -502,8 +501,14 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
     let (to, heard) = mpsc::channel();
     follow_node(&socket, &to);
     // Each of the node's eight watches as first asked: none is answered
-    // yet, so none has ended and been asked again.
-    let mut held: Vec<(String, UnixStream)> = watches.iter().take(8).collect();
+    // yet, so none has ended and been asked again. A watch never asked,
+    // or a thing never handed on below, fails the case within ten seconds
+    // rather than holding the build: the stand-in node and the followers
+    // keep their senders for as long as the case runs.
+    let in_time = std::time::Duration::from_secs(10);
+    let mut held: Vec<(String, UnixStream)> = (0..8)
+        .filter_map(|_| watches.recv_timeout(in_time).ok())
+        .collect();
     held.sort_by(|one, other| one.0.cmp(&other.0));
     let kinds: Vec<&str> = held.iter().map(|(kind, _)| kind.as_str()).collect();
     assert_eq!(
@@ -517,28 +522,18 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
     let records = r#"{"id": 2, "records": [{"key": "session:a"}]}"#;
     writeln!(sessions, "{records}").expect("its sessions answered");
     drop(sessions);
-    // Its follower asks the watch again only once it has handed on the
-    // answer and then the going away, so both are there to read by then.
-    let (again, _asked_again) = watches.recv().expect("the watch is asked again");
-    assert_eq!(
-        again, "session",
-        "the watch hung up on is the one asked again"
-    );
-    let told: Vec<Option<Stands>> = heard
-        .try_iter()
-        .map(|one| match one {
-            Heard::Sessions(_) => None,
-            Heard::SessionsStand(stood) => Some(stood),
-            other => panic!("no other watch was answered: {other:?}"),
+    let told: Vec<String> = (0..2)
+        .map(|_| match heard.recv_timeout(in_time) {
+            Ok(Heard::Sessions(_)) => "its sessions".to_owned(),
+            Ok(Heard::SessionsStand(stood)) => format!("{stood:?}"),
+            Ok(other) => format!("another watch's: {other:?}"),
+            Err(_) => "nothing in time".to_owned(),
         })
         .collect();
     assert_eq!(
         told,
-        [
-            None,
-            Some(Stands::Away("ended: the daemon hung up".to_owned()))
-        ],
-        "its sessions answered once, then its going away, in the watch's own words"
+        ["its sessions", r#"Away("ended: the daemon hung up")"#],
+        "its sessions answered, then its going away, in the watch's own words"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
