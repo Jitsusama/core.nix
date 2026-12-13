@@ -131,6 +131,18 @@ fn a_big_idle_builder_evaluates_eight_at_once() {
 }
 
 #[test]
+fn a_builder_with_room_for_more_than_eight_evaluates_as_many_as_it_has_room_for() {
+    assert_eq!(at_once(48, 300 << 30, true), 12);
+    assert_eq!(at_once(64, 406 << 30, true), 16);
+    assert_eq!(at_once(96, 354 << 30, true), 24);
+}
+
+#[test]
+fn no_builder_evaluates_more_than_twenty_four_at_once() {
+    assert_eq!(at_once(256, 2 << 40, true), 24);
+}
+
+#[test]
 fn the_scarcer_of_cores_and_memory_sets_how_many() {
     assert_eq!(at_once(32, 24 << 30, true), 4);
     assert_eq!(at_once(12, 122 << 30, true), 3);
