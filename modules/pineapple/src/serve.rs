@@ -138,7 +138,8 @@ const STEP: Duration = Duration::from_secs(6);
 /// owes Joel's stop on everything one after another, in each realm,
 /// a node and then a run, before the look goes on to the stops after
 /// it, so each such machine that hangs at both holds the rest of the
-/// look back a minute (src/pause/carry/every.rs). Those are the few
+/// look back a minute for each realm it is owed the stop in
+/// (src/pause/carry/every.rs). Those are the few
 /// of his own that take a stop by a run and don't hold it yet, and
 /// one whose run failed is asked less often after.
 const CARRY_EVERY: Duration = Duration::from_secs(5);

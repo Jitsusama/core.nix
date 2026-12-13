@@ -421,7 +421,9 @@ pub fn resume_starts(
 /// realm's node being down hides only that realm's machines. Nothing
 /// in mycelium holds a session's id to one realm, so a session two
 /// realms list is kept for each: its machine is reached in both, and
-/// stays listed in the one when the other's node doesn't answer.
+/// stays listed in the one when the other's node doesn't answer. A
+/// realm lists what its node knows of, which may be a machine no link
+/// of its reaches now: how each ask ends says that, never the list.
 fn listed(plan: &Plan, runs: &mut dyn Runs) -> (Vec<(Value, Option<String>)>, Vec<String>) {
     let Some(mycelium) = &plan.mycelium else {
         return (Vec::new(), Vec::new());
@@ -584,8 +586,10 @@ pub fn sessions(plan: &Plan, machines: &[&str], runs: &mut dyn Runs) -> Option<u
 }
 
 /// Each session mycelium lists running on `machines`, in every realm, by
-/// the id the harness writes as it parks one, once though two realms
-/// list it, or none when it can't say for every realm.
+/// the id the harness writes as it parks one, or none when it can't
+/// say for every realm. An id is one session wherever it is listed,
+/// so it is taken once though two realms list it, or two machines,
+/// as they do one that is moving between them.
 pub fn session_ids(plan: &Plan, machines: &[&str], runs: &mut dyn Runs) -> Option<Vec<String>> {
     plan.mycelium.as_ref()?;
     let (sessions, failed) = listed(plan, runs);
