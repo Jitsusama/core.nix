@@ -9,14 +9,15 @@
 # home's goes, each written over; and, at the name the build makes its copy
 # by, a link elsewhere, which nothing is written through, a file no build
 # can open, taken away, and a folder, said. A build that passed a file over
-# says last how many, that each stays until the folder is cleared, and the
+# says last how many, that each stays until what is in its way is moved, and the
 # command that builds it again. A sites' folder the account may not write is
 # said in one line, nothing written. The disk is the machine's: with no room
 # on it, on a read-only mount, past a quota or on an I/O error the build
 # ends as any fault of the machine's does, by a traceback and 1, saying no
 # line of a home built and leaving no copy, and the step at a switch ends
 # the switch there; a fault that is none of those is passed over. The disk
-# is stood in for (home-on-a-failing-disk.py, the third word here). A record
+# is stood in for (home-on-a-failing-disk.py, the third word here), and what
+# the system says of each fault is asked of it. A record
 # that can't be read where no home is built yet leaves a home with none of
 # its rows, the fault said. Two builds at once, twenty times over, both end
 # 0 with every list whole and no copy left, and a builder with no sources
@@ -37,7 +38,7 @@ printf ':root { --action: amber; --background: forest; }\n' > "$theme"
 # The code the builder keeps for what sessions write, which a switch goes on past.
 record=$("$python" -c 'import os; print(os.EX_DATAERR)')
 start="\`systemctl --user start local-sites-home\`"
-stays="and each stays so until the folder is cleared; then $start builds it again."
+stays="and each stays so until what is in its way is moved; then $start builds it again."
 folder="in the sites' folder"
 
 fail() {
@@ -222,15 +223,18 @@ written=$(find "$work/a folder the account may not write" -type f -printf '%P\n'
 
 # Holds that the build of $1, on a disk failing as $2, ended as a fault of
 # the machine's: by 1, its last line the system's own "OSError: [Errno" and
-# $3, no line of a home built on standard output, and no copy left.
+# what this system says of the fault named $3, since systems word one
+# differently, no line of a home built on standard output, and no copy left.
 machines() {
-  local left
+  local left worded
+  worded='import errno, os, sys; print(os.strerror(getattr(errno, sys.argv[1])))'
+  worded=$("$python" -c "$worded" "$3")
   laid "$1"
   build "$1" "$disk" "$2"
   left=$(find "$work/$1" -name '.*.new' -printf '%P ')
   if [ "$ended" != 1 ]; then
     fail "$1: the build ended $ended, not 1 as a fault of the machine's does: ${told##*$'\n'}"
-  elif [[ ${told##*$'\n'} != "OSError: [Errno "*"] $3"* ]]; then
+  elif [[ ${told##*$'\n'} != "OSError: [Errno "*"] $worded"* ]]; then
     fail "$1: standard error ended: ${told##*$'\n'}"
   elif [ -n "$said" ]; then
     fail "$1: standard output said: $said"
@@ -240,10 +244,10 @@ machines() {
 }
 
 # The disk is the machine's, and a switch is where its fault should be seen.
-machines "a disk with no room" full "No space left on device"
-machines "a read-only mount" EROFS "Read-only file system"
-machines "a quota spent" EDQUOT "Disk quota exceeded"
-machines "an error of the disk's" EIO "Input/output error"
+machines "a disk with no room" full ENOSPC
+machines "a read-only mount" EROFS EROFS
+machines "a quota spent" EDQUOT EDQUOT
+machines "an error of the disk's" EIO EIO
 # Any other fault of making a copy stays the folder's: said and passed over.
 laid "a fault that is none of the disk's"
 build "a fault that is none of the disk's" "$disk" EMLINK

@@ -9,7 +9,7 @@
 # and the last one still serves; where none was, that one was built past
 # what the builder said. So it does over the sites' folder, here a folder
 # standing where a list of the home's goes, which the builder says stays
-# until the folder is cleared. When it builds again is said as the one
+# until what is in its way is moved. When it builds again is said as the one
 # command that always does, once what the builder said is mended. On a
 # sound record the switch goes on with no such line, the builder's own
 # reaching standard output. Over any other failure the switch ends at the
@@ -95,7 +95,8 @@ mkdir -p held/sites/llms.txt
 echo '{"sites": []}' > held/sites/sites.json
 switched held
 passed="home: llms.txt in the sites' folder can't be written (a folder stands there): passed over"
-passed+=$'\n'"home: 1 passed over, and each stays so until the folder is cleared; then ${start}."
+passed+=$'\n'"home: 1 passed over, and each stays so until what is in its way is moved;"
+passed+=" then ${start}."
 went_on held "${passed}" "the home was built past what is said above" \
   "a folder where the home's llms.txt goes"
 [[ -s held/sites/index.html ]] || fail "held: no home was built"
