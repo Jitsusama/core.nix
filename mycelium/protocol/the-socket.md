@@ -3304,8 +3304,8 @@ a newer one, ranked alike with it and meeting the same preferences,
 qualifies: the tier and the preferences are weighed before the kit. A
 kit that one worker machine alone carries, heard last, takes each such
 start that machine has room for. A
-machine that is none of them is weighed as the newest of those worker
-machines that qualify, are ranked alike with it and meet the same
+machine that is no such worker machine is weighed as the newest of those
+that qualify, are ranked alike with it and meet the same
 preferences, so it stands among them as it stood among all. A run that
 needs no `"cloud"` weighs no kit and goes where the most room is. The
 node keeps when it first heard each kit in `kits.tsv` beside
@@ -3778,7 +3778,7 @@ and one that would begin in what is no folder, as a home the
 machine's records name that isn't there, is refused as `` tern can't
 begin this in /home/worker, which is no folder there; ask again
 naming a folder that is: --folder /var/empty names one ``.
-The run of a worker machine beside, which may name no folder, is told
+A run a worker machine beside asked, which may name no folder, is told
 neither: it begins in the scratch of its quest or is refused as
 beginning nowhere. Where the account its launcher runs it as can't enter
 that scratch, a run a machine beside hands on is refused before anything
