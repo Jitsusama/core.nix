@@ -170,6 +170,12 @@
   # holds of each. The door is looked for again as the piece's reading
   # moves, which the cases move as a tick does.
   #
+  # His keys back in use say him back with no press. What the shell keeps
+  # of them (Still.qml) is stood in, and the time a key is heard at, so
+  # the cases say a key themselves and wait on no clock: that the
+  # compositor tells the shell of a key, and Still.qml's own word of one,
+  # are the stillness checks' (./still.nix), not run here.
+  #
   # What the piece does given less is modules/quickshell/tests/
   # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
   # the journal's stage, marks of its own with each step taken up as the
@@ -215,6 +221,13 @@
         property real markedSince: 0
       '';
       source = singleton "PiSource.qml" "property var markKind: null";
+      # No key since the shell started, as a shell that has seen no
+      # stillness says it, until a case says otherwise.
+      still = singleton "Still.qml" ''
+        property var all: ({ state: { word: "here", since: 0, stillFrom: 0 } })
+        property bool inUse: false
+        property bool locked: false
+      '';
       options = singleton "Options.qml" ''
         property var sounds: ({ addressed: "knock.oga" })
         property var backDoor: ({ says: [], there: [] })
@@ -237,6 +250,7 @@
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${sessions} Sessions.qml
       cp ${source} PiSource.qml
+      cp ${still} Still.qml
       cp ${options} Options.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen

@@ -33,7 +33,15 @@
 // why. A press is the press of the mark it was made over: one whose door
 // ends after the mark came off, one made over a mark since said again,
 // and one whose door ends after the mark was said again, are forgotten.
-// What the journal holds of each press is read by
+// His keys say him back with no press: with what the shell keeps of
+// them stood in, and the time a key is heard at, a key asks the door
+// once they have been back in use ten minutes after a stillness that
+// ended since the mark was said, and never while they are still, in use
+// from before it, inside those ten minutes, at a locked screen or over a
+// mark with no time; a door that refuses them is asked once for each
+// coming back and leaves the row as it was; and the minute's tick reads
+// keys in use with no key newly come.
+// What the journal holds of each press, and of his keys' asks, is read by
 // tests/marked-away-said.sh. It exits 0 once every case holds, and
 // otherwise 1, saying which didn't.
 import qs
@@ -242,7 +250,7 @@ ShellRoot {
     readonly property string holding: "No bell rings and no message knocks, but for your safe word."
     readonly property string holds: "no bell rings and no message knocks, but for your safe word"
     readonly property string pressing: "Say You're Back takes the mark off for every session "
-        + `on this machine. ${holding}`
+        + `on this machine. Ten minutes back at your keys takes it off too. ${holding}`
     readonly property string still: "still on: the press didn't take it off"
     readonly property string ours: "The press went wrong by the launcher's own fault, which "
         + `its journal names. ${usual} Still on: the press didn't take it off.`
@@ -274,9 +282,7 @@ ShellRoot {
         piece.stoodAt = Number.NaN;
         Expect.same("once the door is there the row offers the press, and its drawer says "
             + "what it does", told(),
-            [[act], "no bell rings and no message knocks, but for your safe word",
-                "Say You're Back takes the mark off for every session on this machine. "
-                    + holding]);
+            [[act], "no bell rings and no message knocks, but for your safe word", pressing]);
         // The press is his own Return alone. A walk from outside, which
         // any program of his can ask, an agent's among them, pressed it
         // as he does, so the mark came off and the desk was marked as
@@ -288,9 +294,9 @@ ShellRoot {
             + "to say whose Return it was, ask nothing of the door, and the walk is told "
             + "why, and that nothing asked from outside does it",
             [piece.asking, piece.press, root.walkTold, offers()],
-            [false, null, ["the launcher says you're back only at your own Return on Say "
-                + "You're Back \u00b7 nothing asked from outside does: a session takes the mark "
-                + "off when you tell it you're back"], [act]]);
+            [false, null, ["the launcher says you're back at your own Return on Say You're "
+                + "Back, or by ten minutes back at your keys \u00b7 nothing asked from outside "
+                + "does: a session takes the mark off when you tell it you're back"], [act]]);
         press(Options.backDoor, asking => {
             Expect.same("a press being asked says so and offers no second; refused, the row "
                 + "says it is still on, its drawer the door's own line, and the press is "
@@ -329,8 +335,7 @@ ShellRoot {
                 + "the next mark, which is offered one and says what it holds",
                 [piece.press, marked(true, 0, answers)[0], told()],
                 [null, true, [[act], "no bell rings and no message knocks, but for your safe "
-                    + "word", "Say You're Back takes the mark off for every session on this "
-                    + `machine. ${holding}`]]);
+                    + "word", pressing]]);
             faults();
         });
     }
@@ -457,6 +462,112 @@ ShellRoot {
         press({ there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] }, () => {
             Expect.same("a press whose program a signal ended is a fault of the launcher's, "
                 + "and is offered again", told(), [[act], still, ours]);
+            keysWait();
+        });
+    }
+
+    // His keys say him back by themselves, through the same door, with
+    // no press (Joel, 2026-12-11: "we need to have logic to auto-discover
+    // when i am back, and it can't be tied simply to agentic use"): a mark
+    // said at 05:25 one night stood until 20:15 the next day, most of an
+    // hour after his first key, and came off only once he had typed to a
+    // session for ten minutes (2026-12-13). What the shell keeps of his
+    // keys is stood in (Still.qml's word, whether a key came since the
+    // last second with none, and the lock), and so is the time a key is
+    // heard at, so no case waits on a clock. A key is said as the shell
+    // hears one: no key in the last second, then one.
+    readonly property real minute: 60000
+    readonly property real saidAway: Date.UTC(2026, 11, 13, 5, 25, 36)
+    readonly property real came: Date.UTC(2026, 11, 13, 19, 19, 0)
+    function keysAt(word, since, now, locked) {
+        Still.all = { state: { word: word, since: since, stillFrom: root.saidAway + 600000 } };
+        Still.locked = locked === true;
+        piece.keyedAt = () => now;
+    }
+    function key() {
+        Still.inUse = false;
+        Still.inUse = true;
+        return piece.asking;
+    }
+
+    // Nothing is asked of the door until his keys have been back in use
+    // ten minutes after a stillness that ended once the mark was said.
+    function keysWait() {
+        Options.backDoor = door(true, 0, "marked here at 2026-12-13T19:29:00.000Z");
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const asked = [];
+        keysAt("still", root.came, root.came + 60 * root.minute);
+        asked.push(key());
+        keysAt("here", root.saidAway - root.minute, root.came + 60 * root.minute);
+        asked.push(key());
+        keysAt("here", root.came, root.came + 10 * root.minute - 1);
+        asked.push(key());
+        keysAt("here", root.came, root.came + 10 * root.minute, true);
+        asked.push(key());
+        keysAt("here", root.came, root.came + 10 * root.minute);
+        Still.inUse = false;
+        asked.push(piece.asking);
+        marked(true, 0, answers);
+        asked.push(key());
+        marked(true, root.saidAway, answers);
+        Expect.same("his keys ask nothing of the door while they are still, while in use "
+            + "from before he said he's away, inside their first ten minutes back, at a "
+            + "locked screen, with no key come, or over a mark that bears no time",
+            [asked, piece.press, told()],
+            [[false, false, false, false, false, false], null, [[act], holds, pressing]]);
+        const asking = [key(), offers(), piece.context];
+        root.after("his keys to say him back", () => piece.press !== null && !piece.asking, () => {
+            const saidBack = "said back, waiting for this machine's node to say so";
+            Expect.same("a key ten minutes after his keys came back asks the door with no "
+                + "press, says so at the row while it is asked, and once the door took it "
+                + "says him said back; a key after that asks nothing more",
+                [asking, told(), key()], [[true, [], "saying you're back"],
+                    [[], saidBack, "Said back, waiting for this machine's node to say so."],
+                    false]);
+            keysRefused();
+        });
+    }
+
+    // A door that refuses his keys is asked once for each time they come
+    // back, never at each key, and the row says nothing of a press he
+    // didn't make.
+    function keysRefused() {
+        Options.backDoor = door(true, 20, "nothing was marked: nobody is there");
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const second = root.came + 30 * root.minute;
+        keysAt("here", second, second + 11 * root.minute);
+        const first = key();
+        root.after("his keys' door to refuse", () => !piece.asking, () => {
+            const again = key();
+            const later = root.came + 90 * root.minute;
+            keysAt("here", later, later + 10 * root.minute);
+            Expect.same("a door that refused his keys leaves the row as it was, the press "
+                + "still offered, and is asked no more by the keys of that coming back, "
+                + "then once by those of the next",
+                [first, again, piece.press, told(), key()],
+                [true, false, null, [[act], holds, pressing], true]);
+            root.after("his keys' door to refuse again", () => !piece.asking, keysAtTheTick);
+        });
+    }
+
+    // Keys in use with no second's rest tell the shell of no key come,
+    // so the minute's tick reads them too.
+    function keysAtTheTick() {
+        Options.backDoor = door(true, 0, "marked here at 2026-12-13T22:59:00.000Z");
+        const last = root.came + 210 * root.minute;
+        keysAt("here", last, last + 10 * root.minute);
+        piece.stoodAt = piece.readAt + 60000;
+        const asking = piece.asking;
+        root.after("the tick to say him back", () => piece.press !== null && !piece.asking, () => {
+            Expect.same("keys in use through the minute's tick, ten minutes after they came "
+                + "back, say him back with no key newly come",
+                [asking, piece.press.kind], [true, "back"]);
+            piece.stoodAt = Number.NaN;
+            Still.inUse = false;
+            marked(false, 0, answers);
+            marked(true, 0, answers);
             keepsNone();
         });
     }

@@ -6,10 +6,11 @@
 // offscreen away-mark.qml`: the row's side and its drawer's day for a
 // mark, why a day can't be said, which time a mark is read against, the
 // words and the drawer's sentences the piece says for a vocabulary that
-// leaves one out, what a press became by the door's exit, and the row's
-// note through one. The cases stood in tests/piece-drawers.qml until
-// that file had room for no more; the drawer drawn from what is worked
-// out here is still held there. It exits 0 once every case holds, and
+// leaves one out, what a press became by the door's exit, the row's
+// note through one, and when his keys back in use say him back. The
+// cases stood in tests/piece-drawers.qml until that file had room for
+// no more; the drawer drawn from what is worked out here is still held
+// there. It exits 0 once every case holds, and
 // otherwise 1, saying which didn't.
 import QtQuick
 import "Expect.js" as Expect
@@ -454,9 +455,62 @@ QtObject {
                 ["fault", "off", "press", "unheard"], true]);
     }
 
+    // His keys say him back by themselves (Joel, 2026-12-11: "we need to
+    // have logic to auto-discover when i am back, and it can't be tied
+    // simply to agentic use"). A mark said one night stood through most
+    // of his first hour at the desk the next day, the bell held with it,
+    // until he had typed to a session for ten minutes (2026-12-13). What
+    // the shell keeps of his keys (Stillness.js) says since when they have
+    // been back in use after ten minutes still; ten minutes on, with no
+    // such stillness between, a key says him back over a mark said before
+    // they came back. Keys in use from before he said it never do, since
+    // saying he's away and typing on is no coming back.
+    function awayKeys() {
+        const minute = 60000;
+        const said = Date.UTC(2026, 11, 13, 5, 25, 36);
+        const came = Date.UTC(2026, 11, 13, 19, 19, 0);
+        const here = { word: "here", since: came, stillFrom: said + 10 * minute };
+        const back = (still, marked, now) => AwayMark.keysBack(still, marked, now);
+        Expect.same("keys back in use ten minutes after a stillness say him back over a "
+            + "mark said before they came back, from the tenth minute on and not before",
+            [back(here, said, came + 10 * minute - 1), back(here, said, came + 10 * minute),
+                back(here, said, came + 300 * minute)], [0, came, came]);
+        Expect.same("keys still, keys in use from before he said he's away or from as he "
+            + "said it, and a shell that has seen no stillness say nothing of him back",
+            [back({ word: "still", since: came, stillFrom: 0 }, said, came + 60 * minute),
+                back({ word: "here", since: said - minute, stillFrom: said - 30 * minute }, said,
+                    came),
+                back({ word: "here", since: said, stillFrom: said - 30 * minute }, said, came),
+                back({ word: "here", since: 0, stillFrom: 0 }, said, came)], [0, 0, 0, 0]);
+        Expect.same("a mark that bears no time, a word of his keys that is none, and a time "
+            + "that is none say nothing of him back",
+            [back(here, 0, came + 60 * minute), back(here, Number.NaN, came + 60 * minute),
+                back(here, undefined, came + 60 * minute), back(null, said, came + 60 * minute),
+                back(undefined, said, came + 60 * minute), back({}, said, came + 60 * minute),
+                back({ word: "here", since: "soon" }, said, came + 60 * minute),
+                back(here, said, Number.NaN), back(here, said, undefined)],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        // His keys' word is written apart from a press's, so the journal
+        // tells which took a mark off, and a door that refused his keys is
+        // never said as a press that he didn't make.
+        const written = (code, kind, line) => {
+            const one = AwayMark.written(code, { kind, line }, true);
+            return `${one.warns} | ${one.text}`;
+        };
+        const ended = "launcher: saying he's back by his keys ended";
+        Expect.same("what the journal says of his keys saying him back names them, and "
+            + "never a press",
+            [written(0, "back", "marked here"), written(0, "back", ""),
+                written(20, "refused", "nobody is there"), written(9, "fault", "x")],
+            ["false | launcher: said back by keys in use ten minutes: marked here",
+                "false | launcher: said back by keys in use ten minutes: it said no line",
+                `true | ${ended} 20: nobody is there`, `true | ${ended} 9 by a fault: x`]);
+    }
+
     function cases() {
         awayLines();
         awayPress();
         awayTells();
+        awayKeys();
     }
 }
