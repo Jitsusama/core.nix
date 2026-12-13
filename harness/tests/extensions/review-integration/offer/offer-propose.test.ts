@@ -30,11 +30,7 @@ import {
 import { composePrBody } from "../../../../lib/core/sections/index.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { SESSION_PROPOSED_CHANGES } from "../../../../lib/internal/session/landings.ts";
-import {
-	ownChanges,
-	signedInAs,
-	stubProvider,
-} from "../../../support/stub-provider.ts";
+import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
 import {
 	activate,
 	HEADLESS,
@@ -110,7 +106,12 @@ function recordingProvider(
 		facets: {
 			...(diff === undefined
 				? {}
-				: { changes: { ...ownChanges, diff: async () => diff } }),
+				: {
+						changes: {
+							fetch: unused("fetch a change"),
+							diff: async () => diff,
+						},
+					}),
 			authoring: {
 				edit: unused("edit a change"),
 				close: unused("close a change"),
