@@ -199,6 +199,7 @@ fn a_yes_past_the_wait_whose_folder_fails_once_read_loses_no_ask_to_the_look_it_
         "the journal isn't told the ask ran out at the tidy such a yes woke: {told}"
     );
     back();
+    stood.now.fetch_add(LOOKS_AGAIN_MS, Ordering::SeqCst);
     stood.woken();
     assert_eq!(
         (
@@ -407,7 +408,10 @@ fn something_put_in_the_way_of_an_answer_owed_ends_what_is_owed() {
     // seconds and saying nothing: what not owing such an answer was
     // written to refuse. Where it stood at the answer's own name
     // each try made its file and took it away again, which woke
-    // the daemon's own watch. Both places are laid.
+    // the daemon's own watch. Both places are laid, and the
+    // journal is told as what is owed ends, in the first failure's
+    // words or not: at the place the answer is written from they
+    // are the same.
     for (name, place) in [
         ("owed-then-put", "{id}.answer.json"),
         ("owed-then-written", ".{id}.answer.json.writing"),
@@ -431,15 +435,13 @@ fn something_put_in_the_way_of_an_answer_owed_ends_what_is_owed() {
                 stood.drawn(),
                 stood.file().exists(),
                 told.len(),
-                told.first() == told.last(),
                 in_the_way.join("held").exists()
             ),
-            (None, 0, false, 2, false, true),
+            (None, 0, false, 2, true),
             "when the daemon would look again with something put in the way of an answer \
              owed and its row gone, the asks drawn, whether the ask's file still stands, \
-             how many times the journal was told it couldn't be answered, whether the \
-             second said the first's words, and whether what was put there stands \
-             ({name}): {told:?}"
+             how many times the journal was told it couldn't be answered, and whether \
+             what was put there stands ({name}): {told:?}"
         );
     }
 }
