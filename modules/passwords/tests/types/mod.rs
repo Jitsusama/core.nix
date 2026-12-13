@@ -681,6 +681,49 @@ fn a_daemon_that_ends_tells_the_journal_how_many_lines_went_unsaid() {
 }
 
 #[test]
+fn a_type_the_journal_takes_again_brings_it_the_count_of_lines_unsaid() {
+    // Told only as a daemon ends, the count waited on that end,
+    // and a daemon whose journal came back may run for days more.
+    // A type the journal takes is the moment it takes a line again.
+    let mut desk = Desk::new("typed-journal-back");
+    let window = desk.plain();
+    desk.focus(WINDOW, window, "firefox");
+    let (running, reads, filled) = stuffed("typed-journal-back", &desk);
+    for _ in 0..2 {
+        let typed = type_github(&running);
+        assert_eq!(typed["typed"], true, "{typed}");
+    }
+    let journal = running.journal();
+    let typed = type_github(&running);
+    assert_eq!(typed["typed"], true, "{typed}");
+    let line = told(&journal);
+    assert!(
+        line.contains("PASSWORDS_TYPED=typed"),
+        "the journal's first line once it took one again isn't the type's: {line}"
+    );
+    assert_eq!(
+        told(&journal),
+        format!(
+            "PRIORITY=4\nSYSLOG_IDENTIFIER=passwords\nMESSAGE={}\n",
+            unsaid(2).trim_start_matches("passwords: ")
+        ),
+        "what the journal is told after the first type it takes, two lines gone unsaid before"
+    );
+    let typed = type_github(&running);
+    assert_eq!(typed["typed"], true, "{typed}");
+    let line = told(&journal);
+    assert!(
+        line.contains("PASSWORDS_TYPED=typed"),
+        "the count was told the journal again, where the next type's line would be: {line}"
+    );
+    assert_eq!(
+        pipes::drained(&reads),
+        ".".repeat(filled),
+        "what the daemon's full standard error holds once the journal was told the count"
+    );
+}
+
+#[test]
 fn nothing_is_typed_while_the_launcher_keeps_the_keys() {
     let mut desk = Desk::new("launcher-kept");
     let window = desk.plain();
