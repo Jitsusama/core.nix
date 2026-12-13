@@ -25,13 +25,12 @@ import { element, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
 import { asked, reachOf } from "./reach.ts";
 import { busiest } from "./said.ts";
+import { Scale, stepBy } from "./scale.ts";
 import { Stage } from "./stage.ts";
-import { lineOf } from "./tree.ts";
 import { type View, viewOf } from "./view.ts";
 import { type Reached, type Step, walked, wayOf } from "./walk.ts";
 import { needing, restOf, type Web, webOf } from "./web.ts";
 import { Work } from "./work.ts";
-import { STEP } from "./zoom.ts";
 
 const root = document.documentElement;
 const map = element("#web", HTMLDivElement);
@@ -40,6 +39,7 @@ const asof = element("#asof", HTMLSpanElement);
 const keys = element("#keys", HTMLDialogElement);
 const outlineWay = element("#outline-way", HTMLButtonElement);
 const nearWay = element("#near-way", HTMLButtonElement);
+const farWay = element("#far-way", HTMLButtonElement);
 
 const hung = element("#opened", HTMLElement);
 
@@ -102,8 +102,10 @@ function drawWeb(settled: boolean): void {
   stage.draw({ web, places, frame, view: glide.view, open, cursor, found: foundOf(), settled });
   map.dataset["state"] = settled ? "settled" : "gliding";
   map.dataset["marks"] = String(stage.shown.size);
-  // The foot's word for the view: closer, or the way back out once it is in on anything.
-  writeNear(nearWay, open !== null || hands.closer);
+  // The foot's words for the view, and the scale of its steps at the map's edge, which a
+  // cell that is open hides: the view is in on that cell until it is stepped out of.
+  writeNear([nearWay, farWay], { open: open !== null, closer: hands.closer, last: hands.closest });
+  scale.say(open === null && !outlined() ? hands.view.z : undefined);
   if (asked(location.search) && now !== undefined) {
     root.dataset["reach"] = JSON.stringify(
       reachOf(now, { web, placed: new Set(stage.shown.keys()) }),
@@ -224,6 +226,8 @@ function showOutline(shown: boolean): void {
   hung.hidden = true;
   outlineWay.firstChild?.replaceWith(shown ? "As a map " : "As an outline ");
   nearWay.hidden = shown;
+  farWay.hidden = shown;
+  scale.say(undefined);
   draw();
   (shown ? tree : map).focus({ preventScroll: true });
 }
@@ -261,14 +265,23 @@ function stepOut(): void {
   openCell(null);
 }
 
-/** Goes a step closer about the keys' mark, where in sight, or `by` back out, or says why not. */
-function nearer(by = STEP): void {
+/**
+ * Goes a step `closer` about the keys' mark, where in sight, or one back out, each to the
+ * next of the view's stops (scale.ts), or says why not, and gives the map the keys, but
+ * where the scale `kept` them; the scale says `by` how much, where it is to another stop.
+ */
+function nearer(closer = true, kept = false, by = stepBy(hands.view.z, closer)): void {
   // A step lets go of what the foot last said; one the closest view, or an opened cell,
   // refuses is said instead.
   const refused = open !== null || hands.closest;
   say(hands.step(by, inSight()) || !refused ? "" : atClosest(note, open !== null));
-  map.focus({ preventScroll: true });
+  if (!kept) {
+    map.focus({ preventScroll: true });
+  }
 }
+
+// The scale of the view's steps goes where a press or a key on it says, as plus and minus do.
+const scale = new Scale(element("#scale", HTMLElement), (by) => nearer(by > 1, true, by));
 
 /** Shows the whole web again, stepping out of the cell that is open: in one glide. */
 function whole(): void {
@@ -360,7 +373,7 @@ const onMap: Actions = {
   // Being closer than the whole web is the last layer minus steps out of before it goes up.
   "-": minus(work.layer, [() => open !== null, stepOut], finder.layer, [
     () => hands.closer,
-    () => nearer(1 / STEP),
+    () => nearer(false),
   ]),
   // Escape closes only what a mode opened: here, a name being found. It never moves the map.
   Escape: () => finder.letGo(),
@@ -428,27 +441,6 @@ map.addEventListener("pointermove", (event) => {
   pointed = id;
 });
 
-tree.addEventListener("click", (event) => {
-  const row = lineOf(event.target);
-  if (row !== undefined) {
-    event.preventDefault();
-    // The line pressed is drawn again, so the outline keeps focus for the keys.
-    tree.focus({ preventScroll: true });
-    outlining.walk.toggle(row.dataset["id"] ?? "");
-  }
-});
-// The pointer gives the outline's cursor as a key does, once it has moved: rows scrolling
-// under a still pointer tell of a move too, and that moves no cursor.
-let hovered = "";
-tree.addEventListener("pointermove", (event) => {
-  const at = `${event.clientX} ${event.clientY}`;
-  const id = lineOf(event.target)?.dataset["id"];
-  if (at !== hovered && id !== undefined) {
-    outlining.pointAt(id);
-  }
-  hovered = at;
-});
-
 asof.addEventListener("click", (event) => {
   if (event.target instanceof Element && event.target.closest('[data-act="needs"]') !== null) {
     nextNeeding();
@@ -456,7 +448,8 @@ asof.addEventListener("click", (event) => {
 });
 element("#sprout-way", HTMLButtonElement).addEventListener("click", () => work.show());
 outlineWay.addEventListener("click", () => showOutline(!outlined()));
-nearWay.addEventListener("click", () => (open !== null || hands.closer ? whole : nearer)());
+nearWay.addEventListener("click", () => (open === null ? nearer : whole)());
+farWay.addEventListener("click", () => nearer(false));
 
 // A key tapped in the list of keys acts as pressed, once the list is closed. The keys then
 // go to the map where they were nowhere: on the page itself, on the word that opened the

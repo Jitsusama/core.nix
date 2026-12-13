@@ -83,18 +83,30 @@ function writeFoot(line: HTMLElement, foot: Foot): void {
   document.title = foot.needs > 0 ? `Your Mycelium: ${needs}` : "Your Mycelium, Now";
 }
 
+/** How the map is seen, as the foot's words for it say: a cell open, closer than the whole web, as close as it goes. */
+interface Nearness {
+  readonly open: boolean;
+  readonly closer: boolean;
+  readonly last: boolean;
+}
+
 /**
- * Writes the foot's word for how near the map is seen: that it goes closer,
- * with the key that does, or, once it is `closer` than the whole web, the
- * way back to the whole, with its key.
+ * Writes the foot's words for how near the map is seen. `near` says that
+ * it goes closer, with the key that does, until the view is the `last`,
+ * as close as it goes; `far`, beside it, says the step back out with its
+ * key once the view is `closer` than the whole web. With a cell `open`
+ * the view is in on that cell, and the one word is the way back to the
+ * whole web, with its key.
  */
-function writeNear(word: HTMLElement, closer: boolean): void {
-  const [says, key] = closer ? ["Whole ", "0"] : ["Closer ", "+"];
-  if (word.lastElementChild?.textContent !== key) {
+function writeNear([near, far]: readonly [HTMLElement, HTMLElement], view: Nearness): void {
+  const [says, key] = view.open ? ["Whole ", "0"] : ["Closer ", "+"];
+  if (near.lastElementChild?.textContent !== key) {
     const cap = document.createElement("kbd");
     cap.textContent = key;
-    word.replaceChildren(says, cap);
+    near.replaceChildren(says, cap);
   }
+  near.hidden = view.last && !view.open;
+  far.hidden = view.open || !view.closer;
 }
 
 export { writeFoot, writeNear };
