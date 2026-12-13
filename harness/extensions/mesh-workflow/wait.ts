@@ -20,8 +20,10 @@
  */
 
 import { existsSync } from "node:fs";
+import { NO_RAISING } from "../../lib/internal/session/wants.ts";
 import type { Peer } from "../../lib/mesh/peer.ts";
 import { type Steer, TO_DO_WANT } from "../../lib/mesh/steer.ts";
+import { isFromPerson } from "../../lib/mesh/steer-who.ts";
 import {
 	addWaiting,
 	applyVerdicts,
@@ -298,22 +300,20 @@ export const TO_DO_UNWRITTEN =
 export const toDoGone = (why: string): string =>
 	`An answer from outside this window came for something waiting on the person: ${why}.`;
 
-/** What the window says of an answer that came for a to-do now other. */
-export const TO_DO_GONE =
-	"An answer from outside this window came for something waiting on the person that no longer waits as it was said, so nothing was answered.";
-
 /**
  * Take an answer from away that names a to-do this session's presence
  * said: `done` settles it and `ready` marks it ready, as the desktop's
  * verdict would. Only an item still this session's, of the quest it
  * has loaded and last said under the number the answer names, so an
  * answer to an earlier saying, or to what another holds, changes
- * nothing. Answers whether it was taken. The session hears of what
+ * nothing. A machine's finding is taken only for what the item says a
+ * machine can know: what waits on the person's own word is his alone
+ * to settle. Answers whether it was taken. The session hears of what
  * settled as it does of a verdict's, at its settle clock's next look.
  */
 export function answerToDo(
 	waiting: Waiting,
-	answer: Pick<Steer, "want" | "given" | "raised">,
+	answer: Pick<Steer, "want" | "given" | "raised" | "from">,
 	now = new Date(),
 ): boolean {
 	const quest = waiting.quest();
@@ -325,10 +325,21 @@ export function answerToDo(
 	if (state !== "done" && state !== "ready") return false;
 	const id = want.slice(opens.length);
 	const change = () => {
-		const was = waitingOf(waiting.folder, quest).find(
+		const held = waitingOf(waiting.folder, quest);
+		const was = held.find(
 			(one) => one.id === id && one.owner?.session === owner.session,
 		);
-		if (!was || sayings(was) !== (answer.raised ?? 0)) return false;
+		// An item from before sayings were numbered answers to an answer
+		// that names none. A number that is none, as the inbox reads one,
+		// names no saying of any item.
+		if (!was || answer.raised === NO_RAISING) return false;
+		if (sayings(was) !== (answer.raised ?? 0)) return false;
+		const knowing = state === "done" ? was.doneWhen : was.readyWhen;
+		const his = isFromPerson(answer.from);
+		if (!his && (!isKnowing(knowing) || "by" in knowing)) return false;
+		// Known to the settle watch before it goes, so the session is told
+		// of it at the watch's next look, whoever raised it first.
+		waiting.heard?.(held);
 		// Timed by this session's clock, not by one the answer names.
 		const verdict: Verdict = { state, at: now.toISOString() };
 		const found = new Map([[`${quest}:${id}`, verdict]]);
@@ -338,8 +349,12 @@ export function answerToDo(
 	return waiting.locked ? waiting.locked(quest, change) : change();
 }
 
-/** The signals only a daemon on an item's own machine could hear. */
-const HEARD_THERE = /^(?:file:|device:|switch:)/;
+/**
+ * The signals only a daemon on an item's own machine could hear, a
+ * sign-in among them: whether anything writes one there can't be told
+ * from here.
+ */
+const HEARD_THERE = /^(?:file:|device:|switch:|signin:)/;
 
 /**
  * Why an item raised on a machine no launcher reads would never clear
@@ -353,10 +368,10 @@ function unheardFar(params: WaitParams): string | undefined {
 	);
 	const there = signals.find((signal) => HEARD_THERE.test(signal));
 	if (there) {
-		return `Nothing was kept: nothing hears ${there} for an item raised on this machine, since no desktop's daemon runs here and the person's own machine judges only its own boot, switch and sign-in. For a fact of this machine give a check that succeeds once it is so, which this session runs itself; else signal: "boot" or "switch" with the person's machine named, or by: "person".`;
+		return `Nothing was kept: nothing hears ${there} for an item raised on this machine, since no desktop's daemon runs here and the person's own machine judges for such an item only its own boot or plain switch. For a fact of this machine give a check that succeeds once it is so, which this session runs itself; else signal: "boot" or "switch" with the person's machine named, or by: "person".`;
 	}
 	if (signals.length > 0 && !params.machine?.trim()) {
-		return `Nothing was kept: an item that waits on ${signals[0]} names no machine, and the person's own machine judges a signal only for an item that names it. Say which with machine, by the name its node gives it, or give a check, or by: "person".`;
+		return `Nothing was kept: an item that waits on ${signals[0]} names no machine, and the person's own machine judges a boot or a switch only for an item that names it. Say which with machine, by the name that machine's node gives it (one that names this machine is judged by nothing), or give a check, or by: "person".`;
 	}
 	return undefined;
 }

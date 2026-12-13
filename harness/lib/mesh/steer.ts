@@ -38,11 +38,13 @@
  * extensions/mesh-workflow/ordered-carry.ts). A carry mycelium's node
  * chose itself, to ease a machine whose kernel says it is stalling, comes
  * the same way with `node@<machine>` as `by` and `from`, kept as written,
- * so it reads as that node's, never an orchestrator's. One act is taken
- * from the machine: an `answer` in words to a want that is a secret ask
- * sent home (`secret-ask@…`), since how such an ask ended is the home
- * node's to say; an answer to one naming the person or nobody is not
- * taken. A cell may sign a `pause` or a `resume`, to hold a session or
+ * so it reads as that node's, never an orchestrator's. Two acts are
+ * taken from the machine: an `answer` in words to a want that is a
+ * secret ask sent home (`secret-ask@…`), since how such an ask ended
+ * is the home node's to say (one naming the person or nobody is not
+ * taken); and, with `to-do` as `by`, an `answer` to a want that is a
+ * to-do (`to-do:QUEST:ID`), its finding that the item is done or
+ * ready. A cell may sign a `pause` or a `resume`, to hold a session or
  * wake it, and no other act (`cellMay`). Anything running
  * as the person that reaches the inbox can write either, so the name says
  * whom the steer claims, not who wrote it. The
@@ -221,7 +223,7 @@ const TO_DO_PROGRAM = "to-do";
 
 /**
  * Whether a steer is the machine's own finding of a to-do, that it is
- * done or ready: the one other act taken from other than the person.
+ * done or ready: the other act a machine may give.
  */
 function findsToDo(parsed: object, from: string): boolean {
 	return (
@@ -234,7 +236,7 @@ function findsToDo(parsed: object, from: string): boolean {
 
 /**
  * Whether a steer is the machine's answer, in words, to a want that is
- * a secret ask sent home: the one act taken from other than the person.
+ * a secret ask sent home: one of the two acts a machine may give.
  */
 function endsSecretAsk(parsed: object, from: string): boolean {
 	return (

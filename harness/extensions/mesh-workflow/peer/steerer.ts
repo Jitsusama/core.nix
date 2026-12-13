@@ -42,7 +42,13 @@ import {
 	steerText,
 	takenAtNextLook,
 } from "../steer.ts";
-import { answerToDo, sayToDos, TO_DO_GONE } from "../wait.ts";
+import {
+	answerToDo,
+	sayToDos,
+	TO_DO_ANSWER_LOST,
+	TO_DO_UNWRITTEN,
+	toDoGone,
+} from "../wait.ts";
 import type { MeshState } from "./mesh.ts";
 
 /**
@@ -202,11 +208,20 @@ export function createSteerer(m: MeshState) {
 		}
 		if (one.want?.startsWith(TO_DO_WANT)) {
 			const { waiting, peer } = m;
-			const taken = waiting !== undefined && answerToDo(waiting, one);
-			// Said now and not at the clock's next tick, so no reader lists
-			// on what he marked done.
-			if (taken && waiting && peer) sayToDos(waiting, peer);
-			if (!taken) tell(TO_DO_GONE);
+			let taken = false;
+			let lost = TO_DO_ANSWER_LOST;
+			try {
+				taken = waiting !== undefined && answerToDo(waiting, one);
+				// Said now and not at the clock's next tick, so no reader lists
+				// on what he marked done; and where it wasn't taken, since an
+				// answer to what no longer waits so shows a list that is behind.
+				if (waiting && peer) sayToDos(waiting, peer);
+			} catch {
+				// A lock not had in time, or a disk that refused: said lost on
+				// his list, where a throw would leave the answer unmarked.
+				lost = TO_DO_UNWRITTEN;
+			}
+			if (!taken) tell(toDoGone(lost), lost);
 			return taken;
 		}
 		if (one.look === undefined) {
