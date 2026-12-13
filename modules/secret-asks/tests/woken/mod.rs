@@ -12,7 +12,17 @@
 //! An answer the asks' folder didn't take is owed until it does,
 //! and while one is owed, or the folder can't be listed, the tidy
 //! names a time soon to look again by: nothing in the folder moves
-//! as such a fault clears, so no watch wakes the daemon for it.
+//! as such a fault clears, so no watch wakes the daemon for it. An
+//! answer owed is tried again no sooner than that time after its
+//! last try: a try that fails once its file is made moves the
+//! folder the daemon watches, and tried at every look it woke the
+//! next look itself, with no pause (a council, 2026-12-13).
+//!
+//! Not laid: a try that fails twice with the folder listing and
+//! nothing in its way, as a full folder fails it. No case can
+//! make such a fault, so that the second failure is held to the
+//! same pause, and says no line where its words are the first's,
+//! is read from the source alone.
 //!
 //! Not held here: that the daemon is woken after the yes has said
 //! its own lines. A case sees the lines and the wake by two roads,
@@ -21,6 +31,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::Ordering;
 
+use secret_asks::engine::LOOKS_AGAIN_MS;
 use secret_asks::row::STAYS_MS;
 
 use super::Stood;
@@ -31,6 +42,9 @@ use super::unread::{UNREADABLE, kept, no_folder_said};
 /// held to this, a case fails for a daemon that waits out a row's
 /// five minutes or an ask's ten, not for a time tuned.
 const SOON_MS: i64 = 60_000;
+/// The least it may leave: a time tuned down to nothing would have
+/// the daemon list the folder without pause while a fault stands.
+const NO_SPIN_MS: i64 = 1_000;
 
 impl Stood {
     /// Answers a wake as the daemon's loop does: a look, then a
@@ -50,9 +64,15 @@ impl Stood {
         self.now.load(Ordering::SeqCst)
     }
 
-    /// Whether `next`, a tidy's answer, is a time soon after now.
+    /// Whether `next`, a tidy's answer, is a time soon after now,
+    /// and no sooner than a spin's.
     fn soon(&self, next: Option<i64>) -> bool {
-        next.is_some_and(|at| at > self.at() && at <= self.at() + SOON_MS)
+        next.is_some_and(|at| at >= self.at() + NO_SPIN_MS && at <= self.at() + SOON_MS)
+    }
+
+    /// Where something left in the asks' folder under `name` stands.
+    fn left(&self, name: &str) -> std::path::PathBuf {
+        self.folder.join("asks").join(name)
     }
 
     /// How many asks are drawn.
@@ -179,6 +199,7 @@ fn a_yes_past_the_wait_whose_folder_fails_once_read_loses_no_ask_to_the_look_it_
         "the journal isn't told the ask ran out at the tidy such a yes woke: {told}"
     );
     back();
+    stood.now.fetch_add(LOOKS_AGAIN_MS, Ordering::SeqCst);
     stood.woken();
     assert_eq!(
         (
@@ -229,12 +250,26 @@ fn an_ask_ended_while_its_folder_takes_no_answer_is_answered_once_it_does() {
             );
         }
         back();
+        if !row_gone {
+            // The folder is back inside five seconds of the try that
+            // failed: the answer waits its turn.
+            let next = stood.woken();
+            assert_eq!(
+                (stood.told_asker(&stood.id).0, stood.soon(next)),
+                (None, true),
+                "what the asker of an ask ended in no folder was answered by a look inside \
+                 five seconds of the try that failed, and whether the daemon would look \
+                 again soon (it would look at {next:?}, and it is {})",
+                stood.at()
+            );
+            stood.now.fetch_add(LOOKS_AGAIN_MS, Ordering::SeqCst);
+        }
         stood.woken();
         assert_eq!(
             (
                 stood.told_asker(&stood.id),
                 stood.file().exists(),
-                stood.told_holding("is answered now").len()
+                stood.told_holding("is answered now")
             ),
             (
                 (
@@ -242,11 +277,11 @@ fn an_ask_ended_while_its_folder_takes_no_answer_is_answered_once_it_does() {
                     Some("ended unanswered".to_owned())
                 ),
                 false,
-                1
+                vec![format!("<6>secret-asks: {} is answered now", stood.id)]
             ),
             "what the asker of an ask ended in no folder was answered once the folder was \
-             back, whether the ask's file still stands, and how many times the journal was \
-             told it is answered now ({name})"
+             back, whether the ask's file still stands, and each line the journal was told \
+             of it being answered now ({name})"
         );
         // Nothing of it is taken in again once its row has gone.
         stood.now.fetch_add(STAYS_MS + 1, Ordering::SeqCst);
@@ -313,23 +348,102 @@ fn an_answer_owed_to_an_ask_taken_away_since_is_forgotten() {
     // Its asker took the ask's file away and waits on nothing.
     // Written all the same, the answer stood in the folder for
     // nobody; kept owed, it had the daemon look again for good.
+    // The mark of an ask that ran goes with it: left, the next
+    // daemon to start said of an ask that had run to its end that
+    // a restart ended it. One is laid by hand here, since an ask
+    // can't be marked where its folder is no folder.
     let stood = Stood::with_an_ask("owed-taken-away");
     let past = stood.past_its_wait();
     let back = stood.no_folder();
     stood.now.store(past, Ordering::SeqCst);
     stood.woken();
-    let away = kept(&stood.folder.join("asks")).join(format!("{}.ask.json", stood.id));
-    std::fs::remove_file(away).expect("the ask's file is taken away");
+    let away = kept(&stood.folder.join("asks"));
+    std::fs::remove_file(away.join(format!("{}.ask.json", stood.id)))
+        .expect("the ask's file is taken away");
+    std::fs::write(away.join(format!("{}.releasing", stood.id)), "")
+        .expect("a mark is laid for the ask");
     back();
     let next = stood.woken();
     assert_eq!(
-        (stood.soon(next), stood.told_asker(&stood.id).0),
-        (false, None),
+        (
+            stood.soon(next),
+            stood.told_asker(&stood.id).0,
+            stood.left(&format!("{}.releasing", stood.id)).exists()
+        ),
+        (false, None, false),
         "whether the daemon would look again soon once an ask with an answer owed was \
-         taken away (it would look at {next:?}, and it is {}), and what was written for \
-         its asker",
+         taken away (it would look at {next:?}, and it is {}), what was written for \
+         its asker, and whether its mark still stands",
         stood.at()
     );
+}
+
+#[test]
+fn an_answer_owed_has_the_daemon_look_again_soon_though_its_folder_lists() {
+    // Each case that owed an answer did so with its folder unlisted
+    // at the last look, so that alone named the time, and a daemon
+    // that looked again for no answer owed passed them all. A no
+    // given in no folder, the folder back before any look, is owed
+    // with the last look's listing whole: the row of it stays five
+    // minutes, which is no time soon.
+    let stood = Stood::with_an_ask("owed-lists");
+    let yes = stood.yes();
+    let back = stood.no_folder();
+    stood.engine.refuse(&yes);
+    back();
+    let next = stood.engine.tidy();
+    assert!(
+        stood.soon(next),
+        "the daemon would not look again soon with an answer owed and its folder listing: \
+         it would look at {next:?}, and it is {}",
+        stood.at()
+    );
+}
+
+#[test]
+fn something_put_in_the_way_of_an_answer_owed_ends_what_is_owed() {
+    // The folder in an answer's way was weighed as the first write
+    // failed and never after, so one put there once the answer was
+    // owed kept it owed for the daemon's life, tried every five
+    // seconds and saying nothing: what not owing such an answer was
+    // written to refuse. Where it stood at the answer's own name
+    // each try made its file and took it away again, which woke
+    // the daemon's own watch. Both places are laid, and the
+    // journal is told as what is owed ends, in the first failure's
+    // words or not: at the place the answer is written from they
+    // are the same.
+    for (name, place) in [
+        ("owed-then-put", "{id}.answer.json"),
+        ("owed-then-written", ".{id}.answer.json.writing"),
+    ] {
+        let stood = Stood::with_an_ask(name);
+        let past = stood.past_its_wait();
+        let back = stood.no_folder();
+        stood.now.store(past, Ordering::SeqCst);
+        stood.woken();
+        back();
+        let in_the_way = stood.left(&place.replace("{id}", &stood.id));
+        std::fs::create_dir_all(in_the_way.join("held")).expect("a folder stands in the way");
+        stood.now.fetch_add(LOOKS_AGAIN_MS, Ordering::SeqCst);
+        stood.woken();
+        stood.now.fetch_add(STAYS_MS + 1, Ordering::SeqCst);
+        let next = stood.woken();
+        let told = stood.told_holding("can't answer");
+        assert_eq!(
+            (
+                next,
+                stood.drawn(),
+                stood.file().exists(),
+                told.len(),
+                in_the_way.join("held").exists()
+            ),
+            (None, 0, false, 2, true),
+            "when the daemon would look again with something put in the way of an answer \
+             owed and its row gone, the asks drawn, whether the ask's file still stands, \
+             how many times the journal was told it couldn't be answered, and whether \
+             what was put there stands ({name}): {told:?}"
+        );
+    }
 }
 
 #[test]

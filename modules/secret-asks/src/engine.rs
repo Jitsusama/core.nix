@@ -102,11 +102,14 @@ const MOST_ASK_BYTES: u64 = 64 * 1024;
 /// child's end can't be waited on with a time limit in std.
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
 /// How long the daemon leaves before it looks again while the asks'
-/// folder can't be listed or an answer is owed. Nothing in the folder
-/// moves as such a fault clears (descriptors freed, a folder put
-/// back), so no watch wakes a look for it. Five seconds is soon
-/// beside an ask's ten minutes, and a listing that seldom costs
-/// nothing a machine notices for as long as a fault stands.
+/// folder can't be listed or an answer is owed, and the least it
+/// leaves between two tries of an answer owed. Nothing in the folder
+/// moves as such a fault clears (descriptors freed, a folder moved
+/// back where it stood), so no watch wakes a look for it. Five
+/// seconds is soon beside an ask's ten minutes, and a listing that
+/// seldom costs nothing a machine notices for as long as a fault
+/// stands. A folder taken away and made anew is another matter: the
+/// watch was on the one that went, and nothing here lays it again.
 pub const LOOKS_AGAIN_MS: i64 = 5_000;
 /// The least time a line must have been on screen for a yes to it to be
 /// a yes to what it said.
@@ -443,9 +446,21 @@ pub struct Engine {
     /// where it couldn't: told once for as long as it stands.
     unlisted: Mutex<Option<String>>,
     /// Each answer the asks' folder didn't take, by its ask's id,
-    /// owed until a look finds the folder takes it or the ask's
-    /// file gone. Its lock is taken after the asks', never before.
-    owed: Mutex<BTreeMap<String, Value>>,
+    /// owed until a look finds the folder takes it, something put
+    /// in its way or the ask's file gone. Its lock is taken after
+    /// the asks', never before.
+    owed: Mutex<BTreeMap<String, Owed>>,
+}
+
+/// An answer the asks' folder didn't take.
+struct Owed {
+    /// What it says.
+    said: Value,
+    /// Why it wasn't taken at its last try, in the system's words:
+    /// the journal is told again only as they change.
+    why: String,
+    /// When it was last tried, on the engine's clock.
+    tried_ms: i64,
 }
 
 impl Engine {
@@ -696,7 +711,7 @@ impl Engine {
         let _ = std::fs::remove_file(self.mark_path(id));
     }
 
-    fn owed(&self) -> MutexGuard<'_, BTreeMap<String, Value>> {
+    fn owed(&self) -> MutexGuard<'_, BTreeMap<String, Owed>> {
         self.owed.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -708,7 +723,8 @@ impl Engine {
     /// file, still standing once the folder was back, was taken in
     /// as a new ask (a council, 2026-12-13). A daemon that ends with
     /// an answer owed forgets it, and the one started after it reads
-    /// the file as it finds it.
+    /// the file as it finds it. What is owed goes to the file that
+    /// bears its ask's id, whichever was written there since.
     ///
     /// Not owed: an answer something stands in the way of, a folder
     /// that holds something where it is written from or put. Only
@@ -724,30 +740,69 @@ impl Engine {
                 if folder_in_the_way(&path) {
                     self.forget(id);
                 } else {
-                    self.owed().insert(id.to_owned(), said.clone());
+                    let owed = Owed {
+                        said: said.clone(),
+                        why: why.to_string(),
+                        tried_ms: self.now(),
+                    };
+                    self.owed().insert(id.to_owned(), owed);
                 }
             }
         }
     }
 
-    /// Writes each answer owed whose ask's file is among `ids`, the
+    /// Tries each answer owed whose ask's file is among `ids`, the
     /// asks' folder as it lists now, and forgets each whose file is
-    /// gone, since its asker took it away and waits on nothing.
-    /// Answers the id of each that was owed, written since or not:
-    /// none is a new ask to the look that called.
-    fn answer_owed(&self, ids: &[String]) -> Vec<String> {
+    /// gone, since its asker took it away and waits on nothing; the
+    /// mark of an ask that ran goes with it, which left standing
+    /// had the next daemon to start say a restart ended an ask that
+    /// had run to its end. Answers the id of each that was owed,
+    /// written since or not: none is a new ask to the look that
+    /// called.
+    ///
+    /// An answer is tried no sooner than [`LOOKS_AGAIN_MS`] after
+    /// its last try. A try that fails once its file is made closes
+    /// that file and takes it away, in the folder the daemon
+    /// watches: tried at every look, each failure woke the look
+    /// that tried again, with no pause and no line, for as long as
+    /// the folder took no answer (a council, 2026-12-13).
+    ///
+    /// A try that fails says why where the words have changed, and
+    /// ends what is owed where something now stands in the answer's
+    /// way, as [`Engine::answer`] weighs it at the first: put there
+    /// once the answer was owed, it kept it owed for good. That end
+    /// is said whatever its words, being the last of the answer.
+    fn answer_owed(&self, ids: &[String], now: i64) -> Vec<String> {
         let mut owed = self.owed();
         let were: Vec<String> = owed.keys().cloned().collect();
-        owed.retain(|id, said| {
+        owed.retain(|id, one| {
             if !ids.contains(id) {
+                self.forget(id);
                 return false;
             }
-            let written = write_whole(&self.answer_path(id), said).is_ok();
-            if written {
-                self.forget(id);
-                self.tell(6, &format!("{id} is answered now"));
+            if (0..LOOKS_AGAIN_MS).contains(&(now - one.tried_ms)) {
+                return true;
             }
-            !written
+            let path = self.answer_path(id);
+            let why = match write_whole(&path, &one.said) {
+                Ok(()) => {
+                    self.forget(id);
+                    self.tell(6, &format!("{id} is answered now"));
+                    return false;
+                }
+                Err(why) => why.to_string(),
+            };
+            let in_the_way = folder_in_the_way(&path);
+            if in_the_way || why != one.why {
+                self.tell(3, &format!("can't answer {id}: {why}"));
+            }
+            if in_the_way {
+                self.forget(id);
+                return false;
+            }
+            one.why = why;
+            one.tried_ms = now;
+            true
         });
         were
     }
@@ -877,7 +932,8 @@ impl Engine {
     /// look again by (a council, 2026-12-13). Each ask held still
     /// ends at its ten minutes, by the tidy, its answer owed where
     /// the folder takes none; the tidy names a time soon to look
-    /// again by, and the look that lists writes each answer owed.
+    /// again by, and a look that lists tries each answer owed whose
+    /// turn has come.
     pub fn look(self: &Arc<Self>) {
         let ids = match self.listed() {
             Ok(ids) => ids,
@@ -885,7 +941,7 @@ impl Engine {
         };
         self.lists(None);
         let now = self.now();
-        let owed = self.answer_owed(&ids);
+        let owed = self.answer_owed(&ids, now);
         let known: Vec<String> = {
             let mut held = self.held();
             held.retain(|id, one| one.state != State::Waiting || ids.contains(id));
