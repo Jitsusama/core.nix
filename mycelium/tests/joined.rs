@@ -328,7 +328,7 @@ fn a_name_two_cells_go_by_but_for_its_case_ends_on_who_is_told() {
             said,
             format!(
                 "mycelium: {name} could be TWIN01 or twin01, and no word picks one of them \
-                 alone. It isn't the person's to mend: {TELLS}\n"
+                 alone. It isn't yours to mend: {TELLS}\n"
             ),
             "attach {name} ends on other words than who is told"
         );
