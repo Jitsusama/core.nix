@@ -33,8 +33,9 @@ use super::*;
 // node's wait, on one made as the node still said its words, on a
 // session still closing as its word is left, on the second session
 // of one carry, on a word the node took back or found gone, on one
-// it couldn't take back, and on a word the session's harness opens
-// nothing on.
+// it couldn't take back, on a word the session's harness opens
+// nothing on, and on a return noted of a carry begun before ones
+// noted already.
 mod ahead;
 mod amid;
 mod among;
@@ -42,6 +43,7 @@ mod aside;
 mod asked;
 mod closing;
 mod looked;
+mod older;
 mod owed;
 mod second;
 mod stopped;
