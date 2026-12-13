@@ -114,8 +114,8 @@ in
   # name, so one built some way this can't read fails here and doesn't
   # go unread. The Agents daemon's check holds its own flag to the same.
   # A path a program was built with is none of this check's: cadence
-  # reads the harness's mirror at one (its `landings.rs`), and turns
-  # with the move itself.
+  # reads the harness's mirror at one (its `landings/mirror.rs`), as
+  # the harness's own repository or as core's, whichever its main is.
   harness-install-is-said-once =
     let
       source = "git:example.org/someone/elsewhere";

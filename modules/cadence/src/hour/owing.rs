@@ -1144,12 +1144,16 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
             return false;
         }
         let open = format!("{what} · ");
+        // A hold that lasts is its owner's no more: they have done what
+        // they can, so its ask closes, as a finding's drag does, rather
+        // than going late beside their name. It is filed anew if the hold
+        // passes to one they can mend.
         return !measures
             .iter()
             .filter(|m| m.class == Class::Miss)
             .flat_map(|m| &m.behind)
             .filter_map(|line| line.strip_prefix(&open))
-            .any(|by| by.contains(HELD) == held);
+            .any(|by| by.contains(HELD) == held && !(held && held_for_good(by)));
     }
     // A finding's drag carries its owner and its short id, and is back in
     // once the findings measure, read, holds no line of it but one held for
@@ -5545,6 +5549,34 @@ mod tests {
         assert!(
             again.is_empty() && still == ["hour:miss-held:the map drew cells alone"],
             "a hold a second hour running was closed or told again: {again:?}, open {still:?}"
+        );
+        // A hold only the hour can mend keeps the ask, so a blind hour
+        // doesn't close it and file it again; one that lasts closes it.
+        let held_by = |why: &str| {
+            let mut held = measure("misses", Class::Miss, 1.0, Some(0.0));
+            held.behind = vec![format!(
+                "the map drew cells alone · WCJQSG{HELD}core #7{UNRUN}{why}"
+            )];
+            held
+        };
+        let open = |ledger: &[Entry]| ledger.iter().filter(|e| e.open).count();
+        file(
+            &mut ledger,
+            &[held_by("cadence can't see what runs here")],
+            "2026-11-17",
+            1600,
+        );
+        assert_eq!(
+            open(&ledger),
+            1,
+            "a hold the hour couldn't see through for an hour closed its owner's ask"
+        );
+        let lasting = "cadence can't see it installed until the harness installs from core";
+        let told = file(&mut ledger, &[held_by(lasting)], "2026-11-17", 1700);
+        assert!(
+            told.is_empty() && open(&ledger) == 0,
+            "a hold that lasts, which its owner can't mend, kept their ask open or asked \
+             them again: {told:?}"
         );
         let mut gone = measure("misses", Class::Miss, 1.0, Some(0.0));
         gone.behind = vec!["another miss · WCJQSG".to_owned()];

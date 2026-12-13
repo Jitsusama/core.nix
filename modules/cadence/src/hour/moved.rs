@@ -9,27 +9,18 @@ use std::process::Output;
 
 use crate::unasked;
 
-/// Where the harness's history is fetched from.
-pub(super) const HARNESS: &str = "https://github.com/Jitsusama/agentic-harness.pi";
-
 /// Whether the change `merge` merged, its second parent, changed after a
 /// round read `witness`, asked of a `clone` cadence keeps, made from
-/// `seed` when it has none and fetched from `origin`. `None` where git
+/// `origin` when it has none and fetched from it. `None` where git
 /// can't say, which goes to the journal with why. Only full commit names
 /// reach git, so none reads as an option.
-pub(super) fn moved(
-    clone: &Path,
-    seed: &str,
-    origin: &str,
-    merge: &str,
-    witness: &str,
-) -> Option<bool> {
+pub(super) fn moved(clone: &Path, origin: &str, merge: &str, witness: &str) -> Option<bool> {
     let sha = |name: &str| name.len() == 40 && name.bytes().all(|b| b.is_ascii_hexdigit());
     if !sha(merge) || !sha(witness) {
         eprintln!("cadence: rounds: {merge} or {witness} is no full commit name");
         return None;
     }
-    changed_since(clone, seed, origin, merge, witness)
+    changed_since(clone, origin, merge, witness)
         .inspect_err(|err| {
             eprintln!("cadence: rounds: can't tell whether {merge} moved after {witness}: {err}");
         })
@@ -53,17 +44,11 @@ pub(super) fn moved(
 /// clone's own refs keep up. Main goes to a ref of cadence's own, as the
 /// tick fetches core's main into the same clone and the two can't then
 /// meet on one lock.
-fn changed_since(
-    clone: &Path,
-    seed: &str,
-    origin: &str,
-    merge: &str,
-    witness: &str,
-) -> io::Result<bool> {
+fn changed_since(clone: &Path, origin: &str, merge: &str, witness: &str) -> io::Result<bool> {
     // A clone is made beside its place and moved in whole, so one there
     // is one finished.
     if !clone.exists() {
-        made(clone, seed)?;
+        made(clone, origin)?;
     }
     let kept = |name: &str| {
         let commit = format!("{name}^{{commit}}");
@@ -115,14 +100,32 @@ fn changed_since(
     }
 }
 
+/// Removes the clone of the harness's own repository the hour kept
+/// beside core's `clone`, and one left half made. Nothing reads either
+/// now that the harness's changes are core's, and nothing else would
+/// remove them: that repository's whole history, on every machine an
+/// hour ran on.
+pub(super) fn forget_the_harnesss(clone: &Path) {
+    for left in ["harness.git", "harness.making"] {
+        let at = clone.with_file_name(left);
+        if at.exists()
+            && let Err(error) = fs::remove_dir_all(&at)
+        {
+            eprintln!(
+                "cadence: rounds: couldn't remove {}, a clone nothing reads: {error}",
+                at.display()
+            );
+        }
+    }
+}
+
 /// Where a fetch puts its origin's main in a clone.
 pub(super) const MAIN: &str = "+refs/heads/main:refs/remotes/cadence/main";
 
-/// Clones `seed` bare into `clone`, by way of a folder beside it, so a
+/// Clones `origin` bare into `clone`, by way of a folder beside it, so a
 /// clone killed part way leaves nothing that reads as one, and the next
-/// clears it. A seed on this machine copies in seconds what a fetch would
-/// bring over the network.
-fn made(clone: &Path, seed: &str) -> io::Result<()> {
+/// clears it.
+fn made(clone: &Path, origin: &str) -> io::Result<()> {
     let making = clone.with_extension("making");
     if making.exists() {
         fs::remove_dir_all(&making)?;
@@ -132,7 +135,7 @@ fn made(clone: &Path, seed: &str) -> io::Result<()> {
     git(
         at,
         "cloning",
-        &["clone", "--bare", "--quiet", "--no-tags", seed, &into],
+        &["clone", "--bare", "--quiet", "--no-tags", origin, &into],
     )?;
     fs::rename(&making, clone)
 }
@@ -183,32 +186,9 @@ fn failed(step: &str, out: &Output) -> io::Error {
 #[cfg(test)]
 pub(super) mod tests {
     use std::path::PathBuf;
-    use std::process::Command;
 
     use super::*;
-
-    /// Runs git in `at` with a config of its own, so the test reads and
-    /// signs with nobody's, giving what it printed.
-    pub(in crate::hour) fn git(at: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(at)
-            .args(args)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_NAME", "here")
-            .env("GIT_AUTHOR_EMAIL", "here@example.org")
-            .env("GIT_COMMITTER_NAME", "here")
-            .env("GIT_COMMITTER_EMAIL", "here@example.org")
-            .output()
-            .expect("git runs");
-        assert!(
-            out.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        String::from_utf8_lossy(&out.stdout).trim().to_owned()
-    }
+    use crate::axes::landings::mirror::tests::git;
 
     /// Commits `text` as `file` in `at`, giving the commit. Its message
     /// names the branch, so one edit made on two in the same second is two
@@ -334,7 +314,7 @@ pub(super) mod tests {
             ),
         ];
         for (case, (merge, read)) in &cases {
-            assert_eq!(moved(dir, url, url, merge, read), Some(false), "{case}");
+            assert_eq!(moved(dir, url, merge, read), Some(false), "{case}");
         }
     }
 
@@ -377,7 +357,7 @@ pub(super) mod tests {
             ),
         ];
         for (case, (merge, read)) in &cases {
-            assert_eq!(moved(dir, url, url, merge, read), Some(true), "{case}");
+            assert_eq!(moved(dir, url, merge, read), Some(true), "{case}");
         }
     }
 
@@ -399,7 +379,7 @@ pub(super) mod tests {
             ),
         ];
         for (case, (merge, read)) in &cases {
-            assert_eq!(moved(dir, url, url, merge, read), None, "{case}");
+            assert_eq!(moved(dir, url, merge, read), None, "{case}");
         }
     }
 
@@ -414,7 +394,7 @@ pub(super) mod tests {
         git(root.path(), &["clone", "-q", "--bare", url, &at]);
         let (merge, read) = &merged(dir, "re", ("re", "re"), ("main", "re"), &rebase);
         assert_eq!(
-            moved(early, url, url, merge, read),
+            moved(early, url, merge, read),
             Some(false),
             "a merge fetched"
         );
@@ -433,48 +413,51 @@ pub(super) mod tests {
             &["clone", "-q", "--bare", "--single-branch", url, &at],
         );
         assert_eq!(
-            moved(there, url, url, merge, read),
+            moved(there, url, merge, read),
             Some(false),
             "a witness fetched"
         );
         let fresh = &root.path().join("fresh");
-        assert_eq!(
-            moved(fresh, url, url, merge, read),
-            Some(false),
-            "a clone made"
+        assert_eq!(moved(fresh, url, merge, read), Some(false), "a clone made");
+        // The harness's old clone beside core's goes, and nothing else.
+        let core = root.path().join("core.git");
+        for left in ["harness.git", "harness.making", "harness.kept"] {
+            std::fs::create_dir_all(root.path().join(left).join("objects")).expect("a clone");
+        }
+        forget_the_harnesss(&core);
+        let stands = |name: &str| root.path().join(name).exists();
+        assert!(
+            !stands("harness.git") && !stands("harness.making"),
+            "the harness's old clone, or one half made, was left"
         );
-        // Made from a seed that lacks the witness, it's fetched from origin.
-        let seeded = &root.path().join("seeded");
-        let seed = format!("file://{}", there.display());
-        assert_eq!(
-            moved(seeded, &seed, url, merge, read),
-            Some(false),
-            "a clone made from its seed and fetched from its origin"
+        assert!(
+            stands("harness.kept") && fresh.exists(),
+            "a folder that isn't the harness's old clone was removed with it"
         );
         let half = &root.path().join("half");
         let left = half.with_extension("making");
         std::fs::create_dir(&left).expect("a folder");
         std::fs::write(left.join("objects"), "").expect("a stray file");
         assert_eq!(
-            moved(half, url, url, merge, read),
+            moved(half, url, merge, read),
             Some(false),
             "a clone killed part way made again"
         );
         // Its origin answers, and has no such commit.
         assert_eq!(
-            moved(there, url, url, merge, &"0".repeat(40)),
+            moved(there, url, merge, &"0".repeat(40)),
             None,
             "a witness nobody has"
         );
         // main reads as a commit, so only the guard keeps either from git.
         let last = git(dir, &["rev-parse", "main^2"]);
         assert_eq!(
-            moved(dir, url, url, merge, "main"),
+            moved(dir, url, merge, "main"),
             None,
             "a witness that's no name"
         );
         assert_eq!(
-            moved(dir, url, url, "main", &last),
+            moved(dir, url, "main", &last),
             None,
             "a merge that's no name"
         );
