@@ -185,9 +185,25 @@ QtObject {
                 " | zzzzzzzz (cut, of 4977 characters)", 2008, "yyyy (cut, of 2001 characters)",
                 silent, silent, "fault | a signal ended it; pi-here: nothing was marked",
                 "fault | a signal ended it; it left nothing on stderr or stdout"]);
-        Expect.same("a press found no door to ask only where it ended as say-back does for "
-            + "that", [69, 20, 1, "69"].map(code => AwayMark.doorless(code)),
-            [true, false, false, false]);
+        // The door's every exit passes through say-back, and 69 is any
+        // command's for what it needs not answering: read by the number
+        // alone, a door that ended so had the row forget a door that
+        // stood there (a council, 2026-12-13).
+        const doorless = (code, err, signalled) => {
+            const one = AwayMark.pressed(code, "", err, signalled);
+            return `${one.kind} | ${one.doorless === true}`;
+        };
+        Expect.same("a press found no door to ask only where it ended 69 under say-back's "
+            + "name on stderr's last line: the same exit under the door's name, under none, "
+            + "with say-back's line not the last or its name not first, or by a signal, is a "
+            + "fault, and no other exit under say-back's name says so",
+            [doorless(69, "say-back: no door here"), doorless(69, "pi-here: no node"),
+                doorless(69, ""), doorless(69, "say-back: no door here\nNode.js v22"),
+                doorless(69, "say-back: no door here", true),
+                doorless(20, "say-back: no door here"), doorless("69", "say-back: no door"),
+                doorless(69, "pi-here: it said say-back: no door")],
+            ["refused | true", "fault | false", "fault | false", "fault | false",
+                "fault | false", "refused | false", "fault | false", "fault | false"]);
         const words = {
             holds: "holds", soundless: "soundless", asking: "asking", told: "told",
             refused: "refused"

@@ -33,10 +33,15 @@
 # vocabulary with the mark's own words taken out, put where the shell
 # reads its words, with MARKED_AWAY_WORDS naming that stage.
 #
-# A test that waits on the piece is ended by a bound of sixty seconds,
-# and one ended so once failed with no word of its own (a council,
-# 2026-12-13): that it was the bound is said, and the log's last line
-# that opens "marked-away-unsaid: waiting" names what was waited on.
+# Each test is ended by a bound of sixty seconds, and one ended so once
+# failed with no word of its own (a council, 2026-12-13): that it was
+# the bound is said after the log, where a failed build's last lines
+# show it, with the last thing the test said it waited on, which each
+# test that waits says as it takes a wait up, or that it said none, as
+# the clock's test never does. What is said of a bound is held first,
+# over a log stood in, since no run that passes reaches it (a later
+# council, that day); that timeout ends a test at the bound with 124 is
+# read, not run.
 #
 # Usage: marked-away-said.sh QS BARE, QS being Quickshell's own program
 # and BARE the vocabulary's file.
@@ -45,20 +50,85 @@ set -euo pipefail
 qs=$1
 bare=$2
 
+bound=60
+waiting='marked-away[a-z-]*: waiting on the piece[^[:cntrl:]]*'
+
+# Leaves in ./waited the last wait the log in ./heard names, nothing
+# where it names none.
+waited() {
+  grep -a -o -E "$waiting" heard > waits || true
+  tail -n 1 waits > waited
+}
+
+# What is said of a test's end (its exit, then its file), its log in
+# ./heard: nothing where it ended well, and otherwise the log, and after
+# it, where the bound ended it, that it did and the last wait the log
+# names.
+ended() {
+  local last
+  if [ "$1" -eq 0 ]; then
+    return 0
+  fi
+  cat heard
+  if [ "$1" -eq 124 ]; then
+    waited
+    last=$(cat waited)
+    echo "FAIL $2 was stopped at its bound of $bound seconds; the last it said it waited" \
+      "on: ${last:-nothing, it said no wait}" >&2
+  fi
+}
+
 # Runs the test in the file named, its log kept in ./heard.
 ran() {
-  local ended=0
-  timeout 60 "$qs" -p "$1" > heard 2>&1 || ended=$?
-  if [ "$ended" -eq 124 ]; then
-    echo "FAIL $1 was stopped at its bound of 60 seconds, still waiting on the piece" >&2
-  fi
-  if [ "$ended" -ne 0 ]; then
-    cat heard
+  local code=0
+  timeout "$bound" "$qs" -p "$1" > heard 2>&1 || code=$?
+  ended "$code" "$1"
+  if [ "$code" -ne 0 ]; then
     exit 1
   fi
 }
 
+printf '%s\n' 'marked-away: waiting on the piece for a door' 'launcher: a line between' \
+  'marked-away-unsaid: waiting on the piece for step 3: a stood-in step' 'a last line' > heard
+ended 124 stood.qml > bound.said 2>&1
+{
+  ended 124 stood.qml > /dev/null
+  echo 'no wait is named here' > heard
+  ended 124 still.qml > /dev/null
+  ended 1 failed.qml > /dev/null
+  ended 0 passed.qml >&2
+} 2> bound.last
+if ! diff bound.last - << LINES; then
+FAIL stood.qml was stopped at its bound of 60 seconds; the last it said it waited on: \
+marked-away-unsaid: waiting on the piece for step 3: a stood-in step
+FAIL still.qml was stopped at its bound of 60 seconds; the last it said it waited on: \
+nothing, it said no wait
+LINES
+  echo "FAIL said of tests the bound ended the lines above marked <, meant those marked >:" \
+    "one for each of two the bound ended, the last wait its log names or that it names" \
+    "none, and none for a test that failed in its own time or passed" >&2
+  exit 1
+fi
+last=$(tail -n 1 bound.said)
+if [ "$last" = "a last line" ]; then
+  echo "FAIL said that the bound ended a test before its log, where a failed build's last" \
+    "lines don't show it" >&2
+  exit 1
+fi
+
 ran shell.qml
+
+# The press's test names each wait as it takes one up, which the bound's
+# line is read from: its last is the last press the cases make.
+waited
+last=$(cat waited)
+meant="marked-away: waiting on the piece for a press to end over"
+meant="$meant this is a cloud machine: press it there 21"
+if [ "$last" != "$meant" ]; then
+  echo "FAIL the press's test last said it waited on \"$last\", meant \"$meant\"" >&2
+  cat heard
+  exit 1
+fi
 
 # grep exits 1 where it finds none, which is an answer here.
 press="launcher: (said back at the desk|the press to say he's back ended)"
@@ -73,6 +143,7 @@ $ended -1 by a fault: couldn't be started
 $ended 20: the mark was made again
 $ended 1: nothing was marked: an older door
 $ended 1 by a fault: file:///stood/pi-here.ts:3 | SyntaxError: stood in | Node.js v22
+$ended 69: no door here: tell a session you are back
 $ended 69: no door here: tell a session you are back
 $ended -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $ended 21: this is a cloud machine: press it there
