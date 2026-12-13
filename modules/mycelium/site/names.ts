@@ -79,9 +79,17 @@ const SAID = { rest: 28, whole: 64, shorter: 20 } as const;
  */
 const SEEN = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+/**
+ * A text whose every unit is a character of its own: Latin letters, plain
+ * or accented as one, digits and marks, none that joins the one before it.
+ * Most names are, and telling a text's characters apart costs enough that
+ * a fleet's names, each cut in several rooms at every drawing, showed it.
+ */
+const PLAIN = /^[\u0020-\u024f]*$/u;
+
 /** The characters of `text`, as a reader sees them. */
 const lettersOf = (text: string): string[] =>
-  Array.from(SEEN.segment(text), (each) => each.segment);
+  PLAIN.test(text) ? [...text] : Array.from(SEEN.segment(text), (each) => each.segment);
 
 /**
  * `text` in at most `room` characters: whole where it fits, else its words

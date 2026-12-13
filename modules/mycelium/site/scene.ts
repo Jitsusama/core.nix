@@ -4,6 +4,7 @@
 // view alone, apart from the page that then draws it, so each can be tried
 // alone.
 
+import { apart, type Part, saidIn } from "./alike.ts";
 import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
 import { bowed, type Line, type Point, quadAt, type Run, straight, stretchIn } from "./lines.ts";
 import { brief, SAID, telling } from "./names.ts";
@@ -388,8 +389,9 @@ interface Standing {
  * Each name `scene` says and where: those that stand, each keeping the
  * spot it had while that is clear, then the cursor's own over them
  * (own.ts), to which its own standing name and each it would crowd give
- * way; one that gave way is said again where a place still holds it.
- * Answers the spots the standing names took, to be kept, and
+ * way; one that gave way is said again where a place still holds it. Of
+ * the names cut to the same words each says what sets it apart
+ * (alike.ts). Answers the spots the standing names took, to be kept, and
  * the quiet names of a closer view, which come closer with him.
  */
 function saidOf(
@@ -434,28 +436,53 @@ function saidOf(
     return [here || ringed ? { ...plain, sub: under, most } : { ...plain, sub: under, ...quiet }];
   };
   const wholeOf = (id: string): string => web.marks.get(id)?.cell?.short ?? "";
+  /** The rooms a name may be said in: one that needs him is cut shorter sooner than go unsaid. */
+  const roomsOf = (each: Asked): number[] => (each.minor ? [SAID.rest] : [SAID.rest, SAID.shorter]);
   /**
-   * A name as its cuts, the longest first: one that needs him is cut shorter sooner than
-   * go unsaid, and no name is said as one word and an ellipsis, its ring, the foot's count
-   * and `n` saying more, but one with no word's end to be cut at; where its longest cut
-   * tells too little, no shorter one is tried.
+   * A name as its cuts, the longest first: no name is said as one word and an ellipsis,
+   * its ring, the foot's count and `n` saying more, but one with no word's end to be cut
+   * at; where its longest cut tells too little, no shorter one is tried. One whose opening
+   * is left out (`part`) and then tells too little is cut at its end, as it is alone.
    */
-  const cutsOf = (each: Asked): Asked[] => {
-    const whole = wholeOf(each.id) || each.words;
-    const rooms = each.minor ? [SAID.rest] : [SAID.rest, SAID.shorter];
-    const cuts = rooms.map((room) => brief(whole, room));
-    const tells = (words: string): boolean => telling(words, whole);
-    return cuts
+  const cutsOf = (each: Asked, part: Part | undefined): Asked[] => {
+    const from = part ?? { lead: "", words: wholeOf(each.id) || each.words };
+    const cuts = roomsOf(each).map((room) => saidIn(from, room));
+    const tells = (words: string): boolean => telling(words.slice(from.lead.length), from.words);
+    const said = cuts
       .filter((words, at) => tells(cuts[0] ?? "") && tells(words) && cuts.indexOf(words) === at)
       .map((words) => ({ ...each, words }));
+    return said.length === 0 && part !== undefined ? cutsOf(each, undefined) : said;
   };
   const came = cameTo(scene, on.came);
   const listed = askedOf(scene, on.shown, came);
-  const byId = new Map(listed.map((each) => [each.id, cutsOf(each)]));
+  const told = apart(
+    listed.map((each) => ({ id: each.id, whole: wholeOf(each.id), rooms: roomsOf(each) })),
+  );
+  const byId = new Map(listed.map((each) => [each.id, cutsOf(each, told.get(each.id))]));
   const namings = (id: string): Naming[] =>
     (byId.get(id) ?? []).flatMap((each) => namingOf(each, classesOf(each)));
   const asked = listed.map(({ id }) => id).filter((id) => (byId.get(id)?.length ?? 0) > 0);
-  const standing = placedCuts(asked.map(namings), among, on.kept);
+  let standing = placedCuts(asked.map(namings), among, on.kept);
+  // One whose opening was left out, and that stands with none it was cut alike to, is cut
+  // at its end as any name alone is, where that stands clear too.
+  for (const { id } of standing.filter((each) => told.has(each.id))) {
+    const others = standing.filter((other) => other.id !== id);
+    const each = listed.find((name) => name.id === id);
+    const alike = (other: Named): boolean => told.get(id)?.alike.includes(other.id) === true;
+    if (each !== undefined && !others.some(alike)) {
+      const whole = cutsOf(each, undefined);
+      const again = placedCuts(
+        [whole.flatMap((words) => namingOf(words, classesOf(words)))],
+        among,
+        on.kept,
+        others,
+      );
+      if (again.length > 0) {
+        byId.set(id, whole);
+        standing = standing.map((was) => (was.id === id ? (again[0] ?? was) : was));
+      }
+    }
+  }
   const here = `lbl ${open === null ? "here" : "here near"}`;
   const own = cursorAsked(scene);
   // A mark that talks with no one and wears no ring is small and faint, in the open ground
