@@ -5142,8 +5142,8 @@ pub(crate) mod tests {
 
     #[test]
     fn the_seed_names_where_it_came_from_only_by_address() {
-        // A quest's id is a cell to tie to, but not an address, so the
-        // seed leaves it out, and a harness reading the seed ties none.
+        // A quest's id names a cell, but is no address, so the seed
+        // leaves it out and the first words alone name that cell.
         for not in ["QEST-20261116-42P0R4", &"A".repeat(33)] {
             assert_eq!(
                 seed_read(&words("make tea"), Some(not)),
@@ -5154,7 +5154,7 @@ pub(crate) mod tests {
                 seeded(&words("make tea"), Some(not), None, ID).left_out,
                 [format!(
                     "its seed leaves out the cell it came from: {not:?} isn't an address, so \
-                     a harness making the quest from the seed leaves it untied to that cell"
+                     only its first words name that cell"
                 )],
                 "the node's log says so"
             );
@@ -5368,8 +5368,7 @@ pub(crate) mod tests {
             String::from_utf8(log).expect("words"),
             format!(
                 "sprout {ID} on osprey, held as 5e55: its seed leaves out the cell it came \
-                 from: \"QEST-1\" isn't an address, so a harness making the quest from the \
-                 seed leaves it untied to that cell\n"
+                 from: \"QEST-1\" isn't an address, so only its first words name that cell\n"
             ),
             "one line, naming the machine it started on"
         );
