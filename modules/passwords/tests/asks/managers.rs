@@ -93,20 +93,22 @@ fn a_release_whose_manager_stops_says_to_ask_again_once_and_then_tell() {
         "the journal's line for a release whose manager stopped: {logged}"
     );
     // The reading of his yes went the same way round, and is counted
-    // from nothing else: what is said in its place names the ask and
-    // how it ended, where it said only that the journal couldn't be
-    // told (a council, 2026-12-13).
+    // from nothing else: what is said in its place is the journal's
+    // reason, then the reading's own words in quotes, so its word
+    // for a yes taken doesn't read as a value released beside the
+    // line above, and the fields health counts from (two councils,
+    // 2026-12-13).
     let lost: Vec<&str> = logged
         .lines()
-        .filter(|line| line.contains("can't tell the journal"))
+        .filter(|line| line.contains("the journal didn't take"))
         .collect();
     assert!(
         lost.len() == 1
-            && lost[0].starts_with(&format!(
-                "<4>secret-asks: can't tell the journal of {id} released: "
-            )),
-        "what is said of the one reading the journal didn't take doesn't name its ask and how \
-         it ended: {lost:?}"
+            && lost[0].starts_with("<4>secret-asks: the journal didn't take a line: ")
+            && lost[0].contains(&format!("; the line said \"{id} released\" ASK_ITEM_HASH="))
+            && lost[0].contains(" ASK_ARGV_HASH="),
+        "what is said of the one reading the journal didn't take doesn't say its reason, its \
+         own words in quotes and what it is counted from: {lost:?}"
     );
 }
 
