@@ -187,12 +187,6 @@ impl<S: Store> Shared<S> {
                     // limits have room, and said so to whoever is
                     // told it rests closed.
                     let owed = Owed::of(&why, room);
-                    if owed == Owed::Unkept {
-                        said!(
-                            "{shown} is asked no start again: the limits pacing agents said \
-                             no minute this node can keep for when they have room"
-                        );
-                    }
                     here.held.extend(owed.held(id));
                     here.not.push((address, owed.said(&why, &self.machine)));
                 }
@@ -501,11 +495,9 @@ enum Owed {
     /// go, or once whether it stands can be told.
     Stop,
     /// That start from this whole minute on, when the limits pacing
-    /// agents said there is room ([`to_the_minute`]).
+    /// agents said there is room ([`to_the_minute`]), or from now
+    /// where they said no minute a node can keep.
     From(jiff::Timestamp),
-    /// Nothing, though the limits pacing agents refused it: they
-    /// said no minute this node can keep, so it is asked no more.
-    Unkept,
 }
 
 impl Owed {
@@ -516,7 +508,17 @@ impl Owed {
         if stopped_for_an_agent(why) {
             Self::Stop
         } else if paced_for_an_agent(why) {
-            (room.and_then(to_the_minute)).map_or(Self::Unkept, Self::From)
+            // The limits say a time with each refusal of theirs. Left
+            // owed nothing where none reaches here, or one that is no
+            // time, the session would rest closed for good: it is
+            // owed from now, and the next look asks.
+            let now = jiff::Timestamp::now();
+            let minute = room.and_then(to_the_minute);
+            Self::From(
+                minute
+                    .or_else(|| to_the_minute(now.as_millisecond()))
+                    .unwrap_or(now),
+            )
         } else {
             Self::Nothing
         }
@@ -528,7 +530,7 @@ impl Owed {
     /// nothing is owed.
     fn held(self, id: &str) -> Option<(String, Option<jiff::Timestamp>)> {
         match self {
-            Self::Nothing | Self::Unkept => None,
+            Self::Nothing => None,
             Self::Stop => Some((id.to_owned(), None)),
             Self::From(minute) => Some((id.to_owned(), Some(minute))),
         }
@@ -539,15 +541,15 @@ impl Owed {
     /// their asker what to do, in the second person, and the asker
     /// was the node of `machine`: those endings are left off, and in
     /// their place it says that that node asks again by itself and
-    /// when, or that it doesn't. The machine is said by its name,
+    /// when. The machine is said by its name,
     /// since whoever is told may stand on another, and a minute in
     /// UTC with its `Z`, since they may be in another zone. Where
     /// whether the stop stands can't be told the refusal ends in no
     /// order, and says the path and the fault: after it the telling
-    /// says that the node asks again once it can tell, and what
-    /// mends it and on which machine, since until 12 December 2026
-    /// it was said bare and read as a session closed for good. Any
-    /// other refusal is said as it is. What it gives: nobody told
+    /// says that the node asks again once it can tell, what mends
+    /// it, on which machine and whose that is to do, since said
+    /// bare it read as a session closed for good. Any other
+    /// refusal is said as it is. What it gives: nobody told
     /// of the session reads an order given to the node as one to
     /// them, and each reads whether anything is left for them to
     /// do.
@@ -563,10 +565,14 @@ impl Owed {
                  after the person resumes them, so nothing is asked of whoever reads this",
                 bare(starts::STOPPED_FOR_AN_AGENT)
             ),
+            // The fault is the system's own words, which may end in
+            // a full stop of their own.
             Self::Stop if why.starts_with(starts::UNTOLD_FOR_AN_AGENT) => format!(
-                "{why}. {asked}: it asks it again by itself at its first look after it can \
+                "{}. {asked}: it asks it again by itself at its first look after it can \
                  read that path and finds no stop there. Making the path one {machine}'s \
-                 node can read mends it; no call of mycelium's does: {}",
+                 node can read mends it, which is for whoever keeps {machine} to do; no \
+                 call of mycelium's does: {}",
+                why.trim_end_matches('.'),
                 crate::acts::TELLS
             ),
             Self::Nothing | Self::Stop => why.to_owned(),
@@ -576,12 +582,88 @@ impl Owed {
                 bare(starts::PACED_FOR_AN_AGENT),
                 minute.strftime("%H:%MZ")
             ),
-            Self::Unkept => format!(
-                "{} {asked} and was told no minute it can keep, so it asks it no more; no \
-                 call of mycelium's mends that: {}",
-                bare(starts::PACED_FOR_AN_AGENT),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The limits' refusal of the start that brings a session back
+    // and the minute they would let it were read under two takings
+    // of the book's lock. A start that failed between the two left
+    // room, so the refusal stood with no minute beside it, and the
+    // session was kept as owed nothing and told it is asked no
+    // more: closed for good, though the limits would let it at
+    // once. What that reading left is laid here as it reached this
+    // unit, the limits' refusal and no minute, or one that is no
+    // time: the start is owed from the whole minute at or after
+    // now, so the next look asks it, and the telling says so.
+    #[test]
+    fn a_return_the_limits_refuse_with_no_minute_said_is_owed_its_start_from_now() {
+        let why = format!(
+            "agents filled their hour; there is room again in 5 minutes, at 10:05, so ask \
+             again then. {}",
+            starts::PACED_FOR_AN_AGENT
+        );
+        let up = jiff::TimestampRound::new()
+            .smallest(jiff::Unit::Minute)
+            .mode(jiff::RoundMode::Ceil);
+        for (case, said) in [("no minute", None), ("one that is no time", Some(i64::MAX))] {
+            let before = jiff::Timestamp::now().round(up).expect("a whole minute");
+            let owed = Owed::of(&why, said);
+            let after = jiff::Timestamp::now().round(up).expect("a whole minute");
+            let kept = owed.held("s-harbour");
+            let Some((id, Some(minute))) = kept else {
+                panic!("with {case}, it is kept as owed its start from a minute: {kept:?}");
+            };
+            assert_eq!(id, "s-harbour", "with {case}, kept by its session's id");
+            assert!(
+                minute >= before,
+                "with {case}, owed from no earlier than the minute at or after now, {before}: \
+                 {minute}"
+            );
+            assert!(
+                minute <= after,
+                "with {case}, owed from no later than the minute at or after now, {after}: \
+                 {minute}"
+            );
+            assert_eq!(
+                owed.said(&why, "skiff"),
+                format!(
+                    "agents filled their hour; there is room again in 5 minutes, at 10:05, so \
+                     ask again then. That was said to skiff's node, which asked the start: it \
+                     asks it again by itself at its first look from {} on, so nothing is asked \
+                     of whoever reads this",
+                    minute.strftime("%H:%MZ")
+                ),
+                "with {case}, whoever answers for it is told that its node asks again"
+            );
+        }
+    }
+
+    // The fault such a refusal ends in is the system's own words,
+    // and some end in a full stop of their own: the telling goes
+    // on after one stop, not two.
+    #[test]
+    fn a_fault_that_ends_in_a_full_stop_is_told_with_one_stop_after_it() {
+        let why = format!(
+            "{}/basin/starts.stopped: the folder is gone.",
+            starts::UNTOLD_FOR_AN_AGENT
+        );
+        assert_eq!(
+            Owed::of(&why, None).said(&why, "skiff"),
+            format!(
+                "{}/basin/starts.stopped: the folder is gone. That was said to skiff's node, \
+                 which asked the start: it asks it again by itself at its first look after \
+                 it can read that path and finds no stop there. Making the path one skiff's \
+                 node can read mends it, which is for whoever keeps skiff to do; no call of \
+                 mycelium's does: {}",
+                starts::UNTOLD_FOR_AN_AGENT,
                 crate::acts::TELLS
             ),
-        }
+            "told with the one stop between the fault and what follows it"
+        );
     }
 }

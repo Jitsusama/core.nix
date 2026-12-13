@@ -36,8 +36,11 @@ use crate::record::{Session, State};
 use crate::wire::By;
 
 mod lives;
+mod named;
 mod new_pi;
 
+pub(super) use named::found_asking;
+pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;
 
 #[cfg(test)]
@@ -730,106 +733,6 @@ impl Admitted {
     }
 }
 
-/// Who started each session a node's book of starts names, as
-/// [`Starts::starters`] read it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Starters(BTreeMap<(String, String), String>);
-
-impl Starters {
-    /// The cell that started the session held as `held` on `machine`, if
-    /// the book names one.
-    #[must_use]
-    pub fn of(&self, machine: &str, held: &str) -> Option<&str> {
-        self.0
-            .get(&(machine.to_owned(), held.to_owned()))
-            .map(String::as_str)
-    }
-
-    /// These starters but for each hold that more than one of `claims`,
-    /// each a living session's machine and hold, names, since the book
-    /// can't say which of its claimants it started.
-    #[must_use]
-    pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
-        unshared(&mut self.0, claims);
-        self
-    }
-}
-
-/// What the newest start of a session named of it, as its node's book
-/// keeps it: what it is called on the map, whose work it does as its
-/// asker said, and the quest its proven starter worked on.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Naming {
-    /// What its cell is called in place of its window's name.
-    pub title: Option<String>,
-    /// The cell its asker named as owning the work.
-    pub owner: Option<String>,
-    /// The quest its starter worked on as it asked.
-    pub quest: Option<String>,
-    /// Who its asker said asked for its cell.
-    pub made_by: Option<crate::wire::Maker>,
-    /// Who the node that counted it found asking it, apart from what
-    /// its asker said: this node's own judgement of a start it
-    /// counted, and of one relayed here what its maker's node said.
-    pub asked_by: Option<crate::wire::Maker>,
-}
-
-/// Who a node that judged a start's asker `by` at its own socket
-/// found asking it: the person, or the cell `started_by` an agent's
-/// start counted toward, where that could be an address
-/// ([`crate::wire::Maker::fit`]); nobody for an agent's no session
-/// claimed. A claim proves nothing, and the person is what a node
-/// takes its asker for where nothing says otherwise, so this is a
-/// reading to count and draw by and never a proof.
-pub(super) fn found_asking(by: By, started_by: Option<&str>) -> Option<crate::wire::Maker> {
-    use crate::wire::Maker;
-    match (by, started_by) {
-        (By::Person, _) => Some(Maker::Person),
-        (By::Agent(_), Some(cell)) => Maker::Cell(cell.to_owned()).fit(),
-        (By::Agent(_), None) => None,
-    }
-}
-
-/// What each session a node's book of starts names, as
-/// [`Starts::named`] read it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Named(BTreeMap<(String, String), Naming>);
-
-impl Named {
-    /// What the start of the session held as `held` on `machine` named of
-    /// it, if the book keeps anything.
-    #[must_use]
-    pub fn of(&self, machine: &str, held: &str) -> Option<&Naming> {
-        self.0.get(&(machine.to_owned(), held.to_owned()))
-    }
-
-    /// These but for each hold that more than one of `claims` names, as
-    /// [`Starters::but_shared`] holds starters, since the book can't say
-    /// which of its claimants it started.
-    #[must_use]
-    pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
-        unshared(&mut self.0, claims);
-        self
-    }
-}
-
-/// `booked` but for each hold that more than one of `claims`, each a
-/// living session's machine and hold, names.
-fn unshared<'a, V>(
-    booked: &mut BTreeMap<(String, String), V>,
-    claims: impl IntoIterator<Item = (&'a str, &'a str)>,
-) {
-    let mut claimed: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-    for claim in claims {
-        *claimed.entry(claim).or_default() += 1;
-    }
-    booked.retain(|(machine, held), _| {
-        claimed
-            .get(&(machine.as_str(), held.as_str()))
-            .is_none_or(|claimants| *claimants < 2)
-    });
-}
-
 /// The node's book of starts.
 #[derive(Debug)]
 pub struct Starts {
@@ -1005,24 +908,40 @@ impl Starts {
     ///
     /// Why it is refused.
     pub fn admit(&self, asked: Kept) -> Result<Admitted, String> {
+        self.admit_or_when(asked).map_err(|(why, _)| why)
+    }
+
+    /// [`Self::admit`], a refusal answered with when the limits that
+    /// made it would let the start, in milliseconds since the epoch,
+    /// where it is they that refuse it: both are one reading, under
+    /// the taking of the book's lock that judged the start. Read by
+    /// a second taking ([`Self::room`]), a start kept as failed
+    /// between the two left room, and the refusal stood with no time
+    /// beside it.
+    ///
+    /// # Errors
+    ///
+    /// Why it is refused, and when the limits would let it.
+    pub fn admit_or_when(&self, asked: Kept) -> Result<Admitted, (String, Option<i64>)> {
         let mut asked = bounded(asked);
-        let refused = {
+        let (why, room) = {
             let mut book = self.lock();
-            let refused = Self::coming_back(&book, &asked).or_else(|| {
+            let coming_back = Self::coming_back(&book, &asked).map(|why| (why, None));
+            let refused = coming_back.or_else(|| {
                 Self::once_an_hour(&book, &mut asked);
-                self.refusal(&book, &asked, asked.at).map(|(why, _)| why)
+                self.refusal(&book, &asked, asked.at)
             });
-            if refused.is_none() {
+            let Some(refused) = refused else {
                 let id = book.next;
                 book.next += 1;
                 book.going.push((id, asked.clone()));
                 return Ok(Admitted { id, asked });
-            }
+            };
             refused
         };
-        asked.refused.clone_from(&refused);
+        asked.refused = Some(why.clone());
         self.keep_line(&mut self.lock(), asked);
-        Err(refused.unwrap_or_default())
+        Err((why, room))
     }
 
     /// Which of `asked` would be refused first as [`Self::admit`] judges
