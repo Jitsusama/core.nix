@@ -460,7 +460,9 @@ file's count of lines naming what builds on core to a kept figure: two
 changes that each lower one file's figure by a line pass apart and fail
 together, as two do that lower one row of `stands-alone-dated`, which
 holds each file taken in while it still names such a word to a row of
-its lines and the day they are gone by. The last is
+its lines and the day they are gone by, and `stands-alone` itself, which
+lets no file name such a word: a change that adds a word to its list
+and one that says that word pass apart and fail together. The last is
 `disk-account-resolves-the-guards-crates-as-the-guard-does`, which reads
 two locks and the manifests between them and builds no package: a
 change that takes a crate out of the guard's manifest and one that
