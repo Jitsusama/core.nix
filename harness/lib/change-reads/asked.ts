@@ -12,11 +12,24 @@
 /**
  * What ends a word of a command, as a pattern's lookahead: a blank,
  * the command's end, a redirect, or the bracket or backtick closing
- * a substitution. A number or a flag is whole only before one, so
- * digits the shell joins to more, as a branch's `12-mend`, are no
- * number.
+ * a substitution. A flag or a repository's name is whole only before
+ * one.
  */
 export const ENDS_A_WORD = String.raw`(?=[\s;&|)<>\`]|$)`;
+
+/**
+ * What ends a change's number, as a pattern's lookahead: what ends a
+ * word, but for a redirect, since digits hard against one are the
+ * shell's descriptor, as the 2 of `2>&1`. So digits the shell joins
+ * to more, as a branch's `12-mend`, are no number either.
+ */
+export const ENDS_A_NUMBER = String.raw`(?=[\s;&|)\`]|$)`;
+
+/**
+ * Where a program's name starts, as a pattern's lookbehind: not
+ * inside a longer name, so `fake-gh` is not `gh` and `./gh` is.
+ */
+export const STARTS_A_PROGRAM = String.raw`(?<![\w.-])`;
 
 /** A `view` asked for a change's comments, or to open it in a browser. */
 const VIEWS_ELSE = new RegExp(

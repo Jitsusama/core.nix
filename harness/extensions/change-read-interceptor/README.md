@@ -76,8 +76,11 @@ none of the change's state.
 
 A read whose change its words don't name is passed over: a number
 xargs fills in, digits the shell joins to more, as the branch in
-`gh pr view 12-mend`, `gh pr view` taking its repository from the
-folder, or one naming two repositories that differ. So is a call that reads more than three changes, of one
+`gh pr view 12-mend`, or hard against a redirect, as the descriptor
+in `gh pr checks 2>&1`, `gh pr view` taking its repository from the
+folder, one naming two repositories that differ or one it can't
+read, or one whose `GH_HOST` is set to another host than GitHub's.
+So is a call that reads more than three changes, of one
 host or across every host, a sweep rather than a wait. A read made
 inside a codemode script is not seen, and neither is the review
 tool's own, whose `watch` already waits this way.

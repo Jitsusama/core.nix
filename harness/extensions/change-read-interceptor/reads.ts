@@ -24,8 +24,10 @@
 import {
 	type ChangeRead,
 	type ChangeReadHost,
+	ENDS_A_NUMBER,
 	ENDS_A_WORD,
 	readsChangeState,
+	STARTS_A_PROGRAM,
 } from "../../lib/change-reads/index.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 
@@ -50,7 +52,7 @@ function github(owner: string, name: string, number: string): ChangeRead {
 
 /** `gh pr view N` or `checks N`, and the rest of its command. */
 const GH_READ = new RegExp(
-	String.raw`\bgh\s+pr\s+(view|checks)\s+(\d+)${ENDS_A_WORD}(${REST})`,
+	String.raw`${STARTS_A_PROGRAM}gh\s+pr\s+(view|checks)\s+(\d+)${ENDS_A_NUMBER}(${REST})`,
 	"g",
 );
 
@@ -60,9 +62,19 @@ const GH_REPO = new RegExp(
 	"g",
 );
 
+/** Each time a `gh` command names a repository, read or not. */
+const GH_REPO_FLAG = /(?:^|\s)(?:-R|--repo)(?=[=\s]|$)/g;
+
+/** The host `gh` is told by its environment, wherever it is set. */
+const GH_HOST_SET = /\bGH_HOST=([^\s;&|)`]*)/g;
+
+/** The one host whose pull requests these forms name. */
+const GITHUB_HOST = "github.com";
+
 /**
  * The repository the `rest` of a `gh` command names: none where it
- * names two that differ, since gh takes the last and this won't guess.
+ * names two that differ, or one this can't read, since gh takes the
+ * last and this won't guess.
  */
 function repositoryIn(rest: string): [owner: string, name: string] | undefined {
 	const named = [...rest.matchAll(GH_REPO)].map(
@@ -70,6 +82,8 @@ function repositoryIn(rest: string): [owner: string, name: string] | undefined {
 	);
 	const [first] = named;
 	if (first === undefined) return undefined;
+	if ([...rest.matchAll(GH_REPO_FLAG)].length !== named.length)
+		return undefined;
 	return named.every(([owner, name]) => owner === first[0] && name === first[1])
 		? first
 		: undefined;
@@ -77,7 +91,7 @@ function repositoryIn(rest: string): [owner: string, name: string] | undefined {
 
 /** `gh pr view` or `checks` of a pull request by its address. */
 const GH_ADDRESS = new RegExp(
-	String.raw`\bgh\s+pr\s+(view|checks)\s+https://github\.com/(${PART})/(${PART})/pull/(\d+)(?:(?=[/?#])|${ENDS_A_WORD})(${REST})`,
+	String.raw`${STARTS_A_PROGRAM}gh\s+pr\s+(view|checks)\s+https://github\.com/(${PART})/(${PART})/pull/(\d+)(?:(?=[/?#])|${ENDS_A_WORD})(${REST})`,
 	"g",
 );
 
@@ -85,8 +99,13 @@ const GH_ADDRESS = new RegExp(
 function inBash(command: string): ChangeRead[] {
 	const text = stripShellData(stripHeredocBodies(command));
 	const reads: ChangeRead[] = [];
+	// A command that sets gh's host to another, or to one this can't
+	// read, reads no pull request of GitHub's by its number.
+	const elsewhere = [...text.matchAll(GH_HOST_SET)].some(
+		([, host]) => host !== GITHUB_HOST,
+	);
 	for (const [, verb = "", number = "", rest = ""] of text.matchAll(GH_READ)) {
-		if (!readsChangeState(verb, rest)) continue;
+		if (elsewhere || !readsChangeState(verb, rest)) continue;
 		const [owner, name] = repositoryIn(rest) ?? [];
 		if (owner !== undefined && name !== undefined) {
 			reads.push(github(owner, name, number));

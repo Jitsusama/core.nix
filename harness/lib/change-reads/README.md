@@ -15,8 +15,9 @@ as a wait and the machine's node watches the change instead.
   back the same by the host that told it.
 - `asked.ts`: whether a `view` or a `checks` of a change asks for
   what a watch tells, for the hosts whose tools take `gh pr`'s verbs,
-  and what ends a word of a command, so a number or a flag is read
-  whole or not at all.
+  and what ends a word of a command, what ends a change's number and
+  where a program's name starts, so each is read whole or not at
+  all.
 - `index.ts`: what the package exports as `./change-reads`.
 
 A host registers as its extension loads and answers at once. A watch

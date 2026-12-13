@@ -36,6 +36,9 @@ describe("GitHub's change reads", () => {
 			"echo `gh pr checks 7 --repo tideline/skiff.web`",
 			"x=$(gh pr checks https://github.com/tideline/skiff.web/pull/7)",
 			"gh pr view 7 -R tideline/skiff.web>out",
+			"gh pr checks 7 >out -R tideline/skiff.web",
+			"GH_HOST=github.com gh pr view 7 -R tideline/skiff.web",
+			"./bin/gh pr view 7 -R tideline/skiff.web",
 			// An address may go on past the number, as gh reads it.
 			"gh pr checks https://github.com/tideline/skiff.web/pull/7/files",
 			"gh pr view 7 -R tideline/skiff.web --repo tideline/skiff.web",
@@ -113,6 +116,20 @@ describe("GitHub's change reads", () => {
 			"gh pr checks 7$N -R tideline/skiff.web",
 			"gh pr view 7{1,2} -R tideline/skiff.web",
 			"gh pr checks https://github.com/tideline/skiff.web/pull/7$N",
+			// Digits hard against a redirect are the shell's descriptor, and
+			// gh then reads the branch's own pull request.
+			"gh pr checks 2>/dev/null -R tideline/skiff.web",
+			"gh pr view 0<in -R tideline/skiff.web",
+			// A program whose name only ends as gh's does.
+			"./tools/fake-gh pr view 7 -R tideline/skiff.web",
+			"other.gh pr checks 7 -R tideline/skiff.web",
+			"./tools/fake-gh pr checks https://github.com/tideline/skiff.web/pull/7",
+			// Another host's pull request of the same number.
+			"GH_HOST=git.tideline.example gh pr view 7 -R tideline/skiff.web",
+			"export GH_HOST=$HOST; gh pr checks 7 -R tideline/skiff.web",
+			// A repository this can't read, where gh takes the last.
+			"gh pr view 7 -R tideline/skiff.web -R $(cat .repo)",
+			"gh pr view 7 -R tideline/skiff.web --repo=$REPO",
 			// gh takes the last repository named: two that differ name none.
 			"gh pr view 7 -R tideline/skiff.web -R tideline/tern",
 			"gh pr view 7 -R tideline/tern --repo tideline/skiff.web",
