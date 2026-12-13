@@ -70,12 +70,14 @@ const LINE_MARKS: Readonly<Record<Exclude<Line["kind"], "cell">, string>> = {
  * may break between two parts, and a space at a line's break is gone: so
  * the browser wraps the parts as it does words, and no line starts or
  * ends on a dot. The part still says the dot, in letters of no size, to
- * whoever copies the line or reads its text.
+ * whoever copies the line or hears it read: neither the space nor the dot
+ * is hidden from a screen reader, which would else run two parts together
+ * as one word.
  */
 function part(words: string, led: boolean, more = ""): string {
-  const between = `<span class="sep${more}" aria-hidden="true"> </span>`;
-  const copied = '<span class="sep-said" aria-hidden="true">· </span>';
-  return `${led ? between : ""}<span class="part${more}">${led ? copied : ""}${words}</span>`;
+  const between = `<span class="sep${more}"> </span>`;
+  const said = '<span class="sep-said">· </span>';
+  return `${led ? between : ""}<span class="part${more}">${led ? said : ""}${words}</span>`;
 }
 
 /**
