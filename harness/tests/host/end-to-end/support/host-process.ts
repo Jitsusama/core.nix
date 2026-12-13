@@ -17,6 +17,7 @@ import type { HostKind } from "../../../../host/service/address.ts";
 import { controlRequest } from "../../../../host/service/client.ts";
 import {
 	type ControlRequest,
+	parseAdoptResult,
 	parseListResult,
 	parseOpenResult,
 	parseSessionResult,
@@ -77,6 +78,8 @@ export interface HostProcess {
 	readonly path: string;
 	/** Open a conversation in `cwd`, on a model and with first words when given. */
 	open(cwd: string, opening?: Opening): Promise<SessionIdentity>;
+	/** Take up the conversation whose log is `sessionFile`, as a move into the host does. */
+	adopt(sessionFile: string): Promise<SessionIdentity>;
 	/** The conversations it holds, as list reports them. */
 	list(): Promise<SessionIdentity[]>;
 	/** Close one conversation, ending it. */
@@ -188,6 +191,13 @@ process.exit(0);`;
 						attended: true,
 						...opening,
 					},
+					OPEN_WAIT_MS,
+				),
+			),
+		adopt: async (sessionFile) =>
+			parseAdoptResult(
+				await ask(
+					{ v: 1, id: id(), op: "adopt", sessionFile, attended: true },
 					OPEN_WAIT_MS,
 				),
 			),
