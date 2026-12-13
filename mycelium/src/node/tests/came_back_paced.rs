@@ -34,14 +34,16 @@ use super::*;
 // session still closing as its word is left, on the second session
 // of one carry, on a word the node took back or found gone, on one
 // it couldn't take back, on a word the session's harness opens
-// nothing on, and on a return noted of a carry begun before ones
-// noted already.
+// nothing on, on a return noted of a carry begun before ones noted
+// already, and on what the count keeps as a note is taken back and
+// of a carry dated ahead of the clock.
 mod ahead;
 mod amid;
 mod among;
 mod aside;
 mod asked;
 mod closing;
+mod counted;
 mod looked;
 mod older;
 mod owed;
@@ -56,8 +58,9 @@ mod unseen;
 
 /// Skiff as `carried` leaves it, HARBOR's session closed for a
 /// carry, with its record of carries emptied: a node brings a
-/// session back only from the newest carry it keeps of it, and each
-/// carry laid here began before that one.
+/// session back from a carry only where it is the newest it keeps
+/// of the session from its own machine, and each carry laid here
+/// began before that one.
 fn keeping_no_carry(
     (skiff, session, _): (Shared<Memory>, Session, jiff::Timestamp),
 ) -> (Shared<Memory>, Session) {
