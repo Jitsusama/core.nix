@@ -16,8 +16,8 @@ const GIGABYTE: f64 = 1e9;
 /// core where it has more than ten.
 const TENTHS: f64 = 10.0;
 
-/// The most steps a processor's share is said in, more than any room has
-/// cores: the count is the machine's own word, and one that says more is
+/// The most steps a processor's share is said in, more than any machine
+/// has cores: the count is the machine's own word, and one that says more is
 /// said no finer. It bounds how fine a machine's word makes its share,
 /// not how often a machine is told again: a share in steps this fine
 /// moves at nearly every reading of a machine at work, as its other
@@ -263,11 +263,11 @@ fn figures(said: &Value) -> Value {
     })
 }
 
-/// How busy a machine's processor is, as a share said to the core: a room
+/// How busy a machine's processor is, as a share said to the core: a machine
 /// of 96 cores in steps of one of them, where a tenth is nearly ten cores
 /// and seven busy read as none or as ten. A machine of ten cores or fewer,
 /// or one that says no cores, keeps the tenth, so none is said coarser than
-/// it was, and one that says more cores than any room has is said in
+/// it was, and one that says more cores than any machine has is said in
 /// `STEPS_AT_MOST`, so no machine's word makes its share finer than that.
 fn busy(said: &Value) -> Value {
     let steps = said
@@ -295,8 +295,8 @@ fn busy(said: &Value) -> Value {
 /// read over a link that stands, and one out of reach or stopped has the
 /// mark only where a link has spoken of it since the node began, which
 /// `heard_this_run` says. Without that, as after the node's restart, no
-/// mark is no word either way, and it is said as unknown: such a room
-/// was told as one of his own.
+/// mark is no word either way, and it is said as unknown: such a
+/// machine was told as one of his own.
 fn lent(said: &Value) -> Value {
     let declared = &said["declared"];
     if said["worker"] == true || declared["costs_money"] == true || !declared["leaves_at"].is_null()
@@ -530,7 +530,7 @@ mod tests {
         assert_eq!(
             busy(json!(96), 0.0712),
             json!(7.0 / 96.0),
-            "a room of 96 cores with seven busy read as a tenth busy, or as none"
+            "a machine of 96 cores with seven busy read as a tenth busy, or as none"
         );
         assert_eq!(
             busy(json!(96), 0.0755),
@@ -566,12 +566,12 @@ mod tests {
         assert_eq!(
             busy(json!(1024), 513.0 / 1024.0),
             json!(513.0 / 1024.0),
-            "a room of 1,024 cores wasn't said to the core"
+            "a machine of 1,024 cores wasn't said to the core"
         );
         assert_eq!(
             busy(json!(1025), 513.0 / 1024.0),
             json!(513.0 / 1024.0),
-            "a room of 1,025 cores was said finer than 1,024 steps"
+            "a machine of 1,025 cores was said finer than 1,024 steps"
         );
     }
 
@@ -585,7 +585,7 @@ mod tests {
         assert_eq!(
             most(json!({"costs_money": true, "sessions_at_most": 8})),
             json!(8),
-            "the most sessions a room declares it holds went unsaid"
+            "the most sessions a machine declares it holds went unsaid"
         );
         for (declared, what) in [
             (Value::Null, "a machine that declares nothing"),
@@ -693,14 +693,14 @@ mod tests {
         );
     }
 
-    /// A room another node made, as this node's answer to `"Machines"` says
+    /// A machine another node made, as this node's answer to `"Machines"` says
     /// one it can't reach (mycelium's facts.rs and node/mod.rs at the commit
-    /// flake.lock holds): the record its store keeps, so all the room last
-    /// said of itself, what it declared included, and none of the node's
+    /// flake.lock holds): the record its store keeps, so all the machine
+    /// last said of itself, what it declared included, and none of the node's
     /// own marks. `worker` is laid on from the node's memory alone and
-    /// `heard_this_run` is said only once a link has spoken of the room
+    /// `heard_this_run` is said only once a link has spoken of the machine
     /// since the node began, so after its restart the entry carries neither.
-    fn room_out_of_reach(declared: &Value) -> Value {
+    fn machine_out_of_reach(declared: &Value) -> Value {
         json!({"name": "tern", "measured_at": "2026-12-09T12:00:00Z",
                "state": "unreachable", "os": "NixOS 26.11", "system": "linux",
                "arch": "x86_64", "model": null,
@@ -717,23 +717,23 @@ mod tests {
         let declares = json!({"reach": ["internet"], "outlives": [], "costs_money": true,
                               "taints": []});
         assert_eq!(
-            lent(room_out_of_reach(&declares)),
+            lent(machine_out_of_reach(&declares)),
             json!(true),
-            "a room keeps what it declared through its link's loss, so its cost still says"
+            "a machine keeps what it declared through its link's loss, so its cost still says"
         );
         let quiet = json!({"reach": ["internet"], "outlives": [], "costs_money": false,
                            "taints": []});
         for (declared, what) in [
-            (Value::Null, "a room that declares nothing"),
+            (Value::Null, "a machine that declares nothing"),
             (quiet, "one that declares no cost, as a worker may"),
         ] {
             assert_eq!(
-                lent(room_out_of_reach(&declared)),
+                lent(machine_out_of_reach(&declared)),
                 Value::Null,
                 "{what}, lost since its node began, was told as his own: the node's mark of \
                  a worker is in its memory alone, so nothing says"
             );
-            let mut stopped = room_out_of_reach(&declared);
+            let mut stopped = machine_out_of_reach(&declared);
             stopped["state"] = json!("stopped");
             assert_eq!(
                 lent(stopped),
@@ -743,14 +743,14 @@ mod tests {
             // The node leaves the word out of one unheard and never says it
             // as false (its facts.rs); a false is how it reads one back, so
             // a build that said it would be told the same.
-            let mut unheard = room_out_of_reach(&declared);
+            let mut unheard = machine_out_of_reach(&declared);
             unheard["heard_this_run"] = json!(false);
             assert_eq!(
                 lent(unheard),
                 Value::Null,
                 "{what} said unheard was told so too"
             );
-            let mut heard = room_out_of_reach(&declared);
+            let mut heard = machine_out_of_reach(&declared);
             heard["heard_this_run"] = json!(true);
             assert_eq!(
                 lent(heard.clone()),
@@ -763,7 +763,7 @@ mod tests {
                 json!(true),
                 "{what} marked a worker this run is lent"
             );
-            let mut back = room_out_of_reach(&declared);
+            let mut back = machine_out_of_reach(&declared);
             back["state"] = json!("ready");
             assert_eq!(
                 lent(back),

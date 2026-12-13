@@ -56,19 +56,19 @@ it("opens a cloud machine inside its part of the cloud, which opens for it", () 
   assert.deepEqual(lands(`${CLOUD}900000`), { path: [AWAY, stranded], row: stranded });
 });
 
-it("lands a room the reader holds where it is kept, not where a reading would list it", () => {
+it("lands a machine the reader holds where it is kept, not where a reading would list it", () => {
   const key = `machine:${CLOUD}700003`;
-  const fleet = (room: Parameters<typeof cloudTold>[1]) =>
-    systemTold(fleetTold().map((each) => (each.key === key ? cloudTold("700003", room) : each)));
+  const fleet = (how: Parameters<typeof cloudTold>[1]) =>
+    systemTold(fleetTold().map((each) => (each.key === key ? cloudTold("700003", how) : each)));
   const stays = staysOf(LISTED, [IDLE, key]);
-  for (const [room, what] of [
+  for (const [how, what] of [
     [{ cells: [1, 0] }, "took a cell"],
     [{ reached: false, health: "bad", side: ["out of reach"] }, "went out of reach"],
   ] as const) {
     assert.deepEqual(
-      landingOf(listedOf(fleet(room), stays), `${CLOUD}700003`, "in"),
+      landingOf(listedOf(fleet(how), stays), `${CLOUD}700003`, "in"),
       { path: [IDLE, key], row: key },
-      `a room kept among the idle while it ${what} was landed on where it isn't drawn`,
+      `a machine kept among the idle while it ${what} was landed on where it isn't drawn`,
     );
   }
   const stranded = `machine:${CLOUD}900000`;

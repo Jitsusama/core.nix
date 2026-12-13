@@ -40,7 +40,7 @@ press or Tab while it waits, the press only showing it, and at its cap when
 nothing draws; keep to its budget; at the scale it was drawn at, draw only the
 rows that are open, say at rest the room a machine has left and stand a part of
 the cloud on the cells it could hold, its ground just under it and said in
-words on a phone and where no pointer can rest, say a room's fullest reading
+words on a phone and where no pointer can rest, say a machine's fullest reading
 in words only where it is
 filling, hold each of the drawing's six states, the line naming
 those stopped and a machine named before its record to the skill's rules at
@@ -123,7 +123,7 @@ CLOCK = re.compile(r"\d\d:\d\d")
 # node, where it was written whole, so a reading takes no selection and no press with it;
 # the rest a machine
 # kept in the row the reader holds it in, at hand or in the cloud, a part's ground counted
-# over its machines in reach and said in words on a phone, a room's fullest reading said
+# over its machines in reach and said in words on a phone, a machine's fullest reading said
 # only where it is filling, a link to the launcher held to its row's name, and words made
 # safe wherever a drawing says them. The files are the page, three faces, the theme's two
 # sheets, the kit's two and the page's two, eight of the kit's modules, the page's twelve and
@@ -1508,71 +1508,72 @@ def tells_again(daemon: StandIn, name: str, **ties: object) -> None:
     daemon.tell("machine", changed=[{"key": f"machine:{name}", "ties": {**kept, **ties}}])
 
 
-def test_a_cloud_room_the_reader_holds_stays_in_its_part_through_a_reading(
+def test_a_cloud_machine_the_reader_holds_stays_in_its_part_through_a_reading(
     browser: Browser, fleet_served: tuple[Served, StandIn]
 ) -> None:
-    """A room under the cursor stays in its part while it takes a cell or goes out of reach."""
+    """A machine under the cursor stays in its part while it takes a cell or goes out of reach."""
     (root, _), daemon = fleet_served
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
     page = opened.page
-    room = f"{CLOUD}700003"
+    name = f"{CLOUD}700003"
     cells = {"busy": 1, "idle": 0, "ended": 0}
     try:
         opened.first(reads_whole)
         idle = pressed_open(row(page, IDLE), "the idle")
         settled(page)
-        mine = machine(page, room)
-        kept = held_by(idle).locator(f'[data-id="machine:{room}"]')
+        mine = machine(page, name)
+        kept = held_by(idle).locator(f'[data-id="machine:{name}"]')
         line(mine).hover()
-        expect(cursor(page), "the pointer didn't give the cursor to the room").to_have_attribute(
-            "data-id", f"machine:{room}"
+        expect(cursor(page), "the pointer didn't give the cursor to the machine").to_have_attribute(
+            "data-id", f"machine:{name}"
         )
         stood = page.evaluate(ROWS_STAND)
-        # The room under the cursor takes its first cell, which makes it one at work.
-        tells_again(daemon, room, cells=cells)
+        # The machine under the cursor takes its first cell, which makes it one at work.
+        tells_again(daemon, name, cells=cells)
         expect(
-            line(mine).locator(".num"), "the room's own row didn't say the cell it took"
+            line(mine).locator(".num"), "the machine's own row didn't say the cell it took"
         ).to_have_text("1 cell", timeout=PACE_MS)
-        expect(kept, "the room the cursor is on left the part it is read in").to_have_count(1)
-        expect(cursor(page), "the cursor was sent off its room").to_have_attribute(
-            "data-id", f"machine:{room}"
+        expect(kept, "the machine the cursor is on left the part it is read in").to_have_count(1)
+        expect(cursor(page), "the cursor was sent off its machine").to_have_attribute(
+            "data-id", f"machine:{name}"
         )
         stands = page.evaluate(ROWS_STAND)
-        assert stands == stood, f"a room taking a cell moved the rows from {stood} to {stands}"
+        assert stands == stood, f"a machine taking a cell moved the rows from {stood} to {stands}"
         expect(
-            line(idle).locator(".says"), "a room holding a cell was counted ready, holding nothing"
+            line(idle).locator(".says"),
+            "a machine holding a cell was counted ready, holding nothing",
         ).to_contain_text("31 ready, holding nothing")
         # Out of reach, it still stays, said so on its own row, its cell left on it.
-        tells_again(daemon, room, cells=cells, reached=False, heard_at=days_ago(0))
+        tells_again(daemon, name, cells=cells, reached=False, heard_at=days_ago(0))
         expect(
-            line(mine).locator(".says"), "the room kept in its part wasn't said out of reach"
+            line(mine).locator(".says"), "the machine kept in its part wasn't said out of reach"
         ).to_contain_text("last heard", timeout=PACE_MS)
         expect(
             line(idle).locator(".asks"), "the cell left on it went unsaid on the part's row"
         ).to_have_text("one out of reach still holds cells")
-        expect(kept, "the room left its part when it went out of reach").to_have_count(1)
-        expect(cursor(page), "the cursor was sent off its room").to_have_attribute(
-            "data-id", f"machine:{room}"
+        expect(kept, "the machine left its part when it went out of reach").to_have_count(1)
+        expect(cursor(page), "the cursor was sent off its machine").to_have_attribute(
+            "data-id", f"machine:{name}"
         )
         # The reader leaves it, and the next reading lists it where it falls.
-        tells_again(daemon, room, cells=cells, reached=True, heard_at=None)
-        expect(line(mine).locator(".tri"), "the room never came back").to_have_count(
+        tells_again(daemon, name, cells=cells, reached=True, heard_at=None)
+        expect(line(mine).locator(".tri"), "the machine never came back").to_have_count(
             1, timeout=PACE_MS
         )
         page.keyboard.press("g")
         tells_again(daemon, f"{CLOUD}700004", cells=cells)
         expect(
-            line(row(page, WORK)).locator(".says"), "the rooms left weren't listed anew"
+            line(row(page, WORK)).locator(".says"), "the machines left weren't listed anew"
         ).to_contain_text("17 machines", timeout=PACE_MS)
-        expect(mine, "a room the reader left stayed among the idle").to_have_count(0)
+        expect(mine, "a machine the reader left stayed among the idle").to_have_count(0)
     finally:
         opened.close()
 
 
-def test_a_parts_rows_stand_by_name_through_another_rooms_cells_or_trouble(
+def test_a_parts_rows_stand_by_name_through_another_machines_cells_or_trouble(
     browser: Browser, fleet_served: tuple[Served, StandIn]
 ) -> None:
-    """At work, a room's cells and another's trouble move no row: they stand by name."""
+    """At work, a machine's cells and another's trouble move no row: they stand by name."""
     (root, _), daemon = fleet_served
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
     page = opened.page
@@ -1591,10 +1592,10 @@ def test_a_parts_rows_stand_by_name_through_another_rooms_cells_or_trouble(
         titled(page, "Your Machines: 11 worth a look")
         expect(
             line(machine(page, f"{CLOUD}{names[-2]}")).locator(".num"),
-            "the room's own row didn't say the cells it took",
+            "the machine's own row didn't say the cells it took",
         ).to_have_text("19 cells", timeout=PACE_MS)
         expect(
-            tails, "a room's trouble, or another's cells, moved the rows around it"
+            tails, "a machine's trouble, or another's cells, moved the rows around it"
         ).to_have_text(names)
     finally:
         opened.close()
@@ -1645,9 +1646,9 @@ def test_a_reading_sets_what_changed_in_place_and_takes_no_selection_or_press(
     name = f"machine:{NEARLY_FULL}"
 
     def busy(cores: int) -> None:
-        """Tell the room again with `cores` of its 96 busy, as each reading of a room moves."""
+        """Tell it again with `cores` of its 96 busy, as each reading of a machine moves."""
         ties = daemon.records["machine"][name]["ties"]
-        assert isinstance(ties, dict), f"the room has no ties to tell again: {ties!r}"
+        assert isinstance(ties, dict), f"the machine has no ties to tell again: {ties!r}"
         tells_again(daemon, NEARLY_FULL, figures={**ties["figures"], "cpu_busy": cores / 96})
 
     try:
@@ -1657,17 +1658,17 @@ def test_a_reading_sets_what_changed_in_place_and_takes_no_selection_or_press(
         full = pressed_open(machine(page, NEARLY_FULL), "the machine with a disk nearly full")
         settled(page)
         free = held_by(full).locator(":scope > p.kid").first.locator(".num")
-        expect(free, "the room didn't say the cores it has free").to_have_text("89 free")
+        expect(free, "the machine didn't say the cores it has free").to_have_text("89 free")
         page.evaluate(ROW_KEPT, [name, ".code"])
         busy(40)
         expect(free, "the reading never came").to_have_text("56 free", timeout=PACE_MS)
         stands = page.evaluate(ROW_STANDS, name)
         assert stands == {"same": True, "selected": NEARLY_FULL}, (
-            f"a reading of an open room drew its row anew, or took the selection in it: {stands}"
+            f"a reading of an open machine drew its row anew, or took the selection in it: {stands}"
         )
         # A press begun on a row's line, a reading under it, then let go: the row still shuts.
         box = line(full).bounding_box()
-        assert box is not None, "the open room's line takes no room"
+        assert box is not None, "the open machine's line takes no room"
         page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         page.mouse.down()
         busy(7)
@@ -1681,9 +1682,9 @@ def test_a_reading_sets_what_changed_in_place_and_takes_no_selection_or_press(
 def test_a_row_going_moves_no_row_that_stays_nor_a_selection_or_focus_in_one(
     browser: Browser, fleet_served: tuple[Served, StandIn]
 ) -> None:
-    """A room leaving an open part takes its own row out and no other, so those after it stand.
+    """A machine leaving an open part takes its own row out and no other, so those after it stand.
 
-    A name selected in a later room, and focus on that room's line, as a press with a key
+    A name selected in a later machine, and focus on that machine's line, as a press with a key
     held leaves it, are both where the reader had them.
     """
     (root, _), daemon = fleet_served
@@ -1700,20 +1701,20 @@ def test_a_row_going_moves_no_row_that_stays_nor_a_selection_or_focus_in_one(
             "(line) => { globalThis.keptLine = line; line.focus(); }"
         )
         page.evaluate(NAMED_TAKEN)
-        # A room earlier by name lets its last cell go, which makes it one of the idle.
+        # A machine earlier by name lets its last cell go, which makes it one of the idle.
         tells_again(daemon, f"{CLOUD}{middle}", cells={"busy": 0, "idle": 0, "ended": 0})
         stayed = [each for each in names if each != middle]
         expect(
-            held_by(work).locator(".tail"), "the room holding no cell stayed among those at work"
+            held_by(work).locator(".tail"), "the machine holding no cell stayed among those at work"
         ).to_have_text(stayed, timeout=PACE_MS)
         stands = page.evaluate(ROW_STANDS, f"machine:{CLOUD}{last}")
         stands["focused"] = page.evaluate("() => document.activeElement === globalThis.keptLine")
         assert stands == {"same": True, "selected": last, "focused": True}, (
-            f"a room leaving its part took the selection or the focus in a room after it: {stands}"
+            f"a machine leaving its part took the selection or the focus in one after it: {stands}"
         )
         taken = page.evaluate("() => globalThis.namedTaken()")
         assert taken == {"moved": [], "gone": [f"machine:{CLOUD}{middle}"]}, (
-            f"a room leaving its part took out more rows than its own: {taken}"
+            f"a machine leaving its part took out more rows than its own: {taken}"
         )
     finally:
         opened.close()
@@ -2235,7 +2236,7 @@ def test_at_rest_a_machine_says_the_room_it_has_left_and_a_part_its_cells_agains
 ) -> None:
     """At rest a machine says which of its three is nearest full, and a part stands on its ground.
 
-    Opened, a cloud room says its processor at its own scale, in cores, and its cells against
+    Opened, a cloud machine says its processor at its own scale, in cores, and its cells against
     the most it declares it holds.
     """
     (root, _), _ = fleet_served
@@ -2295,7 +2296,7 @@ def test_at_rest_a_machine_says_the_room_it_has_left_and_a_part_its_cells_agains
         )
         said = held_by(work).locator(".short")
         expect(
-            said, "a room with room to spare said so in words, down the whole column"
+            said, "a machine with room to spare said so in words, down the whole column"
         ).to_have_text(["disk 96% full", "disk 80% full"])
         # On a phone the line has no room for them, and the ground's own words are seen.
         page.set_viewport_size({"width": SIZES[0][0], "height": SIZES[0][1]})
@@ -2309,7 +2310,7 @@ def test_at_rest_a_machine_says_the_room_it_has_left_and_a_part_its_cells_agains
         full = pressed_open(machine(page, NEARLY_FULL), "the machine with a disk nearly full")
         expect(
             held_by(full).locator(":scope > p.kid").first,
-            "a room's processor wasn't said at its own scale: seven of 96 cores busy",
+            "a machine's processor wasn't said at its own scale: seven of 96 cores busy",
         ).to_have_text("Processorof 96 cores89 free")
         expect(
             held_by(full).locator(":scope > p.kid", has_text="Cells").locator(".num"),

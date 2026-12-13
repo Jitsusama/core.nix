@@ -47,11 +47,11 @@ draws them as one outline.
 - `room.test.ts` tries the room a machine has left as it is drawn and
   said together: a row at rest, a part of the cloud on its ground, the
   ground counted over its machines in reach and none drawn where their
-  cells weren't read, a room's processor in cores, its fullest reading
-  said in words inside its part only where it is filling, a radio's
-  signal as a meter, a cloud room given no network line where the
-  network wasn't read, and a laptop and a cloud room opening to the same
-  lines and drawn row for row alike.
+  cells weren't read, a machine's processor in cores, its fullest
+  reading said in words inside its part only where it is filling, a
+  radio's signal as a meter, a cloud machine given no network line
+  where the network wasn't read, and a laptop and a cloud machine
+  opening to the same lines and drawn row for row alike.
 - `rows.test.ts` tries the words of the rows for many machines: what asks
   among a part of the cloud's machines or those at hand folded past
   eight, each machine said once though it asks twice, one whose look has
@@ -65,9 +65,9 @@ draws them as one outline.
   counts.
 - `draw.test.ts` tries the outline's markup: a hundred machines as five
   rows until one opens, what each row opens to, the ways out on the row
-  open deepest, a room the reader holds kept in its part, which says how
-  many it keeps where it lists no other and says what asks in it, what
-  stands where no
+  open deepest, a machine the reader holds kept in its part, which says
+  how many it keeps where it lists no other and says what asks in it,
+  what stands where no
   machine can be drawn, where a
   landing's note stands, and that nothing is said of what wasn't read
   but that it wasn't.
