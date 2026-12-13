@@ -22,7 +22,14 @@ import type { Peer } from "../../../lib/mesh/peer.ts";
 import { questEnded } from "../../../lib/mesh/presence.ts";
 import { seatsSaying } from "../../../lib/mesh/presence-person.ts";
 import { sumsAgain } from "../look-copy.ts";
-import { endLooksThrough, lookCopiedAgain, lowerLook } from "../look-want.ts";
+import {
+	endLooksThrough,
+	lookCopiedAgain,
+	looksCross,
+	lowerLook,
+	pickTeller,
+	raiseStanding,
+} from "../look-want.ts";
 import {
 	endPickedLook,
 	looksSays,
@@ -178,10 +185,25 @@ export function keepLooksClock(
 			await keeping(looksDir, async () => {
 				const listed = await looksListed(looksDir);
 				if (m.looksClock !== clock) return;
-				const standing = listed.filter(
-					(look) => look.quest === undefined || !ended(look.quest),
+				const live = (look: Look) =>
+					look.quest === undefined || !ended(look.quest);
+				const standing = listed.filter(live);
+				const said = sayListedLooks(
+					peer,
+					looksDir,
+					holding(),
+					standing,
+					before,
 				);
-				sayListedLooks(peer, looksDir, holding(), standing, before);
+				// A want lives in the pi that raised it, and this one may be new
+				// on its session: its own looks' wants are raised where none
+				// stands, or his row for one leads to a session not waiting.
+				// By the reading that was said, which a call's taking back is in.
+				if (!looksCross()) return;
+				const own = said.filter(
+					(look) => look.session === asking && live(look),
+				);
+				withSession(asking, () => raiseStanding(own, pickTeller(m.pi)));
 			});
 		};
 		first().catch(() => {

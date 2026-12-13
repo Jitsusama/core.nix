@@ -2,7 +2,7 @@
  * A session's looks said in its presence the moment it lays one or
  * takes one back: its own and its quest's, as the folder keeps them.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -36,6 +36,7 @@ import {
 import type { HandedOn } from "../../../lib/mesh/looks/handed-on.ts";
 import {
 	clearLook,
+	keepLookCopy,
 	type Look,
 	looksIn,
 	pointAt,
@@ -137,7 +138,7 @@ describe("a session saying its looks", () => {
 		);
 		sayLooks(peer, dir, owner);
 
-		sayListedLooks(peer, dir, owner, listed, before);
+		const went = sayListedLooks(peer, dir, owner, listed, before);
 
 		expect(
 			told
@@ -145,6 +146,7 @@ describe("a session saying its looks", () => {
 				?.map((look) => look.title)
 				.sort(),
 		).toEqual(["Laid since", "The tour"]);
+		expect(went.length, "and answers the reading it went by").toBe(2);
 	});
 
 	it("says a tick's listing where no call said its own meanwhile, and only the owner's of it", () => {
@@ -347,6 +349,16 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		ask: "Keep the tour?",
 		choices: ["Keep It", "Roll It Back"],
 	};
+	/** A look as show_person lays it, whose every laying raises a want. */
+	const said = {
+		...asking,
+		why: "",
+		ask: "",
+		happened: "The tour is up.",
+		matters: "It is what a new reader meets first.",
+		act: "Pick One",
+		follows: ["It stays up.", "I take it down tonight."],
+	};
 
 	/** A mesh as far as the clock reads it, and each saying of its looks. */
 	function mesh() {
@@ -391,6 +403,147 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		});
 		return heard;
 	}
+
+	/** What the session's wants say from now on. */
+	function wantsHeard(): WantEvent[] {
+		const bus = createEventBus();
+		const heard: WantEvent[] = [];
+		onWants(bus, (want) => heard.push(want));
+		withSession("S1", () => sessionWants().bind(bus));
+		return heard;
+	}
+
+	// A new pi on the same session holds no want: on 13 December a look
+	// with choices stood on his list for fifteen minutes that no session
+	// held, after its session began itself again.
+	it("raises again at a start, on a worker machine, the look its session laid that no want stands for", async () => {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(dir, "worker.sock"));
+		const at = new Date("2026-12-13T08:29:09.000Z");
+		const look = pointAt(dir, said, { session: "S1" }, at);
+		const other = { ...said, target: "https://example.test/other" };
+		pointAt(dir, { ...other, title: "Another's" }, { session: "S2" }, at);
+		const heard = wantsHeard();
+		const { m, peer } = mesh();
+		const sent: string[] = [];
+		Object.assign(m.pi, {
+			sendMessage: (message: { content: string }) => sent.push(message.content),
+		});
+
+		keepLooksClock(m, peer);
+
+		await vi.waitFor(() =>
+			expect(heard.at(-1), "since it was laid").toMatchObject({
+				kind: "approval",
+				said: "Look: The tour",
+				since: at.toISOString(),
+			}),
+		);
+		clearInterval(m.looksClock);
+		expect(heard.length, "its own alone, said once").toBe(1);
+		withSession("S1", () =>
+			sessionWants().answer?.(wantId("approval", at.toISOString()), {
+				value: "Keep It",
+			}),
+		);
+		expect(sent, "the pick told by this start").toEqual([
+			`The person picked "Keep It" on the look "The tour" (${look.target}).`,
+		]);
+		expect(looksIn(dir).map((held) => held.how)).toContain("answered: Keep It");
+	});
+
+	// A look that never had a want, or no longer stands, would be his row
+	// for nothing, and one record no pi can raise must cost the rest none.
+	it("raises at a start only its own that stand with their want lost, oldest first, past a record it can't raise", async () => {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(dir, "worker.sock"));
+		const quest = "QEST-20261213-AAAAAA";
+		mkdirSync(join(dir, "sessions"));
+		writeFileSync(join(dir, "sessions", "S1.json"), JSON.stringify({ quest }));
+		const own = { session: "S1", quest };
+		const at = (minute: number) => new Date(Date.UTC(2026, 11, 13, 8, minute));
+		const to = (title: string) => ({
+			...said,
+			target: `https://example.test/${title}`,
+			title,
+		});
+		const place = {
+			quest,
+			path: "attachments/notes.md",
+			sha256: "a".repeat(64),
+		};
+		const first = pointAt(dir, to("first"), own, at(1));
+		const notes = { ...to("file"), kind: "file" as const, target: "/notes.md" };
+		keepLookCopy(dir, pointAt(dir, notes, own, at(2)), place);
+		// None of these: its quest's, one laid with no want, one taken
+		// back, one past its time, one opened that asks nothing back.
+		pointAt(dir, to("another's"), { session: "S2", quest }, at(3));
+		const parked = {
+			kind: "terminal" as const,
+			target: "S1",
+			thread: "parked",
+		};
+		pointAt(dir, { ...asking, ...parked }, own, at(3));
+		pointAt(dir, to("gone"), own, at(3));
+		withdrawLook(dir, own, "page", to("gone").target);
+		const seen = { ...to("seen"), act: "Just See", choices: [], follows: [] };
+		pointAt(dir, seen, own, new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
+		const record = (id: string, over: object) =>
+			writeFileSync(
+				join(dir, `${id}.json`),
+				JSON.stringify({ ...first, id, target: to(id).target, ...over }),
+			);
+		record("read", { state: "opened", choices: [], wants: {} });
+		record("torn", { at: at(0).toISOString(), thread: 7 });
+		const heard = wantsHeard();
+		const { m, peer } = mesh();
+
+		keepLooksClock(m, peer);
+
+		await vi.waitFor(() => expect(heard.length).toBe(2));
+		clearInterval(m.looksClock);
+		expect(
+			heard.map((want) => [
+				want.said,
+				"since" in want ? want.since : undefined,
+				"ask" in want ? want.ask?.look?.copy : undefined,
+			]),
+			"the file's by the place its record keeps, with no file read",
+		).toEqual([
+			["Look: first", at(1).toISOString(), undefined],
+			["Look: file", at(1).toISOString(), place],
+		]);
+		// A look that asks nothing waits beneath those that ask, unsaid.
+		const pick = () => {
+			const top = heard.at(-1);
+			const since = top && "since" in top ? top.since : "";
+			withSession("S1", () =>
+				sessionWants().answer?.(wantId("approval", since), {
+					value: "Keep It",
+				}),
+			);
+		};
+		pick();
+		pick();
+		expect(heard.at(-1)?.said, "none stood beneath the two").toBeNull();
+	});
+
+	it("raises none where the look's want stands already, as after a reload, nor where a launcher reads the folder", async () => {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+		const look = pointAt(dir, said, { session: "S1" }, new Date());
+		const heard = wantsHeard();
+		const { m, peer, told } = mesh();
+
+		keepLooksClock(m, peer);
+		await vi.waitFor(() => expect(told.length).toBe(1));
+		clearInterval(m.looksClock);
+		expect(heard, "a launcher reads the folder").toEqual([]);
+
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(dir, "worker.sock"));
+		withSession("S1", () => raiseLook(look, () => undefined));
+		keepLooksClock(m, peer);
+		await vi.waitFor(() => expect(told.length).toBe(2));
+		clearInterval(m.looksClock);
+		expect(heard.length, "said once, by the load that raised it").toBe(1);
+	});
 
 	it("ends the look he picked on through that start's peer, saying its looks then", () => {
 		const { m, peer, told } = mesh();
