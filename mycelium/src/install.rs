@@ -214,12 +214,12 @@ async fn said_among(
 /// A search path may name a program that starts another build, as a
 /// made machine's does once its node takes one: read alone, such a path
 /// names another build than any end there runs, and each end would end
-/// a minute in, for good (6 December 2026). So the program is asked, at
-/// each look while the path names another, and the end stands for as
-/// long as it says this end's own build. One that says another names
-/// the build installed; one that says nothing, as a build from before
-/// the word, leaves the path's reading to stand, and the end ends for
-/// what the path names, the log saying it wasn't told and why.
+/// a minute in, for good. So the program is asked, at each look while
+/// the path names another, and the end stands for as long as it says
+/// this end's own build. One that says another names the build
+/// installed; one that says nothing, as a build from before the word,
+/// leaves the path's reading to stand, and the end ends for what the
+/// path names, the log saying it wasn't told and why.
 pub async fn replaced(running: Option<PathBuf>) {
     let Some(running) = running else {
         return std::future::pending().await;
