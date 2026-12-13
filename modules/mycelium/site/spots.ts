@@ -23,6 +23,8 @@ const OFF_DOWN = 14;
 /** The widest and the tallest box a name takes, in px: the cursor's, whole, over its facts. */
 const WIDEST = 760;
 const TALLEST = 36;
+/** How wide the sprig before the keys' own name stands, with its room, in px. */
+const SPRIG = 26;
 /** How many such places lie across, from the widest box's reach to the left, and how many down. */
 const OFF_COLUMNS = Math.ceil((WIDEST + 2 * OFF_TO) / OFF_ACROSS) + 1;
 const OFF_ROWS = Math.ceil((TALLEST + 2 * OFF_TO) / OFF_DOWN) + 1;
@@ -77,7 +79,7 @@ function spotsOf(naming: Naming, phone: boolean): Spot[] {
   const w = naming.width;
   const h = tallOf(phone);
   // The sprig before the cursor's name, and the line of facts under it.
-  const lead = naming.here ? 26 : 0;
+  const lead = naming.here ? SPRIG : 0;
   const under = naming.sub > 0 ? 17 : 0;
   const spots: Spot[] = [];
   for (const margin of phone ? [3, 9, 16] : [4, 10, 18]) {
@@ -113,7 +115,7 @@ interface Shape {
 
 /** The box `naming` takes off its mark: the cursor's holds its sprig and its line of facts. */
 function shapeOf(naming: Naming, phone: boolean): Shape {
-  const lead = naming.here ? 26 : 0;
+  const lead = naming.here ? SPRIG : 0;
   return {
     wide: lead + Math.max(naming.width, naming.sub),
     tall: tallOf(phone) + 4 + (naming.sub > 0 ? 17 : 0),
@@ -214,4 +216,4 @@ function offOrder(shape: Shape): readonly Offset[] {
 }
 
 export type { Naming, Spot };
-export { offOrder, offSpot, SPOTS, shapeOf, spotsOf };
+export { offOrder, offSpot, SPOTS, SPRIG, shapeOf, spotsOf };

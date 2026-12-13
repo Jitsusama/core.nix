@@ -462,12 +462,14 @@ function saidOf(
   );
   const here = `lbl ${open === null ? "here" : "here near"}`;
   /**
-   * The cursor's own name over those standing: the longest cut of it that stands clear, by
-   * its mark or off it on a hair, of the web and of each name that stands; with none, the
-   * longest clear of the web that lies over names, which give way. Its line of facts is
-   * said under it where the two stand clear together, and left out sooner than the name
-   * lie over the web. Only with no cut clear either way is it said by its mark, over the
-   * least of the web: cut as a name at rest is, so it hides little, without its facts.
+   * The cursor's own name over those standing: the longest cut of it that stands clear of
+   * the web, by its mark or off it on a hair. It stands beside the names at rest where a
+   * place by its mark does; where the only one beside them is off on a hair it takes the
+   * nearest place clear of the web instead, and each name it meets there gives way: the
+   * keys' own wins its place. Its line of facts is said under it where the two stand clear
+   * together, and left out sooner than the name lie over the web. Only with no cut clear
+   * is it said by its mark, over the least of the web: cut as a name at rest is, so it
+   * hides little, without its facts.
    */
   const fitted = (keys: Asked & { readonly sub: string }): (Saying & Hides) | undefined => {
     const whole = web.marks.get(keys.id)?.cell?.short ?? keys.words;
@@ -499,18 +501,12 @@ function saidOf(
       // its ground is asked once, not once for each cut.
       const shortest = cuts.at(-1)?.naming;
       const anywhere = shortest !== undefined && cursorClear(shortest, ground, standing).over;
-      let over: (Saying & Hides) | undefined;
       for (const { words, naming, sub } of anywhere ? cuts : []) {
-        const clear = cursorClear(naming, ground, standing);
-        if (clear.beside !== undefined) {
-          return said(words, clear.beside, sub);
+        const { beside, over } = cursorClear(naming, ground, standing);
+        const taken = beside?.lead === undefined ? (beside ?? over) : over;
+        if (taken !== undefined) {
+          return said(words, taken, sub);
         }
-        if (over === undefined && clear.over !== undefined) {
-          over = said(words, clear.over, sub);
-        }
-      }
-      if (over !== undefined) {
-        return over;
       }
     }
     for (const { words, naming, sub } of cutsOf(SETTLES, "")) {
