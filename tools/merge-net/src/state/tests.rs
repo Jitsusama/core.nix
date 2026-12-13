@@ -662,6 +662,31 @@ fn two_kinds_of_finding_in_one_second_each_keep_a_file() {
 }
 
 #[test]
+fn two_kinds_of_finding_written_at_once_each_keep_a_file() {
+    // A round settles a folder's gate while its settler tells who broke
+    // the same check at the same head, each on a thread of its own: both
+    // saw no file under the name and wrote it, so one finding was lost.
+    let state = state("two-kinds-at-once");
+    for commit in 0..200 {
+        let commit = format!("n{commit}");
+        let finding =
+            |kind: &str| json!({ "kind": kind, "test": "gate-a", "commit": commit.as_str() });
+        thread::scope(|scope| {
+            for kind in ["gate-unpassed", "failed"] {
+                let (state, finding) = (&state, finding(kind));
+                scope.spawn(move || state.find(&finding).expect("a finding is written"));
+            }
+        });
+        for kind in ["gate-unpassed", "failed"] {
+            assert!(
+                state.found(kind, "gate-a", &commit),
+                "of two findings written at once at {commit}, {kind} was lost"
+            );
+        }
+    }
+}
+
+#[test]
 fn the_holds_that_stand_are_kept_as_one_with_what_stops_switches_first() {
     let state = state("holds");
     assert!(state.holds().is_empty(), "a state with no hold named one");
