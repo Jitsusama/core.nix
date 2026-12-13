@@ -61,6 +61,26 @@ fn senses_a_look_leaves_out_and_tells_again_are_said_as_waiting_and_taken_again(
     );
 }
 
+// A session's process most often ends a moment before its presence
+// goes, so a look leaves it out first. Its senses waited and, once
+// it went, no line said them let go: the log's last word of them was
+// that they waited.
+#[test]
+fn senses_that_wait_as_their_session_goes_are_said_let_go() {
+    let (sensing, judged) = sensing_of_three();
+    sensing.keep(judged(true), 1_000);
+    sensing.keep(judged(false), 2_000);
+    assert_eq!(
+        sensing.keep(BTreeMap::new(), 3_000),
+        [
+            format!("mycelium: AAAAAA no longer senses {TERN}/12 (sense@0)"),
+            "mycelium: 2 senses of AAAAAA that waited on a look are let go".to_owned(),
+        ],
+        "its session gone, the sense still taken is lowered, and those that waited are said \
+         let go in one line"
+    );
+}
+
 #[test]
 fn senses_that_wait_are_said_newly_sensed_once_refused_and_told_after() {
     let (sensing, judged) = sensing_of_three();
