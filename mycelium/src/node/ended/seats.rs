@@ -41,9 +41,10 @@
 //! started again and takes it up with no command naming it.
 //!
 //! The seats are kept in a file of the realm's own beside the ends
-//! (`seats-<realm>.jsonl`), past the node's life, each for as long as
-//! its hold lives or is kept as ended and [`KEPT_FOR`] after. A node
-//! that finds no such file is the first here to keep seats: what
+//! (`seats-<realm>.jsonl`, read with the file by the name it is to
+//! have: [`super::either_name`]), past the node's life, each for as
+//! long as its hold lives or is kept as ended and [`KEPT_FOR`] after.
+//! A node that finds neither is the first here to keep seats: what
 //! stood before it looked is nobody's to prove, so at its first look
 //! it takes each session it finds in a hold as that hold's seat
 //! where its id says it began no earlier than the hold did.
@@ -93,14 +94,13 @@
 //! session minutes old, where a presence alone did before.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
 use super::every::{LEFT_WITHIN, Leaving, Left, by};
-use crate::forage;
 
 /// How long after a session's id says it began the node may first
 /// see it in a hold and take it as begun there: a look comes each
@@ -347,38 +347,42 @@ impl Seats {
         self
     }
 
-    /// What `file` keeps, and kept there from here on; none, as the
-    /// first node here to keep seats, where nothing stands there. A
-    /// line that doesn't read as a seat is passed over. It is read
-    /// where it is a plain file of [`KEPT_MOST`] bytes at most, never
-    /// through a link.
+    /// What `file` keeps with what the file by its other name does
+    /// ([`super::either_name`]), and kept in `file` from here on;
+    /// none, as the first node here to keep seats, where nothing
+    /// stands at either. A mark in either stands, and a session both
+    /// keep is where it was taken later, or as `file` says where
+    /// neither is later. A line that doesn't read as a seat is passed
+    /// over. Each is read where it is a plain file of [`KEPT_MOST`]
+    /// bytes at most, never through a link.
     ///
     /// # Errors
     ///
-    /// Where something stands at `file` that can't be read so, naming
+    /// Where something stands at either that can't be read so, naming
     /// it: its caller keeps none, and is not the first, so it takes
     /// no session as a hold's that it does not see begin or named.
     pub fn kept_in(file: PathBuf) -> io::Result<Self> {
-        let Some(bytes) = forage::read_at_most(&file, KEPT_MOST) else {
-            return match fs::symlink_metadata(&file) {
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    Ok(Self::keeping_in(Some(file), true))
-                }
-                _ => Err(io::Error::other(format!(
-                    "{:?} is no plain file of eight mebibytes at most",
-                    file.display()
-                ))),
-            };
+        let read = super::either_name::read(&file, KEPT_MOST).map_err(|unread| {
+            let unread = unread.display();
+            io::Error::other(format!(
+                "{unread:?} is no plain file of eight mebibytes at most"
+            ))
+        })?;
+        let Some(bytes) = read else {
+            return Ok(Self::keeping_in(Some(file), true));
         };
         let lines = || bytes.split(|byte| *byte == b'\n');
-        let seats = lines()
-            .filter_map(|line| serde_json::from_slice::<Seat>(line).ok())
-            .map(|seat| (seat.session.clone(), seat))
-            .collect();
-        let named = lines()
-            .filter_map(|line| serde_json::from_slice::<Named>(line).ok())
-            .map(|one| (one.named, one.seen))
-            .collect();
+        let mut seats = BTreeMap::<String, Seat>::new();
+        for one in lines().filter_map(|line| serde_json::from_slice::<Seat>(line).ok()) {
+            if (seats.get(&one.session)).is_none_or(|kept| kept.since <= one.since) {
+                seats.insert(one.session.clone(), one);
+            }
+        }
+        let mut named = BTreeMap::<String, jiff::Timestamp>::new();
+        for one in lines().filter_map(|line| serde_json::from_slice::<Named>(line).ok()) {
+            let seen = named.entry(one.named).or_insert(one.seen);
+            *seen = one.seen.max(*seen);
+        }
         let kept = Kept {
             seats,
             named,
