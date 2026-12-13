@@ -6,16 +6,22 @@
 //! asker said one. A node from before the word is asked once and
 //! nothing in its stead, the command saying what would mend that and
 //! who is told; one from before a sprout was its own to judge is asked
-//! the start judged here, whose work tolerates the same keys.
+//! the start judged here, whose work tolerates the same keys. A
+//! sprout that names more keys than one may, or a longer one, is
+//! refused by the command before either socket is asked, in the words
+//! a node says.
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+mod called;
 mod sprout;
 mod sprout_before;
 
-use sprout::{Answer, Kept, always, checkout_on_tern, node_answering, worker_sprouts};
+use sprout::{
+    Answer, Kept, always, checkout_on_tern, node_answering, worker_sprout, worker_sprouts,
+};
 use sprout_before::{
     NOT_A_REQUEST, NOT_AN_ASK, Read, a_sprout_read_before, answered_as_json, as_a_node_reading,
     sprouted, started_in, the_one_ask,
@@ -308,4 +314,121 @@ fn any_other_refusal_is_said_as_the_node_said_it() {
             );
         }
     }
+}
+
+/// What the command and a node say of a sprout that names 33 taints,
+/// one more than a sprout may.
+const TOO_MANY: &str = "a sprout names at most 32 taints its work tolerates, and this one names \
+                        33: name only those the machine it is meant for declares, as `mycelium \
+                        --realm work sprout --tolerate KEY -- WORDS`";
+
+/// And of one that names a taint in 65 characters, one more than it
+/// may.
+const TOO_LONG: &str = "a taint a sprout tolerates is named in at most 64 characters, and one \
+                        here takes 65: name it as its machine declares it, as `mycelium \
+                        --realm work sprout --tolerate KEY -- WORDS`";
+
+/// `count` keys, the first `first` and each after it a short one of
+/// its own.
+fn keys(first: &str, count: usize) -> Vec<String> {
+    let rest = (1..count).map(|n| format!("key-{n}"));
+    std::iter::once(first.to_owned()).chain(rest).collect()
+}
+
+/// The flags that say `keys` to the command, one for each.
+fn tolerating(keys: &[String]) -> Vec<&str> {
+    keys.iter()
+        .flat_map(|key| ["--tolerate", key.as_str()])
+        .collect()
+}
+
+// A node from before the bound judges nothing of the keys a sprout
+// names, so the command holds them to it before it asks either
+// socket, in the words a node says. At the edge of each figure: 32
+// keys, one of them 64 characters of two bytes each, are asked whole;
+// 33 are refused, and so is one key of 65 characters, the count
+// judged first where both are past. A refusal ends 64 as a call asked
+// wrongly, says the words whole and nothing else, and asks nothing.
+#[test]
+fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_before_a_socket_is_asked() {
+    let (home, rows) = checkout_on_tern();
+    let widest = "\u{e9}".repeat(64);
+    let longer = "e".repeat(65);
+    for (name, said, refusal) in [
+        ("most", keys(&widest, 32), None),
+        ("many", keys("stepping", 33), Some(TOO_MANY)),
+        ("long", keys(&longer, 1), Some(TOO_LONG)),
+        ("both", keys(&longer, 33), Some(TOO_MANY)),
+    ] {
+        let flags = tolerating(&said);
+        for at in [At::Own, At::Below, At::Beside] {
+            let node = Node::stands(home.path(), (at, name), vec![always(at.began(&rows))]);
+            let (worker, named) = node.named(&flags);
+
+            let ran = worker_sprout(home.path(), &rows, worker, &named)
+                .output()
+                .expect("mycelium runs");
+
+            let told = String::from_utf8_lossy(&ran.stderr);
+            let Some(refusal) = refusal else {
+                assert!(ran.status.success(), "{name} starts at {at:?}: {told}");
+                let ask = the_one_ask(&node.asked);
+                assert_eq!(
+                    ask["Sprout"]["tolerates"],
+                    json!(said),
+                    "{at:?} is told each of the {name} keys whole: {ask}"
+                );
+                continue;
+            };
+            assert_eq!(
+                (ran.status.code(), told.as_ref()),
+                (Some(64), format!("mycelium: {refusal}\n").as_str()),
+                "{name} is a call asked wrongly at {at:?}, said in a node's words and no others"
+            );
+            assert_eq!(node.asks().len(), 0, "{at:?} is asked nothing for {name}");
+
+            let (ran, answer) = answered_as_json(home.path(), &rows, worker, &named);
+
+            assert!(ran, "with -o json it ends well, {name} at {at:?}: {answer}");
+            assert_eq!(
+                answer,
+                json!({"Err": refusal}),
+                "and answers as a socket answers a failure, {name} at {at:?}"
+            );
+            assert_eq!(node.asks().len(), 0, "{at:?} is asked nothing so either");
+        }
+    }
+}
+
+// The refusal ends on a call, and a session handed it runs that call
+// as lettered. Run so by a worker's session whose sprout was refused,
+// it asks the worker socket for a lane whose work tolerates the key it
+// names, and the lane begins.
+#[test]
+fn the_call_a_refusal_of_too_many_taints_names_sprouts_a_lane_that_tolerates_its_key() {
+    let (home, rows) = checkout_on_tern();
+    let node = Node::stands(home.path(), (At::Below, "named"), vec![always(sprouted())]);
+    let said = keys("stepping", 33);
+    let (worker, named) = node.named(&tolerating(&said));
+    let mut refused = worker_sprout(home.path(), &rows, worker, &named);
+    let ran = refused.output().expect("mycelium runs");
+    let told = String::from_utf8_lossy(&ran.stderr).into_owned();
+    assert_eq!(
+        told,
+        format!("mycelium: {TOO_MANY}\n"),
+        "the sprout is refused for the taints it names"
+    );
+
+    let ran = called::called(&told, &refused);
+
+    assert!(
+        ran.status.success(),
+        "the call it ends on begins a lane: {ran:?}"
+    );
+    let ask = the_one_ask(&node.asked);
+    assert_eq!(
+        (&ask["Sprout"]["tolerates"], &ask["Sprout"]["words"]),
+        (&json!(["KEY"]), &json!(["WORDS"])),
+        "asked as lettered, of the socket the refused sprout would have asked: {ask}"
+    );
 }

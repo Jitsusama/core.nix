@@ -863,8 +863,10 @@ areas sharing one would hide one from a reader:
   end in one escaped, before its start is asked, so the line stands
   where that start is refused; a key that holds a comma, a colon or
   a quote said as one key; of more than eight keys the first eight
-  said and the rest counted; and a key past 64 characters cut there
-  and said with how long it was.
+  said and the rest counted; 32 keys asked and 33 refused for their
+  count, one of them too long or not, in words that end on the call;
+  and a key of 64 characters said whole, whatever bytes it takes, one
+  of 65 refused, and no line saying a key of a sprout refused so.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
