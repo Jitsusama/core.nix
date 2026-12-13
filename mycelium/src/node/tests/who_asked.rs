@@ -229,7 +229,7 @@ async fn an_arrival_home_saying_who_asked_it_is_the_persons_as_one_saying_nothin
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let store = Memory::default();
-    let _held = a_room_made_by_tern(&store, &socket).await;
+    let _held = a_machine_made_by_tern(&store, &socket).await;
     let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
     assert!(told.is_ok(), "the carry home is told: {told:?}");
     let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});

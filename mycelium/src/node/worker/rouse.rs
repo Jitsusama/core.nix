@@ -718,7 +718,7 @@ impl<S: Store> Shared<S> {
         &self,
         kept: &mut Kept,
         landed: &mut [Landed],
-        (seats, leaders): (&[Seat], &seat::Leads),
+        (sessions, leaders): (&[Seat], &seat::Leads),
         early: Option<Instant>,
     ) {
         let now = jiff::Timestamp::now();
@@ -731,7 +731,7 @@ impl<S: Store> Shared<S> {
                     self.store.message(id)
                 }
             };
-            for seat in seats.iter().filter(|seat| seat.runs || seat.parked) {
+            for seat in sessions.iter().filter(|seat| seat.runs || seat.parked) {
                 if line.judged.contains(&seat.key) {
                     continue;
                 }

@@ -527,7 +527,7 @@ impl<S: Store> Shared<S> {
     pub(super) fn rooms_reached(&self, stands: bool) {
         self.rooms_kept(self.rooms.reach(stands));
         self.rooms_watched();
-        self.rooms_each_asked();
+        self.machines_each_asked();
     }
 
     /// Begins, once, the asking of each room as a link takes its
@@ -539,7 +539,7 @@ impl<S: Store> Shared<S> {
             let (watcher, mut moved) = (self.clone(), self.asks.taken_moved());
             let watching = tokio::spawn(async move {
                 loop {
-                    watcher.rooms_each_asked();
+                    watcher.machines_each_asked();
                     if moved.changed().await.is_err() {
                         break;
                     }
@@ -594,7 +594,7 @@ impl<S: Store> Shared<S> {
     /// Asks each machine a link here reaches now what it is owed,
     /// each on a task of its own, so one that answers late holds
     /// back no other.
-    fn rooms_each_asked(&self) {
+    fn machines_each_asked(&self) {
         if let Some(why) = self.rooms.unread() {
             said!(
                 "the rooms {}'s stop of agents' starts reached couldn't be read, so its \
