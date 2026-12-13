@@ -355,7 +355,7 @@ impl<S: Store> End<S> {
     /// Why the other end is asked no build a client of this node
     /// named it in, where it isn't. It is asked only where it is a
     /// room beside this one: both declare themselves workers and
-    /// the other didn't make this machine ([`Homed::keeps_few`]).
+    /// the other didn't make this machine ([`Homed::siblings`]).
     /// Any other machine takes a take with no word `passed` as a
     /// plain one, which no mark holds, so a machine that made this
     /// one, one that declares itself no worker and one that declares

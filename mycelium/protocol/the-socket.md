@@ -6547,13 +6547,28 @@ worker's rules by its reach are: what a carry's ground takes a
 machine for; the quests above those shared with it, which a link's
 end withholds from it; what the end of a link refuses to be asked
 by an end that didn't make its machine and isn't known to be one
-of the person's lasting machines; and in placement its refusal of
-work that names no worker and the pin of work asked on it. Not yet
-held by it is what one worker tells another of its sessions and
-keeps of the other's: an end whose node gave it no answer tells a
-worker that didn't make its machine each session whole, and keeps
-each that worker says, as one of the person's own does, for as
-long as that node gives none. Given by its reach are: two machines
+of the person's lasting machines; what a worker's end tells a
+held machine of its own sessions, unless that machine made the
+worker: no more of them than it tells a worker, each as a worker
+beside it reads one, until an answer judges the machine, which is
+then told the rest, a session it was told before the hold ending
+there for no hold, and which saves what is said and guards
+nothing, a machine that says no reach being told whole; and in
+placement its refusal of work that names no worker and the pin of
+work asked on it. Not held by
+it is what a worker's end sends a held machine of its sessions'
+lines: each goes to it as it went before a reach held any
+machine, since a line kept from it would have to outlast its
+hour, its link and that end to cost it nothing once the hold
+lifts. Nor is what an end keeps of a machine that is itself held: each
+session that machine says is kept as told until an answer judges
+it, since nothing asks it again for one left out. Nor is what an
+end whose own machine is held tells and keeps: it tells every
+session whole and keeps every one it is told, a worker's among
+them, as an end yet to learn what its machine declares does, for
+as long as its node gives no answer, since no answer would bring
+back a session it left out, said ended or let go. Given by its
+reach are: two machines
 read as workers beside each other for a carry; a room told in the
 table of machines; a room that rests on the dial of a room beside
 it; the quests above that a wait for a shared quest to reach it
@@ -6568,7 +6583,8 @@ it answers what it answers of one yet to say what it declares, so
 nothing a worker's standing opens is opened by a missing answer,
 but for these: a held end refuses what a worker's end refuses to
 be asked, as above, one yet to say its machine among them, and
-keeps no word said back to it under a worker's label; and a
+keeps no word said back to it under a worker's label; a worker
+tells a held machine few, as above; and a
 lasting machine shares with a held one in a way of its own, so the
 link ends to begin again once an answer makes that machine a
 worker or one of the person's own. The end keeps a machine held
