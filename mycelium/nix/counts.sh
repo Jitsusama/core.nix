@@ -36,7 +36,9 @@
 # both, as `LIST: N in all, main has M`, and after it each line main's
 # list lacks or counts lower, as the long files' are said; where it is
 # not, it says nothing of them. A line that is no path and a count
-# above 0 is summed on neither side, main's or the head's.
+# above 0 is summed on neither side, main's or the head's, and main's
+# is held at 0, so a head's line over it is named as risen; a path
+# main's list names twice is summed once, as its last line.
 set -euo pipefail
 
 naming=""
@@ -95,8 +97,11 @@ if [[ ${naming} == raised ]]; then
       whole { key = $0; n = 1 }
       !whole { key = $1; n = NF > 1 ? $2 : 1 }
       FNR == NR {
+        if (summed) {
+          if (NF != 2 || $2 !~ /^[1-9][0-9]*$/) n = 0
+          before += n - was[key]
+        }
         was[key] = n
-        if (NF == 2 && $2 ~ /^[1-9][0-9]*$/) before += n
         next
       }
       $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
