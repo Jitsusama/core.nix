@@ -2,29 +2,11 @@
 
 The link's tests past those in `../mod.rs`, one file to an area, each
 a module of its `tests` that shares its helpers.
-Many entries because each area is kept out of `../mod.rs`, so that
-file's tests grow no further, and has a file of its own, so two
-areas sharing one would hide one from a reader. An area of more than
-one file is a folder, and `../README.md` says which file is its
-module:
+Each area is kept out of `../mod.rs`, so that file's tests grow no
+further, and has a file of its own, so two areas sharing one would
+hide one from a reader. An area of more than one file is a folder,
+and `../README.md` says which file is its module:
 
-- `copies_alone.rs`: a link with the machine that keeps copies of the
-  quests this machine shares. Nothing crosses it either way but a
-  hello, what an end says of its machine and what it says of a quest.
-- `copies_in.rs`: the machine that keeps copies where it dials this
-  machine. A node told its name lets that name in by the one link
-  whose key's line says it keeps copies, and keeps no record of it.
-- `copies_in_alone.rs`: what crosses the link of that machine where
-  it dials this one. This end says its hello, its machine and a
-  quest's open view it asks, and takes that machine's hello, what it
-  says of its machine and its answer to such an ask.
-- `copies_in_answers.rs`: what that machine answers and says over
-  that link. A refusal is said on as its own words, cut and escaped;
-  an answer to no ask out and a word of a quest's file are let go.
-- `copies_named.rs`: the name a node is told the machine that keeps
-  copies says, held by the store. A link by any way but that machine's
-  own dial whose far end says the name is refused, with nothing kept
-  or moved under it.
 - `dialled.rs`: how an end starts on a link another machine dialled,
   apart from its node, a helper of the tests that start one so.
 - `entries.rs`: a session's entries asked over a link. An end says in
@@ -106,6 +88,22 @@ module:
   presence. What it answers to and what its presence lists are the
   ones it is judged by: of more than 64 the first, its own and the
   newest, as a worker's refusal and a cell's finder read them.
+- `keeps_copies/`: the machine that keeps copies of the quests this machine
+  shares, as an end of a link meets it. In `alone.rs`, a link with
+  that machine: nothing crosses it either way but a hello, what an
+  end says of its machine and what it says of a quest. In
+  `dials_in.rs`, that machine where it dials this one: a node told
+  its name lets that name in by the one link whose key's line says
+  it keeps copies, and keeps no record of it. In `dials_in_alone.rs`,
+  what crosses that link: this end says its hello, its machine and a
+  quest's open view it asks, and takes that machine's hello, what it
+  says of its machine and its answer to such an ask. In
+  `dials_in_answers.rs`, what that machine answers and says over that
+  link: a refusal is said on as its own words, cut and escaped; an
+  answer to no ask out and a word of a quest's file are let go. In
+  `name_told.rs`, the name a node is told that machine says, held by
+  the store: a link by any way but that machine's own dial whose far
+  end says the name is refused, with nothing kept or moved under it.
 - `left_behind.rs`: a session a worker machine holds as the word of
   a machine it has left. The stub the machine that made this one
   tells of it, naming the machine it lives on now, takes that word's

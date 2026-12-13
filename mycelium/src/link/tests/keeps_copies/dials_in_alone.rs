@@ -11,7 +11,7 @@
 //! what it asked of the room was done as a peer's ask is. It is
 //! reached for a quest's open view and nothing else.
 
-use super::copies_in::{Ends, heard_of, machine_of, told_dials_in};
+use super::dials_in::{Ends, heard_of, machine_of, told_dials_in};
 use super::*;
 
 /// The quest skiff asks tern's open view of.

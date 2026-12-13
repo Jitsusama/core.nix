@@ -8149,11 +8149,6 @@ mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod catch_up_left;
     mod catch_up_week;
-    mod copies_alone;
-    mod copies_in;
-    mod copies_in_alone;
-    mod copies_in_answers;
-    mod copies_named;
     mod dialled;
     mod entries;
     mod fed_runs;
@@ -8164,6 +8159,7 @@ mod tests {
     mod here_mark;
     mod holds_before;
     mod judged_alike;
+    mod keeps_copies;
     mod left_behind;
     pub(super) mod makers;
     mod nobody_attends;

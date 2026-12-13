@@ -64,11 +64,11 @@ src/link/presence/heard/unkept.rs 1
 src/link/presence/told/interest.rs 3
 src/link/starts.rs 10
 src/link/stubs.rs 11
-src/link/tests/copies_alone.rs 3
-src/link/tests/copies_in_alone.rs 8
 src/link/tests/entries.rs 1
 src/link/tests/fed_runs.rs 1
 src/link/tests/guards_again/held.rs 2
+src/link/tests/keeps_copies/alone.rs 3
+src/link/tests/keeps_copies/dials_in_alone.rs 8
 src/link/tests/nodes_own.rs 6
 src/link/tests/room_starter.rs 3
 src/link/tests/stands.rs 1
