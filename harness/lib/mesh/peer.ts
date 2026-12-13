@@ -33,7 +33,6 @@ import { sameProcess } from "../core/process/process.ts";
 import type { LeavingFrom } from "../internal/carry/room-takes.ts";
 import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
-import type { Orchestration } from "../internal/quest/fields/orchestration.ts";
 import type { Served } from "../internal/quest/fields/serves.ts";
 import { type Doing, readDoing } from "../internal/quest/sessions/doing.ts";
 import { scrubSecrets } from "../internal/secrets/secrets.ts";
@@ -89,6 +88,11 @@ import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
 import { personToSay } from "./presence-person.ts";
+import {
+	orchestrationRoles,
+	type Roles,
+	withLiveSteward,
+} from "./presence-roles.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
@@ -548,65 +552,6 @@ function waitsToSay(waits: readonly JobWait[]): readonly JobWait[] {
 function titled(title: string | undefined): { title?: string } {
 	return title ? { title } : {};
 }
-
-/**
- * What a peer says of the orchestrations it is in: the orchestrator its
- * quest answers to, and the one it heads, which only the session signing
- * with the orchestrating quest's address does. That is the session that
- * had the quest first, since a later one leaves the address to it (see
- * address.ts), so two sessions on one orchestrating quest never both
- * play the role. And the person's steward above it, apart from both.
- */
-export function orchestrationRoles(
-	orchestration: Orchestration,
-	signature: string | undefined,
-): Roles {
-	const heads = orchestration.heads
-		? questAddress(orchestration.heads)
-		: undefined;
-	return {
-		...(orchestration.by
-			? { orchestratedBy: questAddress(orchestration.by) }
-			: {}),
-		...(heads && heads === signature ? { orchestrates: heads } : {}),
-		...(orchestration.steward
-			? { stewardedBy: questAddress(orchestration.steward) }
-			: {}),
-	};
-}
-
-/**
- * The roles, with the steward kept only while a live session other than
- * this one signs with its address, as yieldsTo reads a signature. Read
- * from the quests alone, a steward whose window closed would keep every
- * quest below it off the person's launcher, and sends to it would reach
- * nobody; counting any session that answers to the address would keep
- * one that only ran the steward's quest earlier, which carries nothing.
- * The signature is each peer's own word, trusted here as yieldsTo trusts
- * it: a session of the person's that wrongly signs as the steward keeps
- * questions off his launcher until it stops.
- */
-export function withLiveSteward(
-	roles: Roles,
-	live: readonly Presence[],
-	session: string,
-): Roles {
-	const steward = roles.stewardedBy;
-	if (steward === undefined) return roles;
-	const there = live.some(
-		(one) => one.session !== session && heldBy(one) === steward,
-	);
-	if (there) return roles;
-	const { stewardedBy: _absent, ...rest } = roles;
-	return rest;
-}
-
-/** What a peer's presence says of the orchestrations it is in. */
-export type Roles = {
-	readonly orchestratedBy?: string;
-	readonly orchestrates?: string;
-	readonly stewardedBy?: string;
-};
 
 /**
  * Whether a presence names the process and host this peer runs in: the

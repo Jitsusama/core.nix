@@ -16,8 +16,9 @@ import {
 	parseQuestFrontMatter,
 	serializeQuestFrontMatter,
 } from "../../../../lib/internal/quest/documents/frontmatter.ts";
-import { localPeer, withLiveSteward } from "../../../../lib/mesh/peer.ts";
+import { localPeer } from "../../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
+import { withLiveSteward } from "../../../../lib/mesh/presence-roles.ts";
 import { wantId } from "../../../../lib/mesh/want.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
