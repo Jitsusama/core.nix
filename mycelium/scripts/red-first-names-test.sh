@@ -221,10 +221,9 @@ laid_under() {
   fi
 }
 
-# The change of 10 December 2026 itself: a new test whose function's
-# line git lays over a cut test's, under that test's attribute. It
-# was named by nothing, so a run said the change added no test, or
-# one test fewer than it did.
+# A new test whose function's line git lays over a cut test's, under
+# that test's attribute. Named by nothing, it would have a run say the
+# change added no test, or one test fewer than it did.
 git checkout -q -b over main
 relaid src/tests.rs 'fn calm() {}' 'fn holds() {}'
 commit 'test(src): hold it'
@@ -399,8 +398,7 @@ expect 1 main pin-rewritten "prove nothing of HEAD's change: spare" \
 # A change of pins alone isn't built, the suite at HEAD running what
 # it adds; one whose pin is laid over a cut test's line under a
 # `#[cfg` of that test's own is, since under it the pin may never
-# run and no added line says so: until the change after 10 December
-# 2026's second it was passed unbuilt.
+# run and no added line says so, so it is not passed unbuilt.
 git checkout -q -b pin-alone main
 relaid src/tests.rs 'fn calm() {}' 'fn spare() {}'
 commit 'test(src): pin that it is spare'
@@ -439,12 +437,11 @@ expect 0 tested pin-tested "Nothing judged" \
   "a pin alone, laid over a cut test's line under cfg(test), isn't built"
 
 # A pin added whole is barred too, and by each shape an attribute
-# that stood takes over a test: until the change after 10 December
-# 2026's third a pin added whole under a `#[cfg` was passed unbuilt,
-# and no case held an `#[ignore`, a `#[cfg` above the test attribute,
-# one over many lines, or a `/* */` line under one, which let the
-# bar fall. A line that opens as a comment and goes on as code is
-# code, and the attribute above it is that code's.
+# that stood takes over a test: a pin added whole under a `#[cfg`, an
+# `#[ignore`, a `#[cfg` above the test attribute, one over many lines,
+# and a `/* */` line under one, which lets no bar fall. A line that
+# opens as a comment and goes on as code is code, and the attribute
+# above it is that code's.
 git checkout -q -b guards main
 printf '%s\n' '#[cfg(unix)]' 'fn only_here() {}' '// then' \
   '#[test]' '#[ignore]' 'fn slow() {}' '// then' \
@@ -518,12 +515,11 @@ expect 0 written-out pin-written-out "${barred}" \
 expect 0 written-out pin-written-out "0 red first, 1 pin that passed before." "and run as a pin"
 
 # A comment of many lines is one whatever its lines open with, and
-# what is written inside it is no code: until the change after 10
-# December 2026's fourth a line inside one that opened no `*` let
-# the bar fall and ended the wait for a test's function, a function
-# whose line changed inside one read as a test cut and a test laid,
-# and a test attribute written inside one stood over what came
-# below, so a new test taking the name of a function cut there was
+# what is written inside it is no code: a line inside one that opens no
+# `*` lets no bar fall and ends no wait for a test's function, a
+# function whose line changed inside one reads as no test cut and none
+# laid, and a test attribute written inside one stands over nothing
+# below, or a new test taking the name of a function cut there would be
 # named by nothing.
 git checkout -q -b worded guards
 printf '%s\n' '#[cfg(unix)]' '/* why' '   it is so' '*/' '#[test]' 'fn kept() {}' '// then' \
@@ -1086,10 +1082,9 @@ fi
 # The way back from a break owes this nothing. A line of main's own
 # holds the change above as a merge, and a head that is git's taking
 # back of that merge lays the cut test's line over the new one's,
-# under the attribute that stands: from 10 December 2026 until the
-# change after, that named the test laid down again, which the code
-# taken back no longer held, and the way back ended 2. Main is named
-# to the check, as the line each case below is cut on.
+# under the attribute that stands: naming the test laid down again,
+# which the code taken back no longer holds, would end the way back 2.
+# Main is named to the check, as the line each case below is cut on.
 git checkout -q -b lined main
 export RED_FIRST_MAIN=lined
 git merge -q --no-ff -m 'Merge over on the merge train' over
@@ -1369,13 +1364,12 @@ expect 0 main stood-loose "Tests that stood, changed: 1. On main's code 0 fail, 
 
 # A head that adds no test and holds a commit of another kind is
 # built for the tests that stood and a `test` commit changed, and
-# for them alone: until the change after 11 December 2026's
-# seventeenth nothing was built for it, so such a head landed with
-# no run of its changed test on main's code, one whose test was
-# changed to pass whatever the fix does among them. Only the
-# target that holds one is built, and the run ends 0 however one
-# ends: one red there, and one the run names no result for, as a
-# test the build on this machine leaves out.
+# for them alone: with nothing built for it, such a head would land with
+# no run of its changed test on main's code, one whose test was changed
+# to pass whatever the fix does among them. Only the target that holds
+# one is built, and the run ends 0 however one ends: one red there, and
+# one the run names no result for, as a test the build on this machine
+# leaves out.
 rm -f "${work}/built-for"
 BUILT_FOR="${work}/built-for" CARGO_TARGET_DIR="${work}/shared" \
   expect 0 main words "stood, changed, passes on main's code: still" \
@@ -1455,10 +1449,9 @@ RED_FIRST_CARGO="${work}/idle" expect 0 main words "${stood_none} 0 fail, 0 pass
 
 # A run in which cargo ran no test at all says nothing of a test
 # that stood, and ends 2 with cargo's own words, as it does where a
-# test is added. The change of 11 December 2026 that built for them
-# let such a run end 0 with each said as having no result, so a
-# cargo that never began, as one with no way to its crates, read as
-# a test the build left out.
+# test is added. Ended 0 with each said as having no result, a cargo
+# that never began, as one with no way to its crates, would read as a
+# test the build left out.
 printf '#!%s\n' "${BASH}" > "${work}/unbegun"
 echo 'echo "error: failed to get the stand-in as a dependency"' >> "${work}/unbegun"
 chmod +x "${work}/unbegun"

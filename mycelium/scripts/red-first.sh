@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Whether each test a change adds fails on the code it changes: on 29
-# November a test of a reply passed with the reply's handling deleted, and
-# six of a tracker's cases of a test that can't fail were this
-# repository's. A test that passes without its change proves nothing of it.
-# Long because each way a `test` commit could carry code past a pin, and
-# each way a file of Rust misleads a reader of its lines, is told apart
-# here.
+# Whether each test a change adds fails on the code it changes: a test
+# of a reply once passed with the reply's handling deleted, and six of a
+# tracker's cases of a test that can't fail were this repository's. A
+# test that passes without its change proves nothing of it. Long because
+# each way a `test` commit could carry code past a pin, and each way a
+# file of Rust misleads a reader of its lines, is told apart here.
 #
 #   red-first.sh BASE HEAD
 #
@@ -52,23 +51,21 @@
 # tree at its `tree`, the build in its `built`. The compiler keeps its
 # work by the path a tree is built at, so main's code laid at a path
 # that stays is built on what the last run left, where the same code
-# laid at a new one is built cold. Until the change after 8 December 2026 the
-# folder was named for the tree asked in and main's code laid under
-# TMPDIR, so every run built it cold. One run holds a place at a time,
-# by a lock on its `lock` that ends with the run however it ends. A
-# run that finds a place held takes the next, of four; one that finds
-# all four held, or no `flock` to hold one by, builds as before: main's
-# code laid under TMPDIR, built into a folder of the asking tree's own,
-# `red-first-` and a sum of its path. With no CARGO_TARGET_DIR the
-# build lies in the clone and goes with it, and the run says so.
+# laid at a new one is built cold. One run holds a place at a time, by a
+# lock on its `lock` that ends with the run however it ends. A run that
+# finds a place held takes the next, of four; one that finds all four
+# held, or no `flock` to hold one by, builds cold: main's code laid
+# under TMPDIR, built into a folder of the asking tree's own,
+# `red-first-` and a sum of its path. With no CARGO_TARGET_DIR the build
+# lies in the clone and goes with it, and the run says so.
 #
 # Cargo keys the crate alike in every tree, so a tree whose sources
 # read older than a build of main's code made in a shared folder would
-# run that build as its own, as one did on 5 December. So no folder
-# named here is one a tree builds its own code into; main's code is
-# laid anew for every run, after its place is held; and a run in which
-# cargo doesn't say it compiled the tree laid here is not judged (exit
-# 2), since its results may be another build's.
+# run that build as its own. So no folder named here is one a tree
+# builds its own code into; main's code is laid anew for every run,
+# after its place is held; and a run in which cargo doesn't say it
+# compiled the tree laid here is not judged (exit 2), since its results
+# may be another build's.
 #
 # Only the targets its `test` commits touch are built: the library's
 # tests for a file under `src`, `tests/NAME.rs` for that file, whether a
@@ -79,11 +76,11 @@
 # no Rust (a folder's README.md that no Rust names for the compiler
 # aside), for a name git quotes, for a program the commits remove, and
 # where the targets built name no result for a test, every target is
-# built, as all were for every run until that change; so a test of the
-# same name in a target the change touches nothing of is no longer run,
-# and can't disagree. Nor is a program said not to compile that the
-# commits don't touch and break all the same, by changing the library's
-# own code: the suite at HEAD builds every target.
+# built. Where only some are, a test of the same name in a target the
+# change touches nothing of is not run, and can't disagree. Nor is a
+# program said not to compile that the commits don't touch and break all
+# the same, by changing the library's own code: the suite at HEAD builds
+# every target.
 #
 # Main's code is judged by a compiler run as no build that ships is:
 # its checking on threads, which the compiler takes only where told
@@ -169,9 +166,9 @@
 # line says nothing was judged and why (exit 0). A change that touches
 # any line a node runs is never one of these. Nor is one that adds a
 # Rust file, or a line holding `#[ignore` or a `#[cfg` other than
-# `#[cfg(test)]`: those are built as before, the check saying why,
-# since the build alone says a pin was ignored or never named. A pin
-# that fails, in a change passed so, is not said here: the suite at
+# `#[cfg(test)]`: those are built as any change is, the check saying
+# why, since the build alone says a pin was ignored or never named. A
+# pin that fails, in a change passed so, is not said here: the suite at
 # HEAD says it, and its writer owes that run before the change merges.
 #
 # It reads the repository from its top, wherever it is asked from: git
@@ -196,24 +193,23 @@ unset GIT_ICASE_PATHSPECS GIT_DIFF_OPTS
 # or was refused; with other objects or a common folder named, nothing
 # the writer asked of could be read. Every name git itself lists as one
 # repository's own is set aside, so a name git learns later is as well:
-# with five set aside by name, as they were earlier on 7 December 2026,
-# a shell's grafts, its shallow file, its replaced objects, or settings
-# handed git as to a hook's child still bent what was read here or ended
-# the run. A shell that named a repository is told that this reads the
-# one it is asked in, before anything is read of it, and one that handed
-# git settings that they were set aside: until the change after that one
-# the first came after three things were read, so never where they
-# failed, and the second not at all, which left git's advice to set what
-# the shell had set. One that names the very repository it asks in, as
-# git does for a hook of it, is told nothing, and is that whatever its
-# CDPATH holds and where the name begins with a dash or is one: until
-# the change after 7 December 2026's fourth the shell's `cd` read both,
-# and until the one after that a dash alone as the folder it was last
-# in, so such a shell was told of a repository set aside that was the
-# one read. Among git's names is the one that has it replace no object,
-# which is set here whatever the shell held: the clone below holds none
-# of the repository's words of what replaces what, so with them read the
-# head was one commit where it was asked and another where it was run.
+# with only some set aside by name, a shell's grafts, its shallow file,
+# its replaced objects, or settings handed git as to a hook's child
+# would bend what is read here or end the run. A shell that named a
+# repository is told that this reads the one it is asked in, before
+# anything is read of it, and one that handed git settings that they
+# were set aside: said later, the first would not come where a read
+# failed, and unsaid, the second would leave only git's advice to set
+# what the shell had set. One that names the very repository it asks in,
+# as git does for a hook of it, is told nothing, and is that whatever
+# its CDPATH holds and where the name begins with a dash or is one: a
+# shell's `cd` reads both, and a dash alone as the folder it was last
+# in, so that such a shell would be told of a repository set aside that
+# was the one read. Among git's names is the one that has it replace no
+# object, which is set here whatever the shell held: the clone below
+# holds none of the repository's words of what replaces what, so with
+# them read the head was one commit where it was asked and another where
+# it was run.
 shell_names=${GIT_DIR:-} shell_hands="" named_at=""
 if [[ -n ${shell_names} ]]; then
   named_at=${shell_names}
@@ -373,33 +369,30 @@ fi
 # in. A `//` comment runs to the line's end, a `'` opens a character
 # only where its close stands two or more along, or as far along as the
 # bytes of one character outside ASCII run under an awk that counts
-# bytes, which read such a character's close as another's opening until
-# a council of 7 December 2026; and a string is raw where `r`, after `b`
-# or `c` or no letter, and any `#` come before its quote: after a `'` it
-# is a lifetime's name, and opens none, and where it stands straight
-# after a string's close or a character's, on the line that closed it,
-# it is that one's suffix, as a macro may be handed one, and the string
-# after it is plain. Until the change after 10 December 2026's fourth
-# that one was read raw, so `"a"r"\"/*"` left a comment open that Rust
-# never opened. An `r` that a raw name opens with, `r#r` or `r#br`, is a
-# name's and the string after it plain, and so is one that follows a
-# letter outside ASCII, which is a name's or a suffix's letter: only a
+# bytes, which would otherwise read such a character's close as
+# another's opening; and a string is raw where `r`, after `b` or `c` or
+# no letter, and any `#` come before its quote: after a `'` it is a
+# lifetime's name, and opens none, and where it stands straight after a
+# string's close or a character's, on the line that closed it, it is
+# that one's suffix, as a macro may be handed one, and the string after
+# it is plain: read raw, `"a"r"\"/*"` would leave a comment open that
+# Rust never opens. An `r` that a raw name opens with, `r#r` or `r#br`,
+# is a name's and the string after it plain, and so is one that follows
+# a letter outside ASCII, which is a name's or a suffix's letter: only a
 # space parts it from what came before, one of ASCII's six or of Rust's
 # five outside it. A raw name opens only where its own `r` is parted so:
 # after a letter outside ASCII that `r` ends a name or a suffix, and the
-# `#r` after it opens a raw string. Until the change after 10 December
-# 2026's sixth that `r#` was read as a raw name's opening, so a raw
-# string after a suffix that ends outside ASCII and `r#` was read plain
-# and left a comment open that Rust never opened. Nor does one open
-# where its `r` is the name a raw name before it opens: in `r#r#r"` the
-# `#` after that name stands alone and the `r"` after it opens a raw
-# string, which until the change after 10 December 2026's seventh was
-# read plain too. A `'` with a character outside ASCII after it opens a
-# character only where its close stands straight after that one
-# character, counted as its bytes under an awk that counts bytes. Until
-# the change after 10 December 2026's fifth each of those read as a raw
-# string's opening, or as a character's, and left open a comment or a
-# string that Rust never opened.
+# `#r` after it opens a raw string: with that `r#` read as a raw name's
+# opening, a raw string after a suffix that ends outside ASCII and `r#`
+# would be read plain and leave a comment open that Rust never opens.
+# Nor does one open where its `r` is the name a raw name before it
+# opens: in `r#r#r"` the `#` after that name stands alone and the `r"`
+# after it opens a raw string. A `'` with a character outside ASCII
+# after it opens a character only where its close stands straight after
+# that one character, counted as its bytes under an awk that counts
+# bytes. Each of those, read as a raw string's opening or as a
+# character's, would leave open a comment or a string that Rust never
+# opens.
 # What of the line stands outside every comment is left in `bare`, a
 # space where a block comment stood, with its strings as they are. A
 # file's first line is read by `opens_file`: Rust drops one that opens
@@ -407,22 +400,20 @@ fi
 # apart, a block comment that documents being a thing and no comment
 # there (`/**` or `/*!`, but neither `/**/` nor `/***`). The spaces are
 # Rust's own, ASCII's that a line may hold and the five outside it,
-# whatever a locale calls a space: until the change after 10 December
-# 2026's sixth the five were no spaces there where awk counts bytes, and
-# a space that is none of Rust's was one where it counts characters.
-# Such a line is read as empty, whatever it holds; where it ends inside
-# a comment with nothing before that but spaces and comments, what Rust
-# makes of it lies further down than a line is read, and `unplaced` says
-# the reader can't tell. Each reader of a whole file reads its first
-# line so, as the reader of a change does: until the change after 10
-# December 2026's seventh the four below that read a file whole took
-# that line as code, and all under a comment it seemed to open as the
-# comment's. They ask nothing of `unplaced`: where the reader can't
-# tell, the line is read as it stands, as it was before. The characters
-# outside ASCII are made here from their bytes, so this file holds none:
-# one of two bytes, by whose length an awk says whether it counts bytes;
-# Rust's five spaces; and the mark of bytes' order a file may open with,
-# which Rust drops first.
+# whatever a locale calls a space: by a locale's word the five would be
+# no spaces where awk counts bytes, and a space that is none of Rust's
+# would be one where it counts characters. Such a line is read as empty,
+# whatever it holds; where it ends inside a comment with nothing before
+# that but spaces and comments, what Rust makes of it lies further down
+# than a line is read, and `unplaced` says the reader can't tell. Each
+# reader of a whole file reads its first line so, as the reader of a
+# change does: taken as code, that line would have all under a comment
+# it seemed to open read as the comment's. They ask nothing of
+# `unplaced`: where the reader can't tell, the line is read as it
+# stands. The characters outside ASCII are made here from their bytes,
+# so this file holds none: one of two bytes, by whose length an awk says
+# whether it counts bytes; Rust's five spaces; and the mark of bytes'
+# order a file may open with, which Rust drops first.
 wide=$'\303\251'
 wide_spaces=$'\302\205|\342\200\216|\342\200\217|\342\200\250|\342\200\251'
 order_mark=$'\357\273\277'
@@ -556,36 +547,35 @@ reads_rust='
 # stands unchanged, where that function's line is added and the file's
 # patch cuts no function of its name: git lays a new test's lines over
 # those of one cut beside it, so the attribute reads as unchanged and
-# only the name as new. Until 10 December 2026 such a test was named by
-# nothing and judged by nobody: 61 tests in 43 of main's last 500
-# merges, one of seven in a change of that day. A name the file's patch
-# cuts from under a test attribute, one that stands or is cut with it,
-# is a test that stood, its line laid over a neighbour's, and is no test
-# added; a function of the name cut from anywhere else is no test, and
-# until the change after 10 December 2026's second it kept a new test of
-# its name unnamed. A test given a new name under its attribute is added
-# by that name, since results are read by name. Between the attribute
-# and its function stand only what was cut, more attributes, each over
-# as many lines as it takes, lines of comment and empty ones: any other
-# line ends the wait, as the end of a file's patch does, so a line of a
-# string that reads as a test attribute names no function further down.
-# A line is read as what of it stands outside every comment, by what the
-# lines before it left open on its own side of the patch: one inside a
-# comment of many lines is an empty one whatever it opens with, an
-# attribute or a function written inside one is neither, and a line of
-# code that opens `*` is code. These are said once a file's patch ends,
-# after the rest. Asked as `named barred` it says, of the tests added
-# whole and of these, only the ones whose own attributes, those that
-# stand straight over the function with the test attribute among them,
-# hold an `#[ignore` or a `#[cfg` other than `#[cfg(test)]`: under one
-# that stood such a test may never run, and no added line says so.
-# `names_by` says each with its file before it and a tab between, and
-# reads the patch one of two ways: less its comments, as above, or,
-# asked as `plain`, each line whole and a line of comment told by how it
-# opens. Read less its comments it says a file with `!` for a name where
-# the reader can't have kept its place in it: its lines end inside a
-# comment or a string on either side, which no file Rust builds does, or
-# its first line left `unplaced` set.
+# only the name as new. Named by nothing, such a test is judged by
+# nobody, and they are common: 61 tests in 43 of 500 of main's merges. A
+# name the file's patch cuts from under a test attribute, one that
+# stands or is cut with it, is a test that stood, its line laid over a
+# neighbour's, and is no test added; a function of the name cut from
+# anywhere else is no test, and keeps no new test of its name unnamed. A
+# test given a new name under its attribute is added by that name, since
+# results are read by name. Between the attribute and its function stand
+# only what was cut, more attributes, each over as many lines as it
+# takes, lines of comment and empty ones: any other line ends the wait,
+# as the end of a file's patch does, so a line of a string that reads as
+# a test attribute names no function further down. A line is read as
+# what of it stands outside every comment, by what the lines before it
+# left open on its own side of the patch: one inside a comment of many
+# lines is an empty one whatever it opens with, an attribute or a
+# function written inside one is neither, and a line of code that opens
+# `*` is code. These are said once a file's patch ends, after the rest.
+# Asked as `named barred` it says, of the tests added whole and of
+# these, only the ones whose own attributes, those that stand straight
+# over the function with the test attribute among them, hold an
+# `#[ignore` or a `#[cfg` other than `#[cfg(test)]`: under one that
+# stood such a test may never run, and no added line says so. `names_by`
+# says each with its file before it and a tab between, and reads the
+# patch one of two ways: less its comments, as above, or, asked as
+# `plain`, each line whole and a line of comment told by how it opens.
+# Read less its comments it says a file with `!` for a name where the
+# reader can't have kept its place in it: its lines end inside a comment
+# or a string on either side, which no file Rust builds does, or its
+# first line left `unplaced` set.
 names_by() {
   awk -v only="${1:-}" -v plain="${2:-}" "${reads_rust}"'
   function of(line) {
@@ -731,11 +721,9 @@ names_by() {
 # which no file's end shows. A name is weighed in its own file and as
 # often as each reading has it there. Either reading failing fails this,
 # so that a reader that died names nothing rather than leaving its names
-# to be said as the plain reading's alone. Until the change after 10
-# December 2026's fifth the reading less its comments was the only one,
-# and a line it misread hid every test below it in that file with
-# nothing said: three such lines were found the day it landed and three
-# more the day after.
+# to be said as the plain reading's alone. Were the reading less its
+# comments the only one, a line it misread would hide every test below
+# it in that file with nothing said.
 weighed() {
   local patch less whole died
   patch=$(cat)
@@ -759,8 +747,7 @@ weighed() {
 # for; asked as `named barred`, those of them that either reading says
 # are barred, the plain reading's own said too: a bar the reader of
 # comments read its way past is one a pin may never run under all the
-# same. Until the change after 10 December 2026's sixth a name the plain
-# reading alone barred was dropped here with nothing said.
+# same.
 named() {
   weighed "${1:-}" | awk -F '\t' -v either="${1:-}" '
     $1 == "N" { print $2 }
@@ -778,10 +765,10 @@ named() {
 # these, and one moved within its file is one only where its lines
 # changed. Read by layout alone, as rustfmt lays a function: a line of a
 # string that reads as the closing one ends the test there on both
-# sides, and what changed under it goes unsaid. Until the change after
-# 11 December 2026's fifteenth nothing said such a test, added tests
-# alone being named: a head changed an assert each in two tests that
-# stood, both red on main's code, and the count said one red.
+# sides, and what changed under it goes unsaid. With added tests alone
+# named, nothing would say such a test: a head that changed an assert
+# each in two tests that stood, both red on main's code, would be
+# counted one red.
 #
 # A test whose end isn't found so ends where the next begins: at the
 # next test attribute, however far in, or at its file's end; and one
@@ -798,12 +785,11 @@ named() {
 # told there from one a misreading lost. A name a side holds more than
 # once there is told too: its pieces are held as one text, and a
 # string's copy of a test, read there as a test, would stand in that
-# text for one of them cut or wrapped into the string. Until the change
-# after the one of 11 December 2026 that ended a run in which cargo ran
-# no test, a test with no such closing line ran on to the next closing
-# line as far in, through each test between, which were then no tests of
-# that side, and one under such an attribute or with its file's end
-# inside it was never named.
+# text for one of them cut or wrapped into the string. Run on to the
+# next closing line as far in, a test with no such closing line would
+# take in each test between, which would then be no tests of that side,
+# and one under such an attribute or with its file's end inside it would
+# never be named.
 #
 # Between a test attribute and its function's line stand more
 # attributes, `/* */` comments, on a line or over many and one within
@@ -813,12 +799,11 @@ named() {
 # and one after a comment on its own line is the function's. Any other
 # line ends the reading there, and what is under it is no test of that
 # side; a comment left open ends at the next test attribute, as a
-# string's lines may open one that nothing shuts. Until the change after
-# the one of 11 December 2026 that cased a name one side holds twice, a
-# comment's line or such a word's ended it as well: a test under one was
-# no test of the side holding the line, so a `test` commit that asked
-# less of it, laying the line or finding it there, was said to change no
-# test that stood, and it never ran on main's code.
+# string's lines may open one that nothing shuts. A comment's line or
+# such a word's does not end it: were a test under one no test of the
+# side holding the line, a `test` commit that asked less of it, laying
+# the line or finding it there, would be said to change no test that
+# stood, and it would never run on main's code.
 #
 # Asked as `stood_by texts` it says none of that. It says each test only
 # one side of a file holds, a line each: the file, `-` where BASE alone
@@ -1259,10 +1244,9 @@ unlisted() {
 }
 # Whether commit `$1` holds a file at path `$2`, left in `held` as
 # the path or as nothing. A git that fails listing it has said
-# neither, and nothing is judged: until 7 December 2026 a git
-# that failed was read as the commit holding no such file, of the
-# head or of main's code alike, so the question went unasked or
-# was asked of a file nothing had moved. Asked from the crate's
+# neither, and nothing is judged: read as the commit holding no such
+# file, of the head or of main's code alike, it would leave the question
+# unasked or asked of a file nothing had moved. Asked from the crate's
 # folder, git reads the path, and says the name, as from there.
 held=""
 held_in() {
@@ -1317,15 +1301,14 @@ names=$(sort -u <<< "${found}" | sed '/^$/d')
 # built none is run, and the line says so; a head that adds no test is
 # built for them alone, as is said where that is chosen below. One a
 # `test` commit changed and a later commit laid back as BASE held it is
-# none of them: the head leaves it as it stood. Until the change after
-# 11 December 2026's sixteenth such a test was said and counted.
+# none of them: the head leaves it as it stood.
 #
 # The lines of the first list the second lacks, and those it holds.
-# No `comm` tells them apart: until that same change three did,
-# here, before main's code is cloned, and the suite's case of a
-# config laid by the last program run before cargo lays it at the
-# first `comm -23`, so it was laid before the look it is to be
-# laid after and the case held nothing of the second look.
+# No `comm` tells them apart: the suite's case of a config laid by the
+# last program run before cargo lays it at the first `comm -23`, and a
+# `comm` here, before main's code is cloned, would have it laid before
+# the look it is to be laid after, so the case would hold nothing of the
+# second look.
 lacked() {
   awk 'NR == FNR { held[$0] = 1; next } $0 != "" && !($0 in held)' \
     <(printf '%s\n' "$2") <(printf '%s\n' "$1")
@@ -1341,17 +1324,15 @@ shared() {
 # a test is moved, not added: it is said, counted on the line a run ends
 # on, and asked of no run, since on main's code it passes as it always
 # did. A name that arrives anywhere in other words, or more often than
-# it left, is a test added, as before. So is a name the head adds
-# oftener than it arrives in its own words: one more test of that name,
-# laid in a file that held the name already and so tells nothing of it,
-# or in one read less surely, would ride the move unjudged. A test that
-# left a file and arrives in none, under that name, or left more files
-# than take it, is said and counted too, and nothing more: a case that
-# lost its attribute as it moved is one. Until the change after the one
-# of 11 December 2026 that read a test under a comment's line, a case
-# moved to another file read as added there, so a `refactor` commit that
-# moved one was refused for a test that proves nothing, and a test that
-# left was said nowhere.
+# it left, is a test added. So is a name the head adds oftener than it
+# arrives in its own words: one more test of that name, laid in a file
+# that held the name already and so tells nothing of it, or in one read
+# less surely, would ride the move unjudged. A test that left a file and
+# arrives in none, under that name, or left more files than take it, is
+# said and counted too, and nothing more: a case that lost its attribute
+# as it moved is one. Read as added there, a case moved to another file
+# would have the `refactor` commit that moved it refused for a test that
+# proves nothing, and a test that left would be said nowhere.
 moved_read=$(stood_by texts <<< "${shown}" | awk -F '\t' '
   {
     side[NR] = $2
@@ -1472,11 +1453,10 @@ stood_unbuilt() {
 # A head that adds no test is built all the same for the tests that
 # stood and a `test` commit of its changed, where a commit of
 # another kind is in the range, so main's code isn't HEAD's own
-# tree, and no merge is, which no run judges. Until the change after
-# 11 December 2026's seventeenth such a head ended below with
-# nothing built, so a test changed to pass whatever the fix does
-# was never run on main's code. It is built as a head that adds a
-# test is, and ends 2 wherever that can't be done.
+# tree, and no merge is, which no run judges. Ended below with nothing
+# built, such a head would have a test changed to pass whatever the fix
+# does never run on main's code. It is built as a head that adds a test
+# is, and ends 2 wherever that can't be done.
 stood_alone=""
 if [[ -z ${names} && -z ${reads} && -n ${stood_tested} ]]; then
   stood_merges=$(git rev-list --merges "${base}..${head}") || unlisted "${base}" "${head}"
@@ -1486,9 +1466,9 @@ if [[ -z ${names} && -z ${reads} && -n ${stood_tested} ]]; then
   done <<< "${stood_commits}"
 fi
 if [[ -z ${names} && -z ${reads} && -z ${stood_alone} ]]; then
-  # A commit that says it pins is said all the same: until the change
-  # after 7 December 2026 a range of such commits alone ended here
-  # with nothing said of them, and read as pins counted.
+  # A commit that says it pins is said all the same: a range of such
+  # commits alone, ended here with nothing said of them, would read as
+  # pins counted.
   git rev-list --format='%H %s' --no-commit-header "${base}..${head}" |
     while read -r sha subject; do
       if [[ ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
@@ -1531,12 +1511,11 @@ tests_of() {
 # none does, or the declaring file can't be found. Straight under a
 # crate's `src` the files asked are `lib.rs` and `main.rs`, which are
 # what cargo builds there, and elsewhere the folder's `mod.rs` and the
-# file of the folder's name: until the change after 7 December 2026 a
-# `src/mod.rs` no build reads was asked first. A line inside the
-# declaring file's own tests module declares nothing here, and a file
-# any of them declares bare is code, whatever another says. The file
-# is read to its end, as git ends in a broken pipe where its reader
-# stops sooner, and the word found would be lost with it.
+# file of the folder's name, never a `src/mod.rs`, which no build reads.
+# A line inside the declaring file's own tests module declares nothing
+# here, and a file any of them declares bare is code, whatever another
+# says. The file is read to its end, as git ends in a broken pipe where
+# its reader stops sooner, and the word found would be lost with it.
 for_tests_alone() {
   local tree=$1 file=$2 dir name parent parents said word bounds
   while [[ ${file} == */* ]]; do
@@ -1674,20 +1653,20 @@ words_of() {
 # under a name nobody judged. Not where every commit of the change that
 # lays the path or takes it away is a `test` commit: no commit reverted
 # here moved the file, and what those did to it is judged as any `test`
-# commit's work is. Until the second change after 7 December 2026 a
-# test's file that one `test` commit added and a later one renamed set
-# every pin aside, blaming a revert nobody made; and until the third
-# only the newest such commit was asked, so a file a reverted commit had
-# moved was passed over, and its pins counted, where `test` commits laid
-# and dropped a file of its name after. And a file that code in main's
-# code here names for the compiler, out of any test's own lines, is read
-# as code wherever it lies: under a `tests` folder, named `tests.rs`, or
-# declared for tests alone beside. Until the fourth change a git set to
-# follow a lone path read a reverted commit's rename as no laying, and a
-# path git quotes whatever it is told, its name not one to ask git by,
-# was taken for a file that is no Rust; such a path is no test's alone.
-# Where git can't list what the change touches nothing is judged, which
-# until the fifth change read as tests alone.
+# commit's work is. So a test's file that one `test` commit added and a
+# later one renamed sets no pin aside, where it would blame a revert
+# nobody made; and every such commit is asked, not the newest alone, or
+# a file a reverted commit had moved would be passed over, and its pins
+# counted, where `test` commits laid and dropped a file of its name
+# after. And a file that code in main's code here names for the
+# compiler, out of any test's own lines, is read as code wherever it
+# lies: under a `tests` folder, named `tests.rs`, or declared for tests
+# alone beside. A git set to follow a lone path would read a reverted
+# commit's rename as no laying, so it is asked not to follow; and a path
+# git quotes whatever it is told, its name not one to ask git by, is no
+# test's alone, where it could be taken for a file that is no Rust.
+# Where git can't list what the change touches nothing is judged, where
+# it could read as tests alone.
 not_tests_alone() {
   local from=$1 to=$2 only=${3:-} file before after hunks outside
   local touched by_code moved here
@@ -1849,25 +1828,23 @@ changed_since() {
 # `include_bytes!`, `include!` or `#[path =`, on its line or one of the
 # two under it, read from the naming file's folder, or from the top
 # where it opens with `/`, as one after cargo's name for the crate's
-# folder does. Until the change after 7 December 2026 any string at HEAD
-# that began `../` was taken for one, which made a README a link names
-# stand in every pin's way and missed a file named otherwise or in code
-# HEAD dropped. Those that code names are kept apart from those a test's
-# own lines name: a file under a `tests` folder or named `tests.rs`, one
-# built for tests alone, a file's tests module, or the line straight
-# under a `#[cfg(test)]` at the margin. A naming file git can't show
-# stops the run, where all but the last were passed in silence until a
-# council of that day; and a name with no string on its line or the two
-# under it is said, and sets every pin aside, since the file it names
-# could be one a `test` commit here touches. So is one whose file ends
-# first, and one with another name under it before any string, which
-# took the first name's place unsaid until the second change after that
-# day, as one beside it on its own line did until the third; a string
-# that stands before the second name on its line is the first's. A name
-# in a comment names nothing, as the compiler reads none: until the
-# third change after that day a mention in prose, with no string after
-# it, set every pin aside, and a file only a comment named was taken for
-# one code reads.
+# folder does. Taking any string at HEAD that begins `../` for one would
+# make a README a link names stand in every pin's way and miss a file
+# named otherwise or in code HEAD dropped. Those that code names are
+# kept apart from those a test's own lines name: a file under a `tests`
+# folder or named `tests.rs`, one built for tests alone, a file's tests
+# module, or the line straight under a `#[cfg(test)]` at the margin. A
+# naming file git can't show stops the run, none passed in silence; and
+# a name with no string on its line or the two under it is said, and
+# sets every pin aside, since the file it names could be one a `test`
+# commit here touches. So is one whose file ends first, and one with
+# another name under it before any string, which would otherwise take
+# the first name's place unsaid, as one beside it on its own line would;
+# a string that stands before the second name on its line is the
+# first's. A name in a comment names nothing, as the compiler reads
+# none: a mention in prose, with no string after it, would otherwise set
+# every pin aside, and a file only a comment named be taken for one code
+# reads.
 #
 # Read of `main_code`, a tree or a commit, each naming file laid in
 # the folder `red` to be read. What Rust names is left in
@@ -2085,11 +2062,11 @@ fi
 # it is told it may, so it is told for the crate's own targets alone, by
 # a program cargo runs the compiler through for those, kept beside the
 # build so cargo sees the same one each run: what the crate depends on
-# is built as ever. Measured on 8 December 2026, the library's tests
-# built on sixteen cores, cold, then one main on, then five mains on:
-# 511 s, 232 s and 383 s as the crate has it, 198 s, 82 s and 122 s so.
-# A shell that names such a program itself keeps its own, and
-# RED_FIRST_THREADS=1 builds on one thread.
+# is built as ever. As measured, the library's tests built on sixteen
+# cores, cold, then one main on, then five mains on: 511 s, 232 s and
+# 383 s as the crate has it, 198 s, 82 s and 122 s so. A shell that
+# names such a program itself keeps its own, and RED_FIRST_THREADS=1
+# builds on one thread.
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 export CARGO_PROFILE_DEV_CODEGEN_UNITS=10000 CARGO_PROFILE_TEST_CODEGEN_UNITS=10000
 threads=${RED_FIRST_THREADS:-${CARGO_BUILD_JOBS:-}}
@@ -2304,13 +2281,13 @@ if [[ -n ${unkept} ]]; then
 fi
 if [[ -n ${pins_only} ]]; then
   if ((aside)); then
-    echo "Nothing was built. A pin judged as any test is has to fail on main's code, as a" \
+    echo "No code was built. A pin judged as any test is has to fail on main's code, as a" \
       "test added does, and a pin passes there by its nature, so the run that builds refuses" \
       "each said above that passes there. Mend what is said of it; or, where a test said to" \
       "pin fails on main's code in truth, give its commit a subject that doesn't say it pins."
     exit 1
   fi
-  echo "Nothing this reads ahead of a build sets a pin of BASE..HEAD aside, and nothing was built."
+  echo "Nothing this reads ahead of a build sets a pin of BASE..HEAD aside, and no code was built."
   exit 0
 fi
 declare -A pin=()
@@ -2323,20 +2300,20 @@ done <<< "${pins}"
 # main's code here is HEAD's own tree, which the suite at HEAD builds
 # and runs, and every test added is a pin, which must do there what it
 # does in that suite. So it isn't built: nothing is judged, and the last
-# line says so and why. It is built as before wherever the build could
-# say what the suite doesn't, or the change is more than tests: a commit
-# reverted, a test that is no pin, anything said above to stand in a
-# pin's way, which leaves no pin a pin, a file the range touches, read
-# whole and whatever its kind, other than as a test's alone, so that a
-# change touching any line a node runs is never passed here; a Rust file
-# the range adds, which nothing may name to be built; and an added line
-# holding `#[ignore` or a `#[cfg` other than `#[cfg(test)]`, under which
-# a pin may never run. What is no longer said of a change passed here:
-# that a pin fails, which the suite at HEAD alone says and its writer
-# owes before the change merges; that a pin in a file the build already
-# left out, or under an attribute that stood before over the module or
-# the file it is laid in, never ran; and that tests of its name
-# elsewhere disagree. A pin laid over a cut test's line under an
+# line says so and why. It is built as any change is wherever the build
+# could say what the suite doesn't, or the change is more than tests: a
+# commit reverted, a test that is no pin, anything said above to stand
+# in a pin's way, which leaves no pin a pin, a file the range touches,
+# read whole and whatever its kind, other than as a test's alone, so
+# that a change touching any line a node runs is never passed here; a
+# Rust file the range adds, which nothing may name to be built; and an
+# added line holding `#[ignore` or a `#[cfg` other than `#[cfg(test)]`,
+# under which a pin may never run. What is not said of a change passed
+# here: that a pin fails, which the suite at HEAD alone says and its
+# writer owes before the change merges; that a pin in a file the build
+# already left out, or under an attribute that stood before over the
+# module or the file it is laid in, never ran; and that tests of its
+# name elsewhere disagree. A pin laid over a cut test's line under an
 # `#[ignore` or a `#[cfg` of that test's own, which stood, is built, and
 # so is a pin added whole straight under one, since either would pass
 # here as a pin that ran nowhere.
@@ -2405,9 +2382,8 @@ stood_asked=()
 [[ -z ${stood_tested} ]] || mapfile -t stood_asked <<< "${stood_tested}"
 
 # The tests main's code here no longer holds: one added by a commit
-# reverted here went with it, so no build names it. Until the change
-# after 8 December 2026 every target was built to find that out, and
-# the run ended saying no test's result, or none for that test.
+# reverted here went with it, so no build names it, and none is made to
+# find that out.
 gone=()
 for name in ${asked[@]+"${asked[@]}"}; do
   found=0
@@ -2417,7 +2393,7 @@ done
 if ((${#asked[@]})) && ((${#gone[@]} == ${#asked[@]})); then
   echo "Can't judge: main's code here holds none of the tests HEAD adds (${gone[*]}):" \
     "each was added by a commit reverted here and went with the code it tests, so" \
-    "nothing was built."
+    "no code was built."
   echo "Next: put the tests in a \`test\` commit of their own, before the code they hold" \
     "to (\`test(scope): ...\`), as a change here lands its test first; then run this again."
   exit 2
@@ -2451,19 +2427,17 @@ held_names=$(sort -u <<< "${held_names}" | sed '/^$/d')
 [[ ${held_names} == "${names}" ]] || every=1
 # And the targets of what else main's code here holds over BASE,
 # which is what the `test` commits touch: an old test one of them
-# changed to ask what only the change adds doesn't build here, and
-# until the change after 8 December 2026's second its target went
-# unbuilt and the run ended well. What the crate is built by, and
-# what tests share in a folder of their own, has every target built,
-# as has what names no one target: a file under `src` or `tests`
-# that is no Rust, which a test of any target may take in whole, a
-# name git quotes, and a program main's code here no longer holds,
-# which cargo can't be asked for by name. A folder's README.md that
-# no Rust names for the compiler is read by no build, as the pins'
-# reading has it, and asks for no target, unless Rust names a file
-# in words this can't read, where none is passed by: until the change after
-# 8 December 2026's fourth it had every target built, and it is
-# what a `test` commit here most often touches beside its tests.
+# changed to ask what only the change adds doesn't build here, and with
+# its target unbuilt the run would end well. What the crate is built by,
+# and what tests share in a folder of their own, has every target built,
+# as has what names no one target: a file under `src` or `tests` that is
+# no Rust, which a test of any target may take in whole, a name git
+# quotes, and a program main's code here no longer holds, which cargo
+# can't be asked for by name. A folder's README.md that no Rust names
+# for the compiler is read by no build, as the pins' reading has it, and
+# asks for no target, unless Rust names a file in words this can't read,
+# where none is passed by: it is what a `test` commit here most often
+# touches beside its tests, and would have every target built each time.
 touched=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-renames --name-only \
   --no-relative "${base}" "${main_code}" | awk -v crate_at="${crate}" "${from_crate}") || every=1
 while IFS= read -r file; do
@@ -2511,8 +2485,7 @@ fi
 
 # One run of the tests asked, over the targets given, or over every
 # target given none. A run that says a result but not that cargo
-# compiled the tree laid here read another build's, as a tree did on
-# 5 December, so it isn't judged.
+# compiled the tree laid here read another build's, so it isn't judged.
 broke='^ *error: (internal compiler error|the compiler unexpectedly panicked)'
 broke+='|^ *error: (the option .Z. is only accepted|unknown (unstable|debugging) option)'
 died='^ *process didn.t exit successfully: .*\(signal: '
@@ -2602,7 +2575,7 @@ run ${targets[@]+"${targets[@]}"}
 judge
 # A test the targets built name no result for, other than one main's
 # code no longer holds, may lie in a target this didn't take it for:
-# every target is built, as all were until that change.
+# every target is built.
 if ((${#targets[@]})) && ((${#unnamed[@]} > ${#gone[@]})); then
   echo "The targets the tests were added to (${targets[*]}) name no result for some of" \
     "them (${unnamed[*]}), so every target is built."
@@ -2612,9 +2585,8 @@ fi
 # A run made for tests that stood alone may say no result where
 # cargo ran its tests, and is judged no less: each is said below as
 # having none. One in which cargo ran no test at all says nothing
-# of any, and ends here as a run for tests added does: the change
-# of 11 December 2026 that built for them let it through as tests
-# with no result, cargo's own words unsaid.
+# of any, and ends here as a run for tests added does: let through, it
+# would read as tests with no result, cargo's own words unsaid.
 no_result=""
 grep -qE '^test .* \.\.\. ' <<< "${ran}" || no_result=1
 if [[ -n ${no_result} && -n ${stood_alone} ]] && grep -q '^test result:' <<< "${ran}"; then
@@ -2684,16 +2656,15 @@ fi
 if ((${#unheld[@]})); then
   echo "These a \`test\` commit says it pins, but they fail on main's code alone," \
     "so they pin nothing that held there: ${unheld[*]}"
-  # On 7 December 2026 a pin failed twice for where it ran: its
-  # folders lay under a TMPDIR others may write, which the code it
-  # tests refuses whatever else it holds.
-  # The run's own words for each settle why, and went with the tree
-  # until the change after that one: what libtest says under a
-  # failed test's name, its first lines.
+  # A pin may fail for where it ran, as where its folders lie under a
+  # TMPDIR others may write, which the code it tests refuses whatever
+  # else it holds.
+  # The run's own words for each settle why, and would go with the tree
+  # unsaid: what libtest says under a failed test's name, its first
+  # lines.
   # Twelve lines of it, and where it said more, the twelve from the
   # line it panicked on, which settles why, or the last twelve where
-  # fewer stand from there: the first twelve were said, with no word
-  # that more was cut, until a council of that day.
+  # fewer stand from there, and a word of which twelve they are.
   for name in "${unheld[@]}"; do
     awk -v name="${name}" '
       function tell(    from, which, i) {
@@ -2740,10 +2711,9 @@ fi
 if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
   exit 2
 fi
-# Tests were asked for here, so the line doesn't say nothing is
-# judged, as it did until the change after the one that built for
-# them. It says they ran only where a result of one was read, and
-# that none ran only where no name of them ran at all.
+# Tests were asked for here, so the line doesn't say nothing is judged.
+# It says they ran only where a result of one was read, and that none
+# ran only where no name of them ran at all.
 if [[ -n ${stood_alone} ]]; then
   stood_ran="ran on main's code."
   if ! ((stood_fail + stood_pass)); then

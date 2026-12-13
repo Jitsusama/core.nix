@@ -201,7 +201,7 @@ if ((code != 1)) || [[ ${said} != *"merge-gate: the gate names no check"* ]]; th
 fi
 
 # A Mac asks the gate too, with the bash it ships, 3.2, which lacks what
-# these name; on 5 December 2026 the gate's Mac line used one of them.
+# these name: one of them in a line a Mac runs ends the gate there.
 newer='\$\{[A-Za-z_]+(\^|,)|mapfile|readarray|declare -A|local -n|\|&|&>>'
 if grep -nE "${newer}" "${gate}" >&2; then
   echo "FAIL the gate runs under the bash a Mac ships" >&2
@@ -553,17 +553,17 @@ gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
   "a tag named as main's branch is named doesn't stand in for main"
 git tag -d origin/main > /dev/null
 # Nor does a tag the remote itself names main: fetched by the short name
-# it is taken for the branch, which is left as it was last read, and
-# until 7 December 2026 the gate fetched main so.
+# it is taken for the branch, which is left as it was last read: the
+# gate fetches main by its whole name.
 read_last=$(git rev-parse refs/remotes/origin/main)
 git push -q origin "${first}:refs/tags/main"
 git update-ref refs/remotes/origin/main "${first}"
 gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
   "a tag the remote names main doesn't stand in for its branch"
 # And the remote's tags stay the remote's: fetched into a name, main
-# brought every tag on its line with it until the change after 7
-# December 2026, so a tag pushed as origin/main would have stood in
-# for the branch wherever a checkout the gate ran in asks by that name.
+# would bring every tag on its line with it, and a tag pushed as
+# origin/main would stand in for the branch wherever a checkout the gate
+# ran in asks by that name.
 if git rev-parse -q --verify refs/tags/main > /dev/null; then
   echo "FAIL the gate's reading of main brings none of the remote's tags into" \
     "the checkout" >&2

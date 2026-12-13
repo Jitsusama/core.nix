@@ -295,21 +295,19 @@ Programs run beside the repository rather than built into the command:
   stood by, and cargo says nothing of it. A string in a test's
   body that holds a test attribute's line cuts that test short so,
   and with a function's line under it reads as a test, whose name
-  is asked as one. Until the change after the one of 11 December
-  2026 that ended a run in which cargo ran no test, the first ran
-  on to the next closing line as far in, through each test
-  between, none of which was then said or run, and the second was
-  never named. A test stands under its attribute whatever Rust
+  is asked as one. Read otherwise, the first would run on to the
+  next closing line as far in, through each test between, none of
+  which would then be said or run, and the second would never be
+  named. A test stands under its attribute whatever Rust
   lets stand between the two: more attributes, a `/* */` comment
   on a line or over many, and the words a function opens with
   (`pub`, `pub(crate)`, `async`, `const`, `unsafe`, `extern`) on
   lines of their own. Any other line there ends the reading, and
-  the function under it is no test. Until the change after the
-  one of 11 December 2026 that cased a name one side holds twice,
-  a comment's line or such a word's ended it too: a `test` commit
-  that asked less of a test under one was said to change none,
-  and the test never ran on main's code. A change of tests alone
-  is built no second time: where no commit of the range is
+  the function under it is no test. Were a comment's line or such
+  a word's to end it too, a `test` commit that asked less of a
+  test under one would be said to change none, and the test would
+  never run on main's code. A change of tests alone is built no
+  second time: where no commit of the range is
   other than a `test` commit, every test added is a pin, and the
   range touches no file of any kind other than as a test's alone,
   main's code is HEAD's own tree, which the suite at HEAD builds
