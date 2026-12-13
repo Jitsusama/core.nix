@@ -63,8 +63,12 @@ if [ "\$*" = "filesystem usage -b \$at" ]; then
     printf 'Overall:\n    Device size:\t\t952.85GiB\n'
     exit 0
   fi
-  printf 'Overall:\n    Device size:\t\t%s\n    Device unallocated:\t\t%s\n' \
-    "\$(cat "$work/size")" "\$(cat "$work/free")"
+  # Where a step left it so, btrfs says the chunks and nothing of what
+  # is in no chunk.
+  printf 'Overall:\n    Device size:\t\t%s\n' "\$(cat "$work/size")"
+  if [ ! -e "$work/roomless" ]; then
+    printf '    Device unallocated:\t\t%s\n' "\$(cat "$work/free")"
+  fi
   if [ ! -e "$work/no-metadata" ]; then
     printf '\nData,single: Size:1, Used:1 (100.00%%)\n'
     printf '\nMetadata,DUP: Size:%s, Used:%s (50.00%%)\n' \
@@ -112,6 +116,18 @@ if [[ \$filter == -musage=* ]]; then
   fi
 fi
 echo "\$step" >>"$work/steps"
+# Where a case says so, whatever else wrote as the step it names ran
+# left the bytes it names in no chunk, however the step then ends, and
+# a step leaves btrfs saying nothing of what is in no chunk.
+if [ -s "$work/step-takes" ]; then
+  read -r of left <"$work/step-takes"
+  if [ "\$of" = "\$step" ]; then
+    echo "\$left" >"$work/free"
+  fi
+fi
+if [ -e "$work/step-hides-room" ]; then
+  : >"$work/roomless"
+fi
 # A step is written to the device the disk is mounted from, a data
 # step as a metadata one: a GiB and 100 MiB each, in the sectors the
 # kernel's file counts seventh, where the case's device has one. A
@@ -488,7 +504,7 @@ disk() {
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes" "$work/outlived"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
-  rm -f "$work/hands-back"
+  rm -f "$work/hands-back" "$work/step-takes" "$work/step-hides-room" "$work/roomless"
   rm -f "$work/step-breaks" "$work/writes-on" "$work/dies-slowly" "$work/let-die" "$work/unreleased"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
@@ -537,6 +553,14 @@ someone() {
 # seconds.
 goes() {
   : >"$work/goes"
+}
+
+# As the step named STEP runs, each run of it, whatever else writes
+# leaves GIB in no chunk, however the step ends: a step that fails or
+# is killed gives nothing itself, and one that packs its chunks hands
+# room back, so neither can take the room a reading after it finds.
+taken() {
+  echo "$1 $(($2 * gib))" >"$work/step-takes"
 }
 
 # The next step run is held: someone comes to the machine as it runs,
