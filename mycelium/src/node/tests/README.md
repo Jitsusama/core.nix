@@ -1533,4 +1533,8 @@ areas sharing one would hide one from a reader:
   folder asked for where that stands already. Any other folder the
   machine hasn't is refused as ever, one within the node's own
   records among them, and a start that isn't strict begins at
-  home, each with nothing made.
+  home, each with nothing made. A start whose zone is the word for
+  no repository, in any case, has no tree cut for it: held strict
+  and naming no folder it begins in a folder of its own, naming one
+  it begins there, and not strict it begins at home; a zone whose
+  path only ends in the word is cut for.
