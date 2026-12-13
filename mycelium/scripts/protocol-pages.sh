@@ -191,6 +191,12 @@ cut() {
       if (page in opened) twice = NR
       else opened[page] = NR
     }
+    # A line as a refusal says it: a control byte in it as «?», or a
+    # page would choose bytes for the terminal of whoever cuts it.
+    function plain(said) {
+      gsub(/[[:cntrl:]]/, "?", said)
+      return said
+    }
     {
       line[NR] = $0
       if (fence($0)) shut_now = !shut_now
@@ -215,8 +221,8 @@ cut() {
     END {
       if (twice) {
         page = page_at[twice]
-        print "protocol-pages.sh: line " twice ", \"" line[twice] "\", opens " page \
-          ", which line " opened[page] ", \"" line[opened[page]] "\", opened: one file" \
+        print "protocol-pages.sh: line " twice ", \"" plain(line[twice]) "\", opens " page \
+          ", which line " opened[page] ", \"" plain(line[opened[page]]) "\", opened: one file" \
           " cannot hold both, so name one otherwise" > "/dev/stderr"
         exit 2
       }
