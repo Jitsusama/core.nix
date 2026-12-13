@@ -194,6 +194,23 @@ impl Setting {
         told
     }
 
+    /// All the journal holds now that hasn't been read, without
+    /// waiting for more.
+    fn told_by_now(&self) -> Vec<String> {
+        self.journal
+            .set_nonblocking(true)
+            .expect("the journal's stand-in is read without waiting");
+        let mut told = Vec::new();
+        let mut line = [0_u8; 4096];
+        while let Ok(length) = self.journal.recv(&mut line) {
+            told.push(String::from_utf8_lossy(&line[..length]).into_owned());
+        }
+        self.journal
+            .set_nonblocking(false)
+            .expect("the journal's stand-in is waited on again");
+        told
+    }
+
     /// The next reading the journal was told, once one has come.
     fn reading(&self) -> String {
         self.told_with("ASK_OUTCOME=")
@@ -398,14 +415,19 @@ fn a_yes_lets_the_same_ask_from_any_tree_of_its_repository_run_for_a_week() {
     let answer = setting.answer(&again);
     assert_eq!(answer["state"], "ran", "the grant didn't run it: {answer}");
     let by_grant = format!("MESSAGE={again} released by grant to ");
-    let told = setting.told_until(&[&by_grant, "ASK_OUTCOME=granted\n"]);
-    // A session's share is 128 bytes, of which a mark's worth of 40
-    // is kept back and each end has half the rest.
+    let mut told = setting.told_until(&[&by_grant, "ASK_OUTCOME=granted\n"]);
+    // The release told all it tells before its command ran, and the
+    // answer is written after: what the journal holds by now is all
+    // of it, where a reading sent twice had its second left unread
+    // behind the first (a council, 2026-12-13).
+    told.extend(setting.told_by_now());
+    // A session's share is 128 bytes, of which its mark takes 22 and
+    // each end has half the rest.
     let said = format!(
-        "PRIORITY=6\nSYSLOG_IDENTIFIER=secret-asks\n{by_grant}{:?} (cut 2912 bytes) {:?} for \
+        "PRIORITY=6\nSYSLOG_IDENTIFIER=secret-asks\n{by_grant}{:?} (cut 2894 bytes) {:?} for \
          {ITEM:?} to run [\"secret-asks\", \"received\"] in {:?}\n",
-        "A".repeat(44),
-        "Z".repeat(44),
+        "A".repeat(53),
+        "Z".repeat(53),
         worktree.display().to_string()
     );
     assert!(

@@ -5,7 +5,10 @@
 //! locked screen, and while another ask is put under the id of the one
 //! the yes is for (swapped/mod.rs); and so the lines it says to the
 //! journal can be read as it says them (journal/mod.rs), and what
-//! becomes of one the journal didn't take (aside/mod.rs).
+//! becomes of one the journal didn't take (aside/mod.rs). How one of
+//! an ask's fields is written on such a line is held here too, by
+//! cases that use no engine and no clock (fields/mod.rs): the cases
+//! that read whole lines work what they expect from the same.
 
 mod aside;
 mod fields;
