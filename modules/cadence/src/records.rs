@@ -37,6 +37,25 @@ impl Merge {
         !self.files.is_empty() && self.files.iter().all(|f| tests_or_docs(f))
     }
 
+    /// Whether all it changed that a machine runs reaches a session by
+    /// the harness's install alone: files of core's harness folder that
+    /// no system builds from. A switch brings a session none of them, so
+    /// the wait for one says nothing of such a merge, and the hour judges
+    /// it by the harness installed (`hour/measures/misses/running`).
+    #[must_use]
+    pub fn install_only(&self) -> bool {
+        let mut run = self.files.iter().filter(|f| !tests_or_docs(f)).peekable();
+        run.peek().is_some() && run.all(|f| installed(f))
+    }
+
+    /// Whether a switch is what puts it on the machine: it changed
+    /// something a machine runs, outside what the harness's install alone
+    /// brings.
+    #[must_use]
+    pub fn switched_on(&self) -> bool {
+        !self.tests_only() && !self.install_only()
+    }
+
     /// Whether it touched what boots or installs a machine, whose VM tests
     /// run whole before a merge, so its time to merge is measured apart.
     #[must_use]
@@ -56,6 +75,25 @@ fn tests_or_docs(path: &str) -> bool {
         || path.ends_with("/checks.nix")
         || path.contains("/tests/")
         || path.contains("/test/")
+}
+
+/// Whether `path` is a file of core's harness folder that no system
+/// builds from: `modules/pi/fence-run/harness.nix` copies the rest of
+/// the folder into a system's own programs, pi-fence and the reader of a
+/// session's log, and holds both to reach none of these folders. They
+/// are named, and not the copy, so a folder the harness gains waits on a
+/// switch until it is named here, as every merge did before.
+fn installed(path: &str) -> bool {
+    const INSTALLED: [&str; 6] = [
+        "extensions/",
+        "host/",
+        "skills/",
+        "docs/",
+        "packs/",
+        "verbs/",
+    ];
+    path.strip_prefix("harness/")
+        .is_some_and(|below| INSTALLED.iter().any(|folder| below.starts_with(folder)))
 }
 
 fn boot(path: &str) -> bool {
@@ -810,6 +848,58 @@ mod tests {
         };
         assert!(merge.tests_only(), "docs alone are tests only: {merge:?}");
         assert!(!merge.boot(), "docs alone aren't boot");
+    }
+
+    #[test]
+    fn a_merge_to_the_harness_no_system_builds_waits_on_no_switch() {
+        let of = |files: &[&str]| Merge {
+            sha: "a".into(),
+            at: 0,
+            pr: None,
+            last_commit: None,
+            files: files.iter().map(|f| (*f).to_owned()).collect(),
+        };
+        for (files, what) in [
+            (&["harness/extensions/a.ts"][..], "an extension"),
+            (
+                &["harness/host/a.ts", "harness/tests/a.test.ts", "docs/a.md"][..],
+                "the host's program, with its test and a doc",
+            ),
+            (&["harness/skills/a/run.sh"][..], "a skill"),
+        ] {
+            let merge = of(files);
+            assert!(
+                merge.install_only() && !merge.switched_on(),
+                "a merge to {what} waited on a switch, which brings a session none of it"
+            );
+        }
+        for (files, what) in [
+            (&["harness/lib/a.ts"][..], "what pi-fence is built from"),
+            (&["harness/scripts/a.ts"][..], "a script a system may build"),
+            (&["harness/hosts/a.ts"][..], "a folder the harness gained"),
+            (&["harness/tsconfig.json"][..], "a file at the folder's top"),
+            (
+                &["harness/extensions/a.ts", "modules/pi/home.nix"][..],
+                "the harness and the rest of core",
+            ),
+            (&["harnesses/a.ts"][..], "a folder beside the harness"),
+        ] {
+            let merge = of(files);
+            assert!(
+                !merge.install_only() && merge.switched_on(),
+                "a merge to {what} waited on no switch, though one brings it"
+            );
+        }
+        for (files, what) in [
+            (&["harness/docs/a.md"][..], "the harness's docs alone"),
+            (&[][..], "no file"),
+        ] {
+            let merge = of(files);
+            assert!(
+                !merge.install_only(),
+                "a merge of {what} read as one the install brings"
+            );
+        }
     }
 
     #[test]

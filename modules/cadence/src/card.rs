@@ -39,9 +39,15 @@ fn delivery(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
     let since = s.now - 3600;
     let merged: Vec<_> = s.landings.iter().filter(|l| l.merge.at >= since).collect();
     let tests_only = merged.iter().filter(|l| l.merge.tests_only()).count();
+    // Said only where there is one, so the line reads as it did on an
+    // hour that merged nothing to the harness alone.
+    let installed = match merged.iter().filter(|l| l.merge.install_only()).count() {
+        0 => String::new(),
+        n => format!(", {n} the harness's install alone brings"),
+    };
     let _ = writeln!(
         out,
-        "Core: {} merged ({tests_only} tests or docs only).",
+        "Core: {} merged ({tests_only} tests or docs only{installed}).",
         merged.len()
     );
     let to_merge: Vec<f64> = merged
@@ -56,7 +62,7 @@ fn delivery(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
     );
     let mut on: Vec<(f64, String)> = merged
         .iter()
-        .filter(|l| !l.merge.tests_only())
+        .filter(|l| l.merge.switched_on())
         .filter_map(|l| {
             l.on.as_ref()
                 .map(|look| (minutes(look.at - l.merge.at), l.merge.name()))
@@ -76,7 +82,7 @@ fn delivery(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
     let waiting: Vec<String> = s
         .landings
         .iter()
-        .filter(|l| l.on.is_none() && !l.merge.tests_only() && s.now - l.merge.at < NOT_ON_FOR)
+        .filter(|l| l.on.is_none() && l.merge.switched_on() && s.now - l.merge.at < NOT_ON_FOR)
         .map(|l| format!("{} {} min", l.merge.name(), (s.now - l.merge.at) / 60))
         .collect();
     if !waiting.is_empty() {
@@ -331,6 +337,45 @@ mod tests {
         ] {
             assert!(text.contains(want), "missing {want:?} in\n{text}");
         }
+    }
+
+    /// A switch brings a session none of the harness, so a merge only
+    /// the harness's install brings is timed to no switch, nor said to
+    /// wait on one.
+    #[test]
+    fn a_merge_the_harnesss_install_alone_brings_is_timed_to_no_switch() {
+        let now = 100_000;
+        let harness = |sha: &str, on: Option<Look>| Landing {
+            merge: Merge {
+                sha: sha.into(),
+                at: now - 1200,
+                pr: None,
+                last_commit: None,
+                files: vec!["harness/extensions/a.ts".into()],
+            },
+            on,
+        };
+        let look = Look {
+            at: now - 600,
+            core: "abc".into(),
+            switched: true,
+        };
+        let s = Snapshot {
+            now,
+            landings: vec![harness("abc", Some(look)), harness("def", None)],
+            ..Snapshot::default()
+        };
+        let text = card(&s, |t| format!("t{t}"));
+        for want in [
+            "Core: 2 merged (0 tests or docs only, 2 the harness's install alone brings).",
+            "Merge to on (target median 18): none.",
+        ] {
+            assert!(text.contains(want), "missing {want:?} in\n{text}");
+        }
+        assert!(
+            !text.contains("not on yet") && !text.contains("slowest"),
+            "a merge to the harness alone was timed to a switch, or said to wait on one:\n{text}"
+        );
     }
 
     #[test]
