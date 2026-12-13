@@ -2193,8 +2193,11 @@ dated ahead of the node's clock, as a clock set back leaves one, is
 counted until an hour past its date, for as long as it is one of
 the last three the node keeps noted of the session, by when each
 began: no carry begun before it puts it behind those three, however
-many are noted after, so for that long two more it keeps noted,
-begun within the hour, hold an agent's carry. The count is
+many are noted after, so for that long two more the node keeps
+noted, begun within the hour, hold an agent's carry. It keeps four
+at most of a session, letting the one begun first go as a fifth is
+noted, and a note taken back after brings none it let go into the
+count again. The count is
 the session's own, by its id, kept in the node's memory alone, so a
 node started again has counted nothing, and one stopped between a
 note and its word left no note: where its record keeps the failure
