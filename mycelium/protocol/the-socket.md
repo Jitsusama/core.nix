@@ -495,8 +495,13 @@ refuses the run, that piece reached the link's process and none
 crossed the link. A `feed` written with no `fed` before it has the
 link let the run go, its asker told that a piece came out of turn,
 and one for a run that ended or was let go is dropped. A `fed`
-written of a run the link hasn't answered is paid no piece, and one
-written twice with no piece between is paid one. No clock
+written of a run the link hasn't answered is paid no piece. One
+written again while the node still waits on its asker for the piece
+the first is owed is paid nothing more. One the node reads after
+that piece went is paid the next, whether or not the link had taken
+the piece: the word names no piece, so the node can't tell a word
+said twice from the next turn. One read as that piece goes is paid
+either. No clock
 bounds the wait for a `fed`: the run's end, its asker's hang-up or
 the connection's ends it, and the node then lets go where the input
 came, whether or not its asker says a piece more. A node from before

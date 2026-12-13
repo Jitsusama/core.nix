@@ -23,9 +23,10 @@ use crate::wire::Ran;
 
 impl Runs {
     /// The other end takes one more piece of the input of the run
-    /// asked of it as `ask`. One said twice with no piece between
-    /// lets one piece go, and one for a run that ended or was let
-    /// go lets none.
+    /// asked of it as `ask`. One said again while its asker's piece
+    /// is still awaited lets no piece more go, one read after that
+    /// piece went lets the next go, and one for a run that ended or
+    /// was let go lets none.
     pub(in crate::link) fn feed_taken(&self, ask: u64) {
         if let Some(turn) = self.feeding.get(&ask) {
             let _ = turn.try_send(());
@@ -76,8 +77,10 @@ impl<S: Store> End<S> {
 /// input of a run asked of another machine, one each time `turns`
 /// says the end that takes it takes one, the first too, until
 /// `says` answers that nobody hears. A word of `turns` that comes
-/// while this waits on its asker's piece lets no piece more go, so
-/// one said twice with none between lets one go. Once `turns` ends,
+/// while this waits on its asker's piece lets no piece more go. One
+/// that comes after that piece was said lets the next go, whether
+/// or not the other end had taken the piece: a word names no piece,
+/// so one said twice then reads as the next turn. Once `turns` ends,
 /// its run having ended or been let go or its link dropped, this
 /// ends too, though its asker says no piece more, and so lets go
 /// where the input came. Input that stops short of its end says
