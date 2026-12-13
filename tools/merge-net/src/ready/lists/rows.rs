@@ -256,20 +256,26 @@ fn changed_in(
     (main, lands): (&str, &str),
     (folder, dated): (&str, bool),
 ) -> Result<Vec<Changed>, String> {
+    // A folder made a link reads to git as every row gone, while what
+    // reads the list would follow the link to rows nothing weighed.
+    let plain = folder.trim_end_matches('/');
+    let kind = crate::said_at(repo, &["ls-tree", "--full-tree", lands, "--", plain])?;
+    if !kind.is_empty() && !kind.starts_with("040000 ") {
+        return Err(format!("{plain} as the head lands is no folder"));
+    }
     let top = format!(":(top){folder}");
     let asked = ["diff", "--name-only", "--no-renames", "-z", main, lands];
     let said = crate::said_at(repo, &[&asked[..], &["--", &top]].concat())?;
-    let row_at = |rev: &str, file: &str| {
+    let row_at = |rev: &str, side: &str, file: &str| {
         let text = text_at(repo, rev, file)?;
         if text.trim().is_empty() {
             return Ok(None);
         }
         read(&text, dated).map(Some).ok_or_else(|| {
             format!(
-                "{} at {} is no row as its list writes one, a file's name and what it \
-                 holds in digits",
-                plainly(file),
-                short(rev)
+                "{} {side} is no row as its list writes one, a file's name and what \
+                 it holds in digits",
+                plainly(file)
             )
         })
     };
@@ -278,30 +284,43 @@ fn changed_in(
         .map(|file| {
             Ok(Changed {
                 file: file.to_owned(),
-                was: row_at(main, file)?,
-                is: row_at(lands, file)?,
+                was: row_at(main, "on main", file)?,
+                is: row_at(lands, "as the head lands", file)?,
             })
         })
         .collect()
 }
 
-/// Whether the lists that only shrink let `commit`, whose change past
-/// `main` is `files`, merge, by what git holds in the repository at
-/// `repo`: what is told where the rows that change as it lands hold
-/// no more than main's, nothing where none changes, and the refusal
-/// where they hold more, a line is due later, a row couldn't be read
-/// or git can't merge the head into main.
-pub fn here(
-    repo: &Path,
-    commit: &str,
-    main: &str,
-    files: &[String],
-) -> Result<Option<String>, String> {
-    let listed = |file: &String| LISTS.iter().any(|(folder, _)| file.starts_with(folder));
-    if !files.iter().any(listed) {
+/// Whether the lists that only shrink let `commit` merge into `main`,
+/// by what git holds in the repository at `repo`: what is told where
+/// the rows that change as it lands hold no more than main's, nothing
+/// where none changes, and the refusal where they hold more, a line
+/// is due later, a row couldn't be read or git can't merge the head
+/// into main. Each list that refuses or couldn't be read is said, so
+/// a head that owes both hears of both in one ask.
+///
+/// Git is asked whether the lists differ between main and the head,
+/// and no list of the head's files handed on is believed: such a list
+/// is read from one commit the head left main at, and a head that
+/// meets main at two could set a row back up that the list never
+/// names.
+pub fn here(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, String> {
+    let head = short(commit);
+    let tops = LISTS.map(|(folder, _)| format!(":(top){folder}"));
+    let asked = ["diff", "--name-only", "-z", main, commit, "--"];
+    let apart = crate::said_at(
+        repo,
+        &[&asked[..], &tops.each_ref().map(String::as_str)].concat(),
+    )
+    .map_err(|why| {
+        format!(
+            "whether {head} moves a list that only shrinks wasn't read, so no rise of \
+             its rows is found or ruled out: {why}"
+        )
+    })?;
+    if apart.is_empty() {
         return Ok(None);
     }
-    let head = short(commit);
     let no = |folder: &str, why: &str| {
         format!(
             "{head} moves {folder}, a list that only shrinks, and {why}; take the line \
@@ -311,8 +330,8 @@ pub fn here(
     };
     let unread = |what: &str, why: &str| {
         format!(
-            "{head} moves a list that only shrinks and wasn't weighed, so no rise of its \
-             rows is found or ruled out: {what}: {why}"
+            "{head} and main differ in a list that only shrinks and it wasn't weighed, \
+             so no rise of its rows is found or ruled out: {what}: {why}"
         )
     };
     let lands = crate::ready::which::merge_of(repo, main, commit)
@@ -323,19 +342,27 @@ pub fn here(
                 "git can't merge it into main as it stands, so take main in",
             )
         })?;
-    let mut told = Vec::new();
+    let (mut told, mut owed) = (Vec::new(), Vec::new());
     for (folder, dated) in LISTS {
-        let changed = changed_in(repo, (main, &lands), (folder, dated))
-            .map_err(|why| unread(folder, &why))?;
-        if changed.is_empty() {
-            continue;
+        let changed = match changed_in(repo, (main, &lands), (folder, dated)) {
+            Ok(changed) if changed.is_empty() => continue,
+            Ok(changed) => changed,
+            Err(why) => {
+                owed.push(unread(folder, &why));
+                continue;
+            }
+        };
+        match held(&changed) {
+            Ok((was, is)) => told.push(format!(
+                "the rows that change in {folder} as it lands, {} in all, hold {is} \
+                 lines where main holds {was}",
+                changed.len()
+            )),
+            Err(why) => owed.push(no(folder, &why)),
         }
-        let (was, is) = held(&changed).map_err(|why| no(folder, &why))?;
-        told.push(format!(
-            "the rows that change in {folder} as it lands, {} in all, hold {is} lines \
-             where main holds {was}",
-            changed.len()
-        ));
+    }
+    if !owed.is_empty() {
+        return Err(owed.join("; and "));
     }
     Ok((!told.is_empty()).then(|| {
         format!(
@@ -344,6 +371,9 @@ pub fn here(
         )
     }))
 }
+
+#[cfg(test)]
+mod edges;
 
 #[cfg(test)]
 mod tests {
@@ -516,7 +546,7 @@ mod tests {
 
     /// Lays `text` as `file` in the tree at `repo`, or takes the file
     /// out where `text` is nothing, and gives the commit that makes.
-    fn lay(repo: &Path, file: &str, text: &str) -> String {
+    pub(super) fn lay(repo: &Path, file: &str, text: &str) -> String {
         let path = repo.join(file);
         if text.is_empty() {
             std::fs::remove_file(&path).unwrap();
@@ -527,11 +557,6 @@ mod tests {
         git_in(repo, &["add", "-A"]);
         git_in(repo, &["commit", "-qm", "rows"]);
         git_in(repo, &["rev-parse", "HEAD"])
-    }
-
-    /// The files `named`, as a head's change is handed on.
-    fn change(named: &[&str]) -> Vec<String> {
-        named.iter().map(|&file| file.to_owned()).collect()
     }
 
     /// A dated row as its list writes one, its day, head and count a
@@ -548,7 +573,7 @@ mod tests {
     /// dated row of two and the plain list's note, with the commit
     /// the heads leave main at, and main, which lowers the first row
     /// and the dated one by a line each after.
-    fn stood(name: &str) -> (std::path::PathBuf, String, String) {
+    pub(super) fn stood(name: &str) -> (std::path::PathBuf, String, String) {
         let repo = scratch(name);
         let (plain, dated) = (LISTS[0].0, LISTS[1].0);
         let (row, late) = (format!("{plain}a+b.ts.nix"), format!("{dated}a+b.ts.nix"));
@@ -579,11 +604,18 @@ mod tests {
             &format!("{plain}README.md"),
             "The rows, said again.\n",
         );
+        // A head that owes both lists: a row come to the plain one
+        // and the dated row's day moved later.
+        git_in(&repo, &["checkout", "-q", &left]);
+        lay(&repo, &come, "{ \"c.ts\" = 1; }\n");
+        let late = format!("{}a+b.ts.nix", LISTS[1].0);
+        let both = lay(&repo, &late, &dated_row("2026-12-21", 2));
         let said = [
-            here(&repo, &laid, &main, &change(&[&come])),
-            here(&repo.join(plain), &laid, &main, &change(&[&come])),
-            here(&repo, &replayed, &main, &change(&[&come, &row])),
-            here(&repo, &moved, &main, &change(&[&other, &renamed])),
+            here(&repo, &laid, &main),
+            here(&repo.join(plain), &laid, &main),
+            here(&repo, &replayed, &main),
+            here(&repo, &moved, &main),
+            here(&repo, &both, &main),
         ];
         std::fs::remove_dir_all(&repo).unwrap();
         assert!(
@@ -615,6 +647,14 @@ mod tests {
              main lowered since, wasn't let by and told so: {:?}",
             said[3]
         );
+        assert!(
+            said[4].as_ref().is_err_and(|why| why.contains(LISTS[0].0)
+                && why.contains("hold 1 lines where main holds 0")
+                && why.contains(LISTS[1].0)
+                && why.contains("due on 2026-12-21 or later")),
+            "a head that raises both lists wasn't told of both in one ask: {:?}",
+            said[4]
+        );
     }
 
     #[test]
@@ -629,9 +669,9 @@ mod tests {
         git_in(&repo, &["checkout", "-q", &left]);
         let clashed = lay(&repo, &late, "{ \"a/b.ts\" = 2 - 1; }\n");
         let said = [
-            here(&repo, &later, &main, &change(&[&late])),
-            here(&repo, &sooner, &main, &change(&[&late])),
-            here(&repo, &clashed, &main, &change(&[&late])),
+            here(&repo, &later, &main),
+            here(&repo, &sooner, &main),
+            here(&repo, &clashed, &main),
         ];
         std::fs::remove_dir_all(&repo).unwrap();
         assert!(
@@ -670,33 +710,52 @@ mod tests {
         let unread = lay(&repo, &come, "{ \"c.ts\" = 2 - 1; }\n");
         git_in(&repo, &["checkout", "-q", &left]);
         let noted = lay(&repo, &note, "The rows, said again.\n");
+        // A tree is no commit: git tells it apart from main and can't
+        // merge it.
+        let tree = git_in(&repo, &["rev-parse", &format!("{unread}^{{tree}}")]);
+        git_in(&repo, &["checkout", "-q", &main]);
+        let elsewhere = lay(&repo, "elsewhere.txt", "No row.\n");
         let said = [
-            here(&repo, &unread, &main, &change(&[&come])),
-            here(&repo, &"0".repeat(40), &main, &change(&[&come])),
-            here(&repo, &noted, &main, &change(&[&note])),
+            here(&repo, &unread, &main),
+            here(&repo, &"0".repeat(40), &main),
+            here(&repo, &noted, &main),
+            here(&repo, &tree, &main),
+            here(&repo, &elsewhere, &main),
         ];
         std::fs::remove_dir_all(&repo).unwrap();
         assert!(
             said[0]
                 .as_ref()
-                .is_err_and(|why| why.contains("is no row as its list writes one")
+                .is_err_and(|why| why.contains("c.ts.nix as the head lands is no row")
                     && !why.contains("take the line out")),
-            "a head whose row is written as a sum wasn't refused as unread, or was \
-             told to take a line out: {:?}",
+            "a head whose row is written as a sum wasn't refused as unread with the \
+             side that holds it named, or was told to take a line out: {:?}",
             said[0]
         );
         assert!(
-            said[1].as_ref().is_err_and(
-                |why| why.contains("wasn't weighed") && !why.contains("take the line out")
-            ),
-            "a commit git doesn't know was told as a rise judged, not as a head that \
-             wasn't weighed: {:?}",
+            said[1]
+                .as_ref()
+                .is_err_and(|why| why.contains("wasn't read")
+                    && !why.contains("take the line out")
+                    && !why.contains("take main in")),
+            "a commit git doesn't know was told as a rise judged or a clash, not as a \
+             head that wasn't read: {:?}",
             said[1]
         );
+        assert!(
+            said[3]
+                .as_ref()
+                .is_err_and(|why| why.contains("what it lands as wasn't made")
+                    && !why.contains("take main in")),
+            "a merge git couldn't make at all was told as a clash, or as a rise \
+             judged: {:?}",
+            said[3]
+        );
         assert_eq!(
-            said[2],
-            Ok(None),
-            "a head that changes a list's note and no row was told of its rows"
+            [&said[2], &said[4]],
+            [&Ok(None), &Ok(None)],
+            "a head that changes a list's note and no row, or nothing of either list, \
+             was told of its rows"
         );
     }
 }
