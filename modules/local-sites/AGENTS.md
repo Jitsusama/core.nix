@@ -175,7 +175,10 @@ What holds it together:
    [`heads.nix`][heads], which `heads-are-the-kits` holds to the kit's
    head, or, once it is named in `redrawn` there, to the head that
    replaces it: the mark's line with the way home and the keys, the
-   title, one sentence, and at the foot the page's one status. A page is
+   title, one sentence, and at the foot the page's one status, with its
+   list of keys written `<dialog class="keypanel" id="keys" autofocus>`,
+   so the list holds focus itself when it opens (the kit's README says
+   how). A page is
    named there in the change that redraws it, which takes it off
    `AT_REST_STILL` in `live_page.py` too. The gate fails while a page core
    mounts on the realm workstation in

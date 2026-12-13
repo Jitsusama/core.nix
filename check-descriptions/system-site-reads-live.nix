@@ -43,5 +43,11 @@
   name small and soft and no heading touching another, its way out the Esc key in its top end
   corner, a button named Close and a whole target that closes it at a press, its rows scrolling
   inside it under its name and way out in a window too short while the page behind stays, and
-  a press outside the sheet closing it where one on it doesn't
+  a press outside the sheet closing it where one on it doesn't; opened by "?", by a press on
+  the head's Keys or by Return on it, the list itself holds focus and rings nothing, its
+  sheet drawing no ring of its own, Tab from it reaching its first control, which is ringed,
+  focus going back to what held it however the list closes, and the list opening at its top
+  in a window too short; and a row going under the band its name stands on fades into the
+  ground over half a rem, by an edge on bare ground while nothing has scrolled, drawn under
+  the Esc key, taking no press and gone under forced colours
 ''

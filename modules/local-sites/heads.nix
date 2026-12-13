@@ -1,5 +1,6 @@
 # heads-are-the-kits: the gate holding every live page to the kit's head,
-# with the pages it judges and those still waiting to move to it. It's a
+# with the pages it judges and those still waiting to move to it, and each
+# redrawn page's list of keys to asking for focus itself. It's a
 # file of its own because its lists change as pages move, apart from the
 # other checks; checks.nix gives it what a machine in a realm mounts.
 {
@@ -219,6 +220,9 @@ pkgs.runCommandLocal "heads-are-the-kits"
   {
     env = {
       WEB_SKILL = "${../theme/web/skill}";
+      # Each redrawn page's markup by its name, read for its list of keys,
+      # which must ask to hold focus itself (tests/lists-of-keys-test.py).
+      REDRAWN_PAGES = builtins.toJSON (lib.genAttrs redrawn (name: "${pages.${name}}"));
       PYTHONPATH = "${./tests}";
       PYTHONDONTWRITEBYTECODE = "1";
     };
@@ -227,7 +231,8 @@ pkgs.runCommandLocal "heads-are-the-kits"
     ${lib.concatMapStrings (fault: "echo ${lib.escapeShellArg fault} >&2\n") faults}
     ${lib.optionalString (faults != [ ]) "exit 1"}
     ${plainPython}/bin/python -m pytest -p no:cacheprovider --import-mode=importlib \
-      --basetemp="$TMPDIR/pytest" ${./tests}/heads-test.py ${./tests}/heads-redrawn-test.py
+      --basetemp="$TMPDIR/pytest" ${./tests}/heads-test.py ${./tests}/heads-redrawn-test.py \
+      ${./tests}/lists-of-keys-test.py
     ${plainPython}/bin/python ${./tests/heads.py} \
       ${lib.escapeShellArg "--waiting=${lib.concatStringsSep "," waitingForTheHead}"} \
       ${lib.escapeShellArg "--redrawn=${lib.concatStringsSep "," redrawn}"} ${

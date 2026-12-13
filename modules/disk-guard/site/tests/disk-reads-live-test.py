@@ -332,11 +332,11 @@ PRESSED_AT = """(nth) => {
 # daemon whose only record went unread. One more is since when the disk has been past the guard's
 # budget, said where the budget is. Three more are the kit's list of keys, its sheet and its script.
 # One more is room but for its first 65 bytes, which the foot's sentence for a daemon that took
-# the connection and hasn't answered took: a merge of main that touched no file of this page's
-# own has moved the visit by tens of bytes, so with no room a kit change elsewhere would fail
-# this page's check. It has 959 bytes of room: a line more in a kit module passes, and a module
-# or a face more doesn't.
-# As measured with them: 32 files, 475.1 KB (486,465 bytes) and 245 elements.
+# the connection and hasn't answered took, and 598 more, which the kit's list of keys holding
+# focus itself took: a merge of main that touched no file of this page's own has moved the visit
+# by tens of bytes, so with no room a kit change elsewhere would fail this page's check. It has
+# 361 bytes of room: a line more in a kit module passes, and a module or a face more doesn't.
+# As measured with them: 32 files, 475.6 KB (487,063 bytes) and 245 elements.
 BUDGET = Budget(files=32, kilobytes=476, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
