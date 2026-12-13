@@ -66,7 +66,7 @@ impl<S: Store> End<S> {
         };
         let reply = weighed.map(|()| Response::Weighed).map_err(|unlet| {
             let Unlet { told: why, kept } = unlet;
-            let (room, here) = (&self.other, &self.here);
+            let (machine, here) = (&self.other, &self.here);
             if self.weigh_refused < SAID_AT_MOST {
                 let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
                 let last = if self.weigh_refused + 1 == SAID_AT_MOST {
@@ -75,11 +75,11 @@ impl<S: Store> End<S> {
                     ""
                 };
                 said!(
-                    "carry: {room}, a sibling room, asked whether an arrival would be let \
+                    "carry: {machine}, a sibling room, asked whether an arrival would be let \
                      here before its carry, and it would not: {why}{besides}{last}"
                 );
             }
-            format!("{here} would start no arrival for {room}: {why}")
+            format!("{here} would start no arrival for {machine}: {why}")
         });
         if reply.is_err() {
             self.weigh_refused = self.weigh_refused.saturating_add(1).min(SAID_AT_MOST);

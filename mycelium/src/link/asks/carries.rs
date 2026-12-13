@@ -426,7 +426,7 @@ impl<S: Store> End<S> {
     ///
     /// [`CarryingBack::let_under`]: crate::link::asks::asked_back::CarryingBack::let_under
     pub(in crate::link) fn answer_back(&mut self, ask: u64, mut start: Start) {
-        let room = &self.other;
+        let machine = &self.other;
         let arrival = crate::carry::unordered_arrival(&start.command);
         let (session, quest) = arrival.map_or(("", ""), |one| (one.session, one.quest));
         let own = session == quest;
@@ -438,7 +438,7 @@ impl<S: Store> End<S> {
         let kept = (self.places.as_ref())
             .zip(start.once.as_deref())
             .map_or(Ok(()), |(places, once)| {
-                places.let_asked_back_under(room, quest, (session, once))
+                places.let_asked_back_under(machine, quest, (session, once))
             });
         if let Err(error) = kept {
             let opens = if self.said.seats {
@@ -451,8 +451,12 @@ impl<S: Store> End<S> {
                 "the name it was asked under can't be kept with the carry back {here} \
                  asked: {error}"
             );
-            said!("carry: refused the arrival of {what} that {room} asked for a carry back: {why}");
-            let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+            said!(
+                "carry: refused the arrival of {what} that {machine} asked for a carry back: {why}"
+            );
+            let refused = Err(format!(
+                "{opens}{here} starts no arrival for {machine}: {why}"
+            ));
             // A link that dropped meanwhile has nobody to answer.
             let _ = self.answering.send((ask, refused));
             return;
@@ -462,7 +466,7 @@ impl<S: Store> End<S> {
             self.carrying_back.let_under((quest, session), once, now);
         }
         said!(
-            "carry: let {room}, a room this machine asked to carry {quest} back for the \
+            "carry: let {machine}, a room this machine asked to carry {quest} back for the \
              person, ask the arrival of {what}"
         );
         start.carries &= !own;
@@ -492,24 +496,24 @@ impl<S: Store> End<S> {
         told: &mut BTreeMap<String, Vec<Value>>,
         asked: &crate::carry::SiblingArrival<'_>,
     ) -> Result<(Option<jiff::Timestamp>, Option<String>), String> {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         let quest = asked.arrives.quest;
-        let taken_back = places.taken_back(room, quest).map_err(|error| {
+        let taken_back = places.taken_back(machine, quest).map_err(|error| {
             format!(
-                "when {here} last took {quest} back from {room} can't be read: {error}; \
-                 taking {quest} back from {room} again on {here} (`mycelium unshare {quest} \
-                 --from {room}`) writes it anew, and passes over each carry ordered before \
+                "when {here} last took {quest} back from {machine} can't be read: {error}; \
+                 taking {quest} back from {machine} again on {here} (`mycelium unshare {quest} \
+                 --from {machine}`) writes it anew, and passes over each carry ordered before \
                  then"
             )
         })?;
         let Some(at) = taken_back else {
             return Ok((None, None));
         };
-        let spent = crate::carry::told_after(told, quest, room, at).map(|ordered| {
+        let spent = crate::carry::told_after(told, quest, machine, at).map(|ordered| {
             format!(
-                "a carry of {quest} from {room} that the end that made {here} told of is \
+                "a carry of {quest} from {machine} that the end that made {here} told of is \
                  passed over: it was ordered at {ordered}, no later than {here} took that \
-                 quest back from {room} at {at}, each by its own machine's clock (mycelium \
+                 quest back from {machine} at {at}, each by its own machine's clock (mycelium \
                  unshare --from)"
             )
         });
@@ -723,9 +727,9 @@ impl<S: Store> End<S> {
     /// [`Hello::homes`]: crate::link::membership::Hello::homes
     fn starts_nowhere_back(&self, quest: &str, to: &str) -> Option<String> {
         let (here, made) = (&self.here, &self.other);
-        let room = !matches!(self.homed.here, Here::Unjudged | Here::Lasting);
+        let may_be_a_worker = !matches!(self.homed.here, Here::Unjudged | Here::Lasting);
         let starts_none = !self.said.homes;
-        (room && to == made && starts_none && self.vouches_for_its_maker()).then(|| {
+        (may_be_a_worker && to == made && starts_none && self.vouches_for_its_maker()).then(|| {
             format!(
                 "{here} carries none of {quest}'s sessions back to {made}, the machine that \
                  made it: {made} starts nothing a worker asks but a gate, so where it hears \

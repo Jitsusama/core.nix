@@ -102,12 +102,12 @@ impl<S: Store> End<S> {
         if self.worker || !self.homed.siblings() {
             return Some(self.refused(ask, "takes no build for"));
         }
-        let (here, room) = (&self.here, &self.other);
+        let (here, machine) = (&self.here, &self.other);
         let (said, why) = if self.proved() {
             (
                 "a room passes on no harness",
                 format!(
-                    "{here} takes no harness for {room}, a room beside it: a room passes on \
+                    "{here} takes no harness for {machine}, a room beside it: a room passes on \
                      only a build of mycelium it proved"
                 ),
             )
@@ -115,7 +115,7 @@ impl<S: Store> End<S> {
             (
                 "nothing proved which machine asked",
                 self.unproved(format!(
-                    "{here} takes no build for {room}: nothing proved it is {room}, neither \
+                    "{here} takes no build for {machine}: nothing proved it is {machine}, neither \
                      the key this link came in by nor this node's dial of a line of its SSH \
                      file"
                 )),
@@ -135,7 +135,7 @@ impl<S: Store> End<S> {
                 onward: onward.clone(),
                 named: false,
             };
-            said!("{}", handed((room, here), &take, Some(said)));
+            said!("{}", handed((machine, here), &take, Some(said)));
         }
         Some(Refused::Answered(Box::new(Frame::Started {
             ask,
@@ -233,8 +233,8 @@ impl<S: Store> End<S> {
     /// that made it: a room's node alone says `passed`, a take that
     /// names this machine is one its mark is laid against whoever
     /// asks it, and what this end holds the asker as may be behind
-    /// either ([`beside::named_by_no_room`],
-    /// [`beside::passed_by_no_room`]).
+    /// either ([`beside::named_by_no_worker_machine`],
+    /// [`beside::passed_by_no_worker_machine`]).
     fn take_build(&self, ask: u64, from: &str, take: crate::take::Take, passed: bool) {
         use crate::take::told::handed;
         let answering = self.answering.clone();
@@ -299,9 +299,15 @@ impl<S: Store> End<S> {
         if sibling && !passed {
             said!("{}", beside::named(&self.here, &self.other));
         } else if held && !sibling && named {
-            said!("{}", beside::named_by_no_room(&self.here, &self.other));
+            said!(
+                "{}",
+                beside::named_by_no_worker_machine(&self.here, &self.other)
+            );
         } else if held && !sibling {
-            said!("{}", beside::passed_by_no_room(&self.here, &self.other));
+            said!(
+                "{}",
+                beside::passed_by_no_worker_machine(&self.here, &self.other)
+            );
         }
         // Held either way, and kept apart by what this end knows
         // (council 000177, F20): a room beside it said its node

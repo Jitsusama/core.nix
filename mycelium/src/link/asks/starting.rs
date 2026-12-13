@@ -185,13 +185,15 @@ impl Handing {
     /// its seat's own, since what mends the refusal differs: a carry
     /// is carried again, a seat's own waits on a person.
     fn refuse_unmarked(&self, ask: u64, opens: &str, what: &str, error: &str) {
-        let (here, room) = &self.named;
+        let (here, machine) = &self.named;
         let why = format!(
-            "its quest's handover can't be marked here as taken from {room} for {what}: \
+            "its quest's handover can't be marked here as taken from {machine} for {what}: \
              {error}"
         );
-        said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
-        let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+        said!("carry: refused an arrival {machine}, a sibling room, asked: {why}");
+        let refused = Err(format!(
+            "{opens}{here} starts no arrival for {machine}: {why}"
+        ));
         // A link that dropped meanwhile has nobody to answer.
         let _ = self.answering.send((ask, refused));
     }
@@ -442,8 +444,8 @@ impl<S: Store> End<S> {
             };
             match marked {
                 Ok(()) => {
-                    let room = &handing.named.1;
-                    said!("carry: let {room}, a sibling room, ask {arrival}");
+                    let machine = &handing.named.1;
+                    said!("carry: let {machine}, a sibling room, ask {arrival}");
                     handing.hand(ask, start).await;
                 }
                 Err(error) => handing.refuse_unmarked(ask, opens, what, &error),
@@ -519,12 +521,12 @@ impl<S: Store> End<S> {
     /// ([`Self::asks_an_arrival`]), and of a node that can't be
     /// reached.
     fn answer_arrival(&self, ask: u64, start: Start) {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         match self.arrival_let_by(&start) {
             Ok((arrival, marking)) => self.hand_on_marked(ask, start, arrival, marking),
             Err(Unlet { told: why, kept }) => {
                 let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
-                said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
+                said!("carry: refused an arrival {machine}, a sibling room, asked: {why}{besides}");
                 // Only to an end that reads the words: nothing was
                 // handed to this machine's node, so nothing started.
                 let opens = if self.said.seats {
@@ -532,7 +534,9 @@ impl<S: Store> End<S> {
                 } else {
                     ""
                 };
-                let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+                let refused = Err(format!(
+                    "{opens}{here} starts no arrival for {machine}: {why}"
+                ));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.answering.send((ask, refused));
             }
@@ -550,9 +554,9 @@ impl<S: Store> End<S> {
         &self,
         start: &Start,
     ) -> Result<(String, Marking), Unlet> {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         if self.hears_a_proven_sibling() {
-            let asked = crate::carry::sibling_arrival(start, room, here).map_err(Unlet::from);
+            let asked = crate::carry::sibling_arrival(start, machine, here).map_err(Unlet::from);
             asked.and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
@@ -602,13 +606,13 @@ impl<S: Store> End<S> {
                 // taking back, looked for again as the mark is made;
                 // and the mark is made away from this link's work
                 // ([`Self::hand_on_marked`]).
-                let marking = places.marking(room, quest, taken_back, own);
+                let marking = places.marking(machine, quest, taken_back, own);
                 let arrival = format!("the arrival of {session} in {quest}, {word}");
                 Ok((arrival, marking))
             })
         } else {
             Err(Unlet::from(self.unproved_beside(format!(
-                "nothing proved it is {room}, neither the key this link came in by nor this \
+                "nothing proved it is {machine}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
             ))))
         }
@@ -659,17 +663,17 @@ impl<S: Store> End<S> {
         asked: &crate::carry::SiblingArrival<'_>,
         taken_back: Option<jiff::Timestamp>,
     ) -> Result<String, Unseated> {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         let cell = crate::carry::seats_own_arrival(start, asked).map_err(Unseated::Said)?;
         let quest = asked.arrives.quest;
-        let given = places.sibling_given(room, quest).map_err(|error| {
+        let given = places.sibling_given(machine, quest).map_err(|error| {
             Unseated::Kept(format!(
-                "what the machine that made {here} said {room} was given can't be read: {error}"
+                "what the machine that made {here} said {machine} was given can't be read: {error}"
             ))
         })?;
         if !given {
             return Err(Unseated::Kept(format!(
-                "{here} keeps no word of the machine that made it that {room} was given {quest}"
+                "{here} keeps no word of the machine that made it that {machine} was given {quest}"
             )));
         }
         let shared = hyphae::shared_in_its_own_right(&places.ledgers(), quest)
@@ -680,17 +684,17 @@ impl<S: Store> End<S> {
             )));
         }
         if let Some(at) = taken_back
-            && !places.given_by_hand_since(room, quest)
+            && !places.given_by_hand_since(machine, quest)
         {
             return Err(Unseated::Said(format!(
-                "{here} took {quest} back from {room} at {at} (mycelium unshare --from), and \
-                 no person has given {room} that quest on {here} since (mycelium share \
-                 {quest} --to {room})"
+                "{here} took {quest} back from {machine} at {at} (mycelium unshare --from), and \
+                 no person has given {machine} that quest on {here} since (mycelium share \
+                 {quest} --to {machine})"
             )));
         }
         Ok(format!(
             "its seat's own, which it says {cell} ordered, on the word of the machine that \
-             made this one that {room} was given that quest"
+             made this one that {machine} was given that quest"
         ))
     }
 
