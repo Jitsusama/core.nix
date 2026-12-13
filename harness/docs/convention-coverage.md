@@ -417,6 +417,15 @@ is followed by judgment, not by a regex.
   read: a `gh api` call requesting reviewers, a command quoted
   for another shell (`bash -c '...'`), and gh aliases.
 
+  A third is gated: 🟢 a change whose tests, comments and
+  documents outweigh its program is marked ready only once a
+  remark on it says why at its head, in `readySize`
+  (`extensions/review-integration/tools/change-size.ts`) by the
+  measure `outweighs` (`lib/core/review/diff.ts`). Not read: a
+  change proposed ready or put to reviewers as a draft, one
+  whose diff or head its host won't give, and lines removed,
+  so tests rewritten in place count as added.
+
   `review-guide` is worth a note, because it looks gateable and
   is not. Its rules are about what to say rather than what to
   write: plan before publishing, pass a stack's provenance on,

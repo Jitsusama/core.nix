@@ -262,6 +262,15 @@ of the tip reads only what that range shows. A draft can go up
 first, since nobody is asked to look at one. The same moves through
 `gh pr` in the shell are refused and sent here.
 
+**A change that outweighs its program says why.** `ready` says the
+change's size by what its lines are. Where its tests, comments and
+documents are five times its program and a hundred lines or more, or
+past eight hundred lines, it is refused until a remark on the change
+says why in one line, opening as the refusal names: `Size at` and
+the head's short commit. Say it with `review_say comment`, then mark
+it ready again; a head that moves is asked again. Cut the lines down
+before saying why: a row in a standing table over a new test.
+
 **Give the description as its four sections**: `problem`,
 `solution`, `validation` and `tldr`, written in that order. The tool
 writes the headings and the order, and refuses a section outside the
