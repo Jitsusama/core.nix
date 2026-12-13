@@ -45,7 +45,9 @@
 //! newly taken and told afresh how things stand. A sense lowered
 //! while its node still judges its cell to want it, as while a look
 //! leaves the cell out, keeps its record too, set aside and read by
-//! nobody, and stands again as one that rested does ([`aside`]).
+//! nobody, and stands again as one that rested does ([`aside`]); where
+//! a unit beneath it moved meanwhile it is newly taken, told with the
+//! fields that differ from what it was told before marked as moved.
 //! Each unit held takes the count too as it moves, the one its
 //! record moved at or the next where no
 //! record took the move, and rests with it, so which of the units
@@ -324,10 +326,13 @@ impl Tray {
                         && record.stands == Stands::Taken(wanted.sense.clone())
                 });
                 let (cell, sense) = (&cell.address, &wanted.sense);
-                if let Some(stood) = (!stands)
-                    .then(|| aside.taken(&key, cell, sense, units))
-                    .flatten()
-                {
+                let back = (!stands).then(|| aside.taken(&key, cell, sense, units));
+                let (stood, before) = match back {
+                    Some(Some(aside::Back::Stood(stood))) => (Some(stood), None),
+                    Some(Some(aside::Back::Moved(before))) => (None, Some(before)),
+                    _ => (None, None),
+                };
+                if let Some(stood) = stood {
                     // Read, it moves no count; either way it is said
                     // to rest and wakes the cells that wait: one may
                     // wait after a count this record is past.
@@ -345,7 +350,13 @@ impl Tray {
                         judged(sense).then(stood).flatten()
                     });
                     *seq += 1;
-                    let newly = || Record::taken(cell, sense, units, *seq, &at);
+                    let newly = || {
+                        let record = Record::taken(cell, sense, units, *seq, &at);
+                        match &before {
+                            Some(was) => record.marked_since(was),
+                            None => record,
+                        }
+                    };
                     let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
                     records.insert(key.clone(), record);
                     held_anew = true;
