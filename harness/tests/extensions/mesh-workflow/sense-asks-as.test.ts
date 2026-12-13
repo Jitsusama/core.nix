@@ -8,7 +8,8 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadableIndex } from "../../../extensions/loadout-workflow/loadable.ts";
-import { senseRefusal } from "../../../lib/mesh/sense.ts";
+import { offerCarried } from "../../../lib/jobs/take-up.ts";
+import { SENSE_WAIT_WORK, senseRefusal } from "../../../lib/mesh/sense.ts";
 import { fixture, session, startSession } from "./support/mesh.ts";
 
 afterEach(() => {
@@ -53,6 +54,22 @@ it("asks the node as the session whose call it is, over what pi inherited", asyn
 			`^${session} sensed --cell [A-Z0-9]{6,8}( --wait \\d+ --after \\d+)?$`,
 		),
 	);
+});
+
+// Whoever opens a log next offers the wait a quit wrote down in it:
+// the machine a move went to, and the pi a start again began.
+it("answers for a carried wait offered on its bus, and for no other work", async () => {
+	const bus = { emit: (await startSession()).emit };
+
+	const taking = offerCarried(bus, {
+		kind: SENSE_WAIT_WORK,
+		until: Date.now() + 60_000,
+		cell: "7M6JKG",
+		seen: {},
+	});
+
+	expect(taking?.carry, "taken up, and carried on again").toBeDefined();
+	expect(offerCarried(bus, { kind: "review-checks" })).toBeUndefined();
 });
 
 // A session learns a source only from these words: one the node senses

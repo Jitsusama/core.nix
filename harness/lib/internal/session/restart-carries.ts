@@ -22,17 +22,28 @@
  *   loaded from before this answers nothing, so its calls hold the
  *   start as they did: a quit there would stop them and say nothing.
  * - A mark on the process, naming the log its exit starts again on,
- *   set as the watch arms that exit. Nothing takes the armed exit
- *   back, so nothing takes the mark back: every later quit of the
- *   process starts that log again, a second on or an hour, through a
- *   reload too, and each carries. It is kept on the process, not on a
- *   clock, since a slow shutdown or a clock stepped back would
- *   otherwise stop the calls unsaid and start again all the same.
+ *   set as the watch arms that exit. Nothing takes the watch's armed
+ *   exit back, so the watch never takes its mark back: every later
+ *   quit of the process starts that log again, a second on or an
+ *   hour, through a reload too, and each carries. It is kept on the
+ *   process, not on a clock, since a slow shutdown or a clock stepped
+ *   back would otherwise stop the calls unsaid and start again all
+ *   the same.
+ *
+ * A room's seat following the harness its node lays starts again the
+ * same way and joins by the same two. Its quit may not hold, and it
+ * then stays up with its exit taken back, so it takes its mark back
+ * too. It takes a wait for word along beside its bash calls
+ * ({@link lostAtStart}): a wait keeps nothing running, may stand for
+ * days, and the start waits on in its place.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
+import { findJobHost } from "../../jobs/host.ts";
+import { SENSE_WAIT_WORK } from "../../mesh/sense.ts";
 import { processGlobal } from "../process/process-global.ts";
 import { isRecord } from "../record.ts";
+import { isCarriedShell, withinWatch } from "../shell/carried.ts";
 
 /** Asked by the park watch before it lets a session's calls go. */
 const RESTART_CARRIES = "session:restart-carries:v1";
@@ -69,9 +80,41 @@ const starting = processGlobal<{ readonly logs: Set<string> }>(
 	() => ({ logs: new Set() }),
 );
 
-/** Mark that this process's exit starts pi again on `log`. */
-export function startsAgainOn(log: string): void {
+/**
+ * Mark that this process's exit starts pi again on `log`. Returns how
+ * to take the mark back, for an exit that was taken back; a mark that
+ * stood before stays.
+ */
+export function startsAgainOn(log: string): () => void {
+	const stood = starting.logs.has(log);
 	starting.logs.add(log);
+	return () => {
+		if (!stood) starting.logs.delete(log);
+	};
+}
+
+/**
+ * How many of the jobs out on `bus` a start again of `session`, on the
+ * log it runs on, would lose. Every one where nobody there carries at
+ * such a start, or its job host can't say which hold. Else those that
+ * can't be taken along and each end not yet said: a bash call within
+ * its watch goes, and a wait for word.
+ */
+export function lostAtStart(
+	bus: Pick<EventBus, "emit">,
+	session: string,
+	now: number,
+): number {
+	const jobs = findJobHost(bus);
+	const pending = jobs?.pending?.() ?? 0;
+	if (!jobs?.holds || !jobs.running || !restartCarried(bus, session))
+		return pending;
+	const held = jobs.holds(
+		(work) =>
+			work.kind === SENSE_WAIT_WORK ||
+			(isCarriedShell(work) && withinWatch(work, now)),
+	);
+	return held.length + Math.max(0, pending - jobs.running().length);
 }
 
 /**

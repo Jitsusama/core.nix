@@ -654,8 +654,9 @@ export function registerTools(
 		},
 	});
 
-	// A wait a move carried into this session waits on here, for the cell
-	// it was written down with: the session may have no peer yet.
+	// A wait a move or a start again carried into this session waits on
+	// here, for the cell it was written down with: the session may have
+	// no peer yet.
 	takesUpCarried(pi.events, SENSE_WAIT_WORK, (work) => {
 		// Named now: the wait reads the tray long after this call, when no
 		// session is the one running.

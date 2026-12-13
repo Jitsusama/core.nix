@@ -55,6 +55,7 @@ import {
 import {
 	answerRestartCarries,
 	quitsToStartAgain,
+	startsAgainOn,
 } from "../../../lib/internal/session/restart-carries.ts";
 import { CALLS_WATCHED_MS } from "../../../lib/internal/shell/carried.ts";
 import {
@@ -2292,14 +2293,20 @@ describe("a seat with jobs out as its node lays another harness", () => {
 		expect(quitsToStartAgain(room.log), "no quit of it carries").toBe(false);
 	});
 
-	it("takes its mark back where its quit doesn't hold", async () => {
+	// Its park watch may have armed this process's exit before it, and
+	// nothing takes that exit back.
+	it.each([
+		["takes its mark back", false],
+		["leaves a mark that stood before its own", true],
+	])("%s where its quit doesn't hold", async (_what, stood) => {
 		const room = seat({ spreadMs: MINUTE });
 		jobsOut(room, [WAIT]);
+		if (stood) startsAgainOn(room.log);
 		room.state.quitHolds = false;
 
 		room.follower?.consider(true);
 
 		await until("the seat to try its quit", () => room.quits.length > 0);
-		expect(quitsToStartAgain(room.log), "a later quit is a quit").toBe(false);
+		expect(quitsToStartAgain(room.log), "whether a quit carries").toBe(stood);
 	});
 });

@@ -284,9 +284,17 @@ loads the install and the install is `main`.
     tests run the program and a stand-in for the launcher's asking,
     and a room's first such start is watched by hand.
   - It goes at a moment that loses nothing: with no run under way, no
-    message waiting, no background job out, no prompt open, nothing
+    message waiting, no background job out that its quit can't
+    carry, no prompt open, nothing
     typed, no reload waiting and no carry or move of its work under
-    way. And not under its person's eyes: a key, a click or focus
+    way. A bash call within its watch and a wait for word go with
+    it: its quit writes them in its log and its start takes them up
+    (`lib/internal/session/restart-carries.ts`). A wait may stand
+    for days, so one that held the start would keep a session on
+    the code it runs for as long. A review round, a fleet, a call
+    past its watch and an end not yet said still hold it, as does
+    every job where the job workflow on its bus is from before it
+    carried. And not under its person's eyes: a key, a click or focus
     arriving at its window holds it ten minutes, since a start blanks
     the window for half a minute (Joel, 13 December 2026, of one
     that went under a session he was shown). Known wrong: a window
