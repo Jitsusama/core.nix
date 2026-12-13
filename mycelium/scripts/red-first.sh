@@ -186,14 +186,14 @@ set -euo pipefail
 # lines of a file's own tests module by its `tests_of`, a patch for the
 # tests it adds by its `weighed`, and what the two readings of a patch
 # differ by is said by its `apart_said`, and a change whose Rust holds a
-# byte no patch read here keeps by its `nul_in`. That file is read
-# before this goes to the crate's folder, since bash is told this file
-# by a path from where it was asked. A shell of its own reads it first
-# and says a word once it holds the six: where no word comes, there
-# being no script there, or one that lacks any of the six or ends the
-# shell that reads it, this says so and judges nothing, since such a
-# file read here ends this in bash's words or with none, at once or
-# part way through a judgement.
+# byte no patch read here keeps is named by its `nul_in`. That file is
+# read before this goes to the crate's folder, since bash is told this
+# file by a path from where it was asked. A shell of its own reads it
+# first and says a word once it holds the six: where no word comes,
+# there being no script there, or one that lacks any of the six or ends
+# the shell that reads it, this says so and judges nothing, since such a
+# file read here ends this in bash's words or with none, at once or part
+# way through a judgement.
 # shellcheck source=scripts/red-first-reads-rust.sh
 reader=$(source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh" > /dev/null 2>&1 &&
   declare -F rust_reader words_of tests_of weighed apart_said nul_in > /dev/null &&
