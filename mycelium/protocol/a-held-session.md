@@ -526,7 +526,13 @@ shares, not below the carried session's process, is not known to
 be that session's own. The look is waited for five seconds and no
 longer: past them the carry goes on with its proof failed, so its
 line keeps no starter, and the log says why where it says no
-starter is kept, naming the session. A proof that failed, the
+starter is kept, naming the session. The look is one of those the
+node takes at its sessions' processes and goes by their bounds
+(The Socket): while one given up on for that session has not
+answered no second is begun for it, and none is begun while every
+place among the node's looks is kept by one given up on; the
+carry goes on then as well, its proof failed and the log saying
+why. A proof that failed, the
 person's carry's or another's, loses the starter alone: the word
 that nobody attends the session (a start's `unattended`, The
 Socket) is then read of the hold its presence names, as with

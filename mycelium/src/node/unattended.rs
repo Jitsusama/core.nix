@@ -47,7 +47,8 @@ use crate::wire::{By, Start, Unattended};
 /// process and of no other's ([`asker::one::owned_alone`]), which
 /// took a fifth of a millisecond where it was timed, so this is
 /// some twenty-five thousand times a look. Nothing is tried again
-/// past it, and the look keeps its thread until it answers.
+/// past it, and the look keeps its thread, and its place among the
+/// node's looks ([`super::looks::Looks`]), until it answers.
 const OWNED_WITHIN: Duration = Duration::from_secs(5);
 
 /// The word a carry's line keeps where nobody attends its session,
@@ -179,6 +180,11 @@ impl<S: Store> Shared<S> {
     /// and a session that holds its own look loses the starter its
     /// presence alone would have kept for it, and takes nothing from
     /// a session beside.
+    ///
+    /// The look is one of the node's own and goes by their bounds
+    /// ([`Self::owned_alone`]): where none is begun, or the one
+    /// begun ends with no answer, the carry goes on as it does past
+    /// a look that never answers, its proof failed for that reason.
     pub(super) async fn owned_at_hand(&self, leaving: &Session) -> Option<Owned> {
         let session = easing::id(leaving);
         let looked = tokio::time::timeout(OWNED_WITHIN, self.owned_alone(session));
@@ -188,19 +194,43 @@ impl<S: Store> Shared<S> {
                 OWNED_WITHIN.as_secs()
             )));
         };
-        looked.ok()?.ok().map(Ok)
+        match looked {
+            Ok(proved) => proved.ok()?.ok().map(Ok),
+            Err(unlooked) => Some(Err(unlooked)),
+        }
     }
 
     /// The hold the process proved to own `session` runs in
     /// ([`Owned`]), by a look that proves that one session's claim
     /// and counts the others beside it, reading no file of their
-    /// processes ([`asker::one::owned_alone`]), and no fence.
+    /// processes ([`asker::one::owned_alone`]), and no fence; or
+    /// that who owns `session` can't be proved.
+    ///
+    /// The look goes by the bounds of every look this node takes at
+    /// its sessions' processes
+    /// ([`super::looks::Looks::answered_or_why`]), asked for that
+    /// one session, so one given up on keeps a place
+    /// among them until it answers, and while one asked for
+    /// `session` is so kept no second is begun for it
+    /// ([`super::looks::Looks::still_out`]): a session that holds
+    /// its own look keeps one place and one thread however often it
+    /// is carried, and the sessions of a node keep no more among
+    /// them than the node's looks may.
     ///
     /// # Errors
     ///
-    /// Where who owns `session` can't be proved, or the look ended
-    /// before it answered.
-    async fn owned_alone(&self, session: &str) -> Result<Owned, String> {
+    /// Why no look answered: one asked for `session` before was
+    /// given up on and is still out, none could be begun, or the
+    /// one begun ended before it answered.
+    async fn owned_alone(&self, session: &str) -> Result<Result<Owned, String>, String> {
+        let what = format!("the hold {} runs in", session.escape_debug());
+        if self.looks.still_out(&what) {
+            return Err(
+                "a look at its process that was given up on has not answered, so no second \
+                 is begun"
+                    .to_owned(),
+            );
+        }
         let claims = self.claims();
         let (processes, hosts, logs, session) = (
             self.processes.clone(),
@@ -209,17 +239,14 @@ impl<S: Store> Shared<S> {
             session.to_owned(),
         );
         let folder = self.held.clone();
+        // What the look itself refuses is its answer, told apart
+        // from a look that gave none.
         let look = move || {
-            let (pid, beside) =
-                asker::one::owned_alone(&claims, &processes, &hosts, &logs, &session)?;
-            Ok(hold_run_in(
-                &hold::held(&folder),
-                (pid, &beside),
-                &processes,
-            ))
+            let own = asker::one::owned_alone(&claims, &processes, &hosts, &logs, &session);
+            Ok(own
+                .map(|(pid, beside)| hold_run_in(&hold::held(&folder), (pid, &beside), &processes)))
         };
-        let looked = tokio::task::spawn_blocking(look).await;
-        looked.map_err(|error| format!("the hold it runs in couldn't be told: {error}"))?
+        self.looks.answered_or_why(&what, look).await
     }
 
     /// This node's own words of `leaving` that a carry's line keeps,
