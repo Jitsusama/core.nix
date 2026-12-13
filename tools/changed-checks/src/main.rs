@@ -94,6 +94,7 @@ mod first;
 mod gathered;
 mod gating;
 mod keep;
+mod left;
 mod outcome;
 mod pressure;
 mod quarantine;
@@ -458,9 +459,12 @@ fn compare(
         })
     };
     let passed = passed_at(compared);
+    // What the change's writers' gate speaks for is built by no run
+    // (`left.rs`).
+    let gate = left::Left::read(root, base, compared, system);
     let unbuilt = |comparison: &checks::Comparison| {
         let moved = comparison.to_build(options.vm);
-        unpassed(&moved, &passed, compared, options.build)
+        gate.apart(unpassed(&moved, &passed, compared, options.build))
     };
     // A run that builds no VM test, as the gate before a merge, builds what
     // the ordinary checks moved while it evaluates the VM tests, rather than
@@ -524,7 +528,13 @@ fn compare(
     let (before, after) = (before?, after?);
     noted.phase("tree", took);
     let comparison = checks::compare(&before, &after);
-    noted.named(named(&comparison, out));
+    let left = if options.build {
+        gate.of(&comparison.to_build(options.vm))
+    } else {
+        Vec::new()
+    };
+    noted.named(named(&comparison, &left, out));
+    noted.left(left);
     let whole = comparison.broken.is_empty();
     let build = match building {
         Some(began) => began.transpose(),
@@ -687,14 +697,19 @@ const NAMED: [(&str, Align); 2] = [("kind", Align::Left), ("check", Align::Left)
 /// the label line is passed over. The room is never fitted, even on a
 /// terminal: a check's name is read whole, by those readers and by people
 /// copying it to build, and a long VM test's name cut to fit names none.
-fn named(comparison: &checks::Comparison, pen: &Pen) -> usize {
+/// One of `left`, which this run leaves unbuilt to the writers' gate
+/// (`left.rs`), is named as left and not as added or changed: those
+/// readers take an added or changed check of a run that passed as
+/// built and passed, which this one wasn't.
+fn named(comparison: &checks::Comparison, left: &[String], pen: &Pen) -> usize {
     let rows: Vec<Vec<String>> = comparison
         .kinds()
         .into_iter()
         .flat_map(|(kind, names)| {
-            names
-                .iter()
-                .map(move |name| vec![kind.to_owned(), name.clone()])
+            names.iter().map(move |name| {
+                let kind = if left.contains(name) { "left" } else { kind };
+                vec![kind.to_owned(), name.clone()]
+            })
         })
         .collect();
     if !rows.is_empty() {

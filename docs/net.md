@@ -125,6 +125,17 @@ log says which copy of that rule it read, that is held to main's copies of
 the rule by the same term, and a log that names none is told as holding
 none. Nothing signs the folder (`tools/merge-net/src/ready/writers.rs`).
 
+changed-checks leaves to that gate the checks
+`tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
+build the crate again to run the tests the gate runs (`docs/testing.md`). So
+where that base's list names a check, `ready` holds the pass to having built
+the library as well, by the head's own log: it says which copy of the gate
+ran, which is then main's, red where the build compiled nothing of the
+head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
+as that build ends well. The log alone is still the pass. The checks left
+are built on what merged, by the set mycelium's keeper lays at each main,
+which is where what only an optimised or a static build shows is found.
+
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
 `mycelium` folder of the checkout it is asked in, on the commit the head lands

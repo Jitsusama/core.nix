@@ -454,13 +454,7 @@ const ADDRESS_RULE: &str = "mycelium/scripts/writers-gate-address.sh";
 /// What a head is told whose folder, shown as `shown`, holds a log
 /// that is no pass for the reason `wrong`.
 fn refused(shown: &str, wrong: &str) -> String {
-    format!(
-        "19d3faf73563 moves mycelium/, which merges on its writers' gate passed at the \
-         head, and the folder WRITERS_GATE_OUT names, {shown}, is no pass of it: \
-         {wrong}; run main's copy of mycelium/scripts/writers-gate.sh at {HEAD}, with \
-         no tip, on a machine lent for builds, and once the folder it left is carried \
-         back here ask again as `WRITERS_GATE_OUT=THAT-FOLDER merge-net ready {HEAD}`"
-    )
+    refused_as(shown, &format!("is no pass of it: {wrong}"))
 }
 
 #[test]
@@ -548,5 +542,136 @@ fn the_address_rules_copies_are_mains_from_the_heads_merge_base_on() {
             .is_err_and(|why| why.contains("is no pass of it: its log says the head's address")),
         "a copy of the address rule from before the merge base read as a pass: {:?}",
         told[2]
+    );
+}
+
+/// A pass at the head whose log holds `more` besides, kept in `folder`.
+fn pass_saying(folder: &Path, more: &str) {
+    keep(
+        folder,
+        &left("rc=0", &format!("{}{more}", line(HEAD, "none"))),
+    );
+}
+
+#[test]
+fn a_pass_is_held_to_the_librarys_build_only_where_checks_are_left_to_it() {
+    let folder = folder("library");
+    let shown = folder.display().to_string();
+    let told = || "the writers' gate passed".to_owned();
+    assert_eq!(
+        built_whole(HEAD, told(), &folder, false),
+        Ok(Some(told())),
+        "a pass no check is left to was asked for the library's build"
+    );
+    pass_saying(&folder, "lib-build-rc=0 seconds=430 ended 15:46:30\n");
+    let unnamed = built_whole(HEAD, told(), &folder, true)
+        .expect_err("a log that names no copy of the gate read as having built the library");
+    assert_eq!(
+        unnamed,
+        refused_as(
+            &shown,
+            "is a pass that says too little: its log doesn't say which copy of the gate \
+             ran, and only main's is red where the library's build compiled nothing of the \
+             head's, so nothing says that run built the library, and changed-checks leaves \
+             to it the checks tools/merge-net/left-to-the-gate.txt names"
+        ),
+        "a pass by a copy unnamed wasn't refused in words that say so"
+    );
+    pass_saying(
+        &folder,
+        "program 0f\nrest-build-rc=0 seconds=141 ended 15:41:41\n",
+    );
+    let unbuilt = built_whole(HEAD, told(), &folder, true)
+        .expect_err("a run that built no library read as having built it");
+    assert_eq!(
+        unbuilt,
+        refused_as(
+            &shown,
+            "is a pass that says too little: its log holds no line opening \
+             «lib-build-rc=0», so that run didn't build the library, and changed-checks \
+             leaves to it the checks tools/merge-net/left-to-the-gate.txt names"
+        ),
+        "a run that built no library wasn't refused in words that say so"
+    );
+    pass_saying(
+        &folder,
+        "program 0f\nlib-build-rc=0 seconds=430 ended 15:46:30\n",
+    );
+    // What a later run, of whichever head, left in the folder is none
+    // of this head's pass.
+    fs::write(
+        folder.join("lib-build.out"),
+        "    Finished `test` profile\n",
+    )
+    .expect("a later run's words weren't written");
+    assert_eq!(
+        built_whole(HEAD, told(), &folder, true),
+        Ok(Some(
+            "the writers' gate passed; that run built the library, which the checks \
+             changed-checks left to it stand on"
+                .to_owned()
+        )),
+        "a pass whose run compiled the crate wasn't told as having built the library"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+/// What a head is told whose folder, shown as `shown`, `falls` short
+/// as a pass, in the words after the folder's name.
+fn refused_as(shown: &str, falls: &str) -> String {
+    format!(
+        "19d3faf73563 moves mycelium/, which merges on its writers' gate passed at the \
+         head, and the folder WRITERS_GATE_OUT names, {shown}, {falls}; run main's copy of \
+         mycelium/scripts/writers-gate.sh at {HEAD}, with no tip, on a machine lent for \
+         builds, and once the folder it left is carried back here ask again as \
+         `WRITERS_GATE_OUT=THAT-FOLDER merge-net ready {HEAD}`"
+    )
+}
+
+#[test]
+fn checks_are_left_to_the_gate_only_where_the_heads_merge_base_lists_one() {
+    use crate::tests::{commit, git_in, scratch};
+    assert!(
+        !names_one("# why\n\n  # more\n"),
+        "a list of comments and blank lines read as naming a check"
+    );
+    assert!(
+        names_one("# why\n  mycelium  \n"),
+        "a list with a check's name read as naming none"
+    );
+    let repo = scratch("writers-leaves");
+    fs::write(repo.join("w"), "").unwrap();
+    git_in(&repo, &["add", "w"]);
+    commit(&repo, "before any list");
+    let cut = |name: &str| {
+        git_in(&repo, &["checkout", "-q", "-b", name]);
+        let head = commit(&repo, name);
+        git_in(&repo, &["checkout", "-q", "main"]);
+        head
+    };
+    let list = |words: &str| {
+        let path = repo.join(LEFT);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, words).unwrap();
+        git_in(&repo, &["add", "tools"]);
+        commit(&repo, words);
+    };
+    let early = cut("early");
+    list("# no check yet\n");
+    let unnamed = cut("unnamed");
+    list("# the crate's tests\nmycelium\n");
+    let listed = cut("listed");
+    let left = [&early, &unnamed, &listed].map(|head| leaves(&repo, head, "main"));
+    let unknown = leaves(&repo, "0000000000000000000000000000000000000000", "main");
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        left,
+        [false, false, true],
+        "a head cut before the list, one cut from a list of comments, and one cut from a \
+         list that names a check: only the last has checks left to its gate"
+    );
+    assert!(
+        !unknown,
+        "a head git can't find a merge base for read as having checks left to its gate"
     );
 }

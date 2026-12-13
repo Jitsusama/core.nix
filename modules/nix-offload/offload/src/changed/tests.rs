@@ -461,6 +461,19 @@ fn those_added_and_changed_are_built_and_vm_tests_only_when_wanted() {
 }
 
 #[test]
+fn a_check_changed_checks_names_as_left_is_neither_built_nor_kept_as_passed() {
+    // changed-checks names so a check it leaves unbuilt to a change's
+    // writers' gate (tools/changed-checks/src/left.rs); what is read
+    // here is built by an evaluator's run and kept as passed by any.
+    let printed = "added    a\nleft     b\nchanged  c\n";
+    assert_eq!(
+        to_build(printed, true),
+        ["a", "c"],
+        "a check named as left was taken for one the run built"
+    );
+}
+
+#[test]
 fn a_list_says_why_each_test_it_holds_blocks_nothing() {
     let listed = r#"[{"test": "vm-a", "reason": "failed then passed at abc", "owner_pr": 12},
         {"test": "vm-b", "reason": "flaky", "owner_pr": null, "subtests": ["test_b"]}]"#;
