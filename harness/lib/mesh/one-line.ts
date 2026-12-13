@@ -15,7 +15,11 @@
  * as marks (Mn), so both of their blocks are named here, as are the
  * Mongolian free variation selectors; so are the marks, letters and
  * symbol that draw as nothing, the combining grapheme joiner, the Khmer
- * inherent vowels, the Hangul fillers and the blank Braille pattern.
+ * inherent vowels, the Hangul fillers and the blank Braille pattern;
+ * and the points Unicode sets aside as ignorable and gives to nothing
+ * yet, U+2065, U+FFF0 to U+FFF8 and the whole of the tags' block, the
+ * supplementary selectors in it: a node counts each as drawing as
+ * nothing and refuses a mission's line that holds one.
  * These are the cases known, not every one: a code point that draws as
  * nothing and is none of these still passes, though it can't break a
  * line, since every break is `\s`, Cc or Cf. Folding them costs a joined
@@ -25,7 +29,7 @@
 
 /** A run of what may break, rearrange or hide inside a line, as one class. */
 export const BREAK =
-	"[\\s\\p{Cc}\\p{Cf}\\uFE00-\\uFE0F\\u{E0100}-\\u{E01EF}\\u180B-\\u180F\\u034F\\u17B4\\u17B5\\u115F\\u1160\\u3164\\uFFA0\\u2800]";
+	"[\\s\\p{Cc}\\p{Cf}\\uFE00-\\uFE0F\\u{E0000}-\\u{E0FFF}\\u180B-\\u180F\\u034F\\u17B4\\u17B5\\u115F\\u1160\\u3164\\uFFA0\\u2800\\u2065\\uFFF0-\\uFFF8]";
 const BREAKS = new RegExp(`${BREAK}+`, "gu");
 
 /**
