@@ -14,7 +14,8 @@
 # so; a theme that isn't a stylesheet fails the build; a look with no tint
 # takes the other's, and a tint or ground that isn't a colour is left out and
 # said, never written in; a second run changes no file; a broken record keeps
-# the last build; a root with no sites.json is left alone; a row Nix declares
+# the last build; a root with no sites.json is left alone; a proposal grows
+# with what's to try and says what it is; a row Nix declares
 # stands in for the record's, or goes first, and rows.json says every row
 # listed as it was written, in the home's order, but for a recorded row's
 # claim on a kind a declared row is home to, left out and said; a recorded
@@ -357,6 +358,39 @@ for field in '"weight": NaN' '"weight": 1e999' '"note": "\ud800"'; do
   [[ $said == *"can't be read"*"so the last build stays" ]] || fail "$field was read: $said"
   [ ! -e "$work/unread/index.html" ] || fail "$field was built"
 done
+# A proposal, a page that asks for a decision, grows with what asks to be
+# tried, under the turn that says to say, and says Proposal on the home and
+# its strip, and proposal in llms.txt and the twin.
+mkdir -p "$work/asked/plan"
+cat > "$work/asked/sites.json" << 'EOF'
+{"sites": [
+  {"path": "plan/", "name": "The plan", "what": "Two ways to go.", "asks": "Pick one.",
+   "when": "3 Dec", "kind": "proposal", "strip": true},
+  {"path": "wren/", "name": "Wren", "what": "How it went.", "when": "2 Dec", "kind": "record"}
+]}
+EOF
+printf '<!doctype html>\n<body>\n' > "$work/asked/plan/index.html"
+if ! "$python" "$sources/home.py" "$sources" "$work/asked" "$work/asked/kit/theme.css" \
+  > /dev/null 2> "$work/asked.said"; then
+  told=$(tail -n 1 "$work/asked.said")
+  fail "a proposal failed the build: $told"
+fi
+asked=$work/asked/index.html
+try_at=$(grep -n '<h2 id="to-try">' "$asked" | cut -d: -f1) || true
+plan_at=$(grep -n '<span class="name">The plan</span>' "$asked" | cut -d: -f1) || true
+record_at=$(grep -n '<h2 id="on-record">' "$asked" | cut -d: -f1) || true
+[ -n "$try_at" ] && [ -n "$plan_at" ] && [ -n "$record_at" ] ||
+  fail "the home lacks a proposal's row, or a bed beside it: $try_at, $plan_at, $record_at"
+[ "$try_at" -lt "$plan_at" ] && [ "$plan_at" -lt "$record_at" ] ||
+  fail "a proposal isn't with what's to try: $try_at, the plan $plan_at, on record $record_at"
+grep -q 'The plan</span>.*<span class="kind">Proposal</span>' "$asked" ||
+  fail "a proposal's row doesn't say Proposal"
+grep -q '^- \[The plan\](plan/llms.txt): proposal, 3 Dec' "$work/asked/llms.txt" ||
+  fail "llms.txt doesn't say a proposal is one"
+grep -q '^- \[The plan\](plan/) (proposal, 3 Dec)' "$work/asked/index.md" ||
+  fail "the twin doesn't say a proposal is one"
+grep -q '<span>Proposal</span> <span>as of 3 Dec</span>' "$work/asked/plan/index.html" ||
+  fail "a proposal's strip doesn't say Proposal"
 # A stray path Nix declared is the build's fault, so it fails rather than
 # leaving the site out.
 mkdir -p "$work/astray"
