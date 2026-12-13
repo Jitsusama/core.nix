@@ -260,6 +260,27 @@ fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
 }
 
 #[test]
+fn a_head_that_shares_no_commit_with_main_is_held_to_mains_copy_now_alone() {
+    use crate::tests::{commit, git_in};
+    // Main's line holds two copies in turn, and the head is a line of
+    // its own that main's never met.
+    let (repo, copy) = kept("writers-lone", PROGRAM);
+    let before = copy("one");
+    let now = copy("two");
+    let main = crate::git_at(&repo, &["rev-parse", "HEAD"]).unwrap();
+    git_in(&repo, &["checkout", "-q", "--orphan", "lone"]);
+    let head = commit(&repo, "lone");
+    let taken = copies(&repo, &head, &main, PROGRAM);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_ne!(before, now, "the case's two copies read as one");
+    assert_eq!(
+        taken,
+        [now],
+        "a head with no merge base wasn't held to main's own copy alone"
+    );
+}
+
+#[test]
 fn a_head_that_moves_nothing_of_the_crates_is_asked_for_no_folder() {
     let unread = |_: &str| -> Vec<String> {
         unreachable!("main's copies were read for a head not asked for the gate")
