@@ -59,13 +59,13 @@ pub fn tells(node: PathBuf, on: &str, target: &Target, window: Window, waits: Wa
         Target::Hosted { host, conversation } => (None, Some(host), Some(conversation)),
     };
     let again = (node.clone(), on.to_owned(), window.clone(), waits);
-    let ask = Request::Joined {
+    let ask = Request::Joined(crate::wire::Joined {
         on: on.to_owned(),
         held,
         host,
         conversation,
         window,
-    };
+    });
     let apart = Duration::from_millis(u64::from(std::process::id() % 1000));
     let telling = tokio::spawn(async move {
         let mut wait = waits.first;

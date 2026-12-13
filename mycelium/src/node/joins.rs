@@ -31,7 +31,7 @@ use super::uncounted::{Hosted, Told, Uncounted};
 use super::{Shared, asker, write};
 use crate::record::{Session, Window};
 use crate::store::Store;
-use crate::wire::{Reply, Response};
+use crate::wire::{Joined, Reply, Response};
 
 /// The most joins a node keeps: past it one more is refused in words.
 pub const MOST: usize = 256;
@@ -360,10 +360,12 @@ impl Standing {
 /// an agent's: an agent's view is nobody's.
 pub(super) async fn be_joined<S: Store>(
     shared: &Shared<S>,
-    (on, joins, window): (String, Result<Joins, String>, Window),
+    word: Joined,
     lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
+    let (on, window) = (word.on, word.window);
+    let joins = Joins::named(word.held, word.host, word.conversation);
     let (client, processes) = (shared.client, shared.processes.clone());
     let asked = tokio::task::spawn_blocking(move || {
         asker::persons_own_or_agents(client, &processes, "say which window a join is in")
