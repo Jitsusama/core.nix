@@ -100,10 +100,18 @@ fn the_first_key_is_read_ahead_of_the_second() {
 
 // Where the first key says its words the second isn't read at all,
 // so no shape of the second stands between those words and the
-// look's line.
+// look's line, `null` among them.
 #[test]
 fn the_first_keys_words_are_said_whatever_shape_the_second_is_in() {
-    for second in [json!(""), json!(false), json!(true), json!(7)] {
+    for second in [
+        json!(null),
+        json!(""),
+        json!("  "),
+        json!(false),
+        json!(true),
+        json!(7),
+        json!({"why": "a tree"}),
+    ] {
         let why = kept_for(&json!({"refusesCarry": "the first", "refusesRooms": second.clone()}));
         assert!(
             refuses_in(why.as_deref(), "the first"),
@@ -113,8 +121,9 @@ fn the_first_keys_words_are_said_whatever_shape_the_second_is_in() {
 }
 
 // The first key said in a shape nobody reads keeps its session, as
-// the second does, and the second's words beside it don't stand in
-// for it: the key read first is the one that can't be read.
+// the second does, and nothing the second says beside it stands in
+// for it, its words no more than `null` or a shape nobody reads: the
+// key read first is the one that can't be read.
 #[test]
 fn the_first_key_in_no_shape_read_keeps_its_session() {
     for said in [
@@ -127,10 +136,13 @@ fn the_first_key_in_no_shape_read_keeps_its_session() {
     ] {
         let alone = kept_for(&json!({"refusesCarry": said.clone()}));
         assert!(unread(alone.as_deref()), "{said} alone: {alone:?}");
-        let beside = kept_for(&json!({"refusesCarry": said.clone(), "refusesRooms": "the second"}));
-        assert!(
-            unread(beside.as_deref()),
-            "{said} beside the second: {beside:?}"
-        );
+        for second in [json!("the second"), json!(null), json!(false), json!({})] {
+            let beside =
+                kept_for(&json!({"refusesCarry": said.clone(), "refusesRooms": second.clone()}));
+            assert!(
+                unread(beside.as_deref()),
+                "{said} beside {second} under the second: {beside:?}"
+            );
+        }
     }
 }
