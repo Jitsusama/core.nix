@@ -26,7 +26,16 @@ Every page Joel opens from this machine comes from one server,
   [`docs/daemons.md`][daemons] says, holding one watch for each kind of a
   feed that pages are reading and telling every tab from it. A watch no
   tab reads is let go when its daemon next answers, so a quiet daemon's
-  stays open until then.
+  stays open until then. While a daemon gives no answer, every tab
+  reading its watch is told `broken`, with the reason the last try ended
+  for and since when the watch first broke, and the server tries again
+  every two seconds ([`src/upstream.rs`][upstream]). A try that ends for
+  another reason tells every tab again, the new reason since the same
+  time; one that ends for the same reason tells nobody, so a page's line
+  moves only when its words do; and a tab that joins is told the reason
+  as it then stands. A daemon that takes the connection and says nothing
+  ends no try, and keeps the last reason told until it answers or hangs
+  up.
 
 What holds it together:
 
@@ -206,3 +215,4 @@ host whose feed the reader trusts. Deploying it stays outside core.
 [site]: ./site.nix
 [sitesh]: ./site.sh
 [src]: ./src
+[upstream]: ./src/upstream.rs

@@ -7,6 +7,12 @@
 //! daemon-serve's `watch` does: when the daemon goes, as on a switch, each
 //! page is told `broken` with why, the watch opens again after a pause,
 //! and the records the daemon then sends whole stand for all it holds.
+//! While it stays broken, a try that ends for another reason than the one
+//! told tells each page `broken` again with that reason, still since the
+//! watch first broke, and one that ends for the same reason tells nobody.
+//! A page that joins meanwhile is told the reason as it then stands. A
+//! daemon that takes the connection and says nothing ends no try, so the
+//! reason told stays the last one's until it answers or hangs up.
 //!
 //! A page is told three things, each a JSON line carrying its watch's id:
 //! the daemon's own `records`, `changed` and `gone`, trimmed to what the
@@ -49,6 +55,21 @@ impl State {
                 json!({"id": id, "state": "broken", "reason": reason, "since": since})
             }
         }
+    }
+
+    /// How a watch standing so stands once a try has ended for `reason` at
+    /// `at`, or none where it says that reason already: broken since it
+    /// first broke, whatever the reason has become. A reason is weighed by
+    /// its words, which are what a page shows of it, and never with its
+    /// time, since each try has its own and every page would be told every
+    /// two seconds what it already reads.
+    fn broken_for(&self, reason: String, at: u128) -> Option<Self> {
+        let since = match self {
+            Self::Broken { reason: told, .. } if *told == reason => return None,
+            Self::Broken { since, .. } => *since,
+            Self::Connecting | Self::Live => at,
+        };
+        Some(Self::Broken { reason, since })
     }
 }
 
@@ -266,13 +287,10 @@ fn follow(
             };
             {
                 let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
-                let broken = State::Broken {
-                    reason,
-                    since: SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map_or(0, |since| since.as_millis()),
-                };
-                if !matches!(now.state, State::Broken { .. }) {
+                let at = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |at| at.as_millis());
+                if let Some(broken) = now.state.broken_for(reason, at) {
                     now.state = broken;
                     let state = now.state.clone();
                     now.readers
