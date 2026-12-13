@@ -46,6 +46,36 @@ fn no_copies(_: &str) -> Vec<String> {
     Vec::new()
 }
 
+/// A repository of this case's own, named for `case`, and what lays a
+/// copy of `file` on the line it stands on, as a commit of its own,
+/// and gives the id git reads of that copy.
+fn kept(case: &str, file: &'static str) -> (PathBuf, impl Fn(&str) -> String) {
+    use crate::tests::{commit, git_in, scratch};
+    let repo = scratch(case);
+    let path = repo.join(file);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let within = repo.clone();
+    let copy = move |words: &str| {
+        fs::write(&path, words).unwrap();
+        git_in(&within, &["add", "mycelium"]);
+        let at = commit(&within, words);
+        crate::git_at(&within, &["rev-parse", &format!("{at}:{file}")]).unwrap()
+    };
+    (repo, copy)
+}
+
+/// A head cut from where `repo` stands that moves nothing of the
+/// crate's, the line it was cut from stood on again after.
+fn head_cut(repo: &Path) -> String {
+    use crate::tests::{commit, git_in};
+    git_in(repo, &["checkout", "-q", "-b", "head"]);
+    fs::write(repo.join("w"), "").unwrap();
+    git_in(repo, &["add", "w"]);
+    let head = commit(repo, "head");
+    git_in(repo, &["checkout", "-q", "-"]);
+    head
+}
+
 #[test]
 fn only_a_change_under_the_crates_folder_is_asked_for_its_writers_gate() {
     assert!(
@@ -191,26 +221,14 @@ fn a_log_that_names_the_gates_copy_is_held_to_mains() {
 
 #[test]
 fn mains_copies_are_each_its_own_line_held_from_the_heads_merge_base_on() {
-    use crate::tests::{commit, git_in, scratch};
-    let repo = scratch("writers-copies");
-    let script = repo.join(PROGRAM);
-    fs::create_dir_all(script.parent().unwrap()).unwrap();
+    use crate::tests::git_in;
     // Main's line holds four copies in turn, and the head leaves it at
     // the second: the first is from before it, and a branch merged in
     // after brings one more that main's own line never held.
-    let copy = |words: &str| {
-        fs::write(&script, words).unwrap();
-        git_in(&repo, &["add", "mycelium"]);
-        let at = commit(&repo, words);
-        crate::git_at(&repo, &["rev-parse", &format!("{at}:{PROGRAM}")]).unwrap()
-    };
+    let (repo, copy) = kept("writers-copies", PROGRAM);
     let before = copy("one");
     let base = copy("two");
-    git_in(&repo, &["checkout", "-q", "-b", "head"]);
-    fs::write(repo.join("w"), "").unwrap();
-    git_in(&repo, &["add", "w"]);
-    let head = commit(&repo, "head");
-    git_in(&repo, &["checkout", "-q", "-"]);
+    let head = head_cut(&repo);
     let between = copy("three");
     git_in(&repo, &["checkout", "-q", "-b", "side"]);
     let side = copy("side");
@@ -463,25 +481,12 @@ fn a_log_that_names_the_address_rule_is_held_to_mains_copies_of_it() {
 
 #[test]
 fn the_address_rules_copies_are_mains_from_the_heads_merge_base_on() {
-    use crate::tests::{commit, git_in, scratch};
-    let repo = scratch("writers-rules");
-    let rule = repo.join(ADDRESS_RULE);
-    fs::create_dir_all(rule.parent().unwrap()).unwrap();
     // Main's line holds three copies of the rule in turn, and the head
     // leaves it at the second.
-    let copy = |words: &str| {
-        fs::write(&rule, words).unwrap();
-        git_in(&repo, &["add", "mycelium"]);
-        let at = commit(&repo, words);
-        crate::git_at(&repo, &["rev-parse", &format!("{at}:{ADDRESS_RULE}")]).unwrap()
-    };
+    let (repo, copy) = kept("writers-rules", ADDRESS_RULE);
     let before = copy("one");
     let base = copy("two");
-    git_in(&repo, &["checkout", "-q", "-b", "head"]);
-    fs::write(repo.join("w"), "").unwrap();
-    git_in(&repo, &["add", "w"]);
-    let head = commit(&repo, "head");
-    git_in(&repo, &["checkout", "-q", "-"]);
+    let head = head_cut(&repo);
     let last = copy("three");
     let main = crate::git_at(&repo, &["rev-parse", "HEAD"]).unwrap();
     let folder = folder("rules-copies");
