@@ -5,17 +5,16 @@
 # own config names (sections.workplace.modelProxy), where the real API
 # refuses a conversation a host carried, parked or restored wrongly,
 # which the script's model never would. It runs here, not on a lender:
-# the key comes from this environment, under the first set of the
-# variables the config's host section names or PI_PROXY_API_KEY, and
-# goes nowhere but each request's header to that base
-# (tests/host/soak/soak-upstream.ts). A lender has no key and is never
-# given one.
+# the key comes from this environment as the machine's host reads its
+# own, PI_PROXY_API_KEY first and then the variables the config's host
+# section names, and goes nowhere but each request's header to that
+# base (tests/host/soak/soak-upstream.ts). A lender has no key and is
+# never given one.
 #
 #   scripts/soak-real.sh MODEL OUT [SOAK ARGUMENTS...]
 #
 # MODEL is the model as that base names it, claude-haiku-5-5 for the
-# slice. The soak
-# takes 4 conversations of 10 turns through a restart mid-run and one at
+# slice. The soak takes 4 conversations of 10 turns through a restart mid-run and one at
 # the end unless arguments after OUT say otherwise. Its lines go to
 # OUT/real.log and its report, cut into files, to OUT/real/, with
 # OUT/real/run.json naming the commit, the runtime, the model, the
