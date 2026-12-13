@@ -683,7 +683,9 @@ areas sharing one would hide one from a reader:
   with no start sent; the stop refuses the start that brings its
   session back too, which is told and kept as owed; and the first
   look once the stop is let go brings it back, asks it to go on and
-  tells of it, once. The failure is kept as one arisen here, and
+  tells of it, once, though the stop stood past the week a carry is
+  looked for; a failure owed no start is told of within that week
+  alone. The failure is kept as one arisen here, and
   so is that of a carry one of whose starts placement here
   answered nowhere before the stop refused the next, and that of
   one whose start the limits pacing agents refused.
@@ -694,7 +696,8 @@ areas sharing one would hide one from a reader:
   the session back and asks it to go on; and one paced again as it
   is asked is owed again from the minute the limits say then, with
   no line more in its record, and told to nobody twice, so a node
-  started since asks at its first look; one the person's stop
+  started since asks at its first look; one paced is asked past
+  the week its carry is looked for; one the person's stop
   refuses as it is asked is kept owed and told to nobody too. What
   whoever ordered
   the carry is told of a return the limits paced, of one the stop
