@@ -6,8 +6,17 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::super::elsewhere;
+use super::super::{elsewhere, unfinished};
 use super::state;
+
+/// What a line of a machine owed says last: where the notes are.
+fn under(state: &Path) -> String {
+    let carried = state.join("carried");
+    format!(
+        "; the daemon's notes of what it gave are under {}",
+        carried.display()
+    )
+}
 
 /// Notes under `state` what each of `machines` holds of the stop kept
 /// under `name`, as the daemon notes what it gave.
@@ -52,6 +61,7 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
         &[
             ("room", record("gone", None)),
             ("near", Value::Null),
+            ("maybe", json!({})),
             ("done", ended),
             ("spare", lacks),
         ],
@@ -62,12 +72,16 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
     assert_eq!(
         elsewhere(&state),
         [
-            "far is still owed the resume of a stop resumed here, which the daemon gives, \
-             trying until it takes it"
-                .to_owned(),
-            "near and room are still owed the end of a stop kept here no longer, which the \
-             daemon gives, trying until each takes it"
-                .to_owned(),
+            format!(
+                "far is still owed the resume of a stop resumed here, which the daemon \
+                 gives, trying until it takes it{}",
+                under(&state)
+            ),
+            format!(
+                "maybe, near and room are still owed the end of a stop kept here no \
+                 longer, which the daemon gives, trying until each takes it{}",
+                under(&state)
+            ),
             format!(
                 "a stop given to other machines, or what is noted of one, couldn't be read \
                  here ({}), so agents on one may stay stopped",
@@ -76,9 +90,101 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
         ],
         "a line each, in this order: the machines that may hold a copy standing of a \
          stop resumed here; those that may hold one of a stop kept here no longer, \
-         each named once and in name order however many such stops name it, and none \
-         that holds its copy as resumed or lacks the stop; and what went unread, by \
-         its path"
+         each named once and in name order however many such stops name it, one \
+         asked the end or left unknown by an end that failed among them, and none \
+         noted as holding its copy resumed or as lacking the stop; and what went \
+         unread, by its path; each line of a machine owed says where the notes are"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counted() {
+    let state = state("elsewhere-names");
+    let stands = record("gone", None);
+    let odd = [
+        "",
+        "room",
+        "room\u{200b}",
+        "far took its end, so no machine",
+    ];
+    let held = |names: &[&str]| -> Vec<(String, Value)> {
+        let one = |name: &&str| ((*name).to_owned(), stands.clone());
+        names.iter().map(one).collect()
+    };
+    let note = |name: &str, machines: &[(String, Value)]| {
+        let machines: Vec<(&str, Value)> = machines
+            .iter()
+            .map(|(machine, holds)| (machine.as_str(), holds.clone()))
+            .collect();
+        noted(&state, name, &machines);
+    };
+    note("gone", &held(&odd));
+    let few = elsewhere(&state);
+    let many: Vec<String> = (0..10).map(|n| format!("m{n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    note("gone-too", &held(&many));
+    let most = elsewhere(&state);
+    let owed = "still owed the end of a stop kept here no longer, which the daemon gives, \
+                trying until each takes it";
+    assert_eq!(
+        (few, most),
+        (
+            vec![format!(
+                "a machine with no name to go by, 'far took its end, so no machine' \
+                 and room are {owed}{}",
+                under(&state)
+            )],
+            vec![format!(
+                "a machine with no name to go by, 'far took its end, so no machine', \
+                 m0, m1, m2, m3, m4, m5 and 5 more are {owed}{}",
+                under(&state)
+            )]
+        ),
+        "a name nothing of which is drawn is said as nameless, one of more than a \
+         word is said in quotes, so it can't pass for the line's own words, and two \
+         said alike are named once; past eight names the rest are counted"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_list_says_what_a_stop_on_everything_that_stands_no_longer_holds_still() {
+    let state = state("unfinished");
+    let none = unfinished(&state);
+    let paused = state.join("paused");
+    fs::create_dir_all(&paused).expect("a folder for what stops paused");
+    let reached = json!({"machine": "mac\n1", "realm": null, "asked": true});
+    let mut pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs.service"],
+        "machines": [reached]});
+    let write = |pause: &Value| {
+        fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause is written");
+    };
+    write(&pause);
+    let lost = unfinished(&state);
+    kept(&state, &record("stop-all-1", None));
+    let stands = unfinished(&state);
+    kept(&state, &record("stop-all-1", Some(7)));
+    let resumed = unfinished(&state);
+    pause["undone"] = json!(9);
+    write(&pause);
+    let undone = unfinished(&state);
+    let line = "a stop on everything that doesn't read as standing here isn't all undone: \
+                still jobs.service frozen, mac 1 not yet resumed";
+    assert_eq!(
+        (none, lost, stands, resumed, undone),
+        (
+            None,
+            Some(line.to_owned()),
+            None,
+            Some(line.to_owned()),
+            None
+        ),
+        "what a stop on everything paused that isn't undone yet is said where its \
+         record is gone or resumed, with each machine its press reached that isn't \
+         resumed, which no note of the daemon's names; nothing is said of one that \
+         stands, which the list names, of one all undone, or where none paused \
+         anything"
     );
     let _ = fs::remove_dir_all(&state);
 }

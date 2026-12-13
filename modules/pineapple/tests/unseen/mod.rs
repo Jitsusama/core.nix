@@ -45,9 +45,15 @@ fn end_owed(state: &Path, machine: &str) -> String {
     let note = json!({"machines": [{"machine": machine, "realm": null, "holds": null}]});
     fs::write(carried.join("gone.json"), note.to_string()).expect("a note of a stop given");
     let named = machine.split_whitespace().collect::<Vec<_>>().join(" ");
+    let named = if named.contains(' ') {
+        format!("'{named}'")
+    } else {
+        named
+    };
     format!(
         "{named} is still owed the end of a stop kept here no longer, which the daemon \
-         gives, trying until it takes it"
+         gives, trying until it takes it; the daemon's notes of what it gave are under {}",
+        carried.display()
     )
 }
 
@@ -111,6 +117,40 @@ fn a_listing_says_after_what_went_unread_what_may_stand_on_another_machine() {
 }
 
 #[test]
+fn a_listing_with_no_stop_here_says_so_of_here_alone_where_something_is_held_still() {
+    let state = scratch("unseen-none-here");
+    none_read(&state);
+    let owed = end_owed(&state, "far");
+    let alone = listing(&state);
+    let said = pineapple(&state, &["stops", "--json"], false);
+    let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
+    let notes = String::from_utf8_lossy(&said.stderr).trim().to_owned();
+    // A stop on everything whose record is gone, not yet undone.
+    let paused = state.join("pineapple/paused");
+    fs::create_dir_all(&paused).expect("the pauses' folder");
+    let pause = json!({"id": "stop-all-1", "undone": null, "froze": ["jobs.service"],
+        "machines": [{"machine": "mac", "realm": null, "asked": true}]});
+    fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause not yet undone");
+    let held = "a stop on everything that doesn't read as standing here isn't all undone: \
+                still jobs.service frozen, mac not yet resumed";
+    assert_eq!(
+        (alone, answer, notes, listing(&state)),
+        (
+            format!("no stop stands here\n{owed}\n"),
+            Some(json!({"schema": "pineapple.stops/1", "stops": []})),
+            owed.clone(),
+            format!("no stop stands here\n{held}\n{owed}\n")
+        ),
+        "with no stop standing here and a machine that may hold one, the list says \
+         none stands here, not that none stands, and names the machine; a program \
+         is answered no stop, with the note; and what a stop on everything that \
+         stands no longer holds still, a machine its press reached among it, is \
+         said before what the daemon's notes say"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn the_answer_for_a_program_notes_what_may_stand_on_another_machine_too() {
     let state = scratch("unseen-json-elsewhere");
     let owed = end_owed(&state, "far");
@@ -146,7 +186,8 @@ fn a_listing_names_what_went_unread_first_whatever_holds_an_undo_back() {
     assert_eq!(
         listing(&state),
         format!("no stop that could be read stands\n{may}\n"),
-        "the list reads no pause, so of two records unread it names the first as \
+        "what the list says went unread it takes from no pause, so of two records \
+         unread it names the first as \
          they sort, where what stands after a resume that resumed or undid something \
          names the one that holds its pause's undo back, as the cases of what stands \
          after a resume hold"
@@ -231,11 +272,12 @@ fn a_resume_answered_for_a_program_notes_a_record_unread_beside_its_answer() {
         } else {
             said.status.code() == Some(0)
                 && answer.is_some_and(|answer| answer["resumed"] == json!(["slack:C1:1.0"]))
-                && note.contains(&may)
+                && note.trim() == may
         },
         "out of pi's reach a resume answers a program what it resumed, as before, \
          and notes on its error output that a stop its read left unread may stand, \
-         which is among none of those resumed; under pi it is refused: {said:?}"
+         which is among none of those resumed, and nothing else; under pi it is \
+         refused: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

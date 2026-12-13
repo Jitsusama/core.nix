@@ -3,9 +3,11 @@
 //!
 //! `pineapple`, or `pineapple stops`, says each stop standing: its id,
 //! whether it is still in shadow, what it reaches, who said it and where.
-//! After them it says what may stand on another machine with no stop
-//! standing here for it: a machine still owed a stop's resume or its
-//! end, and what of the stops given to other machines went unread.
+//! After them it says what a stop on everything that stands no longer
+//! holds still, and what may stand on another machine with no stop
+//! standing here for it: a machine the daemon's notes say is still
+//! owed a stop's resume or its end, and what of the stops given to
+//! other machines went unread.
 //! `pineapple resume <scope>` resumes the stops a scope names: `all`, a
 //! stop's id, or one of its reaches as `stops` shows it, such as
 //! `pr:owner/name#12` or `quest:ID`. Each record is marked resumed, never
@@ -439,21 +441,27 @@ fn serve(rest: &[&str]) -> Result<(), Failure> {
 fn stops(context: &terminal_kit::Context) -> Result<(), Failure> {
     // One read answers both the stops standing and what went unread
     // beside them, so no record is left out of one and read by the other.
+    // What is said after them is read after it, from files of its
+    // own, so it may be a moment newer than the list above it.
     let (standing, unread) = resume::read(&folder());
     // A record that couldn't be read is among none of those standing,
-    // and may stand: it is said after them, and after it what may
+    // and may stand: it is said after them, and after it what a stop
+    // on everything that stands no longer holds still, and what may
     // stand on other machines with no stop standing here for it,
     // which the list would otherwise pass over in silence.
     let may_stand = may_stand(&unread);
-    let stands = match (standing.is_empty(), &may_stand) {
-        (true, None) => "no stop stands\n".to_owned(),
-        (true, Some(_)) => "no stop that could be read stands\n".to_owned(),
-        (false, _) => listed(&standing),
-    };
-    let beside: Vec<String> = may_stand
+    let beyond: Vec<String> = pause::typed::unfinished(&state())
         .into_iter()
         .chain(pause::typed::elsewhere(&state()))
         .collect();
+    let stands = match (standing.is_empty(), &may_stand) {
+        (true, None) if beyond.is_empty() => "no stop stands\n".to_owned(),
+        // None here, and what follows says what is held still.
+        (true, None) => "no stop stands here\n".to_owned(),
+        (true, Some(_)) => "no stop that could be read stands\n".to_owned(),
+        (false, _) => listed(&standing),
+    };
+    let beside: Vec<String> = may_stand.into_iter().chain(beyond).collect();
     let written = match context.format() {
         Format::Text => {
             // Each laid out as the list's own words from outside are.

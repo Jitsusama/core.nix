@@ -79,16 +79,20 @@ pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
         unread = unread.or(unsaid.map(|path| path.display().to_string()));
     }
     machines.sort();
-    machines.dedup();
     (machines, unread)
 }
 
 /// Each machine noted under `state` as holding, or as one that may
 /// hold, a copy that stands of a stop whose record is kept here no
-/// longer, by name: the daemon ends the stop there, at a look where
+/// longer, by name, once for each such stop, since what says them
+/// names each once (src/pause/typed.rs): the daemon ends the stop there, at a look where
 /// the machine doesn't wait to be tried again, and until it has,
 /// agents there may stay stopped by a stop nothing here lists. None
-/// noted as lacking the stop. As with
+/// noted as lacking the stop, and none noted as holding its copy
+/// resumed, which a note says only until the daemon asks that
+/// machine the end: asked, or left unknown where the end may have
+/// landed or was refused, the note says no longer that the copy was
+/// resumed, so the machine is named. As with
 /// [`resume_owed`], a daemon started since takes no note's word that
 /// a machine lacks a stop, and a note that reads as none names no
 /// machine: that one is said there, by its path.
@@ -99,7 +103,6 @@ pub fn end_owed(state: &Path) -> Vec<String> {
         .flat_map(|name| holding(state, name))
         .collect();
     owed.sort();
-    owed.dedup();
     owed
 }
 
