@@ -298,8 +298,12 @@ kbd {
   }
 }
 
+/* Marks first, words few and light: every name at rest is set in one
+   light weight and size, and only its ink tells one whose cell needs him,
+   in the page's full ink, from a quiet one, in the softer. The ring says
+   which is urgent, never the letters' weight. */
 .lbl {
-  font: 500 15px / 1 var(--serif);
+  font: 400 14px / 1 var(--serif);
   font-variation-settings:
     "SOFT" 100,
     "WONK" 1;
@@ -307,12 +311,11 @@ kbd {
 }
 
 .lbl.minor {
-  font-size: 14px;
-  font-weight: 400;
   fill: var(--muted);
 }
 
-/* What follows a name: that it needs him, or, in the alert's ink, that it is stuck. */
+/* What follows the name the keys are on: that it needs him, or, in the
+   alert's ink, that it is stuck. No name at rest says either. */
 .lbl tspan {
   fill: var(--asks-words);
   font-style: italic;
@@ -323,8 +326,11 @@ kbd {
   fill: var(--alert-words);
 }
 
-/* What the keys are on: its name in the page's colour, the sprig before it. */
+/* What the keys are on: the one strong line of words on the map, its name
+   a size larger and heavier, in the page's colour, the sprig before it. */
 .lbl.here {
+  font-size: 15px;
+  font-weight: 500;
   fill: var(--tint-words);
 }
 
@@ -544,7 +550,8 @@ kbd {
     overflow: hidden;
   }
 
-  .lbl {
+  .lbl,
+  .lbl.here {
     font-size: 13px;
   }
 }
