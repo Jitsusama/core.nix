@@ -1,0 +1,40 @@
+Shift+Left	b	same
+Shift+Right	w	same
+Ctrl+Left	B	same
+Ctrl+Right	W	same
+Ctrl+Down	j	same
+Ctrl+Up	k	same
+3 Shift+Left	3 b	same
+3 Shift+Right	3 w	same
+3 Ctrl+Left	3 B	same
+3 Ctrl+Right	3 W	same
+3 Ctrl+Down	3 j	same
+3 Ctrl+Up	3 k	same
+y Shift+Left	y b	same
+y Shift+Right	y w	same
+y Ctrl+Left	y B	same
+y Ctrl+Right	y W	same
+y Ctrl+Down	y j	same
+y Ctrl+Up	y k	same
+y 2 Shift+Left	y 2 b	same
+y 2 Shift+Right	y 2 w	same
+y 2 Ctrl+Left	y 2 B	same
+y 2 Ctrl+Right	y 2 W	same
+y 2 Ctrl+Down	y 2 j	same
+y 2 Ctrl+Up	y 2 k	same
+v Shift+Left y	v b y	same
+v Shift+Right y	v w y	same
+v Ctrl+Left y	v B y	same
+v Ctrl+Right y	v W y	same
+v Ctrl+Down y	v j y	same
+v Ctrl+Up y	v k y	same
+V Shift+Left y	V b y	same
+V Shift+Right y	V w y	same
+V Ctrl+Left y	V B y	same
+V Ctrl+Right y	V W y	same
+V Ctrl+Down y	V j y	same
+V Ctrl+Up y	V k y	same
+Shift+Left	B	differs
+Shift+Right	W	differs
+Ctrl+Left	b	differs
+Ctrl+Right	w	differs

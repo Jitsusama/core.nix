@@ -224,7 +224,7 @@ mean, and a page is written for every reader it has.
 ## The Local Pages
 
 His verdicts of the evening of 11 December 2026 on the eight pages his
-machine serves him (the Your Sites home, Code, Disk, Forage, the Mycelium
+machine served him that night (the Your Sites home, Code, Disk, Forage, the Mycelium
 map, Network, System and Murmurs), on four redraws of the Code page
 shown him as pictures at a desk's window and a phone's, and, in the first
 hours of the 12th, on the Mycelium map and the Network page drawn in the

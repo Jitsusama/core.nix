@@ -79,6 +79,8 @@ reader finds the file before reading any.
 - `mesh.rs`, `mesh/`: the harness mesh's records read as the node's.
 - `share/`: a quest's record and scratch, the same on every machine.
 - `hyphae.rs`, `forage.rs`: quests, and each cell's purpose, as read.
+- `from_before.rs`: what a session is told of a node from before an
+  ask of its worker socket.
 - `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
 - `watching.rs`: a watch of folders that hears only changes.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its

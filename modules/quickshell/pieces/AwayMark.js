@@ -60,16 +60,24 @@ const KINDS = { 0: "back", 20: "refused", 21: "never" };
 // 2026-12-13). They go once no machine keeps a door from before the
 // harness's 81b3f8f9, the first that ends 20 and 21.
 const OLDER = { 1: "refused", 3: "never" };
-const DOORS = /^pi-here: /;
+const DOORS = /^pi-here:\s/;
 
 // What say-back ends with where it found no door to ask, said with its
-// line as a refusal is. It is say-back's only under its name on the
-// last line stderr bore: the door's every exit passes through say-back
-// as it is, and 69 is any command's for what it needs not answering, so
-// by the number alone a door that ended so would have the row forget a
-// door that stands there (a council, 2026-12-13).
+// line as a refusal is. It is say-back's only where the last line
+// stderr bore that says anything opens as its line of a door that isn't
+// there does (ABSENT; ../say-back.sh writes it, and
+// tests/say-back-marks-first.sh holds it whole and reads this pattern
+// from this file to put to it, so it stays on the one line and
+// between its slashes): the door's every exit
+// passes through say-back as it is, and 69 is any command's for what it
+// needs not answering, so by the number alone a door that ended so
+// would have the row forget a door that stands there (a council,
+// 2026-12-13). By say-back's name alone it did too: say-back writes
+// under that name that it couldn't mark someone at the keys, before it
+// runs the door, and a door that then ended 69 in silence left that
+// line the last (a later council, that day).
 const NO_DOOR = 69;
-const SAYS_BACK = /^say-back: /;
+const ABSENT = /^say-back:\s+this machine's pi has no door\b/;
 
 // The word the row's note says for what a press became: a press that
 // took nothing off says so whatever stopped it, and the drawer says why.
@@ -85,18 +93,33 @@ const NOTED = { back: "told", refused: "refused", never: "refused", fault: "refu
 const LINE_AT_MOST = 480;
 const FAULT_AT_MOST = 2000;
 
-// What the journal says of a fault beside what its program left.
+// How many lines back from a stream's end a press's line is looked
+// for. The door says one line and say-back one before it; a door that
+// wrote lines without end that say nothing had each walked (a council,
+// 2026-12-13).
+const BACK_AT_MOST = 40;
+
+// What the journal says of a fault beside what its program left. Where
+// the cut left some of it unread, only what was read is said to say
+// nothing: the words a fault left may lie past it (a council,
+// 2026-12-13).
 const SILENT = "it left nothing on stderr or stdout";
 const UNSAID = "no character a line says in what it left";
+const UNREAD = "no character a line says in the first two thousand it left";
 const SIGNALLED = "a signal ended it";
 
 // What the journal says of a press whose door said no line: a line
 // that ended at its colon told nobody whether the door was silent or
-// its line was lost (a council, 2026-12-13).
+// its line was lost (a council, 2026-12-13). And of one whose last
+// lines say nothing, which is neither.
 const LINELESS = "it said no line";
+const WORDLESS = "its last lines hold no character a line says";
 
 // The name a program opens its line with: the door's, and say-back's.
-const NAMED = /^(pi-here|say-back): /;
+// A line is trimmed before it is read, so a name with nothing after it
+// ends at its colon, and is a name all the same: read only with a space
+// after, it was a line that said something (a council, 2026-12-13).
+const NAMED = /^(pi-here|say-back):(\s+|$)/;
 
 // One of the vocabulary's words, or the piece's own where it gives none
 // or an empty one.
@@ -144,17 +167,25 @@ function lines(stream) {
 }
 
 // The characters no line says as written, each range by its first and
-// its last: the controls of either set, the soft hyphen, the marks that
+// its last. They are what Unicode says is ignored where it can't be
+// drawn (Default_Ignorable_Code_Point: the soft hyphen, the marks that
 // turn the way text reads, which can make a line seem to say what it
-// doesn't, those of no width and the ones that only shape the
-// character before them, the separators that break a line where no
-// newline is, half a pair with no other half, and the tag characters,
-// which lie past the first plane (a council and HBZALA, 2026-12-13;
-// a later council that day found the first list one character deep,
-// and read by half a pair).
-const UNPLAIN = [[0, 31], [127, 159], [0xad, 0xad], [0x61c, 0x61c], [0x180b, 0x180f],
-    [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0xd800, 0xdfff], [0xfe00, 0xfe0f],
-    [0xfeff, 0xfeff], [0xfff9, 0xfffb], [0xe0000, 0xe0fff]];
+// doesn't, those of no width, the fillers, the selectors that choose a
+// form of the character before them, and the tag characters, which lie
+// past the first plane), and beside them the controls of either set,
+// the separators that break a line where no newline is, half a pair
+// with no other half, the marks set round an annotation, the
+// characters Unicode keeps for no text, the controls of the
+// hieroglyphs and the blank the braille cells open with. The engine
+// reads no property of a character, so the list is kept by hand (a
+// council and HBZALA, 2026-12-13; two later councils that day found
+// the list one character deep and read by half a pair, then eight
+// ranges short of the property it follows).
+const UNPLAIN = [[0, 31], [127, 159], [0xad, 0xad], [0x34f, 0x34f], [0x61c, 0x61c],
+    [0x115f, 0x1160], [0x17b4, 0x17b5], [0x180b, 0x180f], [0x200b, 0x200f], [0x2028, 0x202e],
+    [0x2060, 0x206f], [0x2800, 0x2800], [0x3164, 0x3164], [0xd800, 0xdfff], [0xfdd0, 0xfdef],
+    [0xfe00, 0xfe0f], [0xfeff, 0xfeff], [0xffa0, 0xffa0], [0xfff0, 0xfffb], [0xfffe, 0xffff],
+    [0x13430, 0x1343f], [0x1bca0, 0x1bca3], [0x1d173, 0x1d17a], [0xe0000, 0xe0fff]];
 
 // Whether a character (`code`, the whole of it and not half a pair) is
 // none a line says as written.
@@ -180,36 +211,38 @@ function plain(text) {
     return said.trim();
 }
 
+// Whether a press found no door to ask, by its exit (`code`) and the
+// last line stderr bore that says anything (`last`). It is asked here
+// alone, for the kind and for what the row forgets: read from the exit
+// again where the row is told, the two agreed only while no table gave
+// 69 a kind (a council, 2026-12-13).
+function doorless(code, last) {
+    return code === NO_DOOR && ABSENT.test(last);
+}
+
 // The kind of what a press became, by its exit (`code`) and the last
-// line stderr bore (`last`). An exit that names a member every object
+// line stderr bore that says anything (`last`). An exit that names a member every object
 // has, as "constructor" does, is a fault like any other unknown.
 function kindOf(code, last) {
     const named = KINDS[String(code)];
     if (typeof named === "string") {
         return named;
     }
-    if (code === NO_DOOR && SAYS_BACK.test(last)) {
+    if (doorless(code, last)) {
         return "refused";
     }
     const older = DOORS.test(last) ? OLDER[String(code)] : undefined;
     return typeof older === "string" ? older : "fault";
 }
 
-// What a fault left, for the journal alone: every line of the stream
-// (`left`), as the program wrote each, its name kept, and cut with the
-// whole length said; that it left nothing, where it did, since a line
-// that ended at its colon told nobody so, or that what it left says
-// nothing once made plain, a line of that kind among others passed by;
-// and first that a signal ended it (`signalled`), which tells no exit
-// of the program's. The last line of a crash of node's is its version.
-// Only what is kept is made plain: a program that wrote without end
-// before it failed had every character walked for the two thousand
-// kept (a council, 2026-12-13). The cut and its length count what the
-// program wrote, so a character said as a space is among them, and
-// each line kept is cut to the room left, so the whole needs no cut
-// after.
-function faulted(left, signalled) {
-    const length = left.reduce((sum, one) => sum + one.length, 3 * Math.max(0, left.length - 1));
+// The lines of a stream (`left`) that say anything, each made plain, as
+// far as the two thousand characters reach. Only what is kept is made
+// plain: a program that wrote without end before it failed had every
+// character walked for the two thousand kept (a council, 2026-12-13).
+// A line that says nothing spends its room all the same, or lines of
+// it without end would each be walked. Each line kept is cut to the
+// room left, so the whole needs no cut after.
+function keeping(left) {
     const kept = [];
     let room = FAULT_AT_MOST;
     for (const one of left) {
@@ -222,30 +255,75 @@ function faulted(left, signalled) {
         }
         room -= one.length + 3;
     }
-    let said = kept.join(" | ");
-    if (left.length === 0) {
-        said = SILENT;
-    } else if (said === "") {
-        said = UNSAID;
-    }
-    if (length > FAULT_AT_MOST) {
-        said = `${said} (cut, of ${length} characters)`;
-    }
-    return signalled ? `${SIGNALLED}; ${said}` : said;
+    return kept;
 }
 
-// The last of the lines (`from`) that says anything once its program's
-// name is taken off and it is cut and made plain, and nothing where
-// none does: the last as written may be a bell alone, after the line
-// the door meant (a council, 2026-12-13).
-function closing(from) {
-    for (let at = from.length - 1; at >= 0; at -= 1) {
-        const its = plain(from[at].replace(NAMED, "").slice(0, LINE_AT_MOST));
-        if (its !== "") {
-            return its;
+// What one stream of a fault's (`left`) tells: every line it bore that
+// says anything, as the program wrote each, its name kept, and cut
+// with the whole length said, or that what was read of it says
+// nothing; and whether it counts among what is told, as a stream does
+// whose lines say something or whose cut left some of it unread, where
+// the words a fault left may lie. The cut and its length count what the
+// program wrote, so a character said as a space is among them.
+function streamed(left) {
+    const kept = keeping(left);
+    const length = left.reduce((sum, one) => sum + one.length, 3 * Math.max(0, left.length - 1));
+    const cut = length > FAULT_AT_MOST;
+    const its = kept.length > 0 ? kept.join(" | ") : UNREAD;
+    const text = cut ? `${its} (cut, of ${length} characters)` : its;
+    return { counts: kept.length > 0 || cut, text };
+}
+
+// What a fault left, for the journal alone: what stderr tells
+// (`failed`), then what stdout does (`said`), said as stdout's where
+// both tell. One stream was said once and the other dropped: chosen by
+// its count of lines, a bell alone on stderr dropped stdout's words (a
+// council, 2026-12-13), and chosen by which spoke first, a door's
+// reason on stdout was dropped under say-back's line on stderr, and a
+// stream passed over was dropped though the cut left most of it unread
+// (a later council, that day). That it left nothing, where it did,
+// since a line that ended at its colon told nobody so, or that what it
+// left says nothing once made plain, a line of that kind among others
+// passed by; and first that a signal ended it (`signalled`), which
+// tells no exit of the program's. The last line of a crash of node's
+// is its version.
+function faulted(failed, said, signalled) {
+    const parts = [streamed(failed), streamed(said)].filter(one => one.counts)
+        .map(one => one.text);
+    let all = failed.length + said.length === 0 ? SILENT : UNSAID;
+    if (parts.length === 2) {
+        all = `${parts[0]}; stdout: ${parts[1]}`;
+    } else if (parts.length === 1) {
+        all = parts[0];
+    }
+    return signalled ? `${SIGNALLED}; ${all}` : all;
+}
+
+// What a line says: its words once its program's name is taken off and
+// it is cut and made plain.
+function worded(one) {
+    return plain(one.replace(NAMED, "").slice(0, LINE_AT_MOST));
+}
+
+// Where the last of the lines (`from`) that says anything is, looked
+// for no further back than BACK_AT_MOST, and -1 where none there does:
+// the last as written may be a bell alone, after the line the door
+// meant (a council, 2026-12-13).
+function lastSaid(from) {
+    const first = Math.max(0, from.length - BACK_AT_MOST);
+    for (let at = from.length - 1; at >= first; at -= 1) {
+        if (worded(from[at]) !== "") {
+            return at;
         }
     }
-    return "";
+    return -1;
+}
+
+// What the last of the lines (`from`) that says anything says, and
+// nothing where none does.
+function closing(from) {
+    const at = lastSaid(from);
+    return at < 0 ? "" : worded(from[at]);
 }
 
 // What a press on the row became: its kind, read from the door's exit
@@ -254,31 +332,49 @@ function closing(from) {
 // (`closing` above), on stdout (`out`) where it marked him back and on
 // stderr (`err`) where it didn't, and on the other stream where that
 // one bore none, without the program's name and cut, since it is said
-// in the drawer and written in the journal. For a fault it is all stderr bore, or all
-// stdout did where stderr bore nothing, which only the journal says. A
-// program a signal ended (`signalled`) is a fault whatever else is told
-// of it: it exited with nothing of its own. A press that found no door
-// to ask says so (`doorless`), for the row to forget the door by.
+// in the drawer and written in the journal. The kind is read from that
+// same line of stderr as written, and never the last as written: read
+// from two lines, a crash's stack line above a door's bare name was
+// said in the drawer as the door's refusal, and a bell after say-back's
+// line kept the row offering a door that was gone (a council,
+// 2026-12-13). For a fault it is all stderr bore, then all stdout did
+// (`faulted` above), which only the journal says. A program a signal
+// ended (`signalled`) is a fault whatever else is told of it: it
+// exited with nothing of its own. A press that found no door to ask
+// says so (`doorless`), for the row to forget the door by, and one
+// whose streams bore lines that say nothing says that (`unsaid`), for
+// the journal to tell it from a door that was silent.
 function pressed(code, out, err, signalled) {
     const said = lines(out);
     const failed = lines(err);
     const ended = signalled === true;
-    const ending = failed.length > 0 ? failed[failed.length - 1] : "";
-    const kind = ended ? "fault" : kindOf(code, ending);
+    const at = lastSaid(failed);
+    const last = at < 0 ? "" : failed[at];
+    const kind = ended ? "fault" : kindOf(code, last);
     if (kind === "fault") {
-        return { kind, line: faulted(failed.length > 0 ? failed : said, ended) };
+        return { kind, line: faulted(failed, said, ended) };
     }
     const its = kind === "back" ? closing(said) || closing(failed)
         : closing(failed) || closing(said);
-    return code === NO_DOOR ? { kind, line: its, doorless: true } : { kind, line: its };
+    const became = { kind, line: its };
+    if (doorless(code, last)) {
+        became.doorless = true;
+    }
+    if (its === "" && said.length + failed.length > 0) {
+        became.unsaid = true;
+    }
+    return became;
 }
 
 // What the journal says of what a press became (`became`, as `pressed`
 // gives it) by its exit (`code`), and whether as a warning, which all
 // but a press that marked him back is. A fault is written as one. No
-// line of it ends at its colon.
+// line of it ends at the colon after its exit: a door that said no
+// line is said so, and one whose last lines say nothing is told apart
+// from it.
 function written(code, became) {
-    const its = became.line === "" ? LINELESS : became.line;
+    const none = became.unsaid === true ? WORDLESS : LINELESS;
+    const its = became.line === "" ? none : became.line;
     if (became.kind === "back") {
         return { warns: false, text: `launcher: said back at the desk: ${its}` };
     }

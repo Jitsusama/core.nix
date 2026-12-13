@@ -4,6 +4,14 @@
 //! is ever taken for it.
 
 mod common;
+#[path = "follows/crossed.rs"]
+mod crossed;
+#[path = "follows/kept.rs"]
+mod kept;
+#[path = "follows/owed.rs"]
+mod owed;
+#[path = "follows/weighed.rs"]
+mod weighed;
 
 use std::fs;
 use std::time::SystemTime;
@@ -454,46 +462,6 @@ fn what_is_installed_apart_from_its_ref_stays_and_is_said_until_the_ref_holds_it
             to: merge
         }),
         "a ref that came to hold what is installed wasn't taken"
-    );
-}
-
-#[test]
-fn what_is_installed_that_its_branch_doesnt_hold_gives_way_to_what_its_ref_names() {
-    // A branch made again without what is installed never comes to
-    // hold it, so it neither stays as one the ref has yet to reach nor
-    // is a step back to guard: the ref's commit is taken, as a package
-    // that follows none takes such a branch's head.
-    let fixture = Fixture::new();
-    let config = following(&fixture);
-    let first = head(&fixture);
-    fixture.change("second");
-    let dropped = head(&fixture);
-    point(&fixture, JUDGED, &dropped);
-    let installed = update(&config).expect("an update");
-    git(&fixture.upstream, &["reset", "--quiet", "--hard", &first]);
-    fixture.change("another second");
-    let remade = head(&fixture);
-    point(&fixture, JUDGED, &remade);
-
-    fixture.change("not yet judged");
-
-    let taken = update(&config);
-
-    assert_eq!(
-        installed.done,
-        Done::Moved {
-            from: None,
-            to: dropped.clone()
-        },
-        "what the ref named first wasn't installed"
-    );
-    assert_eq!(
-        taken.map(|outcome| outcome.done),
-        Ok(Done::Moved {
-            from: Some(dropped),
-            to: remade
-        }),
-        "what its branch doesn't hold didn't give way to what its ref names"
     );
 }
 

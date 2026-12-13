@@ -313,7 +313,7 @@ reader.
   node socket, as on a room, of the worker socket its node named to
   it, saying only what that node answered and making no store of its
   own; never asked of that socket for another realm than the one it
-  was told; and saying to restart a node from before it answered
+  was told; and saying who to tell of a node from before it answered
 - `roomed_networks.rs`: `mycelium networks` asked by a session with
   no node socket, as on a room, read through the worker socket its
   node named to it as its cells are: the realm's where its hold may
@@ -337,6 +337,15 @@ reader.
   socket its node named to it, each as a node's own socket is asked
   it; and a hold refused them told why in its node's words, a list
   refused at its hello among them
+- `from_before.rs`: each command that asks a worker socket run where
+  that socket's node was started before the ask, a worker machine's
+  process with no node's socket in its reach: what a cell senses, a
+  read of the realm, a run, a session's carry of itself and a read of
+  its quests each failing, told whole who to tell of that node, since
+  a session starts none, and then the node's own reason, and what a
+  receptor's reader asks there left out; and the cells of its own machine
+  drawn where the node is from before it read the realm, the line
+  that says whose they are saying who to tell and no reason
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
@@ -452,7 +461,11 @@ reader.
   saying a key it doesn't know, read all the same; and, asked
   `--in none` for work with no repository, the same last line, the
   folder of its own it began in said the line before, and where a
-  room began it in its sessions' home, that said as what it is
+  worker machine began it in its sessions' home, that said as what
+  it is; and, of a session a launcher began, the tree cut for it by
+  its name and its zone, or the folder that launcher was asked
+  for, with no word of a folder not asked, and both as the node
+  said them with `-o json`
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -639,8 +652,10 @@ reader.
 - `mission_written.rs`: what the socket's page says of a mission's
   bounds, the most bytes of a line and the greatest count of
   changes, read against what a node keeps of a presence each side
-  of each, calling only what the crate makes public. It is apart
-  from `written.rs`, which is full, so it runs
-  with the tests left for main
+  of each, and of the characters a line may not hold, each the page
+  names refused by a node, calling only what the crate makes
+  public. It is apart from `written.rs`, which is full, and runs
+  where that file does: in the check a merge waits for
+  (`mycelium-passes-clippy`), which names it beside it
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

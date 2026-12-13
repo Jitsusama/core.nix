@@ -1999,8 +1999,6 @@ Scope {
         ended();
     }
 
-    // The rows whose words the clock has moved on since they were made,
-    // let go of, so they're made again as they're next drawn.
     // Lets go of every row made, so each is made again as it's next asked
     // for, when what the place makes of a record has changed though no
     // record has, as Copies' do while the screen is shared.
@@ -2010,22 +2008,58 @@ Scope {
         placings += 1;
     }
 
+    // The rows whose words the clock has moved on since they were made,
+    // let go of, so they're made again as they're next drawn: those saying
+    // a minute, and once the day has turned every one saying a time.
     function turned() {
+        const daily = dayTaken();
+        if (eachMinute > 0 || daily)
+            staleLetGo(key => daily || ticking[key] === "minute");
+    }
+
+    // The day's turn alone, for a place whose clock tells it while the
+    // launcher is shut: only the rows saying a day are walked, and only
+    // once the day has turned, so no minute makes a row shut; how many it
+    // let go of, or -1 while the day stands. Left to the next opening,
+    // the first after midnight walks every row held inside what Joel
+    // feels. Seen of it: Now's whole turn took 37 and 33 ms in the two
+    // such openings of 2026-12-12 and 13, where no other of 133 gave it
+    // 8, and the walk alone over 1127 rows saying a moment, as many as
+    // his looks done with, took 18 ms on a build machine. Not timed on
+    // his. An opening that comes before a turn is heard shut in the new
+    // day, as in its first minute or straight after a resume, still
+    // walks them. The rows saying a minute wait for the opening, whose
+    // turn walks them whatever the day.
+    function dayTurned() {
+        return dayTaken() ? staleLetGo(key => ticking[key] === "day") : -1;
+    }
+
+    // Takes the day's turn: whether the day has turned since the rows
+    // were last said on one, which from here is the day they're said on,
+    // so it answers yes once a day. Only the two turns above ask it,
+    // each walking as it does; asked by anything else, the rows saying a
+    // day would keep yesterday's words until the next.
+    function dayTaken() {
         const today = Qt.formatDate(new Date(), "yyyy-MM-dd");
-        const daily = today !== saidOn;
+        const moved = today !== saidOn;
         saidOn = today;
-        if (eachMinute === 0 && !daily)
-            return;
-        let moved = false;
+        return moved;
+    }
+
+    // Lets go of each row made that's `due` and reads differently by the
+    // clock now than as it was made, and says how many.
+    function staleLetGo(due) {
+        let gone = 0;
         for (const key of Object.keys(ticking)) {
-            if (!(key in made) || (!daily && ticking[key] !== "minute"))
+            if (!(key in made) || !due(key))
                 continue;
             if (key in clocked && clocked[key] === clockSaid(served(key)))
                 continue;
             delete made[key];
-            moved = true;
+            gone += 1;
         }
-        if (moved)
+        if (gone > 0)
             placings += 1;
+        return gone;
     }
 }

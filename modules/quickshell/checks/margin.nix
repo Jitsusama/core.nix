@@ -126,8 +126,9 @@
   # as now, why a day can't be said, which reading a mark is held against,
   # the piece's own words where the vocabulary gives none and the
   # vocabulary's where it gives one, its drawer's sentences among them, what
-  # a press that says he is back became, by the door's exit, what the
-  # journal says of it, and what the row's note says through one.
+  # a press that says he is back became, by the door's exit and the one
+  # line its kind and its words are both read from, what the journal says
+  # of it, and what the row's note says through one.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -179,10 +180,14 @@
   # one case is run and a walk after it: the piece says its own words at the
   # row and in the drawer, and the vocabulary's for the press's sentence and
   # the walk. Each stage holds first that the vocabulary is the one it is
-  # for. What the script says of a test its bound ends is held over a log
-  # stood in: that the bound ended it, said after the log, with the last
-  # wait the log names, which each test that waits says as it takes one
-  # up. The press's cases are not run over that vocabulary.
+  # for. What the script says of a test that didn't pass is held whole over
+  # a log stood in, and once through the script's own run of a test: the
+  # log, and after it that the bound ended it or that it was killed, with
+  # the last wait the log names, which each test that waits says as it
+  # takes one up; that a case didn't hold, or that one ended so and said
+  # nothing; the exit of one that none of those ended; and what differed
+  # where a list of lines did. The press's cases are not run over that
+  # vocabulary.
   marked-away-says-its-day =
     let
       shipped = import ../launcher/words.nix;
@@ -246,8 +251,10 @@
   # the door says and exits with, and runs no door that isn't there, as
   # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
   # to, with a node stood in, its help's exits held to the ones those runs
-  # ended with; and the Options an account writes name say-back and the
-  # door in the harness's install for the press.
+  # ended with; the pattern the launcher knows a door gone by, read from
+  # pieces/AwayMark.js, matches the line say-back wrote of one and not its
+  # line that it couldn't mark; and the Options an account writes name
+  # say-back and the door in the harness's install for the press.
   a-press-marks-the-desk-before-it-asks =
     let
       options =
@@ -255,7 +262,8 @@
           (account graphical).xdg.configFile."quickshell/Options.qml".text;
     in
     pkgs.runCommandLocal "a-press-marks-the-desk-before-it-asks" { } ''
-      ${lib.getExe pkgs.bash} ${../tests/say-back-marks-first.sh} ${../say-back.sh} ${options}
+      ${lib.getExe pkgs.bash} ${../tests/say-back-marks-first.sh} ${../say-back.sh} ${options} \
+        ${../pieces/AwayMark.js}
       touch $out
     '';
 

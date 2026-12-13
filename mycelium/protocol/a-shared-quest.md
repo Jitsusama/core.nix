@@ -1520,10 +1520,33 @@ sharing, counting what a handover folder holds, and telling what of a
 quest reached a machine each fail at a folder that may not be listed,
 naming it, and the last at a file that may not be read too: each must
 have looked at all of it. A look that fails for another cause, as one
-that can't read its ledgers or walk a folder, still fails whole for
+that can't list its ledgers or walk a folder, still fails whole for
 that link, at each look, and says so. What it found changed before it
 failed is said by the next look that stands, and the quest it failed
 at is walked whole by each look until one looks at it to the end.
+
+A ledger that is there and can't be read fails no look of a link
+whose looks have said its quest, or passed it over as withheld: the
+look passes the quest by, walking nothing of it, and the node's log
+says so once for as long as that link's looks pass it by. The quest
+is said to the other end as the last look that stood said it, but
+for the machines given it and those that reach it, which a lent
+worker is told: those are named as of any other quest. One that
+look passed over stays unnamed.
+A quest no look of the link has said is named by its id alone, as
+a quest above others, and said as it is once its ledger reads.
+Where the other end is sent no quest above others, as a worker is,
+or comes to be sent none, nothing may be said of such a quest, and
+the look fails whole as any other fault of a ledger fails it. A
+quest is passed by until a look finds its ledger read or gone, or
+the quest served on that link no longer; that look walks it whole,
+or says the quests shared without it, and the log says once which
+of the three it found. Meanwhile no look stops a quest shared only as one
+above others as spent, as none does while a README hasn't come,
+though what the other end says of a quest above others may be
+refused while a ledger here can't be read, and is tried again; and
+a machine about to leave doesn't say it has handed over (A Link,
+`HandedOver`).
 
 A change found while hearing the other end is said at the next look:
 

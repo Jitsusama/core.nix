@@ -17,6 +17,17 @@
 # gate does (gate_passed), unless the commit holds a `nopass` file;
 # a `passes` file has it leave them however it ends, as the gate's
 # own would be left by anything that wrote them and then failed.
+# Where it leaves them, a `passlog` file is what the log holds in
+# place of its own, and a `halves` file has it stop where main's
+# gate can be stopped, between writing rc.txt under its own process
+# number and naming it rc.txt (gate_passed): the log and that half
+# lie there, and no rc.txt. An `unread` file has it leave the log
+# with no leave to read it. A `stuck` file has it leave there, under
+# a pass's name, a folder that holds a file, which nothing that
+# takes a file out takes out; the file is of a pass's name too, so
+# whatever looked below out/ itself would take both. An `unlisted`
+# file has it take the folder's leave to be listed, so what lies
+# there is opened by its name and found by no look.
 sha=$(git rev-parse HEAD)
 main=$(git ls-remote "$(git remote get-url origin)" refs/heads/main | cut -f1)
 echo "lent-check-gate: main's gate judged $sha against $main, runtime ${PI_HOST_RUNTIME-none}"
@@ -45,6 +56,14 @@ ends=$(cat ends 2> /dev/null || echo 0)
 if [[ -n $out && ! -f nopass ]] && [[ $ends == 0 || -f passes ]]; then
   printf 'head %s base %s tip none\nthe folder pkg, judged as %s against %s\nrc=0\n' \
     "$sha" "$main" "$sha" "$main" > "$out/gate-${sha:0:8}.log"
-  echo "rc=0" > "$out/rc.txt"
+  [[ ! -f passlog ]] || cat passlog > "$out/gate-${sha:0:8}.log"
+  [[ ! -f unread ]] || chmod a-r "$out/gate-${sha:0:8}.log"
+  echo "rc=0" > "$out/rc.txt.$$"
+  [[ -f halves ]] || mv "$out/rc.txt.$$" "$out/rc.txt"
 fi
+if [[ -n $out && -f stuck ]]; then
+  mkdir -p "$out/gate-stuck.log"
+  touch "$out/gate-stuck.log/rc.txt"
+fi
+[[ -z $out || ! -f unlisted ]] || chmod a-r "$out"
 exit "$ends"

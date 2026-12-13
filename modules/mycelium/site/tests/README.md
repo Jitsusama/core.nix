@@ -25,7 +25,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `marks-first.test.ts`      | a fleet's names few and light: no note, two words, a share | `mycelium-site-holds`      |
 | `lines.test.ts`            | a line knocked out round a name, and the lines as said     | `mycelium-site-holds`      |
 | `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
-| `opened.test.ts`           | an opened cell's purpose, plans, rows, facts and ways out  | `mycelium-site-holds`      |
+| `opened.test.ts`           | an opened cell: what it asks, ways out, plans, asides      | `mycelium-site-holds`      |
 | `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |

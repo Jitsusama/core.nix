@@ -353,6 +353,41 @@ chord = "E"
 does = "To an end before a blank"
 group = "moving/words"
 
+# An arrow held with Shift or Ctrl is the letter his editor takes it
+# as: by words with Left or Right, and with Ctrl by lines as the bare
+# arrow with Down or Up. Each says what its letter says, so the
+# launcher lists the two as one row, and none names an act, since the
+# key language gives no act an arrow held.
+[[key]]
+chord = "Shift+Right"
+does = "To the next word's start"
+group = "moving/words"
+
+[[key]]
+chord = "Shift+Left"
+does = "Back to a word's start"
+group = "moving/words"
+
+[[key]]
+chord = "Ctrl+Right"
+does = "To the next start after a blank"
+group = "moving/words"
+
+[[key]]
+chord = "Ctrl+Left"
+does = "Back to a start after a blank"
+group = "moving/words"
+
+[[key]]
+chord = "Ctrl+Down"
+does = "Down a line"
+group = "moving"
+
+[[key]]
+chord = "Ctrl+Up"
+does = "Up a line"
+group = "moving"
+
 # Back to the end of the word before, as his editor's two go after g:
 # a line that holds nothing is a stop, as it is for w and b.
 [[key]]
@@ -644,6 +679,19 @@ does = "Up a screen, or a count of them"
 act = "screen-up"
 group = "scrolling"
 
+# His editor pages by Shift and an arrow as by its keys for a screen.
+# Neither names the act, since the key language gives a screen's act
+# its own keys and these are his editor's beside them.
+[[key]]
+chord = "Shift+Down"
+does = "Down a screen, or a count of them"
+group = "scrolling"
+
+[[key]]
+chord = "Shift+Up"
+does = "Up a screen, or a count of them"
+group = "scrolling"
+
 # To an end of what the screen keeps, or after a count to the line of
 # that number, the oldest it keeps being the first, as his editor's two
 # go: the cursor keeps its column, as his does with startofline off.
@@ -834,6 +882,15 @@ group = "searching"
 [[key]]
 chord = "g #"
 does = "To the match before of that word, inside longer words too"
+group = "searching"
+
+# Vim's own key that lights a search's matches no more, as `:noh`
+# does, and draws its window again, whole, over whatever else wrote
+# on his terminal. While he selects it draws again and no more. The
+# key language names no act for it, so the row names none.
+[[key]]
+chord = "Ctrl+L"
+does = "Light the matches no more, and draw the window again whole"
 group = "searching"
 
 # Selecting on the cell's screen, as Vim's visual mode selects in a

@@ -11,5 +11,7 @@ What `../cell.rs` keeps apart from itself:
   `alert` or none, no other key), one past a bound costs its cell
   nothing else, and the networks are read again when it moves. Its
   last case is of a cell's `mission`: said whole as its session's
-  record says it, by no cell whose record says one in another shape,
-  and the networks read again when it moves.
+  record says it, and the networks read again when it moves. A
+  session held with one out of shape, as no record read here holds
+  one, is handed to the cell's own road, where the networks judge a
+  record's mission again, and makes the cell of one that says none.

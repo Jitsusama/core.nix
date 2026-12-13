@@ -31,10 +31,10 @@ say where anything is:
   its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
 - `count_notes` as how many notes the count had, and `budgets_unread`,
-  `quests_unread_long` and the store's `quests_unread` and
-  `trees_unread` as true or false,
+  `quests_unread_long`, the store's `quests_unread` and
+  `trees_unread` and the `unread` of `chunks_short` as true or false,
   where the command's answer holds sentences that name a config, a
-  folder, a quest's README or a tree's record.
+  folder, a quest's README, a tree's record or a night's file.
 
 It keeps each class's name with who makes it and what it's for, each
 kind of root's name, and the kernel's name for each drive in `written`.
@@ -52,7 +52,9 @@ reason: the swap files' sizes, when the guard last measured what holds
 the disks and since when it has owed such a measure
 (`holders_owed_since`), which the page draws nothing from, whether a
 quest has been unread, or a folder of quests unlisted, for more than a
-day (`quests_unread_long`), which the page doesn't draw yet, and the
+day (`quests_unread_long`), which the page doesn't draw yet, the word
+of a night's balance that left the disk short of room in no chunk
+(`chunks_short`), which it doesn't draw yet either, and the
 record's kind. Two checks
 that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the
@@ -154,6 +156,12 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   drive on its days as bars, its rated life and what was swapped, said
   once for two drives, with a lone day still being written drawn hollow
   and said as no day's writes.
+- `budget.test.ts` tries the days a line has been passed, as the hold
+  says them: the guard's budget's by its name after the hold's facts,
+  your line's by its own and before the budget's where the disk is past
+  both, a budget last kept by that day and the days since, and nothing,
+  with no empty sentence, of a line the disk is within or one whose days
+  the record doesn't tell.
 - `drive.test.ts` tries the drives' days reckoned: one drive's mean a
   day and its fullest day, its wear from one day, two drives by name and
   one there on only some days, one whose only day is the newest kept,
@@ -218,8 +226,8 @@ Each of those needs no browser and no daemon.
   disk came in a record it couldn't read; the daemon and the server
   going, and the server back
   while the daemon is gone said with why and no socket's path; a daemon
-  never reached, said as none running on this machine where its socket
-  isn't there and as not answering where its socket refuses, each at
+  never reached, said as its socket not being there where it isn't
+  and as not answering where its socket refuses, each at
   both widths under the skill's probes, then live once a daemon answers
   there; a record it can't read with the disk shown named beside it; a
   line of the feed the page couldn't take; a path or a folder's name an

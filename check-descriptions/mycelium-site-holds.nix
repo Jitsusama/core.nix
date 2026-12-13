@@ -54,12 +54,15 @@
   out round a name, the stretch of a run inside a box, and a ground read coarsely, once while
   its window and its lines stay the same; where each arrow lands,
   never on a mark off the window or under an opened cell's outline, and
-  that the opposite comes back; an opened cell's rows, facts and ways out, a receptor's and a
-  husk's too, as markup with every word made safe, what it is for under its name and a row for
-  each document it keeps, six and a count past seven, its steps a strip of at most twenty bars
-  and its count saying steps, never that it is done, both marked as its quest's own words, a
-  folder set apart so the sheet cuts it at its start and each fact a part of its own, the dot
-  between two a space that a line's break takes away; a
+  that the opposite comes back; an opened cell's parts in the order the eye meets them, a receptor's
+  and a husk's too, as markup with every word made safe: its name, what it asks under it or that it
+  is stuck, with since when said once, no such line where it asks nothing, then its ways out, what
+  it is for and a row for each document it keeps, six and a count past seven, its steps a strip of
+  at most twenty bars and its count saying steps, never that it is done, both marked as its quest's
+  own words, and last, said aside, a line each for who made it, the two it talks with most and how
+  many more, its maker named once, and its repository and tree, a sprouted tree cut at its stamp and
+  its folder in no line, then how it stands where it asks nothing and its facts, each fact a part of
+  its own, the dot between two a space that a line's break takes away; a
   narrow window's outline never hung over its own cell; the foot's words, reaching until the web is
   drawn, or that a node too old to tell its ties gives no map, and its line for a machine or
   builder in trouble, its name told apart from why, and the realm out of balance; the

@@ -113,6 +113,8 @@ export function cell(
 		judgedWithin,
 		now: () => new Date(now),
 		pause: async (ms) => {
+			// A wait of no named time whose tray's script ran out never ends.
+			if (paused.length > 2000) throw new Error("this test's wait never ends");
 			paused.push(ms);
 			now += ms;
 			afterPause();

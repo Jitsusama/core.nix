@@ -104,7 +104,7 @@ pub(super) async fn lend<S: Store>(
         unattended: crate::wire::Unattended::Unsaid,
     };
     let (answered, handed) = match shared.asks.ask(&lender, start).await {
-        Ok(Ok(Response::Started(started))) => (Ok(started), false),
+        Ok(Ok(Response::Started(started))) => (Ok(*started), false),
         Ok(Ok(_)) => (
             Err(format!("{lender} answered the lend with no start")),
             false,

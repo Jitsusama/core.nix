@@ -1,42 +1,20 @@
 # pi-fence: one command in pi's own agent fence, for a caller outside pi,
 # such as the mycelium node's launcher for agents' runs. It is the
-# harness's program (scripts/pi-fence.ts) at a pinned revision, run by the
-# store's node, so the launcher a fence declares lives in the store, where
-# no agent can change it, and lays the same fence a session does rather
-# than a copy of its rules kept here. Moving the pin takes the harness's
-# fence as it then stands.
+# harness's program (scripts/pi-fence.ts) as this repository holds the
+# harness (harness.nix), run by the store's node, so the launcher a fence
+# declares lives in the store, where no agent can change it, and lays the
+# same fence a session does rather than a copy of its rules kept here. A
+# change to the harness's fence is this program's at the commit that
+# makes it.
 {
   bash,
-  fetchFromGitHub,
-  fetchurl,
+  callPackage,
   lib,
   nodejs,
-  runCommandLocal,
   writeShellApplication,
 }:
 let
-  harness = fetchFromGitHub {
-    owner = "Jitsusama";
-    repo = "agentic-harness.pi";
-    rev = "9708225e61e3ad06a5ce4c7f6563c8f45902015a";
-    hash = "sha256-25LpOHwaTEIn8NIWHsxGvdxGQXuhsS9a9T22h2Yu3gI=";
-  };
-  # The census (`pi-fence census`) loads yaml, the one package anything
-  # pi-fence runs takes at run time; its other imports are only types. It
-  # is the version the harness's pnpm-lock.yaml locks, which the build
-  # below holds it to, so moving the pin past a move of yaml's fails
-  # until this follows: the same tarball as the lock's sha512, named
-  # here by its sha256.
-  yamlVersion = "2.9.0";
-  yaml = fetchurl {
-    url = "https://registry.npmjs.org/yaml/-/yaml-${yamlVersion}.tgz";
-    hash = "sha256-AI+iBMsbpwDgJyugRau/Cab/5jRW6BRrqXysbCrR75E=";
-  };
-  # Node looks for a package in node_modules beside the real path of the
-  # file importing it, so the harness is copied in beside it, not linked.
-  program = runCommandLocal "pi-fence-harness" { } ''
-    ${lib.getExe bash} ${./harness.sh} ${harness} ${yaml} ${yamlVersion} $out
-  '';
+  program = callPackage ./harness.nix { };
 in
 writeShellApplication {
   name = "pi-fence";
@@ -48,7 +26,6 @@ writeShellApplication {
     exec ${lib.getExe nodejs} --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
       ${program}/scripts/pi-fence.ts "$@"
   '';
-  passthru = { inherit harness; };
   meta = {
     description = "Run one command in pi's own agent fence";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;

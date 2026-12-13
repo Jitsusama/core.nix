@@ -236,10 +236,8 @@ change written where Biome can't run (the work Mac's security software
 stops it while its wrapper exits 0) can't merge unformatted or unlinted;
 a fault already on main refuses nothing new. Next it holds the counts
 that only fall: long files and crowded folders that don't say why
-(`tests/package/code/every-long-file-says-why.test.ts`), linter
-suppressions (`tests/package/code/linters-stay-on.test.ts`) and lines
-that name what builds on the package, as core.nix refuses them
-(`tests/package/code/names-stay-out.test.ts`), each past a
+(`tests/package/code/every-long-file-says-why.test.ts`) and linter
+suppressions (`tests/package/code/linters-stay-on.test.ts`), each past a
 shrink-only list beside it. Main's copy of each rule runs over the whole
 tree a merge of the head with main would make, under a config the gate
 writes, and a merged list holding a line or a count main's doesn't is
@@ -374,9 +372,12 @@ off a cloud room a named folder is refused before a room is asked,
 since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
 names its own `out` folder there for a head in a folder, so the pass
 comes back with what the run leaves and is read wherever that folder
-is carried, and its result says the pass left or that none was; a
+is carried, and its result says the pass left or that none was, and
+of a log that is no pass how it ends; a
 net names none. A kept run that ends other than 0 takes out of that
-folder whatever lies under a pass's names, and one that names the
+folder whatever lies under a pass's names, and where a name stays
+its result says so and what to take out by hand before the folder
+is read; and one that names the
 folder ends 1, as the gate does, where main moved the package while
 its gates ran. The gates take the folder's name out of the environment of what they run,
 which keeps their own tests from writing a pass by accident and holds

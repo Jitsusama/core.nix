@@ -440,7 +440,7 @@ fn a_look_held_back_leaves_what_is_minded_of_an_undo_unmarked_as_it_is() {
 }
 
 #[test]
-fn a_strike_that_cant_be_written_is_minded_for_the_resume_to_come() {
+fn a_strike_that_cant_be_written_outlasts_its_stops_record_going() {
     let (state, mut here, [kept, aside]) = alone("locked-read-only-struck");
     // The pause notes a resume read and a try an hour off, as an
     // undo that left a machine out of reach does, and its stop
@@ -529,19 +529,20 @@ fn a_resume_read_by_a_look_that_waits_a_try_is_a_resumes_once_its_record_goes() 
     let waited = minded(&mut tending, &state, 8, &mut here);
     let noted = json(&state.join("paused/stop-all-1.json"))["resume_read"].clone();
     fs::remove_file(&kept).expect("the stop's record is lost");
-    let (undone, _) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    let (undone, asks) = minded(&mut tending, &state, 6 + 60_000, &mut here);
     assert!(
         first.len() == 1
             && first[0].starts_with(UNASKED)
             && waited == (Vec::new(), [0; 3])
             && noted == true
-            && undone.len() == 1
-            && !undone[0].starts_with(UNASKED),
+            && undone == ["resuming every session on here"]
+            && asks[..2] == [1, 0],
         "a try that found no record of its stop says no resume was read; a look \
          that waits the try it left reads the stop resumed, asks and says \
          nothing, and notes the resume, so the try that comes is that resume's \
-         though the record is lost again before it: {first:?} {waited:?} {noted} \
-         {undone:?}"
+         though the record is lost again before it: it starts the timers the \
+         first left, thaws nothing again, and says the undo whole as a resume's \
+         is said: {first:?} {waited:?} {noted} {undone:?} {asks:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

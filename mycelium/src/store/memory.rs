@@ -20,6 +20,8 @@ use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod reads;
+
 /// A store in memory, shared by its clones as the folders are, with
 /// what the folders keep in memory alone for the process that opened
 /// them.
@@ -185,9 +187,8 @@ struct Held {
     messages_read: usize,
     /// How many times a message was asked to be put, kept or not.
     messages_put: usize,
-    /// Whether reading a message waits, as a slow disk's open does, until
-    /// the test lets it go on.
-    gate: Option<Arc<Gate>>,
+    /// What reading a message waits on and tells, where a test asked.
+    reads: reads::Reads,
     /// Whether reading the presences waits, as a slow disk's open of their
     /// folder does, until the test lets it go on, and what each read tells
     /// as it begins.
@@ -406,18 +407,6 @@ impl Memory {
         let mut held = self.held();
         held.messages.insert(id.to_owned(), body);
         held.tell(&Change::Message(id.to_owned()));
-    }
-
-    /// Holds every read of a message, as a disk too busy to open a file
-    /// would, until what this answers is dropped. Nothing else waits.
-    #[must_use]
-    pub fn hold_reads(&self) -> ReadsHeld {
-        let gate = Arc::new(Gate {
-            shut: Mutex::new(true),
-            opened: Condvar::new(),
-        });
-        self.held().gate = Some(Arc::clone(&gate));
-        ReadsHeld(gate)
     }
 
     /// Holds every read of the presences, as a disk too busy to open their
@@ -932,19 +921,7 @@ impl Store for Memory {
     }
 
     fn message(&self, id: &str) -> Option<Value> {
-        // Waited on with the store let go, so only reads wait.
-        let gate = self.held().gate.clone();
-        if let Some(gate) = gate {
-            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
-            drop(
-                gate.opened
-                    .wait_while(shut, |shut| *shut)
-                    .unwrap_or_else(PoisonError::into_inner),
-            );
-        }
-        let mut held = self.held();
-        held.messages_read += 1;
-        held.messages.get(id).cloned()
+        self.read(id)
     }
 
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool> {

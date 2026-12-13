@@ -35,9 +35,11 @@ nothing and clears nothing.
   saying the same to the byte keeps the record and its time, so a watch
   is told a record only when it moved; health's `read_at` dates the last
   whole read.
-- **By whose code:** the guard's own (`disk_guard::cli::account_answer`,
-  [`../disk-guard/src/cli/accounting.rs`][accounting]), which the command
-  answers with too, so the two never say a disk differently.
+- **By whose code:** the guard's own
+  (`disk_guard::cli::account_answer_beside`,
+  [`../disk-guard/src/cli/accounting.rs`][accounting]), which says a
+  disk by the function the command's answer is made by, so the two
+  never say one differently.
 - **No path and no folder's name:** the command is run by an account that
   could list its folders itself; a record is read by whoever may open
   the socket and by any page a feed hands it to, and a folder beneath a
@@ -48,9 +50,10 @@ nothing and clears nothing.
   the store's `store`, the `name` of each of its `other_roots` and of
   each of its `owners`, and the `item` of a budget. `count_notes` is
   how many notes the count left, and `budgets_unread`,
-  `quests_unread_long` and the store's `quests_unread` and
-  `trees_unread` are true or false, where the command says sentences
-  that name a config, a folder, a quest's README or a tree's record.
+  `quests_unread_long`, the store's `quests_unread` and
+  `trees_unread` and the `unread` of `chunks_short` are true or
+  false, where the command says sentences that name a config, a
+  folder, a quest's README, a tree's record or a night's file.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name
@@ -146,7 +149,14 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 - Before a get, a list or a watch that names a disk it serves is
   answered it reads each disk whole, as the command does, though at
   most once a second however many ask. An ask that names none of its
-  disks, by key or by place, reads nothing.
+  disks, by key or by place, reads nothing. What the guards kept that
+  says the same of every disk (swap's most, the writes, what keeps the
+  store, the last measure and the measure owed, and whether the
+  store's owners ended, which reads the account's config and the
+  README of each quest it names a folder of) is read once a whole
+  read, by the first disk that is a mount and reads. The classes as
+  counted, the machine's config and each day's least use are read
+  with each disk, being judged by the disk.
 - While a watch of a disk it serves is open it looks once a minute: one
   `statvfs` a disk, the kernel's list of mounts where it serves a disk
   that isn't `/` (once a look, and once more for each such disk a
@@ -156,6 +166,8 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   and identity of the nine files the answer reads (what the guards
   kept, the account's own guard's config, and the machine's declared
   classes, a link into a store where every file is dated the same),
+  and of the file a night's balance keeps its word in where the
+  machine's config names one, which a look reads that config to ask,
   and since when the guard's memory says
   a measure is owed. It reads whole again only where a file or that
   figure moved, what a disk or swap holds moved a tenth of a GiB from
@@ -267,8 +279,8 @@ every disk each time. A look reads the one figure from it.
   ([`tests/starts.rs`][starts]) starts the program itself, since no
   case inside the crate reaches `serve::run`, and holds that it says
   its ready line on its error stream.
-- The guard's own suite holds that each of the nine files moves a field
-  of the account
+- The guard's own suite holds that each of the nine files, and the
+  night's word a config names, moves a field of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
   the account reads to `cli::account_kept_files`, and to that case. A
   step there is held to what its file says and the disk's use can't

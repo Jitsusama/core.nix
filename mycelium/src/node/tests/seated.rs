@@ -30,10 +30,7 @@ pub(super) fn declares_a_room(socket: &Path) {
     declares_agent_fence(&declared, |_| {});
     let mut said = crate::declared::read(&declared).expect("it declares");
     said.costs_money = true;
-    said.trees = Some(crate::declared::Trees {
-        cut: socket.with_file_name("cut"),
-        own: None,
-    });
+    said.trees = Some(crate::declared::Trees::cut_by(socket.with_file_name("cut")));
     // Said by its word, as a node from before the word would read it.
     let mut said = serde_json::to_value(&said).expect("it is JSON");
     said["arrives_fenced"] = json!(true);

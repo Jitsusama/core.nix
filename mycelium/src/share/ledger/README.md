@@ -6,5 +6,7 @@ What `../ledger.rs` keeps in files of their own:
   where it names a file beside it that they stand in: how such a
   ledger is read, what a build that writes one is held to, and the
   files taken away once the ledger is gone.
+- `lies.rs`: where a quest's files lie in the folder of this
+  machine's ledgers.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.

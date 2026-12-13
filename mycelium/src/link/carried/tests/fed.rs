@@ -136,7 +136,8 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
     assert_eq!(
         refused,
         Err(
-            "the link that machine dialled was made before this build fed a run over such a link"
+            "the link that machine dialled is run here by a build from before one fed a run \
+             over such a link"
                 .to_owned()
         ),
         "the node's end of the link answers it, in the words its node reads"
@@ -261,13 +262,66 @@ async fn a_link_that_drops_under_a_fed_run_lets_its_asker_and_its_input_go_with_
     );
 }
 
-// A link says it takes a piece once, and again only as that piece
-// leaves it. One that says so twice over, with no piece said it
-// between, is said one piece: what feeds it had taken the first
-// word and waited on its asker, and the second buys nothing, so no
-// more than one piece is ever ahead of the word that takes it.
+// A fed run that ends while its link awaits a piece its asker
+// hasn't given is fed no more: what fed it waits on its asker by
+// then, and goes with the run all the same, so where the input
+// came is let go though its asker says no piece more.
 #[tokio::test]
-async fn a_link_that_says_twice_it_takes_a_piece_with_none_between_is_said_one() {
+async fn a_fed_run_that_ends_as_its_link_awaits_a_piece_lets_its_input_go_with_no_piece_more() {
+    let asks = Asks::default();
+    let mut link = Link::carrying(&asks, feeding()).await;
+    let (feeder, pieces) = crate::run::fed::pieces();
+    let (ask, mut said) = fed_running(&asks, &mut link, pieces).await;
+    link.say(&FromLink::Fed { fed: ask }).await;
+    // The node has read the word by the time it hands these.
+    let _first = nothing_crosses_before_two_runs(&asks, &mut link, ask).await;
+    let ended = Ran::Exited(0);
+    let ran = ended.clone();
+    link.say(&FromLink::Ran { ask, ran }).await;
+    let heard = tokio::time::timeout(PATIENCE, said.recv()).await;
+    assert_eq!(heard, Ok(Some(ended)), "its asker hears the run ended");
+    let let_go = tokio::time::timeout(PATIENCE, feeder.closed()).await;
+    assert_eq!(
+        let_go,
+        Ok(()),
+        "where its asker's input came is let go as the run ends, with no piece said"
+    );
+}
+
+// An asker that hangs up on a fed run while its link awaits a piece
+// has the link told the run is let go, and what fed it goes with
+// the run: where the input came is let go, so nothing reads on for
+// an asker that left.
+#[tokio::test]
+async fn a_fed_run_its_asker_lets_go_as_its_link_awaits_a_piece_lets_its_input_go() {
+    let asks = Asks::default();
+    let mut link = Link::carrying(&asks, feeding()).await;
+    let (feeder, pieces) = crate::run::fed::pieces();
+    let (ask, said) = fed_running(&asks, &mut link, pieces).await;
+    link.say(&FromLink::Fed { fed: ask }).await;
+    // The node has read the word by the time it hands these.
+    let _first = nothing_crosses_before_two_runs(&asks, &mut link, ask).await;
+    drop(said);
+    let told = link.heard().await;
+    assert!(
+        matches!(serde_json::from_str(&told), Ok(ToLink::Unrun { unrun }) if unrun == ask),
+        "the link is told its asker let the run go: {told}"
+    );
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, feeder.closed()).await,
+        Ok(()),
+        "where its asker's input came is let go as its asker leaves, with no piece said"
+    );
+}
+
+// A link says it takes a piece once, and again only as that piece
+// leaves it. One that says so twice over while its asker has given
+// no piece is said one piece: what feeds it had taken the first
+// word and waited on its asker, and the second buys nothing. One
+// said again after that piece went is the next turn to its node,
+// which can't tell the two apart: the word names no piece.
+#[tokio::test]
+async fn a_link_that_says_twice_it_takes_a_piece_its_asker_hasnt_given_is_said_one() {
     let asks = Asks::default();
     let mut link = Link::carrying(&asks, feeding()).await;
     let (feeder, pieces) = crate::run::fed::pieces();
@@ -654,8 +708,9 @@ async fn a_runs_input_crosses_whole_to_the_end_of_a_link_its_machine_dialled() {
 // A node says a piece only against the link's word that it takes
 // one, so the link's process holds one at most. A piece said with
 // no word before it would be a second: the link lets its run go,
-// and the run's asker is told why, as where a piece crosses a link
-// out of turn.
+// and the run's asker is told why, in words that say which end
+// spoke out of turn: the node that asked, and not the end that runs
+// the run.
 #[tokio::test]
 async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -694,8 +749,8 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
     assert_eq!(
         why,
         format!(
-            "the run was stopped: a piece of its input was sent before the end that runs \
-             it said it takes one: {}",
+            "the run was stopped: the asking machine's node sent a piece of its input \
+             before its link's process said it takes one: {}",
             crate::acts::TELLS
         ),
         "its asker reads why"

@@ -56,10 +56,7 @@ pub(in crate::node::worker) fn skiff_beside_rooms(
         let said = one.declared.as_mut().expect("declared");
         said.costs_money = costs;
         said.fence.clone_from(&fences);
-        said.trees = Some(crate::declared::Trees {
-            cut: dir.join("cut"),
-            own: None,
-        });
+        said.trees = Some(crate::declared::Trees::cut_by(dir.join("cut")));
         one.attended = if costs {
             Attended::ByNone
         } else {
@@ -125,10 +122,7 @@ pub(super) fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBu
     declares_agent_fence(&node_given.declared, |_| {});
     let cut = dir.join("cut");
     let mut said = crate::declared::read(&node_given.declared).expect("it declares");
-    said.trees = Some(crate::declared::Trees {
-        cut: cut.clone(),
-        own: None,
-    });
+    said.trees = Some(crate::declared::Trees::cut_by(cut.clone()));
     fs::write(
         &node_given.declared,
         serde_json::to_vec(&said).expect("JSON"),

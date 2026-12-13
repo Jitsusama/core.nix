@@ -12,15 +12,25 @@
 //! more than they do, and what it names is held to the branch here: a
 //! commit the branch's own line never stood at is refused, as one a
 //! merge brought in is, and so is a step back from what is installed,
-//! which stays until the ref names a commit at or past it. What is
-//! installed that the branch doesn't hold at all, as after the package
-//! turned to another repository or its branch was made again, is no
-//! step back to tell: the ref's commit is taken, as a package that
-//! follows no ref takes such a branch's head. That keeps
+//! which stays until the ref names a commit at or past it. That keeps
 //! out a commit from elsewhere; a landing of the branch's own that
 //! nothing judged is kept out by the ref alone. A ref that names
 //! nothing yet moves nothing either, and installs nothing where no
 //! version is: the branch's head is never taken in its stead.
+//!
+//! One state has no step back to guard. What is installed that the
+//! branch doesn't hold, as after the package turned to another
+//! repository or its branch was made again without it, is held by
+//! nothing the ref can come to name: the ref's commit is taken, as a
+//! package that follows no ref takes such a branch's head, and the
+//! update says it crossed ([`Followed::Crosses`]). That is so though
+//! what is installed holds the commit, as on a branch wound back: a
+//! mirror keeps what its branch dropped only until git prunes it, so
+//! staying there would end on a day nothing the repository did
+//! decides. Nothing there says the commit taken is the newer, so
+//! whoever may make the branch again and move the ref can put an older
+//! tree on a follower so; the saying, kept beside the package's
+//! versions (crossing.rs), is the trail it leaves.
 
 use crate::config::{Config, Package};
 use crate::environment::run;
@@ -30,8 +40,12 @@ use crate::version::{self, Place};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Followed {
     /// The commit the ref names: on the branch's own line, and at or
-    /// past what is installed where the branch holds that at all.
+    /// past what is installed.
     Takes(String),
+    /// The commit the ref names, on the branch's own line, where the
+    /// branch doesn't hold what is installed: nothing the ref can come
+    /// to name is past it.
+    Crosses(String),
     /// What is installed, since the ref names a commit that isn't past
     /// it, or none yet.
     Stays {
@@ -44,7 +58,8 @@ pub enum Followed {
 /// it sits against what is installed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Names {
-    /// One what is installed holds: the ref has yet to reach it.
+    /// One what is installed holds, on a branch that holds what is
+    /// installed: the ref has yet to reach it.
     Behind(String),
     /// One that neither holds what is installed nor is held by it,
     /// where the branch holds what is installed: a commit named by hand
@@ -91,6 +106,39 @@ pub fn stays(name: &str, installed: &str, reference: &str, names: Option<&Names>
         ),
         None => format!("{name}: stays at {installed}, since {reference} names no commit yet"),
     }
+}
+
+/// What an update says, once, of the package `name` moved from `from`
+/// to a commit of `branch`, which doesn't hold `from`.
+#[must_use]
+pub fn crossed(name: &str, branch: &str, from: &str) -> String {
+    format!(
+        "{name}: {branch} doesn't hold {from}, which was installed, so nothing says \
+         what it moved to is the newer"
+    )
+}
+
+/// Whether a version that stays at `commit` can be made again as the
+/// settings now say the package is laid: only a commit `head` holds,
+/// which one of a repository the package left isn't, and for a folder
+/// only one that holds the folder as a folder. Where git can't say, it
+/// can't.
+#[must_use]
+pub fn relays(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    commit: &str,
+    head: &str,
+    env: &[(String, String)],
+) -> bool {
+    let mirror = place.mirror();
+    version::reaches(config, place, commit, head, env).unwrap_or(false)
+        && package.folder.as_ref().is_none_or(|folder| {
+            let under = format!("{commit}:{folder}");
+            run(&config.git, &["cat-file", "-t", &under], &mirror, env)
+                .is_ok_and(|kind| kind == "tree")
+        })
 }
 
 /// What status says of the ref a package follows: the commit `names`
@@ -233,14 +281,16 @@ pub fn followed(
     if version::reaches(config, place, &installed, &commit, env)? {
         return Ok(Followed::Takes(commit));
     }
+    if !version::reaches(config, place, &installed, head, env)? {
+        // The branch doesn't hold what is installed, so the ref never
+        // comes to hold it: weighed before the two below, which a
+        // mirror that pruned what is installed can no longer tell.
+        return Ok(Followed::Crosses(commit));
+    }
     let names = if version::reaches(config, place, &commit, &installed, env)? {
         Names::Behind(commit)
-    } else if version::reaches(config, place, &installed, head, env)? {
-        Names::Apart(commit)
     } else {
-        // The branch doesn't hold what is installed, so the ref never
-        // comes to hold it and nothing says which of the two is newer.
-        return Ok(Followed::Takes(commit));
+        Names::Apart(commit)
     };
     Ok(Followed::Stays {
         installed,

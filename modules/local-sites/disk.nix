@@ -11,9 +11,9 @@
 # holds the socket from login and starts the daemon at the first ask
 # there. A machine that imports the sites without that module, which the
 # workstation role brings to every account, or one whose socket is gone,
-# has the page mounted and listed all the same, and the page says that no
-# disk-account daemon runs on this machine; where one runs and doesn't
-# answer it says so, or, where it has heard the account, keeps what it
+# has the page mounted and listed all the same, and the page says that the
+# daemon's socket isn't there; where its socket stands and nothing answers
+# there it says so, or, where it has heard the account, keeps what it
 # drew and says since when that isn't live.
 {
   config,
@@ -81,7 +81,8 @@ in
     # back the record's kind, the swap files' sizes, when the guard last
     # measured what holds the disks and since when it has owed such a
     # measure (`holders_owed_since`), whether a quest has long been
-    # unread (`quests_unread_long`), none of which the page draws, and
+    # unread (`quests_unread_long`), the word of a night's balance that
+    # left the disk short (`chunks_short`), none of which the page draws, and
     # whatever a daemon comes to tell at a record's top that nobody has
     # decided: the answer's `schema`, the `path` asked of, or a field
     # added there tomorrow. Two checks hold the lists, to every field the daemon's

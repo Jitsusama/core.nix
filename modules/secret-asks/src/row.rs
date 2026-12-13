@@ -60,6 +60,8 @@ pub struct Held {
     pub tree: Tree,
     pub state: State,
     pub since_ms: i64,
+    /// Which of the asks its engine took in this one is, by count.
+    pub put: u64,
 }
 
 /// The digest of everything the line shows of an ask, and the tree as it
@@ -407,6 +409,7 @@ mod tests {
             },
             state,
             since_ms: 1_794_458_400_000,
+            put: 0,
         }
     }
 

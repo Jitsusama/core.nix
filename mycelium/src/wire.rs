@@ -24,6 +24,9 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
+mod agent_machines;
+pub use agent_machines::AgentMachinesAct as RoomsAct;
+pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod joined;
 pub use joined::{Afar, Joined};
 mod none_joined;
@@ -33,7 +36,7 @@ pub use ran::Ran;
 mod sprout;
 pub use sprout::Sprout;
 mod started;
-pub use started::Started;
+pub use started::{CutTree, Started};
 mod taking;
 pub use taking::Taking;
 mod unattended;
@@ -629,6 +632,9 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         machine: Option<String>,
     },
+    /// As [`Self::Rooms`], by the word it is to have: answered in that
+    /// word too ([`Response::AgentMachines`]).
+    AgentMachines(AgentMachines),
     /// What the session asking, as the kernel and pi's records prove it,
     /// orchestrates by the node's record, changing nothing. Its own
     /// request, so a node too old to know it refuses it rather than
@@ -2094,18 +2100,6 @@ pub enum StartsAct {
     List,
 }
 
-/// What is asked of the rooms made for agents to share.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum RoomsAct {
-    /// Name a machine a room.
-    Add,
-    /// Take a machine out of the rooms.
-    Remove,
-    /// Only say which machines are rooms.
-    List,
-}
-
 /// Who asks a run: the person, or an agent and the fence it runs in.
 /// Ordered from loosest to strictest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -2706,8 +2700,8 @@ pub enum Response {
     Hypha(Box<Hypha>),
     /// Where the work asked about goes.
     Placement(Placement),
-    /// The program asked for, started.
-    Started(Started),
+    /// The program asked for, started, boxed so what it says may grow.
+    Started(Box<Started>),
     /// The session asked for, forked, and present.
     Forked(Box<Forked>),
     /// The command asked for is running on `machine`; [`Ran`] lines follow.
@@ -2834,6 +2828,8 @@ pub enum Response {
         /// Each, by name, in order.
         rooms: Vec<String>,
     },
+    /// As [`Self::Rooms`], to a request by the word it is to have.
+    AgentMachines(AgentMachinesNamed),
     /// Events follow, one per line.
     Watching,
     /// The process is counted present until it hangs up.

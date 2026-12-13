@@ -1,0 +1,110 @@
+// The days a line has been passed, as the hold says them: your line's and
+// the guard's budget's each by its own name, under the hold's facts and in
+// that order, before the count's notes, since both stand there and «it»
+// would read as either; and a
+// line the disk is within, or one whose days the record doesn't tell, says
+// nothing and leaves no empty sentence.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import { holdInside } from "../inside.ts";
+import type { Account } from "../model.ts";
+import { at, GIB, read, theDay, told } from "./day.ts";
+import { NOW } from "./drawn.ts";
+
+const ROOM = { wide: 575, rem: 16 };
+
+/** What the hold says of the budget's days: the day's disk is past it on each of thirty kept. */
+const PAST_THE_BUDGET =
+  '<p class="fact">Past the guard&#39;s budget on each of the 30 days the disk&#39;s use is kept for, the oldest 11 Nov UTC.</p>';
+/** What it says of your line's, on a disk last within it on 2 December. */
+const PAST_YOUR_LINE =
+  '<p class="fact">Last within your line on 2 Dec UTC, and past it on each of the 7 days kept since.</p>';
+/** Days no line was past: what a record with none told leaves each field as. */
+const NO_DAYS = {
+  last_within: null,
+  days_past_since: null,
+  days_past: null,
+  past_each_day_since: null,
+};
+/** Your line's days as a record tells them once the disk has been past it. */
+const LAST_WITHIN = { last_within: "2026-12-02", days_past_since: 7 };
+
+/** The day's record, read and counted at moments on this machine's clock. */
+function day(more: { readonly [field: string]: unknown } = {}): Account {
+  return read(told({ read_at: NOW - 60, counted_at: at("2026-12-09T23:32"), ...more }));
+}
+
+/** The day's budgets with the one on `on` changed by `more`: "healthy" is your line, "used" the guard's. */
+function budgeted(on: string, more: { readonly [field: string]: unknown }): unknown[] {
+  return (theDay()["budgets"] as { on: string }[]).map((held) =>
+    held.on === on ? { ...held, ...more } : held,
+  );
+}
+
+/** The hold of the day's disk, opened, as `more` changes its record. */
+function hold(more: { readonly [field: string]: unknown } = {}): string {
+  return holdInside(day(more), false, { now: NOW, room: ROOM });
+}
+
+it("a disk past the guard's budget says since when, by the budget's name, after its facts", () => {
+  const drawn = hold();
+  const at_ = drawn.indexOf(PAST_THE_BUDGET);
+  const facts = drawn.indexOf("</dl>");
+  assert.ok(at_ >= 0, "a budget the disk is past didn't say since when");
+  assert.ok(facts >= 0, "the hold drew no list of facts to stand after");
+  assert.ok(at_ > facts, "the budget's days stand before the facts that state it");
+  assert.ok(!drawn.includes('<p class="fact"></p>'), "a sentence of nothing was drawn");
+});
+
+it("your line with days told says none of them while the disk is within it", () => {
+  // The day's disk is within your line, which here tells days as though it had been past.
+  const drawn = hold({ budgets: budgeted("healthy", LAST_WITHIN) });
+  assert.ok(!drawn.includes("your line on"), "a line the disk is within said days it was past");
+  assert.ok(drawn.includes(PAST_THE_BUDGET), "and the budget's days went with them");
+});
+
+it("a disk past both says your line's days and then the budget's, each by its name", () => {
+  const used = 700 * GIB;
+  const drawn = hold({
+    used_bytes: used,
+    free_bytes: 952.9 * GIB - used,
+    budgets: budgeted("healthy", LAST_WITHIN),
+  });
+  const line = drawn.indexOf(PAST_YOUR_LINE);
+  const budget = drawn.indexOf(PAST_THE_BUDGET);
+  const facts = drawn.indexOf("</dl>");
+  assert.ok(line >= 0, "your line's days weren't said by its name");
+  assert.ok(facts >= 0 && line > facts, "your line's days stand before the facts that state it");
+  assert.ok(budget > line, "the budget's days weren't said after your line's");
+  assert.ok(!(drawn.includes("ithin it on") || drawn.includes("Past it on")), "a line was «it»");
+});
+
+it("a disk last within the guard's budget says the day, and the days kept since", () => {
+  const last = budgeted("used", { ...NO_DAYS, ...LAST_WITHIN });
+  assert.ok(
+    hold({ budgets: last }).includes(
+      '<p class="fact">Last within the guard&#39;s budget on 2 Dec UTC, and past it on each of the 7 days kept since.</p>',
+    ),
+    "a budget last kept didn't say the day by the budget's name",
+  );
+});
+
+it("the budget's days stand before the count's notes", () => {
+  const drawn = hold({ count_notes: 2 });
+  const notes = drawn.indexOf("The count had two notes");
+  assert.ok(notes >= 0, "a count with notes didn't say so");
+  assert.ok(drawn.indexOf(PAST_THE_BUDGET) < notes, "the notes stand before the budget's days");
+});
+
+it("a disk within the guard's budget says no days of it", () => {
+  const drawn = hold({ budgets: budgeted("used", { budget_bytes: 900 * GIB }) });
+  assert.ok(!drawn.includes("guard&#39;s budget on"), "a budget the disk is within said days");
+});
+
+it("a disk past a budget whose days the record doesn't tell says none, and no empty sentence", () => {
+  const drawn = hold({ budgets: budgeted("used", NO_DAYS) });
+  assert.ok(drawn.includes("over by"), "the day's disk wasn't past the guard's budget");
+  assert.ok(!drawn.includes("guard&#39;s budget on"), "days were said that no record told");
+  assert.ok(!drawn.includes('<p class="fact"></p>'), "a sentence of nothing was drawn");
+});

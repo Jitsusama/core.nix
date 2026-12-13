@@ -86,11 +86,9 @@ async fn a_proof_says_its_own_watchs_address_over_one_the_start_came_with() {
     let_go.0.extend([holder, program]);
     present_running(&skiff, ("s-tea", "TEA001"), program);
     let came = Started {
-        machine: skiff.machine.clone(),
-        held: "5e55".to_owned(),
         folder: dir.path().to_owned(),
-        attach: Vec::new(),
         address: Some("FARFAR".to_owned()),
+        ..Started::held_on(skiff.machine.clone(), "5e55".to_owned(), Vec::new())
     };
 
     let proved = tokio::time::timeout(PATIENCE, skiff.proved(came, PATIENCE))

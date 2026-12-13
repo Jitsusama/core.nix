@@ -50,16 +50,7 @@ impl Held {
 /// reads go too, so no node's read outlives its test.
 fn read_for_long() -> (Memory, Held) {
     let store = Memory::default();
-    let draft = Draft {
-        from: "joel".to_owned(),
-        groups: vec![Group::new("peer.4uhc5q").expect("a valid group")],
-        intent: None,
-        text: "held".to_owned(),
-        re: None,
-        realm: None,
-        proposes: false,
-    };
-    let (id, body) = mesh::written(&draft, 1);
+    let (id, body) = read_abreast::written_held();
     store.send_here(&id, body);
     let reads = store.hold_reads();
     let (letting_go, let_go) = std::sync::mpsc::channel::<()>();
@@ -313,8 +304,9 @@ async fn a_links_end_is_told_what_its_node_keeps_and_guards_while_it_reads_its_s
         let mut keeps = Asking::of(&socket);
         keeps.say(&json!({"Keeps": {}}));
         let kept = keeps.next("what it keeps is said while the store is read");
-        assert!(
-            kept["Ok"]["Keeps"].is_object(),
+        assert_eq!(
+            kept["Ok"]["Keeps"]["state"],
+            json!(socket.with_file_name("state")),
             "the folders the node was started with: {kept}"
         );
         let mut guards = Asking::of(&socket);

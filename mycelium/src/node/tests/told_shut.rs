@@ -127,3 +127,101 @@ async fn the_record_of_a_session_first_seen_in_a_fence_says_another_digest() {
         "and the other's says what it said"
     );
 }
+
+/// A mission in its shape that says `purpose`, changed `changes`
+/// times, the last of them at `at`.
+fn mission(purpose: &str, at: &str, changes: u64) -> Value {
+    json!({"purpose": purpose, "end": {"when": "the kelp is charted"}, "by": "cell",
+           "at": at, "changes": changes})
+}
+
+/// Two missions of one session: as it was first said, and as its
+/// session's own edits left it, each of which moves its purpose, its
+/// `at` and its `changes`.
+fn missions() -> (Value, Value) {
+    (
+        mission("Chart the kelp", "2026-12-12T15:56:00.000Z", 0),
+        mission("Chart the kelp beds", "2026-12-12T16:20:07.512Z", 3),
+    )
+}
+
+/// What skiff's record of kind `kind` named `name` says as its digest
+/// and as its mission, each where it says one, as the session at
+/// KELP01 comes to say each of `said` as its mission in turn, none
+/// where it comes to say no mission: skiff's node judges its
+/// sessions at each, as it does when a presence moves.
+fn told_with_each(
+    kind: &str,
+    name: &str,
+    said: &[Option<&Value>],
+) -> Vec<(Option<Value>, Option<Value>)> {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let present = [
+        ("s-kelp", "KELP01", json!({}), true),
+        ("s-tern", "TERN01", json!({}), true),
+    ];
+    let (shared, store) = skiff_woven(dir.path(), &present);
+    let mut each = Vec::new();
+    for mission in said {
+        let mut says = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+                              "busy": true, "state": "working",
+                              "at": jiff::Timestamp::now().to_string()});
+        if let Some(mission) = mission {
+            says["mission"] = (*mission).clone();
+        }
+        store.start_here("s-kelp", says, true);
+        shared.read_sessions();
+        let record = said_of(&shared, kind, name);
+        assert!(record.is_object(), "skiff holds a {kind} named {name}");
+        each.push((record.get("told").cloned(), record.get("mission").cloned()));
+    }
+    each
+}
+
+// A cell's record says its session's mission and no digest: no
+// launcher is woken by a cell, whose watch is sent each change. So
+// what a cell's record says to wake a shut reader is the same with a
+// mission, with another and with none: nothing.
+#[tokio::test]
+async fn a_cells_record_says_no_digest_with_a_mission_with_another_or_with_none() {
+    let (first, other) = missions();
+    assert_eq!(
+        told_with_each("cell", "KELP01", &[Some(&first), Some(&other), None]),
+        [
+            (None, Some(first.clone())),
+            (None, Some(other.clone())),
+            (None, None)
+        ],
+        "its cell says each mission whole, and none where there is none, with no digest"
+    );
+}
+
+// A session's digest is what a shut launcher wakes on, and no
+// launcher draws a mission, whose `at` and `changes` move with every
+// edit its session makes: a digest that held it woke every shut
+// launcher at each. Its record says the mission as it stands, and
+// the same digest with it, with another and with none.
+#[tokio::test]
+async fn a_sessions_digest_is_the_same_with_a_mission_with_another_and_with_none() {
+    let (first, other) = missions();
+    let said = told_with_each(
+        "session",
+        "s-kelp",
+        &[None, Some(&first), Some(&other), None],
+    );
+    let digest = said[0].0.clone();
+    assert!(
+        digest.as_ref().is_some_and(Value::is_string),
+        "a session's record says its digest: {said:?}"
+    );
+    assert_eq!(
+        said,
+        [
+            (digest.clone(), None),
+            (digest.clone(), Some(first)),
+            (digest.clone(), Some(other)),
+            (digest, None)
+        ],
+        "its record says each mission as it stands, and one digest through them all"
+    );
+}

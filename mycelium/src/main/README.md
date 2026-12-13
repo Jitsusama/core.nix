@@ -4,6 +4,8 @@ The files of `../main.rs`, the command, kept apart from it. Each
 file of code here is a module of the program alone, named there by
 its path, since the crate's own modules sit beside `../main.rs`.
 
+- `agent_machines.rs`: what `mycelium rooms` is asked to do of the
+  machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
 - `hosted.rs`: joining a conversation a pi host on this machine

@@ -222,12 +222,18 @@ Programs run beside the repository rather than built into the command:
   before and the next dot being out; a test with a `///` or `//!` line
   of its own and the same test without it; and a comment that
   documents, as `/** */` or a `///` after code, and the same with its
-  words laid again. Three more are not read rightly, and each can make
-  a test that changed read as one moved: an attribute written with a
-  blank after its `#`, as `# [ignore]`, is read as none; a lone `]` on
-  a line of an attribute's string drops the attributes above it; and a
-  test laid whole inside a `/* */` comment is read as a test where a
-  case arrives. What a macro is told beyond a value is not read:
+  words laid again. An attribute whose hash, bracket and first word
+  stand apart, a blank of Rust's, a comment or a line's end between
+  them, as `# [ignore]` or `#[ ignore]`, wherever on a line it opens,
+  is one to Rust and would be read as none here; and a line that opens
+  with one of the five blanks outside ASCII that Rust reads as blanks
+  is read from its margin by no rule here. A head that holds either
+  outside the comments and strings of a file it changes is not judged,
+  the run ending 2 and naming the file. A file's first line that opens
+  `#!` is held to the same wherever Rust may read an attribute there:
+  its `[` a blank or a comment away is an attribute apart, and so is a
+  line with nothing after the `#!` but those, whose `[` may stand
+  further down. What a macro is told beyond a value is not read:
   whether two other marks stood joined, and how a carried string was
   written, which `stringify!` keeps. A test whose words end inside a
   string or a `/* */` comment as read here, as one that a line read as
@@ -393,10 +399,12 @@ Programs run beside the repository rather than built into the command:
   commit is not to say it pins; else it ends 0. `writers-gate.sh` asks
   it before any step.
 - `red-first-reads-rust.sh`: its reader of Rust's lines, in awk, which
-  says what a line leaves open for the next: a string, a raw string
-  or a block comment. `red-first.sh` sources it from beside itself and
-  opens each of its readers of Rust with it, so it has to lie beside
-  `red-first.sh` wherever that is laid.
+  says what a line leaves open for the next: a string, a raw string or
+  a block comment; and `words_of`, which reads a test's words by it.
+  `red-first.sh` sources it from beside itself and opens each of its
+  readers of Rust with it, so it has to lie beside `red-first.sh`
+  wherever that is laid; laid without it, that says so, judges nothing
+  and ends 2.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
@@ -590,7 +598,9 @@ on a shared room that day the check took 209 seconds with them and 206
 without. Since 9 December 2026 it runs tests/sources/ with them, the
 tests that read the source alone, at no second more, and
 tests/written.rs, those that read PROTOCOL.md against what the crate
-makes public. Since 10 December 2026 a twelfth,
+makes public, and tests/mission_written.rs,
+which reads the socket's page against what a node keeps of a mission.
+Since 10 December 2026 a twelfth,
 `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac on
 Linux (nix/checks.nix says what lay in main for 66 merges without it);
 cold and beside other runs it took 178 to 189 seconds as a step of the

@@ -49,7 +49,10 @@ use crate::wire::Draft;
 
 mod ended_here;
 mod kept_word;
+mod passed_by;
+mod quest_looked;
 mod seat_shared;
+mod spent;
 
 pub use seat_shared::{How, SeatShared};
 
@@ -4314,6 +4317,17 @@ pub struct Exchange {
     /// as it failed there: what the watch heard of each went with that
     /// look, so the next walks each whole ([`Self::walks`]).
     unlooked: BTreeSet<String>,
+    /// The quests this link's looks pass by, each one's ledger there
+    /// and unread ([`Self::looks_past`]), which the log says once a
+    /// wait: each until a look finds its ledger read, with whether
+    /// a look that stood had said it, or passed it over, before.
+    passed_by: BTreeMap<String, bool>,
+    /// The quests named by their ids alone that left the looks'
+    /// passing by since a look last stood: where the look that next
+    /// stands says nothing of one, what it gathers is what it told,
+    /// so it says which quests are shared all the same, or the quest
+    /// would stay named at the other end.
+    named_alone: BTreeSet<String>,
     /// The keys of the files a look found changed, by quest, until the
     /// look stands: where it fails after, it said none of them, and the
     /// next look says them ([`Self::says_what_failed`]).
@@ -5145,12 +5159,7 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        // Unread, none is known to be staged, so each is asked from its
-        // start, which drops what was staged of it.
-        let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
-            said!("couldn't read what an earlier link to {other} left staged: {error}");
-            BTreeMap::new()
-        });
+        let left = pieces.left_or_none(STAGED_FOR, &other);
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
@@ -5227,6 +5236,8 @@ impl Exchange {
             unread: BTreeMap::new(),
             look_failed: None,
             unlooked: BTreeSet::new(),
+            passed_by: BTreeMap::new(),
+            named_alone: BTreeSet::new(),
             took_in: BTreeMap::new(),
             unsaid_told: None,
             gates: None,
@@ -8292,7 +8303,9 @@ impl Exchange {
     /// held, or all its last look would have said, where that failed. A
     /// machine about to leave doesn't say it has handed over while this
     /// stands, since the end that hears that lets it go with what it
-    /// holds. Why is said in the log once for as long as the same
+    /// holds. Nor while its looks pass a quest by, of which they say
+    /// nothing it holds ([`Self::passed_by_unsaid`]). Why is said in
+    /// the log once for as long as the same
     /// stands, however often this is asked, and once more when nothing
     /// is unsaid any longer. The line names each quest by one path and
     /// how many more, the first [`UNREAD_NAMED`] that fit in
@@ -8305,7 +8318,7 @@ impl Exchange {
                  said is unsaid"
             ))
         } else if self.unread.is_empty() {
-            None
+            self.passed_by_unsaid()
         } else {
             let (mut quests, mut bytes) = (Vec::new(), 0_usize);
             for (id, unread) in &self.unread {
@@ -8841,115 +8854,39 @@ impl Exchange {
     }
 
     /// Looks at every shared quest as [`Self::look`] does, asking for no
-    /// file in its turn.
+    /// file in its turn. One whose ledger is there and can't be read
+    /// is passed by, and fails no look ([`Self::looks_past`]).
     fn look_quests(&mut self) -> io::Result<Vec<Say>> {
         self.cloning.reap();
         let replay = self.retake();
         let ledgers = self.places.ledgers();
-        let mut shares = BTreeMap::new();
-        let mut holds = Vec::new();
-        let mut whole = BTreeSet::new();
+        let mut look = quest_looked::Gathered::default();
         let quests = self.served_watching(&ledgers)?;
         self.says_what_failed();
         let looked: BTreeSet<&String> = self.told.keys().chain(&self.passed_over).collect();
+        // What a quest named by its id alone owes the quests above
+        // by leaving the looks' passing by is owed until a look
+        // stands; one a look had said owes it this look alone.
         let decide = std::mem::take(&mut self.above_again)
+            || !self.named_alone.is_empty()
             || quests.len() != looked.len()
             || quests.iter().any(|id| !looked.contains(id));
-        let mut passed_over = BTreeSet::new();
         for id in quests {
-            let ended = self.ended_as_looked(&id);
-            if ended && self.has_ended_there(&id) && self.stops_ended(&ledgers, &id)? {
-                continue;
-            }
-            if decide && self.spent_here(&ledgers, &id)? {
-                let why = "was shared for the quests under it, and none is shared now";
-                self.stop(&ledgers, &id, why)?;
-                continue;
-            }
-            self.hears_again(&id);
-            // Looked at without holding it, since most looks change
-            // nothing, and held only when the look must write it.
-            let looked = ledgers.look(&id)?;
-            if !looked.above && self.ends_stopped(&ledgers, &id)? {
-                continue;
-            }
-            if self.withholds(&id, &looked) {
-                passed_over.insert(id);
-                continue;
-            }
-            let looked = if !ended && looked.ended_by.is_some() {
-                self.lives_again(&ledgers, &id)?
-            } else {
-                looked
-            };
-            // A quest newly said, or whose whole record this link carries
-            // now where it carried only its README, or the other way, is
-            // walked and said whole. So is one said ended and live again:
-            // the other end may have stopped sharing it meanwhile, and
-            // takes it up again only from what this Holds names.
-            let carried = self.quest_as(&id, &looked, ended);
-            let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
-            let anew = !self.told.contains_key(&id)
-                || reopened
-                || self.whole.contains(&id) == carried.readme_alone;
-            let (walk, record, due) = self.walks(&id, &looked);
-            let record = record || anew;
-            // A record waiting to move aside is none of the shared quest's,
-            // so only its scratch is walked.
-            let quest = carried.clone().walking(&walk).record_waits(looked.aside);
-            // A quest nothing was heard to change in isn't walked, so an
-            // idle look reads no file's size and time. Nor is one walked
-            // for a folder found to be itself a clone, which a look is
-            // told to walk each time where no watch holds it: the clone
-            // is read here, the ledger unheld ([`scans_for`]).
-            let found = quest.clones()?;
-            let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
-            let writes = scans || clones_from(&looked, &walk, &found) != looked.clones;
-            let held = if writes {
-                let shape = |ledger: &Ledger| {
-                    let quest = self.quest(&id, ledger).walking(&walk);
-                    quest.record_waits(ledger.aside)
-                };
-                Self::scan_held(&ledgers, &id, shape, &self.machine, scans, &walk)?
-            } else {
-                Some(Scanned::of_none(looked))
-            };
-            // Stopped since the look, so it is left out as a quest stopped
-            // before it would be.
-            let Some(held) = held else {
-                self.unlooked.remove(&id);
-                continue;
-            };
-            self.passes_over(&id, &carried, &walk, due, held.unread);
-            let (ledger, scanned) = (held.ledger, held.changed);
-            if !carried.readme_alone {
-                whole.insert(id.clone());
-            }
-            let mut changed: BTreeSet<String> = scanned.into_iter().collect();
-            let ledger = self.entered_ahead(&ledgers, &id, ledger, &mut changed)?;
-            changed.extend(self.unsaid.remove(&id).unwrap_or_default());
-            changed.extend(self.moved_since_looked(&id, &ledger));
-            self.looked_to_the_end(&id, &changed);
-            self.above_again |= changed.contains(README);
-            // The machine that keeps copies is said the quest anew as
-            // its README changes, so what stayed home for the README's
-            // word, or for what the README held, is said once it may be.
-            let all = anew || (self.untaken.keeper.is_some() && changed.contains(README));
-            let files = self.files_said(&id, &ledger, (!all).then_some(&changed), &carried);
-            if !files.is_empty() || anew {
-                holds.extend(holds_of(&id, files));
-            }
-            let reads = self.worker && !self.sent_whole(&id);
-            // The machine that keeps copies is told no folder of a
-            // quest's scratch, as an end sent its README alone isn't.
-            let bare = carried.readme_alone || self.untaken.keeper.is_some();
-            shares.insert(id, self.says_of(&ledger, (bare, reads), ended));
+            self.looks_past(&ledgers, id, decide, &mut look)?;
         }
+        let quest_looked::Gathered {
+            mut shares,
+            holds,
+            whole,
+            passed_over,
+        } = look;
         let reached = self.name_given(&mut shares);
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
         let mut says = Vec::new();
-        if shares != self.told || reached != self.reached {
+        let named_alone = std::mem::take(&mut self.named_alone);
+        let unnamed = named_alone.iter().any(|id| !shares.contains_key(id));
+        if unnamed || shares != self.told || reached != self.reached {
             says.push(shares_said(&shares, &reached));
         }
         self.reached = reached;
@@ -8977,8 +8914,9 @@ impl Exchange {
     /// link has neither said it nor, while those above are withheld,
     /// passed it over. Each one's ledger is looked at for the
     /// folders it names, once more than the look reads it; one that
-    /// can't be is left to the look, which fails at it as before,
-    /// and one withheld is left out, as the look passes it over.
+    /// can't be is left to the look, which passes its quest by or
+    /// fails at it ([`Self::looks_past`]), and one withheld is left
+    /// out, as the look passes it over.
     /// Every other quest is the look's as it was: it asks for what
     /// it has yet to have watched as it is looked at. A quest stays
     /// new until a look that stands has said it, so through looks
@@ -8986,9 +8924,12 @@ impl Exchange {
     /// look's batch. A quest new to the look that the look then
     /// stops gives its watch back as it is forgotten, one change
     /// more of what the watcher holds than where it was never
-    /// watched, which starts macOS's stream once more.
+    /// watched, which starts macOS's stream once more. Which quests
+    /// are passed by no longer is found first ([`Self::reads_again`]),
+    /// so one named by its id alone until now is new to this look.
     fn served_watching(&mut self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
         let quests = self.served(ledgers)?;
+        self.reads_again(ledgers, &quests);
         let withheld = self.above_withheld();
         let mut new = Vec::new();
         for id in &quests {
@@ -9035,7 +8976,13 @@ impl Exchange {
         // What stayed home is forgotten with a quest said no longer, and
         // once this look said it to a worker given the quest to write,
         // or given its attachments, which are all of it that stayed.
+        // A quest this look passed by was said nothing of: what an
+        // earlier look that failed marked said of it is said by none.
+        let passed_by = &self.passed_by;
         self.home.retain(|id, home| {
+            if passed_by.contains_key(id) {
+                return true;
+            }
             let freed = std::mem::take(&mut home.freed);
             home.keys.retain(|key| !freed.contains(key));
             let left = freed.is_empty() || !home.keys.is_empty();
@@ -9050,8 +8997,9 @@ impl Exchange {
         self.apart_beside.retain(|id, _| shares.contains_key(id));
         self.took_in.clear();
         self.unlooked.clear();
-        // Each quest this look said was said what was owed it.
-        self.spent_owed.clear();
+        // Each quest this look said was said what was owed it; one
+        // it passed by was said nothing, and is owed it still.
+        self.spent_owed.retain(|id, _| passed_by.contains_key(id));
     }
 
     /// Keeps that the other end, a node, holds file `key` of quest
@@ -11763,45 +11711,6 @@ impl Exchange {
             self.clone_what(id, &clones)?;
         }
         Ok(())
-    }
-
-    /// Whether quest `id`, which this end shares, is spent as
-    /// [`spent_above`](Self::spent_above) says, its ledger looked at only
-    /// to read whether it is shared only for those under it.
-    fn spent_here(&self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
-        let above = ledgers.look(id)?.above;
-        self.spent_above(id, above)
-    }
-
-    /// Whether quest `id`, shared only as a quest above others if `above`,
-    /// has none left under it: no quest shared in its own right, here or
-    /// at the other end, may name it above, and the other end doesn't
-    /// share it on its own. Quests shared only for those under them keep
-    /// none, so parents naming each other can't keep each other.
-    fn spent_above(&self, id: &str, above: bool) -> io::Result<bool> {
-        let Some(theirs) = self.theirs.as_ref().filter(|_| above) else {
-            return Ok(false);
-        };
-        if theirs.quests.contains(id) && !theirs.above.contains(id) {
-            return Ok(false);
-        }
-        let ledgers = self.places.ledgers();
-        let here: BTreeSet<String> = ledgers.quests()?.into_iter().collect();
-        let shared: BTreeSet<String> = here.union(&theirs.quests).cloned().collect();
-        for quest in shared
-            .iter()
-            .filter(|quest| *quest != id && is_quest(quest))
-        {
-            let own = (theirs.quests.contains(quest) && !theirs.above.contains(quest))
-                || (here.contains(quest) && !ledgers.look(quest)?.above);
-            if own && self.places.may_name_above(quest, id, &shared) {
-                return Ok(false);
-            }
-        }
-        // Nor is it spent while a gift that stands keeps it above the
-        // quest given, whatever that quest's README names since: read
-        // only once nothing else keeps it, so most looks read no gift.
-        Ok(!self.places.kept_above(id))
     }
 
     /// Starts sharing each of `folders` of `id`'s scratch this end doesn't
@@ -16404,6 +16313,8 @@ mod tests {
     use rustix::io::Errno;
 
     mod ended_unread;
+    mod passed_by;
+    mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
     mod watcher_asked;
@@ -16989,7 +16900,7 @@ mod tests {
         near.watch.hear_anything();
         assert!(
             near.look().is_err(),
-            "a look that can't read its ledgers fails"
+            "a look that can't list its ledgers fails"
         );
         assert!(
             near.keeps_unsaid() && near.keeps_unsaid(),
@@ -28935,29 +28846,56 @@ mod tests {
         assert!(said.is_empty(), "and none after it does: {said:?}");
     }
 
+    /// Shares `quest` on `machine` with `notes`, a folder of its
+    /// scratch named for sharing, for [`look_failed_at`] to fail a
+    /// look by, and answers where that folder lies.
+    fn with_notes(machine: &Machine, quest: &str) -> PathBuf {
+        shared(machine, quest, "# Noted\n");
+        let notes = machine.places.scratch.join(quest).join("notes");
+        fs::create_dir_all(&notes).expect("made");
+        let offered = machine.places.offer(quest, &["notes".to_owned()]);
+        offered.expect("its notes shared");
+        notes
+    }
+
+    /// A quest shared on `skiff` after [`QUEST`] in the order of their
+    /// ids, with its notes ([`with_notes`]), and given to tern to
+    /// read.
+    fn later_with_notes(skiff: &Machine) -> PathBuf {
+        const LATER: &str = "QEST-20261013-ZZZZZZ";
+        let notes = with_notes(skiff, LATER);
+        skiff.places.give("tern", LATER).expect("given to read");
+        notes
+    }
+
+    /// Whether `near`'s look fails while `notes`, a folder named for
+    /// sharing, is a file, which fails a look for any account; it is
+    /// a folder again after. A ledger that can't be read fails no
+    /// look of a link that has said its quest.
+    fn look_failed_at(notes: &Path, near: &mut Exchange) -> bool {
+        fs::remove_dir(notes).expect("removed");
+        fs::write(notes, "no folder\n").expect("written");
+        near.watch.hear_anything();
+        let failed = near.look().is_err();
+        fs::remove_file(notes).expect("removed");
+        fs::create_dir(notes).expect("a folder again");
+        failed
+    }
+
     /// Skiff and its end of a link to tern, a worker given [`QUEST`] to
     /// read with `note.md` left home, then to write, where the look
-    /// that would say the note failed past it: a later quest's ledger
-    /// held no ledger then, which fails a look for any account.
+    /// that would say the note failed past it, at a later quest
+    /// ([`look_failed_at`]).
     fn failed_as_it_said_what_stayed_home() -> (Machine, Exchange) {
-        const LATER: &str = "QEST-20261013-ZZZZZZ";
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
-        shared(&skiff, LATER, "# Later\n");
-        skiff.places.give("tern", LATER).expect("given to read");
+        let notes = later_with_notes(&skiff);
         holds_said(&mut near);
         skiff
             .places
             .give_to_write("tern", QUEST)
             .expect("given to write");
-        let ledger = skiff.places.state.join("shared");
-        let ledger = ledger.join(format!("{LATER}.json"));
-        let kept = fs::read(&ledger).expect("kept");
-        fs::write(&ledger, "no ledger\n").expect("spoiled");
-        near.watch.hear_anything();
-        let failed = near.look();
-        fs::write(&ledger, kept).expect("mended");
         assert!(
-            failed.is_err(),
+            look_failed_at(&notes, &mut near),
             "the look fails past the quest given to write"
         );
         (skiff, near)
@@ -45432,21 +45370,13 @@ mod tests {
     // changed, with a wait for it counting them as lacking meanwhile.
     #[test]
     fn attachments_given_are_said_by_a_look_that_stands() {
-        const LATER: &str = "QEST-20261013-ZZZZZZ";
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         let large = gallery(&skiff, 1, false);
-        shared(&skiff, LATER, "# Later\n");
-        skiff.places.give("tern", LATER).expect("given to read");
+        let notes = later_with_notes(&skiff);
         holds_said(&mut near);
         gallery(&skiff, 1, true);
-        let ledger = skiff.places.state.join("shared");
-        let ledger = ledger.join(format!("{LATER}.json"));
-        let kept = fs::read(&ledger).expect("kept");
-        fs::write(&ledger, "no ledger\n").expect("spoiled");
-        near.watch.hear_anything();
-        let failed = near.look();
-        fs::write(&ledger, kept).expect("mended");
-        assert!(failed.is_err(), "the look fails past the quest given");
+        let failed = look_failed_at(&notes, &mut near);
+        assert!(failed, "the look fails past the quest given");
 
         let said = holds_said(&mut near);
         assert!(said.contains(&large), "the next says it: {said:?}");
@@ -45497,21 +45427,13 @@ mod tests {
     // are said: the twin of a writing taken back before a look stood.
     #[test]
     fn attachments_taken_back_before_a_look_stood_stay_home_until_given_again() {
-        const LATER: &str = "QEST-20261013-ZZZZZZ";
         let (skiff, mut near) = read_by_tern(&[]);
         let large = gallery(&skiff, 1, false);
-        shared(&skiff, LATER, "# Later\n");
-        skiff.places.give("tern", LATER).expect("given to read");
+        let notes = later_with_notes(&skiff);
         holds_said(&mut near);
         gallery(&skiff, 1, true);
-        let ledger = skiff.places.state.join("shared");
-        let ledger = ledger.join(format!("{LATER}.json"));
-        let kept = fs::read(&ledger).expect("kept");
-        fs::write(&ledger, "no ledger\n").expect("spoiled");
-        near.watch.hear_anything();
-        let failed = near.look();
-        fs::write(&ledger, kept).expect("mended");
-        assert!(failed.is_err(), "the look fails past the quest given");
+        let failed = look_failed_at(&notes, &mut near);
+        assert!(failed, "the look fails past the quest given");
 
         skiff.places.give("tern", QUEST).expect("taken back");
         let said = holds_said(&mut near);

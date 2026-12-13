@@ -43,6 +43,7 @@
 //! - [`steering`]: the steers a parked program wakes for
 //! - [`stood`]: the mark that a hold's run began with no tree
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
+//! - `went`: what the node's log says of a hold's starting line going
 //!
 //! What a joined terminal sends its holder is framed, as [`Said`]; what
 //! the holder sends back is the modes the program asked for so far and
@@ -65,6 +66,7 @@ pub mod steering;
 pub mod stood;
 pub mod title;
 pub mod turn;
+mod went;
 
 pub use fence::{fenced_by, fenced_in, say_fenced};
 pub use named::{AGAIN_SAID, WAKE_SAID, again, name_next, name_own, name_resume, next, resume};

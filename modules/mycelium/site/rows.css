@@ -1,10 +1,14 @@
-/* The rows a cell opens to, hung from its mark on the map and under its row
-   in the list alike. A row is one line: its mark, what it names, then what
-   it says of it, ending on the far edge. What doesn't fit is cut by the
-   layout at the end of the line, never wrapped and never counted out by a
-   script, so the page holds every word and a narrower window only hides
-   more of it. Loaded after site.css, whose inks and roles it draws in; the
-   list itself is outline.css's. */
+/* What a cell opens to, hung from its mark on the map and under its row in
+   the list alike, set in the order the eye should meet it. Its name leads,
+   whole; under it what it asks of him, at the reading size and in the ink
+   of who must act; then its ways out, which are what he does next. All
+   else is quieter than those three and comes after them: what it is for
+   and its plans a step smaller, and last what is said aside, who it talks
+   with, where it works and its facts, a line each in the soft ink. A row
+   or a line said aside is one line: what doesn't fit is cut by the layout
+   at its end, never counted out by a script, so the page holds every word
+   and a narrower window only hides more of it. Loaded after site.css,
+   whose inks and roles it draws in; the list itself is outline.css's. */
 
 .says {
   font-family: var(--serif);
@@ -22,12 +26,6 @@
   color: var(--alert-words);
 }
 
-.says.code {
-  font-family: var(--mono);
-  font-style: normal;
-  font-size: var(--step-small);
-}
-
 .when {
   font-size: var(--step-small);
   line-height: 1.5;
@@ -35,36 +33,67 @@
 }
 
 /* What a thing open holds is read in a row's measure and no wider, so no
-   line of facts runs the width of a window. */
-:is(.in, .deep) > :is(.for, .kid, .fact, .ways) {
+   line of facts runs the width of a window. It is one ground for what is
+   pressed in it: a name said aside takes its press a target tall, behind
+   the words of the lines beside it (below). */
+:is(.in, .deep) {
+  isolation: isolate;
+}
+
+:is(.in, .deep) > :is(.ask, .for, .kid, .aside, .fact, .ways) {
   max-inline-size: var(--row-measure);
 }
 
 .opened .in {
-  margin-block-start: var(--mark);
+  margin-block-start: var(--tie);
 }
 
-/* What the cell is for, in its quest's own words, under its name and on its
-   edge: the serif, upright, since it is read and not said aside. A quest
-   may write a paragraph, so the page cuts it at two lines, as the terminal
-   cuts it. A cell with none written has no such line. */
+/* What it asks of him, or what is wrong with it: the line under its name,
+   at the reading size and upright, since it is read and acted on, in the
+   ink of who must act, and whole, in as many lines as it takes. Since when
+   follows it, small and soft, and is never parted. A cell that asks
+   nothing has no such line. */
+.ask {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: var(--step-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ask.asks {
+  color: var(--asks-words);
+}
+
+.ask.alert {
+  color: var(--alert-words);
+}
+
+.since {
+  margin-inline-start: var(--tie);
+  font-size: var(--step-small);
+  font-style: italic;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* What the cell is for, in its quest's own words: the serif, upright,
+   since it is read and not said aside, but a step under what it asks and
+   its ways out, which come before it. A quest may write a paragraph, so
+   the page cuts it at two lines, as the terminal cuts it. A cell with none
+   written has no such line. */
 .for {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  max-inline-size: 30rem;
-  margin: 0 0 var(--mark);
+  max-inline-size: 34rem;
+  margin: var(--tie) 0 var(--mark);
   font-family: var(--serif);
-  font-size: 1.125rem;
-  line-height: 1.4;
+  font-size: var(--step-small);
+  line-height: 1.5;
   color: var(--text);
   overflow-wrap: anywhere;
-}
-
-/* Under a name on the map it is tied to the name, closer than the rows are. */
-.opened .in:has(> .for) {
-  margin-block-start: var(--tie);
 }
 
 /* A row inside is one line, its columns its own, sized by the row and never
@@ -97,7 +126,8 @@
    the line's middle where a row is one line and stays on the first where a
    phone sets what a row says under its name. */
 .kid .g,
-.line .g {
+.line .g,
+.aside .g {
   display: grid;
   align-self: start;
   align-content: center;
@@ -156,17 +186,19 @@
   color: var(--muted);
 }
 
-/* A folder is longer than any row, and its last parts say where the cell
-   works: its row gives what it names its words' width, to a little over
-   half, and the folder the rest, set from the right, so the layout cuts it
-   at its start. The folder's own letters keep their order (rows.ts sets
-   them apart from the line's direction). */
-.kid:has(> .code) {
-  grid-template-columns: var(--mark-column) fit-content(55%) minmax(0, 1fr);
+/* A plan's row, and the one that counts the rest: under what the cell asks
+   and its ways out, so a step smaller than a row that is a cell's, in the
+   words' ink, and no taller than a line said aside. The row itself is set
+   at that step, so its mark stands on its words' line. */
+.kid:is(.document, .more) {
+  min-block-size: var(--aside-row);
+  font-size: var(--step-small);
+  line-height: 1.5;
 }
 
-.kid .says.code {
-  direction: rtl;
+.kid:is(.document, .more) .what {
+  font-size: 1em;
+  color: var(--text);
 }
 
 /* How far a plan has come: a bar a step, the ticked ones in the page's
@@ -189,7 +221,10 @@
 }
 
 /* The bars stand on the count's line, a little under it, as tall as its
-   capitals and their room. */
+   capitals and their room. The ticked ones are the page's colour let
+   through a little, as a way out's underline is: a strip is a block of
+   one hue, and at the tint's full strength it drew the eye before the
+   cell's name and what it asks. */
 .bars {
   flex: none;
   translate: 0 1.5px;
@@ -197,7 +232,79 @@
 }
 
 .bars .ticked {
-  fill: var(--tint);
+  fill: color-mix(in oklab, var(--tint) 70%, transparent);
+}
+
+/* What is said aside, last and quiet: who made the cell, who it talks
+   with and where it works, a line each, then its facts. Each is at the
+   small step in the soft ink, the serif, since it is words: only a place,
+   named by identifiers, is set in the mono. A line is one line: its mark,
+   the words that lead it, what it names, then how many more and its note.
+   A name too long for the line is cut at its end by the layout, each alike,
+   so what follows the names is always said. */
+:root {
+  --aside-row: 1.75rem;
+}
+
+.aside {
+  display: grid;
+  grid-template-columns: var(--mark-column) minmax(0, 1fr);
+  align-items: baseline;
+  margin: 0;
+  padding-block: calc((var(--aside-row) - 1lh) / 2);
+  font-family: var(--serif);
+  font-size: var(--step-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.aside .said {
+  display: flex;
+  align-items: baseline;
+  gap: 0 0.3em;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+/* The words between the names are a few, and each run of them is whole:
+   where a phone wraps the line, it breaks before one and never inside. */
+.aside :is(i, .part) {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* What a line names is pressed, so it is in the words' ink, a step out of
+   the soft, and takes its press a whole target tall, round it and behind
+   the words of the lines beside it, so a press on those words is theirs. */
+.aside a {
+  position: relative;
+  display: flex;
+  min-inline-size: 0;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.aside a::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc((100% - var(--target)) / 2) 0;
+}
+
+.aside .cut {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+}
+
+/* The mono draws larger than the serif at one size, so it is set a little
+   under it, and the two lines read as one size, down to the least any
+   word here is set at. */
+.aside .code {
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+  font-size: max(12px, 0.9375em);
 }
 
 /* The dot between two parts of a run, as the facts' line and the foot's
@@ -217,14 +324,27 @@
   white-space: nowrap;
 }
 
-/* The quiet line of facts of a thing open, on the words' edge, and under
-   it the ways out of it: words, each wearing its key. A fact is whole on
-   its line: the line breaks between two facts and inside none, but for
-   one longer than the line itself, which wraps as words do. */
+/* A line said aside never breaks at a desk, so there its note wears the
+   dot it says, as a letter. */
+.aside .sep {
+  display: none;
+}
+
+.aside .sep-said {
+  font-size: inherit;
+}
+
+/* The quiet line of facts of a thing open, the last of it, on the words'
+   edge. A fact is whole on its line: the line breaks between two facts and
+   inside none, but for one longer than the line itself, which wraps as
+   words do. */
 .fact {
-  margin: var(--tie) 0 var(--tie) var(--mark-column);
-  font: var(--step-small) / 1.5 var(--mono);
-  font-feature-settings: var(--mono-features);
+  margin: 0 0 0 var(--mark-column);
+  padding-block: calc((var(--aside-row) - 1lh) / 2);
+  font-family: var(--serif);
+  font-size: var(--step-small);
+  font-style: italic;
+  line-height: 1.5;
   color: var(--muted);
 }
 
@@ -234,14 +354,16 @@
   overflow-wrap: anywhere;
 }
 
-/* The ways out stand on one line under the facts, and where a narrow
-   window can't hold them a whole way goes to the next, its key with it. */
+/* The ways out stand on one line under what the cell asks, on its name's
+   edge, before all it holds: they are what he does next. Where a narrow
+   window can't hold them a whole way goes to the next line, its key with
+   it. */
 .ways {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--items);
-  margin: var(--tie) 0 var(--tie) var(--mark-column);
+  margin: 0;
   font-family: var(--serif);
   font-size: var(--step-body);
 }
@@ -262,46 +384,36 @@
   color: var(--muted);
 }
 
-/* An opened cell's name's line: the name alone across its outline, then
-   under it what it says, with when at that line's end. */
+/* An opened cell's name's line: the name across its outline, and its age
+   at the line's end, on the name's first line, as on a row of the list. */
 .opened > .line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: var(--tie) var(--items);
+  gap: 0 var(--items);
   margin: 0;
   font: inherit;
 }
 
-/* A name longer than the outline is wide wraps inside it to a second line,
-   and one longer than two is cut there, at a word's end where it can be. */
+/* The name is whole, in as many lines as it takes: this is the step in
+   where what a row cut is read, so nothing of it is cut here. */
 .opened .name {
-  grid-column: 1 / -1;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   overflow-wrap: anywhere;
   font-size: 1.5rem;
   font-weight: 520;
+  line-height: 1.25;
   font-variation-settings:
     "SOFT" 100,
     "WONK" 1;
   color: var(--tint);
 }
 
-/* What it says is whole here, in as many lines as it takes: this is the
-   step in where what a row cut is read. */
-.opened > .line .says {
-  overflow-wrap: anywhere;
-}
-
 /* ---- A phone: what a row says goes under what it names, each still one
-   line, the mark on the first. ---- */
+   line, the mark on the first; and a line said aside wraps as words do,
+   each name whole, its note's dot gone where the line breaks there. ---- */
 
 @media (max-width: 40rem) {
-  .kid,
-  .kid:has(> .code) {
+  .kid {
     grid-template-columns: var(--mark-column) minmax(0, 1fr);
     padding-block: var(--tie);
   }
@@ -316,8 +428,23 @@
     justify-self: start;
   }
 
-  .for {
-    font-size: 1rem;
+  .aside .said {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .aside :is(a, .cut) {
+    display: inline;
+    overflow: visible;
+  }
+
+  .aside .sep {
+    display: inline;
+  }
+
+  .aside .sep-said {
+    font-size: 0;
   }
 
   .opened .name {

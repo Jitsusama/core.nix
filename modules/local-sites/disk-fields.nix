@@ -61,5 +61,9 @@
     # which stops the account's guard clearing a tree's builds: the
     # page draws nothing from it yet.
     "quests_unread_long"
+    # The word of a night's balance that ended with the disk short of
+    # room in no chunk, where writes fail as full with room showing
+    # free: the page draws nothing from it yet.
+    "chunks_short"
   ];
 }

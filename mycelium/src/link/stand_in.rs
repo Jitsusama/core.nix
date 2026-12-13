@@ -207,7 +207,7 @@ impl Asks {
                     folder: std::path::PathBuf::from("/basin/trees/cut"),
                     ..crate::wire::Started::held_on(machine.clone(), held.clone(), Vec::new())
                 };
-                let _ = answer.send(Ok(Response::Started(started)));
+                let _ = answer.send(Ok(Response::Started(Box::new(started))));
             }
             drop(reaching);
         });
@@ -304,10 +304,10 @@ impl Asks {
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let reply = match asked {
-                    Asked::Start(_) => Ok(Response::Started(crate::wire::Started {
+                    Asked::Start(_) => Ok(Response::Started(Box::new(crate::wire::Started {
                         folder: std::path::PathBuf::from("/basin/trees/cut"),
                         ..crate::wire::Started::held_on(machine.clone(), begun.clone(), Vec::new())
-                    })),
+                    }))),
                     Asked::End { held, by } => {
                         // Kept before it is answered, so the asker never
                         // reads an answer to an end not kept yet.

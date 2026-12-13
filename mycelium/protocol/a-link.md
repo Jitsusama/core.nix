@@ -1762,10 +1762,13 @@ The lines are:
     doesn't send this while it holds something of them it can't say:
     a path its look passed over because its node may not read it
     (A Shared Quest, below), which may be a file no other machine
-    holds, or all its last look would have said, where that failed.
+    holds, or all its last look would have said, where that failed,
+    or what it holds of a quest its looks pass by, its ledger there
+    and unread (A Shared Quest, below).
     The end told it had handed over would let the machine go with
     that. It says why in its log, naming the end not told and each
-    quest by one path and how many more, once for as long as the
+    quest by one path and how many more, or the first quest passed
+    by and how many more, once for as long as the
     same stands, and says once when nothing is held back for that
     any longer; the lines of a machine dialled through a provider's
     program are said in the dialling node's own log, as
@@ -1844,7 +1847,11 @@ The lines are:
     each, the first too. So a run the far node refused was sent none
     of its input, one piece at most is on its way, and the end asked
     waits on its node for none. A `Feed` said with no `FeedTaken`
-    before it stops the run, its asker told why. No clock bounds the
+    before it stops the run, its asker told why. A `FeedTaken` said
+    again is paid as a `fed` written again is (The Socket, `Carry`):
+    nothing more while the asking end waits on its asker for the
+    piece the first is owed, and the next piece once that one went.
+    No clock bounds the
     wait for a `FeedTaken`: the run's end or the link's ends it, and
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a room
@@ -3265,17 +3272,24 @@ The lines are:
     asks over one link at once and refuses the next at once, as
     `HERE answers 2 asks for a session's entries over one link at
     once, the most: ask again once one has ended`, holding none to
-    wait. It tells its asks apart by `ask` alone and refuses none
-    for its number: one said again while that number is answered
-    is weighed as a new ask, and what the first had yet to send
-    may come under the same number, so an asking end says no
-    number again until its answer ended.
+    wait. Those whose `asked` says `follow` take turns of their
+    own, eight over one link and apart from the two, and the next
+    of them is refused at once as `HERE answers 8 asks to follow a
+    session's entries over one link at once, the most: ask without
+    following, and follow again once one has ended`. An end from
+    before those turns counts a follow among its two. It tells its
+    asks apart by `ask` alone and refuses none for its number: one
+    said again while that number is answered is weighed as a new
+    ask, and what the first had yet to send may come under the
+    same number, so an asking end says no number again until its
+    answer ended.
     `{"Unentries": {"ask"}}` says the asker let go, and the
     end hangs up on its node, which ends the reader; a link that
     drops ends every reader it carried for. The end keeps no clock
     over an answer: its node ends a reader at its own bounds, and
     an ask whose asker takes nothing and lets go of nothing keeps
-    its place of the two while the link stands. An end sends this
+    its place, of the two or of the eight, while the link stands.
+    An end sends this
     frame where its machine's node asks it a session's entries
     that the other machine runs, under
     a number it gives no other ask while the link stands, and only
@@ -5341,6 +5355,40 @@ Three seams shape a link:
   presences move, so it lands once that word is let go, and the log
   is told nothing of its wait. One refused outright after it waited,
   its session come to be held under a third machine, is said once.
+  One word held gives way to a stub: where the end that tells the
+  stub made this machine, by a record laid as the machine was
+  made, this node has seen the machine whose word is held out of
+  reach for ten minutes, counted as a name's ten are, and no link
+  of this machine's with it stands or was let in within those
+  minutes, that word is let go, which the log says, and the stub
+  put again. A session that moved is said ended by the machine it
+  left, and one released since says nothing more, so its word
+  would stand for good. The ten minutes are of time this machine's
+  node saw the other gone; while the node is stopped a link that
+  outlives it counts them from the drop, by the clock. They are
+  counted for each session, and end as its machine's link says
+  that session again and no sooner. A link that dropped before it
+  said the session leaves them as they were where the mark bears
+  a time seen; where it bears none and this node keeps that link,
+  they run from that drop, beside what earlier runs saw. The maker's
+  stub leaves the word of a machine in reach, linked again, let in
+  within the ten minutes though its link dropped since, bearing no
+  mark here of when it was last linked, or seen out of reach a
+  shorter while, as a link that drops and is made again leaves
+  one. It is refused, which is said once a link, and waits, to be
+  put again as presences move and at each minute's keep. A letting
+  go that ends in an error is said once while the stub waits,
+  whether or not the word went before the error; where it went,
+  the session's leases may stand under the old machine's name. A
+  stub whose put fails once the word has gone, otherwise than as
+  another's word refuses it, waits for the next put, which the
+  word's going brings, and is let go where that fails so too. No
+  other end's stub takes any word, nor that of an end kept
+  as the maker on its own first word, which a record kept so
+  before that was marked does not show, or that the record, read
+  as the stub is put, names no more. A machine's own word of a
+  session come to live on it is not helped by this, and is refused
+  as before while the old word stands.
   A worker that speaks for a session a stub names as living on its
   machine takes no other session's name by it, the stub being a
   node's word of that very session; nor does a word of the worker's

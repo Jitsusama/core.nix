@@ -52,7 +52,7 @@ import { actingFor } from "../posting.ts";
 import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
 import { toldOfLine } from "../typed.ts";
-import { hostedSize } from "./change-size.ts";
+import { hostedSize, sizeLine } from "./change-size.ts";
 import {
 	proposalSize,
 	proposingElsewhere,
@@ -464,8 +464,12 @@ export async function runOffer(
 					);
 				}
 				await authoring.setDraft(change, wanted);
+				// Said as it is put before people, which is when its size is theirs to read.
+				const size = wanted
+					? ""
+					: `\n   ${await sizeLine(() => here.diffModel())}`;
 				return say(
-					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.`,
+					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.${size}`,
 				);
 			}
 			case "close": {

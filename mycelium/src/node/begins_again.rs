@@ -673,7 +673,7 @@ impl<S: Store> Shared<S> {
             })
         });
         let why = match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => return self.began(line, &folder, started),
+            Answer::Ok(Response::Started(started)) => return self.began(line, &folder, *started),
             Answer::Ok(other) => return Came::Ended(format!("its start was answered {other:?}")),
             Answer::Err(why) => why,
             Answer::Refused(refused) => refused.why,

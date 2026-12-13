@@ -1,14 +1,14 @@
-// What a cell opens to: its name, what it says and when; what it is for; a
-// row for each plan it keeps; rows for who made it, its strongest tie, how
-// many more it talks with, and its repository and tree; a line of facts; and
-// its ways out, each with its key. The words are written out whole, so an
-// edit to any of them shows here.
+// What a cell opens to: its name, what it asks and since when; its ways
+// out, each with its key; what it is for; a row for each plan it keeps; and
+// last what is said aside, a line each for who made it, who it talks with
+// and its repository and tree, then a line of facts. The words are written
+// out whole, so an edit to any of them shows here.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Document } from "../forage.ts";
 import type { Now } from "../model.ts";
-import { cellAddress, codeAddress, openedOf, saysOf } from "../opened.ts";
+import { type Aside, cellAddress, codeAddress, type Opened, openedOf, saysOf } from "../opened.ts";
 import { webOf } from "../web.ts";
 import { dayClock } from "../when.ts";
 import { cell } from "./cell.ts";
@@ -20,9 +20,9 @@ assert.ok(web);
 
 const AT = "2026-12-12T00:12:00.000Z";
 
-/** What a strongest tie and the rest say, whatever the realm's counts come to. */
-const NOTES_THIS_HOUR = /^\d+ notes between them this hour$/u;
-const IN_THE_LAST_HOUR = /^\d+ in the last hour$/u;
+/** What a cell's talk comes to, and how many more it talks with, whatever the realm's counts. */
+const NOTES_THIS_HOUR = /^\d+ notes this hour$/u;
+const AND_MORE = /^and \d+ more$/u;
 
 /** Words that would say a plan is over, or how far through it is as a share. */
 const OVER_OR_A_SHARE = /done|%|percent|finished|complete/iu;
@@ -40,6 +40,15 @@ const reading = (more: Partial<Now>): Now => ({
   forages: [],
   ...more,
 });
+
+/** What `opened` says aside, held to say it so: its ties and its place were rows. */
+function asidesOf(opened: Opened | undefined): readonly Aside[] {
+  assert.ok(
+    Array.isArray(opened?.asides),
+    "it says nothing aside: who made it, who it talks with and where it works are rows of it",
+  );
+  return opened.asides;
+}
 
 /** A plan as a forage holds one, `ticked` of `steps` steps ticked. */
 const plan = (title: string, ticked: number, steps: number): Document => ({
@@ -63,13 +72,64 @@ function keeping(documents: readonly Document[], purpose = "") {
   return opened;
 }
 
-it("opens the drawing's cell to its name, what it asks, and when its last turn ended", () => {
+it("opens the drawing's cell to its name, what it asks, since when, and how long ago", () => {
   const opened = openedOf(web, drawn.cursor);
   assert.ok(opened);
+  const last = new Date(Date.parse(AT) - 14 * 60_000).toISOString();
   assert.deepEqual(
-    [opened.name, opened.says, opened.asks, opened.when],
-    ["Mend The Sails", "asks to merge the sail patch", true, "14m"],
+    [opened.name, opened.says, opened.tone, opened.since, opened.when],
+    [
+      "Mend The Sails",
+      "asks to merge the sail patch",
+      "asks",
+      `since ${dayClock(last, AT)}`,
+      "14m",
+    ],
   );
+});
+
+/** What a lone session told as `more` opens to. */
+function lone(more: Record<string, unknown>) {
+  const small = webOf(reading({ cells: [{ name: "A", type: "session", ...more }] }));
+  assert.ok(small);
+  const opened = openedOf(small, "A");
+  assert.ok(opened);
+  return opened;
+}
+
+// He read "waiting on you since 23:24" among a cell's facts, in the mono, under its ties and
+// its folder, while what it asked stood small beside its name. Since when is what it asks'
+// own, said once, and a cell that asks nothing says how it stands in a quiet line of its own.
+it("says since when once, with what a cell asks, and how one that asks nothing stands over its facts", () => {
+  const usage = { last_turn: "2026-12-11T23:24:00Z", turns_today: 3 };
+  const asks = lone({ standing: "needs-you", asks: "Which thread?", usage });
+  const since = `since ${dayClock(usage.last_turn, AT)}`;
+  assert.deepEqual(
+    [asks.tone, asks.since, asks.stands, asks.facts],
+    ["asks", since, "", ["3 turns today"]],
+  );
+  const stuck = lone({ standing: "stuck", usage });
+  assert.deepEqual(
+    [stuck.says, stuck.tone, stuck.since, stuck.stands, stuck.facts],
+    ["stuck, waiting to be resumed", "alert", since, "", ["3 turns today"]],
+  );
+  assert.deepEqual(
+    [lone({ standing: "needs-you" }).since, lone({ standing: "needs-you" }).facts],
+    ["", []],
+    "one that never ended a turn says no since",
+  );
+  const waits = lone({ standing: "quiet", usage });
+  assert.deepEqual(
+    [waits.tone, waits.since, waits.stands, waits.facts],
+    ["", "", `waiting ${since}`, ["3 turns today"]],
+  );
+  assert.equal(lone({ standing: "quiet" }).stands, "waiting for its next word");
+  assert.equal(
+    lone({ standing: "moving", doing: "Stitch the jib", usage }).stands,
+    "Stitch the jib",
+  );
+  assert.equal(lone({ standing: "moving" }).stands, "in a turn");
+  assert.equal(lone({ standing: "dormant" }).stands, "parked, its place kept");
 });
 
 it("says what the drawing's cell is for, and gives its plan a row before every other", () => {
@@ -138,36 +198,104 @@ it("says no purpose and gives no row where a cell's forage says neither, or it h
   assert.equal(keeping([], "Counts the cleats.").purpose, "Counts the cleats.");
 });
 
-it("gives it a row for who made it, its strongest tie, how many more, and where it works", () => {
-  const rows = openedOf(web, drawn.cursor)?.rows ?? [];
+it("says aside who made it, the two it talks with most and how many more, and where it works", () => {
+  const opened = openedOf(web, drawn.cursor);
   assert.deepEqual(
-    rows.map((row) => row.kind),
-    ["document", "made", "talk", "more", "place"],
+    opened?.rows.map((row) => row.kind),
+    ["document"],
+    "its rows are what it keeps, and no more",
   );
-  const [, made, talk, more, place] = rows;
-  assert.equal(made?.says, "made it 2h ago");
-  assert.ok(made?.href?.startsWith("#cell=C"), "who made it opens that cell");
-  assert.match(talk?.says ?? "", NOTES_THIS_HOUR);
-  assert.equal(more?.what, `${(web.marks.get(drawn.cursor)?.degree ?? 0) - 1} more it talks with`);
-  assert.match(more?.says ?? "", IN_THE_LAST_HOUR);
-  assert.equal(more?.href, null, "how many more is said, and leads nowhere");
+  assert.deepEqual(
+    opened?.asides.map((each) => each.kind),
+    ["made", "talk", "place"],
+  );
+  const [made, talk, place] = opened?.asides ?? [];
+  assert.deepEqual([made?.lead, made?.rest, made?.note], ["made by", "2h ago", ""]);
+  assert.equal(made?.named.length, 1);
+  assert.ok(made?.named[0]?.href.startsWith("#cell=C"), "who made it opens that cell");
+  const degree = web.marks.get(drawn.cursor)?.degree ?? 0;
+  assert.equal(talk?.lead, "talks with");
+  assert.equal(talk?.named.length, 2, "the two it talks with most are named");
+  for (const each of talk?.named ?? []) {
+    assert.ok(each.href.startsWith("#cell="), `${each.name} opens that cell`);
+    assert.ok(each.name.length > 0 && each.title === undefined);
+  }
+  assert.equal(talk?.rest, `and ${degree - 2} more`);
+  assert.match(talk?.rest ?? "", AND_MORE);
+  const maker = made?.named[0]?.href;
+  assert.ok(
+    talk?.named.every((each) => each.href !== maker),
+    "who made it is named on the line above, and counted here",
+  );
+  assert.match(talk?.note ?? "", NOTES_THIS_HOUR);
   assert.deepEqual(place, {
     kind: "place",
-    what: "harbour, in the tree sails",
-    says: "~/src/harbour",
-    folder: true,
-    href: "mycelium:repository/github:skiff/harbour",
+    lead: "",
+    named: [
+      {
+        name: "harbour · sails",
+        href: "mycelium:repository/github:skiff/harbour",
+        title: "~/src/harbour",
+      },
+    ],
+    rest: "",
+    note: "",
   });
+});
+
+// "harbour, in the tree sprout-1796500007919-0a1b2c3d" and its whole folder in the mono stood
+// as large as the cell's own title. A tree sprouted for new work is named by a stamp and a
+// tail of hex; the line says it to its stamp, and the folder is what resting on it says.
+it("names a tree cut at its stamp, and keeps the folder out of every line", () => {
+  const place = (branch: string | null, cwd: string | null = null) =>
+    asidesOf(
+      lone({
+        repo: "harbour",
+        cwd,
+        trees: branch === null ? [] : [{ repo: "github:skiff/harbour", branch }],
+      }),
+    ).at(-1)?.named[0];
+  assert.equal(place("sprout-1796500007919-0a1b2c3d")?.name, "harbour · sprout-1796500007919");
+  assert.equal(place("joel/sprout-1796500007919-0a1b2c3d")?.name, "harbour · sprout-1796500007919");
+  assert.equal(place("tide-1796500007919")?.name, "harbour · tide-1796500007919", "a stamp alone");
+  assert.equal(
+    place("a-heron-reads-the-tide-tables-as-a-gull-does-12")?.name,
+    "harbour · a-heron-reads-the-tide-tables-as-a-gull-does-12",
+    "a tree named in words is whole",
+  );
+  assert.equal(
+    place("sails-2026-0a1b2c3d")?.name,
+    "harbour · sails-2026-0a1b2c3d",
+    "a year is no stamp",
+  );
+  assert.equal(place(null)?.name, "harbour");
+  const folder = "/home/tester/trees/w-sprout-1796500007919-0a1b2c3d/src/harbour";
+  const worked = lone({
+    repo: "harbour",
+    cwd: folder,
+    trees: [{ repo: "github:skiff/harbour", branch: "sprout-1796500007919-0a1b2c3d" }],
+    usage: { turns_today: 3 },
+  });
+  assert.equal(
+    worked.asides.at(-1)?.named[0]?.title,
+    "~/trees/w-sprout-1796500007919-0a1b2c3d/src/harbour",
+  );
+  const said = JSON.stringify({
+    ...worked,
+    asides: worked.asides.map((each) => [
+      each.lead,
+      each.named.map((one) => one.name),
+      each.rest,
+      each.note,
+    ]),
+  });
+  assert.ok(!said.includes("/src/harbour"), `the folder is in a line: ${said}`);
+  assert.equal(place("sails")?.title, undefined, "a cell that says no folder has none to rest on");
 });
 
 it("says its facts in one line, and its ways out as the launcher, its window and Code", () => {
   const opened = openedOf(web, drawn.cursor);
-  const last = new Date(Date.parse(AT) - 14 * 60_000).toISOString();
-  assert.deepEqual(opened?.facts, [
-    `waiting on you since ${dayClock(last, AT)}`,
-    "context 12% of 1M",
-    "12 turns and $1.20 today at list prices",
-  ]);
+  assert.deepEqual(opened?.facts, ["context 12% of 1M", "12 turns and $1.20 today at list prices"]);
   assert.deepEqual(opened?.ways, [
     { href: `mycelium:cell/${drawn.cursor}@kestrel`, words: "the launcher", key: "o" },
     { href: `mycelium:cell/${drawn.cursor}@kestrel/go`, words: "its window", key: "g" },
@@ -222,13 +350,26 @@ it("says a making as the node knows it, and a tie with no talk today by when it 
     }),
   );
   assert.ok(small);
+  const said = (id: string) =>
+    asidesOf(openedOf(small, id)).map((each) => [
+      each.lead,
+      each.named.map((one) => one.href),
+      each.rest,
+      each.note,
+    ]);
+  // Who made it is named on its own line, so the one after counts it and names it no more.
+  assert.deepEqual(said("ASKED1"), [
+    ["asked for by", ["#cell=MAKER1"], "3h ago", ""],
+    ["talks with", [], "its maker alone", "last heard 6h ago"],
+  ]);
+  assert.deepEqual(said("SPLIT1"), [
+    ["split from", ["#cell=MAKER1"], "3h ago", ""],
+    ["talks with", [], "its maker alone", "4 notes today"],
+  ]);
   assert.deepEqual(
-    openedOf(small, "ASKED1")?.rows.map((row) => row.says),
-    ["asked for it 3h ago", "last heard 6h ago"],
-  );
-  assert.deepEqual(
-    openedOf(small, "SPLIT1")?.rows.map((row) => row.says),
-    ["it split from this 3h ago", "4 notes between them today"],
+    said("MAKER1")?.at(-1),
+    ["talks with", ["#cell=ASKED1", "#cell=SPLIT1"], "", "4 notes today"],
+    "what its talk came to is all its ties', and two it talks with are both named",
   );
   assert.deepEqual(openedOf(small, "ASKED1")?.ways, [
     { href: "mycelium:cell/ASKED1", words: "the launcher", key: "o" },
@@ -249,19 +390,25 @@ it("opens a receptor to the cells that took what it heard, with no way to talk t
     ],
   );
   assert.deepEqual([opened?.says, opened?.ways], ["heard 1 thing this hour, 4 today", []]);
+  assert.deepEqual(
+    [opened?.tone, opened?.since, opened?.asides, opened?.stands, opened?.facts],
+    ["", "", [], "heard 1 thing this hour, 4 today", []],
+    "a receptor asks nothing, so what it heard is how it stands",
+  );
   assert.equal(opened?.purpose, "", "a receptor works on no quest");
   const untaken = [...web.marks.values()].find((mark) => mark.cell?.short === "reviews");
-  assert.deepEqual(openedOf(web, untaken?.id ?? "")?.facts, [
-    "no cell took what it heard in the last ten minutes",
-  ]);
+  const unheard = openedOf(web, untaken?.id ?? "");
+  assert.equal(unheard?.stands, unheard?.says);
+  assert.deepEqual(unheard?.facts, ["no cell took what it heard in the last ten minutes"]);
 });
 
 it("opens a husk to the cells it made, which is all the node holds of it", () => {
   const opened = openedOf(web, "ENDED0");
   assert.deepEqual(
-    [opened?.name, opened?.says, opened?.purpose, opened?.ways, opened?.facts],
-    ["A cell that has ended", "it made 1 cell still here", "", [], []],
+    [opened?.name, opened?.says, opened?.tone, opened?.purpose, opened?.ways, opened?.facts],
+    ["A cell that has ended", "it made 1 cell still here", "", "", [], []],
   );
+  assert.equal(opened?.stands, "it made 1 cell still here");
   assert.deepEqual(
     opened?.rows.map((row) => [row.kind, row.says]),
     [["cell", "it made this"]],
@@ -280,13 +427,13 @@ it("leads a repository's row to Code where the launcher couldn't take its key", 
   const session = { name: "A", type: "session", repo: "harbour", cwd: "/Users/tester/src/harbour" };
   const small = webOf(reading({ cells: [session] }));
   assert.ok(small);
-  assert.deepEqual(openedOf(small, "A")?.rows, [
+  assert.deepEqual(openedOf(small, "A")?.asides, [
     {
       kind: "place",
-      what: "harbour",
-      says: "~/src/harbour",
-      folder: true,
-      href: "../code/#repo=harbour",
+      lead: "",
+      named: [{ name: "harbour", href: "../code/#repo=harbour", title: "~/src/harbour" }],
+      rest: "",
+      note: "",
     },
   ]);
 });

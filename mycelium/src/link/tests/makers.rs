@@ -33,3 +33,11 @@ pub(in crate::link) fn bare_start() -> Start {
         unattended: crate::wire::Unattended::Unsaid,
     }
 }
+
+/// Lays the record that tern made the machine kept in `kept`, as
+/// a machine's making does.
+pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
+    let state = places_in(kept).state;
+    std::fs::create_dir_all(&state).expect("its state");
+    std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
+}

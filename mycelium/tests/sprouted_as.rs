@@ -512,3 +512,139 @@ fn a_sprout_with_no_repository_begun_in_a_rooms_home_is_told_so_plainly() {
         "and nothing of a guard: {said:?}"
     );
 }
+
+/// What a node answers a sprout whose session a launcher its machine
+/// declares began as another account, present as `address`: `folder`
+/// as that node says it, and the tree cut for it, by its name and
+/// its zone, where one was.
+fn launched_in(
+    folder: &Path,
+    tree: Option<(&str, &str)>,
+    address: Option<&str>,
+) -> serde_json::Value {
+    let mut answer = present_as(folder, address);
+    answer["Ok"]["Started"]["launched"] = true.into();
+    if let Some((name, zone)) = tree {
+        answer["Ok"]["Started"]["tree"] = serde_json::json!({"name": name, "zone": zone});
+    }
+    answer
+}
+
+/// A worker machine's launcher cuts a tree for a sprout and begins
+/// its session there as another account, where the node can't read,
+/// so the node answered the checkout the tree was cut from as the
+/// folder it began in. The sprout said that folder as where it
+/// started, which it wasn't, and that it wasn't the folder asked,
+/// with a guard that would end it, which none does. Where the node
+/// says the tree, the sprout says the tree, by its name and its
+/// zone, and judges no folder, whether or not that node says the
+/// launcher too.
+#[test]
+fn a_sprout_begun_in_a_tree_cut_for_it_says_the_tree_and_judges_no_folder() {
+    let (home, rows) = checkout_on_tern();
+    let cut_from = Path::new("/home/worker/checkout");
+    let tree = Some(("sprout-0badcafe", "areas/tools"));
+    let joined = "; join it with: mycelium --realm work attach 5e55";
+    for (address, launched, name, after) in [
+        (Some("TEA001"), true, "tree.sock", ""),
+        (Some("TEA001"), false, "unsaid.sock", ""),
+        (None, true, "before.sock", joined),
+    ] {
+        let socket = home.path().join(name);
+
+        let mut answer = launched_in(cut_from, tree, address);
+        answer["Ok"]["Started"]["launched"] = launched.into();
+        let said = said_of(home.path(), &rows, &socket, answer);
+
+        assert_eq!(
+            said[said.len() - 2],
+            format!(
+                "mycelium sprout: started on tern in a tree sprout-0badcafe cut for \
+                 areas/tools{after}"
+            ),
+            "the line before the last names the tree and its zone, and no folder: {said:?}"
+        );
+        assert!(
+            !said
+                .iter()
+                .any(|line| line.contains("not the folder asked")),
+            "no line says it began elsewhere than asked: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.contains("its guard ends it")),
+            "and nothing of a guard: {said:?}"
+        );
+    }
+}
+
+/// Where a launcher began the session and cut it no tree, the folder
+/// the node answers is the one that launcher was asked to begin it
+/// in, and where it began the node can't read. So the sprout says it
+/// as that, and neither as where it started nor as a folder other
+/// than the one asked, of a sprout with a repository and of one
+/// with none.
+#[test]
+fn a_sprout_a_launcher_began_says_the_folder_the_launcher_was_asked_for() {
+    let (home, rows) = checkout_on_tern();
+    for (none, name) in [(false, "launched.sock"), (true, "unhoused.sock")] {
+        let socket = home.path().join(name);
+        let answer = launched_in(Path::new("/home/worker"), None, Some("TEA001"));
+        let _asked = node_answering(&socket, vec![always(answer)]);
+        let [flag, named] = at(&socket);
+        let words: &[&str] = if none {
+            &[flag, named, "--in", "none"]
+        } else {
+            &[flag, named]
+        };
+
+        let (ran, said) = worker_sprouts(home.path(), &rows, None, words);
+
+        assert!(ran, "it started: {said}");
+        let said: Vec<&str> = said.lines().collect();
+        assert_eq!(
+            said[said.len() - 2],
+            "mycelium sprout: started on tern; its launcher was asked to begin it in \
+             /home/worker",
+            "the line before the last says what the launcher was asked: {said:?}"
+        );
+        assert!(
+            !said
+                .iter()
+                .any(|line| line.contains("not the folder asked")),
+            "no line says it began elsewhere than asked: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.contains("makes no folder")),
+            "nor that its machine makes no folder for it: {said:?}"
+        );
+    }
+}
+
+/// As JSON the answer is printed as the node said it, so what reads
+/// it learns that a launcher began the session, and the tree cut for
+/// it, as it learns the address.
+#[test]
+fn a_sprout_asked_for_json_prints_the_launcher_and_the_tree_as_the_node_said_them() {
+    let (home, rows) = checkout_on_tern();
+    let cut_from = Path::new("/home/worker/checkout");
+    for (tree, name) in [
+        (Some(("sprout-0badcafe", "areas/tools")), "tree.sock"),
+        (None, "launched.sock"),
+    ] {
+        let socket = home.path().join(name);
+        let answer = launched_in(cut_from, tree, Some("TEA001"));
+        let _asked = node_answering(&socket, vec![always(answer.clone())]);
+        let [named, at] = at(&socket);
+
+        let ran = worker_sprout(home.path(), &rows, None, &[named, at, "-o", "json"])
+            .output()
+            .expect("mycelium runs");
+
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(ran.status.success(), "it started: {said}");
+        let printed = String::from_utf8_lossy(&ran.stdout);
+        let read: serde_json::Value =
+            serde_json::from_str(printed.trim_end()).expect("one line of JSON");
+        assert_eq!(read, answer, "the answer as the node said it: {printed}");
+    }
+}

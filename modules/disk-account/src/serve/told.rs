@@ -163,7 +163,9 @@ const BUDGET: Told = Fields(&[
 /// fields are of another type than that schema's. A count's notes are
 /// sentences that name folders, so they're told as how many there are,
 /// and why the budgets weren't read opens with the config's path, so
-/// it's told as whether they weren't: the command says each in full.
+/// it's told as whether they weren't, as is why a night's word of a
+/// disk short of room in no chunk wasn't, which opens with its file's:
+/// the command says each in full.
 pub(super) const ACCOUNT: Told = Fields(&[
     ("size_bytes", Figure),
     ("free_bytes", Figure),
@@ -205,6 +207,15 @@ pub(super) const ACCOUNT: Told = Fields(&[
     ("quests_unread_long", Whether),
     ("holders_measured_at", Figure),
     ("holders_owed_since", Figure),
+    (
+        "chunks_short",
+        Fields(&[
+            ("ended_at", Figure),
+            ("unallocated_bytes", Figure),
+            ("floor_bytes", Figure),
+            ("unread", Whether),
+        ]),
+    ),
 ]);
 
 /// What a record tells of `answer`, told as `how` says. What the answer

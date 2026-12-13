@@ -140,7 +140,7 @@ fn a_session_with_no_node_socket_reads_health_through_its_worker_socket() {
     let ran = roomed(older.path(), &socket, "work", &health, "");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
-        !ran.status.success() && ran.stdout.is_empty() && said.contains("restart it"),
+        !ran.status.success() && ran.stdout.is_empty() && said.contains("starts no node"),
         "health of a node from before fails, saying what to do: {ran:?}"
     );
 }

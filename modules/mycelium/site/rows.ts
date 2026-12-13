@@ -1,13 +1,15 @@
 // How an opened cell and the outline's rows are put into markup: every word
-// the node says made safe, what the cell is for, a small mark for what each
-// row is of, the rows a cell opens to, a plan's steps as a strip of bars,
-// its one line of facts and its ways out, each a word wearing its key. The
-// same markup hangs from a cell on the map and opens under its row in the
-// outline, so a cell reads alike in both. What a quest wrote, a purpose and
-// a plan's title, is marked as its own words (the web-design skill's
-// data-said-by), so it is drawn as written and never judged as the page's.
+// the node says made safe, and an opened cell's parts in the order the eye
+// should meet them: under its name what it asks, then its ways out, each a
+// word wearing its key; then what it is for, a row for each plan with its
+// steps as a strip of bars, and last what is said aside, a line each with
+// a small mark for what it is of, and one line of facts. The same markup
+// hangs from a cell on the map and opens under its row in the outline, so
+// a cell reads alike in both. What a quest wrote, a purpose and a plan's
+// title, is marked as its own words (the web-design skill's data-said-by),
+// so it is drawn as written and never judged as the page's.
 
-import type { Opened, Row, Way } from "./opened.ts";
+import type { Aside, Opened, Row, Way } from "./opened.ts";
 import type { Line } from "./outline.ts";
 import type { Drawn } from "./web.ts";
 
@@ -25,14 +27,18 @@ function sketch(shapes: string): string {
   return `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true">${shapes}</svg>`;
 }
 
-/** The mark of each kind of row inside a cell: a document, a making, talk, more, a place, a cell. */
+/** The mark of each kind of row inside a cell: a document, more of them, a cell. */
 const ROW_MARKS: Readonly<Record<Row["kind"], string>> = {
   document: sketch('<path d="M4 2h6l3 3v9H4zM6.5 7h4M6.5 10h4"/>'),
+  more: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
+  cell: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
+};
+
+/** The mark of each line said aside: a making, talk, a place. */
+const ASIDE_MARKS: Readonly<Record<Aside["kind"], string>> = {
   made: sketch('<path class="m" d="M2 13c1-7 5-10 12-10"/>'),
   talk: sketch('<path class="v" d="M2 8h12"/>'),
-  more: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
   place: sketch('<path d="M3 13C3 7 7 3 13 3c0 6-4 10-10 10zM3 13 9 7"/>'),
-  cell: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
 };
 
 /** A cell's mark as the map draws it, small: filled at work, hollow waiting, square a receptor. */
@@ -71,11 +77,52 @@ function part(words: string, led: boolean, more = ""): string {
   return `${led ? between : ""}<span class="part${more}">${led ? copied : ""}${words}</span>`;
 }
 
-/** The facts of a thing open, parted by a dot; nothing where it has none. */
-function fact(parts: readonly string[]): string {
+/**
+ * The facts of a thing open, parted by a dot; nothing where it has none.
+ * `more` marks the line as more than a line of facts: how a cell stands.
+ */
+function fact(parts: readonly string[], more = ""): string {
   const said = parts.filter(Boolean).map(escaped);
   const each = said.map((words, at) => part(words, at > 0));
-  return said.length === 0 ? "" : `<p class="fact">${each.join("")}</p>`;
+  return said.length === 0 ? "" : `<p class="fact${more}">${each.join("")}</p>`;
+}
+
+/**
+ * What an opened cell asks of him, or what is wrong with it, whole, and
+ * after it since when: the line under its name. One that asks nothing has
+ * no such line.
+ */
+function ask({ says, tone, since }: Opened): string {
+  if (tone === "") {
+    return "";
+  }
+  const from = since === "" ? "" : ` <span class="since">${escaped(since)}</span>`;
+  return `<p class="ask ${tone}">${escaped(says)}${from}</p>`;
+}
+
+/**
+ * A line said aside: its mark, the words that lead it, each thing it names
+ * a link, a comma between two, then how many more or how long ago, and
+ * its note as a part after a dot. A name is a part of its own inside its
+ * link, so the sheet can cut one too long for the line at its end and
+ * leave the link its press; the comma after it is cut with it, since an
+ * ellipsis says as well that another follows. A place is named by
+ * identifiers, so it is set as code and left as written.
+ */
+function aside({ kind, lead, named, rest, note }: Aside): string {
+  const quiet = (words: string): string => (words === "" ? "" : `<i>${escaped(words)}</i>`);
+  const links = named.map(({ name, href, title }, at) => {
+    const rested = title === undefined ? "" : ` title="${escaped(title)}"`;
+    const comma = at < named.length - 1 ? "," : "";
+    return `<a href="${escaped(href)}"${rested}><span class="cut">${escaped(name)}${comma}</span></a>`;
+  });
+  const said = [quiet(lead), ...links, quiet(rest)].filter(Boolean).join(" ");
+  const after = note === "" ? "" : part(`<i>${escaped(note)}</i>`, true);
+  const open = kind === "place" ? '<span class="said code" translate="no">' : '<span class="said">';
+  return (
+    `<p class="aside ${kind}"><span class="g">${ASIDE_MARKS[kind]}</span>` +
+    `${open}${said}${after}</span></p>`
+  );
 }
 
 /** The ways out of a thing open, each a link wearing its own key. */
@@ -128,17 +175,8 @@ function strip({ ticked, steps }: NonNullable<Row["strip"]>): string {
   );
 }
 
-/**
- * What a row says of what it names: a folder as code, a document's steps
- * after their bars. A folder is longer than a row and its last parts say
- * where the cell works, so the sheet cuts it at its start, by setting its
- * line from the right; the folder itself is set apart from that direction
- * (bdi), so its own letters and slashes keep their order.
- */
+/** What a row says of what it names: a document's steps after their bars. */
 function saysOf(row: Row): string {
-  if (row.folder) {
-    return `<span class="says code" translate="no"><bdi>${escaped(row.says)}</bdi></span>`;
-  }
   if (row.kind === "document") {
     const bars = row.strip === undefined ? "" : strip(row.strip);
     return `<span class="says steps">${bars}<span class="count">${escaped(row.says)}</span></span>`;
@@ -151,31 +189,35 @@ function kid(row: Row): string {
   const what = `<span class="what"${row.quoted ? QUOTED : ""}>${escaped(row.what)}</span>`;
   const cells = `<span class="g">${ROW_MARKS[row.kind]}</span>${what}${saysOf(row)}`;
   return row.href === null
-    ? `<p class="kid">${cells}</p>`
-    : `<a class="kid" href="${escaped(row.href)}">${cells}</a>`;
+    ? `<p class="kid ${row.kind}">${cells}</p>`
+    : `<a class="kid ${row.kind}" href="${escaped(row.href)}">${cells}</a>`;
 }
 
 /**
- * What an opened cell holds under its name: what it is for, its rows, its
- * facts and its ways out. Its purpose is a quotation of its quest, and is
- * written as one: a paragraph of the page's own there would be the page
- * explaining itself. A cell with no purpose written gets no line and no
- * room for one.
+ * What an opened cell holds under its name, in the order the eye should
+ * meet it: what it asks, its ways out, what it is for, its rows, and last
+ * what is said aside, how it stands where it asks nothing, and its facts.
+ * Its purpose is a quotation of its quest, and is written as one: a
+ * paragraph of the page's own there would be the page explaining itself.
+ * A cell that asks nothing, or has no purpose written, gets no line and
+ * no room for one.
  */
 function inside(opened: Opened): string {
   const purpose =
     opened.purpose === ""
       ? ""
       : `<blockquote class="for"${QUOTED}>${escaped(opened.purpose)}</blockquote>`;
-  return `${purpose}${opened.rows.map(kid).join("")}${fact(opened.facts)}${ways(opened.ways)}`;
+  const held = `${purpose}${opened.rows.map(kid).join("")}`;
+  const stands = fact([opened.stands], " stands");
+  const quiet = `${opened.asides.map(aside).join("")}${stands}${fact(opened.facts)}`;
+  return `${ask(opened)}${ways(opened.ways)}${held}${quiet}`;
 }
 
-/** An opened cell as it hangs from its mark on the map: its name's line, then what it holds. */
+/** An opened cell as it hangs from its mark on the map: its name and its age, then what it holds. */
 function hung(opened: Opened): string {
-  const says = `<span class="says${opened.asks ? " asks" : ""}">${escaped(opened.says)}</span>`;
   const when = opened.when === "" ? "" : `<span class="when">${escaped(opened.when)}</span>`;
   return (
-    `<h2 class="line"><span class="name">${escaped(opened.name)}</span>${says}${when}</h2>` +
+    `<h2 class="line"><span class="name">${escaped(opened.name)}</span>${when}</h2>` +
     `<div class="in">${inside(opened)}</div>`
   );
 }
@@ -197,12 +239,19 @@ function node(row: Line, level: number, drawing: Drawing): string {
     ? `<span class="name code" translate="no">${escaped(row.name)}</span>`
     : `<span class="name">${escaped(row.name)}</span>`;
   const when = row.when === "" ? "" : `<span class="when">${escaped(row.when)}</span>`;
-  const cells = `<span class="g">${mark}</span>${name}<span class="says${tone}">${escaped(row.says)}</span>${when}`;
+  const says = `<span class="says${tone}">${escaped(row.says)}</span>`;
   // What holds nothing to open, as a machine's share of the work, only says: it is no row of
   // the tree, so the keys step past it and a press opens nothing, as on a row inside a cell.
   if (row.open === null && row.kind !== "fold") {
-    return `<p class="kid ${row.kind}">${cells}</p>`;
+    return `<p class="kid ${row.kind}"><span class="g">${mark}</span>${name}${says}${when}</p>`;
   }
+  // A fold holds nothing: opened, the rows it stands for follow it at its own level.
+  const holds = row.open === true && row.kind !== "fold";
+  const detail = row.cell === null || !holds ? undefined : drawing.opened(row.cell);
+  // An opened cell says what it says under its name, whole (inside), so its own line is its
+  // name, across the row, and its age.
+  const whole = detail !== undefined;
+  const cells = `<span class="g">${mark}</span>${name}${whole ? "" : says}${when}`;
   const deepest = drawing.deepest === row.id;
   // A fold heads the cells it stands for; the row that counts the rest of a long list is one
   // more row of that list, and is marked so the sheet sets it as one.
@@ -212,13 +261,11 @@ function node(row: Line, level: number, drawing: Drawing): string {
     row.small ? "small" : "",
     row.id.startsWith(REST) ? "more" : "",
     row.open ? "open" : "",
+    whole ? "whole" : "",
     deepest ? "deepest" : "",
   ]
     .filter(Boolean)
     .join(" ");
-  // A fold holds nothing: opened, the rows it stands for follow it at its own level.
-  const holds = row.open === true && row.kind !== "fold";
-  const detail = row.cell === null || !holds ? undefined : drawing.opened(row.cell);
   const held = holds
     ? `<div class="${level === 1 ? "in" : "deep"}" role="group">${row.kids
         .map((each) => node(each, level + 1, drawing))

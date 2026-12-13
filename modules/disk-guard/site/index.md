@@ -22,8 +22,9 @@ terminal says the same account.
   what is open, how far the disk is from your line, how Btrfs itself
   counts it, when the disk was read and its classes counted, the disk's
   whole size, the guard's own budget and how far the disk is past it, the
-  disk's own lines, and the way to your machines. The
-  classes are as last counted and the disk as read now, so once more is
+  disk's own lines, since when it has been past your line and since when
+  past the budget, each as far as the days kept say, and the way to your
+  machines. The classes are as last counted and the disk as read now, so once more is
   cleared than written after a count the hold says what has gone since,
   and draws its crates only as far as the water. Once the count has
   missed a night, a sentence under the outline says how many nights old
@@ -88,8 +89,9 @@ terminal says the same account.
   is said as that, never drawn empty.
 - **At the foot, whether what it shows is live.** When the daemon or the
   sites' server can't be reached, it says since when and why, and the
-  page keeps showing how things stood then. On a machine that runs no
-  disk-account daemon the page says so where the outline would stand and
+  page keeps showing how things stood then. Where its daemon's socket
+  isn't there the page says so where the outline would stand, with what
+  that means on a machine without the daemon and on one with it, and
   draws no disk, and where a daemon it never heard isn't answering it
   says why. Where the daemon tells of a disk only in a record the page
   can't read, it says it couldn't read the disk's account, and the foot
@@ -131,7 +133,11 @@ has owed one for a disk short of room, or null where it owes none or
 owes one for a clear by hand alone, which date the guard's own status
 and nothing the page draws; `quests_unread_long`, whether a quest's
 README has been unread, or a folder of quests unlisted, for more than
-a day, which the page doesn't draw yet; `count_notes`, how many notes
+a day, which the page doesn't draw yet; `chunks_short`, the word of a
+night's balance that ended with the disk short of room in no chunk,
+as the night read it and not as the disk is now, or null where none
+is kept of this disk or the machine's config couldn't say where one
+is, which the page doesn't draw yet either; `count_notes`, how many notes
 the count had; `swap_files`, each swap file's size and what
 of it is in use, which the page draws nothing from; `swap_peaks` and
 `written`, by the day, each drive under the kernel's name for it; and

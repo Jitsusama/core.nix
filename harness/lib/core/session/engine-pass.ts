@@ -43,7 +43,11 @@
  * What stays is counted and never guessed at: a folder a roster
  * holds, one whose rosters can't all be read, one written within
  * seven days, one not yet marked seven days, and one that is not a
- * plain folder of plain files, which no host makes. One more stays
+ * plain folder of plain files, which no host makes: but for the one
+ * folder a host stages a file in before it replaces one whole
+ * (`WRITING` in lib/internal/write-whole.ts), left standing in
+ * nearly every folder that held a store, which is read, weighed and
+ * taken with it while it holds plain files alone. One more stays
  * at any age, ruled by our disk desk on 12 December: a folder that
  * may go by all of that, whose store still holds a task that never
  * ended or an input never taken up, or can't be told of
@@ -65,6 +69,17 @@
  * left under the first name was never begun on and is put back by
  * the next, and what it left under the second is removed further and
  * never put back half gone.
+ *
+ * Known wrong of the staging folder, each as the folder's own files
+ * already stood. It is read as a true folder and then listed and
+ * emptied by its name, so a link laid at that name between the two
+ * by a program of the same account has that folder's plain files
+ * unlinked; such a program could unlink them itself. A file staged
+ * there and renamed into place under the look reads as the folder
+ * gone for that pass: it is left, and counted in no line. And the
+ * host's notes of what a park left running go with the folder
+ * unread: each is spent a day after its stop, six before a folder
+ * can go.
  */
 
 import type { Dirent } from "node:fs";
@@ -79,6 +94,7 @@ import {
 	TAKEN_UP_AFTER_MS,
 } from "../../internal/files/pass.ts";
 import { stateDir } from "../../internal/paths.ts";
+import { WRITING } from "../../internal/write-whole.ts";
 import { madeByRead } from "./engine-folders.ts";
 import { type StoreHolds, storeHolds } from "./engine-holding.ts";
 import {
@@ -574,15 +590,24 @@ async function isFolder(path: string): Promise<boolean> {
  * Remove a folder of plain files, name by name and then itself, and
  * say whether it went. Nothing is walked, so nothing is followed: a
  * name that is a folder refuses to go as a file, and the folder then
- * stands with what is left in it.
+ * stands with what is left in it. The one folder gone into is what
+ * a host staged its whole writes in, one level and no further.
  */
 async function removeFlat(folder: string): Promise<boolean> {
 	try {
 		// Read as a true folder just before it is listed: a link laid
 		// at its name since it was judged leads nowhere from here.
 		if (!(await fs.lstat(folder)).isDirectory()) return false;
-		for (const name of await fs.readdir(folder))
-			await fs.unlink(join(folder, name));
+		for (const name of await fs.readdir(folder)) {
+			const at = join(folder, name);
+			// Read as a true folder just before it is listed, as the
+			// folder itself is; a link at its name goes as a name.
+			if (name === WRITING && (await fs.lstat(at)).isDirectory()) {
+				for (const staged of await fs.readdir(at))
+					await fs.unlink(join(at, staged));
+				await fs.rmdir(at);
+			} else await fs.unlink(at);
+		}
 		await fs.rmdir(folder);
 		return true;
 	} catch {
@@ -656,11 +681,13 @@ async function namesIn(dir: string): Promise<string[]> {
 /**
  * When `folder` was last written in, and the bytes it holds on the
  * disk by its blocks and its entries'. Odd where it is no folder or
- * holds anything but plain files, undefined where it is gone.
+ * holds anything but plain files and the one folder of plain files
+ * a host stages its whole writes in, undefined where it is gone.
  *
  * Written in is the latest of the folder's own date and each
  * file's, but for the files whose date a read of the store moves
- * ({@link madeByRead}), as the count reads it too.
+ * ({@link madeByRead}), as the count reads it too. The staging
+ * folder's own date and each file left staged count as a write.
  */
 async function plainWeight(
 	folder: string,
@@ -671,11 +698,20 @@ async function plainWeight(
 		let newest = own.mtimeMs;
 		let bytes = own.blocks * 512;
 		for (const name of await fs.readdir(folder)) {
-			const entry = await fs.lstat(join(folder, name));
-			if (!entry.isFile()) return "odd";
+			const at = join(folder, name);
+			const entry = await fs.lstat(at);
+			const staging = name === WRITING && entry.isDirectory();
+			if (!entry.isFile() && !staging) return "odd";
 			bytes += entry.blocks * 512;
-			if (madeByRead(name, entry.size)) continue;
+			if (!staging && madeByRead(name, entry.size)) continue;
 			newest = Math.max(newest, entry.mtimeMs);
+			if (!staging) continue;
+			for (const left of await fs.readdir(at)) {
+				const file = await fs.lstat(join(at, left));
+				if (!file.isFile()) return "odd";
+				bytes += file.blocks * 512;
+				newest = Math.max(newest, file.mtimeMs);
+			}
 		}
 		return { newest, bytes };
 	} catch (error) {

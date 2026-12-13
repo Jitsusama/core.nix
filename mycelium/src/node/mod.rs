@@ -66,7 +66,9 @@ use crate::{unanswered, words};
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
+mod abreast;
 mod acted;
+mod agent_machines;
 mod arrival;
 mod asked_carry;
 mod asker;
@@ -123,6 +125,8 @@ pub use formed::Formed;
 pub(crate) mod document;
 mod given;
 mod glyph;
+mod holds_kept_in;
+pub use holds_kept_in::holds_kept_in;
 mod hub;
 mod hung_up;
 mod hyphae;
@@ -137,6 +141,7 @@ mod braked;
 mod business;
 mod link_end;
 mod maker_reads;
+mod missions;
 mod network;
 mod no_repository;
 mod nowhere;
@@ -734,19 +739,6 @@ impl Drop for Socket {
             }
         }
     }
-}
-
-/// Makes `folder` the one a node keeps the lines of its holds in
-/// ([`comes_back`]): the folder itself and none above it, for this
-/// account alone. What it gives: a node told where to keep them
-/// says as it starts whether it can.
-///
-/// # Errors
-///
-/// When the folder can't be made, or one there is no folder, is
-/// another account's or is open to others, saying which.
-pub fn holds_kept_in(folder: &Path) -> Result<(), String> {
-    (comes_back::Kept::named(folder).made()).map_err(|error| error.to_string())
 }
 
 /// Binds the socket at `path` in a folder only this account can enter,
@@ -8771,6 +8763,9 @@ struct Judgements {
     /// What the last judgement to set the sessions made of each
     /// presence, which the next keeps where it stands.
     last: Mutex<KeptSessions>,
+    /// What this node's log was told of missions that are not kept,
+    /// of the sessions whose presences it holds ([`missions::Told`]).
+    missions: missions::Told,
     /// The lines this node said of late of sessions held as what is
     /// no hold's id ([`Shared::say_held_as_no_id`]).
     no_ids: Mutex<stood::NoIds>,
@@ -9599,7 +9594,7 @@ fn held_by_an_id(
         return Err("it answered with no session".to_owned());
     };
     if hold::is_an_id(&started.held) || run == Some(started.held.as_str()) {
-        return Ok(started);
+        return Ok(*started);
     }
     let room = &started.machine;
     // Who asked is this node's own reading, held to an address's shape.
@@ -11020,13 +11015,13 @@ impl<S: Store> Shared<S> {
 
     /// Reads the messages the store holds that the node doesn't yet, the
     /// newest [`crate::state::KEPT_MESSAGES`] at most, since the node
-    /// keeps no more and would let go of the oldest as it read them. A
-    /// message is written once by its id and never changes, so one
-    /// already held isn't read again: a rescan after a watch overflowed
-    /// lists the messages rather than reading them all, whose every open
-    /// a Linux watch hears, which would overflow it again. The node holds
-    /// far more messages than the mesh keeps, its week, so none it let go
-    /// is read again.
+    /// keeps no more and would let go of the oldest as it read them, by
+    /// several readers where they are many ([`abreast::read`]). A message
+    /// is written once by its id and never changes, so one held isn't read
+    /// again: a rescan after a watch overflowed lists the messages rather
+    /// than reading them all, whose every open a Linux watch hears, which
+    /// would overflow it again. The node holds far more messages than the
+    /// mesh keeps, its week, so none it let go is read again.
     fn read_messages(&self) {
         let began = std::time::Instant::now();
         // This node's clock before it lists: a line the list holds
@@ -11059,10 +11054,8 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
-        let (filed, read): (Vec<serde_json::Value>, Vec<serde_json::Value>) = unread
-            .iter()
-            .filter_map(|id| self.store.message(id))
-            .partition(link::is_filed);
+        let read = abreast::read(&self.store, &unread).into_iter();
+        let (filed, read): (Vec<_>, Vec<serde_json::Value>) = read.partition(link::is_filed);
         let taken = |said: &serde_json::Value| {
             mesh::message(said).filter(|message| self.takes_read(message))
         };
@@ -11303,6 +11296,8 @@ impl<S: Store> Shared<S> {
         let judged: Vec<_> = (reading.presences.iter().zip(first))
             .map(|(presence, first)| self.judged_named(presence, &held, first, &book, &returns))
             .collect();
+        // The log is told why a mission one of them says is not kept.
+        self.judgements.missions.looks(&reading, &judged);
         let lines = {
             let made = judged.iter().filter_map(|(one, _)| one.session.as_ref());
             let made: HashSet<&str> = made.map(easing::id).collect();
@@ -15655,7 +15650,8 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Rooms { .. } => Err("rooms are answered by `rooms_asked`".to_owned()),
+            Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
+            Request::AgentMachines(_) => Err("answered by `machines_asked_later`".to_owned()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
@@ -19992,22 +19988,7 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// Names `machine` a room for agents to share, or takes it out, or
-    /// only says which machines are, as `act` asks, for whoever asks, as
-    /// [`Self::rooms_asked_by`] judges it.
-    async fn rooms_asked(&self, act: crate::wire::RoomsAct, machine: Option<String>) -> Reply {
-        // A session the person granted makes as the person, but names a
-        // room only as itself, so it opens no other agent's machine.
-        let who = if matches!(act, crate::wire::RoomsAct::List) {
-            String::new()
-        } else {
-            let asker = self.asker_of_a_make().await;
-            asker.granted.unwrap_or(asker.told)
-        };
-        self.rooms_asked_by(act, machine, &who).await
-    }
-
-    /// As [`Self::rooms_asked`], asked by `who`, as [`Self::asker_of_a_make`]
+    /// As [`Self::machines_asked`], asked by `who`, as [`Self::asker_of_a_make`]
     /// tells it, a granted session by its own address. This node writes
     /// `agent-rooms` as asked, and names a machine
     /// a room only where its own book holds it standing, made by this
@@ -20895,7 +20876,7 @@ impl<S: Store> Shared<S> {
             )
             .await;
         let started = match started {
-            Ok(Response::Started(started)) => Ok(started),
+            Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
         };
@@ -21045,7 +21026,7 @@ impl<S: Store> Shared<S> {
         match present {
             Ok(address) => {
                 started.address = self.its_own(&started, address);
-                Ok(Response::Started(started))
+                Ok(Response::Started(Box::new(started)))
             }
             Err(ended_first) => Err(self.never_present(&started, patience, ended_first).await),
         }
@@ -21432,11 +21413,11 @@ impl<S: Store> Shared<S> {
                     started.machine,
                     started.held
                 );
-                ControlFlow::Break(Ok(Response::Started(started)))
+                ControlFlow::Break(Ok(Response::Started(Box::new(started))))
             }
             once::Joined::Landing(joining) => {
                 self.starts.joined(by, started_by, said);
-                ControlFlow::Break(joining.outcome().await.map(Response::Started))
+                ControlFlow::Break(joining.outcome().await.map(Box::new).map(Response::Started))
             }
             once::Joined::Leads(lead) => {
                 if let Some((machine, held)) = self.starts.landed(by, started_by, said, at) {
@@ -21914,7 +21895,7 @@ impl<S: Store> Shared<S> {
             self.rejudge.notify_one();
             self.looks_for_it_elsewhere(started, sought);
         }
-        started.map(Response::Started)
+        started.map(Box::new).map(Response::Started)
     }
 
     /// The hold here whose session sprouted the start this node asks
@@ -23756,9 +23737,9 @@ impl<S: Store> Shared<S> {
             let name = once::Name::of(by, None, said)?;
             let now = jiff::Timestamp::now().as_millisecond();
             match self.onces.joins(&name, now) {
-                Some(once::Joined::Landed(started)) => return Ok(Response::Started(started)),
+                Some(once::Joined::Landed(began)) => return Ok(Response::Started(Box::new(began))),
                 Some(once::Joined::Landing(joining)) => {
-                    return joining.outcome().await.map(Response::Started);
+                    return joining.outcome().await.map(Box::new).map(Response::Started);
                 }
                 Some(once::Joined::Leads(_) | once::Joined::Resends { .. }) | None => {}
             }
@@ -24340,9 +24321,9 @@ impl<S: Store> Shared<S> {
                 .onces
                 .join(once::Name::of(by, None, said)?, &self.machine, now)
             {
-                once::Joined::Landed(started) => return Ok(Response::Started(started)),
+                once::Joined::Landed(started) => return Ok(Response::Started(Box::new(started))),
                 once::Joined::Landing(joining) => {
-                    return joining.outcome().await.map(Response::Started);
+                    return joining.outcome().await.map(Box::new).map(Response::Started);
                 }
                 once::Joined::Leads(lead) | once::Joined::Resends { lead, .. } => Some(lead),
             },
@@ -24377,7 +24358,7 @@ impl<S: Store> Shared<S> {
             })
         });
         let started = match self.here(asked, fence, false, Some(relay)).await {
-            Ok(Response::Started(started)) => Ok(started),
+            Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
         };
@@ -24408,7 +24389,7 @@ impl<S: Store> Shared<S> {
         if let Some(lead) = lead {
             lead.ends(jiff::Timestamp::now().as_millisecond(), &started);
         }
-        let started = started.map(Response::Started);
+        let started = started.map(Box::new).map(Response::Started);
         // Noted only once it started, so a carry refused here leaves no
         // note for a later start of the session to be read by. Cells are
         // read each minute, so one that registered first is read at the
@@ -26330,7 +26311,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
-        Ok(Request::Rooms { act, machine }) => shared.rooms_asked(act, machine).await.into(),
+        Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
+        Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::Spawned {
             pid,
             started,
@@ -27876,6 +27858,7 @@ mod tests {
     // And the node's lock, free while a fold reads the day's messages.
     mod fold_unlocked;
     mod from_demand;
+    mod read_abreast;
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
@@ -27923,6 +27906,8 @@ mod tests {
     mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what its log is told of a mission that is not kept.
+    mod missions_told;
     // And what a shut launcher's watch hears of a session that works.
     mod told_shut;
     // And every session a node saw end for good, kept past its life.
@@ -27938,6 +27923,8 @@ mod tests {
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
     mod makers;
+    // And the machines made for agents, asked of by either word.
+    mod agent_machines;
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;
@@ -28095,12 +28082,15 @@ mod tests {
     mod unread_why;
     // And a session's entries, said as data by a machine's reader.
     mod entries_said;
+    use entries_said::entries_with;
     // And those a link's end asks for the machine that made this one.
     mod entries_afar;
     // And those its node asks of the machine that runs the session.
     mod entries_asked;
     // And those an ask follows, said as each is written.
     mod entries_followed;
+    // And what ends one that stands: a carry, its reader's end, its asker.
+    mod entries_ended;
     // And a page of them, what its reader is handed and says of it.
     mod entries_paged;
     // And what the node takes under its own name.
@@ -28935,18 +28925,6 @@ mod tests {
             recalls: recalls_with(socket),
             entries: entries_with(socket),
         }
-    }
-
-    /// The command a node on `socket` runs as its machine's reader
-    /// of entries: the script a test of those leaves beside the
-    /// socket before its node starts, as `entries-with`, and none
-    /// where it left none.
-    fn entries_with(socket: &Path) -> Vec<String> {
-        let script = fs::read_to_string(socket.with_file_name("entries-with"));
-        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
-        script
-            .map(|script| run(script).to_vec())
-            .unwrap_or_default()
     }
 
     /// The command a node on `socket` runs as its machine's reader
@@ -37844,7 +37822,7 @@ esac
             folder: dir.to_owned(),
             ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         };
-        let answers = vec![Ok(Response::Started(began))];
+        let answers = vec![Ok(Response::Started(Box::new(began)))];
         let carries = |one: &facts::Machine| {
             let said = one.declared.as_ref();
             said.map(|said| (said.takes_carries, said.starts_carried.is_none()))
@@ -57355,16 +57333,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("mycelium").join("work.sock");
         let store = Memory::default();
-        let draft = Draft {
-            from: "joel".to_owned(),
-            groups: vec![Group::new("peer.4uhc5q").expect("a valid group")],
-            intent: None,
-            text: "held".to_owned(),
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        let (id, body) = mesh::written(&draft, 1);
+        let (id, body) = read_abreast::written_held();
         store.send_here(&id, body);
         // Let go by the test once kestrel is dialled, or by itself after
         // a while: a node reading on its one thread would otherwise hold
@@ -63259,10 +63228,7 @@ exec sleep 30 >/dev/null 2>&1
             "a room declaring no cut begins it as ever: {before:?}"
         );
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees {
-            cut: cut.clone(),
-            own: None,
-        });
+        said.trees = Some(crate::declared::Trees::cut_by(cut.clone()));
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let cutting = words(zoned(Some("areas/rows"))).await;
         // Each run of it goes within these, the first and every one
@@ -63366,10 +63332,7 @@ exec sleep 30 >/dev/null 2>&1
             "on a room cutting no tree, a zoned start",
         );
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees {
-            cut: cut.clone(),
-            own: None,
-        });
+        said.trees = Some(crate::declared::Trees::cut_by(cut.clone()));
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         match link.relayed("tern", zoned(Some("areas/rows"))).await {
             Ok(Response::Started(started)) => assert_eq!(
@@ -63416,10 +63379,7 @@ exec sleep 30 >/dev/null 2>&1
         let (link, theirs) = skiff_apart(dir.path(), false);
         declares_agent_fence(&link.declared, |_| {});
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees {
-            cut: dir.path().join("cut"),
-            own: None,
-        });
+        said.trees = Some(crate::declared::Trees::cut_by(dir.path().join("cut")));
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let zoned = |folder: Option<&str>| Start {
             zone: Some(PathBuf::from("areas/rows")),
@@ -63468,10 +63428,7 @@ exec sleep 30 >/dev/null 2>&1
         link.client = i32::try_from(std::process::id()).ok();
         let cut = dir.path().join("cut");
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees {
-            cut: cut.clone(),
-            own: None,
-        });
+        said.trees = Some(crate::declared::Trees::cut_by(cut.clone()));
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let zoned = Start {
             work: Work {
@@ -63523,10 +63480,7 @@ exec sleep 30 >/dev/null 2>&1
         runs_commands(&mut link, dir.path());
         link.client = i32::try_from(std::process::id()).ok();
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees {
-            cut: dir.path().join("cut"),
-            own: None,
-        });
+        said.trees = Some(crate::declared::Trees::cut_by(dir.path().join("cut")));
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let gone = dir.path().join("gone");
         let zoned = |folder: Option<&Path>| Start {
@@ -66030,7 +65984,7 @@ exec sleep 30 >/dev/null 2>&1
         let tern = reaching_basin("tern", false, true);
         let heron = reaching_basin("heron", false, true);
         linked_to_one_answering((&skiff, &store), folder, tern, vec![Err(lacks)]).await;
-        let answers = vec![Ok(Response::Started(began.clone()))];
+        let answers = vec![Ok(Response::Started(Box::new(began.clone())))];
         linked_to_one_answering((&skiff, &store), folder, heron, answers).await;
         let weighed = jiff::Timestamp::now();
         skiff.lock().starts.placed("tern", weighed);
@@ -66055,7 +66009,7 @@ exec sleep 30 >/dev/null 2>&1
             .await;
         assert_eq!(
             started,
-            Ok(Response::Started(began)),
+            Ok(Response::Started(Box::new(began))),
             "it begins on the next machine that placement chooses"
         );
         assert_eq!(
@@ -66565,7 +66519,7 @@ exec sleep 30 >/dev/null 2>&1
             .await
             .expect("the resend is answered the start that landed");
         assert!(
-            matches!(&answered, Response::Started(started) if *started == landed),
+            matches!(&answered, Response::Started(started) if **started == landed),
             "answered the first start, not another: {answered:?}"
         );
         assert!(
@@ -70227,10 +70181,9 @@ esac
         let mut wren = reaching_basin("wren", over, true);
         wren.room.as_mut().expect("a room").memory_available = 4 << 30;
         if cuts {
-            wren.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees {
-                cut: PathBuf::from("/nix/store/cut/bin/room-world-tree"),
-                own: None,
-            });
+            wren.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees::cut_by(
+                "/nix/store/cut/bin/room-world-tree",
+            ));
         }
         wren
     }
@@ -70981,10 +70934,10 @@ esac
             PassOver::Ended,
             "slower than what was left"
         );
-        let started = Ok(Ok(Response::Started(Started {
+        let started = Ok(Ok(Response::Started(Box::new(Started {
             folder: "/home/kestrel".into(),
             ..Started::held_on("wren".to_owned(), "388f9b98".to_owned(), Vec::new())
-        })));
+        }))));
         assert_eq!(
             passed_over_for(&started, fair, ("wren", &[])),
             PassOver::Ended,
@@ -71147,10 +71100,10 @@ esac
             "a wrapped one is tern's too"
         );
 
-        let started = Ok(Response::Started(Started {
+        let started = Ok(Response::Started(Box::new(Started {
             folder: folder.to_owned(),
             ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
-        }));
+        })));
         let silent = Err("tern didn't answer within 90s".to_owned());
         let saturated = Err("tern doesn't take it now: it's saturated".to_owned());
         for (reply, why) in [

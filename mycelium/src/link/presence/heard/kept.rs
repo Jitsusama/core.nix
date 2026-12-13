@@ -3,10 +3,13 @@
 //! keeping itself, and the sessions held here that the other end's
 //! word says live there too.
 
+use crate::carry::easing;
 use crate::link::before::Before;
 use crate::link::presence::heard::moving::MOVES_WITHIN;
-use crate::link::{End, Frame, UNCOUNTED_SHOWN, cut, id_said, now, usable};
+use crate::link::presence::heard::names;
+use crate::link::{End, Frame, UNCOUNTED_SHOWN, cut, id_said, millis, now, stubs, usable};
 use crate::listed::Why;
+use crate::share::exchange::Exchange;
 use crate::store::Store;
 use crate::{listed, store};
 use serde_json::Value;
@@ -171,14 +174,20 @@ impl<S: Store> End<S> {
     /// end came, or said by that machine itself where the other end's is
     /// a stub of it. Each goes once its record does, and the other end
     /// won't say it again unless it changes, so dropping it would leave
-    /// the session unseen here.
+    /// the session unseen here. One record goes here: the word of a
+    /// machine long out of reach that stands in the way of a stub
+    /// the machine that made this one tells ([`Self::left_behind`]).
     pub(in crate::link) fn keep_presence(
         &mut self,
         session: &str,
         body: Value,
         leases: Option<Vec<Value>>,
     ) -> io::Result<()> {
-        let put = self.store.put_presence(session, &self.other, &body);
+        let mut put = self.store.put_presence(session, &self.other, &body);
+        let went = put.as_ref().is_err_and(anothers_to_say) && self.left_behind(session, &body);
+        if went {
+            put = self.store.put_presence(session, &self.other, &body);
+        }
         match &put {
             Ok(()) => {
                 self.unkept.remove(session);
@@ -199,12 +208,196 @@ impl<S: Store> End<S> {
                 self.refused_since.refused(session);
                 self.unkept.insert(session.to_owned(), (body, leases));
             }
+            // The word in its way went for it, so it waits for the
+            // next put: dropped here, the session would stand under
+            // no machine until the other end said it anew. That put
+            // comes as the word's going moves presence, and one that
+            // fails so too falls to the arm below.
+            Err(_) if went => {
+                self.unkept.insert(session.to_owned(), (body, leases));
+            }
             Err(_) => {
                 self.refused_since.kept(session);
                 self.unkept.remove(session);
             }
         }
         put
+    }
+
+    /// Lets go of the word held of `session` where `body`, the other
+    /// end's stub of it, is to take its place, and answers whether it
+    /// went. It goes where the other end made this machine, by a record
+    /// laid as the machine was made, this node has seen the machine
+    /// whose word is held out of reach for as long as its names are
+    /// held ([`names::long_gone`], ten minutes), and no link with that
+    /// machine stands or was let in within those minutes.
+    ///
+    /// A session that moved is said ended by the machine it left,
+    /// over that machine's own link. A machine released says nothing
+    /// more, so its word of a session that moved before it went stood
+    /// here for good: the session was listed on a machine that is
+    /// gone, and the maker's word of where it lives was refused at
+    /// each making of its link. The maker tells a stub of a session
+    /// only while it holds the word of the machine the stub names,
+    /// and that machine's link stands, which a silent one does for
+    /// three minutes, or dropped no longer ago than a stub stands
+    /// through ([`stubs`]), under a minute. So its stub is of a
+    /// machine the maker heard within four minutes, and the word
+    /// held is of one this node has seen gone for ten: of the two
+    /// the stub is the word that can still be so.
+    ///
+    /// A link that drops marks its machine's sessions out of reach at
+    /// once, and is made again within seconds: a word so marked stands,
+    /// as does one in reach, whose machine says of its own sessions
+    /// what is so. The ten minutes are counted as a name's are
+    /// ([`names::HOLDS_NAMES_OUT_OF_REACH`]): of time a running node
+    /// here saw the machine gone, so one started after an hour down
+    /// gives each machine that was linked as it stopped its ten minutes
+    /// to link again, and by the clock where the node can't tell, as
+    /// for a mark no run of it has seen. A node that is stopped sees
+    /// nothing, and a link that outlives it reads the marks the node
+    /// put away from the drop, by the clock, so a machine linked as the
+    /// node stopped has its ten minutes of the stop and no more. A node
+    /// killed leaves what it saw on the mark, so its time down counts
+    /// as seen. The count is a session's own: it ends as its machine's
+    /// link says that session again, and no sooner. A link that dropped
+    /// before it said the session leaves a mark that bears a time seen
+    /// as it was; one that bears none takes the drop as its time seen
+    /// where the node keeps that link, so the count runs from then,
+    /// beside what earlier runs saw.
+    ///
+    /// A machine linked again holds its claim before it has said each
+    /// session again, so a word whose mark still stands then is left to
+    /// that link, and for ten minutes from when that link last stood
+    /// or was let in, since it may drop before it has said the session
+    /// and leave the mark as old as it was ([`store::last_linked`]). A
+    /// word held came over a link, which left its mark as it was let
+    /// in: where none reads, when its machine was last linked can't be
+    /// told and the word is left. The word is judged by the reading
+    /// every link shares and again under the machine's claim, so a
+    /// link of its machine's that came and went between the two is
+    /// read.
+    ///
+    /// The stub waits among the unkept meanwhile and is put again as
+    /// presence moves and at each minute's catch-up, so it lands once
+    /// the word has been seen out of reach that long.
+    ///
+    /// An end that made nothing here tells a stub as any machine may
+    /// and takes no session by it, nor does one kept as the maker on
+    /// its own first word ([`Places::maker_said_first`]), which a
+    /// machine beside this one may say before its maker does; a record
+    /// a build older than that mark kept so bears none and reads as
+    /// laid. The record is read as the stub is put, its name and its
+    /// mark ([`Self::unread_as_its_maker`]), since a hand may have
+    /// mended it after this link opened. Only a stub does this: a
+    /// machine's own word of a session come to live on it is refused as
+    /// before.
+    ///
+    /// A word let go is said, with whose it was, before the stub is put
+    /// again: a put that then fails, otherwise than as another's word
+    /// refuses it, leaves the stub waiting for the next put, which the
+    /// word's going brings, and the log says that failure after. Where
+    /// that put fails so too the stub is let go and the log says so
+    /// again: the session then stands under no machine here until the
+    /// other end says it anew. A removal that found the word gone
+    /// already let nothing go, and where presence stood still through
+    /// it says nothing, and the stub waits as any refused; where
+    /// another hand moved presence meanwhile it reads as a word let go
+    /// and is said as one, and the stub put again lands where the word
+    /// is gone and waits where another's stands. A claim or a removal
+    /// that ends in an error is said once for as long as the stub
+    /// waits, whether or not the word went before the error: the
+    /// folders let a word go before its leases, which then stand under
+    /// the old machine's name.
+    ///
+    /// The reading is asked on the link's own thread, after a put that
+    /// read the session's record there itself, and only for a maker's
+    /// stub refused outright, at each put of one, before it is known
+    /// how long the word has been gone: it is the one every link
+    /// shares until presence moves, which each word let go does, so a
+    /// link whose maker tells many such stubs at once reads the
+    /// presences once for each.
+    ///
+    /// [`Places::maker_said_first`]: crate::share::exchange::Places::maker_said_first
+    fn left_behind(&mut self, session: &str, body: &Value) -> bool {
+        let Some(lives_on) = body.get(stubs::RELAYED_FROM).and_then(Value::as_str) else {
+            return false;
+        };
+        let made = (self.exchange.as_ref()).is_some_and(Exchange::made_by_the_other);
+        if !made || self.unread_as_its_maker().is_some() {
+            return false;
+        }
+        // Judged first by the reading every link shares, so a stub
+        // whose word in the way stands asks for no claim.
+        let Some((whose, _)) = self.gone_holder(session, lives_on) else {
+            return false;
+        };
+        // A link holds its machine's claim for as long as it runs, and
+        // this holds it until the word has gone, no longer: the stub is
+        // put again past it. While it is held, what asks whether a link
+        // with that machine stands reads that one does.
+        let _claim = match self.store.claim(&whose) {
+            Ok(Some(claim)) => claim,
+            Ok(None) => return false,
+            Err(error) => return self.not_let_go(session, &whose, &error),
+        };
+        let seen = match self.gone_holder(session, lives_on) {
+            Some((still, seen)) if still == whose => seen,
+            _ => return false,
+        };
+        let moved = self.store.presence_moved();
+        if let Err(error) = self.store.remove_presence(session, &whose) {
+            return self.not_let_go(session, &whose, &error);
+        }
+        // A removal that found no word to let go answers as one that
+        // let it go, and leaves presence where it was.
+        if self.store.presence_moved() == moved {
+            return false;
+        }
+        said!(
+            "{other}, which made {here}, says {} lives on {}, and {whose}, whose word of it \
+             was held on {here}, has been seen out of reach for {} min: let {whose}'s word \
+             of it go for {other}'s",
+            id_said(session),
+            cut(lives_on),
+            seen / 60_000,
+            other = self.other,
+            here = self.here,
+        );
+        true
+    }
+
+    /// The machine whose word of `session` stands in the way of a
+    /// stub naming `lives_on`, and for how long this node has seen
+    /// it out of reach, where that word may go for the stub
+    /// ([`gone_for`]). None where a link with the machine stood or
+    /// was let in within the ten minutes, nor where no mark of its
+    /// last link reads, which doesn't say it was never linked.
+    fn gone_holder(&self, session: &str, lives_on: &str) -> Option<(String, i64)> {
+        let reading = self.store.reading();
+        let at = now();
+        let mut held = (reading.presences.iter()).filter(|one| one.session == session);
+        let (whose, seen) = held.find_map(|one| gone_for(one, lives_on, at))?;
+        let long_unlinked = store::last_linked(&self.store, whose).is_some_and(|linked| {
+            at.saturating_sub(linked) >= millis(names::HOLDS_NAMES_OUT_OF_REACH)
+        });
+        long_unlinked.then(|| (whose.to_owned(), seen))
+    }
+
+    /// Says, the first time for as long as the stub of `session`
+    /// waits, that letting go of `whose` word of it ended in `error`,
+    /// and answers that the word is not known to have gone.
+    fn not_let_go(&mut self, session: &str, whose: &str, error: &io::Error) -> bool {
+        if self.refused_since.first_unlet(session) {
+            said!(
+                "letting go of {whose}'s word of {}, held on {}, for the stub {} tells of \
+                 it ended in an error, so the stub waits to be put again: {error}",
+                id_said(session),
+                self.here,
+                self.other
+            );
+        }
+        false
     }
 
     /// Says to this machine's node the sessions held here that the
@@ -244,4 +437,32 @@ impl<S: Store> End<S> {
             moved
         });
     }
+}
+
+/// Whose word `held` is, and for how long, in milliseconds, this
+/// node has seen that machine out of reach by `now`, where a stub
+/// its maker tells of the session as living on `lives_on` may take
+/// its place: the machine is long gone as a name's holder is
+/// ([`names::long_gone`]). A machine's own word that the stub agrees
+/// with is none: the store has such a stub wait behind it, and where
+/// it refuses the stub outright the word is this machine's to judge
+/// by its own session, not the maker's to take.
+fn gone_for<'held>(
+    held: &'held store::Presence,
+    lives_on: &str,
+    now: i64,
+) -> Option<(&'held str, i64)> {
+    let whose = held.elsewhere.as_deref()?;
+    let own_word = held.body.get(stubs::RELAYED_FROM).is_none();
+    if (own_word && whose == lives_on) || !names::long_gone(held, now) {
+        return None;
+    }
+    Some((whose, easing::seen_out_of_reach(&held.body, now)?))
+}
+
+/// Whether `refused`, a refusal of [`Store::put_presence`], says the
+/// session is another machine's to say, and is no stub that only
+/// waits behind its machine's own word.
+fn anothers_to_say(refused: &io::Error) -> bool {
+    refused.kind() == io::ErrorKind::PermissionDenied && !store::waits_behind(refused)
 }

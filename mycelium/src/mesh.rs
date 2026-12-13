@@ -457,7 +457,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         wants: said.wants,
         landings: landings(&said.landings),
         doing: doing(&said.doing),
-        mission: mission::judged(presence.body.get("mission"), &presence.session),
+        mission: presence.body.get("mission").and_then(mission::kept),
         events: events(&said.events),
         window: said
             .terminal

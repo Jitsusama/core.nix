@@ -27,7 +27,9 @@
   fold, a class held to no line never a row of those within theirs, few such standing as
   rows and more behind a fold of those held to none, which is every class where no line
   could be read, and the drive last; what the hold says of a disk under, at and past your
-  line or held to none; a crate as large as what its class holds against the most any row
+  line or held to none, and since when it has been past your line and the guard's budget, each
+  by its name, in that order under its facts and before the count's notes, in UTC's days;
+  a crate as large as what its class holds against the most any row
   holds, ticked at its line, gold over it and cream under it, and none gold within its line;
   the hull as full as the disk is with its ring at your line; the small crate filled as far
   as its line, with no box where its row is held to none; a load, a share and bars to one

@@ -5278,10 +5278,10 @@ pub(crate) mod tests {
     /// What a node answers a start that started on `machine`, held as
     /// `held`.
     fn started_as(machine: &str, held: &str) -> Response {
-        Response::Started(crate::wire::Started {
+        Response::Started(Box::new(crate::wire::Started {
             folder: PathBuf::from("src"),
             ..crate::wire::Started::held_on(machine.to_owned(), held.to_owned(), Vec::new())
-        })
+        }))
     }
 
     #[test]

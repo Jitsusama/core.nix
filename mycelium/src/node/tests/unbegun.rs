@@ -239,7 +239,7 @@ async fn failed_at_its_answer(dir: &Path, marked: &str) -> (Shared<Memory>, jiff
 }
 
 /// HARBOR's handover on skiff.
-fn handover_of(skiff: &Shared<Memory>) -> PathBuf {
+pub(super) fn handover_of(skiff: &Shared<Memory>) -> PathBuf {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
     through::handover(scratch, QUEST, &skiff.hostname)
 }

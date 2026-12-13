@@ -4,7 +4,9 @@
 // the shape the disk-account daemon tells (the tests' README says which).
 // It is the disk as it stands straight after a count, its classes summing
 // to what it stores; `since` moves it on to the ordinary daytime, when more
-// has been written or cleared than the count knows. The names of the
+// has been written or cleared than the count knows. Its night's word
+// (`chunks_short`) is one that went unread, the one shape that holds every
+// field and says nothing of the disk's room. The names of the
 // classes and kinds its machine declared are made up, since core names
 // nothing built on it, but for two things the page reads by core's own
 // words: the class named Nix store, and what each kind of root is for,

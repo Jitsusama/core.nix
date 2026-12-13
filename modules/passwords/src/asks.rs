@@ -92,6 +92,42 @@ const TOOL_CACHES: [&str; 2] = [".npm/_cacache", ".npm/_logs"];
 /// where bubblewrap lays none, reads them as they are.
 const LAYERED_CACHES: [&str; 3] = [".cargo/registry", ".cargo/git", ".gem"];
 
+/// bubblewrap's arguments for the caches every command may write in
+/// `home`, whatever tree it was asked from, a throwaway layer laid
+/// over each layered one where `overlays`. Apart from the daemon, so
+/// the guard over the rows the build refuses reads what is bound here
+/// and not a list of names (own.rs's tests).
+fn caches_of(home: &Path, overlays: bool) -> Vec<OsString> {
+    let mut args = Vec::new();
+    let cache = home.join(".cache");
+    if is_folder(&cache) {
+        bound(&mut args, "--bind", &cache);
+        // Nix's fetcher cache says which store path each address
+        // fetched to, and Joel's later unfenced runs trust it.
+        let nix = cache.join("nix");
+        if is_folder(&nix) {
+            bound(&mut args, "--ro-bind", &nix);
+        } else {
+            args.extend(["--tmpfs".into(), nix.clone().into()]);
+            args.extend(["--remount-ro".into(), nix.into()]);
+        }
+    }
+    for written in TOOL_CACHES {
+        let written = home.join(written);
+        if is_folder(&written) {
+            bound(&mut args, "--bind", &written);
+        }
+    }
+    for layered in LAYERED_CACHES {
+        let layered = home.join(layered);
+        if overlays && is_folder(&layered) {
+            args.extend(["--overlay-src".into(), layered.clone().into()]);
+            args.extend(["--tmp-overlay".into(), layered.into()]);
+        }
+    }
+    args
+}
+
 /// The agent fence's list of what it hides, as the harness publishes it.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -272,40 +308,7 @@ impl Passwords {
     /// caches beside it.
     fn writable(&self, tree: &Path) -> Vec<OsString> {
         let mut args = of_the_tree(tree);
-        args.extend(self.caches());
-        args
-    }
-
-    /// bubblewrap's arguments for the caches every command may write,
-    /// whatever tree it was asked from.
-    fn caches(&self) -> Vec<OsString> {
-        let mut args = Vec::new();
-        let cache = self.home.join(".cache");
-        if is_folder(&cache) {
-            bound(&mut args, "--bind", &cache);
-            // Nix's fetcher cache says which store path each address
-            // fetched to, and Joel's later unfenced runs trust it.
-            let nix = cache.join("nix");
-            if is_folder(&nix) {
-                bound(&mut args, "--ro-bind", &nix);
-            } else {
-                args.extend(["--tmpfs".into(), nix.clone().into()]);
-                args.extend(["--remount-ro".into(), nix.into()]);
-            }
-        }
-        for written in TOOL_CACHES {
-            let written = self.home.join(written);
-            if is_folder(&written) {
-                bound(&mut args, "--bind", &written);
-            }
-        }
-        for layered in LAYERED_CACHES {
-            let layered = self.home.join(layered);
-            if self.overlays && is_folder(&layered) {
-                args.extend(["--overlay-src".into(), layered.clone().into()]);
-                args.extend(["--tmp-overlay".into(), layered.into()]);
-            }
-        }
+        args.extend(caches_of(&self.home, self.overlays));
         args
     }
 

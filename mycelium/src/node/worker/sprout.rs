@@ -168,9 +168,9 @@ pub(super) async fn sprout<S: Store>(
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
             if started.machine == shared.machine {
                 keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
-                return Ok(below::present(shared, &session.address, started, taken_up).await);
+                return Ok(below::present(shared, &session.address, *started, taken_up).await);
             }
-            beside::present(shared, &session.address, started).await
+            beside::present(shared, &session.address, *started).await
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
         Err(why) => {

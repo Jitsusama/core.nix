@@ -13,6 +13,12 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	type DiffModel,
+	parseUnifiedDiff,
+	sizeOf,
+	sizeSaid,
+} from "../../../lib/core/review/diff.ts";
 import type { Change, ChangesFacet } from "../../../lib/core/review/index.ts";
 import type { ChangeSize } from "../../../lib/core/sections/shape.ts";
 
@@ -83,6 +89,24 @@ export async function hostedSize(
 	return {
 		unknown: `the ${provider} provider does not report how many lines this change touches`,
 	};
+}
+
+/**
+ * The line a change's size is said in by what its lines are, from its
+ * diff as `read` gives it, parsed or as git's text; or that it went
+ * unread and why, since a size left out reads as one too small to say.
+ */
+export async function sizeLine(
+	read: () => Promise<DiffModel | string>,
+): Promise<string> {
+	try {
+		const diff = await read();
+		return `size: ${sizeSaid(sizeOf(typeof diff === "string" ? parseUnifiedDiff(diff) : diff))}`;
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		// Its first line: the rest is a remedy for one who asked for the diff.
+		return `size not read: ${why.split("\n")[0]}`;
+	}
 }
 
 /** Added and deleted lines together, when both are said. */
