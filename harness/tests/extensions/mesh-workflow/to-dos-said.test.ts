@@ -83,12 +83,18 @@ describe("what a session has waiting on its person, in its presence", () => {
 		onQuest();
 		const { raise } = await telling();
 
+		const at = Date.parse("2026-12-13T20:00:00.000Z");
+		// The clock held still, for this case alone.
+		vi.useFakeTimers({ toFake: ["Date"], now: at });
+
 		await raise(TO_DO);
 		await raise(TO_DO);
 
-		expect(waitingOf(waiting(), QUEST).map((one) => one.said)).toEqual(
-			said()?.map(([, number]) => number),
-		);
+		expect(
+			waitingOf(waiting(), QUEST).map((one) => one.said),
+			"one past the last while the clock stands still",
+		).toEqual([at + 1]);
+		expect(said()).toEqual([[TO_DO.id, at + 1]]);
 	});
 
 	it("is said as a session starts on what it raised before and what one that ended left, and none another holds", async () => {

@@ -269,11 +269,8 @@ export function sayToDos(
 	const held = quest ? waitingKnown(waiting.folder, quest) : [];
 	// A file that can't be read says nothing new: what was said stands.
 	if (held === undefined) return;
-	peer.setToDos(
-		held.filter(
-			(one) => one.owner?.session === peer.session && one.quest === quest,
-		),
-	);
+	// Its own: its presence says those of its loaded quest alone.
+	peer.setToDos(held.filter((one) => one.owner?.session === peer.session));
 }
 
 /** Add, replace or settle one item. */
