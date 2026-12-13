@@ -14,9 +14,12 @@ for each kind any page reads, and tells every page and tab from it. While
 the daemon gives no answer each is told the watch is broken, why and
 since when; a later try that ends for another reason tells them why
 again, since the same time, and one that ends for the same reason tells
-nobody. A page reads and never acts; it sees only the kinds and fields
-its feed declares in `jitsusama.local-sites.feeds`. The server answers
-only its own names on loopback, and opens a feed only to its own pages.
+nobody. A daemon that takes the connection and is silent five seconds is
+said broken too, until it answers, and a reason that changes again within
+ten seconds of the last is held back. A page reads and never acts; it
+sees only the kinds and fields its feed declares in
+`jitsusama.local-sites.feeds`. The server answers only its own names on
+loopback, and opens a feed only to its own pages.
 
 A live site is TypeScript on the kit, built by Nix: [`site.nix`][site]
 typechecks it at its strictest, runs its tests and compiles it beside its

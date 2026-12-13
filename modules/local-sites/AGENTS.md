@@ -33,9 +33,19 @@ Every page Joel opens from this machine comes from one server,
   another reason tells every tab again, the new reason since the same
   time; one that ends for the same reason tells nobody, so a page's line
   moves only when its words do; and a tab that joins is told the reason
-  as it then stands. A daemon that takes the connection and says nothing
-  ends no try, and keeps the last reason told until it answers or hangs
-  up.
+  as it then stands. A reason that changes again within ten seconds of
+  the last change told is held back, so a daemon failing two ways in
+  turn moves the line at most that often, and is told once the ten
+  seconds have passed if a try still ends for it. A daemon that takes
+  the connection and says nothing ends no try, as a socket systemd holds
+  does while its unit fails or hangs: once it has been silent five
+  seconds, every tab is told `broken` with "the daemon took the
+  connection and hasn't answered", since the watch first broke, or since
+  then where it hadn't. The try waits on, and the answer that comes at
+  last brings `live`. A feed may name another time than the five
+  seconds, in milliseconds as `silent` in the server's config
+  ([`src/config.rs`][config]); the module writes none, and the server's
+  own tests do.
 
 What holds it together:
 
@@ -202,6 +212,7 @@ host whose feed the reader trusts. Deploying it stays outside core.
 
 [baresheet]: ../theme/web/bare-sheet.sh
 [checks]: ./checks.nix
+[config]: ./src/config.rs
 [daemons]: ../../docs/daemons.md
 [disk]: ./disk.nix
 [gate]: ./src/gate.rs

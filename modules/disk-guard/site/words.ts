@@ -444,13 +444,14 @@ function unheardSaid(reason: string | undefined): string {
  * so it is said as that and never as «yours». It says where to look and nothing of how
  * the unit stands, since it can't know. The server tells the page each new reason its
  * watch is broken for, so a socket come back that refuses, or whose daemon hangs up,
- * moves the page to a daemon that isn't answering. But the unit named here has systemd
- * hold the socket, and a held socket takes a connection whether or not a daemon comes to
- * answer it; such a try of the server's doesn't end while the socket is held and its
- * daemon neither answers nor hangs up. So with that unit started and its daemon not
- * answering, a page open since before, or opened beside one, goes on saying these words,
- * through a restart of the sites' server too, and one opened with none open says only
- * that it is reaching its daemon.
+ * moves the page to a daemon that isn't answering; a reason that changes again inside ten
+ * seconds of the last told is told late, once the ten have passed. The unit named here
+ * has systemd hold the socket, and a held socket takes a connection whether or not a
+ * daemon comes to answer it. Such a try of the server's doesn't end while the socket is
+ * held, but one left unanswered five seconds is told as a daemon that took the connection
+ * and hasn't answered. So with that unit started and its daemon not answering, a page
+ * goes on saying these words, or that it is reaching its daemon, only until the server
+ * tells it so.
  * It names no command: a machine without the daemon needn't have the
  * guard's either. The unit is `systemd.user.sockets.disk-account` in the daemon's module,
  * and the live test is handed its name from that module, so the two can't part unseen.

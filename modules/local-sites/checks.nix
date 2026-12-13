@@ -654,7 +654,11 @@ import ./ask-checks.nix args
   # change trimmed to what the feed shows, an act refused before it reaches
   # the daemon, a daemon that isn't there said broken with why, and an
   # outage whose reason changes said again to each page, once a reason and
-  # since its first break, with a page that joins told it as it then stands.
+  # since its first break, with a page that joins told it as it then stands,
+  # a reason that changes again inside ten seconds held back, and a daemon
+  # that takes the connection in silence said broken once, no sooner than
+  # its feed's time from that try, until it answers, where one that answered
+  # or hung up inside it never is.
   local-sites-serves-its-sites = pkgs.callPackage ./package.nix { };
   # mycelium-map-check says the last reading's answer, and when, then that
   # it's looking again, before a stand-in for its browser test opens; it

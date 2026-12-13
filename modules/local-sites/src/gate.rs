@@ -191,6 +191,7 @@ mod tests {
                     },
                 ),
             ]),
+            silent: None,
         }
     }
 

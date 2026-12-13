@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -34,6 +35,12 @@ pub struct Feed {
     pub socket: PathBuf,
     /// The kinds a page may read, each with what of it may be shown.
     pub kinds: BTreeMap<String, Kind>,
+    /// How long its daemon may hold a watch's connection unanswered before
+    /// its pages are told so, said in milliseconds as `silent`; the
+    /// server's own time where none is named (upstream.rs). The module
+    /// names none: it is for a daemon known to answer slowly, and for a
+    /// test, which can't wait the server's time out.
+    pub silent: Option<Duration>,
 }
 
 /// What of a kind a page may read.
@@ -153,7 +160,21 @@ fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, Str
             ))
         })
         .collect::<Result<_, String>>()?;
-    Ok(Feed { socket, kinds })
+    let silent = said
+        .get("silent")
+        .filter(|silent| !silent.is_null())
+        .map(|silent| {
+            let milliseconds = silent.as_u64().filter(|count| *count > 0);
+            milliseconds
+                .ok_or_else(|| format!("feed {name}'s silent isn't a count of milliseconds"))
+        })
+        .transpose()?
+        .map(Duration::from_millis);
+    Ok(Feed {
+        socket,
+        kinds,
+        silent,
+    })
 }
 
 fn text_of<'a>(said: &'a Value, field: &str) -> Result<&'a str, String> {
@@ -230,6 +251,33 @@ mod tests {
             let said = WHOLE.replace(r#""latest": 20"#, &format!(r#""latest": {wrong}"#));
             let why = Config::from_json(&said, Some(Path::new("/run"))).expect_err("refused");
             assert!(why.contains("latest isn't a count"), "{wrong} gave {why}");
+        }
+    }
+
+    #[test]
+    fn a_feed_names_how_long_its_daemon_may_hold_a_connection_unanswered() {
+        let node = |silent: &str| {
+            let named = format!(r#""node": {{"silent": {silent}, "#);
+            Config::from_json(
+                &WHOLE.replace(r#""node": {"#, &named),
+                Some(Path::new("/run")),
+            )
+            .map(|config| config.feeds["node"].clone())
+        };
+        assert_ne!(
+            node("100"),
+            node("200"),
+            "a feed's silent isn't read: two times make the same feed"
+        );
+        let unnamed = Config::from_json(WHOLE, Some(Path::new("/run"))).expect("it reads");
+        assert_eq!(
+            node("null").as_ref(),
+            Ok(&unnamed.feeds["node"]),
+            "null says what absence does"
+        );
+        for wrong in ["0", "-1", "2.5", "\"soon\""] {
+            let why = node(wrong).err().unwrap_or_default();
+            assert!(why.contains("silent isn't a count"), "{wrong} gave {why:?}");
         }
     }
 
