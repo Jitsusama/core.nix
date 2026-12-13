@@ -56,7 +56,10 @@ describe("the home folder's own config", () => {
 
 	it("is read where the file itself lies under the home's settings", () => {
 		laid(file);
-		expect(strayed(ownConfig(home))).toBe(false);
+		expect(
+			strayed(ownConfig(home)),
+			"a config laid under the settings must read as the home's own",
+		).toBe(false);
 		expect(toldChangeHost(home)).toBe(HOST);
 	});
 
@@ -149,9 +152,12 @@ describe("the home folder's own config", () => {
 	});
 
 	it("tells nothing where the settings entry is itself a link out of the home", () => {
-		const outside = join(root, "dotfiles");
+		const outside = join(root, "skiff");
 		laid(join(outside, "pi", "agentic-harness.pi", "config.json"));
 		symlinkSync(outside, join(home, ".config"));
-		expect(strayed(ownConfig(home))).toBe(true);
+		expect(
+			strayed(ownConfig(home)),
+			"a settings entry that is a link out must leave the config strayed",
+		).toBe(true);
 	});
 });
