@@ -55,6 +55,9 @@
 # so this file holds none: one of two bytes, by whose length an awk says
 # whether it counts bytes; Rust's five spaces; and the mark of bytes'
 # order a file may open with, which Rust drops first.
+# What `bare` holds less the words of its strings and characters, each
+# left as its quotes alone, is left in `lean`: a bracket counted there
+# is one Rust reads as a bracket, on whichever line its string began.
 wide=$'\303\251'
 wide_spaces=$'\302\205|\342\200\216|\342\200\217|\342\200\250|\342\200\251'
 order_mark=$'\357\273\277'
@@ -115,11 +118,12 @@ rust_reader() {
     }
     return rest ~ /^(\[|$)/ ? line : ""
   }
-  function left_open(line, state,    i, j, c, depth, mark, kept, shut) {
+  function left_open(line, state,    i, j, c, depth, mark, kept, shut, drawn) {
     i = 1
     shut = 0
-    bare = ""
+    bare = lean = ""
     kept = state ~ /^c/ ? 0 : 1
+    drawn = state == "" ? 1 : 0
     while (i <= length(line)) {
       if (state == "") {
         if (!match(substr(line, i), /["\047\/]/)) break
@@ -128,11 +132,13 @@ rust_reader() {
         if (c == "/") {
           if (substr(line, i, 2) == "//") {
             bare = bare substr(line, kept, i - kept)
+            lean = lean substr(line, drawn, i - drawn)
             return ""
           }
           if (substr(line, i, 2) == "/*") {
             bare = bare substr(line, kept, i - kept) " "
-            kept = 0
+            lean = lean substr(line, drawn, i - drawn) " "
+            kept = drawn = 0
             state = "c1"
             i++
           }
@@ -143,40 +149,46 @@ rust_reader() {
           if (shut && (shut == j || (shut == j - 1 && substr(line, shut, 1) ~ /[bc]/))) state = "s"
           else if (raw_before(substr(line, 1, j), shut)) state = "\"" mark
           else state = "s"
+          lean = lean substr(line, drawn, i - drawn + 1)
+          drawn = 0
           i++
         } else if (substr(line, i + 1, 1) == "\\") {
           j = index(substr(line, i + 3), "\047")
+          if (j) lean = lean substr(line, drawn, i - drawn) "\047\047"
           i += j ? j + 3 : 1
-          if (j) shut = i
+          if (j) shut = drawn = i
         } else {
           j = i + 2
           if (substr(line, i + 1, 1) !~ /[\t -~]/ && byted())
             while (substr(line, j, 1) in trails) j++
           if (substr(line, j, 1) == "\047") {
+            lean = lean substr(line, drawn, i - drawn) "\047\047"
             i = j + 1
-            shut = i
+            shut = drawn = i
           } else i++
         }
       } else if (state == "s") {
         if (!match(substr(line, i), /["\\]/)) break
         i += RSTART - 1
         if (substr(line, i, 1) == "\\") i += 2
-        else { state = ""; i++; shut = i }
+        else { state = ""; i++; shut = drawn = i; lean = lean "\"" }
       } else if (state ~ /^c/) {
         if (!match(substr(line, i), /\*\/|\/\*/)) return state
         i += RSTART + 1
         depth = substr(state, 2) + (substr(line, i - 2, 2) == "/*" ? 1 : -1)
         state = depth ? "c" depth : ""
-        if (state == "") kept = i
+        if (state == "") kept = drawn = i
       } else {
         j = index(substr(line, i), state)
         if (!j) break
         i += j - 1 + length(state)
         state = ""
-        shut = i
+        shut = drawn = i
+        lean = lean "\""
       }
     }
     if (kept) bare = bare substr(line, kept)
+    if (drawn) lean = lean substr(line, drawn)
     return state
   }
 '
