@@ -39,7 +39,12 @@ ended for its holder to start again, its park marked this boot (where
 the machine names its boot, a presence naming none counts as this
 boot's; where it names none, as a Mac doesn't, its session changed
 since the boot began, its record gives no time that can be read, or
-the machine can't say when it began), or its presence kept by this
+the machine can't say when it began) and still its holder's to wake
+(a marker naming the wake file of a hold beside the node's own that
+no holder found running reads, as once its holder was killed, marks
+no park, so its session is `closed`, and the node's log names the
+hold once; a machine beside goes on reading that session `parked`,
+by its presence's word, while this boot lasts), or its presence kept by this
 node for a hold of its own that is parked now, whatever is marked: a
 seat that runs as an account of its own marks its park where the
 node's account doesn't read, and what the node kept is its own word

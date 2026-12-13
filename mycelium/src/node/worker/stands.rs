@@ -79,14 +79,15 @@ pub(super) fn kept_for(wake: &str) -> PathBuf {
 /// The ids of the sessions parked on this machine, as the node says
 /// how each stands ([`crate::node::standing::standing`]): those the
 /// harness marked in `parked`, the node's account's folder of them,
-/// and those whose presence this node keeps for a hold in `held`
+/// that a holder may still wake ([`super::unheld::marked`]), and
+/// those whose presence this node keeps for a hold in `held`
 /// that is parked now, by the mark it made beside that hold. A seat
 /// parked through its node marks its park in its own account, where
 /// the node's doesn't read, so a room's node stood each closed, as
 /// one that quit; what the node kept is its own word of the same
 /// park ([`kept_parks`]).
 pub(in crate::node) fn parked_here(parked: &Path, held: &Path) -> HashSet<String> {
-    let mut ids = crate::node::standing::parked(parked);
+    let mut ids = super::unheld::marked(parked, held);
     ids.extend(kept_parks(held).into_iter().map(|(id, _)| id));
     ids
 }
