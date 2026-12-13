@@ -184,8 +184,12 @@ set -euo pipefail
 # words red-first-reads-rust.sh keeps beside this file and says once
 # here, as `reads_rust`. It is read before this goes to the crate's
 # folder, since bash is told this file by a path from where it was
-# asked; laid with no such file beside it, this ends here in bash's own
-# words.
+# asked; with no such file beside it, this says so and judges nothing.
+if [[ ! -r $(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh ]]; then
+  echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file:" \
+    "lay the two in one folder, as scripts/ holds them, then run this again."
+  exit 2
+fi
 # shellcheck source=scripts/red-first-reads-rust.sh
 source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh"
 reads_rust=$(rust_reader)
@@ -225,12 +229,8 @@ if [[ -n ${shell_names} ]]; then
   [[ ${named_at} == /* ]] || named_at=./${named_at}
   named_at=$(CDPATH="" cd -- "${named_at}" 2> /dev/null && pwd -P) || named_at=""
 fi
-if [[ ${GIT_CONFIG_COUNT:-0} != 0 ]]; then
-  shell_hands=GIT_CONFIG_COUNT
-fi
-if [[ -n ${GIT_CONFIG_PARAMETERS:-} ]]; then
-  shell_hands+=${shell_hands:+ and }GIT_CONFIG_PARAMETERS
-fi
+[[ ${GIT_CONFIG_COUNT:-0} == 0 ]] || shell_hands=GIT_CONFIG_COUNT
+[[ -z ${GIT_CONFIG_PARAMETERS:-} ]] || shell_hands+=${shell_hands:+ and }GIT_CONFIG_PARAMETERS
 locals=$(git rev-parse --local-env-vars)
 while IFS= read -r git_name; do
   [[ -z ${git_name} ]] || unset -v "${git_name}"
