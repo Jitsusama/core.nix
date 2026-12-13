@@ -3164,6 +3164,7 @@ mod tests {
     use crate::wire::{Start, Started, Taking};
 
     mod framed;
+    mod handed;
     mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";
@@ -6758,7 +6759,7 @@ mod tests {
         );
         let said = last_said(&lines);
         assert!(
-            said.contains("the node runs each again here") && !said.contains("ordered"),
+            said.contains("that node runs each again on skiff") && !said.contains("ordered"),
             "and the push says what the node does where nothing starts there, naming \
              no orderer, since the person asked: {said}"
         );
