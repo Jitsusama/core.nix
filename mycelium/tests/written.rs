@@ -467,8 +467,8 @@ fn what_is_written_of_a_machine_is_what_tells_one_and_no_flag_none_is_started_wi
     let protocol = protocol();
     let written = [
         "No machine's node is started so yet, a room's among them.",
-        "A room's sessions run so, but its node isn't started so yet, so a room's node \
-         that starts again holds nothing until it is handed again.",
+        "A worker machine's sessions run so, but its node isn't started so yet, so a worker \
+         machine's node that starts again holds nothing until it is handed again.",
     ];
     for written in written {
         assert_eq!(
