@@ -206,12 +206,12 @@ pub struct Tended {
     /// look's stops, and is taken for standing in nothing else.
     pub unread: Vec<String>,
     /// Whether the look's read of the stops left unread the record
-    /// of a stop in `unread`, or of one a look before had there where
+    /// of a stop in `unread`, of one a look before had there where
     /// whoever tends minds that from look to look, its listing not
-    /// reaching it among them: no end of a record told unread, or of
-    /// what couldn't be kept afresh, is said at such a look. Another
-    /// record unread there, as an undone stop's, of which nothing is
-    /// told, holds no end back.
+    /// reaching it among them, or of one minded with nothing kept:
+    /// no end of a record told unread, or of what couldn't be kept
+    /// afresh, is said at such a look. Another record unread there,
+    /// as an undone stop's, of which nothing is told, holds none back.
     pub left_unread: bool,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
@@ -393,14 +393,14 @@ fn tend_minding(
     }
     let Tended { froze, missed, .. } = &mut tended;
     missed.retain(|unit| !froze.contains(unit));
-    minded.unkept.mind(unkept, &unread, &unpaused, &mut tended);
+    let unkept = minded.unkept.mind(unkept, &unread, &unpaused, &mut tended);
     for id in &tended.unread {
         if !minded.unread.contains(id) {
             minded.unread.push(id.clone());
         }
     }
     minded.unread.retain(|id| unread.of(&file_of(id)).is_some());
-    tended.left_unread = !minded.unread.is_empty();
+    tended.left_unread = unkept || !minded.unread.is_empty();
     Ok(tended)
 }
 

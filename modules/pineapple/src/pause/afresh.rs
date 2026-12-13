@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::words::closed;
+use super::words::{SAID_MOST, closed, cut};
 use super::{Tended, Unheld, Unpaused, one_line, paused_file, standing, stopping};
 use crate::resume::{Standing, Unread};
 
@@ -133,8 +133,9 @@ impl Left {
 }
 
 /// Each stop a look left with nothing kept of what it pauses, minded
-/// from look to look by whoever tends until a look reads its record
-/// and leaves it so no longer. It is minded in memory alone: a daemon
+/// from look to look by whoever tends: until the next look where its
+/// record reads, and past it while that goes unread, since it may
+/// stand so still. It is minded in memory alone: a daemon
 /// started again while such a stop's record goes unread minds none,
 /// and says nothing of that stop until a look reads its record.
 #[derive(Default)]
@@ -144,16 +145,19 @@ impl Unkept {
     /// Tells in `tended`, of each stop minded whose own record this
     /// look's read of the stops left `unread`, that it went unread
     /// with nothing kept of what it pauses
-    /// ([`standing::unread_unkept`]): the look didn't see whether it
-    /// stands with nothing kept still, and so says no end of what
-    /// couldn't be kept, which waits on that record as every other
-    /// thing told does. Where `unpaused` says the look didn't read
-    /// whole what stops paused here, the line says a record left
-    /// unread may be this stop's own. One the look read, standing or
-    /// resumed, or found gone is minded no longer, nor is one this
-    /// look read something kept of what it paused for: one it told
-    /// unread as any stop's is, or held by, as where another file's
-    /// record gives the same id. Each of `left`, those this look left
+    /// ([`standing::unread_unkept`]). Where `unpaused` says the look
+    /// didn't read whole what stops paused here, the line says a
+    /// record left unread may be this stop's own. Nothing is told of
+    /// one this look read something kept for, or read through another
+    /// file: one it told unread as any stop's is, or held by or left
+    /// with nothing kept, as where another file's record gives the
+    /// same id. Told or not, such a stop is minded while its record
+    /// is unread, and the answer is whether any is: the look didn't
+    /// see whether each stands with nothing kept still, so it says no
+    /// end of what couldn't be kept, or of a record told unread,
+    /// which wait on that record as every other thing told does. One
+    /// whose record the look read, standing or resumed, or found gone
+    /// is minded no longer. Each of `left`, those this look left
     /// with nothing kept, is minded from now, a look that tried none
     /// of them minding each as one that failed does.
     pub(super) fn mind(
@@ -162,18 +166,23 @@ impl Unkept {
         unread: &Unread,
         unpaused: &Unpaused,
         tended: &mut Tended,
-    ) {
+    ) -> bool {
         let whole = *unpaused == Unpaused::default();
         self.0.retain(|one| {
-            let kept = |ids: &[String]| ids.contains(&one.id);
-            let lacking = !kept(&tended.unread) && !kept(&tended.stood);
-            let missed = unread.of(&one.stem).filter(|_| lacking);
-            let told = |missed| standing::unread_unkept(&one.id, &one.stem, missed, whole);
-            let told = missed.map(told);
-            tended.unheld.extend(told);
-            missed.is_some()
+            let Some(missed) = unread.of(&one.stem) else {
+                return false;
+            };
+            let read = |ids: &[String]| ids.contains(&one.id);
+            let by_another = left.iter().any(|other| other.id == one.id);
+            if !(read(&tended.unread) || read(&tended.stood) || by_another) {
+                let told = standing::unread_unkept(&one.id, &one.stem, missed, whole);
+                tended.unheld.push(told);
+            }
+            true
         });
+        let unread_still = !self.0.is_empty();
         self.0.extend(left);
+        unread_still
     }
 }
 
@@ -219,7 +228,7 @@ fn unkept(id: &str, path: &Path, why: &dyn fmt::Display) -> Unheld {
              for the stop or asks their starts refused, and its resume undoes nothing \
              here; it is tried again at each look",
             one_line(id, " "),
-            closed(&path.display().to_string())
+            cut(closed(&path.display().to_string()), SAID_MOST)
         ),
     }
 }
@@ -307,6 +316,9 @@ mod tests {
         anothers["by_joel"] = json!(false);
         let mut carried = here("stop-all-5");
         carried["carried_from"] = json!("mac");
+        // As a machine's node keeps a copy: nothing of whose it is.
+        let mut copied = here("stop-all-6");
+        copied["by_joel"].take();
         let heard = json!({"id": "slack:C1:1.0", "shadow": false, "where": "a thread"});
         let stops = [
             here("stop-all-3"),
@@ -314,6 +326,7 @@ mod tests {
             record("stop-all-2", "mac", 7),
             anothers,
             carried,
+            copied,
             heard,
         ];
         let (tended, read) = looked("which", &stops, &[]);
@@ -321,8 +334,20 @@ mod tests {
             (tended.afresh.len(), tended.unheld.len(), read),
             (2, 0, vec!["stop-all-1".to_owned(), "stop-all-3".to_owned()]),
             "each stop on everything said on this machine is kept afresh, and none \
-             said on another, none that isn't Joel's own, none carried here and no \
-             heard stop: {tended:?}"
+             said on another, none that isn't Joel's own or doesn't say whose it is, \
+             none carried here and no heard stop: {tended:?}"
+        );
+        let long = "a".repeat(5000);
+        let (tended, read) = looked("long", &[here(&long)], &[]);
+        let told = tended
+            .unheld
+            .first()
+            .map_or(0, |one| one.why.chars().count());
+        assert!(
+            read.is_empty() && tended.unheld.len() == 1 && (1..2000).contains(&told),
+            "a stop whose id runs past what a file's name holds can't be kept, and \
+             is told so on a line that doesn't run as long, its id and the file \
+             both cut: {told} {read:?}"
         );
         let undone = json!({"id": "stop-all-1", "undone": 9});
         let elsewhere = json!({"id": "stop-all-3", "undone": null});

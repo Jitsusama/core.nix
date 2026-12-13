@@ -327,6 +327,23 @@ fn a_stop_that_gives_no_id_is_minded_by_the_file_its_record_is_kept_in() {
          {again:#?}"
     );
     drop(swapped);
+    // The mend the line names: the record gives no id, so it goes by
+    // its file's name.
+    let mut mended = said;
+    let nameless = mended
+        .as_object_mut()
+        .and_then(|fields| fields.remove("id"));
+    fs::write(stops.join("unnamed.json"), mended.to_string()).expect("the record mended");
+    let kept = look(5, &mut here);
+    let first = "<4>nothing was kept of what the stop unnamed paused here (";
+    assert!(
+        nameless.is_some()
+            && kept.first().is_some_and(|line| line.starts_with(first))
+            && kept.iter().any(|line| line == KEPT)
+            && kept.iter().any(|line| line == READ),
+        "once the record gives no id the stop goes by its file's name, what it \
+         pauses is kept afresh under that, and both ends are said: {kept:#?}"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -542,19 +559,25 @@ fn a_stop_held_through_another_file_that_gives_its_id_is_minded_as_unkept_no_lon
     let way = state.join("paused/stop-all-1.new");
     fs::create_dir_all(&way).expect("a folder in the record's way");
     let unkept = look(2, &mut here);
-    fs::remove_dir(&way).expect("the record's way is cleared");
     let swapped = Swapped::of(&state, "stops/copy.json");
-    let kept = look(3, &mut here);
+    let unread = look(3, &mut here);
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    let kept = look(4, &mut here);
+    drop(swapped);
+    let read = look(5, &mut here);
     assert!(
-        unkept.iter().all(|line| line.starts_with(UNKEPT))
-            && kept.len() == 3
+        unkept.len() == 1
+            && unkept[0].starts_with(UNKEPT)
+            && unread.is_empty()
+            && kept.len() == 2
             && kept[0].starts_with(AFRESH)
             && kept[1] == MISSED
-            && kept[2] == KEPT,
-        "a stop two files give, minded by each with nothing kept, is kept afresh and \
-         held through the one that reads: the other's file unread is not told as a \
-         stop no look holds anything for, and the end is said: {unkept:#?} {kept:#?}"
+            && read == [KEPT],
+        "a stop two files give, minded by each with nothing kept, is told once; the \
+         one file unread is not told as a stop no look holds anything for at a look \
+         that read the stop through the other, whether that left it unkept again or \
+         kept it afresh and held by it; and no end is said while that file is \
+         unread, only once it reads: {unkept:#?} {unread:#?} {kept:#?} {read:#?}"
     );
-    drop(swapped);
     let _ = fs::remove_dir_all(&state);
 }
