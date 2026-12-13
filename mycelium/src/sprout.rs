@@ -21,6 +21,7 @@ use crate::places::{self, Kind, Place, Unfound};
 use crate::wire::{Model, Sprout, Start};
 
 mod asks;
+mod guards;
 mod left_out;
 mod quest;
 
@@ -1269,15 +1270,6 @@ pub fn is_sprout_id(name: &str) -> bool {
     })
 }
 
-/// The shell words that end a session before it starts where it would
-/// begin in home, however home is spelled there, keeping it up `linger`
-/// seconds to say why; else that run the rest of the command.
-fn guard(linger: u32) -> String {
-    format!(
-        r#"here=$(pwd -P); home=$(cd "$HOME" 2>/dev/null && pwd -P); if [ -n "$home" ] && [ "$here" = "$home" ]; then echo "{IN_HOME}" >&2; sleep {linger}; exit 1; fi; exec "$@""#
-    )
-}
-
 /// The variable a sprouted session reads its first words from, with its
 /// `=`.
 const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
@@ -1339,7 +1331,7 @@ pub fn command(first_words: &str, seed: Option<&str>) -> Vec<String> {
     let mut said = vec![
         "sh".to_owned(),
         "-c".to_owned(),
-        guard(LINGER),
+        guards::guard(LINGER),
         "sprout".to_owned(),
         "env".to_owned(),
         format!("{FIRST_TEXT}{first_words}"),
@@ -2022,6 +2014,7 @@ fn stays(folder: &Path, home: &Path, disk: &impl Disk) -> bool {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use super::guards::guard;
     use super::*;
     use crate::wire::{Reply, Response};
     use std::collections::{BTreeMap, BTreeSet};
