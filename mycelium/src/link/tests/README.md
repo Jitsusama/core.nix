@@ -194,7 +194,9 @@ grow no further. An area of more than one file is a folder, and
   more lines than go and a line left that went, each by its red's
   words; and that a catch-up leaves a line under an address one
   session long out of reach holds though another that answers to it
-  ended.
+  ended. And that a link which opens on the words the last link's
+  record names, ten thousand of them, and ends before a catch-up of
+  its own leaves that record whole and says none let go.
 - `catch_up_week.rs`: that a catch-up reads no line sent over a week
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link
