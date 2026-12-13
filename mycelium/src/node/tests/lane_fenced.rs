@@ -308,8 +308,10 @@ async fn a_lane_in_a_hold_its_node_started_in_the_agent_fence_is_refused_as_fenc
 // A session whose account is its own parks with its marker in that
 // account, where the node doesn't read, so no park of it stood for
 // the gathering, which let go of every sense it held as its program
-// quit. The node's own mark that it kept the presence for the parked
-// hold is the same park, and holds its senses at its hold's fence.
+// quit. The node marks beside the hold that it kept the presence for
+// the parked hold, so a node started after it takes that presence up
+// again; that mark is the node's own word of the same park, and holds
+// its senses at its hold's fence.
 #[tokio::test]
 async fn a_lane_its_node_kept_parked_keeps_its_senses_while_its_hold_is_parked() {
     let dir = tempfile::tempdir().expect("a temporary folder");

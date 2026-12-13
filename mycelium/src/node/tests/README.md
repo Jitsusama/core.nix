@@ -385,7 +385,10 @@ areas sharing one would hide one from a reader:
   stand name, and one a single presence names is told all the same.
   A lane whose presence reads as of a process that
   ended, as one a node before this kept, senses nothing until its
-  process presents it, and no sense of a parked lane is gathered.
+  process presents it, and no sense of a parked lane is gathered. A
+  lane whose account is its own, whose presence its node kept for a
+  parked hold, keeps the senses it held at its hold's fence while
+  that hold stays parked, the node's mark standing for its park.
 - `shares_quest.rs`: a share of a quest made on a room that a seat
   there asks of its own node's worker socket. The node shares one
   whose record is a folder of its own quests, with its handover
