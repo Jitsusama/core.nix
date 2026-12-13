@@ -79,7 +79,12 @@ new, through no link, under a name of its own, so one the path unit
 starts beside a switch's takes nothing of the other's, and takes away a
 copy it can't finish. Nothing in the documents is read unless it is a
 plain file, so a record or a page that is a pipe, a device or a folder is
-said and never waited on. A switch goes on past that code alone, saying
+said and never waited on, and no more of a record than 4 MB or of a page
+than 32 MB, so one that says it is vast is said as too large and never
+read. A build stopped by a signal takes away the copy it was making, and
+one that writes a file takes away the copies of it that builds killed
+outright left, each by its build's number, never a running build's. A
+switch goes on past that code alone, saying
 in a line of its own that the home wasn't built and the last one still
 serves, or that no home is built yet, or that it was built past what the
 builder said, and that
@@ -102,6 +107,7 @@ Python's own words, one line naming the file and what the system says
 | a link, a folder or an unopened file at a copy's name   | sessions' | goes round it, or says   |
 | a page whose copy's name would be too long              | sessions' | says it, keeps the strip |
 | a link on a page's path that leads back to itself       | sessions' | says it, keeps the strip |
+| a record or a page larger than its most                | sessions' | says it, never reads it  |
 | a page under what is no folder                          | sessions' | reads it as no page      |
 | a page in a folder the account may not write            | sessions' | says it, keeps the strip |
 | a record the account may not read                       | sessions' | says it, keeps the home  |

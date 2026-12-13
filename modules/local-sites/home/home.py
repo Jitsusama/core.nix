@@ -63,13 +63,26 @@ if need be.
 import html
 import json
 import re
+import signal
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from faults import DEEPEST, KINDS, PLAIN, deep, ours, quoted, unlisted, unwritable
-from laying import CLOSE, OPEN, RECORD, judged, lay_all, read, restrip, served, stay
+from laying import (
+    CLOSE,
+    MOST_PAGE,
+    MOST_RECORD,
+    OPEN,
+    RECORD,
+    judged,
+    lay_all,
+    read,
+    restrip,
+    served,
+    stay,
+)
 
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
 # Where the shell's sites go, from this marker to the end of its main.
@@ -449,7 +462,7 @@ def recorded(record: Path) -> list[Any]:
     only as a plain file, since a pipe nobody writes to never ends.
     """
     try:
-        found = json.loads(read(record.resolve()).decode("utf-8"))
+        found = json.loads(read(record.resolve(), MOST_RECORD).decode("utf-8"))
     except FileNotFoundError:
         found = {"sites": []}
     rows = found.get("sites") if isinstance(found, dict) else None
@@ -482,7 +495,7 @@ def own_scripts(root: Path, sites: list[Site]) -> list[str]:
             if path is None:
                 continue
             try:
-                text = read(path).decode("utf-8", errors="replace")
+                text = read(path, MOST_PAGE).decode("utf-8", errors="replace")
             except FileNotFoundError, NotADirectoryError:
                 continue
             except OSError as error:
@@ -713,7 +726,14 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     return said + (f"; homes left to the declared sites: {left}" if taken else ""), whole
 
 
+def stopped(number: int, _: object) -> None:
+    """End a build a signal stops as one that exits, so the copy it was making is taken away."""
+    sys.exit(128 + number)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, stopped)
+    signal.signal(signal.SIGHUP, stopped)
     # The program, its two folders and the theme, then the declared rows when given.
     given, with_rows = 4, 5
     if len(sys.argv) not in {given, with_rows}:

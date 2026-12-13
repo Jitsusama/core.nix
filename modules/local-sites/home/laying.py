@@ -3,10 +3,13 @@
 The sites' folder is the sessions' to write, so what stands at a name there
 is theirs, and may neither end a build nor stall one nor lead it elsewhere.
 Nothing there is read unless it is a plain file, opened through no link and
-without waiting (read), so a pipe, a device or a link at a name costs a line
-at most. A file is written as a copy beside it, made new and through no link
-under a name of the build's own, and moved over it; a copy whose write or
-move fails is taken away (write). What can't be written, or taken away, is
+without waiting, and no more of it than a most (read), so a pipe, a device, a
+link or a file that says it is vast costs a line at most. A file is written
+as a copy beside it, made new and through no link under a name of the
+build's own, and moved over it; a copy that isn't moved is taken away,
+whether the build failed there or was stopped, and the copies builds killed
+outright left of a file are swept as it is written (write, sweep). What
+can't be written, or taken away, is
 said in one line and passed over (lay), in the home's own words, so every
 system says one line; a build that passed files over says last that each
 stays, until when, and what builds it again (stay). A page's strip is put in
@@ -29,6 +32,7 @@ page's strip by these, and reads every file under the folder by read.
 
 import contextlib
 import errno
+import glob
 import os
 import re
 import stat
@@ -68,6 +72,10 @@ MENDS = "the machine's to mend (its disk or its limits), and nothing in the fold
 READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 # How a copy is made: new, so never one planted there, and through no link.
 MAKE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+# The most of a file under the folder that is read, in bytes: a record, which
+# holds a row a site, and a page, which a strip is written into. Each is far
+# past any the sessions have written, and far under what a build may hold.
+MOST_RECORD, MOST_PAGE = 4 << 20, 32 << 20
 # What builds the home again whatever went wrong, which the step at a switch says too.
 START = "`systemctl --user start local-sites-home` builds it again"
 
@@ -178,21 +186,24 @@ def judged(path: Path, name: str, error: OSError, to: str = "write over") -> The
     return fault
 
 
-def read(path: Path) -> bytes:
-    """Read a file under the sites' folder whole, only where it is a plain file.
+def read(path: Path, most: int) -> bytes:
+    """Read a file under the sites' folder whole, only where it is a plain file no larger than most.
 
     It is opened only once lstat says so, and judged again once open, since
     what stands at a name can change between the two. Anything else is
     refused in the home's words, and nothing there is refused as the system
-    does.
+    does. A file past the most is refused unread, since one that says it is
+    vast, as a sparse one may, would be read into more memory than there is.
     """
-    mode = path.lstat().st_mode
-    if stat.S_ISREG(mode):
+    found = path.lstat()
+    if stat.S_ISREG(found.st_mode) and found.st_size <= most:
         with os.fdopen(os.open(path, READ), "rb") as file:
-            mode = os.fstat(file.fileno()).st_mode
-            if stat.S_ISREG(mode):
-                return file.read()
-    raise StandingError(errno.EINVAL, worded(mode))
+            found = os.fstat(file.fileno())
+            if stat.S_ISREG(found.st_mode) and len(data := file.read(most + 1)) <= most:
+                return data
+    if stat.S_ISREG(found.st_mode):
+        raise StandingError(errno.EFBIG, f"it is larger than {most >> 20} MB")
+    raise StandingError(errno.EINVAL, worded(found.st_mode))
 
 
 def same(path: Path, data: bytes) -> bool:
@@ -205,7 +216,8 @@ def same(path: Path, data: bytes) -> bool:
     """
     try:
         found = path.lstat()
-        return stat.S_ISREG(found.st_mode) and found.st_size == len(data) and read(path) == data
+        sized = stat.S_ISREG(found.st_mode) and found.st_size == len(data)
+        return sized and read(path, len(data)) == data
     except FileNotFoundError:
         return False
     except OSError as error:
@@ -219,7 +231,8 @@ def make(fresh: Path, data: bytes) -> None:
 
     Its name is the build's own number, which a build killed before can
     have left a copy under, so what stands there is taken away once and the
-    copy made again. What can't be taken away is said by the copy's name.
+    copy made again. What can't be taken away is said by the copy's name,
+    quoted as any name a session chose is, since a page's is part of it.
     """
     try:
         made = os.open(fresh, MAKE, 0o666)
@@ -227,12 +240,42 @@ def make(fresh: Path, data: bytes) -> None:
         try:
             fresh.unlink()
         except OSError as error:
-            if said := stands(fresh, f"at its copy's name, {fresh.name}"):
+            if said := stands(fresh, f"at its copy's name, {quoted(fresh.name)}"):
                 raise StandingError(error.errno, said) from error
             raise
         made = os.open(fresh, MAKE, 0o666)
     with os.fdopen(made, "wb") as copy:
         copy.write(data)
+
+
+def running(number: int) -> bool:
+    """Whether a process of this number may be running, so only one surely gone is not."""
+    try:
+        os.kill(number, 0)
+    except ProcessLookupError:
+        return False
+    except OSError, OverflowError:
+        return True
+    return True
+
+
+def sweep(path: Path) -> None:
+    """Take away the copies of a file that builds no longer running left beside it.
+
+    A build killed outright leaves its copy, under its own number, which no
+    later build makes its copies by. A copy is taken away only where its
+    number is no running process's, so never a copy of a build still going.
+    What the sessions keep from being taken away stays, unsaid, since it is
+    in no file's way.
+    """
+    for copy in path.parent.glob(f".{glob.escape(path.name)}.*.new"):
+        number = copy.name[len(path.name) + 2 : -len(".new")]
+        if number.isascii() and number.isdigit() and not running(int(number)):
+            try:
+                copy.unlink(missing_ok=True)
+            except OSError as error:
+                if theirs(copy, error, "take away") is None:
+                    raise
 
 
 def write(path: Path, text: str) -> None:
@@ -241,21 +284,26 @@ def write(path: Path, text: str) -> None:
     It writes a copy beside the file and moves it over, so the server never
     sends a page half written. The copy's name is this build's own, since the
     path unit can start a build beside a switch's, and two writing under one
-    name take each other's copy away. A copy that can't be written whole or
-    moved is taken away, so no failed build leaves one.
+    name take each other's copy away. A copy that isn't moved is taken
+    away, whether its write or its move failed or the build was stopped
+    there, so no build that ends leaves one; a file that is written has the
+    copies swept that builds killed outright left of it.
     """
     data = text.encode()
     if same(path, data):
         return
+    sweep(path)
     fresh = path.with_name(f".{path.name}.{os.getpid()}.new")
+    moved = False
     try:
         make(fresh, data)
         fresh.replace(path)
-    except OSError:
+        moved = True
+    finally:
         # What stood there and couldn't be taken away stays, and is said.
-        with contextlib.suppress(OSError):
-            fresh.unlink()
-        raise
+        if not moved:
+            with contextlib.suppress(OSError):
+                fresh.unlink()
 
 
 def gone(path: Path) -> bool:
@@ -369,7 +417,7 @@ def restrip(path: Path, name: str, block: str) -> str | None:
     left to end the build.
     """
     try:
-        fresh = stripped(read(path).decode("utf-8"), block)
+        fresh = stripped(read(path, MOST_PAGE).decode("utf-8"), block)
         if fresh is None:
             return "it has no skip link and no <body> on a line of its own for one to follow"
         write(path, fresh)
