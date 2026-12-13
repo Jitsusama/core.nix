@@ -21,7 +21,8 @@
   of the file's own; and a repository's owner and name are held as the node holds each;
   and a to-do a session on another machine says in its presence is told beside the folder's,
   laid and worded as one, only where it names the quest its session has loaded and among
-  the first sixteen its presence says, the journal told once of a session saying more, a
+  the first sixteen its presence says, the journal told once a run of a session saying more,
+  by its address only where that has an address's shape, and of sixty-four sessions at most, a
   boot, a switch or a sign-in it waits on judged as this machine gives it only where it
   names this machine as the node does, and a file, a device or a switch to a commit never
   looked for here, its owner said with the machine its session runs on, its check

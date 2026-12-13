@@ -10,6 +10,10 @@
 //! folder's ([`beside`]). A session says only what it raised for the
 //! quest it has loaded, so an item that names another quest is passed
 //! over, and so are those past the first [`MOST`] one presence says.
+//! Both quests are that session's own word, so this holds one presence
+//! to one quest at a time, the one Agents shows for it, and proves
+//! nothing of a session that says another's quest as the one it has
+//! loaded: only the folder's keys are safe from one.
 //!
 //! An item says how it will be known done, and ready, in one word each
 //! (`done`, `readyBy`): `person`, `check`, or `signal:` and a signal's
@@ -19,8 +23,9 @@
 //! or a sign-in here, and only of an item that names this machine as
 //! where he does it, by the name the node gives it: one that names
 //! another machine, or none, waits on that machine's boot, not this
-//! one's. A file, a device and a switch to a commit are
-//! not among them: a path is its sayer's machine's, and judged here
+//! one's. That reads what an item means and fences nothing: a session
+//! that knows this machine's name can say it. A file, a device and a
+//! switch to a commit are not among them: a path is its sayer's machine's, and judged here
 //! each would tell a session elsewhere what this machine holds (a file
 //! at a path, a device by part of its name, a commit in its core) and
 //! have it stat, read and fetch at that session's word; an item
@@ -62,9 +67,18 @@ const AS_SAID: [&str; 12] = [
 ];
 
 /// The most to-dos read of one session's presence, the most its harness
-/// says there: those past them are passed over, so a presence can't
-/// have this machine weigh a list without end at each tick.
+/// says there: those past them are passed over, so one presence lays
+/// at most that many rows.
 const MOST: usize = 16;
+
+/// The most letters an address has, as the agents daemon holds one
+/// (modules/agents/src/address.rs): one longer, or of anything but ASCII letters and
+/// digits, is a session's own word and never said to the journal.
+const ADDRESS_MOST: usize = 12;
+
+/// The most sessions the journal is told of in one run of the daemon,
+/// so sessions elsewhere can't fill it by saying more each.
+const TOLD_MOST: usize = 64;
 
 /// The node's sessions as its watch last said them, and the to-dos
 /// those on other machines say.
@@ -72,8 +86,14 @@ const MOST: usize = 16;
 pub struct Said {
     sessions: Held,
     todos: Vec<ToDo>,
-    /// The addresses of the sessions saying more than [`MOST`].
-    over: BTreeSet<String>,
+    /// This machine's name, as the node last said it of a session here:
+    /// kept once heard, so a far to-do's signals don't come and go with
+    /// the sessions of this machine.
+    home: Option<String>,
+    /// The sessions the journal was told say more than [`MOST`], by
+    /// address, each once a run of the daemon; one whose address has no
+    /// address's shape is told of as none, once for them all.
+    told: BTreeSet<String>,
     /// What is to be told the journal of them, not yet taken.
     lines: Vec<String>,
 }
@@ -90,22 +110,39 @@ impl Said {
             return false;
         }
         let sessions: Vec<&Value> = self.sessions.records().map(|(_, one)| one).collect();
-        let (todos, over) = todos(&sessions);
-        for address in over.difference(&self.over) {
-            self.lines.push(format!(
-                "the session {address} on another machine says more than {MOST} to-dos, and \
-                 those past its first {MOST} aren't listed"
-            ));
+        if let Some(name) = home_of(&sessions) {
+            self.home = Some(name.to_owned());
         }
-        self.over = over;
+        let (todos, over) = todos(&sessions, self.home.as_deref());
+        for address in over {
+            if self.told.len() > TOLD_MOST || !self.told.insert(address.clone()) {
+                continue;
+            }
+            self.lines.push(if self.told.len() > TOLD_MOST {
+                format!(
+                    "more than {TOLD_MOST} sessions on other machines have said more than \
+                     {MOST} to-dos, and no more of them are told of until this starts again"
+                )
+            } else if address.is_empty() {
+                format!(
+                    "a session on another machine whose address isn't one says more than \
+                     {MOST} to-dos, and those past its first {MOST} aren't listed"
+                )
+            } else {
+                format!(
+                    "the session {address} on another machine says more than {MOST} to-dos, \
+                     and those past its first {MOST} aren't listed"
+                )
+            });
+        }
         let changed = todos != self.todos;
         self.todos = todos;
         changed
     }
 
     /// What there is to tell the journal since this was last asked: a
-    /// line for each session newly saying more than are listed, said
-    /// once while it does.
+    /// line for each session first saying more than are listed, said
+    /// once a run of the daemon, of [`TOLD_MOST`] sessions at most.
     pub fn told(&mut self) -> Vec<String> {
         std::mem::take(&mut self.lines)
     }
@@ -121,13 +158,10 @@ impl Said {
 /// that still runs is heard over one that ended, and otherwise the first
 /// by its record's key, the order [`Said`] holds them in, so whose is
 /// heard never moves with the order a node says its sessions in. With
-/// them, the addresses of the sessions that said more than [`MOST`].
-fn todos(sessions: &[&Value]) -> (Vec<ToDo>, BTreeSet<String>) {
-    let here = |session: &&&Value| session.get("here") == Some(&Value::Bool(true));
-    // This machine's name as the node says it, of any session here.
-    let home = (sessions.iter().filter(here))
-        .find_map(|session| session.get("machine")?.as_str())
-        .filter(|name| !name.is_empty());
+/// them, the addresses of the sessions that said more than [`MOST`],
+/// each as it may be said: nothing for one that has no address's shape.
+/// `home` is this machine's name as the node says it.
+fn todos(sessions: &[&Value], home: Option<&str>) -> (Vec<ToDo>, BTreeSet<String>) {
     let mut said: BTreeMap<String, (bool, ToDo)> = BTreeMap::new();
     let mut over = BTreeSet::new();
     let far = |session: &&&Value| session.get("here") == Some(&Value::Bool(false));
@@ -135,7 +169,8 @@ fn todos(sessions: &[&Value]) -> (Vec<ToDo>, BTreeSet<String>) {
         let gone = ended(session);
         let (todos, more) = said_by(session, gone, home);
         if more {
-            over.insert(text_at(session, "/address").to_owned());
+            let address = Some(text_at(session, "/address")).filter(|one| shaped(one));
+            over.insert(address.unwrap_or_default().to_owned());
         }
         for todo in todos {
             let stands = said.get(&todo.key).is_some_and(|(ended, _)| !ended || gone);
@@ -150,6 +185,24 @@ fn todos(sessions: &[&Value]) -> (Vec<ToDo>, BTreeSet<String>) {
 /// The words at `at` in a session's record, or none.
 fn text_at<'a>(session: &'a Value, at: &str) -> &'a str {
     session.pointer(at).and_then(Value::as_str).unwrap_or("")
+}
+
+/// This machine's name as the node says it: the machine of the first
+/// session here that names one.
+fn home_of<'a>(sessions: &[&'a Value]) -> Option<&'a str> {
+    let here = |session: &&&Value| session.get("here") == Some(&Value::Bool(true));
+    let named = |session: &&'a Value| {
+        let name = session.get("machine")?.as_str()?;
+        Some(name).filter(|name| !name.is_empty())
+    };
+    sessions.iter().filter(here).find_map(named)
+}
+
+/// Whether `address` has an address's shape: ASCII letters and digits,
+/// [`ADDRESS_MOST`] at most.
+fn shaped(address: &str) -> bool {
+    (1..=ADDRESS_MOST).contains(&address.len())
+        && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
 /// Those of `far` that no to-do of this machine's folder is keyed as.
@@ -182,7 +235,8 @@ struct Sayer<'a> {
 /// The first [`MOST`] to-dos one session's presence says, each owned by
 /// that session, and whether it says more. Its quest is the one its
 /// presence says it has loaded, as the agents daemon reads it: its
-/// questInfo's id, else the older `quest`.
+/// questInfo's id where that is words, an empty one being no quest,
+/// else the older `quest`.
 fn said_by(session: &Value, gone: bool, home: Option<&str>) -> (Vec<ToDo>, bool) {
     let Some(items) = session.pointer("/presence/toDos").and_then(Value::as_array) else {
         return (Vec::new(), false);
@@ -195,12 +249,10 @@ fn said_by(session: &Value, gone: bool, home: Option<&str>) -> (Vec<ToDo>, bool)
     if gone {
         owner["state"] = json!("ended");
     }
-    let loaded = text("/presence/questInfo/id");
-    let quest = if loaded.is_empty() {
-        text("/presence/quest")
-    } else {
-        loaded
-    };
+    let words = |at: &str| session.pointer(at).and_then(Value::as_str);
+    let quest = words("/presence/questInfo/id")
+        .or_else(|| words("/presence/quest"))
+        .unwrap_or_default();
     let sayer = Sayer { owner, quest, home };
     let todos = (items.iter().take(MOST))
         .filter_map(|item| laid(item, &sayer))

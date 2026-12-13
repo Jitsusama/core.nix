@@ -27,7 +27,7 @@ fn listed(sessions: &[Value]) -> Vec<ToDo> {
     let home = home();
     let mut heard: Vec<&Value> = sessions.iter().collect();
     heard.push(&home);
-    todos(&heard).0
+    todos(&heard, home_of(&heard)).0
 }
 
 fn sign_in() -> Value {
@@ -190,21 +190,54 @@ fn a_signal_is_laid_only_of_an_item_that_names_this_machine() {
         let todo = &heard(&sessions)[0];
         (todo.item.get("doneWhen").is_some(), todo.judged())
     };
-    let alone = |sessions: &[Value]| todos(&sessions.iter().collect::<Vec<_>>()).0;
+    let alone = |sessions: &[Value]| {
+        let heard: Vec<&Value> = sessions.iter().collect();
+        todos(&heard, home_of(&heard)).0
+    };
     assert_eq!(
         [Some("laptop"), Some("LapTop")].map(|name| judged(name, listed)),
         [(true, true); 2],
         "one naming this machine, in any case, waits on what this machine gives"
     );
     assert_eq!(
-        [Some("harbour"), Some("lap"), None].map(|name| judged(name, listed)),
-        [(false, false); 3],
+        [Some("harbour"), Some("lap"), Some("laptop2"), None].map(|name| judged(name, listed)),
+        [(false, false); 4],
         "one naming its own machine, another or none waits on no boot or sign-in here"
     );
     assert_eq!(
         judged(Some("laptop"), alone),
         (false, false),
         "nor does any while the node names no session of this machine's"
+    );
+}
+
+#[test]
+fn this_machines_name_is_the_first_a_session_here_says_and_is_kept_once_heard() {
+    let mut unnamed = home();
+    unnamed["key"] = json!("session:s-AAAAAA");
+    unnamed["machine"] = json!("");
+    let home = home();
+    assert_eq!(
+        home_of(&[&unnamed, &home]),
+        Some("laptop"),
+        "a session here that names no machine hides no later one that does"
+    );
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let judged = |said: &Said| said.todos().iter().map(ToDo::judged).collect::<Vec<_>>();
+    let mut said = Said::default();
+    let _ = said.heard(&json!({"id": 2, "records": [session]}));
+    assert_eq!(
+        judged(&said),
+        [false],
+        "none is judged before the name is heard"
+    );
+    let _ = said.heard(&json!({"id": 2, "records": [session, home]}));
+    assert_eq!(judged(&said), [true], "one is once a session here names it");
+    let changed = said.heard(&json!({"id": 2, "records": [session]}));
+    assert_eq!(
+        (changed, judged(&said)),
+        (false, vec![true]),
+        "and stays so, unmoved, once this machine's sessions have gone"
     );
 }
 
@@ -228,6 +261,12 @@ fn an_item_of_another_quest_than_its_session_has_loaded_is_passed_over() {
         ["QEST-2-SHOAL:sign-in"],
         "which is its questInfo's where it says one"
     );
+    session["presence"]["questInfo"] = json!({"id": ""});
+    assert_eq!(
+        keys(&session),
+        Vec::<String>::new(),
+        "an empty one is no quest, as the agents daemon reads it, whatever the older says"
+    );
     for said in ["questInfo", "quest"] {
         session["presence"].as_object_mut().unwrap().remove(said);
     }
@@ -238,45 +277,97 @@ fn an_item_of_another_quest_than_its_session_has_loaded_is_passed_over() {
     );
 }
 
-#[test]
-fn only_the_first_sixteen_one_presence_says_are_listed_and_the_journal_told_once() {
-    let items = |count: usize| -> Value {
-        let numbered = |at: usize| {
-            let mut item = sign_in();
-            item["id"] = json!(format!("item-{at:02}"));
-            item
-        };
-        (0..count).map(numbered).collect()
+/// As many items as `ids`, each named item- and its number.
+fn items(ids: impl Iterator<Item = usize>) -> Value {
+    let numbered = |at: usize| {
+        let mut item = sign_in();
+        item["id"] = json!(format!("item-{at:02}"));
+        item
     };
-    let session = far("SKIFF1", &items(17));
+    ids.map(numbered).collect()
+}
+
+const OVER: &str = "the session SKIFF1 on another machine says more than 16 to-dos, and \
+                    those past its first 16 aren't listed";
+
+#[test]
+fn only_the_first_sixteen_one_presence_says_are_listed() {
+    // Said last first, so the first said aren't the lowest keys.
+    let mut said = items((0..17).rev());
+    said[3] = json!("no to-do");
+    let session = far("SKIFF1", &said);
+    let keys: Vec<String> = (listed(&[session]).into_iter().map(|todo| todo.key)).collect();
+    assert_eq!(
+        (
+            keys.len(),
+            keys.first().map(String::as_str),
+            keys.last().map(String::as_str)
+        ),
+        (15, Some("QEST-1-REEF:item-01"), Some("QEST-1-REEF:item-16")),
+        "the first sixteen it says, a to-do or not, and never the seventeenth: {keys:?}"
+    );
+}
+
+#[test]
+fn the_journal_is_told_once_a_run_of_a_session_that_says_more() {
+    let session = far("SKIFF1", &items(0..17));
     let mut said = Said::default();
     assert!(said.heard(&whole(&session)), "its to-dos are judged");
-    let keys: Vec<&str> = said.todos().iter().map(|todo| todo.key.as_str()).collect();
-    assert_eq!(
-        (keys.len(), keys.first(), keys.last()),
-        (
-            16,
-            Some(&"QEST-1-REEF:item-00"),
-            Some(&"QEST-1-REEF:item-15")
-        ),
-        "the first sixteen as it says them, and not the seventeenth"
-    );
-    let line = "the session SKIFF1 on another machine says more than 16 to-dos, and those \
-                past its first 16 aren't listed";
-    assert_eq!(said.told(), [line], "the journal is told of it");
-    let mut again = session["presence"].clone();
-    again["toDos"][16]["title"] = json!("Moved");
-    let _ = said.heard(&change(&session, &json!({"presence": again})));
-    assert_eq!(said.told(), Vec::<String>::new(), "once while it says more");
-    let fewer = json!({"session": "s-SKIFF1", "quest": "QEST-1-REEF", "toDos": items(16)});
-    let _ = said.heard(&change(&session, &json!({"presence": fewer})));
+    assert_eq!(said.told(), [OVER], "the journal is told of it");
+    let fewer = json!({"session": "s-SKIFF1", "quest": "QEST-1-REEF", "toDos": items(0..16)});
+    for _ in 0..3 {
+        let _ = said.heard(&change(&session, &json!({"presence": fewer})));
+        let _ = said.heard(&whole(&session));
+    }
     assert_eq!(
         said.told(),
         Vec::<String>::new(),
-        "nothing of one that says sixteen"
+        "and not again, however often it says sixteen and then more"
     );
-    let _ = said.heard(&whole(&session));
-    assert_eq!(said.told(), [line], "and again once it says more anew");
+}
+
+#[test]
+fn an_address_that_is_none_is_never_said_to_the_journal() {
+    let mut said = Said::default();
+    for (at, address) in ["X\n<2>forged", "ABCDEFGHIJKLM", "", "caf\u{e9}"]
+        .iter()
+        .enumerate()
+    {
+        let mut session = far("SKIFF1", &items(0..17));
+        session["key"] = json!(format!("session:odd-{at}"));
+        session["address"] = json!(address);
+        let _ = said.heard(&whole(&session));
+    }
+    assert_eq!(
+        said.told(),
+        [
+            "a session on another machine whose address isn't one says more than 16 to-dos, \
+          and those past its first 16 aren't listed"
+        ],
+        "one with a line break, too long, empty or of other letters is told of once, unnamed"
+    );
+}
+
+#[test]
+fn the_journal_is_told_of_sixty_four_sessions_a_run_and_then_that_no_more_are() {
+    let mut said = Said::default();
+    let mut lines = Vec::new();
+    for at in 0..70 {
+        let session = far(&format!("SKIFF{at:02}"), &items(0..17));
+        let _ = said.heard(&whole(&session));
+        lines.extend(said.told());
+    }
+    assert_eq!(
+        (lines.len(), lines[63].as_str(), lines[64].as_str()),
+        (
+            65,
+            "the session SKIFF63 on another machine says more than 16 to-dos, and those \
+             past its first 16 aren't listed",
+            "more than 64 sessions on other machines have said more than 16 to-dos, and no \
+             more of them are told of until this starts again"
+        ),
+        "sixty-four, then one line that no more are told of, then nothing"
+    );
 }
 
 #[test]

@@ -263,11 +263,11 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
     );
 }
 
-// A presence may say any number of to-dos, and each is weighed at each
-// tick: only its first sixteen are, and the journal is told the rest
-// aren't listed.
+// A presence may say any number of to-dos: only its first sixteen are
+// listed (far.rs's own cases), and what the daemon makes of that is said
+// to its journal, at warning.
 #[test]
-fn only_the_first_sixteen_a_presence_says_are_told_and_the_journal_is_told_so() {
+fn the_journal_is_told_of_a_session_that_says_more_than_are_listed() {
     let dir = tempfile::tempdir().unwrap().keep();
     let says = node(&dir.join("node.sock"));
     let items: Vec<Value> = (0..17)
@@ -275,22 +275,9 @@ fn only_the_first_sixteen_a_presence_says_are_told_and_the_journal_is_told_so() 
         .collect();
     says.send(elsewhere(&json!(items)))
         .expect("the stand-in node runs");
-    let (daemon, journal) = following_heard(dir, &json!([]));
-    let mut client = daemon.client();
-    let mut held = BTreeMap::new();
-    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
-    told(&mut client, &mut held, |held| {
-        held.contains_key("to-do:QEST-F:item-15")
-    });
-    let listed = (held.keys().filter(|key| key.starts_with("to-do:QEST-F:"))).count();
-    assert_eq!(
-        (listed, held.contains_key("to-do:QEST-F:item-16")),
-        (16, false),
-        "the first sixteen it says, and not the seventeenth: {:?}",
-        held.keys()
-    );
-    // The line was said before the sixteen were told; the wait only
-    // bounds how long a daemon that never says it is waited on.
+    let (_daemon, journal) = following_heard(dir, &json!([]));
+    // The wait only bounds how long a daemon that never says it is
+    // waited on.
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut lines = Vec::new();
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
@@ -306,8 +293,8 @@ fn only_the_first_sixteen_a_presence_says_are_told_and_the_journal_is_told_so() 
     assert_eq!(
         lines.last().map(String::as_str),
         Some(
-            "<4>the session SKIFF1 on another machine says more than 16 to-dos, and those \
-             past its first 16 aren't listed"
+            "<4>the session SKIFF1 on another machine says more than 16 to-dos, and those past \
+             its first 16 aren't listed"
         ),
         "the journal is told, at warning: {lines:?}"
     );
