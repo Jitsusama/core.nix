@@ -177,7 +177,15 @@ fn a_released_command_is_kept_from_the_machines_own_rows_beside_the_lists() {
         &[Path::new("--ro-bind"), null, &home.join(".own-file")],
     );
     // What the list names is hidden as before, the row both name among
-    // it, and a row whose place isn't there is passed by.
+    // it, and a row whose place isn't there is passed by, the journal
+    // saying so of that row alone.
+    let logged = running.logged();
+    assert!(
+        logged.contains(&format!(
+            "{SETTING}'s row \".own-absent/\" names nothing that is there"
+        )) && !logged.contains("row \".own-file\" names nothing"),
+        "the journal on a row whose place isn't there: {logged}"
+    );
     let listed = home.join(".secret-folder");
     holds(&args, &[tmpfs, &listed, again, &listed]);
     holds(
@@ -196,13 +204,18 @@ fn a_released_command_is_kept_from_the_machines_own_rows_beside_the_lists() {
 const MISHIDDEN: &str = "a row this machine hides of its own is no path under home: this \
      daemon's journal names it, and no ask mends it; tell your orchestrator, as a finding";
 
+/// The setting a machine's own rows come from, which the journal names.
+const SETTING: &str = "jitsusama.passwords.alsoHidden";
+
 #[test]
 fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
     // Joined to home, such a row hides another place than the one meant,
     // or none, and the command would run with the place meant whole: an
     // absolute path takes home's place, `..` climbs out of it, a folder
-    // with no name is home itself, and `.` first is no form the list's
-    // rows take.
+    // with no name is home itself, `~` and `$` are read as home by a
+    // shell alone, and a `.` or a doubled stroke was more likely mistyped
+    // than meant. The journal names every such row as the daemon starts,
+    // by the setting it came from, the one after the first among them.
     let bash = stored_bash();
     let argv = saying(&bash);
     let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
@@ -212,9 +225,14 @@ fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
         ("asks-own-home", "/"),
         ("asks-own-unnamed", ""),
         ("asks-own-dotted", "./.own-file"),
+        ("asks-own-tilde", "~/.own-file"),
+        ("asks-own-dollar", "$HOME/.own-file"),
+        ("asks-own-dot-last", ".own-folder/."),
+        ("asks-own-dot-within", ".own/./file"),
+        ("asks-own-doubled", ".own//file"),
     ];
     for (test, row) in cases {
-        let running = Running::releasing_hiding(test, &[LISTED], &[".own-file", row]);
+        let running = Running::releasing_hiding(test, &[LISTED], &[".own-file", row, "/another"]);
         let id = "6223456789abcdef0123456789abcdef";
         put_up(&running, id, LISTED, &argv);
         let answered = answer(&running, id);
@@ -227,10 +245,16 @@ fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
             "the answer over {row:?}: {answered}"
         );
         let logged = running.logged();
-        let said = format!("this machine's own hidden row {row:?} is no path under home");
+        for row in [row, "/another"] {
+            let said = format!("{SETTING}'s row {row:?} is no path under home");
+            assert!(
+                logged.contains(&said),
+                "the journal doesn't name the row {row:?} by its setting: {logged}"
+            );
+        }
         assert!(
-            logged.contains(&said),
-            "the journal doesn't name the row {row:?}: {logged}"
+            !logged.contains("row \".own-file\" is no path"),
+            "the journal names a row that is a path under home: {logged}"
         );
         assert!(
             !released(&running),

@@ -2,7 +2,8 @@
 //! the machine first, its command runs in a folder made for it with the
 //! account's home emptied whole and nothing of the daemon's environment,
 //! the folder goes once it's answered, and no yes to it stands, nor does
-//! one standing cover it.
+//! one standing cover it. What a row of the machine's own leads to out of
+//! the home is hidden from it too.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -10,8 +11,10 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::grants::on_main;
+use super::own::pipe;
 use super::{
-    LISTED, answer, holds, put_up_in, put_up_saying, row_of, saying, stored_bash, writable, yes,
+    LISTED, answer, found, holds, put_up_in, put_up_saying, row_of, saying, stored_bash, writable,
+    yes,
 };
 use crate::common::{Running, until};
 
@@ -136,6 +139,63 @@ fn an_ask_from_another_machine_runs_apart_with_the_home_emptied_whole() {
         ],
     );
     until("its folder to go once it's answered", || !folder.exists());
+}
+
+#[test]
+fn an_ask_from_another_machine_is_kept_from_what_the_machines_own_rows_lead_to() {
+    // The home is emptied whole, so only what a row leads to outside it
+    // is left to hide: a link to a file, a link to a folder, a row under
+    // that folder passed by since bubblewrap can't mount inside what it
+    // made empty, and a link to a pipe, which is no file.
+    let running = Running::releasing_hiding(
+        "asks-apart-own",
+        &[LISTED],
+        &[".own-link", ".own-way/", ".own-way/inside", ".own-pipe"],
+    );
+    let home = running.folder.join("home");
+    let outside = running.folder.join("outside-own");
+    std::fs::create_dir_all(outside.join("way")).unwrap();
+    for held in ["file", "way/inside"] {
+        std::fs::write(outside.join(held), "a credential").unwrap();
+    }
+    pipe(&outside.join("pipe"));
+    for (link, to) in [
+        (".own-link", "file"),
+        (".own-way", "way"),
+        (".own-pipe", "pipe"),
+    ] {
+        std::os::unix::fs::symlink(outside.join(to), home.join(link)).unwrap();
+    }
+    let asked = saying(&stored_bash());
+    let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
+    let id = "a423456789abcdef0123456789abcdef";
+    put_up_from(&running, &running.folder, id, &asked);
+    let mut client = running.client();
+    let row = row_of(&mut client, id);
+    client.ask(&yes(&row, 812));
+    let answered = answer(&running, id);
+    assert_eq!(answered["state"], "ran", "the answer: {answered}");
+    let args: Vec<String> = running.bwrapped().lines().map(str::to_owned).collect();
+    let outside = std::fs::canonicalize(outside).unwrap();
+    for held in ["file", "pipe"] {
+        holds(
+            &args,
+            &[
+                Path::new("--ro-bind"),
+                Path::new("/dev/null"),
+                &outside.join(held),
+            ],
+        );
+    }
+    let way = outside.join("way");
+    holds(
+        &args,
+        &[Path::new("--tmpfs"), &way, Path::new("--remount-ro"), &way],
+    );
+    assert!(
+        found(&args, &[&way.join("inside")]).is_none(),
+        "bubblewrap was told to mount inside the folder it made empty: {args:?}"
+    );
 }
 
 #[test]

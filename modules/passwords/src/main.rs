@@ -429,6 +429,21 @@ fn answer_asks(shared: &Shared, given: ManagersFile, words: Option<&str>) -> boo
         .collect();
     let (changed, heard) = mpsc::channel();
     let folder = runtime.join("secret-asks");
+    let passwords = asks::Passwords {
+        shared: Arc::clone(shared),
+        releases: given.releases,
+        references,
+        bwrap,
+        loginctl: given.loginctl,
+        runtime,
+        home: home.clone(),
+        profiles: given.profiles,
+        hidden: given.hidden,
+        also_hidden: given.also_hidden,
+        overlays: given.overlays,
+        seen: std::sync::Mutex::default(),
+    };
+    passwords.says_its_rows();
     let engine = Arc::new(
         Engine::new(
             Setting {
@@ -444,20 +459,7 @@ fn answer_asks(shared: &Shared, given: ManagersFile, words: Option<&str>) -> boo
                 least_shown_ms: Some(secret_asks::engine::LEAST_SHOWN_MS),
                 says_commits: true,
             },
-            Box::new(asks::Passwords {
-                shared: Arc::clone(shared),
-                releases: given.releases,
-                references,
-                bwrap,
-                loginctl: given.loginctl,
-                runtime,
-                home,
-                profiles: given.profiles,
-                hidden: given.hidden,
-                also_hidden: given.also_hidden,
-                overlays: given.overlays,
-                seen: std::sync::Mutex::default(),
-            }),
+            Box::new(passwords),
             changed,
         )
         // Joel's yes stands a week for the same ask from a clean tree on main,

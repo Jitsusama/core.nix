@@ -257,11 +257,11 @@ impl Passwords {
         }
     }
 
-    /// The fence's list as it stands now, the machine's own rows beside
-    /// its, or why an ask is refused.
+    /// The fence's list as it stands now, or why an ask is refused: the
+    /// list's own reasons, or a row of the machine's own that is no path.
     fn fence(&self) -> Result<Fence, &'static str> {
-        let mut fence = Fence::read(self.hidden.as_deref().ok_or(UNFENCED)?)?;
-        fence.home.extend(own::rows(&self.also_hidden)?);
+        let fence = Fence::read(self.hidden.as_deref().ok_or(UNFENCED)?)?;
+        own::rows(&self.also_hidden)?;
         Ok(fence)
     }
 
@@ -342,7 +342,10 @@ impl Passwords {
         let ssh = self.ssh_kept(fence);
         args.extend(Self::ssh(ssh.as_ref()));
         args.extend(self.npmrc(fence));
-        args.extend(self.emptied(fence, ssh.as_ref()));
+        let laid = self.laid(fence, ssh.as_ref());
+        args.extend(self.emptied(fence, &laid));
+        // The machine's own rows come last, over all the list binds back.
+        args.extend(own::hiding(&self.home, &self.also_hidden, laid));
         args
     }
 
@@ -360,19 +363,8 @@ impl Passwords {
     /// hides it, and bubblewrap can't make a file to bind over inside it.
     /// ~/.ssh is made empty again after the list's folders, so only its
     /// own emptying says what it hides, the list naming it or not.
-    fn emptied(&self, fence: &Fence, ssh: Option<&(PathBuf, Vec<PathBuf>)>) -> Vec<OsString> {
-        let ssh = ssh.and_then(|(ssh, kept)| {
-            let kept: Vec<PathBuf> = kept.iter().filter_map(|path| real(path)).collect();
-            Some((real(ssh)?, kept))
-        });
-        let hidden: Vec<PathBuf> = fence
-            .home
-            .iter()
-            .filter_map(|listed| listed.strip_suffix('/'))
-            .filter_map(|named| real(&self.home.join(named)))
-            .filter(|folder| is_folder(folder))
-            .filter(|folder| ssh.as_ref().is_none_or(|(ssh, _)| folder != ssh))
-            .collect();
+    fn emptied(&self, fence: &Fence, laid: &own::Laid) -> Vec<OsString> {
+        let (hidden, ssh) = (&laid.folders, &laid.ssh);
         let mut args: Vec<OsString> = Vec::new();
         let mut empty: Option<Result<PathBuf, String>> = None;
         for listed in &fence.emptied {
@@ -685,7 +677,8 @@ impl Releaser for Passwords {
             let mut args = Vec::new();
             bound(&mut args, "--bind", folder);
             command.args(args);
-            command.args(apart::hiding_outside(&self.home, &fence.home));
+            let rows = [fence.home.as_slice(), self.also_hidden.as_slice()].concat();
+            command.args(apart::hiding_outside(&self.home, &rows));
             folder.clone()
         } else {
             // What it may write comes after what's emptied, so a tree in

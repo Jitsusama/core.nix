@@ -23,6 +23,7 @@ mod fence;
 mod grants;
 mod history;
 mod managers;
+mod own;
 mod watch;
 
 /// The one reference listed, and one that isn't.
