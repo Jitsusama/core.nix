@@ -15,13 +15,13 @@ use crate::tests::{commit, git_in, scratch};
 const HEAD: &str = "19d3faf735635eaed94dbe97c44b0450d4a92668";
 
 /// Main's whole name.
-const MAIN: &str = "414af48a954e7b837326d3226147aac810f8873b";
+pub(super) const MAIN: &str = "414af48a954e7b837326d3226147aac810f8873b";
 
 /// What the head lands as.
-const LANDS: &str = "5f0c1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d";
+pub(super) const LANDS: &str = "5f0c1d2e3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d";
 
 /// The script's yes.
-const KEEPS: &str = "merge-gate: it keeps the counts";
+pub(super) const KEEPS: &str = "merge-gate: it keeps the counts";
 
 /// A change to each of `files`.
 fn change(files: &[&str]) -> Vec<String> {
@@ -29,7 +29,7 @@ fn change(files: &[&str]) -> Vec<String> {
 }
 
 /// An end 1 on `line`, with nothing said above it.
-fn not(line: &str) -> Said {
+pub(super) fn not(line: &str) -> Said {
     Said::Not {
         line: line.to_owned(),
         above: String::new(),
@@ -212,7 +212,7 @@ fn a_yes_of_what_the_head_lands_as_is_told_and_main_is_asked_nothing() {
 /// next of `of_main`, the last of each standing for every ask after,
 /// on a machine that `builds` or doesn't; and how many asks were made
 /// of each.
-fn weighed(
+pub(super) fn weighed(
     of_head: &[&Said],
     of_main: &[&Said],
     builds: bool,
@@ -240,8 +240,8 @@ fn weighed(
 }
 
 /// How a refusal opens.
-const MOVES: &str = "19d3faf73563 moves mycelium/, whose counts only fall, and main's copy of \
-                     mycelium/scripts/merge-gate.sh";
+pub(super) const MOVES: &str = "19d3faf73563 moves mycelium/, whose counts only fall, and main's \
+                                copy of mycelium/scripts/merge-gate.sh";
 
 #[test]
 fn a_line_of_the_heads_is_refused_where_main_is_a_yes_or_ends_on_another_line() {
@@ -314,23 +314,21 @@ fn mains_own_line_and_an_end_that_judged_neither_hold_nothing() {
         "a head that ends on the line main itself ends on was held for main's own red"
     );
     assert_eq!(asks, (1, 1), "main's own red was asked of more than once");
-    for of_main in [&lost, &refuses(MAIN)] {
-        let (neither, asks) = weighed(&[&lost], &[of_main], true);
-        assert!(
-            matches!(&neither, Ok(Some(told))
-                if told.contains("judged nothing of what 19d3faf73563 lands as (it ended 4), and")
-                    && told.contains("of main itself")
-                    && told.ends_with("the counts are unjudged here and hold nothing: say so \
-                         where it lands")),
-            "a script that judged nothing of the head and said no yes of main ({of_main:?}) \
-             held the head, or didn't say how main's ask ended: {neither:?}"
-        );
-        assert_eq!(
-            asks,
-            (1, 1),
-            "an ask that could tell nothing more was made again"
-        );
-    }
+    let (neither, asks) = weighed(&[&lost], &[&lost], true);
+    assert!(
+        matches!(&neither, Ok(Some(told))
+            if told.contains("judged nothing of what 19d3faf73563 lands as (it ended 4), and")
+                && told.contains("judged nothing of main itself (it ended 4)")
+                && told.ends_with("the counts are unjudged here and hold nothing: say so \
+                     where it lands")),
+        "a script that judged nothing of the head or of main held the head, or didn't say \
+         how main's ask ended: {neither:?}"
+    );
+    assert_eq!(
+        asks,
+        (1, 1),
+        "an ask that could tell nothing more was made again"
+    );
 }
 
 #[test]
@@ -398,7 +396,7 @@ const NEWER: &str = "7a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
 /// What a head is told where the script answers `of_head` of what it
 /// lands as and `of_main` of main itself, and main as the script
 /// fetched it has `moved` since or hasn't.
-fn told_over(of_head: &Said, of_main: &Said, moved: bool) -> Result<Option<String>, No> {
+pub(super) fn told_over(of_head: &Said, of_main: &Said, moved: bool) -> Result<Option<String>, No> {
     over(
         HEAD,
         MAIN,
@@ -418,17 +416,36 @@ fn told_over(of_head: &Said, of_main: &Said, moved: bool) -> Result<Option<Strin
 
 #[test]
 fn what_is_said_over_a_main_that_moved_is_told_as_that_and_never_as_mains_own_red() {
-    // The script's line of a commit that doesn't hold main as it
-    // fetched it, which it says of the landing and of the older main.
+    // How the script ends of a commit that doesn't hold main as it
+    // fetched it, the landing and the older main alike: 4, on its line.
     let behind = |sha: &str| {
-        not(&format!(
-            "merge-gate: {} doesn't hold main as it is now, {}",
+        Said::Nothing(format!(
+            "it ended 4, saying «merge-gate: {} doesn't hold main as it is now, {}»",
             short(sha),
             short(NEWER)
         ))
     };
-    let nothing = Said::Nothing("it ended 128".to_owned());
-    for (of_head, of_main) in [(behind(LANDS), behind(MAIN)), (nothing.clone(), nothing)] {
+    // A line of the script's that main itself ends 1 on.
+    let refuses = |sha: &str| not(&format!("merge-gate: counts.sh refuses {}", short(sha)));
+    // Nothing judged of the head beside a line of main's own, and a
+    // line of the head's beside nothing judged of main: each a no
+    // that learnt nothing of the head, over a main that stands.
+    let lost = Said::Nothing("it ended 4".to_owned());
+    let rose = not("merge-gate: a count rose");
+    for (of_head, of_main) in [(&lost, &refuses(MAIN)), (&rose, &lost)] {
+        let stood = told_over(of_head, of_main, false);
+        assert!(
+            stood.as_ref().is_err_and(|no| !no.judged),
+            "a no that learnt nothing of the head, over a main that stands, wasn't said \
+             as that: {stood:?}"
+        );
+    }
+    for (of_head, of_main) in [
+        (behind(LANDS), behind(MAIN)),
+        (refuses(LANDS), refuses(MAIN)),
+        (lost.clone(), refuses(MAIN)),
+        (rose, lost),
+    ] {
         let gone = told_over(&of_head, &of_main, true);
         assert!(
             matches!(&gone, Ok(Some(told)) if told.contains("main has since moved to 7a1b2c3d4e5f")
@@ -437,8 +454,8 @@ fn what_is_said_over_a_main_that_moved_is_told_as_that_and_never_as_mains_own_re
             "what was said over a main that moved wasn't told as that: {gone:?}"
         );
     }
-    // The same two lines over a main that stands are main's own.
-    let stood = told_over(&behind(LANDS), &behind(MAIN), false);
+    // The one line of both over a main that stands is main's own.
+    let stood = told_over(&refuses(LANDS), &refuses(MAIN), false);
     assert!(
         matches!(&stood, Ok(Some(told)) if told.contains("so that is main's own")),
         "a line main itself ends on, over a main that didn't move, wasn't told as its own: \
@@ -552,14 +569,15 @@ fn the_script_is_called_with_no_word_of_passes_and_a_bound_its_caller_may_set() 
 /// A stand-in for the script: it answers `--lists SHA` by the word in
 /// the crate's `verdict` at that commit, as the script reads a file of
 /// the crate's from the folder it runs in, and only of a commit that
-/// holds origin's main where the checkout names one, as the script
-/// does of main as it fetched it.
+/// holds origin's main where the checkout names one: of another it
+/// judges nothing and ends 4, as the script does of main as it
+/// fetched it.
 const STAND_IN: &str = r#"usage="merge-gate: Name the commit by its whole sha: x"
 [ "$1" = --lists ] || { echo "$usage" >&2; exit 1; }
 main=$(git rev-parse -q --verify refs/remotes/origin/main) || main=
 if [ -n "$main" ] && ! git merge-base --is-ancestor "$main" "$2"; then
   echo "merge-gate: $2 doesn't hold main as it is now, $main" >&2
-  exit 1
+  exit 4
 fi
 case "$(git show "$2:./verdict")" in
   yes) echo "merge-gate: $2 keeps the counts" ;;

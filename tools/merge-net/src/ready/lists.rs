@@ -46,6 +46,13 @@
 //!   nothing is asked once more. Still so, the head gets no yes, as a
 //!   no that learnt nothing of it (`stands.rs`): no rise is waved
 //!   through on a fault of the moment, and none is laid to a head.
+//! - Nothing judged of the head beside a line of main's own is read
+//!   the same way, the head asked once more and then given no yes. A
+//!   head can end the script with nothing judged, as by a reader that
+//!   builds past the bound, so while main is red by its own counts a
+//!   rise would else go by unread. Its cost is a head that a machine's
+//!   fault ended, which gets no yes here while the fault lasts, as it
+//!   gets none beside a yes of main.
 //!
 //! The script fetches main itself, so a main that moved since `ready`
 //! read it is one the head's landing doesn't hold, and the script
@@ -53,9 +60,14 @@
 //! older main alike. That is never told as main's own line: main is
 //! not red, it moved. No yes is said over a main that moved
 //! (`stands.rs`), and the weighing made again asks the counts over the
-//! newer, so nothing goes by unjudged. So where no yes was said of
-//! the head, nothing refuses it, and main as the script fetched it is
-//! past the main asked over, that is what is told.
+//! newer, so nothing goes by unjudged. So where no yes was said, of
+//! the head or of main, no refusal judged the head, and main as the
+//! script fetched it is past the main asked over, that is what is
+//! told: a no that learnt nothing of the head would there send its
+//! writer to another machine for a main that is only gone. A no said
+//! beside a yes of main stands as said: main hadn't moved when the
+//! script said that yes, though the head's second ask may have found
+//! it so.
 //!
 //! Asking main is no control for a build: main raises nothing, so the
 //! script builds no reader for it. A machine that builds none of the
@@ -126,9 +138,9 @@ const NAMED: usize = 12;
 pub enum Said {
     /// The commit keeps the counts, in the script's own lines.
     Yes(String),
-    /// It ended 1 with a `line` of its own, held here: a count rises,
-    /// or it judged nothing of the commit, and the line says which,
-    /// often by the lines it said `above` it.
+    /// It ended 1 with a `line` of its own, held here: it refuses the
+    /// commit, as where a count rises, and the line says why, often
+    /// by the lines it said `above` it.
     Not { line: String, above: String },
     /// The script judged nothing, and how it ended.
     Nothing(String),
@@ -283,9 +295,10 @@ pub fn judged(
     }
     let mut of_main = ask(main);
     // One fetch that failed makes the two differ in these ways, so the
-    // one that judged nothing is asked once more.
+    // one that judged nothing is asked once more; a head that judged
+    // nothing beside main's own line is asked again as well.
     match (&of_head, &of_main) {
-        (Said::Nothing(_), Said::Yes(_)) => of_head = ask(&lands),
+        (Said::Nothing(_), Said::Yes(_) | Said::Not { .. }) => of_head = ask(&lands),
         (Said::Not { .. }, Said::Nothing(_)) => of_main = ask(main),
         _ => {}
     }
@@ -338,6 +351,16 @@ pub fn judged(
             "twice, where it says yes of main itself: nothing is judged of the head, so \
              ask once more, and where it ends so again, the head's change is what ends it",
         ),
+        (Said::Nothing(_), mains @ Said::Not { .. }) => no(
+            false,
+            &format!(
+                "twice, where it {}: nothing is judged of the head, and main's own line is \
+                 no yes of it, so ask once more, from another machine where this one can't judge \
+                 it: the script's last line of it, where it said one, names what was missing \
+                 and whose that is to mend",
+                ended(mains, "main itself")
+            ),
+        ),
         (Said::Nothing(_), of_main) => nothing(&format!(
             "and {}, so that is no word of the head's change: the counts are unjudged \
              here and hold nothing: say so where it lands",
@@ -349,10 +372,12 @@ pub fn judged(
 /// [`judged`], of a main that may move while it is asked, `moved`
 /// saying the main the script fetched where that is past `main`. A
 /// yes of the head stands as told, since the script says it only of a
-/// commit that holds main as it fetched it, and so does every
-/// refusal. What else is told, that nothing is held, is told as said
-/// of a main that moved where it did, and never as main's own red
-/// (see the header).
+/// commit that holds main as it fetched it, and so does a refusal
+/// that judged the head, or one said beside a yes of main. What else
+/// is told, that nothing is held or a no that learnt nothing of the
+/// head, is told as said of a main that moved where it did, and
+/// never as main's own red (see the header): such a no would send
+/// the writer to another machine for a main that is only gone.
 pub fn over(
     commit: &str,
     main: &str,
@@ -370,15 +395,16 @@ pub fn over(
         lands,
         &|sha| {
             let said = ask(sha);
-            // A yes of main alone tells nothing: beside it the head
-            // is refused or was judged of nothing, and neither is
-            // an `Ok` here.
+            // A yes of main makes no `Ok`: beside it the head is
+            // refused or was judged of nothing. It keeps that no as
+            // said, though, where main moved (see the header).
             kept.set(kept.get() || matches!(said, Said::Yes(_)));
             said
         },
         builds,
     );
-    if kept.get() || !matches!(told, Ok(Some(_))) {
+    let unjudged = matches!(told, Ok(Some(_)) | Err(No { judged: false, .. }));
+    if kept.get() || !unjudged {
         return told;
     }
     let Some(newer) = moved() else {
@@ -549,3 +575,6 @@ pub fn here(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod unjudged;
