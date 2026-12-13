@@ -483,10 +483,13 @@ fn a_held_ends_refusal_of_a_carry_ordered_back_ends_by_what_it_waits_on_and_who_
 // case that lists the five; the ways that wait and the talks
 // asked to be followed are held by the lines that bound them,
 // since their files are past the length that takes a case: that
-// holds each line written, and nothing of what it does.
+// holds each line written, and nothing of what it does. The last
+// row is no wait of a held end's own: the lines a worker's end
+// holds for a machine a reach holds, bounded by a count apart from
+// the first place's and held by the case that drives it.
 #[test]
 fn each_bound_on_a_held_ends_waits_is_written_where_its_case_or_its_line_is_listed() {
-    const BOUNDS: [(&str, &str); 11] = [
+    const BOUNDS: [(&str, &str); 12] = [
         (
             "link/messages/sent/held_back/tests.rs",
             "fn no_more_words_that_wait_are_read_again_a_minute_than_the_most_and_the_rest_are_set_aside(",
@@ -521,6 +524,10 @@ fn each_bound_on_a_held_ends_waits_is_written_where_its_case_or_its_line_is_list
         (
             "link/declared_heard.rs",
             "fn a_held_end_waits_at_each_of_the_five_places_one_yet_to_declare_itself_waits(",
+        ),
+        (
+            "link/messages/sent/held_back/tests.rs",
+            "async fn lines_held_for_a_hold_are_counted_apart_and_those_past_the_most_are_a_workers(",
         ),
     ];
     for (file, bound) in BOUNDS {
