@@ -2664,10 +2664,9 @@ commit 'test(src): run one that stood no more, and say why'
 expect 0 main stood-ignored-slashed "stood, changed, not run here: still" \
   "and so is one whose ignore a line comment with a shutting mark follows"
 
-# Where nothing is built none is run, and each is said all the same:
-# a head of `test` commits alone that adds no test, whose tree the
-# suite at HEAD runs; one that holds a merge, which is judged by no
-# run; and a change of pins alone.
+# Where nothing is built none is run, and each is said all the same: a
+# head of `test` commits alone that adds no test, whose tree the suite
+# at HEAD runs, and a change of pins alone. No run judges a merge.
 git checkout -q -b stood-lone main
 relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
 commit 'test(src): ask more of one that stood'
@@ -2679,26 +2678,27 @@ if [[ -e ${work}/built-for ]]; then
   echo "FAIL nothing is built for a head of test commits alone that adds no test" >&2
   failed=1
 fi
-stood_end="so there's nothing to judge. Named by the plain reading alone: 0."
-expect 0 main stood-lone "${stood_end} Tests that stood, changed: 1." \
+stood_end="Named by the plain reading alone: 0. Tests that stood, changed: 1."
+expect 0 main stood-lone "so there's nothing to judge. ${stood_end}" \
   "and counted in the line that says nothing is judged"
 unsaid main stood-lone "On main's code" "with no word of main's code, where none was built"
 git checkout -q -b stood-aside main
 echo 'aside' > src/aside.txt
 commit 'docs(src): a word aside'
-git checkout -q -b stood-merged words
-git merge -q --no-ff -m 'Merge a word aside' stood-aside
-expect 0 main stood-merged "stood, changed, not run here: still" \
-  "a test that stood is said, and nothing built, where the head holds a merge"
-unsaid main stood-merged "Can't judge" "and the merge is refused by no run"
+mend="Lay the head's commits again on main with no merge among them, and ask again."
+for stood in words stood-lone; do
+  git checkout -q -b "${stood}-merged" "${stood}"
+  git merge -q --no-ff -m 'Merge a word aside' stood-aside
+  expect 2 main "${stood}-merged" "holds merges" "a merge over ${stood}'s changed test is refused"
+  expect 2 main "${stood}-merged" "${mend}" "and the refusal says how ${stood} is laid again"
+done
 git checkout -q -b stood-pinned main
 relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
 printf '%s\n' '#[test]' 'fn spare() {}' >> src/tests.rs
 commit 'test(src): pin that it is spare'
 expect 0 main stood-pinned "stood, changed, not run here: still" \
   "a test that stood is said where a change of pins alone is built no second time"
-expect 0 main stood-pinned \
-  "a second time. Named by the plain reading alone: 0. Tests that stood, changed: 1." \
+expect 0 main stood-pinned "a second time. ${stood_end}" \
   "and counted in the line that says nothing is judged"
 
 # A line of comment or an empty one changed in a test that stood
