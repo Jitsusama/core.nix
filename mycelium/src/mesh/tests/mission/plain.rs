@@ -343,16 +343,16 @@ const MADE_OF: [(char, Option<&str>); 26] = [
 #[test]
 fn a_line_keeps_a_selector_just_where_the_crates_cleaning_of_a_line_keeps_it() {
     let mut lines: Vec<Vec<(char, Option<&str>)>> = MADE_OF.iter().map(|one| vec![*one]).collect();
-    let mut from = 0;
+    // Each round makes the lines one character longer than the last
+    // round's, in their order.
+    let mut last = lines.clone();
     for _ in 0..2 {
-        let upto = lines.len();
-        for at in from..upto {
-            for one in MADE_OF {
-                let longer = lines[at].iter().copied().chain([one]).collect();
-                lines.push(longer);
-            }
-        }
-        from = upto;
+        let longer = |line: &Vec<(char, Option<&'static str>)>| {
+            let line = line.clone();
+            MADE_OF.map(move |one| line.iter().copied().chain([one]).collect::<Vec<_>>())
+        };
+        last = last.iter().flat_map(longer).collect();
+        lines.extend(last.iter().cloned());
     }
     assert_eq!(
         lines.len(),
@@ -365,12 +365,12 @@ fn a_line_keeps_a_selector_just_where_the_crates_cleaning_of_a_line_keeps_it() {
         let said: String = line.iter().map(|(held, _)| *held).collect();
         let holds = |kind: &str| line.iter().any(|(_, named)| *named == Some(kind));
         let selects = said.contains(['\u{fe00}', '\u{fe0f}']);
-        let cleaned = crate::forage::one_line(&said) == said;
+        let untouched = crate::forage::one_line(&said) == said;
         let before = [CONTROL, PARTED, TURNS, TAG]
             .into_iter()
             .find(|kind| holds(kind));
         let fault = before.or_else(|| {
-            if holds(UNSEEN) || !cleaned {
+            if holds(UNSEEN) || !untouched {
                 Some(UNSEEN)
             } else {
                 holds(FORMAT).then_some(FORMAT)
@@ -383,10 +383,10 @@ fn a_line_keeps_a_selector_just_where_the_crates_cleaning_of_a_line_keeps_it() {
                 .map(|kind| format!("mission.purpose {kind}"))
                 .as_deref(),
             "{said:?}, which the cleaning of a line {} as it was",
-            if cleaned { "left" } else { "did not leave" }
+            if untouched { "left" } else { "did not leave" }
         );
         kept += usize::from(selects && fault.is_none());
-        placed += usize::from(before.is_none() && !holds(UNSEEN) && !cleaned);
+        placed += usize::from(before.is_none() && !holds(UNSEEN) && !untouched);
     }
     assert!(
         kept > 0 && placed > 0,
@@ -462,7 +462,9 @@ fn a_line_refused_for_a_character_is_told_that_characters_kind() {
     ];
     for (at, (_, kind)) in kinds.iter().enumerate() {
         // One of this kind and of each after it, the last laid first.
-        let held: String = (kinds[at..].iter().rev()).map(|(held, _)| *held).collect();
+        let held: String = (kinds.iter().skip(at).rev())
+            .map(|(held, _)| *held)
+            .collect();
         for (key, of) in keys() {
             let said = of(json!(format!("Carry{held}the oars")));
             is_refused(
