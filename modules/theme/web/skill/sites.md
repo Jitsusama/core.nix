@@ -38,9 +38,10 @@ that is awesome" (2026-11-11).
   can read, fails the build and says why in one line: the last home
   still serves where one was built, and where none was, one is built
   of the rows a machine declares. A single row it can't read is left
-  out while the rest are built: one with no path, name or kind, of a
-  kind that is none of the six, with `pages` that are neither an object
-  nor null, or with a page that is one of the home's own files. So a
+  out while the rest are built, most often one with no path, name or
+  kind, of a kind that is none of the six, with `pages` that are
+  neither an object nor null, or with a page that is one of the home's
+  own files. So a
   site missing from the home is looked for in the builder's own line,
   which names the row and says why: in
   `journalctl --user -u local-sites-home` for a build the record's
