@@ -28022,6 +28022,8 @@ mod tests {
     mod fares_listed;
     // And whether the person is at the machine that made this one.
     mod here_mark;
+    // And what hello names among what changes while a record lives.
+    mod hello_live;
     // And a review asked elsewhere than GitHub, fed as GitHub's is.
     mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
@@ -32458,48 +32460,6 @@ esac
             (&json!(4), &json!("not-an-ask")),
             "a field that isn't a path is refused: {refused}"
         );
-    }
-
-    #[tokio::test]
-    async fn hello_names_what_a_nodes_book_says_among_what_changes_while_a_record_lives() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let (_stop, _node) = alone(&store, "skiff", &socket);
-        let (_client, hello) = Speaking::hello(&socket).await;
-        // A start's line is kept once its holder answers, which may be
-        // after its session is first judged, and is let go later, so
-        // what the book names comes to a living record and leaves one.
-        let named = |kind: &str, fields: &[&str]| {
-            let live = hello["kinds"][kind]["live"].as_array();
-            live.is_some_and(|live| fields.iter().all(|field| live.contains(&json!(field))))
-        };
-        assert!(
-            named("cell", &["started_by", "started_by_from", "made_by"])
-                && named("session", &["started_by", "owner", "starter_quest"])
-                && named("session", &["made_by", "asked_by"])
-                && named("cell", &["asked_by"]),
-            "in a cell's record and in its session's: {hello}"
-        );
-    }
-
-    // What a holder counts of the terminals joined to it moves as
-    // windows join and leave, so a reader keys nothing lasting on it.
-    #[tokio::test]
-    async fn hello_names_what_a_holder_counts_joined_among_what_changes_while_a_record_lives() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let (_stop, _node) = alone(&store, "skiff", &socket);
-        let (_client, hello) = Speaking::hello(&socket).await;
-        for kind in ["cell", "session"] {
-            let live = hello["kinds"][kind]["live"].as_array();
-            let live = live.expect("its live fields");
-            assert!(
-                ["joined", "unjoined_since"].map(|field| live.contains(&json!(field))) == [true; 2],
-                "in a {kind}'s record: {hello}"
-            );
-        }
     }
 
     #[tokio::test]
