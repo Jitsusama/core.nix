@@ -72,7 +72,8 @@ PLANS = ("document", "more")
 def led_faults(read: Reading, *, desk: bool = True) -> list[str]:
     """Say where an opened cell doesn't lead with its name, what it asks and its ways out.
 
-    The order of the eye: its name whole, at the title's one size wherever it is opened;
+    The order of the eye: its name whole, at the title's one size wherever it is opened,
+    which on a phone is between a row's and a desk's title;
     then what it asks at the reading size or over, upright and whole, since when after it
     and smaller; then its ways out; then what it holds, a plan's row no larger than the
     small step; and last what is said aside, each line and each name in it no larger than
@@ -88,11 +89,10 @@ def led_faults(read: Reading, *, desk: bool = True) -> list[str]:
     name: Reading = read["name"]
     if name["cut"] or name["clamped"]:
         faults.append(f'its name is cut: "{name["words"]}"')
-    if abs(name["px"] - read["set"]["large"]) > SAME:
-        faults.append(
-            f"its name is {name['px']} px, not the one size an opened cell's is, "
-            f"{read['set']['large']}"
-        )
+    large, body = read["set"]["large"], read["set"]["body"]
+    title = (large + body) / 2 if read["set"]["phone"] else large
+    if abs(name["px"] - title) > SAME:
+        faults.append(f"its name is {name['px']} px, not the one size an opened cell's is, {title}")
     quiet: list[Reading] = [each["said"] for each in read["asides"]]
     quiet += [each for each in (read["stands"], read["fact"]) if each is not None]
     kept: list[Reading] = [kid for kid in read["kids"] if kid["kind"] in PLANS]

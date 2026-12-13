@@ -66,15 +66,30 @@ const cut = (text: string, room: number): string => {
 const STOPS = "...";
 
 /**
+ * How many characters of its name a cell says on the map: at rest; whole,
+ * where the keys are on it; and shorter, where it must be said and the
+ * longer finds no place.
+ */
+const SAID = { rest: 28, whole: 64, shorter: 20 } as const;
+
+/**
  * What tells a text's characters apart as a reader sees them: a letter
  * with its accent is one, and so are pictures joined as one, though each
  * is several of the units a string counts.
  */
 const SEEN = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+/**
+ * A text whose every unit is a character of its own: Latin letters, plain
+ * or accented as one, digits and marks, none that joins the one before it.
+ * Most names are, and telling a text's characters apart costs enough that
+ * a fleet's names, each cut in several rooms at every drawing, showed it.
+ */
+const PLAIN = /^[\u0020-\u024f]*$/u;
+
 /** The characters of `text`, as a reader sees them. */
 const lettersOf = (text: string): string[] =>
-  Array.from(SEEN.segment(text), (each) => each.segment);
+  PLAIN.test(text) ? [...text] : Array.from(SEEN.segment(text), (each) => each.segment);
 
 /**
  * `text` in at most `room` characters: whole where it fits, else its words
@@ -336,4 +351,4 @@ const nameOf = (cell: Nameable): Name => {
 };
 
 export type { Name, NamedFrom };
-export { branchOf, brief, cut, nameOf, repoName, telling, wholeRepositoryOf };
+export { branchOf, brief, cut, nameOf, repoName, SAID, telling, wholeRepositoryOf };

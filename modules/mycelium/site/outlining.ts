@@ -14,7 +14,7 @@ import type { Now } from "./model.ts";
 import { openedOf } from "./opened.ts";
 import { flat, type Line, outlineOf } from "./outline.ts";
 import { outline } from "./rows.ts";
-import { markOf, write } from "./tree.ts";
+import { lineOf, markOf, write } from "./tree.ts";
 import { needing, type Web } from "./web.ts";
 
 /** What the outline is drawn of. */
@@ -54,6 +54,31 @@ class Outlining {
         letGo();
         return was;
       },
+    });
+    this.#hear(tree);
+  }
+
+  /** Hears the pointer on the outline: a press opens a row or shuts it, and a move gives the cursor. */
+  #hear(tree: HTMLElement): void {
+    tree.addEventListener("click", (event) => {
+      const row = lineOf(event.target);
+      if (row !== undefined) {
+        event.preventDefault();
+        // The line pressed is drawn again, so the outline keeps focus for the keys.
+        tree.focus({ preventScroll: true });
+        this.walk.toggle(row.dataset["id"] ?? "");
+      }
+    });
+    // The pointer gives the outline's cursor as a key does, once it has moved: rows scrolling
+    // under a still pointer tell of a move too, and that moves no cursor.
+    let hovered = "";
+    tree.addEventListener("pointermove", (event) => {
+      const at = `${event.clientX} ${event.clientY}`;
+      const id = lineOf(event.target)?.dataset["id"];
+      if (at !== hovered && id !== undefined) {
+        this.pointAt(id);
+      }
+      hovered = at;
     });
   }
 

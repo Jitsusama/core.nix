@@ -16,11 +16,13 @@ What proves the map, each in the cheapest tier that can show it.
 | `layout.test.ts`           | places: the same for the same marks, kept, none touching   | `mycelium-site-holds`      |
 | `view.test.ts`             | going in to a cell, where its outline hangs, what is seen  | `mycelium-site-holds`      |
 | `zoom.test.ts`             | a view gone closer about a point, moved, held in bounds    | `mycelium-site-holds`      |
+| `scale.test.ts`            | the view's stops, the one a view is at, a step to the next | `mycelium-site-holds`      |
 | `follow.test.ts`           | a view moved to hold the keys' mark, steps past its edge   | `mycelium-site-holds`      |
 | `presses.test.ts`          | a press, a drag, a pinch and a double press told apart     | `mycelium-site-holds`      |
 | `scene.test.ts`            | what is drawn as the web stands, and what the keys walk    | `mycelium-site-holds`      |
 | `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
-| `rooms.test.ts`            | a name a line's room from the next, by no mark but its own | `mycelium-site-holds`      |
+| `needs.test.ts`            | a cell that needs him said with no place clear, one moved  | `mycelium-site-holds`      |
+| `rooms.test.ts`            | a name's rooms, and the names that come closer with him    | `mycelium-site-holds`      |
 | `hairs.test.ts`            | a hair short, and across no name, hair or mark but its own | `mycelium-site-holds`      |
 | `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
 | `marks-first.test.ts`      | a fleet's names few and light: no note, two words, a share | `mycelium-site-holds`      |
@@ -28,6 +30,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
 | `opened.test.ts`           | an opened cell: what it asks, ways out, plans, asides      | `mycelium-site-holds`      |
 | `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
+| `worded.test.ts`           | words the page may cut: capped, a stop off the ellipsis    | `mycelium-site-holds`      |
 | `asides.test.ts`           | what is said aside: its maker, its talk, words, a folder   | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
@@ -44,9 +47,11 @@ What proves the map, each in the cheapest tier that can show it.
 | `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
 | `led_live.py`              | what an opened cell leads with and says aside, its presses | `mycelium-site-reads-live` |
 | `names-rest-live-test.py`  | names where a reader looks, a step one glide, words cut    | `mycelium-site-reads-live` |
+| `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
 | `reading.ts`               | a reading that holds nothing but what a test says of it    |                            |
+| `line.ts`                  | a row of the outline with nothing said but a test's own    |                            |
 | `ground.ts`                | a window, a name and open ground; a hair judged plainly    |                            |
 | `fleet.ts`                 | a made-up fleet of a real one's size, talk and long names  |                            |
 | `fleet-read.ts`            | that fleet as the page reads it, for the node tests        | `mycelium-site-holds`      |
@@ -56,7 +61,7 @@ What proves the map, each in the cheapest tier that can show it.
 
 Many entries because a module of the map that is tried alone has a test
 file of its own name, which the site's build finds as `tests/*.test.ts`;
-what only hears the page or writes it is held by the live tests. The three
+what only hears the page or writes it is held by the live tests. The four
 live tests, what they stand on and the realms both tiers read are beside them,
 so a module's test is found by its name with no folder to guess.
 
@@ -109,9 +114,18 @@ middle: there it holds that a name starts by no mark but its own and
 keeps a line's room from every other, and how few stand two steps in;
 and on the fleet as told, that a step by key is one glide, that names
 said aside read as a list, and that what a row and an opened cell cut is
-cut at a word's end. The page fades each tie to the millisecond it reads, which moves
-the layout, so a fleet read by the day's own clock was another picture
-at each run, and a case that failed on one could not be made again.
+cut at a word's end, measured as it is laid out. Where a case must do
+something inside a glide, a reading or a window resized, it slows the
+page's own clock for that glide (`map_live.py`'s `PACED`), so the thing
+lands in it for certain and the glide ends as it would.
+`view-steps-live-test.py` walks the fleet closer by key about four of its
+cells and holds that no name goes while its mark is in view, that
+stepping out of a cell shows the names he left, that every cell that
+needs him is said in words, the scale of the view's steps and the foot's
+words for it, and the foot's line quiet whole. The page fades each tie
+to the millisecond it reads, which moves the layout, so a fleet read by
+the day's own clock was another picture at each run, and a case that
+failed on one could not be made again.
 Every page that reads the fleet therefore comes through `map_live.py`'s
 `visiting_the_fleet`, which holds the moment the page reads its records
 at to the one the fleet is told at: its timers and frames run on, so a

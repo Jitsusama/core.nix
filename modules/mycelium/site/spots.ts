@@ -50,6 +50,15 @@ interface Naming {
   readonly here: boolean;
   /** How wide the line of facts under it draws, as under the cursor's at rest on a desk; 0 for none. */
   readonly sub: number;
+  /**
+   * Whether it may stand off its mark on a hair though its mark wears no ring: it stood as
+   * he came closer, or the view is the closest, where every mark in sight is named.
+   */
+  readonly led?: boolean;
+  /** Whether it is never left out while a place holds it: it stood as he came closer. */
+  readonly must?: boolean;
+  /** How many names that need him a phone has room for: past that many placed, it isn't. */
+  readonly most?: number | undefined;
 }
 
 /** A spot a name is tried at: where its words start, the box they take, and its hair if it has one. */

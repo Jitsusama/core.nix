@@ -360,6 +360,33 @@ it("names the cell the keys are on, with how many it talks with and what it says
   assert.equal(cursorAsked(scene({ cursor: null })), undefined);
 });
 
+// "talks with 3 cells · stuck, waiting" and "· parked, its": the line under the keys' own
+// name cut the page's own phrases as it cuts a cell's words.
+it("says how a cell stands under the keys' own name in the page's words whole, and a cell's own words cut at a word's end", () => {
+  const [keys] = drawn.asks;
+  assert.ok(keys !== undefined);
+  const under = (cell: Record<string, unknown>): string => {
+    const mark = web.marks.get(keys);
+    assert.ok(mark?.cell);
+    const marks = new Map(web.marks).set(keys, { ...mark, cell: { ...mark.cell, ...cell } });
+    const sub = cursorAsked(scene({ web: { ...web, marks }, cursor: keys }))?.sub ?? "";
+    return sub.split(" · ").at(-1) ?? "";
+  };
+  const stands = (standing: string, more: Record<string, unknown> = {}): string =>
+    under({ standing, wants: null, doing: null, ...more });
+  assert.deepEqual(
+    [stands("stuck"), stands("dormant"), stands("quiet"), stands("moving"), stands("asks")],
+    ["stuck", "parked", "waiting", "in a turn", "needs you"],
+    "each phrase of the page's own is whole, or the one word the page has for how it stands",
+  );
+  assert.equal(
+    stands("asks", { wants: "which thread should the sails be mended with" }),
+    "which thread",
+    "what a cell asks is its own words, cut at a word's end",
+  );
+  assert.equal(stands("moving", { doing: "Splice lines of old rope" }), "Splice lines");
+});
+
 it("says each mark to a screen reader: its name, how it stands, how many it talks with", () => {
   const said = (id: string) =>
     described(web.marks.get(id) ?? { id, drawn: "husk", degree: 0, cell: null });

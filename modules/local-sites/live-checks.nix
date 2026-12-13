@@ -206,6 +206,11 @@ onLinux {
   # saying why it moved nothing, two names said aside read as a list, a
   # plan's title, what a cell is for and a row's name and ask cut at a
   # word's end, and a phone's place broken only between its two parts.
+  # And the view's steps (view-steps-live-test.py): no name going as he
+  # comes closer by key, the names he left shown as a cell is stepped out
+  # of, every cell that needs him said in words, the scale of the view's
+  # steps at the map's edge and the foot's words for it, the foot's line
+  # quiet whole, and a window resized in a glide.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -238,7 +243,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

@@ -49,7 +49,9 @@ function nearestClear(at: Place, room: Box, cleared: readonly Box[]): Place {
   };
   for (const box of cleared) {
     const [right, below] = [box.x1 + OVER, box.y1 + OVER];
-    if (to.x < right && to.y < below) {
+    // Only the head's words reach into the room a mark is brought to: the scale of the
+    // view's steps stands at the window's edge, which that room keeps well clear of.
+    if (to.x < right && to.y < below && to.x > box.x0 - OVER && to.y > box.y0 - OVER) {
       // Out from under the head's words the shorter way: beside them where the room
       // reaches that far and it is nearer, else below them.
       const beside = Math.hypot(right - at.x, to.y - at.y);

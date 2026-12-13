@@ -120,12 +120,10 @@ DRAWN = {
     RECEPTOR: "receptor",
 }
 # The foot's line at rest on node.json's realm, at a desk and on a phone, which leaves out the
-# pairs and when it was read; osprey runs short of processor there, so it is named. Each dot
+# pairs and when it was read; osprey runs short of processor there, so it is counted. Each dot
 # is the part's it leads (rows.ts's part), cut away where that part starts a line.
-FOOT = re.compile(
-    r"^7 cells · 5 pairs talking · 1 needs you n · read \d\d:\d\d · osprey: cpu short$"
-)
-PHONE_FOOT = "7 cells · 1 needs you n · osprey: cpu short"
+FOOT = re.compile(r"^7 cells · 5 pairs talking · 1 needs you n · read \d\d:\d\d · 1 wants tending$")
+PHONE_FOOT = "7 cells · 1 needs you n · 1 wants tending"
 REACHING = "Reaching this machine's node."
 
 
@@ -374,7 +372,7 @@ FLEET_SIZES = [(1728, 1000), (1280, 800), NARROWEST, PHONE_SIZE]
 # How many of the fleet's nine that need him each desk's window says in words at the least,
 # the keys' own among them: the rest are said by their rings. Measured on the one picture
 # each window lays out of the fleet as told, so a count under it is a name lost to a change.
-FLEET_WORDED = {1728: 7, 1280: 8, 1024: 6}
+FLEET_WORDED = {1728: 9, 1280: 9, 1024: 7}
 # The most characters a name at rest says, and the most the name the keys are on does; and
 # a cell of the fleet that has said nothing, in open ground, whose name is between the two.
 SHORT_NAME = 28
@@ -567,8 +565,8 @@ def names_astray(page: Page) -> tuple[Names, list[str]]:
     keys are on, which is said by its mark where it has no clear place; no two meet; none
     leaves the ground the map keeps, runs under the head's words or is cut by the window's
     edge; and each hair is what a hair is held to (hairs_astray). A name that needs him and
-    has no clear place is said by its ring alone, so none is let by: what is wrong says the
-    picture it was read off, which every load of the fleet as told lays out the same.
+    has no clear place is laid over lines and over no mark, so only a quiet one is held off
+    them: what is wrong says the picture, which every load of the fleet lays out the same.
     """
     found = names_read(page)
     places = placed(page)
@@ -579,7 +577,7 @@ def names_astray(page: Page) -> tuple[Names, list[str]]:
         inner = [box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1]
         over = [ends for ends in strong if crosses(places[ends[0]], places[ends[1]], inner)]
         under = [cell for cell, mark_box in found.marks.items() if meet(box, mark_box)]
-        if (over or under) and not name.here:
+        if (under or (over and name.quiet)) and not name.here:
             astray.append(f"{name.words} lies over {len(over)} heavy lines and the marks {under}")
         astray.extend(off_the_ground(name, found))
     for at, one in enumerate(found.names):
@@ -618,8 +616,8 @@ def test_a_fleets_names_are_short_and_lie_over_no_heavy_line_no_mark_and_no_othe
             return
         short = [each.words for each in rest if each.words.endswith("...")]
         assert short, f"no name was cut, proving nothing: {[each.words for each in rest]}"
-        # Each that needs him is said in words where its name stands clear, and by its ring
-        # where it doesn't: never laid over the web, which names_astray would say.
+        # Each that needs him is said in words, laid over the web's lines where no place
+        # is clear and over no mark, which names_astray would say: by its ring only for want.
         needing = fleet_needs()
         worded = {each.cell for each in found.names if not each.quiet}
         assert worded <= needing, f"{worded - needing} are said as needing him and don't"
@@ -1463,13 +1461,13 @@ FOCUSED = """() => {
   const on = document.activeElement;
   return on.id || on.classList[0] || on.localName;
 }"""
-# Each stop Tab makes from the top of the page at rest, in reading order: the skip link, the
-# way home, the keys, the map, the foot's words that are pressed, and then the page is left.
+# Each stop Tab makes from the page's top at rest, in reading order, the map's scale after it.
 STOPS = [
     "skip",
     "way-home",
     "way-keys",
     "web",
+    "scale",
     "needs",
     "trouble",
     "near-way",
@@ -1918,7 +1916,7 @@ def at_rest_over_plain_lines(found: Names, places: dict[str, list[float]]) -> li
         box = name.box
         inner = [box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1]
         across = [ends for ends in plain if crosses(places[ends[0]], places[ends[1]], inner)]
-        if across and not name.here:
+        if across and name.quiet:
             over.append(f"{name.words} lies across {len(across)} lines plain to see")
     return over
 
@@ -2018,9 +2016,9 @@ def test_the_foots_word_goes_closer_then_shows_the_whole_web_and_stands_on_the_m
     expect(word, "the foot didn't say the map goes closer").to_have_text("Closer +")
     word.click()
     closer(page, STEPS[0])
-    expect(word, "closer, the foot didn't say the way back").to_have_text("Whole 0")
+    expect(page.locator("#far-way"), "closer, no way back was said").to_have_text("Wider -")
     expect(page.locator("#web"), "a press on the word kept the keys from the map").to_be_focused()
-    word.click()
+    page.locator("#far-way").click()
     closer(page, None)
     expect(word, "at the whole web the foot didn't say closer again").to_have_text("Closer +")
     page.keyboard.press("Enter")
@@ -2402,10 +2400,10 @@ def test_a_window_made_shorter_under_a_closer_view_keeps_the_keys_mark_in_sight(
 
 
 # How many presses of plus go from the whole web to the closest view, six times in, how the
-# map says that view, and the step back out of it.
+# map says that view, and the step back out of it, to the view the last step in left.
 TO_CLOSEST = 5
 CLOSEST = "6"
-OUT_OF_CLOSEST = "4"
+OUT_OF_CLOSEST = "5.06"
 
 
 def test_plus_at_the_closest_view_says_so_anew_at_each_press_until_a_step_back_out(
@@ -3819,7 +3817,7 @@ def test_a_machine_in_trouble_is_named_at_the_foot_only_while_it_is_and_leads_to
     page: Page, node: StandIn
 ) -> None:
     trouble = foot(page).locator("a.trouble")
-    expect(trouble, "the machine in trouble wasn't named").to_have_text("osprey: cpu short")
+    expect(trouble, "the machine in trouble wasn't counted").to_have_text("1 wants tending")
     trouble.click()
     expect(row(page, "m:osprey"), "the line didn't open the outline at its row").to_have_class(OPEN)
     assert page.url.endswith("#machine=osprey"), f"the address read {page.url}"
@@ -3834,10 +3832,10 @@ def test_a_builder_that_doesnt_answer_is_named_at_the_foot_and_leads_to_its_row(
     page: Page, node: StandIn
 ) -> None:
     node.tell("builder", changed=[{"key": "builder:gull", "state": "not answering"}])
+    node.tell("machine", changed=[{"key": "machine:osprey", "room": EASED}])
     trouble = foot(page).locator('a.trouble[href="#builder=gull"]')
-    expect(trouble, "the builder wasn't named").to_have_text(
-        "gull: a builder, not answering", timeout=SOON_MS
-    )
+    said = "gull: a builder, not answering"
+    expect(trouble, "the builder wasn't named").to_have_attribute("title", said, timeout=SOON_MS)
     trouble.click()
     builder = row(page, "b:gull")
     expect(builder, "the line didn't open the outline at its row").to_have_class(OPEN)
@@ -4186,8 +4184,8 @@ def test_a_records_words_are_drawn_as_words_and_never_as_markup(page: Page, node
     expect(page.locator(f'#names [data-name="{NEEDS}"]'), "its name misread").to_contain_text(
         MARKUP_TITLE
     )
-    expect(foot(page), "the machine's name never reached the foot").to_contain_text(
-        f"{MARKUP_MACHINE}: down", timeout=SOON_MS
+    expect(foot(page).locator("a.trouble"), "the machine never reached the foot").to_have_attribute(
+        "title", f"osprey: cpu short; {MARKUP_MACHINE}: down", timeout=SOON_MS
     )
     opens(page, NEEDS)
     read = page.evaluate(OUTLINE_READ)
@@ -4408,17 +4406,17 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, 64 files, 596.6 KB (610,896 bytes) and 244 elements, and
+# cost when this line was last set, 69 files, 617.1 KB (631,926 bytes) and 254 elements, and
 # over it the room local-sites/AGENTS.md (The map holds room) gives the map, four files,
-# 8 KB and 16 elements. The files are the page, its three sheets, its icon and its 43
+# 8 KB and 16 elements. The files are the page, its four sheets, its icon and its 47
 # modules, the three faces, the theme's two sheets, and the kit's two sheets and nine
 # modules, two of them the rows and the walk every outline shares, which cost this page
 # 8.3 KB over what its own walk of its rows weighed. The kilobytes are those files' bodies,
-# 332 of them the faces. The elements are 90 in the list of keys and its switch, 25 in the
-# document's head, 21 in the page's head, 56 in the map's eight marks and their names, 30
-# in the foot and 22 round them. The list's own sheet cost a file, 4.4 KB and an element of
-# that (outline.css). Going closer and the names that keep off the web cost 3 files,
-# 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
+# 332 of them the faces. The elements are 90 in the list of keys and its switch, 26 in the
+# document's head, 21 in the page's head, 56 in the map's eight marks and their names, 9 in
+# the view's scale, 30 in the foot and 22 round them. The list's own sheet cost a file,
+# 4.4 KB and an element (outline.css). Going closer and the names that keep off the web cost
+# 3 files, 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
 # (gestures.ts), the spots a name is tried at off its mark (spots.ts, 3.8 KB), 11.8 KB more
 # in the names' and the lines' own modules and the page itself, and two keys and a word.
 # The view that follows the keys cost 2 files and 4.3 KB: where it is moved to, where the
@@ -4441,10 +4439,12 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # no file: 1.3 KB in the modules that choose and place them, for a share that grows to the
 # closest view, the rooms a name keeps and a name with no word's end; 0.9 KB in those that
 # move the view, so a step is one glide; and 1.4 KB in the module and the sheet that write
-# an opened cell and a row, each cut at a word's end. A change that grows the map says in
-# its commit what it cost and why; one that would pass the line sets it again to its
+# an opened cell and a row, each cut at a word's end. The list of keys as a sheet cost the
+# kit 3.2 KB; the names a closer view keeps, its scale and the foot's count 5 files, 17.4 KB
+# and 10 elements (clear.ts, own.ts, alike.ts, scale.ts, scale.css). A change that grows the
+# map says in its commit what it cost and why; one past the line sets it again to its
 # measured cost plus the room, writing that cost here. Every run's summary says the cost.
-BUDGET = Budget(files=68, kilobytes=604, elements=260)
+BUDGET = Budget(files=73, kilobytes=625, elements=270)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

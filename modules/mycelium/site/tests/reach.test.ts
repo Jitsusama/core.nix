@@ -8,23 +8,8 @@ import { test as it } from "node:test";
 import type { Now } from "../model.ts";
 import { asked, reachOf } from "../reach.ts";
 import { type Web, webOf } from "../web.ts";
+import { AT, reading } from "./reading.ts";
 import { realm } from "./realm.ts";
-
-const AT = "2026-12-12T00:12:00.000Z";
-
-/** A reading of `more` and nothing else. */
-const reading = (more: Partial<Now>): Now => ({
-  at: AT,
-  cells: [],
-  machines: [],
-  builders: [],
-  balance: null,
-  ties: [],
-  fed: [],
-  made: [],
-  forages: [],
-  ...more,
-});
 
 const session = (name: string, more: object = {}) => ({
   name,

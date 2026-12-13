@@ -17,20 +17,6 @@ function troubleAddress(key: string): string {
 }
 
 /**
- * The words of one in trouble: its name, with its colon, set apart from
- * why where they open with it, so the sheet can cut a name too long for a
- * phone's line at its end, with an ellipsis, and still say why. The space
- * between the two is drawn by the sheet, so a cut name keeps it, and is
- * written here too, for whoever reads or copies the words.
- */
-function troubled(words: string, name: string | undefined): string {
-  const who = `${name}: `;
-  return name === undefined || !words.startsWith(who)
-    ? escaped(words)
-    : `<span class="who">${escaped(who.trimEnd())}</span> <span>${escaped(words.slice(who.length))}</span>`;
-}
-
-/**
  * The foot's parts as markup, a dot before each but the first (rows.ts's
  * part), which a narrow window cuts at the end of its third line; `wide`
  * is on a part a phone leaves out.
@@ -48,9 +34,9 @@ function markup(foot: Foot): string {
   if (foot.read !== "") {
     parts.push(part(escaped(foot.read), true, " wide"));
   }
-  for (const { key, words, name } of troubleWords(foot.troubles)) {
-    const said = troubled(words, name);
-    parts.push(part(`<a class="trouble" href="${escaped(troubleAddress(key))}">${said}</a>`, true));
+  for (const { key, words, each } of troubleWords(foot.troubles)) {
+    const leads = `href="${escaped(troubleAddress(key))}" title="${escaped(each)}"`;
+    parts.push(part(`<a class="trouble tending" ${leads}>${escaped(words)}</a>`, true));
   }
   if (foot.unbalanced) {
     parts.push(part('<a class="trouble" href="#balance">unbalanced</a>', true));
@@ -64,8 +50,11 @@ function markup(foot: Foot): string {
 /**
  * Writes `foot` into `line`, the page's status, through the kit's `tell`,
  * which writes only when the words differ: what it compares is the line's
- * words as one sentence, and what it writes is their markup. The tab's
- * title says how many need him, so a tab out of sight still does.
+ * words as one sentence, and what it writes is their markup. What wants
+ * tending may change while its count, and so the words, stand: then only
+ * where the count leads and what resting on it says are written, so a
+ * screen reader is told nothing twice. The tab's title says how many need
+ * him, so a tab out of sight still does.
  */
 function writeFoot(line: HTMLElement, foot: Foot): void {
   const shown: Shown = {
@@ -79,22 +68,40 @@ function writeFoot(line: HTMLElement, foot: Foot): void {
     dataset: line.dataset,
   };
   tell(shown, footWords(foot), foot.state);
+  const [tending] = troubleWords(foot.troubles);
+  const link = line.querySelector(".tending");
+  if (tending !== undefined && link !== null) {
+    link.setAttribute("href", troubleAddress(tending.key));
+    link.setAttribute("title", tending.each);
+  }
   const needs = `${NUMBER.format(foot.needs)} ${foot.needs === 1 ? "needs" : "need"} you`;
   document.title = foot.needs > 0 ? `Your Mycelium: ${needs}` : "Your Mycelium, Now";
 }
 
+/** How the map is seen, as the foot's words for it say: a cell open, closer than the whole web, as close as it goes. */
+interface Nearness {
+  readonly open: boolean;
+  readonly closer: boolean;
+  readonly last: boolean;
+}
+
 /**
- * Writes the foot's word for how near the map is seen: that it goes closer,
- * with the key that does, or, once it is `closer` than the whole web, the
- * way back to the whole, with its key.
+ * Writes the foot's words for how near the map is seen. `near` says that
+ * it goes closer, with the key that does, until the view is the `last`,
+ * as close as it goes; `far`, beside it, says the step back out with its
+ * key once the view is `closer` than the whole web. With a cell `open`
+ * the view is in on that cell, and the one word is the way back to the
+ * whole web, with its key.
  */
-function writeNear(word: HTMLElement, closer: boolean): void {
-  const [says, key] = closer ? ["Whole ", "0"] : ["Closer ", "+"];
-  if (word.lastElementChild?.textContent !== key) {
+function writeNear([near, far]: readonly [HTMLElement, HTMLElement], view: Nearness): void {
+  const [says, key] = view.open ? ["Whole ", "0"] : ["Closer ", "+"];
+  if (near.lastElementChild?.textContent !== key) {
     const cap = document.createElement("kbd");
     cap.textContent = key;
-    word.replaceChildren(says, cap);
+    near.replaceChildren(says, cap);
   }
+  near.hidden = view.last && !view.open;
+  far.hidden = view.open || !view.closer;
 }
 
 export { writeFoot, writeNear };

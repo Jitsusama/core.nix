@@ -102,6 +102,8 @@ READS = """
       body: Number.parseFloat(read("font-size: var(--step-body)", "fontSize")),
       small: Number.parseFloat(read("font-size: var(--step-small)", "fontSize")),
       large: Number.parseFloat(read("font-size: var(--step-large)", "fontSize")),
+      // An opened cell's name is the large step, and on a phone between that and the body's.
+      phone: matchMedia("(max-width: 40rem)").matches,
       weight: Number(getComputedStyle(document.body).fontWeight),
       mono: read("font-family: var(--mono)", "fontFamily"),
       // The inks as the theme's own words draw them: who must act, trouble, and the soft.

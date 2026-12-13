@@ -131,7 +131,9 @@ const tern = {
   said: "timed out",
 };
 
-it("names a machine that wants tending and a builder that didn't answer, each with why", () => {
+// "there is a ton of red text on the bottom": a lent machine's 37 characters and why, in the
+// ink of trouble, were most of the foot. The line counts, and the row it leads to says why.
+it("counts a machine that wants tending and a builder that didn't answer in one quiet phrase, each said with why where it is rested on", () => {
   const troubled = with_({
     machines: [
       { name: "kestrel", state: "ready" },
@@ -150,14 +152,25 @@ it("names a machine that wants tending and a builder that didn't answer, each wi
     { key: "b:tern", name: "tern", why: "a builder, not answering" },
   ]);
   const foot = footOf(told({ now: troubled }));
-  // A phone's foot cut a lent machine's 37 characters at its side, mid-word, with nothing
-  // to say so: the name is told apart from why, so the page can cut it with an ellipsis.
+  const each = "osprey: cpu short; tern: a builder, not answering";
   assert.deepEqual(troubleWords(foot.troubles), [
-    { key: "m:osprey", words: "osprey: cpu short", name: "osprey" },
-    { key: "b:tern", words: "tern: a builder, not answering", name: "tern" },
+    { key: "m:osprey", words: "2 want tending", each },
   ]);
   const words = footWords(foot);
-  assert.ok(words.endsWith(`${READ} · osprey: cpu short · tern: a builder, not answering`), words);
+  assert.ok(words.endsWith(`${READ} · 2 want tending`), words);
+  assert.ok(!words.includes("osprey"), "the foot names no machine: its row does");
+  const [machine] = troubleWords(foot.troubles.slice(0, 1));
+  assert.deepEqual(
+    machine,
+    { key: "m:osprey", words: "1 wants tending", each: "osprey: cpu short" },
+    "one is counted too, in no more words than its name and why were",
+  );
+  const [builder] = troubleWords(foot.troubles.slice(1));
+  assert.deepEqual(
+    [builder?.key, builder?.words],
+    ["b:tern", "1 wants tending"],
+    "and leads to its own row, a builder's",
+  );
 });
 
 it("counts what wants tending in one phrase once more than two do, leading to the first", () => {
@@ -179,11 +192,14 @@ it("counts what wants tending in one phrase once more than two do, leading to th
     { key: "b:tern", name: "tern", why: "a builder, not answering" },
   ]);
   const foot = footOf(told({ now: troubled }));
+  const each =
+    "osprey: cpu short; wren: battery at 12%; disk nearly full; tern: a builder, not answering";
   assert.deepEqual(
     troubleWords(foot.troubles),
-    [{ key: "m:osprey", words: "3 want tending" }],
+    [{ key: "m:osprey", words: "3 want tending", each }],
     "three in trouble weren't said in one phrase that leads to the first of them",
   );
+  assert.equal(troubleWords(foot.troubles.slice(0, 2))[0]?.words, "2 want tending");
   const words = footWords(foot);
   assert.ok(words.endsWith(`${READ} · 3 want tending`), words);
 });
@@ -206,7 +222,7 @@ it("says nothing of a machine that isn't answering and holds no cell, however ma
     "a machine holding his cells that isn't answering is trouble, and one holding none is not",
   );
   const words = footWords(footOf(told({ now: troubled })));
-  assert.ok(words.endsWith(`${READ} · kestrel: unreachable`), words);
+  assert.ok(words.endsWith(`${READ} · 1 wants tending`), words);
 });
 
 it("says the realm is out of balance in one word, only while the balance holds a flag", () => {

@@ -12,10 +12,10 @@
 import { cellLink } from "../../local-sites/kit/cell.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
-import { brief, repoName } from "./names.ts";
+import { brief, cut, repoName } from "./names.ts";
 import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
-import { type Cell, NUMBER, plural, turnedWords } from "./words.ts";
+import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
 type RowKind = "document" | "more" | "cell";
@@ -136,6 +136,20 @@ function saysOf(cell: Cell): string {
     default:
       return cell.receptor ? (cell.doing ?? "listening") : "waiting for its next word";
   }
+}
+
+/**
+ * What a cell says in the few words `room` holds, as under its name on
+ * the map: its own words cut at a word's end, and the page's never cut,
+ * so where the page's phrase is longer than the room it is how the cell
+ * stands, in the one word the page has for that.
+ */
+function saysBriefly(cell: Cell, room: number): string {
+  const says = saysOf(cell);
+  if (says === cell.wants || says === cell.doing) {
+    return cut(says, room);
+  }
+  return says.length <= room ? says : STANDING_WORD[cell.standing];
 }
 
 /** The sum of a tie's two counts, each end's, where they are numbers. */
@@ -259,10 +273,12 @@ function restWords(named: number, more: number, maker: boolean): string {
  */
 function talkAsides(web: Web, id: string): Aside[] {
   const asides: Aside[] = [];
-  const named = (mark: string): Named => {
-    const whole = nameOf(web.marks.get(mark));
-    const name = brief(whole, ASIDE_NAME);
-    return { name, href: cellAddress(mark), ...(name === whole ? {} : { title: whole }) };
+  const named = (other: string): Named => {
+    const mark = web.marks.get(other);
+    const whole = nameOf(mark);
+    // What a maker that has ended is called is the page's own words, which are never cut.
+    const name = mark?.cell ? brief(whole, ASIDE_NAME) : whole;
+    return { name, href: cellAddress(other), ...(name === whole ? {} : { title: whole }) };
   };
   const made = web.makings.find((each) => each.cell === id);
   if (made !== undefined) {
@@ -478,4 +494,4 @@ function openedOf(web: Web, id: string): Opened | undefined {
 }
 
 export type { Aside, Opened, Row, RowKind, Way };
-export { cellAddress, codeAddress, openedOf, saysOf };
+export { cellAddress, codeAddress, openedOf, saysBriefly, saysOf };

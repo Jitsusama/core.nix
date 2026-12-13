@@ -106,31 +106,60 @@ function ask({ says, tone, since }: Opened): string {
 const BETWEEN = /\s+/u;
 
 /**
- * Words the sheet can hide one at a time: each word a part of its own, the
- * space before it inside it, so what is too long for its line is cut at a
- * word's end and the ellipsis stands where the first word hidden began.
- * The one way the page cuts what it says at rest: a name said aside, a
- * plan's title, what a cell is for, and a row's name and what it says.
- * The words read, and are copied, as they were written, a line's break
- * between two as the space a browser draws one as.
+ * How many of its words a text is given a part each for: more than two
+ * lines of the widest thing the page cuts hold. A peer or a model writes
+ * these words and no field of theirs is capped, so the words past these
+ * are one part more, which no line a reader sees ever reaches.
  */
-function worded(name: string): string {
-  return name
-    .split(BETWEEN)
-    .filter(Boolean)
-    .map((word, at) => `<span class="w">${at === 0 ? "" : " "}${escaped(word)}</span>`)
+const WORDS_MOST = 48;
+
+/** A stop a word ends in, which leads into what follows it: never what a cut ends on. */
+const STOP = /[,;:]$/u;
+
+/**
+ * The words of `text`, each a part of its own the sheet can hide, the
+ * space before it inside it. Where a stop is `led` on, one that ends a
+ * word stands in the next word's part, before its space, so a line cut
+ * after that word ends on the word and not on a comma before the stops.
+ */
+function boxed(text: string, led: boolean): string {
+  const all = text.split(BETWEEN).filter(Boolean);
+  const words = [...all.slice(0, WORDS_MOST), ...[all.slice(WORDS_MOST).join(" ")].filter(Boolean)];
+  const held = words.map((word, at) =>
+    led && at < words.length - 1 ? word.replace(STOP, "") : word,
+  );
+  return held
+    .map((word, at) => {
+      const before = at === 0 ? "" : `${(words[at - 1] ?? "").slice(held[at - 1]?.length)} `;
+      return `<span class="w">${escaped(`${before}${word}`)}</span>`;
+    })
     .join("");
 }
 
 /**
- * Words kept to two lines and cut at a word's end: `worded`, in a part of
- * their own inside what says them. Where words so cut take a second line
- * the box that starts it starts it a space in, so the sheet leads the
- * first by a space's room too and sets the lines that far back, inside
- * the thing that says them, which stays where it stood.
+ * Words the sheet can hide one at a time, on one line: each word a part
+ * of its own, so what is too long for its line is cut at a word's end and
+ * the ellipsis stands where the first word hidden began, a stop that
+ * ended the last one shown hidden with it. The one way the page cuts what
+ * it says at rest: a name said aside, a plan's title, what a cell is for,
+ * and a row's name and what it says. The words read, and are copied, as
+ * they were written, a line's break between two as the space a browser
+ * draws one as.
+ */
+function worded(name: string): string {
+  return boxed(name, true);
+}
+
+/**
+ * Words kept to two lines and cut at a word's end: parts as `worded`
+ * makes, in a part of their own inside what says them, each stop with the
+ * word it ends, since a second line may start at any part. Where words so
+ * cut take a second line the box that starts it starts it a space in, so
+ * the sheet leads the first by a space's room too and sets the lines that
+ * far back, inside the thing that says them, which stays where it stood.
  */
 function lined(words: string): string {
-  return words === "" ? "" : `<span class="wrap">${worded(words)}</span>`;
+  return words === "" ? "" : `<span class="wrap">${boxed(words, false)}</span>`;
 }
 
 /**
@@ -238,7 +267,8 @@ function strip({ ticked, steps }: NonNullable<Row["strip"]>): string {
 
 /**
  * What a row says of what it names: a document's steps after their bars,
- * and a cell's what it does, in the ink of who must act where it asks.
+ * and a cell's what it does, in the ink of who must act where it asks,
+ * and then held to two lines, as every row that asks is.
  */
 function saysOf(row: Row): string {
   if (row.kind === "document") {
@@ -246,7 +276,7 @@ function saysOf(row: Row): string {
     return `<span class="says steps">${bars}<span class="count">${escaped(row.says)}</span></span>`;
   }
   const tone = row.tone ? ` ${row.tone}` : "";
-  return `<span class="says${tone}">${worded(row.says)}</span>`;
+  return `<span class="says${tone}">${(row.tone ? lined : worded)(row.says)}</span>`;
 }
 
 /**
@@ -315,7 +345,10 @@ function node(row: Line, level: number, drawing: Drawing): string {
     ? `<span class="name code" translate="no">${said(row.name)}</span>`
     : `<span class="name">${said(row.name)}</span>`;
   const when = row.when === "" ? "" : `<span class="when">${escaped(row.when)}</span>`;
-  const asked = plain || row.tone === "" ? said : lined;
+  // What a cell asks is its own words, held to two lines; why a machine or a builder wants
+  // tending is the page's, which is never cut, so it wraps whole.
+  const toned = row.kind === "cell" ? lined : escaped;
+  const asked = plain || row.tone === "" ? said : toned;
   const says = `<span class="says${tone}">${asked(row.says)}</span>`;
   // What holds nothing to open, as a machine's share of the work, only says: it is no row of
   // the tree, so the keys step past it and a press opens nothing, as on a row inside a cell.

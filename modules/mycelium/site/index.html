@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="rows.css">
 <link rel="stylesheet" href="outline.css">
+<link rel="stylesheet" href="scale.css">
 <link rel="alternate" type="text/markdown" href="index.md">
 <link rel="describedby" type="text/plain" href="llms.txt">
 </head>
@@ -81,13 +82,14 @@
     </svg>
     <span class="inks" hidden><i class="ink-talk"></i><i class="ink-tint"></i><i class="ink-gold"></i></span>
   </div>
+  <div id="scale" class="scale" role="slider" tabindex="0" aria-label="The view" aria-orientation="vertical" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" aria-valuetext="step 1 of 6" hidden></div>
   <section id="opened" class="opened" hidden></section>
   <div id="outline" class="ol" role="tree" aria-label="Your cells, as an outline" tabindex="0" hidden></div>
   <noscript><p class="empty">The map is drawn in the browser, live from the machine's mycelium node; without scripts, read <a href="index.md">the page as text</a>, or type <code>mycelium networks</code> in a terminal.</p></noscript>
 </main>
 
 <p class="foot"><span class="said"><span class="dot" aria-hidden="true"></span><span id="asof" role="status" data-state="connecting">Reaching this machine's node.</span></span>
-  <span class="acts"><button type="button" id="near-way" class="wide">Closer <kbd>+</kbd></button><button type="button" id="sprout-way">New work <kbd>s</kbd></button><button type="button" id="outline-way" class="wide">As an outline <kbd>.</kbd></button></span></p>
+  <span class="acts"><button type="button" id="far-way" class="wide" hidden>Wider <kbd>-</kbd></button><button type="button" id="near-way" class="wide">Closer <kbd>+</kbd></button><button type="button" id="sprout-way">New work <kbd>s</kbd></button><button type="button" id="outline-way" class="wide">As an outline <kbd>.</kbd></button></span></p>
 </div>
 
 <dialog class="keypanel" id="keys" aria-labelledby="keys-title" autofocus>
@@ -96,7 +98,7 @@
   <dl>
     <div><dt><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></dt><dd>Walk to the nearest cell that way, as the arrows do; in a closer view the view follows the keys past its edge. In the outline, j and k step down or up a row, l opens the one you are on and h steps out, as the arrows do there, and Home and End go to the first row and the last</dd></div>
     <div><dt><kbd>Return</kbd></dt><dd>Go in to the cell the keys are on: it and the cells it talks with are drawn large, and its outline hangs beside it; again to step back out. In the outline, open the row in place, under itself, or shut it; a folded row opens to the rows it stands for</dd></div>
-    <div><dt><kbd>+</kbd></dt><dd>Go closer to the web, about the cell the keys are on: the closer, the more cells say their names. The wheel and a pinch go closer where the pointer is, a double press where it lands, and a drag moves the web</dd></div>
+    <div><dt><kbd>+</kbd></dt><dd>Go a step closer to the web, about the cell the keys are on: the closer, the more cells say their names, and none it said goes. The scale at the map's edge marks the step, and a press on it goes to one. The wheel and a pinch go closer where the pointer is, a double press where it lands, and a drag moves the web</dd></div>
     <div><dt><kbd>0</kbd></dt><dd>Show the whole web again</dd></div>
     <div><dt><kbd>-</kbd></dt><dd>Step back out of what is open, then out of a closer view, a step at a press; in the outline, a level at a press, as <kbd>Esc</kbd> does there. With nothing left to step out of, go up to Your Sites</dd></div>
     <div><dt><kbd>n</kbd></dt><dd>Go in to the next cell that needs you; again for the one after</dd></div>

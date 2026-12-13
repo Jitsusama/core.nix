@@ -6,7 +6,6 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import type { Now } from "../model.ts";
 import {
   bodiesOf,
   freshOf,
@@ -20,9 +19,9 @@ import {
   webOf,
   widthOf,
 } from "../web.ts";
+import { AT, reading } from "./reading.ts";
 import { realm } from "./realm.ts";
 
-const AT = "2026-12-12T00:12:00.000Z";
 const MINUTE_MS = 60_000;
 
 /** A time `minutes` before the reading's. */
@@ -39,20 +38,6 @@ const tie = (a: string, b: string, strength = 1, minutes = 5) => ({
   hour: [1, 0],
   today: [2, 1],
   strength,
-});
-
-/** A reading of `more` and nothing else. */
-const reading = (more: Partial<Now>): Now => ({
-  at: AT,
-  cells: [],
-  machines: [],
-  builders: [],
-  balance: null,
-  ties: [],
-  fed: [],
-  made: [],
-  forages: [],
-  ...more,
 });
 
 it("a cell is as large as the number it talks with, a phone's smaller", () => {

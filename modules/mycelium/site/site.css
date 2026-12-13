@@ -66,7 +66,7 @@ kbd {
 }
 
 /* What is hidden stays hidden, whatever lays it out when it is shown. */
-:is(.asking, .asking .from, .web, .opened, .ol, .acts button)[hidden] {
+:is(.asking, .asking .from, .web, .scale, .opened, .ol, .acts button)[hidden] {
   display: none;
 }
 
@@ -446,28 +446,21 @@ kbd {
   inset: calc((100% - var(--target)) / 2) 0;
 }
 
-/* A part that is pressed is kept whole on one line, its key with it. */
-.foot .part:has(> :is(a, button)) {
+/* A part that is pressed is kept whole on one line, its key with it, and
+   so is each short one a narrow window leaves out: how many pairs talk,
+   and when it was read. */
+.foot .part:is(.wide, :has(> :is(a, button))) {
   white-space: nowrap;
 }
 
-.foot .needs {
-  color: var(--asks-words);
-}
-
-/* One in trouble is no wider than its line: where even a line to itself is
-   too short for it, as a phone's is for a lent machine's name, the name is
-   cut at its end with an ellipsis and why is still said, a space after it. */
+/* The line is quiet whole: how many need him and how many want tending
+   are counts in its own ink, since each cell says how it stands by its
+   mark's ring and each machine by its row. What leads somewhere and wears
+   no key is told from the words beside it by a hair under it. */
 .foot .trouble {
-  gap: 1ch;
-  max-inline-size: 100%;
-  color: var(--alert-words);
-}
-
-.foot .who {
-  overflow: hidden;
-  min-inline-size: 0;
-  text-overflow: ellipsis;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentcolor 45%, transparent);
+  text-underline-offset: 0.2em;
 }
 
 .foot .acts {

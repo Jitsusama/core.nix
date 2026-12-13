@@ -12,7 +12,7 @@ import { askedOf, saidOf } from "../scene.ts";
 import { seen, WHOLE } from "../view.ts";
 import { widthOf } from "../web.ts";
 import { about, CLOSEST, clearedAt, STEP, spanOf } from "../zoom.ts";
-import { DESKS, made, marksUnder, NARROW, said, web, wide } from "./fleet-said.ts";
+import { DESKS, made, marksUnder, NARROW, said, WIDE, web, wide } from "./fleet-said.ts";
 import { crosses } from "./ground.ts";
 
 /** How plain a line must be at the whole web for a name to keep off it (scene.ts's PLAIN). */
@@ -32,10 +32,13 @@ const plainUnder = (shown: Stood["shown"], box: Stood["names"][number]["named"][
     return plain && ends && crosses([one.x, one.y, other.x, other.y], box);
   }).length;
 
-/** Each of `names` at rest that lies over a tie plain to see at the whole web's measure. */
+/**
+ * Each quiet one of `names` at rest that lies over a tie plain to see at the whole web's
+ * measure: one that needs him is said though no place is clear, laid by its mark.
+ */
 const overPlain = ({ names, shown }: Stood): string[] =>
   names
-    .filter(({ named, here }) => !here && plainUnder(shown, named.box) > 0)
+    .filter(({ named, here, asked }) => !here && asked.minor && plainUnder(shown, named.box) > 0)
     .map((each) => each.asked.words);
 
 // A step closer his fleet's window named sixteen of the busiest and each that needs him,
@@ -103,7 +106,7 @@ for (const [name, frame] of DESKS) {
       assert.ok(names.length > 0, "no name stands");
       for (const { named, asked } of names) {
         const over = lines.heavy.filter((run) => crosses(run, named.box));
-        assert.equal(over.length, 0, `${asked.words} lies over a heavy line`);
+        assert.ok(!asked.minor || over.length === 0, `${asked.words} lies over a heavy line`);
         assert.equal(marksUnder(shown, named.box).length, 0, `${asked.words} lies over a mark`);
       }
     }
@@ -152,6 +155,53 @@ for (const [name, frame] of DESKS) {
   });
 }
 
+// Four names of his fleet read "Mycelium Module Cell..." once cut at their ends, and told him
+// nothing of which was which.
+it("cuts two names that read alike once cut to what sets each apart, and one alone at its end", () => {
+  const silent = [...web.marks.values()].filter((mark) => mark.cell && mark.degree === 0);
+  const [one, other] = [silent[0], silent.at(-1)];
+  assert.ok(one?.cell && other?.cell && one.id !== other.id);
+  const named = (asking: readonly [string, string][]) => {
+    const marks = new Map(web.marks);
+    for (const [id, short] of asking) {
+      const mark = web.marks.get(id);
+      assert.ok(mark?.cell);
+      marks.set(id, { ...mark, cell: { ...mark.cell, short, standing: "asks" } });
+    }
+    const { names } = said(WIDE, WHOLE, null, { ...web, marks });
+    return new Map(names.map((each) => [each.named.id, each.asked.words]));
+  };
+  const maps = "Mycelium Module Cell Maps: The Names Stay As He Goes Closer";
+  const keys = "Mycelium Module Cell Keys Walk The Marks";
+  const both = named([
+    [one.id, maps],
+    [other.id, keys],
+  ]);
+  // Each as the longest cut of it that found a place: what differs, never what they share.
+  assert.ok(
+    ["...Maps: The Names Stay...", "...Maps: The Names..."].includes(both.get(one.id) ?? ""),
+    `the opening they share goes, behind three stops, and what differs stands: ${[...both.values()]}`,
+  );
+  assert.ok(
+    ["...Keys Walk The Marks", "...Keys Walk..."].includes(both.get(other.id) ?? ""),
+    `of each of them: ${[...both.values()]}`,
+  );
+  assert.ok(
+    ["Mycelium Module Cell...", "Mycelium Module..."].includes(
+      named([[one.id, maps]]).get(one.id) ?? "",
+    ),
+    "one that no other is cut alike to is cut at its end",
+  );
+  const twins = named([
+    [one.id, maps],
+    [other.id, maps],
+  ]);
+  assert.ok(twins.get(one.id), "two of one name are both said");
+  assert.equal(twins.get(one.id), twins.get(other.id), "and told apart by nothing");
+  const said28 = [...both.values()].filter((words) => words.length > 28);
+  assert.deepEqual(said28, [], "each still in a name at rest's room");
+});
+
 /** One word and an ellipsis, which says less of a cell than its ring does. */
 const ONE_WORD = /^\S+\.\.\.$/u;
 
@@ -177,8 +227,10 @@ it("says a name at rest as a shorter cut sooner than leave it out, and in two wo
   for (const { named, asked } of stood) {
     assert.ok((named.cut ?? 0) > 0 && asked.words.length <= 20, `${asked.words} is no shorter cut`);
   }
-  // One of those, named anew so that its shorter cut is a single word, where it had a place.
-  const [first] = stood;
+  // One of those that stands clear of the web's lines, named anew so that its shorter cut
+  // is a single word, where it had a place.
+  const { lines } = said(NARROW, WHOLE, null);
+  const first = stood.find(({ named }) => !lines.heavy.some((run) => crosses(run, named.box)));
   const mark = web.marks.get(first?.named.id ?? "");
   assert.ok(first && mark?.cell);
   const long = "Harbour: A Lighthouse's Keeper Counts The Boats In";
