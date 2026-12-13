@@ -15,6 +15,12 @@ pub const IDENTIFIER: &str = "secret-asks";
 /// A yes sooner than this after the ask was drawn wasn't read.
 const READ_IN_MS: i64 = 1_000;
 
+/// What a yes of his can come to: the secret released, the ask found
+/// changed since it was drawn, or found no longer to be served. The
+/// asks thing judges the last two before it weighs how long the line
+/// was shown, so a quick yes ends in them as it would in a release.
+const YES_CAME_TO: [&str; 3] = ["released", "changed", "withheld"];
+
 /// One answered ask, as its line says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
@@ -50,7 +56,7 @@ pub fn of(text: impl Fn(&str) -> Option<String>) -> Option<Ask> {
 pub struct Asks {
     /// Asks drawn for him: all but those refused unseen.
     pub shown: u64,
-    /// Yeses given sooner than a line can be read.
+    /// Yeses given sooner than a line can be read, whatever came of them.
     pub unread_yeses: u64,
     /// Asks for an item and command asked for already in the day.
     pub again: u64,
@@ -76,7 +82,9 @@ impl Asks {
             return;
         }
         self.shown += 1;
-        if ask.outcome == "released" && ask.shown_ms.is_some_and(|shown| shown < READ_IN_MS) {
+        if YES_CAME_TO.contains(&ask.outcome.as_str())
+            && ask.shown_ms.is_some_and(|shown| shown < READ_IN_MS)
+        {
             self.unread_yeses += 1;
         }
         if !self.asked.insert((ask.item.clone(), ask.argv.clone())) {
@@ -131,14 +139,30 @@ mod tests {
     }
 
     #[test]
-    fn a_yes_that_found_its_ask_withheld_is_shown_and_is_no_unread_yes() {
+    fn a_quick_yes_is_unread_whatever_came_of_it() {
         let mut asks = Asks::default();
         asks.took(&ask("withheld", Some(300), "d", "no"));
         assert_eq!(
             (asks.shown, asks.unread_yeses, asks.granted),
-            (1, 0, 0),
+            (1, 1, 0),
             "an ask he said yes to that was then withheld wasn't counted as shown, or \
-             its quick yes was counted as one that released a secret unread"
+             its quick yes wasn't counted as unread"
+        );
+        asks.took(&ask("changed", Some(300), "e", "no"));
+        assert_eq!(
+            (asks.shown, asks.unread_yeses),
+            (2, 2),
+            "a quick yes to an ask that had changed wasn't shown or wasn't unread"
+        );
+        asks.took(&ask("withheld", Some(2_500), "f", "no"));
+        asks.took(&ask("changed", None, "g", "no"));
+        asks.took(&ask("refused", Some(300), "h", "no"));
+        asks.took(&ask("expired", Some(300), "i", "no"));
+        assert_eq!(
+            (asks.shown, asks.unread_yeses),
+            (6, 2),
+            "a yes he had time to read, one that said no time, a quick no or an ask \
+             that ran out was counted as a yes given unread"
         );
     }
 
