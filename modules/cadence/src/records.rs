@@ -876,8 +876,6 @@ mod tests {
         for (files, what) in [
             (&["harness/lib/a.ts"][..], "what pi-fence is built from"),
             (&["harness/scripts/a.ts"][..], "a script a system may build"),
-            (&["harness/hosts/a.ts"][..], "a folder the harness gained"),
-            (&["harness/tsconfig.json"][..], "a file at the folder's top"),
             (
                 &["harness/extensions/a.ts", "modules/pi/home.nix"][..],
                 "the harness and the rest of core",
@@ -888,6 +886,19 @@ mod tests {
             assert!(
                 !merge.install_only() && merge.switched_on(),
                 "a merge to {what} waited on no switch, though one brings it"
+            );
+        }
+        // What no folder named holds waits on a switch, as every merge
+        // did, until a head names it: a switch may bring it.
+        for (files, what) in [
+            (&["harness/hosts/a.ts"][..], "a folder the harness gained"),
+            (&["harness/tsconfig.json"][..], "a file at the folder's top"),
+        ] {
+            let merge = of(files);
+            assert!(
+                !merge.install_only() && merge.switched_on(),
+                "a merge to {what}, which nothing says the install alone brings, waited on \
+                 no switch"
             );
         }
         for (files, what) in [
