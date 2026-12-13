@@ -163,11 +163,15 @@ every disk each time. A look reads the one figure from it.
   the guard's lock moves a crate, move it here with
   `cargo update -p <crate>@<its version> --precise <the guard's>`: a
   plain update moves every crate to its newest. A check fails while
-  both locks fetch a crate at one major, or one minor under 1.0, and
-  not at the same version. It holds no features, which a lock doesn't
-  name: turn on none of `serde_json`'s here, nor in a crate only the
+  a crate the guard's code links here isn't in the guard's lock at
+  the same version, by checksum, or needs a crate here that it
+  doesn't there ([`locks.nix`][locks], which the check holds to
+  small locks of its own first, since the tree's two agree). A lock
+  names no feature, so the check reads manifests too: turn on none
+  of `serde_json`'s here, nor in a crate of this tree that only the
   daemon links, or the guard's code would write a number another way
-  in the daemon alone.
+  in the daemon alone. A feature a fetched crate asks of it is held
+  only where it brings a crate more.
 - What the account says belongs to the guard: change a field there, with
   the command's schema. A field added there is named in the guard's
   list of them and in `told.rs` too, told or left out, or it's in no
@@ -235,6 +239,7 @@ every disk each time. A look reads the one figure from it.
 [accounting]: ../disk-guard/src/cli/accounting.rs
 [daemons]: ../../docs/daemons.md
 [home]: home.nix
+[locks]: locks.nix
 [serve]: src/serve.rs
 [socket]: socket.nix
 [told]: src/serve/told.rs

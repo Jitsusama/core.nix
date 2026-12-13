@@ -38,56 +38,201 @@ onLinux {
   # The daemon links the guard as a crate and resolves the guard's
   # dependencies in a lock of its own. An update in one folder and not
   # the other would build the guard's source here against other
-  # versions than the guard's own suite ran with, and `serde_json` is
+  # crates than the guard's own suite ran with, and `serde_json` is
   # among them, which shapes every number the account answers. So each
-  # crate both locks fetch at one major is held to one version of it,
-  # by checksum, or by source where it's from no registry. A lock
-  # names no feature: what a crate is built with here and not there
-  # isn't held.
+  # crate the guard's code links in the daemon's lock is held to the
+  # guard's lock: there at that version, by checksum, or by source
+  # where it's from no registry, and needing nothing it doesn't need
+  # there. A lock names no feature, so no crate only the daemon links
+  # may ask one of `serde_json`, by its manifest; a feature a fetched
+  # crate asks is held only where it brings a crate more. The rule
+  # (locks.nix) is held first to small locks, each apart in one way:
+  # the tree's two agree, and would pass under any rule.
   disk-account-resolves-the-guards-crates-as-the-guard-does =
     let
-      # The versions of a crate cargo takes for one another: one
-      # major, one minor under 1.0, and the version itself under 0.1.
-      line =
-        version:
-        let
-          parts = lib.splitVersion version;
-          led =
-            if lib.head parts != "0" then
-              1
-            else if lib.elemAt parts 1 != "0" then
-              2
-            else
-              3;
-        in
-        lib.concatStringsSep "." (lib.take led parts);
-      # Each crate a lock fetches, by its name and line, with what
-      # it's held at there: a path crate has no source.
-      fetched = lock: lib.filter (crate: crate ? source) (lib.importTOML lock).package;
-      held = crate: "${crate.name}@${crate.version} ${crate.checksum or crate.source}";
-      resolved =
-        lock:
-        lib.mapAttrs (_: map held) (
-          lib.groupBy (crate: "${crate.name} ${line crate.version}") (fetched lock)
-        );
-      ours = resolved ./Cargo.lock;
-      guards = resolved ../disk-guard/Cargo.lock;
-      # Each lock resolves what only it builds too, the guard's suite
-      # or the daemon's socket, which may bring either a line of a
-      # crate that the other lacks, and no update could mend that. So
-      # a crate is apart where both locks hold one line of it and not
-      # at the same version, which an update always can.
-      apart = lib.filterAttrs (line: here: guards ? ${line} && guards.${line} != here) ours;
-      versions = lib.concatMapStringsSep " and " (held: lib.head (lib.splitString " " held));
-      said = lib.mapAttrsToList (
-        line: here: "${versions here} (the guard's ${versions guards.${line}})"
-      ) apart;
+      locks = import ./locks.nix { inherit lib; };
+      packages = lock: (lib.importTOML lock).package;
+      ours = packages ./Cargo.lock;
+      guards = packages ../disk-guard/Cargo.lock;
+      # The crates of this tree that only the daemon links, each a
+      # folder beside this one by its name, whose manifest says what
+      # it asks of `serde_json`.
+      alone = lib.filter (
+        crate: !(crate ? source) && !lib.any (other: other.name == crate.name) guards
+      ) ours;
+      manifests = lib.genAttrs (map (crate: crate.name) alone) (
+        crate: lib.importTOML (../. + "/${crate}/Cargo.toml")
+      );
+      said = locks.apart ours guards ++ locks.featured manifests;
+
+      # A crate as a lock holds it: fetched, or a folder of the tree.
+      fetched = crate: version: checksum: dependencies: {
+        name = crate;
+        source = "registry";
+        inherit version checksum dependencies;
+      };
+      folder = crate: dependencies: {
+        name = crate;
+        version = "0.1.0";
+        inherit dependencies;
+      };
+      guard = folder "disk-guard" [ "serde_json" ];
+      json = fetched "serde_json" "1.0.154" "aa" [ "itoa" ];
+      itoa = fetched "itoa" "1.0.18" "bb" [ ];
+      agreed = [
+        guard
+        json
+        itoa
+      ];
+      lockCases = [
+        {
+          what = "what only the daemon links, or only the guard's suite, parts no lock";
+          ours = agreed ++ [
+            (folder "daemon-serve" [ "tokio" ])
+            (fetched "tokio" "1.0.0" "cc" [ ])
+          ];
+          guards = agreed ++ [ (fetched "tokio" "2.0.0" "dd" [ ]) ];
+          says = [ ];
+        }
+        {
+          what = "a version moved in one lock is named with the other's";
+          ours = [
+            guard
+            (json // { version = "1.0.150"; })
+            itoa
+          ];
+          says = [ "serde_json@1.0.150 (the guard's serde_json@1.0.154)" ];
+        }
+        {
+          what = "one version at two checksums is named by them";
+          ours = [
+            guard
+            json
+            (itoa // { checksum = "ee"; })
+          ];
+          says = [ "itoa@1.0.18 held at ee (the guard's itoa@1.0.18 held at bb)" ];
+        }
+        {
+          what = "a crate patched to a folder in one lock is named";
+          ours = [
+            guard
+            json
+            (folder "itoa" [ ] // { version = "1.0.18"; })
+          ];
+          says = [ "itoa@1.0.18 held at a folder's path (the guard's itoa@1.0.18 held at bb)" ];
+        }
+        {
+          what = "a crate a feature brings the daemon alone is named";
+          ours = [
+            guard
+            (
+              json
+              // {
+                dependencies = [
+                  "itoa"
+                  "indexmap"
+                ];
+              }
+            )
+            itoa
+            (fetched "indexmap" "2.0.0" "ff" [ ])
+          ];
+          says = [ "indexmap@2.0.0 (the guard's lock holds none)" ];
+        }
+        {
+          what = "a major the guard's lock holds for its suite alone is named as a need";
+          ours = [
+            (folder "disk-guard" [
+              "serde_json"
+              "syn"
+            ])
+            json
+            itoa
+            (fetched "syn" "3.0.0" "hh" [ ])
+          ];
+          guards = [
+            (folder "disk-guard" [
+              "serde_json"
+              "syn 2.0.0"
+              "test-pace"
+            ])
+            json
+            itoa
+            (folder "test-pace" [ "syn 3.0.0" ])
+            (fetched "syn" "2.0.0" "gg" [ ])
+            (fetched "syn" "3.0.0" "hh" [ ])
+          ];
+          says = [ "disk-guard@0.1.0 needs syn@3.0.0, which it doesn't in the guard's lock" ];
+        }
+        {
+          what = "a lock that links no serde_json through the guard is no pass";
+          ours = [
+            (folder "disk-guard" [ ])
+            json
+            itoa
+          ];
+          says = [ "disk-guard links no serde_json in the daemon's lock, so nothing was held" ];
+        }
+      ];
+      askCases = [
+        {
+          what = "a manifest that asks no feature is passed";
+          manifest.dependencies = {
+            serde_json = "1.0";
+            libc.features = [ "extra_traits" ];
+          };
+          says = [ ];
+        }
+        {
+          what = "a feature asked is named";
+          manifest.dependencies.serde_json = {
+            version = "1";
+            features = [ "preserve_order" ];
+          };
+          says = [ "one asks serde_json with preserve_order" ];
+        }
+        {
+          what = "a feature asked under another name is named";
+          manifest.dependencies.json = {
+            package = "serde_json";
+            features = [
+              "raw_value"
+              "std"
+            ];
+          };
+          says = [ "one asks serde_json with raw_value, std" ];
+        }
+        {
+          what = "a feature asked for the cases, or for one target, is named";
+          manifest = {
+            dev-dependencies.serde_json.features = [ "raw_value" ];
+            target."cfg(unix)".dependencies.serde_json.features = [ "std" ];
+          };
+          says = [
+            "one asks serde_json with raw_value"
+            "one asks serde_json with std"
+          ];
+        }
+      ];
+      untold =
+        lib.filter (case: locks.apart case.ours (case.guards or agreed) != case.says) lockCases
+        ++ lib.filter (case: locks.featured { one = case.manifest; } != case.says) askCases;
     in
     holds "disk-account-resolves-the-guards-crates-as-the-guard-does" (
-      "The disk-account daemon's lock and the disk guard's are apart, by version, checksum or "
-      + "source, at ${lib.concatStringsSep ", " said}: in the folder that is behind, run "
-      + "`cargo update -p <crate>@<its version> --precise <the other's>`."
-    ) (apart == { });
+      if untold != [ ] then
+        "The rule that holds the disk-account daemon's lock to the disk guard's "
+        + "(modules/disk-account/locks.nix) no longer tells its own cases: "
+        + "${lib.concatMapStringsSep "; " (case: case.what) untold}."
+      else
+        "The disk guard's code is resolved in the disk-account daemon's lock "
+        + "(modules/disk-account/Cargo.lock) as it isn't in the guard's own "
+        + "(modules/disk-guard/Cargo.lock): ${lib.concatStringsSep "; " said}. A version "
+        + "behind in one folder is moved there with "
+        + "`cargo update -p <crate>@<its version> --precise <the other's>`. No update mends "
+        + "one version held at two checksums or sources, a need or a crate the guard's lock "
+        + "lacks, or a feature: a lock was written by hand, a crate is patched, or a "
+        + "manifest asks in the daemon what the guard's doesn't."
+    ) (untold == [ ] && said == [ ]);
   # The daemon is started by nothing but an ask at its socket, which is
   # held from login, kept to the account, gone once its unit stops and
   # named to the program, and a switch restarts it as the new one. This
