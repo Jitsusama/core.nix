@@ -236,8 +236,11 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 	});
 
 	// The repository's own gate reads a log's end as its last line that
-	// opens rc=, with the space about it gone, whatever follows it: a run
-	// that read the last line whole said no pass of a log that gate takes.
+	// opens rc=, with the space about it gone, whatever follows it
+	// (`ended` in tools/merge-net/src/ready/writers.rs, whose own cases
+	// are in writers/tests.rs): a run that read the last line whole said
+	// no pass of a log whose end that gate takes. Only the end is held
+	// here: that gate asks more of a log's first lines than these have.
 	it("says the pass where the log's last line opening rc= is rc=0, with space about it and a line after it", async () => {
 		const on = await holding();
 		const log = "head of a log\nrc=1\n \trc=0 \r\na line more\n";
@@ -284,16 +287,22 @@ describe("hgate-run.sh and the pass read above the folder", SLOW, () => {
 		expect(result).not.toContain("pass: none left");
 	});
 
-	it("says no pass was left where the log the gate left can't be read", async () => {
-		const on = await holding();
-		const sha = await pushed(on, { ...CHANGE, unread: "\n" });
+	barred(
+		"says no pass was left where the log the gate left can't be read",
+		async () => {
+			const on = await holding();
+			const sha = await pushed(on, { ...CHANGE, unread: "\n" });
 
-		const { code, result } = await ran(on, sha, IN);
+			const { code, result } = await ran(on, sha, IN);
 
-		expect(code).toBe(0);
-		expect(result).toContain(NONE_LEFT);
-		expect(result).not.toContain("pass: none, since");
-	});
+			expect(code).toBe(0);
+			expect(passNames(on), "what lies under a pass's names").toContain(
+				`gate-${sha.slice(0, 8)}.log`,
+			);
+			expect(result).toContain(NONE_LEFT);
+			expect(result).not.toContain("pass: none, since");
+		},
+	);
 
 	// The end is judged as it was written and only said plain: one that
 	// reads rc=0 once a character that isn't shown is gone is no pass,

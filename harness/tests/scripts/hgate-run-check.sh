@@ -25,7 +25,9 @@
 # with no leave to read it. A `stuck` file has it leave there, under
 # a pass's name, a folder that holds a file, which nothing that
 # takes a file out takes out; the file is of a pass's name too, so
-# whatever looked below out/ itself would take both.
+# whatever looked below out/ itself would take both. An `unlisted`
+# file has it take the folder's leave to be listed, so what lies
+# there is opened by its name and found by no look.
 sha=$(git rev-parse HEAD)
 main=$(git ls-remote "$(git remote get-url origin)" refs/heads/main | cut -f1)
 echo "lent-check-gate: main's gate judged $sha against $main, runtime ${PI_HOST_RUNTIME-none}"
