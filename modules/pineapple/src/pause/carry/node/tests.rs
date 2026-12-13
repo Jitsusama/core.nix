@@ -234,7 +234,7 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
         realm: realm.map(str::to_owned),
         asked: true,
     };
-    let (odd, plain) = (at("room one", Some("work's")), at("room-1", None));
+    let (odd, plain) = (at("room one", Some("my work")), at("room-1", None));
     let unrefused = Failed {
         refused: false,
         ..refused()
@@ -255,7 +255,7 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
             by_hand(&unrefused, Gift::Resume, &plain, "stop-all-1"),
         ),
         (
-            drop_by(" --realm 'work'\\''s' stops drop -- 'room one' stop-all-1"),
+            drop_by(" --realm 'my work' stops drop -- 'room one' stop-all-1"),
             drop_by(" stops drop -- room-1 slack-C1-1.000000"),
             None,
             None,

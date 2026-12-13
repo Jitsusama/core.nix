@@ -73,6 +73,17 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
         "<4>gave the stop joel-1, but couldn't note it; <0>forged",
         "a give that couldn't be noted here is one line too"
     );
+    let nameless = Carried {
+        realm: Some("work".to_owned()),
+        ..failed("", "no link")
+    };
+    assert_eq!(
+        carried_line(&nameless, 0),
+        "<4>couldn't give  (in work) the stop joel-1, tried again in a minute, told \
+         again hourly while it fails the same way: no link",
+        "a machine of no name asked in a realm is a machine that failed, and is \
+         said as one, not as a give that took and couldn't be noted"
+    );
 
     let given = Carried {
         failed: None,
@@ -202,6 +213,20 @@ fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_
         )),
         "and a realm's name is said as the machine's is, as one word in quotes \
          of its own, so it reads as no words of the line's own either"
+    );
+    let quoting = Carried {
+        machine: "room' (in work) 'x".to_owned(),
+        realm: Some("personal".to_owned()),
+        ..forged
+    };
+    assert!(
+        carried_line(&quoting, AGAIN_MS).starts_with(
+            "<4>couldn't give (perhaps not to the letter) 'room'\\'' (in work) '\\''x' \
+             (in personal) the resume of joel-1,"
+        ),
+        "and a name holding a quote of its own, which would end its quotes to the \
+         eye and pass what follows for the line's realm, is marked ahead of it: {}",
+        carried_line(&quoting, AGAIN_MS)
     );
     let plain = Carried {
         by_hand: None,

@@ -302,7 +302,8 @@ impl Told {
 /// made plain by [`one_line`], so a far machine's output can't write
 /// journal lines, or priorities, of its own here. The machine is said
 /// with the realm it was asked in, in brackets after its name, where
-/// it was asked in one, as Joel's row says it. What the machine
+/// it was asked in one, in the brackets Joel's row says a realm in,
+/// though the row says one of fewer machines. What the machine
 /// said comes last, after the way out by hand where there is one and
 /// opened then by who said it, so nothing it says reads as this
 /// machine's word of what to type; and a line that names words to
@@ -321,7 +322,9 @@ fn carried_line(one: &Carried, wait: u64) -> String {
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
     match (why, &one.by_hand) {
         (None, _) => format!("gave {machine} {what} {name}"),
-        (Some(why), _) if one.machine.is_empty() => format!("<4>gave {what} {name}, but {why}"),
+        (Some(why), _) if one.machine.is_empty() && one.realm.is_none() => {
+            format!("<4>gave {what} {name}, but {why}")
+        }
         (Some(why), by_hand) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
              hourly while it fails the same way{}: {why}",

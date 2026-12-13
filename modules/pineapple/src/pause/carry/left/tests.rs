@@ -61,7 +61,7 @@ fn the_names_of_a_drop_named_without_its_words_are_said_marked_beside_it() {
     assert_eq!(
         (
             marked(None, "room", "stop-all-1"),
-            marked(Some("work's"), "room one", "it's all"),
+            marked(Some("my work"), "room one", "it is all"),
             marked(None, "r\u{e9}sum\u{e9}", "stop-all-1"),
             marked(None, "room", "two  blanks"),
             marked(Some("b\u{fc}ro"), "room one", "stop-all-1"),
@@ -153,18 +153,18 @@ fn a_machine_left_out_while_noted_as_holding_a_copy_is_warned_of_with_its_drop()
          drop"
     );
     let odd = LeftOut {
-        name: "it's all".to_owned(),
+        name: "it is all".to_owned(),
         realm: Some("my realm".to_owned()),
         held: true,
         ..left("a room", Gift::Removal, None)
     };
     assert_eq!(
         odd.line(),
-        "<4>left 'a room' (in 'my realm') out of the end of 'it'\\''s all': its node \
+        "<4>left 'a room' (in 'my realm') out of the end of 'it is all': its node \
          takes no word of this machine's, so it is asked nothing more of it, though \
          it is noted as holding a copy it took from here, which may stand there \
          with nothing here to end it; a person ends such a copy by mycelium --realm \
-         'my realm' stops drop -- 'a room' 'it'\\''s all', typed on the machine that \
+         'my realm' stops drop -- 'a room' 'it is all', typed on the machine that \
          made it, whose word alone its node takes",
         "the realm asked in is named after the machine and in the drop, and each \
          word is as a shell takes it, where the line opens as in its drop"
@@ -292,6 +292,16 @@ fn a_name_that_isnt_whole_is_marked_where_it_is_said_and_its_drop_named_without_
             "room".to_owned(),
             perhaps(r"stop'\\'all"),
         ),
+        // A quote of its own, which each shell reads rightly,
+        // closed and opened again, and an eye reads as the name's
+        // end: what follows would pass for the line's own realm.
+        (
+            "room' (in work) 'x",
+            stop,
+            perhaps(r"room'\'' (in work) '\''x"),
+            stop.to_owned(),
+        ),
+        ("room", "it's", "room".to_owned(), perhaps(r"it'\''s")),
         // A backslash at either end and two together: each
         // stands outside quotes, with none dropped.
         (r"room\", stop, perhaps(r"room'\\'"), stop.to_owned()),
