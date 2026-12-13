@@ -11,6 +11,7 @@ use std::time::SystemTime;
 
 use common::{Fixture, git};
 use pi_packages::config::{Config, Package};
+use pi_packages::follows::Names;
 use pi_packages::run::{self, Done, Outcome, Pace};
 use pi_packages::version::Place;
 use serde_json::{Value, json};
@@ -421,6 +422,52 @@ fn a_package_turned_at_a_commit_it_has_is_made_again() {
     assert!(
         current.join(INSIDE).join("extension.ts").is_file(),
         "it is still the folder"
+    );
+}
+
+#[test]
+fn a_package_that_stays_past_its_ref_is_made_again_at_what_it_keeps_when_turned() {
+    // Left as it was it would stay laid as the settings no longer say;
+    // made again it takes no commit it didn't hold.
+    const JUDGED: &str = "refs/judged/main";
+    let fixture = Fixture::new();
+    let larger = Larger::holding(&fixture);
+    let judged = larger.head();
+    git(&larger.dir, &["update-ref", JUDGED, &judged]);
+    let kept = larger.change_inside("past its ref");
+    let whole = Package::new(&larger.url(), "main").expect("a package");
+    let key = whole.key.to_string_lossy().into_owned();
+    let folder = larger
+        .package()
+        .kept_at(&key)
+        .and_then(|package| package.following(JUDGED))
+        .expect("a package");
+    let as_whole = settings(&fixture, whole);
+    let as_folder = settings(&fixture, folder);
+    let current = place(&as_whole).current();
+    update(&as_whole);
+
+    let turned = update(&as_folder);
+    let after = update(&as_folder);
+
+    assert_eq!(
+        turned.done,
+        Done::Relaid {
+            commit: kept.clone()
+        },
+        "a turned package that stays wasn't made again at the commit it keeps"
+    );
+    assert!(
+        !current.join(".git").exists() && current.join("extension.ts").is_file(),
+        "it is still laid as the whole"
+    );
+    assert_eq!(
+        after.done,
+        Done::Stays {
+            commit: kept,
+            names: Some(Names::Behind(judged)),
+        },
+        "made again, it no longer stays where it was"
     );
 }
 

@@ -27,13 +27,20 @@ pub struct Package {
 
 /// Whether `named` is a ref said whole: `refs`, then two names or more
 /// of letters, digits, `-`, `_` and `.`, so nothing in it is a mark git
-/// reads further than a name (`^`, `~`, `:`, `@{`) or an option.
+/// reads further than a name (`^`, `~`, `:`, `@{`) or an option, and
+/// each a name git can hold a ref by: one it can't would read for ever
+/// as a ref that names no commit yet.
 fn names_a_ref(named: &str) -> bool {
     let parts: Vec<&str> = named.split('/').collect();
+    // What git holds no ref by: a name that starts with a dot or ends
+    // with one, ends `.lock` as git writes it, or has two dots
+    // together.
     let plain = |part: &&str| {
         !part.is_empty()
-            && *part != "."
-            && *part != ".."
+            && !part.starts_with('.')
+            && !part.ends_with('.')
+            && part.strip_suffix(".lock").is_none()
+            && !part.contains("..")
             && part
                 .chars()
                 .all(|mark| mark.is_ascii_alphanumeric() || matches!(mark, '-' | '_' | '.'))

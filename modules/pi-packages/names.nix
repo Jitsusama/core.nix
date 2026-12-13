@@ -33,9 +33,19 @@ rec {
 
   # Whether `ref` is a ref said whole, as the program asks of one a
   # package follows (`names_a_ref`): `refs`, then two names or more of
-  # letters, digits, `-`, `_` and `.`, none of them `.` or `..`.
+  # letters, digits, `-`, `_` and `.`, none of them one git holds no ref
+  # by: starting or ending with a dot, ending `.lock`, or with two dots
+  # together.
   followed =
     ref:
+    let
+      held =
+        part:
+        !lib.hasPrefix "." part
+        && !lib.hasSuffix "." part
+        && !lib.hasSuffix ".lock" part
+        && !lib.hasInfix ".." part;
+    in
     builtins.match "refs(/[A-Za-z0-9_.-]+)(/[A-Za-z0-9_.-]+)+" ref != null
-    && lib.all isName (lib.splitString "/" ref);
+    && lib.all held (lib.splitString "/" ref);
 }
