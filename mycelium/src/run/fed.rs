@@ -360,6 +360,20 @@ pub fn out_of_the_nodes_turn(machine: &str) -> String {
     )
 }
 
+/// What stops a fed run a piece of whose input the asking machine's
+/// node wrote to its link's process that isn't base64, for a link
+/// that reaches `machine`. Pieces before it crossed, so the command
+/// may have read them. The process names the link by the machine
+/// it reaches, as [`out_of_the_nodes_turn`] does.
+#[must_use]
+pub fn not_base64_at_a_link(machine: &str) -> String {
+    format!(
+        "the run was stopped before its input ended, and may have acted on what it read \
+         till then: a piece of that input reached the link to {machine} that isn't base64, \
+         which only the asking node's own code can make: {UNMENDED}"
+    )
+}
+
 /// What a run asked with input through a node's worker socket, of
 /// one machine by name, is told: that socket carries no run's input.
 /// The command knows the socket it would ask through and nothing of
