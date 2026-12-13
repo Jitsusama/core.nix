@@ -95,6 +95,11 @@ dated ahead of the clock, and the minute it says a wait ends at.
   nanosecond short of a whole minute, at the whole minute an hour
   on from that one. For each, an agent asking a minute before the
   minute said is told it still, and one asking at it is let.
+  Last, an ask is judged by the time it is made at and not by its
+  minute: for each of those carries, with the two beside it begun
+  late enough to be within the hour throughout, an agent asking a
+  nanosecond before its hour is up is held and told the minute,
+  and one asking as the hour is up is let.
 - `older.rs`: a return noted of a carry that began before ones
   noted already. Asked of the count by itself, with no node: three
   carries begun within the hour still hold an agent's carry once

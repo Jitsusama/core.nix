@@ -74,3 +74,39 @@ fn a_wait_from_a_carry_begun_off_a_whole_minute_ends_at_the_next_whole_minute() 
     }
     ends_at(MINUTE - SignedDuration::from_nanos(1), on(60));
 }
+
+// The minute said is for telling an agent when to ask; the count
+// judges an ask by the time it is made at, to the nanosecond. An
+// agent asking a nanosecond before the hour is up is held and told
+// the minute, and one asking as the hour is up is let, the minute
+// told still ahead of it or not. The two carries noted beside the
+// one judged began five and six minutes past the whole minute, so
+// each is within the hour at every ask here, and only the earliest
+// going out of the hour lets an agent.
+#[test]
+fn an_agent_is_held_until_the_hour_is_up_to_the_nanosecond_and_no_longer() {
+    let hour = SignedDuration::from_hours(1);
+    let nanosecond = SignedDuration::from_nanos(1);
+    for (earliest, said) in [
+        (MINUTE, on(60)),
+        (MINUTE + nanosecond, on(61)),
+        (MINUTE + SignedDuration::from_secs(20), on(61)),
+        (MINUTE + SignedDuration::from_secs(40), on(61)),
+        (MINUTE - nanosecond, on(60)),
+    ] {
+        let returns = Returns::default();
+        for began in [earliest, on(5), on(6)] {
+            returns.note("s-harbour", began);
+        }
+        assert_eq!(
+            returns.again("s-harbour", earliest + hour - nanosecond),
+            Some(said),
+            "a nanosecond before the hour of the carry begun at {earliest} is up, an agent is held"
+        );
+        assert_eq!(
+            returns.again("s-harbour", earliest + hour),
+            None,
+            "as the hour of the carry begun at {earliest} is up, an agent is let"
+        );
+    }
+}
