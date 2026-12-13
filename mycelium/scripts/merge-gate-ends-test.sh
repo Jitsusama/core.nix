@@ -135,7 +135,7 @@ else
 fi
 # A refusal it chose ends 1.
 ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" --lists "${head:0:12}"
-ends 1 "a commit named alone asked whether a head may merge, which the gate no longer says" \
+ends 1 "a commit named alone asks nothing the gate answers: AGENTS.md tells the road a head" \
   "a commit named with no word of what is asked of it ends 1" "${head}"
 if [[ ${said_last} != *"merge-gate.sh --after ${head}, or merge-gate.sh --lists ${head}" ]]; then
   echo "FAIL and it closes on the two questions a commit is asked: ${said_last}" >&2

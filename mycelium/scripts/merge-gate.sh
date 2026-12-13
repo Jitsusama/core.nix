@@ -143,9 +143,9 @@ if ((asks)); then
     end_as 1
   fi
 elif ((!after_landing && !lists && $# == 1)) && [[ $1 =~ ^[0-9a-f]{40}$ ]]; then
-  echo "merge-gate: a commit named alone asked whether a head may merge, which the" \
-    "gate no longer says: AGENTS.md tells the road a head lands by. Say what is" \
-    "asked of the commit: merge-gate.sh --after $1, or merge-gate.sh --lists $1" >&2
+  echo "merge-gate: a commit named alone asks nothing the gate answers: AGENTS.md" \
+    "tells the road a head lands by. Say what is asked of the commit:" \
+    "merge-gate.sh --after $1, or merge-gate.sh --lists $1" >&2
   end_as 1
 elif ((!after_landing && !lists)) || (($# != 1)) || [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
   echo "merge-gate: ${usage}" >&2
@@ -450,8 +450,8 @@ if ((!held)); then
   echo "merge-gate: ${sha:0:12} doesn't hold main as it is now, ${main:0:12}," \
     "so its lists can't be read against main's and the gate judged nothing." \
     "merge-net's ready asks this of the commit that merges a head onto main as" \
-    "it is, FOLDER being where the writers' gate left that head's log:" \
-    "\`WRITERS_GATE_OUT=FOLDER merge-net ready ${lands}\`" >&2
+    "it is, FOLDER being where the writers' gate left that head's log." \
+    "The head's writer asks: \`WRITERS_GATE_OUT=FOLDER merge-net ready ${lands}\`" >&2
   end_as 4
 fi
 
@@ -634,8 +634,8 @@ if [[ -n ${rises} ]]; then
       -- "${below}${file}" | tr -d '\0') || listed=""
     if [[ ${listed} != "${below}${file}" ]]; then
       echo "${said_rises}" >&2
-      echo "merge-gate: ${sha:0:12} raises ${file}'s count, naming it other than as git" \
-        "does, so it isn't the file its readers count: name it by its path from ${crate:-the top}." >&2
+      echo "merge-gate: ${sha:0:12} raises ${file}'s count, naming it other than as git does, so" \
+        "it isn't the file its readers count: name it by its path from ${crate:-the top}." >&2
       end_as 1
     fi
     # Each entry as mode and object, read as the key is, so a link or
