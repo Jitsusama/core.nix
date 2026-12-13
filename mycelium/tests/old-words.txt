@@ -6,8 +6,10 @@
 # and a line goes at 0. What only falls is the lines' sum, which
 # nix/counts.sh --name-raised holds to main's: a head that moves such a
 # word from one file to another lowers the one line and raises or adds
-# the other, and a head that adds one anywhere is refused. The words
-# that stay are in tests/old-words-kept.txt.
+# the other, and a head that adds one is refused, except into a file
+# whose line stands above what the file holds: such a line is the
+# names' cell's to lower to its file. The words that stay are in
+# tests/old-words-kept.txt.
 benches/many.rs 1
 src/balance/shown/tests.rs 1
 src/carry/ease.rs 185
@@ -19,7 +21,7 @@ src/carry/kept/untold.rs 9
 src/carry/mod.rs 13
 src/carry/refusal.rs 2
 src/carry/through.rs 149
-src/claims.rs 10
+src/claims.rs 3
 src/declared.rs 1
 src/feed.rs 2
 src/follow/laid/tests/mod.rs 52
@@ -40,11 +42,11 @@ src/link/asks/asking.rs 1
 src/link/asks/builds.rs 4
 src/link/asks/carries.rs 8
 src/link/asks/roads.rs 3
-src/link/asks/running.rs 9
+src/link/asks/running.rs 8
 src/link/asks/senses.rs 5
 src/link/asks/starting.rs 27
 src/link/beside.rs 7
-src/link/carried.rs 13
+src/link/carried.rs 8
 src/link/carried/readers.rs 2
 src/link/dial.rs 2
 src/link/filed.rs 2
@@ -52,13 +54,13 @@ src/link/hands/tests/looks.rs 2
 src/link/membership.rs 2
 src/link/messages/sent/have.rs 6
 src/link/messages/sent/held_back.rs 2
-src/link/mod.rs 1308
+src/link/mod.rs 1300
 src/link/presence/heard/elsewhere.rs 2
 src/link/presence/heard/kept.rs 1
 src/link/presence/heard/refusals.rs 3
 src/link/presence/heard/unkept.rs 1
 src/link/presence/told/interest.rs 3
-src/link/starts.rs 16
+src/link/starts.rs 10
 src/link/stubs.rs 11
 src/link/tests/copies_alone.rs 3
 src/link/tests/copies_in_alone.rs 8
@@ -76,7 +78,7 @@ src/link/weigh.rs 1
 src/machines.rs 118
 src/machines/tests/unanswered.rs 5
 src/made.rs 74
-src/main.rs 120
+src/main.rs 119
 src/main/sharing.rs 3
 src/main/tests/share_flags.rs 6
 src/networks/kept.rs 1
@@ -129,18 +131,17 @@ src/node/sensed/rest.rs 3
 src/node/sensed/rooms.rs 63
 src/node/sensed/source.rs 1
 src/node/sensed/tests.rs 1
-src/node/sensed/tests/bounds.rs 52
+src/node/sensed/tests/bounds.rs 49
 src/node/sensed/tests/fences.rs 13
 src/node/sensed/tests/held.rs 6
 src/node/sensed/tests/links.rs 10
-src/node/sensed/tests/refusals.rs 22
-src/node/sensed/tests/rooms.rs 52
-src/node/sensed/tests/sources.rs 21
+src/node/sensed/tests/refusals.rs 15
+src/node/sensed/tests/rooms.rs 44
+src/node/sensed/tests/sources.rs 1
 src/node/sensed/tests/taken.rs 8
 src/node/sensed/tests/ties.rs 1
 src/node/sensed/tied.rs 2
-src/node/sensing.rs 59
-src/node/sensing/tests/waited.rs 1
+src/node/sensing.rs 43
 src/node/starts.rs 41
 src/node/starts_of.rs 2
 src/node/stops.rs 11
@@ -157,7 +158,7 @@ src/node/tests/borrows_beside.rs 7
 src/node/tests/braked.rs 63
 src/node/tests/business.rs 37
 src/node/tests/came_back_paced/asked.rs 6
-src/node/tests/carried.rs 7
+src/node/tests/carried.rs 5
 src/node/tests/carried_beside.rs 121
 src/node/tests/carries_itself.rs 184
 src/node/tests/carry_failed.rs 22
@@ -336,10 +337,8 @@ src/rejoin/over.rs 33
 src/rejoin/windows.rs 24
 src/replay.rs 8
 src/room.rs 2
-src/run/fed.rs 2
 src/sense/mod.rs 1
-src/sense/open.rs 5
-src/sense/sources/tests.rs 41
+src/sense/sources/tests.rs 12
 src/sense/wanted.rs 1
 src/share/exchange.rs 191
 src/share/exchange/seat_shared.rs 3
@@ -372,7 +371,6 @@ src/take/tests/telling.rs 5
 src/take/vouched.rs 2
 src/take/word.rs 24
 src/wire.rs 34
-tests/asked.rs 1
 tests/claims.rs 11
 tests/dialled.rs 49
 tests/fed.rs 2
