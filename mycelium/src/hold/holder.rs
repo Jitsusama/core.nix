@@ -5847,6 +5847,17 @@ mod tests {
         assert_eq!(ended, Some(3), "the named command ran");
     }
 
+    #[tokio::test]
+    async fn a_record_keeps_the_command_named_before_it_starts() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        let named = ["/no/such/pi".to_owned()];
+        window.types(&starts_again_as(&named)).await;
+        window.sees("It couldn't start again").await;
+        assert_eq!(listed(&dir)[0].command, named, "what was named is kept");
+    }
+
     /// The word of a sprout's first command that says its seed.
     const SEED: &str = r#"QUEST_WORKFLOW_SPROUT={"v":1,"words":"mend the reef"}"#;
 
