@@ -409,12 +409,13 @@ ShellRoot {
     // be on its way with the door still gone, and what is waited on is
     // the door found, however many looks that takes.
     function goes() {
-        const gone = 'echo "say-back: no door here: tell a session you are back" >&2; exit 69';
+        const none = "say-back: this machine's pi has no door for a press yet: tell a session";
+        const gone = `echo "${none}" >&2; exit 69`;
         press({ there: ["sh", "-c", "exit 1"], says: ["sh", "-c", gone] }, () => {
             Expect.same("a press that found no door says say-back's line as a refusal, and "
                 + "the row offers no press that could do nothing", told(), [[], still,
-                    "No door here: tell a session you are back. Still on: the press didn't "
-                        + "take it off."]);
+                    "This machine's pi has no door for a press yet: tell a session. Still on: "
+                        + "the press didn't take it off."]);
             Options.backDoor = door(true, 20, "");
             root.after("the door found as the reading moves", () => {
                 piece.stoodAt = piece.readAt + 60000;
