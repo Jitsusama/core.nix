@@ -10,11 +10,15 @@
 # left no log of its own; a `spoils` file, what it wrote into the
 # folder it was run from (`file`, one more there; `line`, one more
 # line in this script as laid); a `says` file, lines of the commit's
-# own that the check printed.
+# own that the check printed. It says the folder it was told to leave
+# its pass in (HARNESS_GATE_OUT), and leaves there what main's gate
+# does where it was told one and passes, unless the commit holds a
+# `nopass` file.
 sha=$(git rev-parse HEAD)
 main=$(git ls-remote "$(git remote get-url origin)" refs/heads/main | cut -f1)
 echo "lent-check-gate: main's gate judged $sha against $main, runtime ${PI_HOST_RUNTIME-none}"
 echo "lent-check-gate: told it is judging: ${GATE_THERE_JUDGING-no}"
+echo "lent-check-gate: told to leave its pass in: ${HARNESS_GATE_OUT:-nowhere}"
 state=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here
 mkdir -p "$state"
 [[ -f nolog ]] || printf ' Test Files  3 passed (3)\n      Tests  28 passed (28)\n' > "$state/$sha.lent-check.log"
@@ -32,4 +36,8 @@ case $(cat host 2> /dev/null) in
     echo "host-gate: $sha touches nothing pi hosts run, so test:host isn't needed"
     ;;
 esac
-exit "$(cat ends 2> /dev/null || echo 0)"
+ends=$(cat ends 2> /dev/null || echo 0)
+if [[ $ends == 0 && -n ${HARNESS_GATE_OUT:-} && ! -f nopass ]]; then
+  printf 'head %s base %s tip none\nrc=0\n' "$sha" "$main" > "$HARNESS_GATE_OUT/gate-${sha:0:8}.log"
+fi
+exit "$ends"
