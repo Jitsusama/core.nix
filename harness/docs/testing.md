@@ -398,7 +398,8 @@ copy of `scripts/merged-rules.sh` there, the rules that read the
 package whole (lint, the type check, knip, every test under
 `tests/package`, the load check). At an end of 0 it leaves
 `out/merged-HEAD8.log`, whose first line is `head SHA main SHA
-merged TREE` and whose last is `rc=0`. That is no pass, and nothing
+merged TREE`, whose second, `rules ID`, is the id git gives main's
+copy of those rules, and whose last is `rc=0`. That is no pass, and nothing
 that reads a pass reads it: it runs none of the tests a change on
 one side reaches through a file the other moved, and whether a
 repository's gate lets a head merge on it, beside the head's own
