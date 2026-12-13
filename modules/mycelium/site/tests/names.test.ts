@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { brief, nameOf } from "../names.ts";
+import { brief, nameOf, telling } from "../names.ts";
 
 /** A World lane as the node lists one today: pi's window, and nothing else of its own. */
 const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
@@ -239,4 +239,28 @@ it("counts a name's room in characters as a reader sees them", () => {
   assert.equal(brief(boats, 12), boats, "twelve characters of two units each fit a room of 12");
   const crew = "\u{1F469}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}".repeat(3);
   assert.equal(brief(`Rig ${crew}`, 12), `Rig ${crew}`, "seven characters, though 37 units");
+});
+
+// A name at rest says two words or nothing; one whose first word no cut holds was never
+// said at rest at all, nor was one that is a single word written with stops of its own.
+it("tells a cell by its name whole, by two words of it, or by a first word no cut holds", () => {
+  const long = "Supercalifragilisticexpialidocious Harbour Lights";
+  assert.equal(brief(long, 28), "Supercalifragilisticexpia...");
+  assert.ok(telling(brief(long, 28), long), "cut inside the one word it has room for");
+  assert.ok(telling(brief(brief(long, 28), 20), long), "and so is its shorter cut");
+  assert.ok(
+    telling("Deploying...", "Deploying..."),
+    "one word written with its own stops is whole",
+  );
+  assert.ok(telling("Launcher", "Launcher"), "and so is one word");
+  assert.ok(telling("Sound The Channel...", "Sound The Channel Before The Tide Turns"));
+});
+
+it("tells nothing by one whole word and an ellipsis, where the next word was only too long", () => {
+  const cut = "Sound Internationalization Before The Tide Turns";
+  assert.equal(brief(cut, 28), "Sound...");
+  assert.equal(telling(brief(cut, 28), cut), false, "one word cut at its end says too little");
+  const stopped = "Harbour: A Lighthouse's Keeper Counts The Boats";
+  assert.equal(brief(brief(stopped, 28), 20), "Harbour...");
+  assert.equal(telling("Harbour...", stopped), false, "nor one that lost only the stop after it");
 });

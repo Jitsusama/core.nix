@@ -199,7 +199,9 @@ def folder_faults(line: Reading, set_in: Reading) -> list[str]:
     nothing: one line, in the mono at the least size and the soft ink, and where it is too
     long cut at its start, since a path's end is what tells, with an ellipsis to say so.
     """
-    rested: list[str] = [each["title"] for each in line["names"] if each["title"]]
+    # Resting on a cell's name says that name whole: only a place's says a folder.
+    named = line["names"] if line["kind"] == "place" else []
+    rested: list[str] = [each["title"] for each in named if each["title"]]
     folder: Reading | None = line["folder"]
     if folder is None:
         return [f'its folder, "{each}", is said only to a pointer at rest' for each in rested]

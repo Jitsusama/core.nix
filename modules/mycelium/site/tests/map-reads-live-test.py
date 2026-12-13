@@ -57,6 +57,7 @@ from map_live import (
     address,
     at_rest,
     balance,
+    closer,
     drawn_whole,
     feeding,
     fleet,
@@ -738,15 +739,15 @@ def test_a_fleets_names_at_rest_are_light_and_say_no_note_and_only_the_keys_own_
         assert [each["note"] for each in own] == ["needs you"], (
             f"the keys' own name, on a cell that needs him, says {own}"
         )
-        # Closer, the busiest others are named too, as light and in the softer ink.
+        # At the closest the busiest others are named too, as light and in the softer ink.
         page.locator("#web").focus()
-        for times in STEPS:
+        for times in (*STEPS, "5.06", CLOSEST):
             page.keyboard.press("+")
             closer(page, times)
         names, faults = names_set_faults(page)
-        assert faults == [], f"{STEPS[-1]} times in: {faults} ({fleet_picture(page)})"
+        assert faults == [], f"{CLOSEST} times in: {faults} ({fleet_picture(page)})"
         quiet = [each for each in names if not each["here"] and each["cell"] not in needing]
-        assert quiet, f"no quiet name stands {STEPS[-1]} times in, proving nothing: {names}"
+        assert quiet, f"no quiet name stands {CLOSEST} times in, proving nothing: {names}"
 
 
 # The fleet's cases judge where names stand, which hangs on where every mark was laid: a
@@ -1553,25 +1554,6 @@ STEP_WITHIN = 0.01
 UNDER_PX = 0.75
 
 
-def closer(page: Page, times: str | None) -> None:
-    """Expect the map to say it is `times` times in and at rest, or the whole web for none."""
-    web = page.locator("#web")
-    if times is None:
-        expect(web, "the map never came back to the whole web").not_to_have_attribute(
-            "data-closer", re.compile("."), timeout=SOON_MS
-        )
-    else:
-        expect(web, f"the map never went {times} times in").to_have_attribute(
-            "data-closer", times, timeout=SOON_MS
-        )
-    expect(web, "the map never came to rest").to_have_attribute(
-        "data-state", "settled", timeout=SOON_MS
-    )
-    # The map says its view as a turn is heard and draws it in the next frame (gestures.ts):
-    # what a case reads after this is that frame's, never the one before.
-    page.evaluate("() => new Promise(requestAnimationFrame)")
-
-
 def fleet_at_rest(browser: Browser, served: Served) -> Iterator[Page]:
     """Open the map on the fleet's realm at a desk, drawn whole, the keys on the map."""
     with visiting_the_fleet(browser, served) as tab:
@@ -1963,17 +1945,16 @@ def test_going_closer_keeps_names_few_and_off_the_webs_lines_and_clears_under_th
         said.append((len(rest), len(seen)))
         long = [each.words for each in found.names if len(each.words) > WHOLE_NAME]
         assert long == [], f"a name got longer as the view went in: {long}"
-        if times == STEPS[0]:
-            assert len(rest) * MARKS_A_NAME <= len(seen) + MARKS_A_NAME, (
-                f"a step in, {len(rest)} names stand at rest among {len(seen)} marks in view"
-            )
         if times != STEPS[-1]:
+            assert len(rest) * MARKS_A_NAME <= len(seen) + MARKS_A_NAME, (
+                f"{times} in, {len(rest)} names stand at rest among {len(seen)} marks in view"
+            )
             # The fleet's plain lines are plain enough to be kept off two steps in too.
             over = at_rest_over_plain_lines(found, places)
             assert over == [], f"{times} times in: {over} ({fleet_picture(page)})"
     # Three steps in the marks stand far enough apart for a larger share to say their names.
     (first, of_first), _, (third, of_third) = said
-    assert third * of_first > 2 * first * of_third, (
+    assert third * of_first > first * of_third, (
         f"as (names at rest, marks in view), the three steps closer said {said}"
     )
     page.keyboard.press("-")
@@ -2674,7 +2655,7 @@ def test_the_busiest_cell_names_the_two_it_talks_with_most_and_counts_the_rest(
     assert talk == [
         [
             "talk",
-            f"talks with {NAMED['TERN01']}, {NAMED['TERN02']} and 2 more · 14 notes this hour",
+            f"talks with {NAMED['TERN01']} · {NAMED['TERN02']} and 2 more · 14 notes this hour",
             ["#cell=TERN01", "#cell=TERN02"],
         ]
     ], f"its talk read {talk}"
@@ -2794,7 +2775,7 @@ KEPT_READ = """() => {
       by: said.dataset.saidBy,
       lines: Math.round(said.getBoundingClientRect().height /
         Number.parseFloat(getComputedStyle(said).lineHeight)),
-      cut: said.scrollHeight > said.clientHeight + 1,
+      cut: [said, ...said.children].some((each) => each.scrollHeight > each.clientHeight + 1),
       under: under(said),
     },
     kept: [...hung.querySelectorAll(".kid:has(> .steps)")].map((each) => ({
@@ -3007,7 +2988,13 @@ def test_a_receptor_opens_to_the_cells_it_fed_and_offers_no_way_out(
         1, timeout=SOON_MS
     )
     read = page.evaluate(OUTLINE_READ)
-    assert read["rows"] == [[NAMED[BUSIEST], "took what it heard", f"#cell={BUSIEST}"]]
+    # The cell is a cell's row: what it does, under its own mark, and what ties it to the
+    # receptor said once, in the fact under it.
+    assert read["rows"] == [[NAMED[BUSIEST], "Run the harbour's checks", f"#cell={BUSIEST}"]]
+    assert read["facts"][-1] == "1 cell took what it heard in the last ten minutes", read["facts"]
+    expect(
+        page.locator("#opened .kid.cell .mk .cell"), "it wears no mark of its own"
+    ).to_have_class(f"cell {DRAWN[BUSIEST]}")
 
 
 # How the name and the phrase of the thing at `found` are set: its name's size, weight
@@ -3059,7 +3046,7 @@ def test_a_husk_opens_to_the_cells_it_made(page: Page, node: StandIn) -> None:
     read = page.evaluate(OUTLINE_READ)
     assert read["name"] == "A cell that has ended", f"the husk was named {read['name']}"
     assert read["facts"] == ["it made 1 cell still here"], f"its facts read {read['facts']}"
-    assert read["rows"] == [["Paint The Hull", "it made this", "#cell=GULL01"]]
+    assert read["rows"] == [["Paint The Hull", "waiting for its next word", "#cell=GULL01"]]
     assert read["ways"] == [], f"a cell that has ended offered {read['ways']}"
 
 
@@ -4421,7 +4408,7 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, 64 files, 593.1 KB (607,340 bytes) and 244 elements, and
+# cost when this line was last set, 64 files, 596.6 KB (610,896 bytes) and 244 elements, and
 # over it the room local-sites/AGENTS.md (The map holds room) gives the map, four files,
 # 8 KB and 16 elements. The files are the page, its three sheets, its icon and its 43
 # modules, the three faces, the theme's two sheets, and the kit's two sheets and nine
@@ -4450,10 +4437,14 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # 1.0 KB in the two sheets, for a name cut at a word's end, a press a target tall under a
 # finger, the folder's line and the ways out wrapped as whole ways, and 0.5 KB in the
 # module that writes them, each word of a name a box of its own, less 0.1 KB that a tree's
-# name read by one pattern gave back. A change that grows the map says in its commit what
-# it cost and why; one that would pass the line sets it again to its measured cost plus
-# the room, writing that cost here. Every run's summary says the cost.
-BUDGET = Budget(files=68, kilobytes=601, elements=260)
+# name read by one pattern gave back. Names that rest where a reader looks cost 3.6 KB and
+# no file: 1.3 KB in the modules that choose and place them, for a share that grows to the
+# closest view, the rooms a name keeps and a name with no word's end; 0.9 KB in those that
+# move the view, so a step is one glide; and 1.4 KB in the module and the sheet that write
+# an opened cell and a row, each cut at a word's end. A change that grows the map says in
+# its commit what it cost and why; one that would pass the line sets it again to its
+# measured cost plus the room, writing that cost here. Every run's summary says the cost.
+BUDGET = Budget(files=68, kilobytes=604, elements=260)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

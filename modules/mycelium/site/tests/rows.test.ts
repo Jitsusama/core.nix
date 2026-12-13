@@ -63,7 +63,7 @@ const opened: Opened = {
     {
       kind: "place",
       lead: "",
-      named: [{ name: "harbour · sails", href: "../code/#repo=harbour", title: FOLDER }],
+      named: [{ name: "harbour", tree: "sails", href: "../code/#repo=harbour", title: FOLDER }],
       rest: "",
       note: "",
     },
@@ -129,7 +129,8 @@ it("writes what a cell is for after its ways out, quoted as its quest's words, a
   assert.ok(
     markup.includes(
       '</a></p><blockquote class="for" data-said-by="its quest">' +
-        "Mends &lt;the&gt; seam &amp; its &quot;patches&quot;.</blockquote>",
+        `<span class="wrap">${worded("Mends", "&lt;the&gt;", "seam", "&amp;", "its", "&quot;patches&quot;.")}` +
+        "</span></blockquote>",
     ),
     markup.slice(0, 600),
   );
@@ -189,8 +190,10 @@ it("gives a cell that asks nothing no line under its name and no room for one", 
 it("draws a plan's row as words that lead nowhere: its name, a bar a step, then its count", () => {
   const markup = hung(opened);
   assert.ok(
-    markup.includes('<span class="what" data-said-by="its quest">Mend the &lt;Seam&gt;</span>'),
-    "a plan's name is its quest's words, marked so and made safe",
+    markup.includes(
+      `<span class="what" data-said-by="its quest">${worded("Mend", "the", "&lt;Seam&gt;")}</span>`,
+    ),
+    "a plan's name is its quest's words, marked so and made safe, each a part the sheet can hide",
   );
   assert.ok(
     markup.includes('<span class="says steps"><svg class="bars" viewBox="0 0 82 12" width="82"'),
@@ -235,7 +238,7 @@ it("hangs a cell's name and age, what it asks, its ways out, what it holds, and 
     'class="ask asks"',
     'class="ways"',
     'class="for"',
-    "Mend the &lt;Seam&gt;",
+    'class="kid document"',
     'class="aside made"',
     'class="aside talk"',
     'class="aside place"',
@@ -267,19 +270,22 @@ it("says who made a cell, who it talks with and where it works a line each, each
   assert.ok(
     markup.includes(
       '<span class="said"><span class="named"><i>talks with</i> <a href="#cell=HERON1">' +
-        `<span class="cut">${worded("Chart", "&lt;The&gt;", "Harbour,")}</span></a> ` +
+        `<span class="cut">${worded("Chart", "&lt;The&gt;", "Harbour")}</span></a> ` +
+        '<span class="sep-said">· </span>' +
         `<a href="#cell=GULL01"><span class="cut">${worded("Tar", "The", "Hull")}</span></a>` +
         '</span> <span class="rest"><i>and 44 more</i><span class="sep"> </span>' +
         '<span class="part"><span class="sep-said">· </span><i>9 notes this hour</i></span>' +
         "</span></span></p>",
     ),
-    "each it talks with leads to that cell, a comma cut with the first; apart, the rest and its notes",
+    "each it talks with leads to that cell, the page's dot between two; apart, the rest and its notes",
   );
   assert.ok(
     markup.includes(
       '<span class="said code" translate="no"><span class="named">' +
         `<a href="../code/#repo=harbour" title="${FOLDER_SAFE}">` +
-        `<span class="cut">${worded("harbour", "·", "sails")}</span></a></span></span>`,
+        '<span class="cut"><span class="part"><bdi>harbour</bdi></span><span class="sep"> </span>' +
+        '<span class="part"><span class="sep-said">· </span><bdi>sails</bdi></span></span></a>' +
+        "</span></span>",
     ),
     "where it works is its repository and its tree, as identifiers, and leads to the repository",
   );
@@ -364,7 +370,10 @@ it("writes the outline as a tree: each row an item at its level, open or shut", 
   );
   assert.ok(markup.includes('<button type="button" class="line" tabindex="-1">'));
   assert.ok(
-    markup.includes('<span class="says asks">needs you</span><span class="when">3m</span>'),
+    markup.includes(
+      `<span class="says asks"><span class="wrap">${worded("needs", "you")}</span></span>` +
+        '<span class="when">3m</span>',
+    ),
   );
   assert.ok(markup.includes('class="node fold open" role="treeitem" data-id="f:moving"'));
   assert.ok(!markup.includes('role="group"'), "an opened fold holds nothing: its rows follow it");
@@ -373,8 +382,11 @@ it("writes the outline as a tree: each row an item at its level, open or shut", 
 it("opens a cell's row in place to what the cell opens to, and marks the one open deepest", () => {
   const shut = outline([line("A", { says: "needs you", tone: "asks", when: "3m" })], drawing);
   assert.ok(
-    shut.includes('<span class="name">A</span><span class="says asks">needs you</span>'),
-    "a row at rest says what it asks beside its name",
+    shut.includes(
+      `<span class="name">${worded("A")}</span><span class="says asks">` +
+        `<span class="wrap">${worded("needs", "you")}</span></span>`,
+    ),
+    "a row at rest says what it asks beside its name, each in words the sheet can hide",
   );
   const markup = outline([line("A", { open: true, says: "needs you", tone: "asks", when: "3m" })], {
     ...drawing,

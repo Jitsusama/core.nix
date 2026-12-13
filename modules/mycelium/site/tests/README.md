@@ -20,6 +20,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `presses.test.ts`          | a press, a drag, a pinch and a double press told apart     | `mycelium-site-holds`      |
 | `scene.test.ts`            | what is drawn as the web stands, and what the keys walk    | `mycelium-site-holds`      |
 | `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
+| `rooms.test.ts`            | a name a line's room from the next, by no mark but its own | `mycelium-site-holds`      |
 | `hairs.test.ts`            | a hair short, and across no name, hair or mark but its own | `mycelium-site-holds`      |
 | `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
 | `marks-first.test.ts`      | a fleet's names few and light: no note, two words, a share | `mycelium-site-holds`      |
@@ -42,6 +43,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `map_live.py`              | what stands the page up for those: realms, server, tab     | `mycelium-site-reads-live` |
 | `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
 | `led_live.py`              | what an opened cell leads with and says aside, its presses | `mycelium-site-reads-live` |
+| `names-rest-live-test.py`  | names where a reader looks, a step one glide, words cut    | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
 | `reading.ts`               | a reading that holds nothing but what a test says of it    |                            |
@@ -54,7 +56,7 @@ What proves the map, each in the cheapest tier that can show it.
 
 Many entries because a module of the map that is tried alone has a test
 file of its own name, which the site's build finds as `tests/*.test.ts`;
-what only hears the page or writes it is held by the live tests. The two
+what only hears the page or writes it is held by the live tests. The three
 live tests, what they stand on and the realms both tiers read are beside them,
 so a module's test is found by its name with no folder to guess.
 
@@ -100,7 +102,14 @@ each name said aside as a finger and as a pointer would, and reads a line
 of facts as a screen reader is given it; `fleet_live.py`, and `led_live.py`
 for an opened cell, say each fault they find in words;
 `map-reads-live-test.py` holds the names, their hairs and going closer
-on it. The page fades each tie to the millisecond it reads, which moves
+on it; `names-rest-live-test.py` reads it gone quiet, each pair last
+heard five hours before it is told, as a real fleet stands most hours,
+where few lines are plain and a name finds room through the web's
+middle: there it holds that a name starts by no mark but its own and
+keeps a line's room from every other, and how few stand two steps in;
+and on the fleet as told, that a step by key is one glide, that names
+said aside read as a list, and that what a row and an opened cell cut is
+cut at a word's end. The page fades each tie to the millisecond it reads, which moves
 the layout, so a fleet read by the day's own clock was another picture
 at each run, and a case that failed on one could not be made again.
 Every page that reads the fleet therefore comes through `map_live.py`'s

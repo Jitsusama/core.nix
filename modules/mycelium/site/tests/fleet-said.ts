@@ -35,12 +35,14 @@ const PHONE: Frame = {
 /**
  * Each desk's window, and how many of the nine that need him it says in words at the
  * least, the keys on none of them: the rest are said by their rings, the two of the
- * dense middle, where no place a hair reaches is clear.
+ * dense middle, where no place a hair reaches is clear, and at the two narrower desks
+ * one more, whose only places stand within a line's room of another name or start by
+ * a mark that is not its own.
  */
 const DESKS = [
   ["1728 by 1000", WIDE, 7],
-  ["1280 by 800", DESK, 7],
-  ["1024 by 700", NARROW, 7],
+  ["1280 by 800", DESK, 6],
+  ["1024 by 700", NARROW, 6],
 ] as const;
 /** How far above the ground's foot a name's box ends, where the map thins out (said.ts). */
 const THINS = 22;

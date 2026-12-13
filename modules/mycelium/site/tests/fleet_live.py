@@ -33,12 +33,18 @@ READS = """
     if (each === null) {
       return 0;
     }
+    // Where each run of its words is drawn: its words may be parts of their own, whose
+    // boxes are no lines. A line the thing's own box cuts away, as past a cap of two lines,
+    // is no line of it.
     const range = document.createRange();
-    range.selectNodeContents(each);
-    // A line the thing's own box cuts away, as past a cap of two lines, is no line of it.
     const own = each.getBoundingClientRect();
-    const drawn = [...range.getClientRects()].filter((box) =>
-      box.width > 0 && box.height > 0 && box.top + box.height / 2 < own.bottom + 1);
+    const walk = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
+    const drawn = [];
+    for (let text = walk.nextNode(); text !== null; text = walk.nextNode()) {
+      range.selectNodeContents(text);
+      drawn.push(...[...range.getClientRects()].filter((box) =>
+        box.width > 0 && box.height > 0 && box.top + box.height / 2 < own.bottom + 1));
+    }
     const lines = [];
     for (const box of drawn.sort((one, other) => one.top - other.top)) {
       const last = lines.at(-1);
@@ -50,28 +56,38 @@ READS = """
     }
     return lines.length;
   };
+  // Words kept to two lines are a part of their own inside what says them (rows.ts).
+  const linedOf = (each) => each?.querySelector(":scope > .wrap") ?? each;
   const cutOf = (each) => each !== null && each.scrollWidth > each.clientWidth + 1;
-  const clampedOf = (each) => each !== null && each.scrollHeight > each.clientHeight + 1;
+  const clampedOf = (each) =>
+    each !== null && linedOf(each).scrollHeight > linedOf(each).clientHeight + 1;
   const boxOf = (each) => {
     const box = each.getBoundingClientRect();
     return [box.left, box.top, box.right, box.bottom].map((side) => Math.round(side * 10) / 10);
   };
   const wordsOf = (each) => (each?.textContent ?? "").replace(/\\s+/g, " ").trim();
-  // Whether the first and the last character of a thing's words are drawn inside its box.
+  // Whether the first and the last character of a thing's words are drawn inside its box:
+  // its words may be parts of their own, so they are the first and the last of all it holds.
   const endsOf = (each) => {
-    const text = document.createTreeWalker(each, NodeFilter.SHOW_TEXT).nextNode();
-    if (text === null || text.length === 0) {
+    const walk = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    for (let text = walk.nextNode(); text !== null; text = walk.nextNode()) {
+      if (text.length > 0) {
+        texts.push(text);
+      }
+    }
+    if (texts.length === 0) {
       return [true, true];
     }
     const edge = each.getBoundingClientRect();
     const range = document.createRange();
-    const inside = (from) => {
+    const inside = (text, from) => {
       range.setStart(text, from);
       range.setEnd(text, from + 1);
       const box = range.getBoundingClientRect();
       return box.left >= edge.left - 1 && box.right <= edge.right + 1;
     };
-    return [inside(0), inside(text.length - 1)];
+    return [inside(texts[0], 0), inside(texts.at(-1), texts.at(-1).length - 1)];
   };
   // What the page reads in: the reading size and the small step in px, the weight its words
   // are set in, and the mono's own family, each read off a thing set in the theme's own word.
@@ -103,7 +119,7 @@ READS = """
   // ellipsis at the end of its one line, or at the end of the last of the lines it is kept
   // to. Each is drawn only where all it stands on is set, so each of those is read.
   const cutBy = (each) => {
-    const set = getComputedStyle(each);
+    const set = getComputedStyle(linedOf(each));
     if (set.overflowX === "visible") {
       return "";
     }
