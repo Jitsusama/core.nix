@@ -159,6 +159,9 @@ export const HAPPENED_CHARACTERS = 100;
 /** The most characters a look's matters runs to: two lines. */
 export const MATTERS_CHARACTERS = 200;
 
+/** The fewest words a stake says something in: "None." says nothing. */
+const STAKE_WORDS = 4;
+
 /** The most words a look's act runs to: what he presses. */
 export const ACT_WORDS = 4;
 
@@ -493,21 +496,26 @@ export function refusalOf(said: Pointing): string | undefined {
 	if (talk) return talk;
 	const choices = choiceRefusal(pointing.choices ?? []);
 	if (choices) return choices;
-	if (asksOnlyAGo(pointing) && !saysAStake(pointing)) return GO_ASKED;
+	// Only as show_person says a look: the ask tool parks a question in
+	// the first form by its own options, where Yes and No are his answer.
+	if (second && asksOnlyAGo(pointing) && !saysAStake(pointing)) return GO_ASKED;
 	const opens = targetRefusal(pointing.kind, pointing.target);
 	return opens ? `${opens} ${targetCall(pointing.kind)}` : undefined;
 }
 
-/**
- * The words a choice says when or whether to begin in, and no more:
- * a label made only of these names nothing that its pick does.
- */
+/** The words a choice says when or whether to begin in. */
 const GO_WORDS: ReadonlySet<string> = new Set(
 	`go ahead start begin proceed continue approve ok okay yes no not yet
-	hold off wait do run now tonight today tomorrow later soon first then
-	morning afternoon evening night week weekend next this monday tuesday
-	wednesday thursday friday saturday sunday it on the at a in and or`.split(
-		/\s+/,
+	hold wait do don't let's run now tonight today tomorrow later soon
+	morning afternoon evening night noon midnight am pm minute minutes
+	hour hours day days week weeks weekend month monday tuesday wednesday
+	thursday friday saturday sunday`.split(/\s+/),
+);
+
+/** The words that join those and say nothing alone: On and Off is a switch. */
+const JOINING_WORDS: ReadonlySet<string> = new Set(
+	"it on off the at a an in and or this next first then for until after to".split(
+		" ",
 	),
 );
 
@@ -522,14 +530,19 @@ const GO_WORDS: ReadonlySet<string> = new Set(
  */
 function asksOnlyAGo(pointing: Pointing): boolean {
 	const labels = pointing.choices ?? [];
+	return labels.length > 0 && labels.every(saysOnlyAGo);
+}
+
+/**
+ * Whether `label` holds a word for when or whether to begin and, past
+ * the words that join them, no other: a figure is no word, so 9 PM is
+ * a time and 2 is a count.
+ */
+function saysOnlyAGo(label: string): boolean {
+	const words = label.toLowerCase().match(/[a-z']+/g) ?? [];
 	return (
-		labels.length > 0 &&
-		labels.every((label) =>
-			label
-				.toLowerCase()
-				.split(/[^a-z]+/)
-				.every((word) => word === "" || GO_WORDS.has(word)),
-		)
+		words.some((word) => GO_WORDS.has(word)) &&
+		words.every((word) => GO_WORDS.has(word) || JOINING_WORDS.has(word))
 	);
 }
 
@@ -545,9 +558,6 @@ function saysAStake(pointing: Pointing): boolean {
 export function goByStake(pointing: Pointing): boolean {
 	return asksOnlyAGo(pointing) && saysAStake(pointing);
 }
-
-/** What a look that asks only his go, and says no stake, is told. */
-const GO_ASKED = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"): decide it, do it, and say what you decided. ${CALL_AGAIN} stake set to one sentence of what he would notice or what can't be undone, only where there is such a thing, or with choices that each name what it does, such as Keep It and Roll It Back.`;
 
 /** What a look that names the agents' own talk is told of writing. */
 const PLAIN =
@@ -642,8 +652,11 @@ function secondFormRefusal(pointing: Pointing): string | undefined {
 		return `A look's happened is at most ${HAPPENED_CHARACTERS} characters; it is ${happened.length}. ${CALL_AGAIN} happened as ${ONE_SENTENCE}, in at most ${HAPPENED_CHARACTERS} characters, and ${THE_REST}.`;
 	if (moreThanASentence(happened))
 		return `A look's happened is one plain sentence, since its why reads it beside what matters. ${CALL_AGAIN} happened as ${ONE_SENTENCE}, and ${THE_REST}.`;
-	if (moreThanASentence(stake))
-		return `A look's stake is one sentence of what he would notice or what can't be undone. ${CALL_AGAIN} stake as ${ONE_SENTENCE}.`;
+	if (
+		stake !== "" &&
+		(moreThanASentence(stake) || wordsIn(stake) < STAKE_WORDS)
+	)
+		return `A look's stake is one sentence of what he would notice or what can't be undone. ${CALL_AGAIN} stake as ${ONE_SENTENCE}, of at least ${STAKE_WORDS} words.`;
 	const whole = mattersOf(pointing).length;
 	const both = stake === "" ? "matters" : "matters with its stake";
 	if (whole > MATTERS_CHARACTERS)
@@ -682,6 +695,9 @@ function secondFormRefusal(pointing: Pointing): string | undefined {
  */
 const ONE_SENTENCE =
 	"one sentence, which has no . ! or ? before a space or a line break";
+
+/** What a look that asks only his go, and says no stake, is told. */
+const GO_ASKED = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"). Unless he would notice it or it can't be undone, decide it, do it, and say what you decided. ${CALL_AGAIN} stake as ${ONE_SENTENCE}, of what he would notice or what can't be undone, fitting with matters in ${MATTERS_CHARACTERS} characters, or with choices that each name what it does, such as Keep It and Roll It Back.`;
 
 /**
  * Where a call says what a happened can't hold goes, with what that

@@ -138,7 +138,10 @@ const SHORT: readonly (readonly [Record<string, unknown>, string])[] = [
 	[{ choices: ["Ask WCJQSG", "Drop It"] }, "choices"],
 	[{ choices: ["Go Ahead", "Not Yet"] }, "choices matters stake"],
 	[{ stake: "It restarts. Twice." }, "stake"],
-	[{ matters: `${"a".repeat(149)}.`, stake: "b".repeat(60) }, "matters stake"],
+	[
+		{ matters: `${"a".repeat(149)}.`, stake: `${"b".repeat(54)} c d e` },
+		"matters stake",
+	],
 ];
 
 /** The whole of a look's happened that runs long, as it is kept. */
@@ -202,7 +205,11 @@ describe("a look show_person refuses", () => {
 		await show({ ...go, stake: "Every window on your laptop closes." });
 		// Neither of these asked a go, so neither is counted as one let by.
 		await show({ ...pr, thread: "kept" });
-		await show({ ...pr, thread: "staked", stake: "Every window closes." });
+		await show({
+			...pr,
+			thread: "staked",
+			stake: "Every window of yours closes.",
+		});
 		await show.runEnds();
 
 		expect(logged()).toEqual([

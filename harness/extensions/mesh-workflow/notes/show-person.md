@@ -56,7 +56,9 @@ leaves `show_person passed: a look that asks his go, by its
 stake` in the same log, so how often the rule is passed by is
 counted beside how often it refuses. Known wrong: it reads the
 choices' words alone, so a go asked in other words passes, and a
-real choice said as Yes and No is sent back to name each. A look
+real choice said as Yes and No is sent back to name each. A
+question the ask tool parks is kept in the first form, by its own
+options, and is left alone. A look
 says whether it `asks` for
 something back: it does when it has choices, wants his own words,
 or has an act other than Just See, and a look kept without the

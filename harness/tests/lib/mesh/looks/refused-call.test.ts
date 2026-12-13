@@ -383,7 +383,7 @@ describe("a look refused for naming what the person can't place", () => {
 });
 
 /** What a look whose choices only ask his go is told. */
-const GO = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"): decide it, do it, and say what you decided. ${AGAIN} stake as ${ONE_SENTENCE}, of what he would notice or what can't be undone, fitting with matters in 200 characters, only where there is such a thing, or with choices that each name what it does, such as Keep It and Roll It Back.`;
+const GO = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"). Unless he would notice it or it can't be undone, decide it, do it, and say what you decided. ${AGAIN} stake as ${ONE_SENTENCE}, of what he would notice or what can't be undone, fitting with matters in 200 characters, or with choices that each name what it does, such as Keep It and Roll It Back.`;
 
 /** As many follows as `choices`, each a sentence. */
 const followsFor = (choices: readonly string[]) =>
@@ -455,12 +455,12 @@ describe("a look refused for asking a go on work he asked for", () => {
 		],
 		[
 			"a stake that runs it past its two lines",
-			{ matters: `${"a".repeat(149)}.`, stake: "b".repeat(60) },
+			{ matters: `${"a".repeat(149)}.`, stake: `${"b".repeat(54)} c d e` },
 			`A look's matters with its stake is at most 200 characters; it is 212. ${AGAIN} matters with its stake cut to at most 200 characters.`,
 		],
 		[
 			"a stake that names what he can't place",
-			{ stake: "WCJQSG restarts it" },
+			{ stake: "WCJQSG restarts it tonight" },
 			`A look names a session's address, which the person can't place. ${PLAIN} ${AGAIN} stake written without it.`,
 		],
 	])("says the call that mends %s", (_what, part, refusal) => {
