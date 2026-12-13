@@ -320,6 +320,17 @@ impl Stood {
             .to_string()
     }
 
+    /// Each line the journal was told that holds `words`.
+    fn told_holding(&self, words: &str) -> Vec<String> {
+        self.told
+            .lock()
+            .expect("the lines told are held by a thread that failed")
+            .iter()
+            .filter(|line| line.contains(words))
+            .cloned()
+            .collect()
+    }
+
     /// Has `then` happen once, as the next yes has read its ask.
     fn once_read(&self, then: impl FnOnce() + Send + 'static) {
         *self
