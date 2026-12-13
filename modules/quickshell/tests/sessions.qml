@@ -385,15 +385,15 @@ ShellRoot {
         };
         // Each mark bears a time of its own, a minute after the last, so
         // since when is seen to be the standing mark's and no earlier one's.
-        // They count on from an hour back, and this closure is called
-        // fifteen times, the rows of `answerSoundsSofter` among them, so
-        // each is a time behind now: ahead of it they were times the
-        // Marked Away piece refuses, as the last five still were counted
-        // from ten minutes back (two councils, 2026-12-12). Nothing here
-        // builds that piece, so it is the sentence that is kept true.
+        // They count on from an hour back and each is held to be behind
+        // now: ahead of it they were times the Marked Away piece refuses,
+        // and a count of this closure's calls, kept in a comment, went
+        // false unseen (three councils, 2026-12-12).
         let stamp = Date.now() - 3600000;
         const marked = (word, told) => {
             stamp += 60000;
+            expect("each mark's time in these cases is behind now", stamp < Date.now(),
+                `${stamp} is not`);
             const mark = { mark: word, written: stamp };
             PiSource.markKind.said(JSON.stringify(told === "changed"
                 ? { id: "all", changed: [{ key: "machine:here", here_mark: mark }] }

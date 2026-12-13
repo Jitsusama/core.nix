@@ -102,7 +102,8 @@
   # holds pieces/Drawers.js to what the disk guards, Notices, lag-watch, niri,
   # the recorder, Quiet and the mark of away say, and pieces/AwayMark.js to
   # what the Marked Away piece says at its side, a time a moment ahead said
-  # as now and the piece's own words where the vocabulary gives none, and
+  # as now, which reading a mark is held against, and the piece's own words
+  # where the vocabulary gives none, its drawer's sentences among them, and
   # to what a press that says he is back became, by the door's exit, with
   # what the row's note and the drawer say through one.
   a-piece-says-all-it-knows =
@@ -129,17 +130,24 @@
   # its drawer drawn as Now draws it, in the shell's own words
   # (modules/quickshell/tests/marked-away.qml), through Quickshell itself,
   # with the sessions, the node's mark and the machine's knock sound stood in
-  # for. That the clock turns the line at the minute is read, not run, and so
-  # is a clock left at an old reading: no case can set the clock. The cases
-  # are run a second time over the vocabulary with the mark's own words taken
-  # out, as a machine that sets its vocabulary whole may leave it, where the
-  # piece says its own. Its
-  # row's press that says he is back is made over doors stood in, one that
-  # isn't there, one that refuses, one that takes it, one asked wrongly, a
-  # program that can't be started and a machine that keeps no mark, and
+  # for. That the clock turns the line at the minute is read, not run: no
+  # case can set the clock. A clock left at an old reading needs none set,
+  # and is held by a mark stamped a moment under a minute ahead. Its row's
+  # press that says he is back is made over doors stood in, one that isn't
+  # there, one that refuses, one that takes it, one asked wrongly, a program
+  # that can't be started and a machine that keeps no mark, and
   # modules/quickshell/tests/marked-away-said.sh reads what the journal holds
-  # of each, and why a mark's day couldn't be said. That the door is looked
-  # for again each minute is read, not run.
+  # of each. That the door is looked for again each minute is read, not run.
+  #
+  # What the piece does given less is modules/quickshell/tests/
+  # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
+  # the journal's stage, marks of its own with each step taken up as the
+  # piece settles, and the script reads why each day couldn't be said. Over
+  # the vocabulary with the mark's own words taken out, as a machine that
+  # sets its vocabulary whole may leave it, and the word for the press's walk
+  # made another, one case is run and a walk after it: the piece says its
+  # own words at the row and in the drawer, and the vocabulary's for the
+  # walk. The press's cases are not run over that vocabulary.
   marked-away-says-its-day =
     let
       shipped = import ../launcher/words.nix;
@@ -150,6 +158,13 @@
             "said"
             "tells"
           ]
+        else if thing.id == "verb:on:away:back" then
+          thing
+          // {
+            said = thing.said // {
+              outside = "a word this machine set for a walk";
+            };
+          }
         else
           thing;
       bare = pkgs.writeText "words.json" (
@@ -177,6 +192,7 @@
         "pieces/Piece.qml"
       ]}
       cp ${../tests/marked-away.qml} shell.qml
+      cp ${../tests/marked-away-unsaid.qml} unsaid.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${sessions} Sessions.qml
       cp ${source} PiSource.qml
@@ -187,7 +203,7 @@
       ${shellFolderLint}
       ${lib.getExe pkgs.bash} ${../tests/marked-away-said.sh} ${qs}
       cp -f ${bare} launcher/words.json
-      MARKED_AWAY_WORDS=bare timeout 60 ${qs} -p shell.qml
+      MARKED_AWAY_WORDS=bare timeout 60 ${qs} -p unsaid.qml
       touch $out
     '';
 
@@ -252,7 +268,7 @@
   # its acts that goes to a place of the launcher's own says which, so the
   # launcher steps into it with the card up; one that stays and only asks
   # whose Return it was goes nowhere and says none. The rule is first seen to name
-  # the pieces planted wrong and pass the one planted right, as
+  # the pieces planted wrong and pass the two planted right, as
   # tests/now-pieces-have-a-way-in-planted.sh says.
   every-piece-in-now-has-a-way-in =
     let
