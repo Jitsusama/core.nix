@@ -747,7 +747,7 @@ impl<S: Store> End<S> {
                         held: format!("{}-{}", answer.act().noun(), &answer.id()[..12]),
                         folder: PathBuf::new(),
                         attach: Vec::new(),
-                        address: None,
+                        ..Started::default()
                     };
                     // Its place is held until it ends, at the latest at
                     // its limit.

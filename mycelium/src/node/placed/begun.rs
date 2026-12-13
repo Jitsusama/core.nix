@@ -477,7 +477,7 @@ impl<S: Store> Shared<S> {
             attach: start::attach_here(&self.realm, &held),
             machine,
             held,
-            address: None,
+            ..Started::default()
         }))
     }
 }

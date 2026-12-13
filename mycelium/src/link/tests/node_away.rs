@@ -68,7 +68,7 @@ pub(super) fn node_that(
                             held: "asked".to_owned(),
                             folder: PathBuf::new(),
                             attach: Vec::new(),
-                            address: None,
+                            ..Started::default()
                         }))
                     }
                     Ok(crate::wire::Request::Carry { .. }) if carries => Ok(Response::Carrying),

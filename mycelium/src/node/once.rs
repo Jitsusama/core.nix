@@ -377,7 +377,7 @@ mod tests {
             held: held.to_owned(),
             folder: "/home/jsama".into(),
             attach: vec!["mycelium".to_owned(), "attach".to_owned(), held.to_owned()],
-            address: None,
+            ..Started::default()
         }
     }
 

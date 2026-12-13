@@ -5283,7 +5283,7 @@ pub(crate) mod tests {
             held: held.to_owned(),
             folder: PathBuf::from("src"),
             attach: Vec::new(),
-            address: None,
+            ..crate::wire::Started::default()
         })
     }
 

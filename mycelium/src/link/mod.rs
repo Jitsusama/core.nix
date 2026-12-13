@@ -49229,7 +49229,7 @@ mod tests {
                                 held: "arrived".to_owned(),
                                 folder: PathBuf::new(),
                                 attach: Vec::new(),
-                                address: None,
+                                ..Started::default()
                             }))
                         }
                         _ => Err(format!("not a request this node answers: {line}")),

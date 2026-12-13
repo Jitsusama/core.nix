@@ -32,6 +32,8 @@ mod ran;
 pub use ran::Ran;
 mod sprout;
 pub use sprout::Sprout;
+mod started;
+pub use started::Started;
 mod taking;
 pub use taking::Taking;
 mod unattended;
@@ -2144,28 +2146,6 @@ pub struct Forked {
     pub from: String,
     /// Its start, held.
     pub started: Started,
-}
-
-/// A program started held.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Started {
-    /// The machine it runs on.
-    pub machine: String,
-    /// Its held id there.
-    pub held: String,
-    /// The folder it began in there, which is its home when the one
-    /// asked for isn't a folder there; or, of a sprout asked for no
-    /// repository where the machine's launcher makes its own folder,
-    /// that folder, answered before the launcher has made it.
-    #[serde(default)]
-    pub folder: PathBuf,
-    /// The words that join it, run from a terminal on this machine.
-    pub attach: Vec<String>,
-    /// The address a session of it was present as when the node that
-    /// answers proved one present, as a sprout's answer does; left
-    /// out where none was proved, as a node from before it leaves it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub address: Option<String>,
 }
 
 /// One quest, and one document of it where one was asked for, as the

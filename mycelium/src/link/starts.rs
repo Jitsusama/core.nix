@@ -2416,7 +2416,7 @@ mod tests {
                     held: "h-1".to_owned(),
                     folder: PathBuf::new(),
                     attach: Vec::new(),
-                    address: None,
+                    ..Started::default()
                 })));
             });
             answered.push(
@@ -2472,7 +2472,7 @@ mod tests {
                         held: "5e55".to_owned(),
                         folder: PathBuf::new(),
                         attach: said.iter().copied().map(str::to_owned).collect(),
-                        address: None,
+                        ..Started::default()
                     })));
                 });
                 let Ok(Ok(Response::Started(started))) = reply else {
@@ -2519,7 +2519,7 @@ mod tests {
                 held: "5e55".to_owned(),
                 folder: PathBuf::new(),
                 attach: another.iter().copied().map(str::to_owned).collect(),
-                address: None,
+                ..Started::default()
             })));
         });
         let Ok(Ok(Response::Started(started))) = reply else {
@@ -2568,7 +2568,7 @@ mod tests {
                 held: held.to_owned(),
                 folder: PathBuf::new(),
                 attach: said.iter().copied().map(str::to_owned).collect(),
-                address: None,
+                ..Started::default()
             })));
         });
         let Ok(Ok(Response::Started(started))) = reply else {
@@ -2836,7 +2836,7 @@ mod tests {
             held: "h-1".to_owned(),
             folder: PathBuf::new(),
             attach: Vec::new(),
-            address: None,
+            ..Started::default()
         })));
         let came = starting.await;
         assert!(
