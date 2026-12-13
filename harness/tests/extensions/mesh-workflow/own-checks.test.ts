@@ -23,6 +23,7 @@ import type { Waiting } from "../../../extensions/mesh-workflow/wait.ts";
 import {
 	addWaiting,
 	type Knowing,
+	type Owner,
 	verdictsFile,
 	type WaitingItem,
 	waitingOf,
@@ -60,11 +61,14 @@ const item = (
 	...over,
 });
 
-const waitingOn = (quest: () => string | undefined = () => QUEST): Waiting => ({
+const waitingOn = (
+	quest: () => string | undefined = () => QUEST,
+	owner: () => Owner | undefined = () => OWNER,
+): Waiting => ({
 	folder,
 	quest,
 	window: () => undefined,
-	owner: () => OWNER,
+	owner,
 });
 
 const idsNow = () => waitingOf(folder, QUEST).map((one) => one.id);
@@ -177,6 +181,108 @@ describe("a look that judges a session's own checks", () => {
 		expect(runs, "the daemon judges it").toBe(1);
 	});
 
+	it("leaves a check written inside a fence to a session that is fenced itself", async () => {
+		const fenced = { ...OWNER, sandbox: "strict" as const };
+		addWaiting(
+			folder,
+			item("signed-in", { check: "done-1" }, { owner: fenced }),
+		);
+		const ran: string[] = [];
+		const passes = async (check: string) => {
+			ran.push(check);
+			return true;
+		};
+		await judgingOwn(waitingOn()).look(passes);
+		expect(ran, "a session taking it up unfenced runs nothing").toEqual([]);
+		expect(idsNow(), "and it still waits").toEqual(["signed-in"]);
+
+		await judgingOwn(waitingOn(undefined, () => fenced)).look(passes);
+		expect(ran, "a fenced one runs it").toEqual(["done-1"]);
+		expect(idsNow(), "and settles it").toEqual([]);
+	});
+
+	it("settles only an item that still asks what was run", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		const changed = await judgingOwn(waitingOn()).look(async () => {
+			// Said again while its check ran, as mesh_wait changes one.
+			addWaiting(folder, item("signed-in", { check: "done-2" }));
+			return true;
+		});
+		expect(changed, "nothing changed").toBe(false);
+		expect(idsNow(), "the item said again waits").toEqual(["signed-in"]);
+	});
+
+	it("keeps what passed when another check can't be run", async () => {
+		addWaiting(folder, item("unrun", { check: "done-1" }));
+		addWaiting(folder, item("signed-in", { check: "done-2" }));
+		await judgingOwn(waitingOn()).look(async (check) => {
+			if (check === "done-1") throw new Error("no fence to lay");
+			return true;
+		});
+		expect(idsNow(), "the one not run waits").toEqual(["unrun"]);
+	});
+
+	it("runs no more checks once its quest is put down", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		addWaiting(folder, item("plugged", { check: "done-2" }));
+		let loaded: string | undefined = QUEST;
+		const ran: string[] = [];
+		await judgingOwn(waitingOn(() => loaded)).look(async (check) => {
+			ran.push(check);
+			loaded = undefined;
+			return true;
+		});
+		expect(ran, "the one under way ends, no other starts").toEqual(["done-1"]);
+		expect(idsNow(), "and nothing is written").toEqual([
+			"signed-in",
+			"plugged",
+		]);
+	});
+
+	it("looks once at a time across two loads of one session, the look asked meanwhile run after", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		let pass: (passed: boolean) => void = () => {};
+		let runs = 0;
+		const runner = () => {
+			runs += 1;
+			return runs === 1
+				? new Promise<boolean>((done) => {
+						pass = done;
+					})
+				: Promise.resolve(false);
+		};
+		const first = judgingOwn(waitingOn()).look(runner);
+		await vi.waitFor(() => expect(runs, "the first runs").toBe(1));
+		await judgingOwn(waitingOn()).look(runner);
+		expect(runs, "a reloaded session's look runs nothing beside it").toBe(1);
+		pass(false);
+		await first;
+		await vi.waitFor(() => expect(runs, "and runs once it ended").toBe(2));
+	});
+
+	it("spends no turn of its clock on a tick that falls inside a look", async () => {
+		addWaiting(folder, item("signed-in", { check: "done-1" }));
+		let pass: (passed: boolean) => void = () => {};
+		let runs = 0;
+		const runner = () => {
+			runs += 1;
+			return runs === 1
+				? new Promise<boolean>((done) => {
+						pass = done;
+					})
+				: Promise.resolve(false);
+		};
+		const own = judgingOwn(waitingOn());
+		const first = own.look(runner);
+		await vi.waitFor(() => expect(runs, "the look runs").toBe(1));
+		for (let tick = 1; tick <= 3; tick += 1) await own.tick(runner);
+		expect(runs, "no tick ran beside it").toBe(1);
+		pass(false);
+		await first;
+		await own.tick(runner);
+		expect(runs, "the first tick after it looks").toBe(2);
+	});
+
 	it("asks again on its clock as the desktop paces its own: after a tick, doubling to ten, and from one again after a look", async () => {
 		addWaiting(folder, item("signed-in", { check: "done-1" }));
 		let runs = 0;
@@ -217,6 +323,32 @@ describe("a check run as a command of its session's", () => {
 		const began = Date.now();
 		expect(await runs("sleep 30; true"), "stopped at its clock").toBe(false);
 		expect(Date.now() - began, "and not waited out").toBeLessThan(10_000);
+	});
+
+	it("runs it as the session's own commands run: asking nothing on a screen, and inside the fence it draws", async () => {
+		const asksNothing =
+			'test "$GIT_EDITOR" = true && test "$GIT_TERMINAL_PROMPT" = 0 && test "$PI_SESSION_ID" = this-session';
+		expect(
+			await sessionCheck(place(), () => ({ kind: "none" }))(asksNothing),
+			"its environment asks nothing",
+		).toBe(true);
+
+		process.env.OWN_CHECK_PROBE = "1";
+		try {
+			const reaches = 'test "$OWN_CHECK_PROBE" = 1';
+			expect(
+				[
+					await sessionCheck(place(), () => ({ kind: "none" }))(reaches),
+					await sessionCheck(place(), () => ({
+						kind: "none",
+						asked: "strict",
+					}))(reaches),
+				],
+				"a strict session's check is held back from its environment",
+			).toEqual([true, false]);
+		} finally {
+			delete process.env.OWN_CHECK_PROBE;
+		}
 	});
 
 	it("runs nothing where the session's fence can't be laid", async () => {
