@@ -48,6 +48,8 @@ areas sharing one would hide one from a reader:
   start nothing. One placed on a machine that dialled this node,
   whose link here carries no input, is refused in words that name
   which machine dialled which, and that link is handed nothing.
+  A piece that waits at the node, no far end having said it takes
+  one, is none of the count its record ends with.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back

@@ -22,6 +22,8 @@
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -311,14 +313,44 @@ fn said(to: &mut impl Write, feed: &Feed) -> io::Result<()> {
     to.write_all(&line)
 }
 
-/// A run's input as the step that runs it takes it: each piece, then
-/// nothing, which says it ended. No more than one waits.
-pub type Pieces = mpsc::Receiver<Option<Vec<u8>>>;
+/// A run's input as the step that runs it, or the link that carries
+/// it to where it runs, takes it: each piece, then nothing, which
+/// says it ended. No more than one waits. It counts the bytes taken
+/// from it, since one that waits here went on nowhere.
+pub struct Pieces {
+    /// Each piece as it comes, then that they ended.
+    comes: mpsc::Receiver<Option<Vec<u8>>>,
+    /// How many bytes were taken so far.
+    taken: Arc<AtomicU64>,
+}
+
+impl Pieces {
+    /// The next piece, or nothing where the input ended, once one
+    /// comes; and nothing at all once no more can. A piece is counted
+    /// as it is taken, so one this is dropped before taking is none of
+    /// the count.
+    pub async fn recv(&mut self) -> Option<Option<Vec<u8>>> {
+        let piece = self.comes.recv().await;
+        if let Some(Some(bytes)) = &piece {
+            self.taken.fetch_add(bytes.len() as u64, Ordering::Relaxed);
+        }
+        piece
+    }
+
+    /// The count of the bytes taken, which goes on counting for
+    /// whoever holds it.
+    #[must_use]
+    pub fn taken(&self) -> Arc<AtomicU64> {
+        Arc::clone(&self.taken)
+    }
+}
 
 /// The two ends a step's input goes by ([`Pieces`]).
 #[must_use]
 pub fn pieces() -> (mpsc::Sender<Option<Vec<u8>>>, Pieces) {
-    mpsc::channel(1)
+    let (goes, comes) = mpsc::channel(1);
+    let taken = Arc::new(AtomicU64::new(0));
+    (goes, Pieces { comes, taken })
 }
 
 /// What the plain shell ahead of a login shell runs: it keeps the
