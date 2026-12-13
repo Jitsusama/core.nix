@@ -201,7 +201,10 @@ describe("a want the node refuses", () => {
 	});
 
 	it("ends a wait's word on it, and a wait on wants that can't change", async () => {
-		const first = cell({ waits: [refusedFor("no Slack here")] });
+		const first = cell({
+			reads: [QUIET],
+			read: refusedFor("no Slack here"),
+		});
 		await first.call({ action: "want", said: THREAD });
 		await first.call({ action: "wait", seconds: 60 });
 		await until("the wait's word", () => first.finished.length > 0);
