@@ -834,26 +834,26 @@ named() {
 # hashes from what they would open, a number's dot from a name or a raw
 # string, a number no lone dot stands before from a dot that no letter,
 # `_` or dot follows, or two marks that joined are one of Rust's or a
-# comment's; a digit is a name's there, and all outside ASCII but Rust's
-# five blanks. So `(a,)` reads as `(a)` and `x.0 .1` as `x.0.1`, which
-# Rust tells apart, and whether two marks that are no one mark stood
+# comment's, or part of one; a digit is a name's there, and all outside
+# ASCII but Rust's five blanks. So `(a,)` reads as `(a)` and `x.0 .1` as
+# `x.0.1`, which Rust tells apart, and whether two other marks stood
 # joined is not read. A `//` comment on a line of its own is out, as is
 # `///`, which Rust keeps; one after code keeps its line's end, since a
 # line joined onto it is a line the test lost, and like a `/* */`
 # comment is read as code is, so one that documents reads the same with
-# its words laid again. A string a backslash carries over a line's end
-# is told by its value, the backslash, the end and the blanks under it
+# its words laid again. A string a backslash carries over a line feed is
+# told by its value, the backslash, the feed and the blanks under it
 # out, so one wrapped anew reads the same; no other escape is valued. A
-# raw string is kept as written behind a byte of its own and a
-# character as written, so a quote in one opens no string. A line's end
-# or a tab so kept is told as a byte no source holds, as a comment's
-# line's end is: a line of this is one test and a tab parts its fields.
-# Asked so, a test keeps its empty lines and those that open `//`, which
-# a string may hold as its own. One whose words end inside a string or a
-# `/* */` comment was cut short by a line that read as its closing one:
-# it is told in words no other test has, and moves as none. A file whose
-# tests are read less surely says none, and a name a side holds twice
-# there is said once, its tests' lines one after another.
+# raw string is kept as written behind a byte of its own and a character
+# as written, so a quote in one opens no string. A line's end or a tab
+# so kept is told as a byte no source holds, as a comment's line's end
+# is: a line of this is one test and a tab parts its fields. Asked so, a
+# test keeps its empty lines and those that open `//`, which a string
+# may hold as its own. One whose words end inside a string or a `/* */`
+# comment was cut short by a line that read as its closing one: it is
+# told in words no other test has, and moves as none. A file whose tests
+# are read less surely says none, and a name a side holds twice there is
+# said once, its tests one after another, each read by itself.
 #
 # The attributes that stand straight over a test attribute, with nothing
 # between them and it but empty lines and comments, `//` and `/* */`
@@ -951,13 +951,10 @@ stood_by() {
     return opened - gsub(/\]/, "", line)
   }
   function ends(s) {
-    held[s, named[s]] = held[s, named[s]] lead[s] text[s]
-    held[s "0", named[s]] = held[s "0", named[s]] lead[s "0"] text[s]
+    held[s, named[s]] = held[s, named[s]] "\037" lead[s] text[s]
+    held[s "0", named[s]] = held[s "0", named[s]] "\037" lead[s "0"] text[s]
     pieces[s, named[s]]++
-    if (!((s, named[s]) in seen)) {
-      seen[s, named[s]] = 1
-      order[s, ++count[s]] = named[s]
-    }
+    if (!seen[s, named[s]]++) order[s, ++count[s]] = named[s]
     text[s] = lead[s] = lead[s "0"] = ""
   }
   # The test being read on a side ends here, cut short by `line`:
@@ -1133,12 +1130,17 @@ stood_by() {
     }
   }
   # Each test side `s` of the file holds and `t` does not, under `mark`.
-  function lone(s, t, mark,  at, name, words) {
+  function lone(s, t, mark,  at, name) {
     for (at = 1; !astray && at <= count[s]; at++) {
       name = order[s, at]
-      words = squeezed(held[s, name], mark) "\t" squeezed(held[s "0", name], mark)
-      if (!((t, name) in seen)) print file "\t" mark "\t" name "\t" words
+      if ((t, name) in seen) continue
+      print file "\t" mark "\t" name pieced(held[s, name], mark) pieced(held[s "0", name], mark)
     }
+  }
+  function pieced(tests, mark,  at, most, part, out) {
+    most = split(tests, part, "\037")
+    for (at = 2; at <= most; at++) out = out squeezed(part[at], mark) "\037"
+    return "\t" out
   }
   function told(  at, name) {
     left("b")

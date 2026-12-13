@@ -679,6 +679,7 @@ counted=$(LC_ALL=C.UTF-8 awk 'BEGIN { print length("\303\251") }' 2> /dev/null) 
 if [[ ${counted} == 1 ]]; then
   wide=C.UTF-8
 fi
+echo "red-first-names-test: asked again where awk counts characters: ${wide:-nowhere here}"
 # Both asked of BASE..BRANCH: that `holds` is red first, and that
 # the reader kept its place, where awk counts bytes whatever locale
 # this shell was given; then both again as `wide` has it.
