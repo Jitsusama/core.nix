@@ -193,8 +193,8 @@ async fn a_pivot_that_reaches_a_parked_session_wakes_it() {
 // count next allows with no new line.
 #[tokio::test(start_paused = true)]
 async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let wakes = more_parked(&shared, 8);
     shared.read_sessions();
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();

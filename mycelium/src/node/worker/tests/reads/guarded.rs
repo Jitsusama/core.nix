@@ -18,8 +18,8 @@ fn guarding(mut machine: Shared<Memory>) -> Shared<Memory> {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_the_networks_its_node_guards() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = guarding(worker_machine(dir.path(), Some("\"fence\"")));
-    let mut reader = client_of(&room);
+    let machine = guarding(worker_machine(dir.path(), Some("\"fence\"")));
+    let mut reader = client_of(&machine);
     let read = tokio::task::spawn_blocking(move || {
         // As a command's one ask opens a connection, and again after
         // another read on the one connection, as any read is.

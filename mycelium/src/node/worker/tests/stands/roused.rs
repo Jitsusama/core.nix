@@ -242,8 +242,8 @@ async fn a_node_started_again_judges_no_line_sent_long_before_the_one_before_las
 // bounds it from the first.
 #[tokio::test(start_paused = true)]
 async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_sessions_not_at_all() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let (hold, ..) = hold_of(&shared);
     shared.read_messages();
@@ -398,8 +398,8 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
 // no word. The journal says so once, with how many went then.
 #[test]
 fn a_node_says_once_that_it_let_go_lines_yet_to_be_judged() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     shared.read_sessions();
     // A node reads its store before a line lands, and its first
     // minutes run from that read.
@@ -641,8 +641,8 @@ async fn a_node_keeps_the_newest_lines_to_judge_again_and_the_newest_it_settled(
 // is woken as it parks, however long the judgement took.
 #[tokio::test(start_paused = true)]
 async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_session_began() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let (hold, wake, _) = hold_of(&shared);
     rests(&hold, false);

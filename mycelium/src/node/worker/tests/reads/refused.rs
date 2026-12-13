@@ -88,14 +88,14 @@ async fn a_refusal_that_begins_as_this_sockets_own_once_plain_is_said_under_its_
 #[tokio::test]
 async fn a_machine_no_link_reaches_is_refused_plain_and_cut_as_at_the_nodes_own_socket() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     let odd = format!("he\u{1b}r\u{202e}on\n{}", "x".repeat(2000));
     let begins = "no link reaches he r on ";
     let plain = format!("{begins}{} (cut short)", "x".repeat(600 - begins.len()));
-    let own = serde_json::to_value(Answer::from(room.stood(&odd).await)).expect("an answer");
+    let own = serde_json::to_value(Answer::from(machine.stood(&odd).await)).expect("an answer");
     assert_eq!(own, json!({"Err": plain}), "the node's own socket's words");
     assert_eq!(
-        refused(&room, &json!({"Stood": {"machine": odd}})).await,
+        refused(&machine, &json!({"Stood": {"machine": odd}})).await,
         plain,
         "each such character a space, and 600 of it, as the node's own socket says it"
     );

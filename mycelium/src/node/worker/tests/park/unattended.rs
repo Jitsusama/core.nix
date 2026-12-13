@@ -23,11 +23,11 @@ async fn a_session_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_star
         (json!("Person"), json!(null), json!("unknown")),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = worker_machine(dir.path(), None);
+        let machine = worker_machine(dir.path(), None);
         let line = json!({"at": AT, "by": by, "started_by": started_by, "unattended": true});
-        booked(&room, line, "skiff", "5e551011");
+        booked(&machine, line, "skiff", "5e551011");
         assert_eq!(
-            told(&room).await,
+            told(&machine).await,
             json!({"Ok": {"StartedOwn": {
                 "held": "5e551011",
                 "by": told_by,
@@ -46,14 +46,14 @@ async fn a_session_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_star
 #[tokio::test]
 async fn a_session_is_told_nothing_of_it_once_a_newer_start_of_its_hold_says_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = worker_machine(dir.path(), None);
+    let machine = worker_machine(dir.path(), None);
     let said = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": "OSPREY",
                       "unattended": true});
-    booked(&room, said, "skiff", "5e551011");
+    booked(&machine, said, "skiff", "5e551011");
     let unsaid = json!({"at": AT + 5, "by": {"Agent": "strict"}, "started_by": "OSPREY"});
-    booked(&room, unsaid, "skiff", "5e551011");
+    booked(&machine, unsaid, "skiff", "5e551011");
     assert_eq!(
-        told(&room).await,
+        told(&machine).await,
         json!({"Ok": {"StartedOwn": {
             "held": "5e551011",
             "by": {"cell": "OSPREY"},
