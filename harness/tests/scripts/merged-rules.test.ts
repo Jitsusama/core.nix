@@ -28,8 +28,8 @@ const RULES = join(scriptsAtTop(), "merged-rules.sh");
  */
 const PNPM =
 	'#!/bin/sh\necho "$* (at once: $PI_HOST_WORKERS)" >> "$FAKE_WORDS"\nif echo "$*" | grep -qE "$FAKE_FAILS"; then exit 2; fi\nexit 0\n';
-/** The install, as pnpm is told it. */
-const INSTALL = "install --frozen-lockfile";
+/** The build of what is installed, as pnpm is told it. */
+const BUILD = "rebuild";
 /** What the rules are, in the order they run, as pnpm is told them. */
 const WORDS = [
 	"lint",
@@ -112,20 +112,22 @@ describe("merged-rules.sh", () => {
 		expect(told[4]).toBe(`${WORDS[3]} (at once: )`);
 	});
 
-	it("installs first with the scripts of what it installs, which a kept run's own install leaves unrun", async () => {
+	it("builds first what is installed, which a kept run's own install leaves unbuilt", async () => {
 		const { lines, told } = await ruled();
 
-		expect(told[0]).toBe(`${INSTALL} (at once: )`);
-		expect(lines[0]).toMatch(/^merged-rules: the install rc=0 in \d+ s$/);
+		expect(told[0]).toBe(`${BUILD} (at once: )`);
+		expect(lines[0]).toMatch(
+			/^merged-rules: the build of what is installed rc=0 in \d+ s$/,
+		);
 	});
 
-	it("runs no rule where the install fails a second time, and ends 1 saying so", async () => {
-		const { code, lines, told } = await ruled("^install");
+	it("runs no rule where that build fails, and ends 1 saying so", async () => {
+		const { code, lines, told } = await ruled("^rebuild");
 
 		expect(code).toBe(1);
-		expect(told).toEqual([`${INSTALL} (at once: )`, `${INSTALL} (at once: )`]);
+		expect(told).toEqual([`${BUILD} (at once: )`]);
 		expect(lines.at(-1)).toBe(
-			"merged-rules: FAILED: the install, so no rule ran",
+			"merged-rules: FAILED: the build of what is installed, so no rule ran",
 		);
 	});
 });
