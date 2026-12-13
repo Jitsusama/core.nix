@@ -266,3 +266,13 @@ export function idleVerdictsAt(
 		},
 	};
 }
+
+/**
+ * When each tree a memory in `file` holds was kept, by its folder, in
+ * milliseconds since the epoch; none where the file can't be read.
+ */
+export function verdictDates(file: string): ReadonlyMap<string, number> {
+	return new Map(
+		[...readVerdicts(file)].map(([path, verdict]) => [path, verdict.at]),
+	);
+}
