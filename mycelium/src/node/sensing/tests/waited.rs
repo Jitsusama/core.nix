@@ -81,6 +81,31 @@ fn senses_that_wait_as_their_session_goes_are_said_let_go() {
     );
 }
 
+// A cell whose every sense waits is no cell of the gathering it waits
+// through, so once its session went no gathering looked at it.
+#[test]
+fn senses_that_wait_as_their_session_goes_are_said_let_go_where_they_were_all_it_had() {
+    let said = [format!("{SKIFF}/3")];
+    let sessions = [cell("AAAAAA", "skiff", "idle", &[said[0].as_str()])];
+    let unfenced = BTreeMap::from([("aaaaaa".to_owned(), Kind::None)]);
+    let judged = |told: bool| {
+        let shown = if told {
+            unfenced.clone()
+        } else {
+            BTreeMap::new()
+        };
+        gathered(&sessions, "skiff", &open(), &shown, &unfenced)
+    };
+    let sensing = Sensing::at(None);
+    sensing.keep(judged(true), 1_000);
+    sensing.keep(judged(false), 2_000);
+    assert_eq!(
+        sensing.keep(BTreeMap::new(), 3_000),
+        ["mycelium: 1 sense of AAAAAA that waited on a look is let go"],
+        "its session gone, the one sense it had, which waited, is said let go"
+    );
+}
+
 #[test]
 fn senses_that_wait_are_said_newly_sensed_once_refused_and_told_after() {
     let (sensing, judged) = sensing_of_three();
