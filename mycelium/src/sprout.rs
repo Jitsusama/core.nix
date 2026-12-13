@@ -953,8 +953,8 @@ fn host_and_path(origin: &str) -> Option<(&str, &str)> {
 
 /// The cell a sprout says it came from, where it is one: a mesh address
 /// or a quest's id, letters, digits and dashes, and no dash first, since
-/// its words go into a command the session is told to run, where one
-/// opening with a dash would read as a flag.
+/// its words are told to the session, which may name them in a command,
+/// where one opening with a dash would read as a flag.
 ///
 /// # Errors
 ///
@@ -984,10 +984,10 @@ pub(crate) fn said_back(word: &str) -> String {
 
 /// The words a sprouted session is told first: to make the work its own
 /// quest at the top of the tree, seeded from the link or named by the
-/// words, and to own all of it; and, where it came from a cell, to tie
-/// its quest to that cell on the map. Where its sprout names the
-/// `quest` it works, it is told to load that one and make none
-/// ([`works_in`]), tying nothing and owning no quest of its own.
+/// words, and to own all of it, with no call that ties it to the cell
+/// it came `from`: no map reads a tie a session makes. Where its
+/// sprout names the `quest` it works, it is told to load that one and
+/// make none ([`works_in`]), owning no quest of its own.
 #[must_use]
 pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> String {
     if let Some(quest) = quest {
@@ -1001,13 +1001,11 @@ pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> Stri
             "The person sprouted this session from their words: \"{words}\". Make them a quest of its own now: call quest create with kind quest, priority driving, a title of your own drawn from them, and note set to their words as they said them."
         ),
     };
-    let tie = from.map_or_else(String::new, |from| {
-        format!(
-            " Once it exists, tie it on the map to the cell it came from: mycelium web <its id> tie <its id> {from} --how sprouted-from."
-        )
-    });
     format!(
-        "{make} No quest is loaded here, so it is made at the top of the tree and loaded.{tie} The whole quest is yours: plan it, build it, merge what passes its checks, and tell the person what it needs from them as it comes, each line saying the work, why it exists, where it stands and what you ask. Nobody else loads it."
+        "{make} No quest is loaded here, so it is made at the top of the tree and loaded. \
+         The whole quest is yours: plan it, build it, merge what passes its checks, and tell \
+         the person what it needs from them as it comes, each line saying the work, why it \
+         exists, where it stands and what you ask. Nobody else loads it."
     )
 }
 

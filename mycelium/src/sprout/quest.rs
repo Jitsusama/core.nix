@@ -89,7 +89,7 @@ const QUEST_SHOWN: usize = 80;
 /// The first words of a session whose sprout names the `quest` it
 /// works ([`super::first_words`]): the work, by its link or its
 /// words, then to load that quest and make none ([`works_in`]),
-/// tying nothing and owning no quest of its own.
+/// owning no quest of its own.
 pub(super) fn told_first(seed: &Seed, from: Option<&str>, quest: &str) -> String {
     match seed {
         Seed::Link(link) => format!(
