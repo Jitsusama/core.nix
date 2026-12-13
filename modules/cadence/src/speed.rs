@@ -57,6 +57,7 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     let mut keys = Batches::default();
     let mut screens: BTreeMap<String, Batches> = BTreeMap::new();
     let mut changes = Batches::default();
+    let mut changed_on: BTreeMap<String, Batches> = BTreeMap::new();
     let mut drawers = Batches::default();
     for line in journal.lines() {
         let line = plain(line);
@@ -86,7 +87,12 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
         } else if said.contains(" presented a median ") {
             if said.contains(" change in ") || said.contains(" changes in ") {
                 // "N changes in agents presented ...", or "1 change in ...".
+                // One naming its screen as a key's line does, after the
+                // rest, is its screen's too; none did on 13 December.
                 changes.add(said);
+                if let Some(screen) = screens_of(said) {
+                    changed_on.entry(screen).or_default().add(said);
+                }
             } else if said.contains(" drawer in ") || said.contains(" drawers in ") {
                 // "N drawers in programs presented ...": a row's details
                 // following the key that landed on it.
@@ -108,10 +114,23 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     if screens.is_empty() {
         put("launcher.keys.late", keys.late());
     }
+    // A screen's median beside the day's: a frame at 60 Hz is twice one
+    // at 120 Hz, so the day's moves with the screen he was at, and only a
+    // screen's own days say whether the launcher slowed (`judge`).
     for (screen, keys) in &screens {
         put(&format!("launcher.keys.late.on.{screen}"), keys.late());
+        put(
+            &format!("launcher.keys.presented.on.{screen}"),
+            keys.middle(),
+        );
     }
     put("launcher.changes.presented", changes.middle());
+    for (screen, changes) in &changed_on {
+        put(
+            &format!("launcher.changes.presented.on.{screen}"),
+            changes.middle(),
+        );
+    }
     put("launcher.drawers.presented", drawers.middle());
     figures
 }
@@ -590,6 +609,54 @@ the p99 30 ms, 4 within 50 ms; on eDP-1 at 120 Hz
                 .count(),
             4,
             "a line naming no screen, or a tail misread, was given one: {figures:?}"
+        );
+    }
+
+    #[test]
+    fn a_screens_keys_and_changes_are_timed_by_their_own_median() {
+        // On 13 December the day's median key, 25 to 35 ms, was found a
+        // regression for the second time in a week: he had been at the
+        // monitor, whose frame at 60 Hz is twice the panel's (0AC8C136).
+        let journal = "\
+  INFO qml: launcher: 4 keys presented a median 40 ms from the key, the slowest 46 ms, \
+4 within 50 ms; on DP-4 at 60 Hz
+  INFO qml: launcher: 2 keys presented a median 20 ms from the key, the slowest 30 ms, \
+2 within 50 ms; on eDP-1 at 120 Hz
+  INFO qml: launcher: 1 keys presented a median 30 ms from the key, the slowest 30 ms, \
+1 within 50 ms
+  INFO qml: launcher: 3 changes in agents presented a median 36 ms from the line, the \
+slowest 41 ms, 3 within 50 ms; on DP-4 at 60 Hz
+  INFO qml: launcher: 1 change in agents presented a median 18 ms from the line, the \
+slowest 18 ms, 1 within 50 ms
+";
+        let figures = launcher(journal);
+        let timed = |key: &str| figures.get(key).copied();
+        assert_eq!(
+            (
+                timed("launcher.keys.presented.on.DP-4@60Hz"),
+                timed("launcher.keys.presented.on.eDP-1@120Hz"),
+                timed("launcher.changes.presented.on.DP-4@60Hz"),
+            ),
+            (Some(40.0), Some(20.0), Some(36.0)),
+            "a screen's keys or changes weren't timed on their own: {figures:?}"
+        );
+        // The day's own stay, across every screen, for the bar and for
+        // the pages that read them.
+        assert_eq!(
+            (
+                timed("launcher.keys.presented"),
+                timed("launcher.changes.presented"),
+            ),
+            (Some(40.0), Some(36.0)),
+            "the day's median across its screens was lost or moved: {figures:?}"
+        );
+        assert_eq!(
+            figures
+                .keys()
+                .filter(|key| key.contains(".presented.on."))
+                .count(),
+            3,
+            "a line naming no screen was timed on one: {figures:?}"
         );
     }
 
