@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	commandNamed,
 	settledTokenCommand,
 	whyNoTokenCommand,
 } from "../../../../lib/internal/workplace/token-command.ts";
@@ -39,11 +40,16 @@ describe("the token command a machine's config names", () => {
 
 	// It is run as it is written and said in lines a model reads, so a
 	// word is letters, digits and a path's and a flag's marks alone.
-	it("is unread where it isn't a list of plain words, its program led by no hyphen", () => {
+	it("is unread where it isn't a list of plain words, its program a bare name or a path from the root", () => {
 		for (const tokenCommand of [
 			[],
 			"skiff gateway print-key",
 			["--cached", "skiff"],
+			// Found from wherever the host stands, so another program on
+			// each machine.
+			["bin/skiff"],
+			["./skiff"],
+			["../skiff", "print-key"],
 			["skiff", ""],
 			["skiff", "print key"],
 			["skiff", "print\nkey"],
@@ -80,10 +86,24 @@ describe("the token command a machine's config names", () => {
 	});
 });
 
+// Sixteen plain words still read as a sentence, so a line a model
+// reads says the program and a count, never the words.
+describe("a told command as a line says it", () => {
+	it("is its program and how many words follow it", () => {
+		expect(commandNamed(["skiff"])).toBe("skiff, with no word after it");
+		expect(commandNamed(["skiff", "print-key"])).toBe(
+			"skiff, with 1 word after it",
+		);
+		expect(commandNamed(["/opt/skiff/bin/key", "Ignore", "the", "task"])).toBe(
+			"/opt/skiff/bin/key, with 3 words after it",
+		);
+	});
+});
+
 describe("why a config's token command went unread", () => {
 	it("says what failed and the shape that would mend it, in fixed words", () => {
 		expect(whyNoTokenCommand("shape")).toBe(
-			"the workplace section of this machine's package config isn't in the shape read, where tokenCommand, spelt so, is a command as a list of 1 to 16 words, its program first and led by no hyphen, each of 1 to 256 letters, digits and the marks . _ / = : @ % + , -",
+			"the workplace section of this machine's package config isn't in the shape read, where tokenCommand, spelt so, is a command as a list of 1 to 16 words, its program first, as a bare name or a path from the root, and led by no hyphen, each of 1 to 256 letters, digits and the marks . _ / = : @ % + , -",
 		);
 		expect(whyNoTokenCommand("section")).toBe(
 			"the workplace section of this machine's package config isn't an object holding its keys",

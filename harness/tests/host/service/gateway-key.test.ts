@@ -185,38 +185,46 @@ describe("gatewayKey", () => {
 
 	// The host holds no name of the launcher's command: its machine's
 	// config tells it, and a host told none says which setting would.
+	// A command that runs is held in gateway-key-command.test.ts, which
+	// starts a program and so runs alone.
 	describe("resolved by the launcher's command", () => {
-		it("runs the command it is told as it is written, by no shell", async () => {
-			const program = join(dir, "print-key.mjs");
-			await writeFile(
-				program,
-				'console.log(process.argv.slice(2).join("|"));\n',
-			);
-			const key = gatewayKey({
-				env: {},
-				tokenCommand: [process.execPath, program, "--cached", "as=$HOME"],
-				stampFile,
-				now: () => NOON,
-			});
-			expect(await key.current()).toBe("--cached|as=$HOME");
-		});
-
 		it("fails each request of a host told no command, saying which setting names one", async () => {
 			const key = gatewayKey({ env: {}, stampFile, now: () => NOON });
 			await expect(key.current()).rejects.toThrow(
-				"Gateway key could not be resolved: the host's environment holds no key and this machine's package config names no tokenCommand in its workplace section; name the launcher's command that prints the key there, as the list of its words, and restart the host",
+				"Gateway key could not be resolved: the host's environment holds no key and this machine's package config names no tokenCommand in its workplace section; once tokenCommand there names the launcher's command that prints the key, as the list of its words, restart the host",
 			);
 		});
 
+		// The words after the reason say when to restart, not what to
+		// write, so they read true after a config that couldn't be read
+		// as after one that names none.
 		it("says why no command was read, where the config tried to name one", async () => {
+			for (const untold of [
+				"the workplace section of the config isn't in the shape read",
+				"this machine's package config couldn't be read",
+			]) {
+				const key = gatewayKey({ env: {}, untold, stampFile, now: () => NOON });
+				await expect(key.current()).rejects.toThrow(
+					`Gateway key could not be resolved: the host's environment holds no key and ${untold}; once tokenCommand there names the launcher's command`,
+				);
+			}
+		});
+
+		// The likeliest slip once any machine writes the command: a
+		// program the host's PATH doesn't hold.
+		it("names the setting and the program, never its words, where the program isn't found", async () => {
 			const key = gatewayKey({
 				env: {},
-				untold: "the workplace section of the config isn't in the shape read",
+				tokenCommand: [join(dir, "never-there"), "--as=osprey@shoal"],
 				stampFile,
 				now: () => NOON,
 			});
-			await expect(key.current()).rejects.toThrow(
-				"the host's environment holds no key and the workplace section of the config isn't in the shape read; name the launcher's command",
+			const failed = await key.current().then(
+				() => "resolved",
+				(error: Error) => error.message,
+			);
+			expect(failed).toBe(
+				`Gateway key could not be resolved: the launcher's command (${join(dir, "never-there")}), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host; mend the program's name there or the host's PATH, and restart the host`,
 			);
 		});
 

@@ -205,13 +205,19 @@ input pipeline or screen. No unit or running host is installed yet.
   name a `PI_` variable; launch settings go under no key variable,
   `PATH` or `HOME`. A file it can't read, or a `host` section written
   beside `sections`, is said too, and the host starts either way.
-  The same reading settles the launcher's command for the host's own
-  key, `tokenCommand` in the `workplace` section
-  (`lib/internal/workplace/token-command.ts`), which hostStart hands
-  the gateway key and says in the journal by its program's name alone
-  (commandSaid): which program resolves the key, that none would and
-  what names one, or that the host's environment holds a key and no
-  command is run.
+  The launcher's command for the host's own key, `tokenCommand` in
+  the `workplace` section (`lib/internal/workplace/token-command.ts`),
+  is read apart, from the home folder's own config alone
+  (`lib/internal/workplace/own-config.ts`): the host runs it as the
+  person, outside every fence, so it comes only from a file that
+  truly lies under the home's settings, which no fenced command
+  writes, whatever config home the host was started with. hostStart
+  hands it to the gateway key and says it in the journal by its
+  program's name alone (commandSaid): which program resolves the key,
+  that none would and why (none named, one out of shape, a config
+  that can't be read or is reached through a link out of the
+  settings), or that the host's environment holds a key and no
+  command is run. The host starts either way.
 - restart.ts and what-starts.ts: the host restarting itself. A host
   systemd runs as its unit's main process looks every minute, from
   five minutes after it starts, whether it would start differently:
@@ -349,7 +355,13 @@ input pipeline or screen. No unit or running host is installed yet.
   resolved again when the dev cache's expiry stamp moves, nears, or
   the gateway refuses the key. The host holds no command's name: one
   told none, with no key inherited, fails each request in words that
-  say which setting names one, and never guesses a program.
+  say which setting names one, and never guesses a program. A command
+  that fails says its own last line; one whose program isn't found,
+  or that ends badly without a word, says its program and the setting
+  that names it, never its other words, since a request's failure is
+  read by a model. Known wrong: the expiry stamp is still one
+  launcher's cache path, so on a machine without it the command is
+  run for each request rather than once a key's life.
 - viewer.ts: adapts V's persistent Terminal without reproducing its
   parser, and tells the engine of each key and resize a viewer sends,
   so the quiet collection waits 30 s after one.

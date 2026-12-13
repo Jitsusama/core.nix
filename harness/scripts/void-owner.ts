@@ -21,7 +21,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { loadPackageConfigSync } from "../lib/internal/config/loader.ts";
 import { questsDir, stateDir } from "../lib/internal/paths.ts";
 import { discoverQuests } from "../lib/internal/quest/discovery/discovery.ts";
 import { isRecord } from "../lib/internal/record.ts";
@@ -31,7 +30,7 @@ import {
 	type PullRequest,
 	placeLine,
 } from "../lib/internal/void-owner.ts";
-import { settledChangeHost } from "../lib/internal/workplace/change-host.ts";
+import { toldChangeHost } from "../lib/internal/workplace/change-host.ts";
 
 /** The void's own addresses and the orchestrator's, which only pass lines on. */
 export const RELAYS: ReadonlySet<string> = new Set([
@@ -117,23 +116,18 @@ function senderIfHolds(
 /** Runs a command and gives back what it printed, throwing when it fails. */
 export type Run = (command: string, args: readonly string[]) => string;
 
-/** The change host this machine's config names now, or nothing. */
-function toldChangeHost(): string | undefined {
-	return settledChangeHost(loadPackageConfigSync()).value;
-}
-
 /**
  * The paths a pull request touches, from the first page of its files,
  * or nothing when its host can't be asked or the asking fails.
- * `changeHost` is the host `dt` is asked of, unless the one this
- * machine's config names.
+ * `changeHost` says the host `dt` is asked of, or that the machine is
+ * told none, unless what the home folder's own config names.
  */
 export function filesOf(
 	pull: PullRequest,
 	run: Run = asked,
-	changeHost: string | undefined = toldChangeHost(),
+	changeHost: () => string | undefined = toldChangeHost,
 ): string[] | undefined {
-	const request = requestFor(pull, changeHost);
+	const request = requestFor(pull, changeHost());
 	if (!request) return undefined;
 	let listing: unknown;
 	try {

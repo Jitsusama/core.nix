@@ -214,10 +214,10 @@ through landrun:
   HOST is the change host the home folder's own config names,
   `changeHost` in its `workplace` section
   (`lib/internal/workplace/change-host.ts`): a machine that names
-  none, or one that can't be read, asks mint for nothing and hands no
-  token, and `quest config` says which. `dt` and the workplace's CI
-  command then read
-  and push through Delta as you. It is a day-long token that writes as
+  none, one that can't be read, or one whose config is reached
+  through a link out of the home's settings, asks mint for nothing
+  and hands no token, and `quest config` says which. `dt` and the
+  workplace's CI command then read and push through Delta as you. It is a day-long token that writes as
   you: less than an unfenced session holds, more than the GitHub door
   gives, which keeps GitHub's token outside. Only Linux's fence hands
   it: a Mac's fence, and a machine without mint in `/usr/local/bin`,

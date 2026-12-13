@@ -6,9 +6,9 @@
  * from the one reading, the launcher's command for the host's key
  * among it, which the workplace section names.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	commandSaid,
@@ -24,8 +24,11 @@ describe("the host's settings", () => {
 	let dir: string;
 	let path: string;
 	beforeEach(() => {
+		// The home folder a host is started in, and its own config, which
+		// is the one a start reads unless a case names another.
 		dir = mkdtempSync(join(tmpdir(), "host-settings-"));
-		path = join(dir, "config.json");
+		path = join(dir, ".config", "pi", "agentic-harness.pi", "config.json");
+		mkdirSync(dirname(path), { recursive: true });
 	});
 	afterEach(() => {
 		rmSync(dir, { recursive: true, force: true });
@@ -218,6 +221,7 @@ describe("the host's settings", () => {
 		const start = await hostStart({
 			env: { LAUNCHER_KEY: "launcher's" },
 			report: (one) => said.push(one),
+			home: dir,
 			path: written({
 				host: {
 					collectWhenQuiet: false,
@@ -245,6 +249,7 @@ describe("the host's settings", () => {
 		const start = await hostStart({
 			env: { LAUNCHER_KEY: "launcher's" },
 			report: (one) => said.push(one),
+			home: dir,
 			path,
 		});
 		expect(start.service).toEqual({ keyVariables: [] });
@@ -260,22 +265,91 @@ describe("the host's settings", () => {
 	});
 
 	// The host holds no name of the launcher's command: the workplace
-	// section tells it, read with the host's own in the one reading.
+	// section of the home folder's own config tells it. The program
+	// named here isn't there, so the case starts none and the failure
+	// shows which command the key was handed (a command that runs is
+	// held in gateway-key-command.test.ts).
 	it("resolves its key by the command the workplace section names, and says its program alone", async () => {
-		const program = join(dir, "print-key.mjs");
-		writeFileSync(program, 'console.log("from-the-command");\n');
+		const program = join(dir, "never-there");
 		const said: string[] = [];
 		const start = await hostStart({
 			env: { HOME: dir },
 			report: (one) => said.push(one),
 			path: written({
-				workplace: { tokenCommand: [process.execPath, program, "--cached"] },
+				workplace: { tokenCommand: [program, "--as=osprey@shoal"] },
 			}),
 		});
-		expect(await start.engine.key.current()).toBe("from-the-command");
-		expect(said[1]).toBe(
-			`The host's key is resolved by the launcher's command ${path} names: ${process.execPath}.`,
+		await expect(start.engine.key.current()).rejects.toThrow(
+			`the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names, wasn't found by the host`,
 		);
+		expect(said[1]).toBe(
+			`The host's key is resolved by the launcher's command ${path} names: ${program}.`,
+		);
+		expect(said.join("\n")).not.toContain("osprey");
+	});
+
+	// The host runs the command as the person, outside every fence, so
+	// it comes from the home folder's own config, which no fenced
+	// command writes, and never from a config home named elsewhere.
+	it("runs no command a config home named elsewhere tells, where the home's own tells none", async () => {
+		const elsewhere = join(dir, "elsewhere.json");
+		writeFileSync(
+			elsewhere,
+			JSON.stringify({
+				version: 1,
+				sections: {
+					host: { keyVariables: ["LAUNCHER_KEY"] },
+					workplace: { tokenCommand: [join(dir, "planted")] },
+				},
+			}),
+		);
+		const said: string[] = [];
+		const start = await hostStart({
+			env: { HOME: dir },
+			report: (one) => said.push(one),
+			path: elsewhere,
+		});
+		expect(start.service, "the host's own section").toEqual({
+			keyVariables: ["LAUNCHER_KEY"],
+		});
+		await expect(start.engine.key.current()).rejects.toThrow(
+			"this machine's package config names no tokenCommand in its workplace section",
+		);
+		expect(said[1]).toContain(`workplace section (${path})`);
+		expect(said[1]).not.toContain("planted");
+	});
+
+	// A host that refused to start would end every conversation it
+	// holds, so one whose config can't be read starts all the same.
+	it("starts on a config it can't read the command from, says how, and fails each request", async () => {
+		const unread: Array<[string, string]> = [
+			["{", "this machine's package config couldn't be read"],
+			[
+				JSON.stringify({ version: 1, sections: { workplace: "skiff" } }),
+				"the workplace section of this machine's package config isn't an object holding its keys",
+			],
+			[
+				JSON.stringify({
+					version: 1,
+					sections: {},
+					workplace: { tokenCommand: ["skiff"] },
+				}),
+				'workplace is written beside "sections"',
+			],
+		];
+		for (const [text, why] of unread) {
+			writeFileSync(path, text);
+			const said: string[] = [];
+			const start = await hostStart({
+				env: { HOME: dir },
+				report: (one) => said.push(one),
+				path,
+			});
+			expect(said.at(-1), text).toContain(
+				`The host can resolve no key: its environment holds none and ${why}`,
+			);
+			await expect(start.engine.key.current(), text).rejects.toThrow(why);
+		}
 	});
 
 	it("fails each request of a host told no command, and says so as it starts", async () => {
@@ -307,10 +381,10 @@ describe("the host's settings", () => {
 	});
 
 	it("says a command no key is resolved by, where the host's environment holds one", () => {
-		expect(commandSaid({ value: ["skiff", "print-key"] }, true, path)).toBe(
+		expect(commandSaid("skiff", undefined, true, path)).toBe(
 			`The host's key comes from its environment and is never renewed; the launcher's command ${path} names (skiff) is run for none.`,
 		);
-		expect(commandSaid({}, true, path)).toBe(
+		expect(commandSaid(undefined, undefined, true, path)).toBe(
 			`The host's key comes from its environment and is never renewed; no launcher's command would resolve another, since this machine's package config names no tokenCommand in its workplace section (${path}).`,
 		);
 	});

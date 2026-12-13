@@ -40,6 +40,12 @@ import {
 	whyNoChangeHost,
 } from "../../../lib/internal/workplace/change-host.ts";
 import {
+	ownConfig,
+	STRAYED,
+	strayed,
+} from "../../../lib/internal/workplace/own-config.ts";
+import {
+	commandNamed,
 	settledTokenCommand,
 	whyNoTokenCommand,
 } from "../../../lib/internal/workplace/token-command.ts";
@@ -519,13 +525,17 @@ function hiddenSaid(
  * who set them can see they took. One told nothing says what the
  * machine then does without; a config that tried to tell one and
  * can't be read says so, in the reader's fixed words, rather than pass
- * for one that never named any. The fence reads the host from the home
- * folder's own config, whatever config home pi was started with, and a
- * host reads the command once, as it starts.
+ * for one that never named any. Both are read from the home folder's
+ * own config (`own`), as the fence and a host read them, whatever
+ * config home pi was started with, so the lines say what those two go
+ * by; a host reads the command once, as it starts. The command is
+ * said by its program and how many words follow, never the words.
  */
-function launcherFactsSaid(loaded: ConfigLoadResult): string[] {
-	const host = settledChangeHost(loaded);
-	const command = settledTokenCommand(loaded);
+function launcherFactsSaid(own: ConfigLoadResult): string[] {
+	const host = settledChangeHost(own);
+	const command = settledTokenCommand(own);
+	const why = (unread: string | false | undefined) =>
+		strayed(own) ? STRAYED : unread || undefined;
 	const said = (
 		label: string,
 		told: string | undefined,
@@ -542,13 +552,13 @@ function launcherFactsSaid(loaded: ConfigLoadResult): string[] {
 			"The change host",
 			host.value,
 			"a fenced command is handed no token for one",
-			host.unread && whyNoChangeHost(host.unread),
+			why(host.unread && whyNoChangeHost(host.unread)),
 		),
 		said(
 			"The launcher's key command",
-			command.value?.join(" "),
+			command.value && commandNamed(command.value),
 			"a host with no key in its environment resolves none",
-			command.unread && whyNoTokenCommand(command.unread),
+			why(command.unread && whyNoTokenCommand(command.unread)),
 		),
 	];
 }
@@ -583,7 +593,7 @@ async function configReport(): Promise<QuestResult> {
 			home,
 			askedSandbox(process.env, SANDBOX_NAMES).name !== undefined,
 		),
-		...launcherFactsSaid(loaded),
+		...launcherFactsSaid(ownConfig()),
 	);
 	if (section.warning) lines.push(`Warning: ${section.warning}`);
 	lines.push(`A quest's own: ${USAGE}`);

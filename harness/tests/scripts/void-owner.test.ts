@@ -82,6 +82,9 @@ describe("the files a pull request touches", () => {
 		{ filename: "areas/incubating/cistern/a.rs" },
 		{ filename: "areas/incubating/cistern/b.rs" },
 	]);
+	// Every case says what the machine is told, so none reads the
+	// config of the machine the tests run on.
+	const untold = () => undefined;
 
 	it("asks the change host the machine is told for a pull request's files there", () => {
 		const asked: string[][] = [];
@@ -95,7 +98,7 @@ describe("the files a pull request touches", () => {
 				asked.push([command, ...args]);
 				return listing;
 			},
-			"changes.tideline.example",
+			() => "changes.tideline.example",
 		);
 
 		expect(files).toEqual([
@@ -123,6 +126,7 @@ describe("the files a pull request touches", () => {
 				asked.push([command, ...args]);
 				return listing;
 			},
+			untold,
 		);
 
 		expect(asked).toEqual([
@@ -144,8 +148,14 @@ describe("the files a pull request touches", () => {
 			return listing;
 		};
 
-		expect(filesOf(pull, run, "changes.shoal.example")).toBeUndefined();
-		expect(filesOf(pull, run, undefined)).toBeUndefined();
+		expect(filesOf(pull, run, () => "changes.shoal.example")).toBeUndefined();
+		expect(filesOf(pull, run, () => undefined)).toBeUndefined();
+		// A line with no host isn't the told host's, nor an untold one's.
+		const hostless = { repo: pull.repo, number: pull.number };
+		expect(filesOf(hostless, run, () => undefined)).toBeUndefined();
+		expect(
+			filesOf(hostless, run, () => "changes.tideline.example"),
+		).toBeUndefined();
 		expect(asked).toEqual([]);
 	});
 
@@ -154,14 +164,11 @@ describe("the files a pull request touches", () => {
 			throw new Error("not signed in");
 		};
 
+		const github = { host: "github.com", repo: "a/b", number: "7" };
 		expect(
-			filesOf({ host: "example.com", repo: "a/b", number: "7" }, () => listing),
+			filesOf({ ...github, host: "example.com" }, () => listing, untold),
 		).toBeUndefined();
-		expect(
-			filesOf({ host: "github.com", repo: "a/b", number: "7" }, failing),
-		).toBeUndefined();
-		expect(
-			filesOf({ host: "github.com", repo: "a/b", number: "7" }, () => "{}"),
-		).toBeUndefined();
+		expect(filesOf(github, failing, untold)).toBeUndefined();
+		expect(filesOf(github, () => "{}", untold)).toBeUndefined();
 	});
 });

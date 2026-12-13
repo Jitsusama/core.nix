@@ -71,10 +71,15 @@ describe("the change host a machine's config names", () => {
 		}
 	});
 
-	it("takes a name of 253 characters and no longer", () => {
+	it("takes a name of 253 characters and a label of 63, and neither a character longer", () => {
 		const longest = `${"a.".repeat(126)}a`;
 		expect(longest.length).toBe(253);
 		expect(settledBy({ changeHost: longest })).toEqual({ value: longest });
+		expect(settledBy({ changeHost: `${"a.".repeat(126)}aa` })).toEqual({
+			unread: "shape",
+		});
+		const label = `${"a".repeat(63)}.example`;
+		expect(settledBy({ changeHost: label })).toEqual({ value: label });
 	});
 
 	it("is unread where its key is spelt another way, rather than passed over", () => {

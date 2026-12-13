@@ -5,9 +5,6 @@
  * host the machine's config names, and of nobody where it names none.
  */
 
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	ASK_EVERY_MS,
@@ -17,7 +14,6 @@ import {
 	FRESH_BELOW_MS,
 	type MintAsk,
 	mintEnvironment,
-	toldChangeHost,
 } from "../../../../lib/internal/sandbox/delta-token.ts";
 
 const HOUR = 60 * 60_000;
@@ -242,31 +238,6 @@ describe("Delta's tokens from mint", () => {
 			"changes.tideline.example",
 			"changes.shoal.example",
 		]);
-	});
-});
-
-describe("the change host a machine is told", () => {
-	const home = mkdtempSync(join(tmpdir(), "told-change-host-"));
-	const file = join(home, ".config", "pi", "agentic-harness.pi", "config.json");
-	const told = (config: unknown) => {
-		mkdirSync(dirname(file), { recursive: true });
-		writeFileSync(file, JSON.stringify(config));
-		return toldChangeHost(home);
-	};
-
-	it("is the one the home folder's own config names, and none where it names none or one out of shape", () => {
-		expect(toldChangeHost(home), "no config").toBeUndefined();
-		expect(
-			told({ sections: { workplace: { changeHost: HOST } } }),
-			"a host named",
-		).toBe(HOST);
-		expect(told({ sections: { workplace: {} } }), "none named").toBeUndefined();
-		expect(
-			told({ sections: { workplace: { changeHost: `https://${HOST}` } } }),
-			"a host with its scheme",
-		).toBeUndefined();
-		writeFileSync(file, "{");
-		expect(toldChangeHost(home), "a config that isn't JSON").toBeUndefined();
 	});
 });
 

@@ -9,7 +9,10 @@
  * key its cache holds; a host outlives that key, so it runs the same
  * command again when the key is due (`host/service/gateway-key.ts`).
  * The machine names the command here, as the list of its words, the
- * program first: it is run as it is written, by no shell.
+ * program first: it is run as it is written, by no shell. The host
+ * runs it as the person, outside every fence, so it takes the command
+ * from the home folder's own config alone, which no fenced command
+ * writes (`own-config.ts`), whatever config home it was started with.
  *
  * It is settled as the section's other keys are (`workplace.ts`): on
  * its own, a key spelt another way refused rather than passed over, and
@@ -39,19 +42,31 @@ const MOST_WORDS = 16;
 
 /**
  * One word of a command: letters, digits and the marks a program's
- * path and its flags are written in, 1 to 256 long. The command is
- * said in lines a model reads (`quest config`), so nothing else is
- * taken: no space, quote or line's end, which would let a word pass
- * for a sentence of its own.
+ * path and its flags are written in, 1 to 256 long. Nothing else is
+ * taken: no space, quote or line's end, which a line's reader would
+ * part a word at. That keeps one word one word and no more: a list of
+ * them still reads as a sentence, so what a model reads says the
+ * program and how many words follow it, never the words
+ * (`quest config`, the host's journal).
  */
 const WORD = /^[A-Za-z0-9._/=:@%+,-]{1,256}$/u;
 
 /** The shape in words, as every sentence about it says. */
-const TOKEN_COMMAND_RULE = `a command as a list of 1 to ${MOST_WORDS} words, its program first and led by no hyphen, each of 1 to 256 letters, digits and the marks . _ / = : @ % + , -`;
+const TOKEN_COMMAND_RULE = `a command as a list of 1 to ${MOST_WORDS} words, its program first, as a bare name or a path from the root, and led by no hyphen, each of 1 to 256 letters, digits and the marks . _ / = : @ % + , -`;
 
 /** Whether `value` is one word of a command. */
 function isWord(value: unknown): value is string {
 	return typeof value === "string" && WORD.test(value);
+}
+
+/**
+ * Whether `word` names a program as the host may find it: a bare
+ * name, looked for along the host's PATH, or a path from the root.
+ * A path from wherever the host stands names a different program on
+ * each machine, and a leading hyphen reads as a flag.
+ */
+function isProgram(word: string): boolean {
+	return !word.startsWith("-") && (word.startsWith("/") || !word.includes("/"));
 }
 
 /** Whether `value` is a command in the shape read. */
@@ -59,7 +74,17 @@ function isCommand(value: unknown): value is readonly string[] {
 	if (!Array.isArray(value) || value.length > MOST_WORDS) return false;
 	const words: readonly unknown[] = value;
 	const [program] = words;
-	return isWord(program) && !program.startsWith("-") && words.every(isWord);
+	return isWord(program) && isProgram(program) && words.every(isWord);
+}
+
+/**
+ * A told command as a line a model reads may say it: its program, and
+ * how many words follow, never the words themselves.
+ */
+export function commandNamed(command: readonly string[]): string {
+	const more = command.length - 1;
+	if (more === 0) return `${command[0]}, with no word after it`;
+	return `${command[0]}, with ${more} ${more === 1 ? "word" : "words"} after it`;
 }
 
 /**

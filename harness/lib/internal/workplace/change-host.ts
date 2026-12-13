@@ -8,7 +8,10 @@
  * readers take it: the fence, which asks for that host's token outside
  * and hands it to each fenced command with the host's name
  * (`../sandbox/delta-token.ts`), and the script that asks which files a
- * pull request there touches (`scripts/void-owner.ts`).
+ * pull request there touches (`scripts/void-owner.ts`). Both take it
+ * from the home folder's own config alone ({@link toldChangeHost}),
+ * which no fenced command writes (`own-config.ts`), so none can move
+ * the host a token is asked for.
  *
  * It is settled as the section's other keys are (`workplace.ts`): on
  * its own, a key spelt another way refused rather than passed over, and
@@ -21,7 +24,9 @@
  * `quest config` says why none was read.
  */
 
+import { homedir } from "node:os";
 import type { ConfigLoadResult } from "../config/loader.ts";
+import { ownConfig } from "./own-config.ts";
 import {
 	type KeyRead,
 	type KeyUnread,
@@ -65,6 +70,17 @@ export function settledChangeHost(
 	loaded: ConfigLoadResult,
 ): SettledKey<string> {
 	return settledOne(loaded, changeHostIn);
+}
+
+/**
+ * The change host the home folder's own config names now, as mint
+ * takes it for a destination, or nothing where the config names none
+ * or can't be read. It is the home's own config, whatever config home
+ * this pi was started with, and only where no link leads it out of the
+ * home's settings.
+ */
+export function toldChangeHost(home: string = homedir()): string | undefined {
+	return settledChangeHost(ownConfig(home)).value;
 }
 
 /**

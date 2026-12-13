@@ -14,9 +14,13 @@
  * config tells it (`lib/internal/workplace/token-command.ts`), read
  * once as the host starts. A host told none, with no key in its
  * environment, fails each request saying which setting names one.
+ *
+ * Known wrong: the stamp is still one launcher's cache path. A
+ * machine whose launcher keeps none there has no stamp, which is an
+ * unknown expiry, so its command is run for every request.
  */
 
-import { execFile } from "node:child_process";
+import { type ExecFileException, execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -214,8 +218,8 @@ function resolverOf(
 ): ResolveKey {
 	const [program, ...words] = command ?? [];
 	if (program === undefined) {
-		const why = `the host's environment holds no key and ${untold ?? NO_TOKEN_COMMAND}; name the launcher's command that prints the key there, as the list of its words, and restart the host`;
-		return () => Promise.reject(new Error(resolveFailure(why, null)));
+		const why = `the host's environment holds no key and ${untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, restart the host`;
+		return () => Promise.reject(new Error(`${UNRESOLVED}: ${why}`));
 	}
 	return () =>
 		new Promise((resolve, reject) => {
@@ -226,7 +230,8 @@ function resolverOf(
 				(error, stdout, stderr) => {
 					const key = stdout.trim();
 					if (error || !key) {
-						reject(new Error(resolveFailure(stderr, error)));
+						const why = whyNoKey(program, stderr, error);
+						reject(new Error(`${UNRESOLVED}: ${why}`));
 						return;
 					}
 					resolve(key);
@@ -235,8 +240,30 @@ function resolverOf(
 		});
 }
 
-function resolveFailure(stderr: string, error: Error | null): string {
+/** How every failed resolve begins. */
+const UNRESOLVED = "Gateway key could not be resolved";
+
+/**
+ * Why a told command gave no key: the last line it said of itself,
+ * else fixed words that name its program and the setting that names
+ * it, never its other words, which a request's failure would carry to
+ * where a model reads them.
+ */
+function whyNoKey(
+	program: string,
+	stderr: string,
+	error: ExecFileException | null,
+): string {
+	const named = `the launcher's command (${program}), which tokenCommand in the workplace section of this machine's package config names,`;
+	if (error?.code === "ENOENT") {
+		return `${named} wasn't found by the host; mend the program's name there or the host's PATH, and restart the host`;
+	}
 	const said = stderr.trim().split("\n").filter(Boolean).at(-1);
-	const why = said ?? error?.message ?? "it printed no key";
-	return `Gateway key could not be resolved: ${why}`;
+	if (said !== undefined) return said;
+	const how = error?.killed
+		? `was stopped after ${RESOLVE_TIMEOUT_MS / 1000} seconds`
+		: error
+			? `ended ${error.code ?? error.signal ?? "badly"}`
+			: "printed no key";
+	return `${named} ${how} and said nothing of why; run it by hand as the host's user to see`;
 }

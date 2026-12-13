@@ -23,34 +23,21 @@
  * The package holds no host's name: Delta is the host the machine's
  * config names as its change host (`../workplace/change-host.ts`),
  * read from the home folder's own config each time mint is asked, as
- * the fence reads what its machine hides. A machine whose config names
- * none, or names one that can't be read, asks mint for nothing and
- * hands no token, as a machine without mint does.
+ * the fence reads what its machine hides, and only where no link leads
+ * that file out of the home's settings, so no fenced command can move
+ * the host mint is asked for. A machine whose config names none, or
+ * names one that can't be read, asks mint for nothing and hands no
+ * token, as a machine without mint does.
  */
 
 import { execFileSync } from "node:child_process";
-import { homedir } from "node:os";
-import { loadPackageConfigSync } from "../config/loader.ts";
-import { packageConfigPath } from "../paths.ts";
-import { settledChangeHost } from "../workplace/change-host.ts";
+import { toldChangeHost } from "../workplace/change-host.ts";
 import {
 	type NoOwner,
 	noOwner,
 	systemFolders,
 	systemProgram,
 } from "./system-program.ts";
-
-/**
- * The change host the home folder's own config names now, as `WGH_HOST`
- * names it and mint takes it for a destination, or nothing where the
- * config names none or can't be read. It is the home's own config,
- * whatever config home this pi was started with, as for the places a
- * machine hides (`../fence/fence-hidden.ts`).
- */
-export function toldChangeHost(home: string = homedir()): string | undefined {
-	return settledChangeHost(loadPackageConfigSync(packageConfigPath({}, home)))
-		.value;
-}
 
 /**
  * Where mint lies: dev's installer puts it in `/usr/local/bin`, which

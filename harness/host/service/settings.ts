@@ -12,11 +12,16 @@
  * every conversation it holds, where one told no variable still serves
  * each provider that reads the harness's own.
  *
- * The launcher's command that resolves the host's key is read from the
- * same file as the host starts, from the `workplace` section, where the
- * facts of the place a machine works at are told
- * (`lib/internal/workplace/token-command.ts`).
+ * The launcher's command that resolves the host's key is read as the
+ * host starts too, from the `workplace` section, where the facts of
+ * the place a machine works at are told
+ * (`lib/internal/workplace/token-command.ts`). The host runs it as the
+ * person, outside every fence, so it comes from the home folder's own
+ * config alone (`lib/internal/workplace/own-config.ts`): the same file
+ * as the host's section unless the host was started with another
+ * config home, which a fenced command may have written.
  */
+import { homedir } from "node:os";
 import {
 	type ConfigLoadResult,
 	loadPackageConfig,
@@ -25,10 +30,14 @@ import { packageConfigPath } from "../../lib/internal/paths.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { namesACredential } from "../../lib/internal/secrets/secrets.ts";
 import {
+	ownConfig,
+	STRAYED,
+	strayed,
+} from "../../lib/internal/workplace/own-config.ts";
+import {
 	settledTokenCommand,
 	whyNoTokenCommand,
 } from "../../lib/internal/workplace/token-command.ts";
-import type { SettledKey } from "../../lib/internal/workplace/workplace.ts";
 import { keyVariablesOf, OWN_KEY_VARIABLE } from "../engine/budget-keys.ts";
 import {
 	type GatewayKey,
@@ -193,25 +202,23 @@ export function variablesSaid(
 
 /**
  * What a host says once as it starts of the command its key is resolved
- * by: its program's name alone, never its words, or why none is told
- * and what that costs. `inherited` is whether the host's environment
- * holds a key, which is then never resolved.
+ * by: its `program`'s name alone, never its words, or, told none, why
+ * (`untold`, where the config tried to name one) and what that costs.
+ * `inherited` is whether the host's environment holds a key, which is
+ * then never resolved; `path` is the home folder's own config.
  */
 export function commandSaid(
-	command: SettledKey<readonly string[]>,
+	program: string | undefined,
+	untold: string | undefined,
 	inherited: boolean,
 	path: string,
 ): string {
-	const program = command.value?.[0];
 	if (program !== undefined) {
 		return inherited
 			? `The host's key comes from its environment and is never renewed; the launcher's command ${path} names (${program}) is run for none.`
 			: `The host's key is resolved by the launcher's command ${path} names: ${program}.`;
 	}
-	const why =
-		command.unread === undefined
-			? NO_TOKEN_COMMAND
-			: whyNoTokenCommand(command.unread);
+	const why = untold ?? NO_TOKEN_COMMAND;
 	return inherited
 		? `The host's key comes from its environment and is never renewed; no launcher's command would resolve another, since ${why} (${path}).`
 		: `The host can resolve no key: its environment holds none and ${why} (${path}). Each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words, and the host restarts.`;
@@ -267,13 +274,17 @@ export interface HostStart {
  * Read the host's settings as it starts and say once, in the journal,
  * the names it goes by. The service, the host's own key and the engine
  * each take their part from this one reading, so none can go by a name
- * the others weren't told.
+ * the others weren't told. The command the key is resolved by is read
+ * beside it, from the home folder's own config, and said on a line of
+ * its own.
  */
 export async function hostStart(options: {
 	readonly env: NodeJS.ProcessEnv;
 	readonly report: (said: string) => void;
 	/** The config file, for tests; the package's own under `env` otherwise. */
 	readonly path?: string;
+	/** The home folder whose own config names the command, unless `env`'s. */
+	readonly home?: string;
 }): Promise<HostStart> {
 	const { env, report } = options;
 	const path = options.path ?? packageConfigPath(env);
@@ -281,16 +292,18 @@ export async function hostStart(options: {
 	const settings = hostSettingsIn(loaded, report);
 	report(variablesSaid(settings, keyVariablesOf(settings.keyVariables), path));
 	const { keyVariables, collectWhenQuiet, launchSettingsVariable } = settings;
-	const command = settledTokenCommand(loaded);
+	const own = ownConfig(options.home ?? env.HOME ?? homedir());
+	const command = settledTokenCommand(own);
+	const untold = strayed(own)
+		? STRAYED
+		: command.unread && whyNoTokenCommand(command.unread);
 	const key = gatewayKey({
 		env,
 		keyVariables,
 		...(command.value === undefined ? {} : { tokenCommand: command.value }),
-		...(command.unread === undefined
-			? {}
-			: { untold: whyNoTokenCommand(command.unread) }),
+		...(untold === undefined ? {} : { untold }),
 	});
-	report(commandSaid(command, key.inherited, path));
+	report(commandSaid(command.value?.[0], untold, key.inherited, own.path));
 	return {
 		settings,
 		service: { keyVariables },
