@@ -1,37 +1,59 @@
-// What a cell opens to, on the map and in the outline alike: its name, what
-// it says and when; what it is for, in its quest's own words; a row for each
-// plan it keeps, with how many of its steps are ticked; a row for who made
-// it, for its strongest tie, for how many more it talks with and for its
-// repository and tree; one quiet line of facts; and its ways out, each a
-// word with its key. A receptor opens to the cells that took what it heard,
-// and a husk to the cells it made, since the node holds nothing else of one.
-// Decided from the web alone, apart from the drawing, so each can be tried
-// alone.
+// What a cell opens to, on the map and in the outline alike, in the order
+// the eye should meet it: its name; what it asks of him, or what is wrong
+// with it, and since when; its ways out, each a word with its key; what it
+// is for, in its quest's own words; a row for each plan it keeps, with how
+// many of its steps are ticked; and last, said aside, a line each for who
+// made it, who it talks with and where it works, then how it stands, where
+// it asks nothing, and one line of facts. A receptor opens to the cells
+// that took what it heard, and a husk to the cells it made, since the node
+// holds nothing else of one. Decided from the web alone, apart from the
+// drawing, so each can be tried alone.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
 import { repoName } from "./names.ts";
-import { type Mark, talkOf, type Web } from "./web.ts";
+import { type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
 import { type Cell, NUMBER, plural, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
-type RowKind = "document" | "made" | "talk" | "more" | "place" | "cell";
+type RowKind = "document" | "more" | "cell";
 
 /** A row inside an opened cell: what it names, what it says of it, and where it leads. */
 interface Row {
   readonly kind: RowKind;
   readonly what: string;
   readonly says: string;
-  /** Whether what it says is a folder, set as code. */
-  readonly folder?: true;
   /** Whether what it names is its quest's own words, drawn as written. */
   readonly quoted?: true;
   /** The steps of a document, drawn as a strip of bars before what it says. */
   readonly strip?: Pick<Document, "ticked" | "steps">;
   /** Where pressing it goes, or nowhere for a row that only says. */
   readonly href: string | null;
+}
+
+/** A thing a line said aside names, pressed to go to it. */
+interface Named {
+  readonly name: string;
+  readonly href: string;
+  /** What resting on it says: the folder a cell works in, which no line holds. */
+  readonly title?: string;
+}
+
+/**
+ * A line said aside, under all an opened cell holds: who made it, who it
+ * talks with, or where it works. A few words lead it; then what it names,
+ * each pressed to go there; then how many more, or how long ago; and last
+ * a quiet note, a dot before it.
+ */
+interface Aside {
+  /** What it is of, which its mark draws. */
+  readonly kind: "made" | "talk" | "place";
+  readonly lead: string;
+  readonly named: readonly Named[];
+  readonly rest: string;
+  readonly note: string;
 }
 
 /** A way out of a cell: where it goes, the words for it and the key that follows it. */
@@ -41,18 +63,30 @@ interface Way {
   readonly key: string;
 }
 
-/** A cell opened: its name's line, its rows, its facts and its ways out. */
+/** A cell opened: its name, what it asks, its ways out, what it holds, and what is said aside. */
 interface Opened {
   readonly id: string;
   readonly name: string;
   readonly says: string;
-  /** Whether what it says is what it asks of him, drawn in the person's colour. */
-  readonly asks: boolean;
+  /**
+   * Whether what it says asks something of him or tells of trouble, and so
+   * is said under its name in that ink.
+   */
+  readonly tone: "asks" | "alert" | "";
+  /**
+   * How it stands, where it asks nothing and so has no line under its name
+   * to say it: what its turn does, since when it has waited, what it heard.
+   * A quiet line over its facts.
+   */
+  readonly stands: string;
+  /** Since when it has asked or been stuck, by the clock, or nothing. */
+  readonly since: string;
   /** How long ago its last turn ended, or it began, said short. */
   readonly when: string;
   /** What it is for, as its quest says it, or nothing where none is written or known. */
   readonly purpose: string;
   readonly rows: readonly Row[];
+  readonly asides: readonly Aside[];
   readonly facts: readonly string[];
   readonly ways: readonly Way[];
 }
@@ -103,15 +137,11 @@ function notes(counts: unknown): number {
     : 0;
 }
 
-/** How a making is said of the cell made, and when it began. */
-function madeWords(how: "made" | "asked" | "split", since: string | null, at: string): string {
-  const began = age(since, at);
-  const ago = began === "" ? "" : ` ${began} ago`;
-  if (how === "asked") {
-    return `asked for it${ago}`;
-  }
-  return how === "split" ? `it split from this${ago}` : `made it${ago}`;
-}
+/** The words that lead who made a cell, by how the node knows of the making. */
+const MADE_LEAD = { made: "made by", asked: "asked for by", split: "split from" } as const;
+
+/** How many of the cells one talks with are named before the rest are counted. */
+const TALK_NAMED = 2;
 
 /** A home folder, on Linux or a Mac, at the start of a path. */
 const HOME_FOLDER = /^\/(?:home|Users)\/[^/]+/u;
@@ -137,67 +167,116 @@ function codeAddress(repository: string): string {
   return `../code/#repo=${encodeURIComponent(place)}`;
 }
 
-/** The row of the repository and tree `cell` works in, or none where it names none. */
-function placeRow(cell: Cell): Row[] {
+/**
+ * The last two parts of the name of a tree sprouted for new work,
+ * `sprout-1796500007919-0a1b2c3d`: the stamp of the moment it was made,
+ * and a tail of hex that tells it from another made that moment.
+ */
+const STAMP = /^\d{10,}$/u;
+const HEX_TAIL = /^[0-9a-f]{6,}$/u;
+
+/**
+ * A tree's name as a line says it: one that ends in a stamp and its tail
+ * is cut at its stamp, which names it to a person; the tail is in the
+ * folder, a rest away.
+ */
+function treeName(branch: string): string {
+  const parts = branch.split("-");
+  const [stamp = "", tail = ""] = parts.slice(-2);
+  const stamped = parts.length > 2 && STAMP.test(stamp) && HEX_TAIL.test(tail);
+  return stamped ? parts.slice(0, -1).join("-") : branch;
+}
+
+/**
+ * The line of the repository and tree `cell` works in, or none where it
+ * names none: the repository, then the tree. The folder is in no line: it
+ * is longer than any, so it is what resting on the place says.
+ */
+function placeAside(cell: Cell): Aside[] {
   const { repository } = cell;
   if (repository === null) {
     return [];
   }
   const linked = repository.length <= LONGEST_KEY && LINKED_KEY.test(repository);
-  return [
-    {
-      kind: "place",
-      what: `${repoName(repository)}${cell.branch === null ? "" : `, in the tree ${cell.branch}`}`,
-      says: cell.cwd === null ? "" : tilde(cell.cwd),
-      ...(cell.cwd === null ? {} : { folder: true as const }),
-      // The launcher takes a repository up by its whole key; Code's page is the way beside it.
-      href: linked ? `mycelium:repository/${repository}` : codeAddress(repository),
-    },
-  ];
+  const tree = cell.branch === null ? "" : ` · ${treeName(cell.branch)}`;
+  const place: Named = {
+    name: `${repoName(repository)}${tree}`,
+    // The launcher takes a repository up by its whole key; Code's page is the way beside it.
+    href: linked ? `mycelium:repository/${repository}` : codeAddress(repository),
+    ...(cell.cwd === null ? {} : { title: tilde(cell.cwd) }),
+  };
+  return [{ kind: "place", lead: "", named: [place], rest: "", note: "" }];
 }
 
-/** The rows of who made the cell at `id`, its strongest tie and how many more it talks with. */
-function talkRows(web: Web, id: string): Row[] {
-  const rows: Row[] = [];
+/** What a cell's talk came to: its notes this hour, else today's, else when it last heard. */
+function notesWords(talk: readonly { readonly pair: Pair }[], at: string): string {
+  const sum = (count: (tie: Pair["tie"]) => unknown): number =>
+    talk.reduce((all, each) => all + notes(count(each.pair.tie)), 0);
+  const [hour, today] = [sum((tie) => tie.hour), sum((tie) => tie.today)];
+  if (hour > 0) {
+    return `${plural(hour, "note")} this hour`;
+  }
+  if (today > 0) {
+    return `${plural(today, "note")} today`;
+  }
+  // A moment as the node writes one sorts as text, so the last of them sorted is the latest.
+  const heard = talk.map((each) => each.pair.tie.at).sort();
+  return `last heard ${age(heard.at(-1), at)} ago`;
+}
+
+/**
+ * How the cells one talks with past those named are said: `more` of them
+ * counted, or, where the only one left is who made it, named on the line
+ * above, that it is its maker; and where it talks with no other, alone.
+ */
+function restWords(named: number, more: number, maker: boolean): string {
+  if (more === 0) {
+    return "";
+  }
+  if (maker && more === 1) {
+    return named === 0 ? "its maker alone" : "and its maker";
+  }
+  return `and ${NUMBER.format(more)} more`;
+}
+
+/**
+ * The lines of who made the cell at `id` and who it talks with: its two
+ * strongest ties by name, each leading to that cell, then how many more,
+ * and what all its talk came to. Who made it is named on its own line, so
+ * among those it talks with it is counted and not named again.
+ */
+function talkAsides(web: Web, id: string): Aside[] {
+  const asides: Aside[] = [];
+  const named = (mark: string): Named => ({
+    name: nameOf(web.marks.get(mark)),
+    href: cellAddress(mark),
+  });
   const made = web.makings.find((each) => each.cell === id);
   if (made !== undefined) {
-    const since = web.marks.get(id)?.cell?.since ?? null;
-    rows.push({
+    const began = age(web.marks.get(id)?.cell?.since ?? null, web.at);
+    asides.push({
       kind: "made",
-      what: nameOf(web.marks.get(made.by)),
-      says: madeWords(made.how, since, web.at),
-      href: cellAddress(made.by),
+      lead: MADE_LEAD[made.how],
+      named: [named(made.by)],
+      rest: began === "" ? "" : `${began} ago`,
+      note: "",
     });
   }
   const talk = [...talkOf(web, id)].sort(
     (one, other) => other.pair.tie.strength - one.pair.tie.strength,
   );
-  const [strongest, ...rest] = talk;
-  if (strongest !== undefined) {
-    const [hour, today] = [notes(strongest.pair.tie.hour), notes(strongest.pair.tie.today)];
-    let says = `last heard ${age(strongest.pair.tie.at, web.at)} ago`;
-    if (hour > 0) {
-      says = `${plural(hour, "note")} between them this hour`;
-    } else if (today > 0) {
-      says = `${plural(today, "note")} between them today`;
-    }
-    rows.push({
+  const others = talk.filter((each) => each.with !== made?.by);
+  if (talk.length > 0) {
+    const said = others.slice(0, TALK_NAMED);
+    asides.push({
       kind: "talk",
-      what: nameOf(web.marks.get(strongest.with)),
-      says,
-      href: cellAddress(strongest.with),
+      lead: "talks with",
+      named: said.map((each) => named(each.with)),
+      rest: restWords(said.length, talk.length - said.length, others.length < talk.length),
+      note: notesWords(talk, web.at),
     });
   }
-  if (rest.length > 0) {
-    const lately = rest.filter((each) => notes(each.pair.tie.hour) > 0).length;
-    rows.push({
-      kind: "more",
-      what: `${rest.length} more it talks with`,
-      says: lately > 0 ? `${lately} in the last hour` : "none in the last hour",
-      href: null,
-    });
-  }
-  return rows;
+  return asides;
 }
 
 /**
@@ -244,17 +323,37 @@ function cellRows(web: Web, ids: readonly string[], says: string): Row[] {
   return more > 0 ? [...rows, { kind: "more", what: `${more} more`, says, href: null }] : rows;
 }
 
-/** The one line of facts under a session's rows: how it stands, its context and its turns. */
-function factsOf(cell: Cell, at: string): string[] {
-  const last = cell.usage?.last_turn ?? null;
-  const since = last === null ? "" : ` since ${dayClock(last, at)}`;
-  let stands = "";
+/** Whether what `cell` says asks something of him, or tells of trouble. */
+function toneOf(cell: Cell): Opened["tone"] {
   if (cell.standing === "asks") {
-    stands = `waiting on you${since}`;
-  } else if (cell.standing === "quiet") {
-    stands = last === null ? "" : `waiting${since}`;
+    return "asks";
   }
-  return [stands, contextWords(cell), turnedWords(cell.usage)].filter(Boolean);
+  return cell.standing === "stuck" ? "alert" : "";
+}
+
+/** Since when a session's last turn ended, by the clock, or nothing where it had none. */
+function sinceOf(cell: Cell, at: string): string {
+  const last = cell.usage?.last_turn ?? null;
+  return last === null ? "" : `since ${dayClock(last, at)}`;
+}
+
+/**
+ * How a session that asks nothing stands, the line over its facts: one
+ * that waits says since when, where it has ended a turn, and any other
+ * what it says of itself. One that asks, or is stuck, says so under its
+ * name, with since when, so here it says nothing.
+ */
+function standsOf(cell: Cell, at: string): string {
+  if (toneOf(cell) !== "") {
+    return "";
+  }
+  const since = sinceOf(cell, at);
+  return cell.standing === "quiet" && since !== "" ? `waiting ${since}` : saysOf(cell);
+}
+
+/** The one line of facts a session ends on: its context and its turns. */
+function factsOf(cell: Cell): string[] {
+  return [contextWords(cell), turnedWords(cell.usage)].filter(Boolean);
 }
 
 /**
@@ -283,6 +382,19 @@ function waysOf(cell: Cell): Way[] {
   return ways;
 }
 
+/** What a thing opened says of a part it has nothing to say of. */
+const UNSAID = "";
+
+/** What every thing opened says where it says nothing of its own. */
+const BARE = {
+  tone: UNSAID,
+  since: UNSAID,
+  when: UNSAID,
+  purpose: UNSAID,
+  asides: [],
+  ways: [],
+} as const satisfies Partial<Opened>;
+
 /** What the mark at `id` opens to, or nothing where the web holds no such mark. */
 function openedOf(web: Web, id: string): Opened | undefined {
   const mark = web.marks.get(id);
@@ -292,47 +404,49 @@ function openedOf(web: Web, id: string): Opened | undefined {
   const { cell } = mark;
   if (cell === null) {
     const made = web.makings.filter((each) => each.by === id).map((each) => each.cell);
+    const says = `it made ${plural(made.length, "cell")} still here`;
     return {
+      ...BARE,
       id,
       name: ENDED,
-      says: `it made ${plural(made.length, "cell")} still here`,
-      asks: false,
-      when: "",
-      purpose: "",
+      says,
+      stands: says,
       rows: cellRows(web, made, "it made this"),
       facts: [],
-      ways: [],
     };
   }
   if (cell.receptor) {
     const fed = web.wants.filter((each) => each.receptor === id).map((each) => each.cell);
+    const says = saysOf(cell);
     return {
+      ...BARE,
       id,
       name: cell.short,
-      says: saysOf(cell),
-      asks: false,
-      when: "",
-      purpose: "",
+      says,
+      stands: says,
       rows: cellRows(web, fed, "took what it heard"),
       facts: [fed.length === 0 ? "no cell took what it heard in the last ten minutes" : ""].filter(
         Boolean,
       ),
-      ways: [],
     };
   }
   const forage = web.forages.get(id);
+  const tone = toneOf(cell);
   return {
     id,
     name: cell.short,
     says: saysOf(cell),
-    asks: cell.standing === "asks",
+    tone,
+    stands: standsOf(cell, web.at),
+    since: tone === "" ? "" : sinceOf(cell, web.at),
     when: age(cell.usage?.last_turn ?? cell.since, web.at),
     purpose: forage?.purpose ?? "",
-    rows: [...keptRows(forage?.documents ?? []), ...talkRows(web, id), ...placeRow(cell)],
-    facts: factsOf(cell, web.at),
+    rows: keptRows(forage?.documents ?? []),
+    asides: [...talkAsides(web, id), ...placeAside(cell)],
+    facts: factsOf(cell),
     ways: waysOf(cell),
   };
 }
 
-export type { Opened, Row, RowKind, Way };
+export type { Aside, Opened, Row, RowKind, Way };
 export { cellAddress, codeAddress, openedOf, saysOf };

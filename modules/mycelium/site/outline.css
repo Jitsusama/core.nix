@@ -49,17 +49,26 @@
   padding-inline-start: var(--mark-column);
 }
 
-.ol :is(.in, .deep) > :is(.for, .fact, .ways) {
+.ol :is(.in, .deep) > :is(.ask, .for, .aside, .fact, .ways) {
   grid-column: 1 / -1;
 }
 
 /* A row inside: its mark where a name starts and its words a mark's width
-   in, both in the names' column, then what it says in the phrases'. */
+   in, both in the names' column, then what it says in the phrases'. Its
+   words' room is inside it, as a row's is (below). */
 .ol .kid {
   --row: 2.25rem;
 
+  align-content: start;
   max-inline-size: none;
+  padding-block: calc((var(--row) - 1lh) / 2);
   line-height: 1.4;
+}
+
+.ol .kid:is(.document, .more) {
+  --row: var(--aside-row);
+
+  line-height: 1.5;
 }
 
 .ol .kid > :is(.g, .name, .what) {
@@ -76,25 +85,22 @@
   justify-self: start;
 }
 
-/* A folder's line is set from the right, so its end is its left side: it keeps no gap there. */
-.ol .kid > .says.code {
-  margin-inline-end: 0;
-}
-
-/* A row's line is pressed whole, and draws no box. Shut, it is a target
-   tall and no taller, whatever it holds, so nothing moves as the cursor
-   walks; the line's own height sets where its words stand in it. How tall
-   a row is (--row) is said once, for its first line's place once it is
-   open and for the sprig's beside it. */
+/* A row's line is pressed whole, and draws no box. Its room is inside it:
+   a line of words is a target tall (--row), its words in the middle, and a
+   row that takes a second line, as one that asks may, is taller by that
+   line and no more, so two rows' words stand as far apart whatever each
+   holds. Nothing in that depends on where the cursor is, so nothing moves
+   as it walks. The first line stands where a lone one does, which is where
+   the sprig stands beside it. */
 .ol .line {
   --row: var(--target);
 
   position: relative;
-  align-content: center;
+  align-content: start;
   align-items: baseline;
-  block-size: var(--row);
+  min-block-size: var(--row);
   margin: 0;
-  padding: 0;
+  padding: calc((var(--row) - 1lh) / 2) 0;
   border: 0;
   border-radius: 0;
   background: none;
@@ -151,17 +157,46 @@
 
 /* One step in, what the layout cut is whole: an opened row sets its name
    and what it says in as many lines as they take, each in its own column,
-   its first line where it stood, so opening moves no word of it. A fold
-   holds nothing and stays a line. */
-.node.open:not(.fold) > :is(.line, .kid) {
-  align-content: start;
-  block-size: auto;
-  padding-block: calc((var(--row) - 1lh) / 2);
-}
-
+   its first line where it stood. A fold holds nothing and stays a line. */
 .node.open:not(.fold) > :is(.line, .kid) > :is(.name, .says) {
+  display: block;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* An opened cell leads with its name: whole, across the row to a title's
+   measure and not the names' column, a step larger than a row's and
+   heavier, since it heads all the cell holds. What it asks is said under
+   it (rows.css's .ask), so its own line is its name and its age. The line
+   is set at the name's size, so its mark and the sprig stand on the name's
+   first line still, in the middle of the row it was. */
+.node.whole > :is(.line, .kid) {
+  font-size: var(--step-large);
+}
+
+.node.whole > :is(.line, .kid) > .name {
+  max-inline-size: 40em;
+  font-size: 1em;
+  font-weight: 520;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 1;
+}
+
+/* One longer than its measure wraps as a title does, its lines alike, so
+   no last word stands alone under it. */
+@supports (text-wrap: balance) {
+  .node.whole > :is(.line, .kid) > .name {
+    text-wrap: balance;
+  }
+}
+
+.node.whole > .line > .name {
+  grid-column: 2 / 4;
+}
+
+.node.whole > .kid > .name {
+  grid-column: 1 / 3;
 }
 
 /* A fold is a quiet heading for the cells it stands for, not one more cell:
@@ -264,10 +299,7 @@
     grid-template-columns: 2rem minmax(0, 1fr) auto;
   }
 
-  .ol .line,
-  .node.open:not(.fold) > .line {
-    block-size: auto;
-    min-block-size: var(--target);
+  .ol .line {
     padding-block: var(--tie);
   }
 
@@ -286,13 +318,17 @@
     padding-inline-start: var(--mark-column);
   }
 
-  /* A folder's line is set from the right, so its start is its right side. */
-  .ol .kid > .says.code {
-    padding-inline: 0 var(--mark-column);
-  }
-
   .ol .line > .name {
     margin-inline-end: var(--items);
+  }
+
+  /* An opened cell's name has the names' column whole, its age beside it. */
+  .node.whole > .line > .name {
+    grid-column: 2;
+  }
+
+  .node.whole > .kid > .name {
+    grid-column: 1;
   }
 
   .here > :is(.line, .kid)::before {
