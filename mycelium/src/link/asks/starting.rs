@@ -234,21 +234,21 @@ pub(in crate::link) fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates
 
 impl<S: Store> End<S> {
     /// How a start numbered `ask` is refused an end weighed as a worker
-    /// is: a sibling room nothing proved is told that, since its link
-    /// may be let in by a key, or dialled from here, another time, with
-    /// what would prove it where a ways line's place alone reached it
-    /// ([`Self::unproved`]), and any other is refused as all else it
-    /// asks is ([`Self::refused`]).
+    /// is: a worker beside this one that nothing proved is told that,
+    /// with which proof is wanting and, but for one that
+    /// [`Self::waits_on_a_way`] has words for, what a session that
+    /// meets the refusal tells ([`Self::wants_proof`]), and any
+    /// other is refused as all else it asks is ([`Self::refused`]).
     pub(in crate::link) fn start_refused(&self, ask: u64) -> Refused {
         if self.worker || !self.homed.siblings() {
             return self.refused(ask, "starts nothing for");
         }
+        let (here, other, wants) = (&self.here, &self.other, self.wants_proof());
         Refused::Answered(Box::new(Frame::Started {
             ask,
-            reply: Err(self.unproved(format!(
-                "{} starts nothing for {}, a worker no pinned key proved to it",
-                self.here, self.other
-            ))),
+            reply: Err(format!(
+                "{here} starts nothing for {other}, a worker no pinned key proved to it: {wants}"
+            )),
         }))
     }
 

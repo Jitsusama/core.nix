@@ -654,12 +654,9 @@ fn a_room_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
     let ways = home.join("s").join("mycelium").join("ways");
 
     let unproven = "a worker no pinned key proved to it";
-    for address in ["192.0.2.10", "192.0.2.11"] {
-        let first = answered(home, address);
-        assert!(
-            first.contains(unproven),
-            "one whose way is kept at another address is a sibling proven: {first}"
-        );
+    for (address, name) in [("192.0.2.10", "wren"), ("192.0.2.11", "osprey")] {
+        let (first, wants) = (answered(home, address), UNHELD.replace("wren", name));
+        assert_eq!(first, wants, "one unheld reads this");
     }
 
     fs::remove_file(ways.join("wren")).expect("the wrong way lapses");
@@ -2209,11 +2206,7 @@ fn a_room_says_a_ways_lines_place_proves_its_far_end_once_no_way_speaks_against_
     let (_node, log) = Log::writing_ways(home, &home.join("told"));
     let ways = home.join("s").join("mycelium").join("ways");
 
-    let first = answered(home, "192.0.2.10");
-    assert!(
-        first.contains("a worker no pinned key proved to it"),
-        "a line whose far end's way is kept at another address is a sibling proven: {first}"
-    );
+    assert_eq!(answered(home, "192.0.2.10"), UNHELD, "an unheld's answer");
     fs::remove_file(ways.join("wren")).expect("the wrong way lapses");
     let unheld = log.through("is taken as that machine from now");
     assert!(
@@ -2266,6 +2259,13 @@ const WAITS: &str = "kestrel dialled wren by a line of the file written from the
                      whose place alone proves nothing: over this link nothing proves it until \
                      that file names it wren and a way kestrel keeps bears that name out";
 
+/// What wren reads, whole, where the ways kestrel keeps speak against it.
+const UNHELD: &str = "{\"Err\":\"kestrel starts nothing for wren, a worker no pinned key proved to \
+    it: kestrel dialled wren by a line of its SSH file, and the ways kestrel keeps don't leave it \
+    the machine that line reaches, which kestrel's log says and kestrel judges again each minute: \
+    ask it again later, and where it is refused again, a session that meets this tells its \
+    orchestrator, as a finding, that kestrel holds nothing that proves wren\"}";
+
 // The count of that line is read: on home and on four rooms no link
 // stood on a ways line's place alone, and the four that stood on a
 // ways line had its name borne out (the owner's seat, 274a6706). So
@@ -2292,7 +2292,7 @@ fn a_room_takes_a_ways_lines_far_end_for_no_sibling_until_a_way_kept_bears_its_n
     let unproven = "a worker no pinned key proved to it";
     let first = answered(home, "192.0.2.10");
     assert!(
-        first.contains(unproven) && first.contains(WAITS),
+        first == format!("{{\"Err\":\"kestrel starts nothing for wren, {unproven}: {WAITS}\"}}"),
         "a start asked over a ways line no way kept bears out is let in, or refused in \
          words that don't say what ends it: {first}"
     );
