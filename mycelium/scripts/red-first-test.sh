@@ -3176,10 +3176,8 @@ apart "and so does one with no flock to hold a place by"
 BUILT_BEFORE=1 kept_run "${work}/tree" main red
 kept 2 "cargo said results without saying it compiled main's code as laid here" \
   laid-at "${shared}/red-first-kept/1/${laid_as}" "a build cargo didn't make of the tree laid is not judged"
-if [[ ${said##*$'\n'} != "Next: run this again"* ]]; then
-  echo "FAIL and its last line says what to run next: ${said##*$'\n'}" >&2
-  failed=1
-fi
+kept 2 $'\n'"Next: run this again" laid-at "${shared}/red-first-kept/1/${laid_as}" \
+  "and a line of its own says what to run next"
 BUILT_BEFORE=1 expect 2 main red "without saying it compiled main's code as laid here" \
   "nor is one judged where no build folder is named"
 expect 0 main red "CARGO_TARGET_DIR names no build folder" \
@@ -3236,6 +3234,10 @@ kept_run "${work}/tree" main elsewhere
 kept 0 "name no result for some of them (holds), so every target is built" built-for \
   "--lib"$'\n'"every target" "a test the targets built never name has every target built"
 kept 0 "red: holds" built-for "--lib"$'\n'"every target" "and is judged by that run"
+# Laid with no reader of Rust beside it, the check judges nothing.
+mkdir "${work}/alone" && cp "${check}" "${work}/alone/red-first.sh"
+check=${work}/alone/red-first.sh expect 2 main main "isn't beside this file" \
+  "a check laid without its reader of Rust says so in words of its own"
 
 # A test added by a commit reverted here went with the code it tests,
 # so no build names it: where that is every test added nothing is
@@ -3248,10 +3250,8 @@ commit 'feat(src): hold it, tests and all'
 RED_FIRST_CARGO="${work}/no-such-cargo" kept_run "${work}/tree" main one-commit
 kept 2 "main's code here holds none of the tests HEAD adds (holds)" built-into "" \
   "tests that went with their commit can't be judged, and nothing is built to say so"
-if [[ ${said##*$'\n'} != "Next: put the tests in a \`test\` commit of their own"* ]]; then
-  echo "FAIL and its last line says what to do next: ${said##*$'\n'}" >&2
-  failed=1
-fi
+kept 2 "so no code was built."$'\n'"Next: put the tests in a \`test\` commit of their own" \
+  built-into "" "and its first line ends by saying so, the next by what to do"
 git checkout -q -b half-gone main
 add_test holds '#[test]'
 echo later > unbuilt
