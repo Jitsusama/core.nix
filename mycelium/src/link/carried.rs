@@ -1946,9 +1946,9 @@ mod tests {
                 .is_ok_and(|said| said.is_some()),
             "the link is told it carries"
         );
-        let rooms = ["kestrel", "wren"].map(str::to_owned);
+        let machines = ["kestrel", "wren"].map(str::to_owned);
         let by_name = crate::take::Take {
-            onward: crate::take::Onward::To(rooms.into()),
+            onward: crate::take::Onward::To(machines.into()),
             named: true,
             ..take_handed().0
         };
