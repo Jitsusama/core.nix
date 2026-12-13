@@ -50,7 +50,7 @@ async fn a_machine_marked_to_stay_takes_no_build_passed_to_it() {
     assert_eq!(
         said,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it",
             path.display(),
             mark.display()
@@ -162,7 +162,7 @@ async fn a_machine_marked_to_stay_takes_no_harness_passed_to_it() {
     assert_eq!(
         said,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it",
             take.path.display(),
             mark.display()
@@ -287,7 +287,7 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
         assert_eq!(
             ends(&held, taking).await,
             Err(format!(
-                "{} is passed on and not taken: {} stands, and keeps this machine on the build \
+                "{} is passed on and not taken: {} stands, and keeps tern on the build \
                  it runs until its maker or its own socket asks one of it; nothing held the build before it \
                  was fetched",
                 path.display(),
@@ -416,7 +416,7 @@ async fn a_mark_laid_while_nix_holds_a_machines_first_passed_build_leaves_none_h
     assert_eq!(
         ends(&held, taking).await,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it; nothing held the build before nix was \
              asked to keep it",
             path.display(),
@@ -455,7 +455,7 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     assert_eq!(said["ended"], "restarting");
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 1);
     let line = format!(
-        "mycelium: took {}, and restarts on it, though {} stands, and keeps this machine on the \
+        "mycelium: took {}, and restarts on it, though {} stands, and keeps tern on the \
          build it runs until its maker or its own socket asks one of it; the read before the link was pointed \
          found none, so that holds the next build passed on and not this one",
         path.display(),
@@ -547,7 +547,7 @@ async fn a_machine_marked_to_stay_took_the_build_it_runs_already() {
     assert_eq!(
         said,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it",
             path.display(),
             mark.display()

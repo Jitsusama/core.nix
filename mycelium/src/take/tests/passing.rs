@@ -363,7 +363,7 @@ async fn a_mark_beside_the_link_holds_a_proved_build_to_its_room() {
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this machine",
+             and holds the build to tern",
             path.display(),
             mark.display()
         )]
