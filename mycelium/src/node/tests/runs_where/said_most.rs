@@ -1,10 +1,12 @@
 //! The tests of how many lines the node's log says of what the node
 //! refuses, and how long one may be. A kind of line is said sixty
 //! times in the hour from its first, each kind counted apart: the
-//! sixtieth is followed by a line that says no more are said until
-//! the hour ends, and the first said once it has ended by how many
-//! went unsaid, where any did. And a line that says a sprout is
-//! refused before any start of it is asked stays under 500 bytes.
+//! sixtieth is followed by a line that says at most one a minute is
+//! said until the hour ends, one past it is said once sixty seconds
+//! have passed since the last one said, and the first said once the
+//! hour has ended follows how many went unsaid, where any did. And a
+//! line that says a sprout is refused before any start of it is
+//! asked stays under 500 bytes.
 //!
 //! An hour here is the test's own, stepped by hand on a clock that
 //! stands still between steps. The minutes a line says are read of
@@ -63,8 +65,8 @@ fn minute(at: SystemTime) -> String {
 /// run.
 fn ends(opening: &str, at: SystemTime, left: Duration) -> String {
     format!(
-        "{opening}: no more such lines are said until {}, 60 having been said in the hour from \
-         the first; each ask is still answered its refusal",
+        "{opening}: at most one such line a minute is said until {}, 60 having been said in the \
+         hour from the first; each ask is still answered its refusal",
         minute(at + left)
     )
 }
@@ -82,14 +84,14 @@ fn went_unsaid(opening: &str, unsaid: &str, at: SystemTime, left: Duration) -> S
 }
 
 // A line is said of each run refused, and an asker may ask as often
-// as it likes, so one asking without end filled the journal with
-// them. Sixty of a kind are said in the hour from the first; the
-// sixtieth is followed by one line that says no more are said and
-// until when, and the sixty-first is said nowhere, though its asker
-// is answered as before. Another kind is counted apart, so its first
-// line is said still.
+// as it likes, so one asking without end would fill the journal
+// with them. Sixty of a kind are said in the hour from the first;
+// the sixtieth is followed by one line that says at most one a
+// minute is said and until when, and the sixty-first, asked with
+// it, is said nowhere, though its asker is answered as before.
+// Another kind is counted apart, so its first line is said still.
 #[tokio::test(start_paused = true)]
-async fn the_sixtieth_line_of_a_kind_ends_them_for_its_hour_and_another_kind_is_said_still() {
+async fn the_sixtieth_line_of_a_kind_slows_them_for_its_hour_and_another_kind_is_said_still() {
     let early = SystemTime::now();
     let sixty = refuses(0..60);
     let late = SystemTime::now();
@@ -109,7 +111,7 @@ async fn the_sixtieth_line_of_a_kind_ends_them_for_its_hour_and_another_kind_is_
     );
     assert!(
         said[60].len() < 200,
-        "wanted the line that ends them under 200 bytes, and it takes {}",
+        "wanted the line that slows them under 200 bytes, and it takes {}",
         said[60].len()
     );
 
@@ -118,7 +120,7 @@ async fn the_sixtieth_line_of_a_kind_ends_them_for_its_hour_and_another_kind_is_
     assert_eq!(
         runs_said().len(),
         61,
-        "wanted the sixty-first of the hour said nowhere, so 61 lines still"
+        "wanted the sixty-first, asked with the sixtieth, said nowhere, so 61 lines still"
     );
     let mut log = Vec::new();
     RefusedAt::Node
@@ -132,13 +134,16 @@ async fn the_sixtieth_line_of_a_kind_ends_them_for_its_hour_and_another_kind_is_
 }
 
 // A count runs for the hour from its kind's first line and no
-// longer. A refusal in that hour's last second goes unsaid as those
-// before it did; the first a second later is said, behind one line
-// that says how many went unsaid and between which minutes, so
-// whoever keeps the machine reads that refusals went on. The count
-// begins anew with it: fifty-nine more are said, and the last of
-// them ends the lines for the hour that began a second after the
-// first one ended.
+// longer. Past the sixtieth a line is said only once sixty seconds
+// have passed since the last one said: two asked with the sixtieth
+// go unsaid, one asked two seconds before the hour ends is said,
+// and one in the hour's last second, a second after it, goes unsaid.
+// The first a second later is said, behind one line that says how
+// many went unsaid and between which minutes, so whoever keeps the
+// machine reads that refusals went on; the one said past sixty is
+// not among them. The count begins anew with it: fifty-nine more
+// are said, and the last of them slows the lines for the hour that
+// began a second after the first one ended.
 #[tokio::test(start_paused = true)]
 async fn a_refusal_in_the_hours_last_second_goes_unsaid_and_the_next_says_how_many_did() {
     refuses(0..59);
@@ -149,17 +154,19 @@ async fn a_refusal_in_the_hours_last_second_goes_unsaid_and_the_next_says_how_ma
     // What the hour has left, 540 of its 3600 seconds having gone.
     let left = Duration::from_secs(3060);
     refuses(60..62);
-    tokio::time::advance(Duration::from_secs(3059)).await;
-    refuses(62..63);
+    tokio::time::advance(Duration::from_secs(3058)).await;
+    let slowed = refuses(62..63);
+    tokio::time::advance(Duration::from_secs(1)).await;
+    refuses(63..64);
     assert_eq!(
-        runs_said().len(),
-        61,
-        "wanted none of the three after the sixtieth said, the last in the hour's last second, \
-         so 61 lines"
+        runs_said().get(61..),
+        Some(&slowed[..]),
+        "wanted, of the four after the sixtieth, only the one asked 3058 seconds after it \
+         said, and the one in the hour's last second said nowhere, so 62 lines"
     );
 
     tokio::time::advance(Duration::from_secs(1)).await;
-    let first = refuses(63..64);
+    let first = refuses(64..65);
 
     let said = runs_said();
     let wanted = [
@@ -167,39 +174,93 @@ async fn a_refusal_in_the_hours_last_second_goes_unsaid_and_the_next_says_how_ma
         went_unsaid(RUN, "3 such lines", late, left),
     ];
     assert!(
-        said.len() == 63 && wanted.contains(&said[61]),
+        said.len() == 64 && wanted.contains(&said[62]),
         "wanted the count of the unsaid first, {:?}, and the log says after the hour {:?}",
         wanted[0],
-        said.get(61..)
+        said.get(62..)
     );
     assert!(
-        said[61].len() < 200,
+        said[62].len() < 200,
         "wanted the line of the count under 200 bytes, and it takes {}",
-        said[61].len()
+        said[62].len()
     );
     assert_eq!(
-        said[62..],
-        first[..],
+        said.get(63..),
+        Some(&first[..]),
         "wanted the first refusal of the new hour said behind the count"
     );
 
-    let more = refuses(64..122);
+    let more = refuses(65..123);
     assert_eq!(
-        runs_said()[63..],
-        more[..],
-        "wanted the fifty-eight after it said, the count begun anew, and no line ending them"
+        runs_said().get(64..),
+        Some(&more[..]),
+        "wanted the fifty-eight after it said, the count begun anew, and no line slowing them"
     );
     let early = SystemTime::now();
-    let last = refuses(122..123);
+    let last = refuses(123..124);
     let late = SystemTime::now();
     let said = runs_said();
     let wanted = [ends(RUN, early, HOUR), ends(RUN, late, HOUR)];
     assert!(
-        said.len() == 123 && said[121] == last[0] && wanted.contains(&said[122]),
+        said.len() == 124 && said[122] == last[0] && wanted.contains(&said[123]),
         "wanted the new hour's sixtieth said and then {:?}, a whole hour of it left, and the \
          log says {:?}",
         wanted[0],
-        said.get(121..)
+        said.get(122..)
+    );
+}
+
+// Past sixty a kind's lines are slowed and not ended, so another
+// asker's refusal of that kind still has its reason in the log: a
+// line is said whole once sixty seconds have passed since the last
+// one said, and the others go unsaid. One asked fifty-nine seconds
+// after the sixtieth goes unsaid; of two asked a second later the
+// first is said and the second is not; one asked sixty seconds on
+// is said. What is said past sixty is not counted with the unsaid:
+// the next hour's first line follows a count of two.
+#[tokio::test(start_paused = true)]
+async fn past_sixty_a_line_of_a_kind_is_said_once_sixty_seconds_have_passed_since_the_last() {
+    let early = SystemTime::now();
+    refuses(0..60);
+    let late = SystemTime::now();
+    tokio::time::advance(Duration::from_secs(59)).await;
+    refuses(60..61);
+    assert_eq!(
+        runs_said().len(),
+        61,
+        "wanted the one asked 59 seconds after the sixtieth said nowhere, so 61 lines still"
+    );
+
+    tokio::time::advance(Duration::from_secs(1)).await;
+    let minute_on = refuses(61..63);
+    assert_eq!(
+        runs_said().get(61..),
+        minute_on.get(..1),
+        "wanted the first asked sixty seconds after the sixtieth said whole, and the one \
+         asked with it said nowhere"
+    );
+
+    tokio::time::advance(Duration::from_secs(60)).await;
+    let later = refuses(63..64);
+    assert_eq!(
+        runs_said().get(62..),
+        Some(&later[..]),
+        "wanted the one asked sixty seconds after the last one said to be said whole"
+    );
+
+    tokio::time::advance(HOUR).await;
+    let first = refuses(64..65);
+    let said = runs_said();
+    let wanted = [
+        went_unsaid(RUN, "2 such lines", early, HOUR),
+        went_unsaid(RUN, "2 such lines", late, HOUR),
+    ];
+    assert!(
+        said.len() == 65 && wanted.contains(&said[63]) && said[64] == first[0],
+        "wanted {:?}, the two said past sixty not among them, and then the new hour's first \
+         line, and the log says after the hour {:?}",
+        wanted[0],
+        said.get(63..)
     );
 }
 
@@ -234,14 +295,14 @@ async fn an_hour_that_left_one_line_unsaid_says_one_and_an_hour_that_left_none_s
     assert_eq!(
         runs_said().len(),
         123,
-        "wanted the new hour's other fifty-nine said and the line that ends them, so 123"
+        "wanted the new hour's other fifty-nine said and the line that slows them, so 123"
     );
     tokio::time::advance(HOUR).await;
     let first = refuses(121..122);
 
     assert_eq!(
-        runs_said()[123..],
-        first[..],
+        runs_said().get(123..),
+        Some(&first[..]),
         "wanted the third hour's first line alone, no line having gone unsaid in the second"
     );
 }
@@ -249,8 +310,8 @@ async fn an_hour_that_left_one_line_unsaid_says_one_and_an_hour_that_left_none_s
 // The line of a sprout refused at the node's own socket is written
 // to the node's log by its own writer, not through the lines said
 // of a run, so it is held to the bound where it is written: the
-// sixtieth in an hour is followed by the line that ends them, and
-// the sixty-first is written nowhere.
+// sixtieth in an hour is followed by the line that slows them, and
+// the sixty-first, told with it, is written nowhere.
 #[test]
 fn the_sixty_first_sprout_refused_at_the_nodes_socket_in_an_hour_is_written_to_no_log() {
     let mut log = Vec::new();

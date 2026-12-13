@@ -6,7 +6,7 @@
 //! lifts; and a sprout that names more taints than one may, or a
 //! longer one, is refused before any machine is asked. And how many
 //! lines the log says of sprouts that started nothing: sixty in the
-//! hour from the first, then one that says no more are said.
+//! hour from the first, then one that says at most one a minute is.
 
 use std::time::SystemTime;
 
@@ -237,12 +237,12 @@ async fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_and_
 
 // A sprout that started nothing says a line of why, once an ask,
 // and a session may ask as often as it likes, so one asking without
-// end filled the journal. Sixty are said in the hour from the first,
-// then one line that says no more are said and until when; the
-// sixty-first is said nowhere and its asker is answered as the
-// others were. The hour is not stepped here: the case reads the
-// machine's clock before the first and after the last, taking the
-// line made of either reading.
+// end would fill the journal. Sixty are said in the hour from the
+// first, then one line that says at most one a minute is said and
+// until when; the sixty-first, asked with them, is said nowhere and
+// its asker is answered as the others were. The hour is not stepped
+// here: the case reads the machine's clock before the first and
+// after the last, taking the line made of either reading.
 #[tokio::test]
 async fn the_sixty_first_sprout_that_started_nothing_in_an_hour_is_answered_and_says_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
