@@ -1466,9 +1466,13 @@ or launchd, and [`home.nix`][2] the account's.
   the foot that none is here to reach: it can't tell the two apart, so
   it never says that none runs; it names no command,
   since such a machine needn't have the guard's, and says nothing of
-  how that unit stands, since the server keeps the reason its watch
-  first broke on. It promises no reading, though one comes within
-  seconds of that unit's start. The page
+  how that unit stands. The server tells the page each new reason its
+  watch is broken for, so a socket that comes back behind a daemon that
+  refuses or hangs up moves the page to a daemon that isn't answering,
+  and one that goes again moves it back; a daemon that takes the
+  connection and never answers ends no try of the server's, so the
+  page goes on saying the last reason told. It promises no reading,
+  though one comes within seconds of that unit's start. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
