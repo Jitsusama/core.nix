@@ -134,6 +134,19 @@
   with a cell open saying why the map goes no closer, and otherwise at a repeat; two names said
   aside parted by the page's dot, each as wide as the words it shows, in the list and on the
   map; a row's name, what it asks, a plan's title and what a cell is for each made of words a
-  line hides whole wherever one is cut; a row's name ending a mark's column short of what the
-  row says; and on a phone a place broken between its repository and its tree and nowhere else
+  line hides whole wherever one is cut, measured as laid out, the last word shown ending in no
+  stop; a receptor's cell that asks and one stuck each saying so in its ink, on two lines at
+  the most; a row's name ending a mark's column short of what the
+  row says; on a phone a place broken between its repository and its tree and nowhere else;
+  and on the fleet as told, walked closer by key about four of its cells at two desks, no
+  name going while its mark is in view and each step ending with the keys' mark in sight,
+  stepping out of a cell showing the names he left each where it stood, every cell that needs
+  him said in words but two at the most at 1024 by 700 and no two names reading alike, the
+  scale of the view's steps one slider that says its step, goes where a tick or an end is
+  pressed and by the arrows, Home and End with the keys left on it, stands over no mark and
+  no name whole and closer, and goes with a cell open, in the outline and on a phone, the foot
+  saying closer at the whole web and wider beside it once closer, its line quiet whole with
+  what wants tending a count in its own ink that leads to its row, what it said of an opened
+  cell gone as the cell is stepped out of, a window resized in a slowed glide leaving the
+  keys' mark in sight, and an opened cell's name on two lines of a phone at the most
 ''
