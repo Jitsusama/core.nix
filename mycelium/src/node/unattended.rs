@@ -136,14 +136,18 @@ impl<S: Store> Shared<S> {
     /// a session carried from here: the word, where this node's book
     /// keeps the start of its hold so: the hold the process `owned`
     /// proved its own runs in, as a carry's line reads its starter
-    /// ([`Self::starter_kept`]), or, with nothing proved, the one it
-    /// is seen in ([`Self::held_in`]). Nothing where it is not kept
-    /// so, or where that proof names no hold, which the log says of
-    /// the starter.
+    /// ([`Self::starter_kept`]), or, with nothing proved or that
+    /// proof failed, the one it is seen in ([`Self::held_in`]).
+    /// Nothing where it is not kept so. A failed proof keeps no
+    /// starter, which the log says, and by this it keeps the word
+    /// all the same: a session can hold its own look, and one nobody
+    /// attends would leave as one somebody attends by doing so. The
+    /// word only ever makes a start stricter, so reading it of what
+    /// the session says of itself hands nobody anything.
     fn unattended_left(&self, leaving: &Session, owned: Option<&Owned>) -> Option<(String, Value)> {
         let held = match owned {
-            Some(owned) => owned.as_deref().ok()?,
-            None => self.held_in(leaving)?,
+            Some(Ok(held)) => held.as_str(),
+            Some(Err(_)) | None => self.held_in(leaving)?,
         };
         (self.kept_unattended(held)).then(|| (UNATTENDED.to_owned(), true.into()))
     }
@@ -166,13 +170,15 @@ impl<S: Store> Shared<S> {
     ///
     /// Where the look gives no answer within [`OWNED_WITHIN`] it is
     /// waited for no longer and the carry goes on, its proof failed:
-    /// its line keeps no starter and no word that nobody attends
-    /// it, and the log says why where it says the starter is not
-    /// kept ([`Self::starter_kept`]). The look reads the files of
-    /// the carried session's own process alone ([`Self::owned_alone`]),
-    /// so only that process can hold it, and a session that holds
-    /// its own look loses what its presence alone would have kept
-    /// for it, and takes nothing from a session beside.
+    /// its line keeps no starter, and the log says why where it
+    /// says the starter is not kept ([`Self::starter_kept`]); the
+    /// word that nobody attends it is then read of the hold its
+    /// presence names ([`Self::unattended_left`]). The look reads
+    /// the files of the carried session's own process alone
+    /// ([`Self::owned_alone`]), so only that process can hold it,
+    /// and a session that holds its own look loses the starter its
+    /// presence alone would have kept for it, and takes nothing from
+    /// a session beside.
     pub(super) async fn owned_at_hand(&self, leaving: &Session) -> Option<Owned> {
         let session = easing::id(leaving);
         let looked = tokio::time::timeout(OWNED_WITHIN, self.owned_alone(session));
