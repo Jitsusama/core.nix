@@ -89,6 +89,9 @@ impl<S: Store> Shared<S> {
         if let Some(moved) = moved {
             self.logs(|log| io::Write::write_all(log, format!("{moved}\n").as_bytes()));
         }
+        // What it tolerates is logged before its start is asked, so it
+        // stands whether that start begins or is refused.
+        self.logs(|log| left_out.tell_tolerating(&start.work.tolerates, log));
         // Where it went and what its seed left out are logged as it
         // starts, so one left running far, though not proved, still
         // says them. One carrying a zone waits for a machine to cut its
