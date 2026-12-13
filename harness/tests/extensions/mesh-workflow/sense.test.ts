@@ -519,16 +519,24 @@ describe("waiting on the tray", () => {
 	// An hour's end was told to a cell with nothing to do but wait again:
 	// one was woken so 85 times, for $137.68 (13 December 2026).
 	it("waits on past each hour where no time is named, and says nothing until word comes", async () => {
-		const { call, finished, waited, paused } = cell({
-			waits: [QUIET, QUIET, holding(record({ seq: 9 }))],
+		const slow = later();
+		const { call, finished, waited, paused, pass } = cell({
+			waits: [QUIET, slow.wait, holding(record({ seq: 9 }))],
 		});
 		await call({ action: "want", said: UNIT });
 
 		const answered = await call({ action: "wait" });
+		await until("its second ask", () => waited().length === 2);
+		const second = await call({ action: "wait", seconds: 60 });
+		pass(3600);
+		slow.change(QUIET);
 		await until("the wait's word", () => finished.length > 0);
 
 		expect(answered).toMatch(
 			/^Waiting for word of 1 sense, as j7, until one changes/,
+		);
+		expect(second, "a wait asked beside it says how to have its own").toMatch(
+			/already under way as j7.*stop j7 and wait again/,
 		);
 		expect(finished, "two hours passed, and neither was said").toHaveLength(1);
 		expect(finished[0]?.summary).toContain("checks=passing");
@@ -539,8 +547,8 @@ describe("waiting on the tray", () => {
 		]);
 		expect(
 			paused,
-			"a tray that says the time passed at once is left the hour",
-		).toEqual([3_600_000, 3_600_000]);
+			"a tray that says the time passed before it did is asked again a quarter minute on, and one whose hour passed at once",
+		).toEqual([15_000]);
 	});
 
 	// A node restarting answers nothing for a moment (exit 69), which is
@@ -656,11 +664,12 @@ describe("a wait a move carries", () => {
 		await still.call({ action: "want", said: UNIT });
 		await still.call({ action: "wait" });
 		await settled();
+		still.pass(7200);
 		expect(
 			still.carries[0]?.what(),
-			"a wait of no named time says so, with an hour's end for a version that knows none",
+			"a wait of no named time says so, and an hour from the move for a version that knows none",
 		).toMatchObject({
-			until: Date.parse("2026-12-05T00:40:00.000Z"),
+			until: Date.parse("2026-12-05T02:40:00.000Z"),
 			still: true,
 		});
 		still.carries[0]?.handed();
@@ -713,13 +722,14 @@ describe("a wait a move carries", () => {
 				kind: "mesh-sense-wait",
 				until: Date.parse("2026-12-04T23:00:00Z"),
 				cell: "7M6JKG",
+				still: "true",
 			},
 			past.sensing,
 		)?.start(past.start());
 		await until("the past wait's end", () => past.finished.length > 0);
 
 		const still = cell({ waits: [QUIET, holding(record({ seq: 9 }))] });
-		takeUpWait(
+		const standing = takeUpWait(
 			{
 				kind: "mesh-sense-wait",
 				until: Date.parse("2026-12-04T23:00:00Z"),
@@ -727,16 +737,23 @@ describe("a wait a move carries", () => {
 				still: true,
 			},
 			still.sensing,
-		)?.start(still.start());
+		);
+		expect(standing?.carry?.what(), "carried on as one").toMatchObject({
+			still: true,
+		});
+		standing?.start(still.start());
 		await until("the still wait's word", () => still.finished.length > 0);
 
 		expect(far.waited()).toEqual([["wait", 3600, 0]]);
-		expect(past.waited()).toEqual([["wait", 1, 0]]);
+		expect(
+			past.waited(),
+			"and only a still that is true itself has no end",
+		).toEqual([["wait", 1, 0]]);
 		expect(
 			still.waited(),
-			"one carried with no named time waits on past the time written",
+			"one carried with no named time waits by the hour, whatever time was written",
 		).toEqual([
-			["wait", 1, 0],
+			["wait", 3600, 0],
 			["wait", 3600, 0],
 		]);
 		expect(still.finished[0]?.summary).toContain("checks=passing");
