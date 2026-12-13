@@ -185,17 +185,19 @@ set -euo pipefail
 # here, as `reads_rust`; a test's words are read by its `words_of`, the
 # lines of a file's own tests module by its `tests_of`, a patch for the
 # tests it adds by its `weighed`, and what the two readings of a patch
-# differ by is said by its `apart_said`. That file is read before this
-# goes to the crate's folder, since bash is told this file by a path
-# from where it was asked. A shell of its own reads it first and says a
-# word once it holds the five: where no word comes, there being no
-# script there, or one that lacks any of the five or ends the shell
-# that reads it, this says so and judges nothing, since such a file
-# read here ends this in bash's words or with none, at once or part way
-# through a judgement.
+# differ by is said by its `apart_said`, and a change whose Rust holds a
+# byte no patch read here keeps by its `nul_in`. That file is read
+# before this goes to the crate's folder, since bash is told this file
+# by a path from where it was asked. A shell of its own reads it first
+# and says a word once it holds the six: where no word comes, there
+# being no script there, or one that lacks any of the six or ends the
+# shell that reads it, this says so and judges nothing, since such a
+# file read here ends this in bash's words or with none, at once or
+# part way through a judgement.
 # shellcheck source=scripts/red-first-reads-rust.sh
 reader=$(source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh" > /dev/null 2>&1 &&
-  declare -F rust_reader words_of tests_of weighed apart_said > /dev/null && echo whole) || true
+  declare -F rust_reader words_of tests_of weighed apart_said nul_in > /dev/null &&
+  echo whole) || true
 if [[ ${reader} != whole ]]; then
   echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file" \
     "whole: lay the two in one folder, as scripts/ holds them, then run this again."
@@ -875,6 +877,15 @@ held_in() {
     exit 2
   fi
 }
+# A NUL byte in the change's Rust is lost to the shell every patch
+# below is read in, and the reader's place with it, so such a change is
+# not judged, in the words `nul_in` has for it.
+nul=$(nul_in "${base}" "${head}" "${names_patch[@]}")
+[[ ${nul} != '?' ]] || unlisted "${base}" "${head}"
+if [[ -n ${nul} ]]; then
+  echo "Can't judge: ${nul}"
+  exit 2
+fi
 shown=$(git diff "${names_patch[@]}" "${base}" "${head}" -- '*.rs') ||
   unlisted "${base}" "${head}"
 found=$(named <<< "${shown}")

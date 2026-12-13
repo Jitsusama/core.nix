@@ -7,8 +7,10 @@
 # `words_of`, which asks git for a file as a commit holds it and says a
 # test's words there, `tests_of`, which asks git for one so and says the
 # lines its own tests module opens and closes on, `weighed`, which reads
-# a patch for the tests it adds, by `names_by`, and `apart_said`, which
-# says what the two readings `weighed` makes of a patch differ by.
+# a patch for the tests it adds, by `names_by`, `apart_said`, which
+# says what the two readings `weighed` makes of a patch differ by, and
+# `nul_in`, which says the file of a change that holds a byte no patch
+# read into a shell keeps.
 #
 # What a line of Rust leaves open for the next, in awk: nothing where it
 # ends in code, `s` in a plain string, `c` and how deep in block
@@ -565,4 +567,56 @@ apart_said() {
     lone_count=$(grep -c '' <<< "${lone}")
   fi
   printf -v "$1" 'Named by the plain reading alone: %s.' "${lone_count}"
+}
+# Which Rust file of the change from `$1` to `$2` holds a NUL byte,
+# said as the words a refusal ends on, or nothing where none does. A
+# patch read into a shell's variable, as each here is, loses every NUL
+# byte in it: a character that held one closes a byte early for the
+# reader, the string after it is read as code, and a test under what
+# that string would open is read as none, named by the plain reading
+# alone and judged by nothing. So each patch the check reads is asked
+# for first, as the rest of the line says a patch is, and counted
+# before a shell holds it: each commit's of the range that is no merge,
+# then the whole change's. Either side of a patch counts, and a line
+# it shows as left alone, so a change that takes such a byte out of a
+# file main holds, or lays a line in one, is refused as well; none of
+# main's Rust holds one. Where git fails it says `?` alone, as no
+# file's name is.
+nul_in() {
+  local base=$1 head=$2 pairs from to files file held count died
+  shift 2
+  pairs=$(git rev-list --no-merges --format='%P %H' --no-commit-header "${base}..${head}")
+  died=$?
+  while ((died == 0)) && read -r from to; do
+    [[ -n ${to} ]] || continue
+    count=$(nuls_of "$@" "${from}" "${to}" -- '*.rs')
+    died=$?
+    ((died == 0 && count > 0)) || continue
+    files=$(git -c core.quotePath=false diff --no-renames --name-only --relative \
+      "${from}" "${to}" -- '*.rs')
+    died=$?
+    held="a Rust file"
+    while ((died == 0)) && IFS= read -r file; do
+      [[ -n ${file} ]] || continue
+      count=$(nuls_of "$@" --no-renames "${from}" "${to}" -- ":(literal)${file}")
+      died=$?
+      ((died == 0 && count > 0)) || continue
+      held=${file}
+      break
+    done <<< "${files}"
+    ((died == 0)) || break
+    echo "${held} holds a NUL byte between ${from:0:12} and ${to:0:12}, and the shell this" \
+      "reads a patch in drops that byte, so a test under it could be read as none: write" \
+      "the byte as an escape, a backslash and 0, in each commit that holds it, then run" \
+      "this again."
+    return 0
+  done <<< "${pairs}"$'\n'"${base} ${head}"
+  ((died == 0)) || echo '?'
+}
+# How many NUL bytes the patch git makes of what it is asked here
+# holds. Its pipe fails where git does, which it sets for itself: it is
+# asked in a shell of its own.
+nuls_of() {
+  set -o pipefail
+  git diff "$@" | tr -cd '\000' | wc -c
 }
