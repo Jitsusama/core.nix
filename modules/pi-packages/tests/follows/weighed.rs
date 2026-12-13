@@ -2,31 +2,16 @@
 //! it lacks is told from a git that ends some other way, which says
 //! nothing of the commit and is said with git's own words.
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use pi_packages::{environment, version};
 
-use super::common::{Fixture, program};
+use super::common::Fixture;
 use super::head;
 
-/// A stand-in for git that says `words` on standard error and ends
-/// `code`, whatever it is asked.
-fn ending(fixture: &Fixture, code: i32, words: &str) -> PathBuf {
-    let stand_in = fixture.config.root.join(format!("git-ending-{code}"));
-    fs::create_dir_all(&fixture.config.root).expect("the root");
-    fs::write(
-        &stand_in,
-        format!(
-            "#!{}\necho '{words}' >&2\nexit {code}\n",
-            program("sh").display()
-        ),
-    )
-    .expect("a stand-in for git");
-    fs::set_permissions(&stand_in, fs::Permissions::from_mode(0o755)).expect("one that runs");
-    stand_in
-}
+/// A stand-in for git that says on standard error the words its
+/// environment gives it and ends as that says, whatever it is asked.
+const ENDING: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/follows/git-ending.sh");
 
 #[test]
 fn a_commit_the_mirror_lacks_reaches_nothing_and_is_no_error() {
@@ -57,8 +42,10 @@ fn a_git_that_ends_neither_way_is_said_with_its_words_and_not_read_as_lacking() 
         fixture.update();
         let at = head(&fixture);
         let mut config = fixture.config.clone();
-        config.git = ending(&fixture, code, words);
-        let env = environment::build_env(&config);
+        config.git = PathBuf::from(ENDING);
+        let mut env = environment::build_env(&config);
+        env.push(("STAND_IN_WORDS".to_owned(), words.to_owned()));
+        env.push(("STAND_IN_ENDS".to_owned(), code.to_string()));
 
         let weighed = version::reaches(&config, &fixture.place(), &at, &at, &env);
 

@@ -182,9 +182,10 @@ fn instant(at: SystemTime) -> String {
 }
 
 /// What status says of the last crossing a package made, and the same
-/// as facts.
+/// as facts. Its time is read as the file gives it, which a hand may
+/// have written past any clock.
 fn last_crossing(name: &str, last: &Crossing) -> (String, Value) {
-    let at = instant(UNIX_EPOCH + Duration::from_secs(last.at));
+    let at = terminal_kit::time::rfc3339(i64::try_from(last.at).unwrap_or(i64::MAX));
     let fact = json!({
         "at": at,
         "from": last.from,
@@ -688,6 +689,25 @@ mod tests {
                 "branch": "main",
             }),
             "the last crossing's facts are some others"
+        );
+    }
+
+    #[test]
+    fn a_crossing_kept_with_a_time_no_clock_reaches_is_still_said() {
+        // The file is one a hand can write, and status reads it for
+        // every package.
+        let last = Crossing {
+            at: u64::MAX,
+            from: "0123456789abcdef".to_owned(),
+            to: "fedcba9876543210".to_owned(),
+            branch: "main".to_owned(),
+        };
+
+        let (line, _) = last_crossing("example.com/harness", &last);
+
+        assert!(
+            line.ends_with("from 01234567 to fedcba98 of main, which didn't hold 01234567"),
+            "a crossing with a time past the clock's range wasn't said: {line}"
         );
     }
 

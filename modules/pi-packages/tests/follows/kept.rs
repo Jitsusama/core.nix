@@ -104,7 +104,9 @@ fn a_package_that_follows_no_ref_keeps_its_crossing_too() {
 }
 
 #[test]
-fn each_crossing_is_kept_after_the_last_and_a_line_that_doesnt_read_is_left_out() {
+fn each_crossing_is_kept_after_the_last_and_a_line_that_doesnt_read_takes_none_with_it() {
+    // A line torn with no end, as a write cut short leaves one, would
+    // run into the crossing written after it and take that one too.
     let fixture = Fixture::new();
     fixture.update();
     let place = fixture.place();
@@ -115,7 +117,8 @@ fn each_crossing_is_kept_after_the_last_and_a_line_that_doesnt_read_is_left_out(
         branch: "main".to_owned(),
     };
     crossing::keep(&place, &made(1, "first")).expect("a crossing kept");
-    let torn = fs::read_to_string(crossing::file(&place)).expect("the file") + "{\"at\": 2\n";
+    let torn = fs::read_to_string(crossing::file(&place)).expect("the file")
+        + "not a crossing\n{\"at\": 2";
     fs::write(crossing::file(&place), torn).expect("a torn line after it");
 
     crossing::keep(&place, &made(3, "third")).expect("another kept");
@@ -123,6 +126,6 @@ fn each_crossing_is_kept_after_the_last_and_a_line_that_doesnt_read_is_left_out(
     assert_eq!(
         crossing::kept(&place),
         Ok(vec![made(1, "first"), made(3, "third")]),
-        "the crossings kept aren't each one made, oldest first, less the line that doesn't read"
+        "the crossings kept aren't each one made, oldest first, less the lines that don't read"
     );
 }

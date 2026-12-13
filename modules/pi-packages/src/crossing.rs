@@ -64,7 +64,9 @@ pub fn file(place: &Place) -> PathBuf {
     place.dir.join("crossings")
 }
 
-/// Keep `crossing` after those the package made before.
+/// Keep `crossing` after those the package made before, on a line of
+/// its own: a line before it that a write cut short is ended first, so
+/// it doesn't take this one with it.
 ///
 /// # Errors
 ///
@@ -77,11 +79,15 @@ pub fn keep(place: &Place, crossing: &Crossing) -> Result<(), String> {
         "to": crossing.to,
         "branch": crossing.branch,
     });
+    // A file that isn't there, or can't be read, holds no torn line to
+    // end; one that can't be written is said below.
+    let torn = fs::read(&file).is_ok_and(|kept| kept.last().is_some_and(|last| *last != b'\n'));
+    let ends = if torn { "\n" } else { "" };
     OpenOptions::new()
         .create(true)
         .append(true)
         .open(&file)
-        .and_then(|mut kept| writeln!(kept, "{line}"))
+        .and_then(|mut kept| writeln!(kept, "{ends}{line}"))
         .map_err(|error| format!("{}: {error}", file.display()))
 }
 
