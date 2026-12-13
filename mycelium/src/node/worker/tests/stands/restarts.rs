@@ -724,3 +724,35 @@ async fn an_end_held_by_a_start_named_is_written_once_the_naming_is_taken_back()
         assert!(says_ended(&shared.store, session), "and it says its end");
     }
 }
+
+// What a start named holds is the end of the session it names and
+// no other's: one named for another session, by the hold's program
+// or from outside over the program's own word, starts the session
+// that says its end no more, so that end is written as it is said.
+#[tokio::test(start_paused = true)]
+async fn an_end_said_in_a_hold_named_a_start_of_another_session_is_written() {
+    let its_own = json!(["pi", "--session", "09h3"]);
+    let anothers = json!(["pi", "--session", "0another"]);
+    for outside in [false, true] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = machine(dir.path());
+        let hold = shared.held.join("5e551011.json");
+        if outside {
+            named_for(&hold, "again", &its_own);
+            named_for(&hold, "next", &anothers);
+        } else {
+            named_for(&hold, "again", &anothers);
+        }
+        let holdings = Holdings::default();
+        let present = connects(&shared, &holdings, Some(500));
+        let answer = present.be(presence("09h3", "3WRKR5"));
+        assert!(answer.is_ok(), "it is present: {answer:?}");
+        let answer = present.be(ended("09h3", "3WRKR5"));
+        assert!(answer.is_ok(), "its end is taken: {answer:?}");
+        assert!(
+            says_ended(&shared.store, "09h3"),
+            "written as said, named from outside: {outside}"
+        );
+        assert_eq!(said_of("09h3", "").0, 0, "and the log says none held");
+    }
+}
