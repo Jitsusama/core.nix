@@ -37,6 +37,7 @@ use crate::receptors::Receptor;
 use crate::talks::{Became, Talk};
 use crate::theme::Theme;
 
+mod kept;
 mod side;
 
 /// The squares of shade kept clear at each side of the float's words,
@@ -418,12 +419,6 @@ pub fn place<'a>(cell: &'a Cell, order: &'a Order) -> Place<'a> {
         by_name(cell),
     )
 }
-
-/// What the preview says in place of a cell's three lines until the
-/// node has said its session, and again once the node gives it no
-/// more: lines that were read are shown as they are now or not at
-/// all, and room left blank would read as a cell that says none.
-const UNSEEN: &str = "its lines aren't read yet";
 
 /// What a row says of a wait that hasn't been read from the node yet,
 /// so a cell that needs him never stands with nothing said of how
@@ -1292,9 +1287,10 @@ fn list(
 }
 
 /// Draws the chosen cell beside the list or under it: its name, how it
-/// stands and its address, then the three lines it keeps above its
-/// prompt, each where its session says one, or that they aren't read
-/// where the node hasn't said its session. A line of a cell's is said
+/// stands and its address, then what its session is for and the three
+/// lines it keeps above its prompt, each where its session says one,
+/// or that they aren't read where the node hasn't said its session
+/// (kept.rs). A line of a cell's is said
 /// under that cell's name and standing, whole. A list a level in is
 /// said by its title and what it holds. A look is said whole, in as
 /// many of `at`'s rows as it takes (side.rs); every other in six.
@@ -1370,7 +1366,7 @@ fn preview(frame: &mut Frame, at: side::Room, shows: &Shows, theme: &Theme, inks
     frame.write(first, top, &cut(&cell.name, room), inks.strong, across);
     let stood = (cell.standing, cell.standing.word(), cell.address.as_str());
     stands(frame, (first, top + 1), across, stood, theme, inks);
-    let mut row = top + 3;
+    let row = top + 3;
     // A line is said whole, where its row had room for its start
     // alone: its cell's other lines are the rows beside it.
     if let Some(Found::Line(line)) = shows.found.get(shows.chosen) {
@@ -1383,24 +1379,7 @@ fn preview(frame: &mut Frame, at: side::Room, shows: &Shows, theme: &Theme, inks
         whole(frame, (at, row, top + PREVIEW), room, words, inks);
         return;
     }
-    let Some(said) = shows.seen.map(|seen| &seen["presence"]["strip"]) else {
-        frame.write(first, row, &cut(UNSEEN, room), inks.muted, across);
-        return;
-    };
-    // Each line's words start at one column, a gap past the longest of
-    // their names.
-    let names = lines::KEPT.iter().map(|(_, name)| width(name));
-    let names = names.max().unwrap_or(0);
-    let from = first + u16::try_from(names).unwrap_or(0) + 2;
-    for (field, name) in lines::KEPT {
-        let Some(words) = said[field]["text"].as_str() else {
-            continue;
-        };
-        frame.write(first, row, name, inks.muted, across);
-        let room = first + across - from;
-        frame.write(from, row, &cut(words, usize::from(room)), inks.text, room);
-        row += 1;
-    }
+    kept::said(frame, (first, top), across, shows.seen, inks);
 }
 
 /// Writes a standing's mark on the float's shade, and says how many
