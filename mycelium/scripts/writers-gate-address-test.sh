@@ -23,10 +23,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 
 # Git stood in for where a case orders it: with `unread-head` among
 # the orders the read of a head's addresses ends as a broken git's
-# would, and with `unread-main` the read of main's, each saying a
-# word of its own first; with `shown-otherwise` a `git show` of the
-# rule's path gives a rule that judges nothing and says it judged;
-# every other call is git's own.
+# would, with `unread-main` the read of main's and with `unread-rule`
+# the read of a file by its id, each saying a word of its own first;
+# with `shown-otherwise` a `git show` of the rule's path gives a rule
+# that judges nothing and says it judged; every other call is git's
+# own.
 real=$(command -v git)
 cat > "${work}/bin/git" << EOF
 #!${BASH}
@@ -36,6 +37,10 @@ if [[ -f \${STUB}/unread-head && \$* == *--format=a%ae%nc%ce*..* ]]; then
 fi
 if [[ -f \${STUB}/unread-main && \$* == *--format=%ae%n%ce*refs/remotes/origin/main ]]; then
   echo "fatal: no stand-in reads main's commits" >&2
+  exit 128
+fi
+if [[ -f \${STUB}/unread-rule && \$1 == cat-file && \$2 == blob ]]; then
+  echo "fatal: no stand-in reads the rule" >&2
   exit 128
 fi
 if [[ -f \${STUB}/shown-otherwise && \$1 == show && \$* == *writers-gate-address.sh ]]; then
@@ -318,15 +323,31 @@ cut ruleless
 ruleless=$(by "${ours}" "${ours}" "a head on a main that holds no rule of an address")
 rule="git show 'refs/remotes/origin/main:${crate_under:+${crate_under}/}"
 rule="\`${rule}scripts/writers-gate-address.sh'\`"
-ran "${work}/ruleless-origin" "${ruleless}"
-refused "git could not read the rule of a head's address under origin's main, so nothing reads\
- what address the commits of ${ruleless:0:12} bear and nothing was run; what git said stands\
+# What a head, named whole, is refused in where git can't read the
+# rule, left in `want`.
+ruleless_to() {
+  want="git could not read the rule of a head's address under origin's main, so nothing reads\
+ what address the commits of ${1:0:12} bear and nothing was run; what git said stands\
  above this line. ${rule} in this checkout says it again: where main holds no such file,\
  whoever keeps main's merge rules says how it is mended; else mend what git names, then run\
- this again." \
+ this again."
+}
+ran "${work}/ruleless-origin" "${ruleless}"
+ruleless_to "${ruleless}"
+refused "${want}" \
   "a main that holds no rule of a head's address is refused as unread"
 [[ ${log%%ADDRESS IS RED*} == *"fatal: "*"writers-gate-address.sh"* ]] || {
   echo "FAIL what git said of the rule it couldn't read stands above the refusal: ${log}" >&2
+  failed=1
+}
+# Nor does a main whose rule git lists and then can't read by its
+# id: what git said stands above the same refusal.
+ran "${work}/origin" "${alike}" unread-rule
+ruleless_to "${alike}"
+refused "${want}" \
+  "a rule git lists and can't read by its id is refused as unread"
+[[ ${log%%ADDRESS IS RED*} == *"fatal: no stand-in reads the rule"* ]] || {
+  echo "FAIL what git said of the rule it couldn't read by its id stands above: ${log}" >&2
   failed=1
 }
 # Nor does a main whose rule isn't whole. `unwhole WHY SED...` makes
@@ -368,30 +389,37 @@ unwhole "a rule that ends before its last line has judged no head" "\$d"
 unwhole "a rule that holds nothing judges no head" -n ''
 # Nor one whose rule is no plain file, whose words as git shows them
 # are no rule: a link's are where it points and a folder's the names
-# of what it holds, and bash would run either as commands. `planted`
-# stands on the path for both and leaves a file where it is run.
-# `unplain WHY WHAT` makes a main where a link to `planted`, or else
-# a folder that holds a file of that name, stands in the rule's
-# place, and asks that a head on it is refused and `planted` never
-# run.
+# of what it holds, and bash would run either as commands; another
+# repository's commit, listed where the rule was, has no words here
+# at all. `planted` stands on the path for the first two and leaves
+# a file where it is run. `unplain WHY WHAT` makes a main where a
+# link to `planted`, a folder that holds a file of that name, or
+# else such a commit stands in the rule's place, and asks that a
+# head on it is refused and `planted` never run.
 cat > "${work}/bin/planted" << EOF
 #!${BASH}
 : > "${work}/planted-ran"
 EOF
 chmod +x "${work}/bin/planted"
 unplain() {
-  local why=$1 shows
+  local why=$1 shows at under
   rm -rf "${work}/unplain-origin" "${work}/planted-ran"
   seasoned_at "${work}/unplain-origin"
   gate_laid
   git rm -q scripts/writers-gate-address.sh
-  if [[ $2 == link ]]; then
-    ln -s planted scripts/writers-gate-address.sh
-  else
-    mkdir scripts/writers-gate-address.sh
-    : > scripts/writers-gate-address.sh/planted
-  fi
-  git add scripts
+  case $2 in
+    link) ln -s planted scripts/writers-gate-address.sh ;;
+    folder)
+      mkdir scripts/writers-gate-address.sh
+      : > scripts/writers-gate-address.sh/planted
+      ;;
+    *)
+      at=$(git rev-parse HEAD)
+      under=$(git rev-parse --show-prefix)
+      git update-index --add --cacheinfo "160000,${at},${under}scripts/writers-gate-address.sh"
+      ;;
+  esac
+  [[ $2 == commit ]] || git add scripts
   by "${ours}" "${ours}" "a main whose rule of an address is no plain file" > /dev/null
   cut unplain
   on_it=$(by "${ours}" "${ours}" "a head on a main whose rule is no plain file")
@@ -409,6 +437,7 @@ unplain() {
 }
 unplain "a rule that is a link judges no head, and where it points is not run" link
 unplain "a rule that is a folder judges no head, and what it holds is not run" folder
+unplain "another repository's commit where the rule was judges no head" commit
 # The rule that is run is the file git lists on main, taken by its
 # id: what a `git show` of that path would give is asked of nothing.
 ran "${work}/origin" "${stranger}" shown-otherwise
@@ -432,6 +461,22 @@ passed "the head's one commit bears the one address main does" \
   echo "FAIL the log names a rule by the id git gives main's file: ${log}" >&2
   failed=1
 }
+# A rule git lists as a program is a plain file all the same, and
+# judges as main's does.
+seasoned_at "${work}/program-origin"
+gate_laid
+git update-index --chmod=+x scripts/writers-gate-address.sh
+by "${ours}" "${ours}" "a main whose rule is listed as a program" > /dev/null
+listed=$(git ls-tree HEAD scripts/writers-gate-address.sh)
+[[ ${listed} == "100755 "* ]] || {
+  echo "FAIL the case's main lists its rule as a program" >&2
+  failed=1
+}
+cut program
+program=$(by "${ours}" "${ours}" "a head on a main whose rule is listed as a program")
+ran "${work}/program-origin" "${program}"
+passed "the head's one commit bears the one address main does" \
+  "a rule git lists as a program judges a head"
 
 # A git that can't read the head's commits, or main's, is its own
 # refusal, and what git said stands in the log above it.
