@@ -211,19 +211,21 @@ every disk each time. A look reads the one figure from it.
   at the account's top that follows the disk's use is named in that
   case's list, held to the command's by shape alone, and its sizes
   held to each other within the one record; any other field is held
-  to what the command answers. That answer is of six files the guards
-  keep, four as the guard's suite lays them down
+  to what the command answers. That answer is of seven files the
+  guards keep, four as the guard's suite lays them down
   (`modules/disk-guard/tests/guard/account_kept.rs`, which both suites
-  read), and the case fails where the table tells as nothing a field
-  the answer says: what each mark allows is held to the guard's own
-  answer, not to a copy of the rule. No class is counted there, so a
-  class's fields are held only by the account the cases write by hand.
+  read) and a count of one class that holds nothing, and the case
+  fails where the table tells as nothing a field the answer says:
+  what each mark allows is held to the guard's own answer, not to a
+  copy of the rule. The record is held to say no place, no owner's
+  name and no counted folder's name that the answer says. What a
+  class holds is held only by the account the cases write by hand.
   The case
   writes to its disk and reads
   again, and a field at the top that moved and isn't in the list
   fails. That reaches only what the case's account says as something,
-  which is its sizes, its lines, two budgets, a day of writing and
-  what keeps the store, and proves nothing on
+  which is its sizes, its lines, two budgets, a day of writing, a
+  class and what keeps the store, and proves nothing on
   Btrfs, where a write may show only once a transaction commits: add
   a field that follows the disk's use to the list by hand. One more
   ([`tests/starts.rs`][starts]) starts the program itself, since no

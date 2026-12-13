@@ -649,6 +649,13 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
         // No place in it, so told as a word would be.
         {"day": "hidden day", "used_bytes": 6},
     ]);
+    // The account's other days, each a key of a kept file too: one
+    // marked a word again, in the guard's list and the table at once,
+    // would tell this.
+    account["written"][0]["day"] = json!("hidden day");
+    account["budgets"][0]["last_within"] = json!("hidden day");
+    account["budgets"][0]["oldest_day_kept"] = json!("hidden day");
+    account["budgets"][1]["past_each_day_since"] = json!("hidden day");
     let record = told::told(&account, &told::ACCOUNT);
     for name in [
         "size_bytes",
@@ -679,6 +686,17 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
             {"day": null, "used_bytes": 6},
         ]),
         "text that is no day was told under a day's name"
+    );
+    let days = [
+        &record["written"][0]["day"],
+        &record["budgets"][0]["last_within"],
+        &record["budgets"][0]["oldest_day_kept"],
+        &record["budgets"][1]["past_each_day_since"],
+    ];
+    assert_eq!(
+        days,
+        [&Value::Null; 4],
+        "text that is no day was told as a day of writing or a day of a budget's"
     );
     assert_eq!(
         record["lines"],
