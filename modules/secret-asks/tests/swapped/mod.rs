@@ -242,6 +242,43 @@ fn a_yes_whose_asks_file_is_taken_away_once_it_was_read_is_said_to_have_met_a_ch
 }
 
 #[test]
+fn a_yes_to_an_ask_written_over_and_shut_ends_nothing_and_once_it_opens_is_told_it_changed() {
+    // An asker writes another ask over its file and shuts it, with
+    // no look between. Answered then, the yes to the first was said
+    // to be a yes to what no line showed (a council, 2026-12-13). It
+    // ends nothing, and leaves nothing behind that a later yes goes
+    // by: the same yes, sent again once the file opens, is held to
+    // the ask the file now reads as, and is told it changed.
+    let stood = Stood::with_an_ask("over-shut");
+    let yes = stood.yes();
+    std::fs::write(stood.file(), stood.second()).expect("another ask is written over it");
+    stood.shut();
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["code"], "failed",
+        "a yes to an ask written over and shut: {answer}"
+    );
+    let row = stood.row();
+    assert!(
+        row["state"] == "waiting" && !row.to_string().contains(OTHER),
+        "after a yes to an ask written over and shut, the row doesn't draw the ask it \
+         showed, waiting: {row}"
+    );
+    assert_eq!(
+        stood.answered(),
+        "",
+        "an answer was written for an ask written over and shut"
+    );
+    stood.takes_mode(0o600);
+    let answer = stood.engine.release(&yes);
+    left_the_second(
+        &stood,
+        &answer,
+        "sent again once an ask written over and shut opens",
+    );
+}
+
+#[test]
 fn a_yes_that_read_no_ask_ends_no_ask_written_over_it_since() {
     // A file that is no ask ends the ask held. With an ask written
     // over it once the yes had read that, and no look between, the yes
