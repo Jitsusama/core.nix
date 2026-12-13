@@ -6104,15 +6104,14 @@ const RECORD_OPEN: &str = "its record of carries, which keeps who asked this one
 /// account's that none of them may write in, since whoever writes
 /// in the folder puts another file under the name.
 ///
-/// What it gives (a security reader's finding of 9 December 2026):
-/// on a machine whose sessions run as another account than its
-/// node's, as a room's do, no session has the node start one in no
-/// fence, or in a looser one than its asker ran in, by a line it
-/// wrote into the record. It proves that case
-/// alone. Where sessions run as the node's own account, as on the
-/// person's own machine, owner and bits are the same for both, and
-/// what guards the record there is the fence over its folder, which
-/// this doesn't ask.
+/// What it gives: on a machine whose sessions run as another account
+/// than its node's, as a worker machine's do, no session has the node
+/// start one in no fence, or in a looser one than its asker ran in,
+/// by a line it wrote into the record. It proves that case alone.
+/// Where sessions run as the node's own account, as on the person's
+/// own machine, owner and bits are the same for both, and what
+/// guards the record there is the fence over its folder, which this
+/// doesn't ask.
 fn record_own(file: &Path) -> bool {
     let own = rustix::process::geteuid().as_raw();
     let ours = |found: &fs::Metadata| found.uid() == own && found.mode() & 0o022 == 0;
