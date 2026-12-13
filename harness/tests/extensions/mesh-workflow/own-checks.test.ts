@@ -6,14 +6,13 @@
 
 import {
 	existsSync,
-	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	judgingOwn,
@@ -32,11 +31,10 @@ import {
 	addWaiting,
 	type Knowing,
 	type Owner,
-	verdictsFile,
 	type WaitingItem,
 	waitingOf,
 } from "../../../lib/mesh/waiting.ts";
-import { fixture, noNode, startSession } from "./support/mesh.ts";
+import { daemonJudges, fixture, noNode, startSession } from "./support/mesh.ts";
 
 const QUEST = "QEST-20261213-OSPREY";
 const OWNER = { session: "this-session", address: "OSPREY" };
@@ -52,6 +50,20 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 	rmSync(root, { recursive: true, force: true });
 });
+
+/** A runner whose first run waits to be passed; each later one answers `then`. */
+const heldFirst = (then: boolean) => {
+	const held = { runs: 0, pass: (_passed: boolean): void => {} };
+	const runner = () => {
+		held.runs += 1;
+		return held.runs === 1
+			? new Promise<boolean>((done) => {
+					held.pass = done;
+				})
+			: Promise.resolve(then);
+	};
+	return { held, runner };
+};
 
 const item = (
 	id: string,
@@ -247,8 +259,7 @@ describe("a look that judges a session's own checks", () => {
 		expect(idsNow(), "kept, its quest put down").toEqual(["signed-in"]);
 
 		loaded = QUEST;
-		mkdirSync(dirname(verdictsFile(folder)), { recursive: true });
-		writeFileSync(verdictsFile(folder), JSON.stringify({ v: 1, items: {} }));
+		daemonJudges(folder);
 		expect(await own.look(held), "the daemon's to judge").toBe(false);
 		expect(runs, "the daemon judges it").toBe(1);
 	});
@@ -368,18 +379,9 @@ describe("a look that judges a session's own checks", () => {
 
 	it("looks once at a time across two loads of one session, the look asked meanwhile run after", async () => {
 		addWaiting(folder, item("signed-in", { check: "done-1" }));
-		let pass: (passed: boolean) => void = () => {};
-		let runs = 0;
-		const runner = () => {
-			runs += 1;
-			return runs === 1
-				? new Promise<boolean>((done) => {
-						pass = done;
-					})
-				: Promise.resolve(true);
-		};
+		const { held, runner } = heldFirst(true);
 		const first = judgingOwn(waitingOn()).look(runner);
-		await vi.waitFor(() => expect(runs, "the first runs").toBe(1));
+		await vi.waitFor(() => expect(held.runs, "the first runs").toBe(1));
 		// A reload loads the module again: a copy of its own, as here.
 		vi.resetModules();
 		const reloaded = await import(
@@ -388,36 +390,29 @@ describe("a look that judges a session's own checks", () => {
 		const second = reloaded.judgingOwn(waitingOn()).look(runner);
 		// Long enough for a look that ran beside the first to have begun.
 		await new Promise((waited) => setTimeout(waited, 50));
-		expect(runs, "a reloaded session's look runs nothing beside it").toBe(1);
-		pass(false);
+		expect(held.runs, "a reloaded session's look runs nothing beside it").toBe(
+			1,
+		);
+		held.pass(false);
 		expect(await first, "the first settled nothing").toBe(false);
 		// Council 000023: it answered at once, so what it settled went untold.
 		expect(await second, "it answers what it settled once run").toBe(true);
-		expect(runs, "and ran once the first ended").toBe(2);
+		expect(held.runs, "and ran once the first ended").toBe(2);
 		expect(idsNow()).toEqual([]);
 	});
 
 	it("spends no turn of its clock on a tick that falls inside a look", async () => {
 		addWaiting(folder, item("signed-in", { check: "done-1" }));
-		let pass: (passed: boolean) => void = () => {};
-		let runs = 0;
-		const runner = () => {
-			runs += 1;
-			return runs === 1
-				? new Promise<boolean>((done) => {
-						pass = done;
-					})
-				: Promise.resolve(false);
-		};
+		const { held, runner } = heldFirst(false);
 		const own = judgingOwn(waitingOn());
 		const first = own.look(runner);
-		await vi.waitFor(() => expect(runs, "the look runs").toBe(1));
+		await vi.waitFor(() => expect(held.runs, "the look runs").toBe(1));
 		for (let tick = 1; tick <= 3; tick += 1) await own.tick(runner);
-		expect(runs, "no tick ran beside it").toBe(1);
-		pass(false);
+		expect(held.runs, "no tick ran beside it").toBe(1);
+		held.pass(false);
 		await first;
 		await own.tick(runner);
-		expect(runs, "the first tick after it looks").toBe(2);
+		expect(held.runs, "the first tick after it looks").toBe(2);
 	});
 
 	it("asks again on its clock as the desktop paces its own: after a tick, doubling to ten, and from one again after a look", async () => {
