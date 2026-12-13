@@ -78,7 +78,7 @@ impl Stood {
 
 /// Where the folder at `asks` is kept while a file stands in its
 /// place.
-fn kept(asks: &Path) -> PathBuf {
+pub(super) fn kept(asks: &Path) -> PathBuf {
     asks.with_extension("away")
 }
 

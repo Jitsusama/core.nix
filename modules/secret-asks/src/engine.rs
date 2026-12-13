@@ -101,6 +101,13 @@ const MOST_ASK_BYTES: u64 = 64 * 1024;
 /// How often a running command is looked at for having ended, since a
 /// child's end can't be waited on with a time limit in std.
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
+/// How long the daemon leaves before it looks again while the asks'
+/// folder can't be listed or an answer is owed. Nothing in the folder
+/// moves as such a fault clears (descriptors freed, a folder put
+/// back), so no watch wakes a look for it. Five seconds is soon
+/// beside an ask's ten minutes, and a listing that seldom costs
+/// nothing a machine notices for as long as a fault stands.
+pub const LOOKS_AGAIN_MS: i64 = 5_000;
 /// The least time a line must have been on screen for a yes to it to be
 /// a yes to what it said.
 pub const LEAST_SHOWN_MS: i64 = 500;
@@ -218,10 +225,7 @@ pub fn write_whole(path: &Path, said: &Value) -> std::io::Result<()> {
     let folder = path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(folder)?;
     std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))?;
-    let name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned());
-    let writing = folder.join(format!(".{}.writing", name.unwrap_or_default()));
+    let writing = writing_of(path);
     // Nothing stands there but what a writer cut off, or another,
     // left. A folder isn't taken away as a file is, so an empty one
     // is taken away as a folder; one that holds something stays,
@@ -245,6 +249,24 @@ pub fn write_whole(path: &Path, said: &Value) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&writing);
     }
     written
+}
+
+/// Where the file at `path` is written before it is put in place.
+fn writing_of(path: &Path) -> PathBuf {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned());
+    path.with_file_name(format!(".{}.writing", name.unwrap_or_default()))
+}
+
+/// Whether a folder stands where the file at `path` is put, or
+/// where it is written from, which fails the writing of it whole
+/// (`write_whole`). Read from what stands rather than from why the
+/// writing failed: a file where the file's own folder should be
+/// fails in the same words as a folder where the file should be.
+fn folder_in_the_way(path: &Path) -> bool {
+    let is_folder = |at: &Path| std::fs::symlink_metadata(at).is_ok_and(|it| it.is_dir());
+    is_folder(path) || is_folder(&writing_of(path))
 }
 
 /// Whether the session in front, the account's display, is locked, as
@@ -420,6 +442,10 @@ pub struct Engine {
     /// Why the asks' folder couldn't be listed at the last look,
     /// where it couldn't: told once for as long as it stands.
     unlisted: Mutex<Option<String>>,
+    /// Each answer the asks' folder didn't take, by its ask's id,
+    /// owed until a look finds the folder takes it or the ask's
+    /// file gone. Its lock is taken after the asks', never before.
+    owed: Mutex<BTreeMap<String, Value>>,
 }
 
 impl Engine {
@@ -443,6 +469,7 @@ impl Engine {
             told: Box::new(move |level, said| told::say(&journal, level, said)),
             once_read: Box::new(|| ()),
             unlisted: Mutex::new(None),
+            owed: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -669,12 +696,60 @@ impl Engine {
         let _ = std::fs::remove_file(self.mark_path(id));
     }
 
+    fn owed(&self) -> MutexGuard<'_, BTreeMap<String, Value>> {
+        self.owed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Writes an ask's answer and takes its file and mark away.
+    ///
+    /// An answer the folder doesn't take is owed, and the ask's file
+    /// and mark stay as the sign of it: forgotten there, an ask ended
+    /// while its folder failed left its asker with nothing, and its
+    /// file, still standing once the folder was back, was taken in
+    /// as a new ask (a council, 2026-12-13). A daemon that ends with
+    /// an answer owed forgets it, and the one started after it reads
+    /// the file as it finds it.
+    ///
+    /// Not owed: an answer something stands in the way of, a folder
+    /// that holds something where it is written from or put. Only
+    /// who writes the asks' folder leaves one, and it costs that
+    /// answer alone: owed, it had the daemon look again for as long
+    /// as its asker left it there.
     fn answer(&self, id: &str, said: &Value) {
-        if let Err(why) = write_whole(&self.answer_path(id), said) {
-            self.tell(3, &format!("can't answer {id}: {why}"));
+        let path = self.answer_path(id);
+        match write_whole(&path, said) {
+            Ok(()) => self.forget(id),
+            Err(why) => {
+                self.tell(3, &format!("can't answer {id}: {why}"));
+                if folder_in_the_way(&path) {
+                    self.forget(id);
+                } else {
+                    self.owed().insert(id.to_owned(), said.clone());
+                }
+            }
         }
-        self.forget(id);
+    }
+
+    /// Writes each answer owed whose ask's file is among `ids`, the
+    /// asks' folder as it lists now, and forgets each whose file is
+    /// gone, since its asker took it away and waits on nothing.
+    /// Answers the id of each that was owed, written since or not:
+    /// none is a new ask to the look that called.
+    fn answer_owed(&self, ids: &[String]) -> Vec<String> {
+        let mut owed = self.owed();
+        let were: Vec<String> = owed.keys().cloned().collect();
+        owed.retain(|id, said| {
+            if !ids.contains(id) {
+                return false;
+            }
+            let written = write_whole(&self.answer_path(id), said).is_ok();
+            if written {
+                self.forget(id);
+                self.tell(6, &format!("{id} is answered now"));
+            }
+            !written
+        });
+        were
     }
 
     /// Tells the journal how an ask ended, for the machine's health.
@@ -752,9 +827,15 @@ impl Engine {
 
     /// The id of each ask's file in the asks' folder, or why the
     /// folder can't be listed.
+    ///
+    /// One entry that can't be read fails the listing: passed over,
+    /// a listing cut short read as whole, and each waiting ask it
+    /// didn't reach was let go as one whose file was taken away.
     fn listed(&self) -> std::io::Result<Vec<String>> {
-        Ok(std::fs::read_dir(&self.setting.asks)?
-            .filter_map(Result::ok)
+        let entries =
+            std::fs::read_dir(&self.setting.asks)?.collect::<std::io::Result<Vec<_>>>()?;
+        Ok(entries
+            .into_iter()
             // A folder is no ask's file and isn't taken away as
             // one, so its refusal's answer, written beside it,
             // woke the next look to refuse it again, without
@@ -794,7 +875,9 @@ impl Engine {
     /// again: read as empty, every waiting ask was let go unanswered
     /// with no line, and with nothing held the daemon had no time to
     /// look again by (a council, 2026-12-13). Each ask held still
-    /// ends at its ten minutes, by the tidy.
+    /// ends at its ten minutes, by the tidy, its answer owed where
+    /// the folder takes none; the tidy names a time soon to look
+    /// again by, and the look that lists writes each answer owed.
     pub fn look(self: &Arc<Self>) {
         let ids = match self.listed() {
             Ok(ids) => ids,
@@ -802,10 +885,11 @@ impl Engine {
         };
         self.lists(None);
         let now = self.now();
+        let owed = self.answer_owed(&ids);
         let known: Vec<String> = {
             let mut held = self.held();
             held.retain(|id, one| one.state != State::Waiting || ids.contains(id));
-            held.keys().cloned().collect()
+            held.keys().cloned().chain(owed).collect()
         };
         let mut fresh = Vec::new();
         for id in ids.into_iter().filter(|id| !known.contains(id)) {
@@ -890,7 +974,9 @@ impl Engine {
     }
 
     /// Ends each ask past its ten minutes, and lets go of each row
-    /// answered long enough ago; answers when next to look again.
+    /// answered long enough ago; answers when next to look again,
+    /// which is soon while the asks' folder can't be listed or an
+    /// answer is owed, whatever is held.
     pub fn tidy(&self) -> Option<i64> {
         let now = self.now();
         let mut held = self.held();
@@ -911,6 +997,12 @@ impl Engine {
             matches!(one.state, State::Waiting | State::Releasing) || now < one.since_ms + STAYS_MS
         });
         let grant_ends = self.grants().and_then(|mut grants| grants.tidy(now));
+        let unlisted = self
+            .unlisted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some();
+        let again = (unlisted || !self.owed().is_empty()).then_some(now + LOOKS_AGAIN_MS);
         held.values()
             .filter_map(|one| match one.state {
                 State::Waiting => Some(one.ask.ends_ms()),
@@ -918,6 +1010,7 @@ impl Engine {
                 _ => Some(one.since_ms + STAYS_MS),
             })
             .chain(grant_ends)
+            .chain(again)
             .min()
     }
 
