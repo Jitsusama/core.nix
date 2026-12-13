@@ -666,22 +666,29 @@ fn status_says_what_its_last_pass_took_and_never_measured() {
     let mut written: serde_json::Value =
         serde_json::from_str(&status(now - 60.0, "filling")).unwrap();
     written["heartbeat"] = now.into();
-    written["last"]["unmeasured"] = 0.into();
-    write_file(&machine.env.status, &written.to_string());
-    let (code, out, _) = machine.run("status");
-    assert_eq!(code, 0, "{out}");
+    let says = |written: &serde_json::Value| {
+        write_file(&machine.env.status, &written.to_string());
+        let (code, out, _) = machine.run("status");
+        assert_eq!(code, 0, "{out}");
+        out
+    };
+    let before = says(&written);
     assert!(
-        !out.contains("unmeasured"),
-        "a pass that said nothing unmeasured: {out}"
+        !before.contains("unmeasured"),
+        "a status from before a pass said so told of some unmeasured: {before}"
+    );
+    written["last"]["unmeasured"] = 0.into();
+    let none = says(&written);
+    assert!(
+        !none.contains("unmeasured"),
+        "a pass that said nothing unmeasured: {none}"
     );
     written["last"]["freed"] = 0.into();
     written["last"]["unmeasured"] = (512_u64 << 20).into();
-    write_file(&machine.env.status, &written.to_string());
-    let (code, out, _) = machine.run("status");
-    assert_eq!(code, 0, "{out}");
+    let some = says(&written);
     assert!(
-        out.contains("freed 0 B · took 512.0 MiB as listed, unmeasured"),
-        "what the last pass took and never measured: {out}"
+        some.contains("freed 0 B · took 512.0 MiB as listed, unmeasured"),
+        "what the last pass took and never measured: {some}"
     );
 }
 

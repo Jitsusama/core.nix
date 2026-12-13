@@ -71,9 +71,9 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
     }
     // A notice says how the guard stands now: on 16 November Joel read that
     // clearing was failing eight minutes after two passes had freed 33 GiB.
-    // So the first pass on that disk that takes some, or finds it no longer
+    // So the first pass on that disk that frees some, or finds it no longer
     // filling, takes it away, whatever passed between; a pass elsewhere, or
-    // one that took nothing, says nothing of it. A frozen writer's notice,
+    // one that freed nothing, says nothing of it. A frozen writer's notice,
     // or a nearly full disk's, goes back in its place.
     if before.failed.is_some() && after.failed.is_none() {
         let fullest = after

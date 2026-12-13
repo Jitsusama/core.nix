@@ -27,7 +27,8 @@ use serde_json::{Value, json};
 /// seconds and nothing said which held them; and what its pacer did,
 /// so a pace is judged from the rows: its `rests` and `unlinks`, how
 /// long of its resting it waited on a `strained` disk, and the middle
-/// and the slowest of its probe's syncs. What it freed is what
+/// and the slowest of its probe's syncs, each null where no sync
+/// answered. What it freed is what
 /// it measured: the listed size of what it took since it last
 /// measured and ended before measuring is `unmeasured`. How many its
 /// windows made `due` as it last planned stands beside how many it
@@ -109,10 +110,12 @@ impl Passed {
             .map(|left| json!({ "builds": left.builds, "bytes": left.bytes, "roots": left.roots }));
         let paced = self.paced;
         let (sync_middle, sync_worst) = paced.synced.unzip();
+        // Only a sync feels strain, so with none answered it is unknown.
+        let strained = paced.synced.map(|_| paced.strained);
         json!({
             "event": "pass", "at": self.at, "band": self.band, "end": self.end,
             "freed": self.freed, "unmeasured": self.unmeasured, "seconds": self.seconds,
-            "rested": paced.rested, "strained": paced.strained, "rests": paced.rests,
+            "rested": paced.rested, "strained": strained, "rests": paced.rests,
             "unlinks": paced.unlinks, "sync_middle": sync_middle, "sync_worst": sync_worst,
             "settled": self.settled, "batches": self.batches,
             "why": self.why, "offered": self.offered, "judged": self.judged, "due": self.due,

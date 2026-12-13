@@ -716,15 +716,11 @@ impl Guard {
     }
 
     /// Keeps `last` as the last pass, at work no longer, and as the one
-    /// that failed where it did; a later pass on that disk that took
-    /// something, or found it better than filling, ends what failed.
+    /// that failed where it did; a later pass on that disk that freed
+    /// some, or found it better than filling, ends what failed.
     fn remember(&mut self, last: LastPass) {
         self.started.remove(&last.path);
-        if last.failing.is_some() {
-            self.failed = Some(last.clone());
-        } else if self.failed.as_ref().is_some_and(|failed| last.ends(failed)) {
-            self.failed = None;
-        }
+        self.failed = last.leaves(self.failed.take());
         self.last = Some(last);
     }
 

@@ -71,11 +71,13 @@ fn waited(entry: &Value) -> String {
         1 => format!(" and {} settling once", span(settled)),
         times => format!(" and {} settling {times} times", span(settled)),
     };
-    format!(
-        ", {} resting{}{settling}",
-        span(rested),
-        paced(entry, rested)
-    )
+    // After the settling, which is short and was there first: a
+    // terminal cuts a row at its end, and the pacer's words are long.
+    let paced = match paced(entry, rested) {
+        paced if paced.is_empty() => paced,
+        paced => format!(", resting{paced}"),
+    };
+    format!(", {} resting{settling}{paced}", span(rested))
 }
 
 /// What the pacer of the pass `entry` did while it rested `rested`

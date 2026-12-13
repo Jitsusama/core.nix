@@ -747,8 +747,12 @@ or launchd, and [`home.nix`][2] the account's.
   (`rests`) over how many unlinks (`unlinks`), how long of its resting
   it waited on a strained disk past each rest's own length
   (`strained`), and the middle and the slowest of its probe's syncs
-  in seconds (`sync_middle`, `sync_worst`), null where it probed
-  nothing. On 13 December an upkeep rested 1,142 of its 1,252 seconds,
+  in seconds (`sync_middle`, `sync_worst`), all three null where no
+  sync answered, since only a sync feels strain: a guard probes only
+  the disk its state lies on, and never on a Mac. A rest a hurry or a
+  stop ended at its first look is no rest, and an even count's middle
+  is the slower of its two. On 13 December an upkeep rested 1,142 of
+  its 1,252 seconds,
   and nothing said whether that was its 30 seconds 38 times or strain.
   What a pass freed is what
   it measured, so the listed size of what it took since it last
@@ -759,7 +763,10 @@ or launchd, and [`home.nix`][2] the account's.
   no size is listed for what it had taken. Its line in the log and its
   row in `disk-guard journal` say the same, the rest, what its pacer
   did and the settling once the two come to a second, and the row
-  what went unmeasured first, since a terminal cuts a row at its end.
+  what went unmeasured first and what its pacer did last, since a
+  terminal cuts a row at its end. A command lists no size, so one
+  stopped as its own measure settles still reads as having taken
+  nothing.
   A pass says how many of its offers its windows made due as it last
   planned (`due`), and the row of one its length cut how many of those
   are left, so what still waits reads off the rows: on 13 December an
@@ -2865,8 +2872,10 @@ or launchd, and [`home.nix`][2] the account's.
   timed out, is told once,
   with the failure's error line, and written to the system journal as an
   error, since a guard that can't clear is otherwise silent. The status
-  keeps that pass as `failed` until a pass on that disk takes some, or
-  finds it no longer filling, whatever passed between; that pass takes
+  keeps that pass as `failed` until a pass on that disk frees some by
+  its own measure, or finds it no longer filling, whatever passed
+  between: what a pass took and never measured ends no failure, since
+  that is the survey's figure and not a measure; that pass takes
   the notice away, a frozen writer's or a nearly full disk's notice going
   back in its place, so it says how the guard stands now. A folder its owner wrote again
   while the guard emptied it is kept, not failed. A notice the

@@ -58,6 +58,15 @@ fn paced(
     took: Option<fn(f64) -> Duration>,
     pressed: fn(f64) -> bool,
 ) -> (Pacer, FakeClock, Rc<Cell<u32>>) {
+    paced_by(pacing(files), took, pressed)
+}
+
+/// A pacer as [`paced`] makes, resting as `pacing` says.
+fn paced_by(
+    pacing: Pacing,
+    took: Option<fn(f64) -> Duration>,
+    pressed: fn(f64) -> bool,
+) -> (Pacer, FakeClock, Rc<Cell<u32>>) {
     let clock = FakeClock::default();
     let beats = Rc::new(Cell::new(0));
     let probe = took.map(|took| {
@@ -69,7 +78,7 @@ fn paced(
     let counted = Rc::clone(&beats);
     let at = clock.clone();
     let pacer = Pacer::paced(
-        pacing(files),
+        pacing,
         Box::new(clock.clone()),
         probe,
         Box::new(move || counted.set(counted.get() + 1)),
@@ -167,6 +176,9 @@ fn an_item_waits_on_a_strained_disk_four_minutes_in_all() {
     }
     // Five rests of 30 s, and 240 s of strain between them.
     crate::assert_exactly(clock.at(), 390.0);
+    let done = pacer.so_far();
+    assert_eq!(done.rests, 5, "five rests were counted otherwise");
+    crate::assert_exactly(done.strained, 240.0);
 }
 
 #[test]
@@ -179,6 +191,9 @@ fn each_item_has_its_own_four_minutes_of_strain() {
     pacer.begin();
     pacer.rest();
     crate::assert_exactly(clock.at(), 570.0);
+    let done = pacer.so_far();
+    assert_eq!(done.rests, 3, "three rests were counted otherwise");
+    crate::assert_exactly(done.strained, 480.0);
 }
 
 #[test]
@@ -203,6 +218,82 @@ fn a_pacer_with_no_probe_rests_as_its_pacing_says() {
     let (mut pacer, clock, _) = paced(1, None, never);
     pacer.rest();
     crate::assert_exactly(clock.at(), 30.0);
+    let done = pacer.so_far();
+    assert_eq!(
+        (done.rests, done.synced),
+        (1, None),
+        "a pacer with no probe said a sync, or miscounted its rest"
+    );
+}
+
+// The middle of a pacer's syncs is the one half of them were no slower
+// than, the slower of the two where their count is even; one is both.
+#[test]
+fn the_middle_sync_is_the_middle_one_and_the_slower_of_an_even_count_s_two() {
+    // A rest of so many seconds probes once a second: 4 ms, then 1, 2, 3.
+    let said = |seconds: u64| {
+        let rest = Pacing {
+            files: 1,
+            rest: Span(Duration::from_secs(seconds)),
+        };
+        let took = |at: f64| {
+            Duration::from_millis(match at {
+                at if at <= 1.0 => 4,
+                at if at <= 2.0 => 1,
+                at if at <= 3.0 => 2,
+                _ => 3,
+            })
+        };
+        let (mut pacer, _, _) = paced_by(rest, Some(took), never);
+        pacer.rest();
+        pacer.so_far().synced
+    };
+    let ms = |millis: u64| Duration::from_millis(millis).as_secs_f64();
+    assert_eq!(
+        [said(1), said(2), said(3), said(4)],
+        [(4, 4), (4, 4), (2, 4), (3, 4)].map(|(middle, worst)| Some((ms(middle), ms(worst)))),
+        "one sync, two, three and four said other than their middle and their slowest"
+    );
+}
+
+/// A probe whose every sync takes `took`, and the clock that long with
+/// it, as a real sync does.
+struct HeldProbe {
+    clock: FakeClock,
+    took: Duration,
+}
+
+impl Probe for HeldProbe {
+    fn sync(&mut self) -> Option<Duration> {
+        self.clock.pass(self.took.as_secs_f64());
+        Some(self.took)
+    }
+}
+
+// A look is a second and a sync, and a strained disk's sync is slow, so
+// the look that finds a rest's own length over comes after it. The wait
+// on strain is counted from that length, as the item's four minutes
+// are, or each strained rest would leave a sync's length out.
+#[test]
+fn a_wait_on_strain_is_counted_from_the_rest_s_own_length() {
+    let clock = FakeClock::default();
+    let probe = HeldProbe {
+        clock: clock.clone(),
+        took: Duration::from_millis(750),
+    };
+    let mut pacer = Pacer::paced(
+        pacing(1),
+        Box::new(clock.clone()),
+        Some(Box::new(probe)),
+        Box::new(|| ()),
+        Box::new(|| false),
+    );
+    pacer.begin();
+    pacer.rest();
+    // A look every 1.75 s: the first past thirty comes at 31.5, and the
+    // first past the four minutes of strain after them at 271.25.
+    crate::assert_exactly(clock.at(), 271.25);
+    crate::assert_exactly(pacer.so_far().strained, 241.25);
 }
 
 #[test]
@@ -211,11 +302,38 @@ fn a_disk_fallen_to_nearly_full_ends_the_rest_and_every_one_after_it() {
     // Strained, but a nearly full disk can't wait.
     pacer.rest();
     crate::assert_exactly(clock.at(), 10.0);
+    let cut = pacer.so_far();
+    assert_eq!(cut.rests, 1, "a rest cut ten seconds in wasn't one rest");
+    crate::assert_exactly(cut.rested, 10.0);
+    crate::assert_exactly(cut.strained, 0.0);
     // And it never rests again.
     for _ in 0..10 {
         pacer.unlinked();
     }
     crate::assert_exactly(clock.at(), 10.0);
+}
+
+// A rest ended at its first look slept none, and counted as a rest
+// would pull the length of one down. One a nearly full disk cuts once
+// strain has kept it going says how long that strain was.
+#[test]
+fn a_rest_cut_at_once_is_no_rest_and_one_cut_under_strain_says_its_strain() {
+    let (mut pacer, _, _) = paced(2, Some(|_| SLOW), |_| true);
+    pacer.rest();
+    let none = pacer.so_far();
+    assert_eq!(
+        (none.rests, none.synced),
+        (0, None),
+        "a rest a nearly full disk ended at its first look was counted, or probed"
+    );
+    crate::assert_exactly(none.rested, 0.0);
+    let (mut pacer, clock, _) = paced(2, Some(|_| SLOW), |at| at >= 40.0);
+    pacer.rest();
+    crate::assert_exactly(clock.at(), 40.0);
+    let cut = pacer.so_far();
+    assert_eq!(cut.rests, 1, "a rest cut under strain wasn't one rest");
+    crate::assert_exactly(cut.rested, 40.0);
+    crate::assert_exactly(cut.strained, 10.0);
 }
 
 /// A stop waits, blocked, for the guard to take it between passes, and

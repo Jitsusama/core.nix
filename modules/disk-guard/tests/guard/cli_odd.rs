@@ -535,15 +535,16 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
 
 // On 13 December an upkeep's row read «19 m 2 s resting and 28 s
 // settling once», and a pace could not be judged from it. A row says
-// what its pacer did in the words its line does; one from before
-// pacers said so reads as it did.
+// what its pacer did in the words its line does, after the settling,
+// which a terminal would else cut; one no sync answered says no strain,
+// and one from before pacers said so reads as it did.
 #[test]
 fn a_pass_s_row_says_what_its_pacer_did_while_it_rested() {
-    let rested = r#","rested":1142.5,"strained":12.0,"rests":38,"unlinks":76112"#;
+    let rested = r#","rested":1142.5,"rests":38,"unlinks":76112"#;
     let settled = r#","settled":28.0,"batches":1,"unmeasured":0"#;
-    let probed = r#","sync_middle":0.0042,"sync_worst":0.35"#;
-    let unprobed = r#","sync_middle":null,"sync_worst":null"#;
-    let unrested = r#","rested":0.0,"strained":0.0,"rests":0,"unlinks":512"#;
+    let probed = r#","strained":12.0,"sync_middle":0.0042,"sync_worst":0.35"#;
+    let unprobed = r#","strained":null,"sync_middle":null,"sync_worst":null"#;
+    let unrested = r#","rested":0.0,"rests":0,"unlinks":512"#;
     let (ends, said) = rows_of_passes(
         STOPPED_SETTLING,
         &[
@@ -558,15 +559,35 @@ fn a_pass_s_row_says_what_its_pacer_did_while_it_rested() {
     assert_eq!(
         ends,
         [
-            " resting in 38 rests over 76112 unlinks (12 s of it waiting out strain, a sync \
-             taking 4.2 ms at the middle and 350.0 ms at worst) and 28 s settling once",
-            " resting in 38 rests over 76112 unlinks (12 s of it waiting out strain) and 28 s \
-             settling once",
-            " resting in 0 rests over 512 unlinks and 28 s settling once",
+            " resting and 28 s settling once, resting in 38 rests over 76112 unlinks (12 s of \
+             it waiting out strain, a sync taking 4.2 ms at the middle and 350.0 ms at worst)",
+            " resting and 28 s settling once, resting in 38 rests over 76112 unlinks",
+            " resting and 28 s settling once, resting in 0 rests over 512 unlinks",
             " resting and 28 s settling once",
         ],
         "a pass that probed the disk, one that didn't, one that never rested and a row from \
          before read otherwise of their pacers: {said}"
+    );
+}
+
+// A pacer's words are long, and before the settling they pushed it past
+// where a terminal cuts a row: how long a pass settled, which a row
+// said before it said its pacer, is still said in 120 cells.
+#[test]
+fn a_pass_s_row_cut_by_a_terminal_still_says_how_long_it_settled() {
+    let paced = concat!(
+        r#","rested":1142.5,"rests":38,"unlinks":76112,"strained":12.0"#,
+        r#","sync_middle":0.0042,"sync_worst":0.35,"settled":28.0,"batches":1"#,
+    );
+    let (ends, said) = rows_of_passes(
+        r#""band":"healthy","end":"exhausted","freed":0,"seconds":1251.8,"why":"upkeep""#,
+        &[paced],
+        &["exhausted in"],
+        Room::Cells(120),
+    );
+    assert!(
+        matches!(ends.as_slice(), [end] if end.contains("19 m 3 s resting and 28 s settling once")),
+        "a terminal 120 cells wide cut how long a pass settled: {said}"
     );
 }
 

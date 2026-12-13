@@ -29,11 +29,21 @@ impl LastPass {
         }
     }
 
-    /// Whether this pass ends what `failed` told of its disk: it took
-    /// something there, or found the disk better than filling. What a
-    /// pass stopped before its measure took is taken all the same.
+    /// Whether this pass ends what `failed` told of its disk: it freed
+    /// some there by its own measure, or found the disk better than
+    /// filling. What it took and never measured ends nothing: that is
+    /// the survey's figure of what went, and a guess ends no failure.
     pub fn ends(&self, failed: &LastPass) -> bool {
-        let took = self.freed > 0 || self.unmeasured > 0;
-        failed.path == self.path && (took || self.band < Band::Filling)
+        failed.path == self.path && (self.freed > 0 || self.band < Band::Filling)
+    }
+
+    /// The failure that stands once this pass is told, where `standing`
+    /// stood before it: this pass where it failed, none where it ends
+    /// the one standing, and else that one still.
+    pub fn leaves(&self, standing: Option<LastPass>) -> Option<LastPass> {
+        if self.failing.is_some() {
+            return Some(self.clone());
+        }
+        standing.filter(|failed| !self.ends(failed))
     }
 }

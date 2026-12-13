@@ -137,7 +137,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
     let paced = Paced {
         rested: 8.25,
         strained: 0.75,
-        rests: 2,
+        rests: 6,
         unlinks: 4100,
         synced: Some((0.5, 1.5)),
     };
@@ -183,7 +183,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
     assert_eq!(
         said,
         [
-            11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 0.75, 2.0, 4100.0, 0.5, 1.5, 2.0, 7.0, 5.0
+            11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 0.75, 6.0, 4100.0, 0.5, 1.5, 2.0, 7.0, 5.0
         ]
         .map(Some),
         "a pass's row said a figure of its report or its seconds as another's: {row}"

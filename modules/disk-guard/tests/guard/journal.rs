@@ -113,6 +113,11 @@ fn a_pass_s_line_says_where_its_seconds_went_and_what_it_never_measured() {
         [json!(1u64 << 30), json!(1u64 << 20)],
         "a pass's line didn't say what it took and never measured beside what it freed"
     );
+    assert_eq!(
+        [said("strained"), said("sync_middle"), said("sync_worst")],
+        [json!(null), json!(null), json!(null)],
+        "a pass no sync answered said a strain or a sync all the same"
+    );
 }
 
 // Any account reads the machine's guard's journal, through a folder it

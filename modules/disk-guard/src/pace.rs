@@ -87,14 +87,18 @@ impl Strain {
 pub struct Paced {
     /// The seconds it rested in all.
     pub rested: f64,
-    /// The seconds of those it waited on a strained disk, past each
-    /// rest's own length.
+    /// The seconds of those it waited on a strained disk, counted from
+    /// the end of each rest's own length. Only a sync feels strain, so
+    /// with none answered this is nothing, and is said as unknown.
     pub strained: f64,
+    /// The rests it slept in, a rest a hurry or a stop cut among them;
+    /// one ended at its first look is none.
     pub rests: usize,
     /// The entries it unlinked, whether or not it rested after any.
     pub unlinks: usize,
     /// The middle and the slowest of its probe's syncs, in seconds, where
-    /// it synced at all: only a rest probes.
+    /// one answered at all: only a rest probes, and an even count's
+    /// middle is the slower of its two.
     pub synced: Option<(f64, f64)>,
 }
 
@@ -106,17 +110,17 @@ impl Paced {
             1 => format!("1 {one}"),
             count => format!("{count} {one}s"),
         };
-        let strain = match self.synced {
-            _ if self.rests == 0 => String::new(),
-            None => format!(" ({} of it waiting out strain)", span(self.strained)),
-            Some((middle, slowest)) => format!(
+        // With no sync answered nothing felt the disk: a wait on strain
+        // of nothing would read as a disk felt and found calm.
+        let strain = self.synced.map_or_else(String::new, |(middle, slowest)| {
+            format!(
                 " ({} of it waiting out strain, a sync taking {:.1} ms at the middle and \
                  {:.1} ms at worst)",
                 span(self.strained),
                 middle * 1e3,
                 slowest * 1e3
-            ),
-        };
+            )
+        });
         format!(
             " in {} over {}{strain}",
             counted(self.rests, "rest"),
@@ -236,8 +240,8 @@ impl Pacer {
         self.unlinked = 0;
         let began = self.clock.now();
         let rest = self.pacing.rest.0.as_secs_f64();
-        // When the rest's own length was over and strain kept it going.
-        let mut strained_since = None;
+        // Whether strain kept it going once the rest's own length was over.
+        let mut strained = false;
         loop {
             let at = self.clock.now();
             let waited = at - began - rest;
@@ -251,9 +255,7 @@ impl Pacer {
                 self.hurried = true;
                 break;
             }
-            if waited >= 0.0 {
-                strained_since.get_or_insert(at);
-            }
+            strained |= waited >= 0.0;
             self.clock.sleep(LOOK_EVERY);
             if let Some(took) = self.probe.as_mut().and_then(|probe| probe.sync()) {
                 self.strain.felt(self.clock.now(), took);
@@ -262,9 +264,16 @@ impl Pacer {
             self.beat_when_due();
         }
         let ended = self.clock.now();
-        self.done.rests += 1;
+        // A rest a hurry or a stop ended at its first look slept none,
+        // and counted as one would pull the length of a rest down.
+        self.done.rests += usize::from(ended > began);
         self.done.rested += ended - began;
-        self.done.strained += strained_since.map_or(0.0, |since| ended - since);
+        // From the rest's own length, as the item's four minutes are
+        // counted, and not from the look that found it over: a look is a
+        // second and a sync, which is slowest on a strained disk.
+        if strained {
+            self.done.strained += ended - began - rest;
+        }
     }
 
     /// Runs `work` on a thread of its own and waits for it, beating while

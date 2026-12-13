@@ -311,6 +311,10 @@ pub fn timed_out(why: &str) -> bool {
 /// between the listing and the delete, and the guard mends it by listing
 /// again, or, for the batch of what came alive before, by holding what it
 /// met longer. On 14 November each of two switches left an error line so.
+///
+/// What a pass took and never measured counts as taken by its listed
+/// size. A command lists none, so one stopped as its own measure settles
+/// still reads as a pass that took nothing.
 pub fn failing(report: &Report) -> Option<Failing> {
     let failures: Vec<&str> = report
         .actions

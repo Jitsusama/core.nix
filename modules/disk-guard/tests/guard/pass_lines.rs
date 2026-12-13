@@ -79,7 +79,7 @@ fn resting(seconds: f64, rested: f64) -> Spent {
 }
 
 /// What the line of a pass that so rested says of its one rest.
-const ONE_REST: &str = " in 1 rest over 2000 unlinks (0.0 s of it waiting out strain)";
+const ONE_REST: &str = " in 1 rest over 2000 unlinks";
 
 // On 11 December a healthy laptop's pass took one install in 568 seconds
 // and was stopped as it settled: its line said it freed nothing in 568
@@ -167,9 +167,7 @@ fn a_pass_s_line_says_what_its_pacer_did_while_it_rested() {
                     .to_owned()
             ),
             Some(
-                "1142.5 s resting in 38 rests over 76112 unlinks (2.5 s of it waiting out \
-                 strain), 28.0 s settling once"
-                    .to_owned()
+                "1142.5 s resting in 38 rests over 76112 unlinks, 28.0 s settling once".to_owned()
             ),
             Some("0.0 s resting in 0 rests over 512 unlinks, 28.0 s settling once".to_owned()),
         ],
