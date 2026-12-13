@@ -13,6 +13,7 @@ import {
 	mkdtemp,
 	rename,
 	rm,
+	rmdir,
 	symlink,
 	utimes,
 	writeFile,
@@ -32,6 +33,7 @@ import {
 	type HeldStatus,
 	rosterPath,
 } from "../../../lib/core/session/roster.ts";
+import { writeWhole } from "../../../lib/internal/write-whole.ts";
 
 const A = "a0000000-0000-4000-8000-000000000001";
 const B = "b0000000-0000-4000-8000-000000000002";
@@ -725,6 +727,46 @@ describe("takeEngineFolders", () => {
 
 		expect(took).toEqual({ taken: 1, bytes, ...LEFT });
 		expect(existsSync(made), "the folder").toBe(false);
+	});
+
+	// The folder as the host's own writer leaves it, made by no hand
+	// of this file's.
+	it("takes a folder the host's own writer replaced a file whole in", async () => {
+		await roster();
+		const made = await ready(A);
+		writeWhole(join(made, "kept.json"), "{}\n");
+		const then = new Date(NOW - 8 * DAY);
+		await utimes(join(made, "kept.json"), then, then);
+		await utimes(join(made, ".writing"), then, then);
+		await utimes(made, then, then);
+
+		const took = await takeEngineFolders(from);
+
+		expect(took).toMatchObject({ taken: 1, odd: 0 });
+		expect(existsSync(made), "the folder").toBe(false);
+	});
+
+	// Laid once the folder was judged and moved aside, by the one
+	// door a case has into that moment: the second read of its hold.
+	it("unlinks a link laid at the staging folder's name under the removal, and nothing past it", async () => {
+		await roster();
+		await wroteIn(await ready(A), 8 * DAY);
+		const elsewhere = join(root, "elsewhere");
+		await mkdir(elsewhere);
+		await writeFile(join(elsewhere, "kept"), "x");
+		const swapped = async () => {
+			const staging = join(from.engine, KEY, `.going-${A}`, ".writing");
+			await rmdir(staging);
+			await symlink(elsewhere, staging);
+		};
+
+		const took = await takeEngineFolders({
+			...from,
+			held: heldLater("unheld", swapped),
+		});
+
+		expect(took).toMatchObject({ taken: 1 });
+		expect(existsSync(join(elsewhere, "kept")), "past the link").toBe(true);
 	});
 
 	it("weighs what a cut-off write left staged, and takes it with the folder", async () => {

@@ -22,13 +22,15 @@
  * E35: a conversation its host let go, whose engine folder a pass
  * took, opens again in that host. The folder goes here as it goes on
  * a machine: the pass itself takes it (lib/core/session/
- * engine-pass.ts), a fortnight on by its clock, so what a host
- * leaves in one is what the pass is proven to take. Taken up again
- * from its log, the conversation's store is made anew, a query of
- * the handle cited before answers, and the host writes no fault of
- * it. A conversation that left nothing running stages no whole
- * write in its folder, so the folder a host stages those in is
- * engine-pass.test.ts's to prove, not this case's.
+ * engine-pass.ts), a fortnight on by its clock, told what is held by
+ * the host's own list, since the sealed engine keeps its folders
+ * under no key a roster names. Taken up again from its log, the
+ * conversation's store is made anew, a query of the handle cited
+ * before answers, and the host writes nothing more of a fault. A
+ * conversation that never parked stages no whole write in its
+ * folder, since a park's kept providers and calls are what stage
+ * one, so the folder those leave is engine-pass.test.ts's to prove
+ * with the host's own writer, not this case's.
  *
  * The steer is written into the inbox as the launcher writes one, so
  * this needs no mycelium node. Runs on the host's pi, as
@@ -260,9 +262,10 @@ it(
 			const folder = join(engine, "host-engine", a.sessionId);
 			const store = join(folder, "durable.sqlite");
 			expect(existsSync(store), `its store stood at ${store}`).toBe(true);
-			// The pass as a machine runs it, a fortnight on, held as the
-			// host's own list says: its first sighting dates the folder at
-			// its last write, which is then a week quiet and more.
+			// The pass's own sighting and taking, a fortnight on, held as
+			// the host's own list says: its first sighting dates the folder
+			// at its last write, which is then a week quiet and more.
+			const wroteBefore = host.errors().length;
 			const from = {
 				engine,
 				now: () => Date.now() + 15 * DAY,
@@ -292,9 +295,10 @@ it(
 			});
 			expect(toolAnswer(a.file, "result_query")).toMatch(/^50 matches\./);
 			expect(existsSync(store), "its store, made anew").toBe(true);
-			expect(host.errors(), "the host wrote no fault of it").not.toMatch(
-				/ENOENT|no such file|SQLITE_/i,
-			);
+			expect(
+				host.errors().slice(wroteBefore),
+				"what the host wrote since the folder went",
+			).not.toMatch(/ENOENT|no such file|unable to open|SQLITE|disk I\/O/i);
 		});
 	},
 	// One host's start, an open, a taking up again and two round trips.

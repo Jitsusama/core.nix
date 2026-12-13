@@ -69,6 +69,17 @@
  * left under the first name was never begun on and is put back by
  * the next, and what it left under the second is removed further and
  * never put back half gone.
+ *
+ * Known wrong of the staging folder, each as the folder's own files
+ * already stood. It is read as a true folder and then listed and
+ * emptied by its name, so a link laid at that name between the two
+ * by a program of the same account has that folder's plain files
+ * unlinked; such a program could unlink them itself. A file staged
+ * there and renamed into place under the look reads as the folder
+ * gone for that pass: it is left, and counted in no line. And the
+ * host's notes of what a park left running go with the folder
+ * unread: each is spent a day after its stop, six before a folder
+ * can go.
  */
 
 import type { Dirent } from "node:fs";
