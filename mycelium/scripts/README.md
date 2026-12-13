@@ -560,6 +560,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them
+- `writers-gate-format-test.sh`: its cases of what it asks of Rust's
+  layout ahead of a build, the head's own `rust-is-formatted.sh` a
+  stand-in that says and ends as a case orders, run beside them
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-laid-cases.sh`: those of them that ask what it says laid
