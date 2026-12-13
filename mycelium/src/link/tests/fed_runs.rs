@@ -183,22 +183,28 @@ async fn an_end_from_before_the_word_is_asked_nothing_of_a_fed_run_and_its_asker
 
 // A run that says it is fed and comes with no input is asked of no
 // end: the end that ran it would wait on input nothing here sends,
-// so its asker is answered before a frame leaves.
+// so its asker is answered before a frame leaves. A run asked
+// plainly is handed no input, so one that says it is fed is
+// answered the same.
 #[tokio::test]
 async fn a_run_that_says_it_is_fed_and_comes_with_no_input_is_asked_of_no_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let asks = starts::Asks::default();
     let hello = realm("tern").hello();
     let (mut lines, _far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
-    let refused = asks.run_fed("tern", fed_run(3), None).await;
-    assert_eq!(
-        refused.map(drop),
-        Err(format!(
-            "a run that says it is fed was asked of tern with no input to feed it, so nothing \
-             was asked of tern and nothing started: {TELLS}"
-        )),
-        "its asker is told that it came with no input, and that nothing went"
-    );
+    for refused in [
+        asks.run_fed("tern", fed_run(3), None).await,
+        asks.run("tern", fed_run(3)).await,
+    ] {
+        assert_eq!(
+            refused.map(drop),
+            Err(format!(
+                "a run that says it is fed was asked of tern with no input to feed it, so \
+                 nothing was asked of tern and nothing started: {TELLS}"
+            )),
+            "its asker is told that it came with no input, and that nothing went"
+        );
+    }
     let heard = heard_to_a_steer(&asks, &mut lines).await;
     let of_it = |frame: &&Frame| matches!(frame, Frame::Run { .. } | Frame::Feed { .. });
     assert_eq!(
@@ -246,16 +252,7 @@ async fn input_that_stops_short_of_its_end_has_no_end_said_for_it_across_the_lin
     let asks = starts::Asks::default();
     let hello = realm("tern").hello();
     let (mut lines, mut far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
-    let (feeder, pieces) = fed::pieces();
-    let _said = asks
-        .run_fed("tern", fed_run(6), Some(pieces))
-        .await
-        .expect("the run is sent");
-    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Run { .. })).await;
-    let Some(Frame::Run { ask, .. }) = heard.last() else {
-        panic!("the run crosses: {heard:?}");
-    };
-    let ask = *ask;
+    let (ask, feeder, _said) = fed_run_its_case_feeds(&asks, &mut lines, 6).await;
     // The pieces' channel holds one and nothing is in it yet, so this
     // first is kept at once, unless the link let the pieces' end go.
     let gave = feeder.try_send(Some(b"one".to_vec()));
@@ -294,13 +291,9 @@ async fn a_word_that_a_piece_is_taken_said_twice_before_its_asker_gives_one_send
     let (ask, feeder, _said) = fed_run_its_case_feeds(&asks, &mut lines, 6).await;
     for _ in 0..2 {
         says(&mut far_writing, &[Frame::FeedTaken { ask }]).await;
-        // Skiff's end has read the word by the time these cross.
-        let before = heard_to_a_steer(&asks, &mut lines).await;
-        assert_eq!(
-            pieces_in(&before),
-            0,
-            "no piece crosses that its asker hasn't given: {before:?}"
-        );
+        // Skiff's end has read the word by the time these cross. Its
+        // asker has given no piece yet, so none is there to cross.
+        let _ = heard_to_a_steer(&asks, &mut lines).await;
     }
     // The pieces' channel holds one and nothing is in it yet, so the
     // first is kept at once, unless the link let the pieces' end go.

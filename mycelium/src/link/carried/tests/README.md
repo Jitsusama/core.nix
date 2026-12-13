@@ -6,8 +6,10 @@ its length:
 - `fed.rs`: a fed run asked of a machine over a link that machine
   dialled. The node's end of the link says each piece of its input
   only against the link's word that it takes one, and answers the
-  run itself for a link from before that word, and for a run that
-  says it is fed and comes with no input. A word said twice
+  run itself for a link from before that word. A run that says it
+  is fed and comes with no input is answered by what asks it,
+  before the node's end of a link sees it, and the link is handed
+  none. A word said twice
   while its asker has given no piece is said one piece, and one
   said of a run the link hasn't answered none. A run that ends, or
   that its asker lets go, while its link awaits a piece lets go

@@ -148,15 +148,17 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
 // A run that says it is fed and comes with no input has nothing to
 // feed it. Handed on, the link's process would make it somewhere
 // for input to come, say it takes a piece and wait on one that
-// never comes, so it is answered here and the link is handed none.
+// never comes, so what asks it answers it before the node's end of
+// any link sees it, and the link is handed none.
 #[tokio::test]
 async fn a_run_that_says_it_is_fed_and_comes_with_no_input_is_answered_here_and_handed_none() {
     let asks = Asks::default();
     let mut link = Link::carrying(&asks, feeding()).await;
-    let refused = tokio::time::timeout(PATIENCE, asks.run_fed("tern", a_fed_run(), None))
-        .await
-        .expect("the run is answered in time")
-        .map(drop);
+    let refused = tokio::select! {
+        biased;
+        handed = link.heard() => panic!("the link is handed nothing of it: {handed}"),
+        refused = asks.run_fed("tern", a_fed_run(), None) => refused.map(drop),
+    };
     assert_eq!(
         refused,
         Err(format!(
@@ -289,7 +291,10 @@ async fn a_link_that_drops_under_a_fed_run_lets_its_asker_and_its_input_go_with_
 // A fed run that ends while its link awaits a piece its asker
 // hasn't given is fed no more: what fed it waits on its asker by
 // then, and goes with the run all the same, so where the input
-// came is let go though its asker says no piece more.
+// came is let go though its asker says no piece more. What feeds
+// a run hears its turns end while it waits on a piece: one that
+// waited on the piece alone would keep the input, and this would
+// wait out its patience.
 #[tokio::test]
 async fn a_fed_run_that_ends_as_its_link_awaits_a_piece_lets_its_input_go_with_no_piece_more() {
     let asks = Asks::default();
@@ -315,7 +320,8 @@ async fn a_fed_run_that_ends_as_its_link_awaits_a_piece_lets_its_input_go_with_n
 // An asker that hangs up on a fed run while its link awaits a piece
 // has the link told the run is let go, and what fed it goes with
 // the run: where the input came is let go, so nothing reads on for
-// an asker that left.
+// an asker that left. It is held as the case above is, by what
+// feeds a run hearing its turns end while it waits on a piece.
 #[tokio::test]
 async fn a_fed_run_its_asker_lets_go_as_its_link_awaits_a_piece_lets_its_input_go() {
     let asks = Asks::default();
