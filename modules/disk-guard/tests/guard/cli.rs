@@ -657,6 +657,34 @@ fn status_says_a_pass_at_work_beside_the_one_before() {
     );
 }
 
+// A pass stopped or failed before its measure took what it took, and
+// its row says so: «freed 0 B» alone read as a pass that cleared nothing.
+#[test]
+fn status_says_what_its_last_pass_took_and_never_measured() {
+    let machine = Machine::new();
+    let now = wall();
+    let mut written: serde_json::Value =
+        serde_json::from_str(&status(now - 60.0, "filling")).unwrap();
+    written["heartbeat"] = now.into();
+    written["last"]["unmeasured"] = 0.into();
+    write_file(&machine.env.status, &written.to_string());
+    let (code, out, _) = machine.run("status");
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        !out.contains("unmeasured"),
+        "a pass that said nothing unmeasured: {out}"
+    );
+    written["last"]["freed"] = 0.into();
+    written["last"]["unmeasured"] = (512_u64 << 20).into();
+    write_file(&machine.env.status, &written.to_string());
+    let (code, out, _) = machine.run("status");
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("freed 0 B · took 512.0 MiB as listed, unmeasured"),
+        "what the last pass took and never measured: {out}"
+    );
+}
+
 #[test]
 fn status_says_what_a_second_version_guard_says_in_words() {
     let machine = Machine::new();

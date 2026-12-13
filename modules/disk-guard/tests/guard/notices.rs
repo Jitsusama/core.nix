@@ -41,6 +41,7 @@ fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
         band,
         end: end.to_owned(),
         freed: freed * GIB,
+        unmeasured: 0,
         failing: None,
     }
 }
@@ -499,6 +500,63 @@ fn a_pass_that_ran_out_while_the_store_is_listed_again_asks_nothing_short_of_cri
         ),
         "a critically full disk's owner wasn't asked to delete anything: {body}"
     );
+}
+
+// A pass stopped or failed before its measure took what it took: its
+// notice says that, a failing one's too, and it ends what an earlier
+// pass on its disk told, as one that measured does.
+#[test]
+fn a_pass_that_took_without_measuring_isnt_said_to_have_cleared_nothing() {
+    let before = status(&[("/", Band::NearlyFull, 60)], None);
+    let took = LastPass {
+        unmeasured: GIB / 2,
+        ..pass(1.0, Band::NearlyFull, "stalled", 0)
+    };
+    let stalled = status(&[("/", Band::NearlyFull, 60)], Some(took.clone()));
+    assert_eq!(
+        shown(change(&before, &stalled)).body,
+        "Took 512.0 MiB as listed, unmeasured, and only 60.0 GiB is free. Deleting stopped \
+         freeing space, so the guard waits a little before trying again; nothing is needed \
+         from you yet."
+    );
+    let late = LastPass {
+        unmeasured: GIB / 2,
+        ..refused(2.0)
+    };
+    let failing = status(&[("/", Band::Filling, 140)], Some(late));
+    let body = standing(&failing).expect("a failing pass stands").body;
+    assert!(
+        body.starts_with("Took 512.0 MiB as listed, unmeasured, with 140.0 GiB free: 6 of the 6"),
+        "a failing pass that took without measuring said otherwise: {body}"
+    );
+    let measured = LastPass {
+        unmeasured: GIB / 2,
+        ..pass(1.0, Band::NearlyFull, "stalled", 2)
+    };
+    let stalled = status(&[("/", Band::NearlyFull, 60)], Some(measured));
+    assert!(
+        shown(change(&before, &stalled))
+            .body
+            .starts_with("Cleared 2.0 GiB, but only 60.0 GiB is free"),
+        "a pass that measured some said what it never measured in its place"
+    );
+    let refusal = refused(2.0);
+    let filling = |unmeasured| LastPass {
+        unmeasured,
+        ..pass(3.0, Band::Filling, "stopped", 0)
+    };
+    assert!(
+        filling(GIB / 2).ends(&refusal),
+        "a pass that took unmeasured"
+    );
+    assert!(!filling(0).ends(&refusal), "a pass that took nothing");
+    assert!(pass(3.0, Band::Filling, "reached", 1).ends(&refusal));
+    assert!(pass(3.0, Band::Healthy, "exhausted", 0).ends(&refusal));
+    let elsewhere = LastPass {
+        path: PathBuf::from("/var/cache/builds"),
+        ..filling(GIB / 2)
+    };
+    assert!(!elsewhere.ends(&refusal), "a pass on another disk");
 }
 
 #[test]

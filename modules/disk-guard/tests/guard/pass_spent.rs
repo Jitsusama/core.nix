@@ -7,6 +7,7 @@ use crate::pass::{FakeDisk, temps};
 use crate::pass_settles::passed;
 use disk_guard::band::Band;
 use disk_guard::journal::{Beside, Journal, Line, Passed};
+use disk_guard::pace::Paced;
 use disk_guard::pass::{Acted, End, Goal, Outcome, Report, Spent};
 use std::collections::BTreeMap;
 use std::fs;
@@ -36,7 +37,7 @@ fn a_pass_says_how_many_batches_it_settled_and_how_long_that_took() {
     let report = upkeep(disk, None);
     assert_eq!(report.end, End::Exhausted, "the pass didn't run its course");
     assert_eq!(
-        (report.batches, report.settled),
+        (report.settles, report.settled),
         (2, 60.0),
         "four takes in two batches, each settled for 30 s, were said otherwise"
     );
@@ -66,7 +67,7 @@ fn a_pass_that_fails_as_it_settles_says_what_its_batch_took_unmeasured() {
         "a pass cut as it settled didn't say what its batch had taken"
     );
     assert_eq!(
-        (report.batches, report.settled),
+        (report.settles, report.settled),
         (1, 20.0),
         "the settle that failed wasn't counted, nor its seconds"
     );
@@ -85,7 +86,7 @@ fn only_the_batch_a_pass_ended_in_is_said_as_unmeasured() {
         disk.each = 3.0;
         disk.unsettled = unsettled;
         let report = upkeep(disk, stops_after);
-        (report.freed, report.unmeasured, report.batches)
+        (report.freed, report.unmeasured, report.settles)
     };
     assert_eq!(
         ended_in_its_second(Some((2, "it was stopped with the guard")), None),
@@ -106,7 +107,7 @@ fn a_pass_stopped_between_two_takes_says_what_its_batch_took_unmeasured() {
     let report = upkeep(FakeDisk::new(50 * GIB), Some(2));
     assert_eq!(report.end, End::Stopped, "a stop didn't end the pass");
     assert_eq!(
-        (report.freed, report.unmeasured, report.batches),
+        (report.freed, report.unmeasured, report.settles),
         (0, 2 * GIB, 0),
         "a pass stopped before it settled didn't say what its batch had taken"
     );
@@ -127,15 +128,22 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         band: Band::Filling,
         freed: 11,
         unmeasured: 12,
-        batches: 3,
+        settles: 3,
         settled: 4.5,
         due: 5,
         unmeasured_for: None,
         actions: vec![acted("/tmp/one"), acted("/tmp/other")],
     };
+    let paced = Paced {
+        rested: 8.25,
+        strained: 0.75,
+        rests: 2,
+        unlinks: 4100,
+        synced: Some((0.5, 1.5)),
+    };
     let spent = Spent {
         seconds: 9.5,
-        rested: 8.25,
+        paced,
     };
     let beside = Beside {
         at: 1_760_000_000.0,
@@ -162,6 +170,11 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         "settled",
         "seconds",
         "rested",
+        "strained",
+        "rests",
+        "unlinks",
+        "sync_middle",
+        "sync_worst",
         "judged",
         "offered",
         "due",
@@ -169,7 +182,10 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
     let said: Vec<_> = names.iter().map(|name| row[name].as_f64()).collect();
     assert_eq!(
         said,
-        [11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 2.0, 7.0, 5.0].map(Some),
+        [
+            11.0, 12.0, 3.0, 4.5, 9.5, 8.25, 0.75, 2.0, 4100.0, 0.5, 1.5, 2.0, 7.0, 5.0
+        ]
+        .map(Some),
         "a pass's row said a figure of its report or its seconds as another's: {row}"
     );
     assert_eq!(

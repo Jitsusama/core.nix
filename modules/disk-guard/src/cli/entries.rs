@@ -1,6 +1,7 @@
 //! What each line of a guard's journal says as a row of the journal's
 //! text, after when, whose and in what band, which `reads` sets out.
 
+use crate::pace::Paced;
 use crate::units::shown as size;
 use crate::words::span;
 use serde_json::Value;
@@ -70,7 +71,35 @@ fn waited(entry: &Value) -> String {
         1 => format!(" and {} settling once", span(settled)),
         times => format!(" and {} settling {times} times", span(settled)),
     };
-    format!(", {} resting{settling}", span(rested))
+    format!(
+        ", {} resting{}{settling}",
+        span(rested),
+        paced(entry, rested)
+    )
+}
+
+/// What the pacer of the pass `entry` did while it rested `rested`
+/// seconds, in the words its line says it in. A journal from before
+/// passes said so says nothing.
+fn paced(entry: &Value, rested: f64) -> String {
+    let counted = |key: &str| {
+        entry[key]
+            .as_u64()
+            .and_then(|count| usize::try_from(count).ok())
+    };
+    let (Some(rests), Some(unlinks)) = (counted("rests"), counted("unlinks")) else {
+        return String::new();
+    };
+    let paced = Paced {
+        rested,
+        strained: entry["strained"].as_f64().unwrap_or(0.0),
+        rests,
+        unlinks,
+        synced: entry["sync_middle"]
+            .as_f64()
+            .zip(entry["sync_worst"].as_f64()),
+    };
+    paced.said(span)
 }
 
 /// What the pass `entry` left only for a session that lives, where

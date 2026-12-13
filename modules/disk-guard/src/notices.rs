@@ -71,9 +71,9 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
     }
     // A notice says how the guard stands now: on 16 November Joel read that
     // clearing was failing eight minutes after two passes had freed 33 GiB.
-    // So the first pass on that disk that frees some, or finds it no longer
+    // So the first pass on that disk that takes some, or finds it no longer
     // filling, takes it away, whatever passed between; a pass elsewhere, or
-    // one that freed nothing, says nothing of it. A frozen writer's notice,
+    // one that took nothing, says nothing of it. A frozen writer's notice,
     // or a nearly full disk's, goes back in its place.
     if before.failed.is_some() && after.failed.is_none() {
         let fullest = after
@@ -211,10 +211,10 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
     };
     // Plain text: a notification server may show markup as it's written.
     if let Some(failing) = &last.failing {
-        let cleared = if last.freed == 0 {
-            "Nothing cleared".to_owned()
-        } else {
-            format!("Cleared only {}", shown(last.freed))
+        let cleared = match (unmeasured(last), last.freed) {
+            (Some(took), _) => took,
+            (None, 0) => "Nothing cleared".to_owned(),
+            (None, freed) => format!("Cleared only {}", shown(freed)),
         };
         let timing = if failing.timed_out {
             ", one running out of time"
@@ -241,10 +241,10 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
             urgency,
         };
     }
-    let cleared = if last.freed == 0 {
-        format!("Nothing cleared, and only {free} is free")
-    } else {
-        format!("Cleared {}, but only {free} is free", shown(last.freed))
+    let cleared = match (unmeasured(last), last.freed) {
+        (Some(took), _) => format!("{took}, and only {free} is free"),
+        (None, 0) => format!("Nothing cleared, and only {free} is free"),
+        (None, freed) => format!("Cleared {}, but only {free} is free", shown(freed)),
     };
     let what = match last.end.as_str() {
         "exhausted" => format!(
@@ -303,4 +303,12 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
 /// account's, but a disk is named by where it's mounted, never under home.
 fn disk(path: &std::path::Path) -> String {
     named(path, None)
+}
+
+/// What `last` took in a notice's words where it measured nothing freed
+/// and took something all the same: a pass stopped or failed before its
+/// measure isn't said to have cleared nothing.
+fn unmeasured(last: &LastPass) -> Option<String> {
+    (last.freed == 0 && last.unmeasured > 0)
+        .then(|| format!("Took {} as listed, unmeasured", shown(last.unmeasured)))
 }

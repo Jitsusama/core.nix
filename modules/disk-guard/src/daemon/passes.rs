@@ -28,6 +28,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 use std::{fs, io};
 
+mod last_pass;
+
 /// How long a filesystem rests after a pass that fell short, at first and
 /// at most: what was kept is in use or can't be judged, and looking again
 /// at once would only find the same and spend a scan saying so. The worse
@@ -682,7 +684,7 @@ impl Guard {
         let end = self.ended(device, why, &report.end, scan);
         let spent = crate::pass::Spent {
             seconds: started.elapsed().as_secs_f64(),
-            rested: pacer.borrow().rested(),
+            paced: pacer.borrow().so_far(),
         };
         let told = (&report, candidates.as_slice());
         let (failing, left_for_sessions) =
@@ -705,14 +707,7 @@ impl Guard {
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
-        self.remember(LastPass {
-            at: tick.wall,
-            path,
-            band: report.band,
-            end,
-            freed: report.freed,
-            failing,
-        });
+        self.remember(LastPass::of(&report, tick.wall, path, end, failing));
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
@@ -721,15 +716,13 @@ impl Guard {
     }
 
     /// Keeps `last` as the last pass, at work no longer, and as the one
-    /// that failed where it did; a later pass on that disk that freed
+    /// that failed where it did; a later pass on that disk that took
     /// something, or found it better than filling, ends what failed.
     fn remember(&mut self, last: LastPass) {
         self.started.remove(&last.path);
         if last.failing.is_some() {
             self.failed = Some(last.clone());
-        } else if self.failed.as_ref().is_some_and(|failed| {
-            failed.path == last.path && (last.freed > 0 || last.band < Band::Filling)
-        }) {
+        } else if self.failed.as_ref().is_some_and(|failed| last.ends(failed)) {
             self.failed = None;
         }
         self.last = Some(last);

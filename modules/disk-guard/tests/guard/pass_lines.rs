@@ -4,6 +4,8 @@
 //! neither file passes 800 lines.
 
 use disk_guard::band::Band;
+use disk_guard::daemon::LastPass;
+use disk_guard::pace::Paced;
 use disk_guard::pass::{
     Acted, End, Failing, Outcome, Report, Spent, failed_line, failing, told, unheard_line,
     unpaid_line,
@@ -20,7 +22,7 @@ fn report(freed: u64, outcomes: Vec<Outcome>) -> Report {
         band: Band::Filling,
         freed,
         unmeasured: 0,
-        batches: 0,
+        settles: 0,
         settled: 0.0,
         due: 0,
         unmeasured_for: None,
@@ -60,9 +62,24 @@ fn a_pass_that_took_something_says_when_how_many_and_how_much_it_freed() {
 fn took(seconds: f64) -> Spent {
     Spent {
         seconds,
-        rested: 0.0,
+        ..Spent::default()
     }
 }
+
+/// A pass of `seconds` whose pacer rested `rested` of them in one rest
+/// after two thousand unlinks, on a disk it never probed.
+fn resting(seconds: f64, rested: f64) -> Spent {
+    let paced = Paced {
+        rested,
+        rests: 1,
+        unlinks: 2000,
+        ..Paced::default()
+    };
+    Spent { seconds, paced }
+}
+
+/// What the line of a pass that so rested says of its one rest.
+const ONE_REST: &str = " in 1 rest over 2000 unlinks (0.0 s of it waiting out strain)";
 
 // On 11 December a healthy laptop's pass took one install in 568 seconds
 // and was stopped as it settled: its line said it freed nothing in 568
@@ -71,19 +88,93 @@ fn took(seconds: f64) -> Spent {
 fn a_pass_says_where_its_seconds_went_and_what_it_took_unmeasured() {
     let mut report = report(0, vec![Outcome::Reclaimed]);
     report.unmeasured = 681_914_368;
-    report.batches = 3;
+    report.settles = 3;
     report.settled = 61.26;
-    let spent = Spent {
-        seconds: 568.04,
-        rested: 480.0,
+    let line = told(&report, &resting(568.04, 480.0), "2026-12-11 16:55:03");
+    assert_eq!(
+        line,
+        Some(format!(
+            "disk-guard: at 2026-12-11 16:55:03 a pass while filling took 1 of the 1 it \
+             tried, freeing 0 B in 568.0 s: 480.0 s resting{ONE_REST}, 61.3 s settling 3 \
+             times, and 650.3 MiB as listed taken and never measured"
+        ))
+    );
+}
+
+// The status keeps a pass's last word, and a notice and `disk-guard
+// status` read what it took and never measured from there.
+#[test]
+fn the_status_keeps_what_a_pass_freed_and_what_it_never_measured_apart() {
+    let mut report = report(3 << 20, vec![Outcome::Reclaimed]);
+    report.unmeasured = GIB;
+    let last = LastPass::of(
+        &report,
+        7.0,
+        PathBuf::from("/home"),
+        "stopped".to_owned(),
+        None,
+    );
+    assert_eq!(
+        (last.freed, last.unmeasured, last.band, last.at),
+        (3 << 20, GIB, report.band, 7.0),
+        "the status kept other than what a pass freed and what it never measured"
+    );
+    assert_eq!(
+        (last.end.as_str(), last.path),
+        ("stopped", PathBuf::from("/home"))
+    );
+}
+
+// On 13 December an upkeep's line said «1142.5 s resting, 28.0 s
+// settling once», and a pace could not be judged from it: nothing said
+// how many rests, over how many unlinks, how long strain lengthened
+// them, or how the disk felt meanwhile.
+#[test]
+fn a_pass_s_line_says_what_its_pacer_did_while_it_rested() {
+    let mut report = report(0, vec![Outcome::Reclaimed]);
+    report.settles = 1;
+    report.settled = 28.0;
+    let paced = |rests, synced| Paced {
+        rested: 1142.5,
+        strained: 2.5,
+        rests,
+        unlinks: 76_112,
+        synced,
+    };
+    let ends = |paced| {
+        let spent = Spent {
+            seconds: 1251.8,
+            paced,
+        };
+        let line = told(&report, &spent, "then").unwrap();
+        line.split_once(" in 1251.8 s: ")
+            .map(|(_, end)| end.to_owned())
     };
     assert_eq!(
-        told(&report, &spent, "2026-12-11 16:55:03").as_deref(),
-        Some(
-            "disk-guard: at 2026-12-11 16:55:03 a pass while filling took 1 of the 1 it \
-             tried, freeing 0 B in 568.0 s: 480.0 s resting, 61.3 s settling 3 times, and \
-             650.3 MiB as listed taken and never measured"
-        )
+        [
+            ends(paced(38, Some((0.0042, 0.35)))),
+            ends(paced(38, None)),
+            ends(Paced {
+                unlinks: 512,
+                ..Paced::default()
+            }),
+        ],
+        [
+            Some(
+                "1142.5 s resting in 38 rests over 76112 unlinks (2.5 s of it waiting out \
+                 strain, a sync taking 4.2 ms at the middle and 350.0 ms at worst), 28.0 s \
+                 settling once"
+                    .to_owned()
+            ),
+            Some(
+                "1142.5 s resting in 38 rests over 76112 unlinks (2.5 s of it waiting out \
+                 strain), 28.0 s settling once"
+                    .to_owned()
+            ),
+            Some("0.0 s resting in 0 rests over 512 unlinks, 28.0 s settling once".to_owned()),
+        ],
+        "a pass that probed the disk, one that didn't and one that never rested said \
+         otherwise of their pacers"
     );
 }
 
@@ -107,25 +198,20 @@ fn a_pass_whose_tries_all_failed_says_so_too() {
 fn a_pass_in_a_hurry_says_nothing_of_rest_and_settling_under_a_second() {
     let mut report = report(0, vec![Outcome::Reclaimed]);
     report.unmeasured = GIB;
-    report.batches = 1;
+    report.settles = 1;
     report.settled = 0.5;
-    let spent = |rested| Spent {
-        seconds: 2.0,
-        rested,
-    };
     let ends = |rested| {
-        let line = told(&report, &spent(rested), "then").unwrap();
+        let line = told(&report, &resting(2.0, rested), "then").unwrap();
         line.split_once(" in 2.0 s").map(|(_, end)| end.to_owned())
     };
     assert_eq!(
         [ends(0.25), ends(0.5)],
         [
             Some(", and 1.0 GiB as listed taken and never measured".to_owned()),
-            Some(
-                ": 0.5 s resting, 0.5 s settling once, and 1.0 GiB as listed taken and never \
-                 measured"
-                    .to_owned()
-            ),
+            Some(format!(
+                ": 0.5 s resting{ONE_REST}, 0.5 s settling once, and 1.0 GiB as listed taken \
+                 and never measured"
+            )),
         ],
         "a pass's line said other than nothing of 0.75 s resting and settling, and both of 1 s"
     );
@@ -138,14 +224,12 @@ fn a_pass_in_a_hurry_says_nothing_of_rest_and_settling_under_a_second() {
 fn a_pass_that_never_settled_says_its_rest_alone() {
     let mut report = report(0, vec![Outcome::Reclaimed]);
     report.unmeasured = GIB;
-    let spent = Spent {
-        seconds: 700.0,
-        rested: 600.0,
-    };
-    let line = told(&report, &spent, "then").unwrap();
+    let line = told(&report, &resting(700.0, 600.0), "then").unwrap();
+    let rest =
+        format!(": 600.0 s resting{ONE_REST}, and 1.0 GiB as listed taken and never measured");
     assert_eq!(
         line.split_once(" in 700.0 s").map(|(_, end)| end),
-        Some(": 600.0 s resting, and 1.0 GiB as listed taken and never measured"),
+        Some(rest.as_str()),
         "a pass that rested and never settled said other than its rest"
     );
 }
@@ -273,6 +357,47 @@ fn what_freed_something_failed_at_nothing_or_ran_while_healthy_isnt_an_error() {
     let mut healthy = report(0, vec![Outcome::Failed("nix ran past 600s".to_string())]);
     healthy.band = Band::Healthy;
     assert_eq!(failing(&healthy), None, "upkeep on a healthy disk");
+}
+
+// A routine pass measures once for many batches, so one stopped before
+// that has taken much and measured nothing: by reading, a producers'
+// pass on a filling disk that took 300 folders, had one delete refused
+// and was stopped by a switch would have left an error line saying it
+// freed nothing beside its own line of hundreds of MiB taken.
+#[test]
+fn a_filling_pass_that_took_without_measuring_isnt_said_to_have_freed_nothing() {
+    let refusal = || vec![Outcome::Reclaimed, Outcome::Failed("refused".to_string())];
+    let mut stopped = report(0, refusal());
+    stopped.unmeasured = GIB / 2;
+    assert_eq!(
+        failing(&stopped),
+        None,
+        "a pass that took 512 MiB and never measured it read as one that took nothing"
+    );
+    let late = || {
+        vec![
+            Outcome::Reclaimed,
+            Outcome::Failed("nix ran past 600s".to_string()),
+        ]
+    };
+    let mut unmeasured = report(0, late());
+    unmeasured.unmeasured = GIB / 2;
+    let told = failing(&unmeasured).expect("a delete timing out is failing");
+    assert_eq!(
+        failed_line(&told, &unmeasured, "2026-12-13 15:40:00"),
+        "disk-guard: error: at 2026-12-13 15:40:00 a pass while filling took 512.0 MiB as \
+         listed and measured none of it: 1 of the 2 it tried failed, one timing out; the \
+         last: nix ran past 600s"
+    );
+    let mut partly = report(3 * GIB, late());
+    partly.unmeasured = GIB / 2;
+    let told = failing(&partly).expect("a delete timing out is failing");
+    assert_eq!(
+        failed_line(&told, &partly, "2026-12-13 15:40:00"),
+        "disk-guard: error: at 2026-12-13 15:40:00 a pass while filling freed only 3.0 GiB, \
+         with 512.0 MiB more as listed taken and never measured: 1 of the 2 it tried failed, \
+         one timing out; the last: nix ran past 600s"
+    );
 }
 
 // On 14 November two switches each rooted paths a pass had listed as

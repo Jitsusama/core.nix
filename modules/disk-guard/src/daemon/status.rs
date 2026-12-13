@@ -145,9 +145,8 @@ pub struct FilesystemStatus {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub waiting: bool,
     /// Whether a writers' hold stands over this disk with no clear Joel
-    /// asked for at work on it, from which each measure works out
-    /// `waiting` again, since a heartbeat's measure can move the band
-    /// either way.
+    /// asked for at work on it, from which each measure works out `waiting`
+    /// again, since a heartbeat's measure can move the band either way.
     #[serde(skip)]
     pub held: bool,
 }
@@ -259,6 +258,8 @@ pub struct LastPass {
     pub band: Band,
     pub end: String,
     pub freed: u64,
+    /// What it took, as listed, and never measured.
+    pub unmeasured: u64,
     /// How it went wrong, if it's a pass that ought to be told.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failing: Option<crate::pass::Failing>,

@@ -1,6 +1,7 @@
 use crate::odd;
 use disk_guard::band::Band;
 use disk_guard::journal::{Journal, Journaled, Line, Passed};
+use disk_guard::pace::Paced;
 use disk_guard::pass::SessionKept;
 use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::{Candidate, Class};
@@ -41,7 +42,12 @@ fn passed(left_for_sessions: Option<SessionKept>) -> Line {
         freed: 1 << 30,
         unmeasured: 1 << 20,
         seconds: 42.5,
-        rested: 30.0,
+        paced: Paced {
+            rested: 30.0,
+            rests: 1,
+            unlinks: 2000,
+            ..Paced::default()
+        },
         settled: 9.5,
         batches: 2,
         why: "reach",

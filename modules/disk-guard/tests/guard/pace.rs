@@ -93,7 +93,50 @@ fn a_paced_pass_rests_after_each_batch_of_files() {
     // And one asked for.
     pacer.rest();
     crate::assert_exactly(clock.at(), 90.0);
-    crate::assert_exactly(pacer.rested(), 90.0);
+    crate::assert_exactly(pacer.so_far().rested, 90.0);
+}
+
+// On 13 December an upkeep rested 1,142 of its 1,252 seconds, and
+// nothing said how many rests that was, over how many unlinks, whether
+// strain lengthened any, or how the disk felt to the probe.
+#[test]
+fn a_pacer_says_its_rests_its_unlinks_its_wait_on_strain_and_how_its_syncs_went() {
+    // Slow for the first hundred seconds, as a commit of a big delete
+    // is, and half as slow for the hundred after.
+    let half = Duration::from_millis(50);
+    let (mut pacer, _, _) = paced(
+        3,
+        Some(|at| match at {
+            at if at <= 100.0 => SLOW,
+            at if at <= 200.0 => Duration::from_millis(50),
+            _ => QUICK,
+        }),
+        never,
+    );
+    for _ in 0..7 {
+        pacer.unlinked();
+    }
+    let done = pacer.so_far();
+    // The first rest lasts until two calm minutes follow the last slow
+    // sync at 100, the second its own thirty seconds: 251 syncs, 100 of
+    // them slow, 100 half as slow and 51 quick.
+    assert_eq!(
+        (done.rests, done.unlinks, done.synced),
+        (2, 7, Some((half.as_secs_f64(), SLOW.as_secs_f64()))),
+        "a pacer miscounted its rests or unlinks, or misread its probe's syncs"
+    );
+    crate::assert_exactly(done.rested, 251.0);
+    crate::assert_exactly(done.strained, 191.0);
+}
+
+#[test]
+fn a_pacer_that_never_rested_says_its_unlinks_and_no_sync() {
+    let (mut pacer, _, _) = paced(3, Some(|_| QUICK), never);
+    pacer.unlinked();
+    pacer.unlinked();
+    let done = pacer.so_far();
+    assert_eq!((done.rests, done.unlinks, done.synced), (0, 2, None));
+    crate::assert_exactly(done.rested + done.strained, 0.0);
 }
 
 #[test]
@@ -242,7 +285,7 @@ fn a_pacer_beats_while_it_waits_on_work_and_hands_back_its_answer() {
     });
     assert_eq!(answer, Ok(42));
     assert!(beats.get() > 0, "it never beat as it waited");
-    crate::assert_exactly(pacer.rested(), 0.0);
+    crate::assert_exactly(pacer.so_far().rested, 0.0);
 }
 
 #[test]
@@ -307,5 +350,5 @@ fn a_hurried_pacer_never_rests_but_keeps_beating() {
     // Only the test moved the clock.
     crate::assert_exactly(clock.at(), 30.0);
     assert_eq!(beats.get(), 2, "at ten and twenty seconds");
-    crate::assert_exactly(pacer.rested(), 0.0);
+    crate::assert_exactly(pacer.so_far().rested, 0.0);
 }
