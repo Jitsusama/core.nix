@@ -472,11 +472,14 @@ QtObject {
         const said = Date.UTC(2026, 11, 13, 5, 25, 36);
         const came = Date.UTC(2026, 11, 13, 19, 19, 0);
         const here = { word: "here", since: came, stillFrom: said + 10 * minute };
-        // A key heard in five of the minutes since they came back, unless a
+        // A tally of keys heard in minutes that lie so many (`ago`) before
+        // `now`, and a key heard in each of the five up to `now` unless a
         // case says another tally.
+        const minuteOf = at => Math.floor(at / minute);
+        const lately = (since, now, ago) => ({ since,
+            keyed: (ago ?? [4, 3, 2, 1, 0]).map(one => minuteOf(now) - one) });
         const back = (still, marked, now, heard) => AwayKeys.back(still,
-            heard === undefined ? { since: still?.since, minutes: 5, last: 0 } : heard, marked,
-            now);
+            heard === undefined ? lately(still?.since, now) : heard, marked, now);
         Expect.same("keys back in use ten minutes after a stillness say him back over a "
             + "mark said before they came back, from the tenth minute on and not before",
             [back(here, said, came + 10 * minute - 1), back(here, said, came + 10 * minute),
@@ -503,28 +506,44 @@ QtObject {
         // after a stillness, one inside ten minutes of it and one past the
         // tenth minute made it, so a mouse nudged three times in a night
         // took the mark off, and every bell rang until morning (HBZALA,
-        // 2026-12-13). So a key must have come in five of the minutes since
-        // they came back, which hands at the keys give and a nudge doesn't.
-        const tally = (minutes, since) => ({ since: since ?? came, minutes, last: 0 });
-        Expect.same("keys heard in fewer than five of the minutes since they came back, or "
-            + "heard only of another coming back or of none, say nothing of him back",
-            [back(here, said, came + 60 * minute, tally(4)),
-                back(here, said, came + 60 * minute, tally(5)),
-                back(here, said, came + 60 * minute, tally(40, came - minute)),
-                back(here, said, came + 60 * minute, null),
-                back(here, said, came + 60 * minute, {})], [0, came, 0, 0, 0]);
+        // 2026-12-13). So a key must have come in five minutes, which hands
+        // at the keys give and a nudge doesn't; and in five of the last ten,
+        // since counted over all the minutes since they came back, six
+        // touches nine minutes apart gave five as well, and so did five
+        // minutes of his own keys with one stray touch ten minutes after he
+        // left (a council, 2026-12-13).
+        const hour = came + 60 * minute;
+        Expect.same("keys heard in fewer than five of the last ten minutes, or heard only "
+            + "of another coming back or of none, say nothing of him back",
+            [back(here, said, hour, lately(came, hour, [3, 2, 1, 0])),
+                back(here, said, hour, lately(came, hour, [9, 7, 5, 3, 0])),
+                back(here, said, hour, lately(came, hour, [10, 7, 5, 3, 0])),
+                back(here, said, hour, lately(came, hour, [45, 36, 27, 18, 9, 0])),
+                back(here, said, hour, lately(came, hour, [15, 14, 13, 12, 11, 0])),
+                back(here, said, hour, lately(came, hour, [3, 2, 1, 0, -1])),
+                back(here, said, hour, lately(came - minute, hour)),
+                back(here, said, hour, { since: came, keyed: 5 }),
+                back(here, said, hour, { since: came, minutes: 5, last: 0 }),
+                back(here, said, hour, null), back(here, said, hour, {})],
+            [0, came, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
-        const none = { since: 0, minutes: 0, last: 0 };
+        const second = heard(first, here, came + 2 * minute);
+        const none = { since: 0, keyed: [] };
         Expect.same("a key is counted once for the minute it comes in, from the first since "
-            + "his keys came back, and anew once they come back again",
-            [first, heard(first, here, came + minute + 59999),
-                heard(first, here, came + 2 * minute).minutes,
-                heard(heard(first, here, came + 2 * minute), here, came + 9 * minute).minutes,
-                heard(tally(7), { word: "here", since: came + 90 * minute }, came + 91 * minute)
-                    .minutes],
-            [{ since: came, minutes: 1, last: Math.floor((came + minute) / minute) }, first, 2, 3,
-                1]);
+            + "his keys came back, whichever order the minutes are heard in, only the "
+            + "minutes of the last ten are kept, and all begin anew once they come back again",
+            [first, heard(first, here, came + minute + 59999), second.keyed,
+                heard(second, here, came + minute + 30000), heard(second, here, came).keyed,
+                heard(second, here, came + 11 * minute).keyed,
+                heard(second, here, came + 12 * minute).keyed,
+                heard(second, { word: "here", since: came + 90 * minute }, came + 91 * minute)],
+            [{ since: came, keyed: [minuteOf(came + minute)] }, first,
+                [minuteOf(came + minute), minuteOf(came + 2 * minute)], second,
+                [minuteOf(came + minute), minuteOf(came + 2 * minute), minuteOf(came)],
+                [minuteOf(came + 2 * minute), minuteOf(came + 11 * minute)],
+                [minuteOf(came + 12 * minute)],
+                { since: came + 90 * minute, keyed: [minuteOf(came + 91 * minute)] }]);
         Expect.same("a key while his keys are said still, in a shell that has seen no "
             + "stillness, or at a time that is none is counted for no coming back",
             [heard(first, { word: "still", since: came, stillFrom: 0 }, came + minute),
