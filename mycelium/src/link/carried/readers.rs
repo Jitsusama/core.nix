@@ -51,18 +51,23 @@ pub(super) struct Readers {
     /// Where the taking of a run's input says it takes one more
     /// piece, for the link to say so to its node.
     takes: mpsc::Sender<u64>,
+    /// The machine the link reaches, which a piece its node said
+    /// out of turn is told by.
+    machine: String,
 }
 
 impl Readers {
     /// Readers of nothing yet, which say each piece of a lend, of a
     /// run and of a session's entries through `lending`, `running`
     /// and `entering`, and through `takes` each time a fed run takes
-    /// one more piece of its input.
+    /// one more piece of its input, for the link that reaches
+    /// `machine`.
     pub(super) fn new(
         lending: mpsc::Sender<(u64, Option<Lent>)>,
         running: mpsc::Sender<(u64, Option<Ran>)>,
         entering: mpsc::Sender<(u64, Option<Entered>)>,
         takes: mpsc::Sender<u64>,
+        machine: &str,
     ) -> Self {
         Self {
             reading: JoinSet::new(),
@@ -74,6 +79,7 @@ impl Readers {
             unfed: HashMap::new(),
             feeds: HashMap::new(),
             takes,
+            machine: machine.to_owned(),
         }
     }
 
@@ -174,7 +180,8 @@ impl Readers {
     /// handed as `ask`, without waiting. One for a run that isn't
     /// fed, or that ended or was let go, is dropped; one out of
     /// turn, before the link said it takes one, lets its run go,
-    /// which says why as its end.
+    /// which says why as its end, naming the link by the machine
+    /// it reaches.
     fn fed(&mut self, ask: u64, piece: Feed) {
         let Some(feeding) = self.feeds.get_mut(&ask) else {
             return;
@@ -186,8 +193,8 @@ impl Readers {
         }
         self.let_go(ask);
         let running = self.running.clone();
+        let stopped = Ran::Failed(fed::out_of_the_nodes_turn(&self.machine));
         self.reading.spawn(async move {
-            let stopped = Ran::Failed(fed::out_of_the_nodes_turn());
             // The connection may have closed; then nobody needs telling.
             let _ = running.send((ask, Some(stopped))).await;
         });
