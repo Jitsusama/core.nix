@@ -15,6 +15,8 @@ use std::time::Duration;
 use tokio::io::AsyncWrite;
 use tokio::time::Instant;
 
+mod for_a_hold;
+
 /// How long, by when it was sent, a message held back from the other end
 /// stays held and kept for the next link: an hour. A worker's link holds
 /// back nearly every message, about 25,000 a day on a busy machine, so a
@@ -70,6 +72,8 @@ pub(in crate::link) struct HeldBack {
     set_aside: usize,
     /// When the log last said how many wait, by the link's clock.
     waits_said: Option<Instant>,
+    /// What is held for a machine a reach holds ([`HeldBy::Hold`]).
+    for_a_hold: for_a_hold::Counts,
 }
 
 /// The most words a link reads again each minute while they wait on
@@ -123,6 +127,10 @@ enum HeldBy {
     /// for ([`HeldBack::wait`]) and not on where a peer lives: read
     /// again with the minute alone, as one kept whole is.
     Waits,
+    /// Its file, as it is held for a machine a reach holds
+    /// ([`HeldBack::hold_for_a_hold`]): read again with the minute
+    /// alone, and set aside by no hour while it is held so.
+    Hold,
 }
 
 impl HeldBack {
@@ -169,7 +177,7 @@ impl HeldBack {
     /// known for ([`HeldBy::Waits`]), which wait for the minute.
     fn judged_at_a_move(&self) -> Vec<String> {
         (self.held.iter())
-            .filter(|(_, by)| !matches!(by, HeldBy::Whole | HeldBy::Waits))
+            .filter(|(_, by)| !matches!(by, HeldBy::Whole | HeldBy::Waits | HeldBy::Hold))
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -186,7 +194,7 @@ impl HeldBack {
     ) -> Option<bool> {
         match self.held.get_mut(id)? {
             HeldBy::Aim(aim) => Some(lives.aimed(aim, earlier)),
-            HeldBy::Unread | HeldBy::Handed | HeldBy::Whole | HeldBy::Waits => None,
+            HeldBy::Unread | HeldBy::Handed | HeldBy::Whole | HeldBy::Waits | HeldBy::Hold => None,
         }
     }
 
@@ -303,6 +311,7 @@ impl HeldBack {
         match &by {
             Some(HeldBy::Aim(aim)) => self.kept -= aim.weight(),
             Some(HeldBy::Waits) => self.waiting -= 1,
+            Some(HeldBy::Hold) => self.for_a_hold.let_go(),
             Some(HeldBy::Unread | HeldBy::Handed | HeldBy::Whole) | None => {}
         }
         by
@@ -325,14 +334,19 @@ impl HeldBack {
     /// wasn't sent since `since`. Counts each it set aside in `aside`,
     /// for the log: one judged again and set aside again is counted
     /// again. None this link was handed and no catch-up of its has
-    /// judged ([`HeldBy::Handed`]) is set aside: it stays held, for
-    /// the record to name.
+    /// judged ([`HeldBy::Handed`]) is set aside, and one held for a
+    /// machine a reach holds ([`HeldBy::Hold`]) only where it wasn't
+    /// sent since `since` either, past which no record names it: it
+    /// stays held till then, for the record to name.
     fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
+        let past = |id: &str, by: &HeldBy| match by {
+            HeldBy::Handed => false,
+            HeldBy::Hold => !store::folders::sent_since(id, since),
+            _ => !store::folders::sent_since(id, held_since),
+        };
         let aged: Vec<String> = (self.held.iter())
-            .filter(|(_, by)| !matches!(by, HeldBy::Handed))
-            .map(|(id, _)| id)
-            .filter(|id| !store::folders::sent_since(id, held_since))
-            .cloned()
+            .filter(|(id, by)| past(id, by))
+            .map(|(id, _)| id.clone())
             .collect();
         for id in aged {
             let by = self.dropped(&id);
@@ -476,12 +490,17 @@ impl<S: Store> End<S> {
         moved: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let began = self.hold_began();
         if !moved || self.held_back.is_empty() {
             return Ok(());
         }
         self.held_back.judged = true;
         let held = self.held_back.judged_at_a_move();
-        self.send_messages(held, writing, true).await
+        self.send_messages(held, writing, true).await?;
+        if began {
+            self.keep_held_back(false);
+        }
+        Ok(())
     }
 
     /// Keeps the messages held back from the other end for the next link
@@ -516,6 +535,7 @@ impl<S: Store> End<S> {
         if let Some(line) = line {
             said!("{line}");
         }
+        self.say_what_a_hold_holds();
         if ending {
             self.say_what_is_let_go();
         } else {
