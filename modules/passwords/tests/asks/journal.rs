@@ -26,7 +26,7 @@ done
 "#;
 
 /// What ERRING says of a release, in words of its own.
-const ITS_OWN: &str = "words of the manager's own";
+const ITS_OWN: &str = "words the manager chose";
 
 /// A manager that lists nothing and answers a release with an error
 /// in words of its own.
@@ -87,7 +87,7 @@ fn a_managers_own_error_is_a_notice_and_none_of_its_words_reach_the_journal() {
     // its may carry a secret, and its own no is an everyday end: a
     // prompt left alone is said so.
     let id = "4523456789abcdef0123456789abcdef";
-    let erring = ERRING.replace("\"$1\"", &format!("'{ITS_OWN}'"));
+    let erring = ERRING.replace("$1", ITS_OWN);
     let (failed, logged) = failed_under("asks-journal-erring", &erring, id);
     assert_eq!(
         failed,
