@@ -321,23 +321,30 @@ enum Unserved {
 
 /// Who an ask is by, for what, to run what, and where, as a line to
 /// the journal says them. Each is its asker's to write and of any
-/// length, so each is held to a length of its own: cut as one line
-/// alone, a session padded past a line's most left out all that
-/// follows it (a council, 2026-12-13).
-fn named(ask: &Ask) -> String {
+/// length, so each is said in quotes and held to a share of the
+/// line of its own: cut as one line alone, a session padded past a
+/// line's most left out all that follows it, and said bare, one
+/// that held the words between the four read as the engine's own
+/// item, command and tree (two councils, 2026-12-13). It runs in
+/// its tree, or kept from this machine's home for the machine it
+/// was asked on.
+fn who_what_where(ask: &Ask) -> String {
+    let place = match &ask.from {
+        Some(machine) => format!("apart, for {}", told::quoted(machine, told::MOST_PLACE)),
+        None => format!("in {}", told::quoted(&ask.tree, told::MOST_PLACE)),
+    };
     format!(
-        "{} for {} to run {} {}",
-        told::part(&ask.session),
-        told::part(&ask.item),
-        told::part(&format!("{:?}", ask.argv)),
-        told::part(&ask.place())
+        "{} for {} to run {} {place}",
+        told::quoted(&ask.session, told::MOST_SESSION),
+        told::quoted(&ask.item, told::MOST_ITEM),
+        told::command(&ask.argv, told::MOST_COMMAND)
     )
 }
 
 /// What the journal is told of an ask as it's taken in, in words: who
 /// asked, for what, to run what, and where.
 fn asked(ask: &Ask) -> String {
-    format!("{} asked by {}", ask.id, named(ask))
+    format!("{} asked by {}", ask.id, who_what_where(ask))
 }
 
 /// What takes a line of the engine's own, with its level.
@@ -763,7 +770,7 @@ impl Engine {
         let ask = &one.ask;
         self.tell(
             6,
-            &format!("{} released by grant to {}", ask.id, named(ask)),
+            &format!("{} released by grant to {}", ask.id, who_what_where(ask)),
         );
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;

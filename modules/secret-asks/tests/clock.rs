@@ -6,6 +6,7 @@
 //! the yes is for (swapped/mod.rs); and so the lines it says to the
 //! journal can be read as it says them (journal/mod.rs).
 
+mod fields;
 mod journal;
 mod piped;
 mod swapped;

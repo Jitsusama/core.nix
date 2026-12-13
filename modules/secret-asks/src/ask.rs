@@ -183,15 +183,6 @@ impl Ask {
         said
     }
 
-    /// Where it runs, as the journal says it: in its tree, or kept from
-    /// this machine's home for the machine it was asked on.
-    pub fn place(&self) -> String {
-        match &self.from {
-            Some(machine) => format!("apart, for {machine}"),
-            None => format!("in {}", self.tree),
-        }
-    }
-
     /// When it ends unanswered.
     pub fn ends_ms(&self) -> i64 {
         self.asked_ms + WAITS_MS
@@ -291,10 +282,8 @@ mod tests {
         assert_eq!(ask.from.as_deref(), Some("room-8.example"));
         assert_eq!(ask.tree, "", "it was given a tree");
         assert_eq!(ask.said(), elsewhere, "it didn't read back as said");
-        assert_eq!(ask.place(), "apart, for room-8.example");
         let here = Ask::read(ID, &said().to_string()).expect("the ask reads");
         assert_eq!(here.from, None);
-        assert_eq!(here.place(), "in /tmp/tree");
     }
 
     #[test]
