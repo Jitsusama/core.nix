@@ -7,17 +7,16 @@ use std::time::{Duration, Instant};
 
 use rustix::io::Errno;
 
+use crate::client::connected::tried_until;
+
 /// Makes `connect` until it is taken or fails, giving up at `until`
-/// and telling `waits` before each try how long that try may wait:
-/// until the fix, one try, since nothing on main makes a connect
-/// again or bounds one, so each case builds on main's code.
+/// and telling `waits` before each try how long that try may wait.
 fn tried(
     until: Instant,
     waits: impl Fn(Duration) -> io::Result<()>,
-    mut connect: impl FnMut() -> Result<(), Errno>,
+    connect: impl FnMut() -> Result<(), Errno>,
 ) -> io::Result<()> {
-    waits(until.saturating_duration_since(Instant::now()))?;
-    Ok(connect()?)
+    tried_until(until, waits, connect)
 }
 
 // A connect that was interrupted is made again, and taken then.
