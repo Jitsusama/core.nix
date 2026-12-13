@@ -193,6 +193,11 @@ export interface WaitParams {
 /** What mesh_wait says, and whether it wrote anything. */
 export interface WaitOutcome {
 	readonly text: string;
+	/**
+	 * What it answers instead where the item it kept reached nobody: on a
+	 * machine no launcher reads, with the person's steward told nothing.
+	 */
+	readonly unreached?: string;
 	readonly items: readonly WaitingItem[];
 	readonly written: boolean;
 	/** The item it kept, and whether one of its name waited before it. */
@@ -224,6 +229,15 @@ export function markOwnerRunning(waiting: Waiting, running: boolean): void {
 		// Said again at this session's next start or end.
 	}
 }
+
+/**
+ * What an item's answer says where it reached nobody. On 13 December a
+ * session heading its own quest on a worker machine laid two that no
+ * launcher read and no steward was told of, for six hours, each
+ * answered "The launcher shows it in Needs You now".
+ */
+const UNREACHED =
+	"It is kept on this machine alone, where no launcher reads it, and nothing told the person's steward of it, so it has reached nobody: lay it with show_person and its choices, which reaches their list from here. Settle this one with done: true.";
 
 /** Add, replace or settle one item. */
 export function waitOnPerson(
@@ -360,8 +374,10 @@ export function waitOnPerson(
 	const unjudged = existsSync(verdictsFile(waiting.folder))
 		? ""
 		: unjudgedOf(item.ready ? undefined : readyWhen, doneWhen);
+	const head = `${replaced ? "Replaced" : "Kept"} ${id} as waiting on the person: ${item.title} (${item.minutes} min).`;
 	return {
-		text: `${replaced ? "Replaced" : "Kept"} ${id} as waiting on the person: ${item.title} (${item.minutes} min). The launcher shows it${item.ready ? " in Needs You now, since it is ready" : " under Later until it is ready"}, and it clears itself once ${saidOf(doneWhen)}. Settle it sooner with done: true.${unjudged}`,
+		text: `${head} The launcher shows it${item.ready ? " in Needs You now, since it is ready" : " under Later until it is ready"}, and it clears itself once ${saidOf(doneWhen)}. Settle it sooner with done: true.${unjudged}`,
+		unreached: `${head} ${UNREACHED}`,
 		items,
 		written: true,
 		kept: { item, again: replaced },

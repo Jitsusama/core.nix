@@ -456,7 +456,11 @@ export function registerTools(
 				);
 			}
 			const outcome = waitOnPerson(at.waiting, params);
-			return answer(outcome.text + (await waitTold(at, outcome)), {
+			const told = await waitTold(at, outcome);
+			// No launcher reads such a machine: only the steward's line reaches.
+			const alone = looksCross() && !told.reached;
+			const text = (alone ? outcome.unreached : undefined) ?? outcome.text;
+			return answer(text + told.note, {
 				written: outcome.written,
 				items: outcome.items,
 			});

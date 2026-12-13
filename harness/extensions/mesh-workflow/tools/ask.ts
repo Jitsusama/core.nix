@@ -654,7 +654,8 @@ export async function looksTakenBack(
 /**
  * Tell the steward what mesh_wait just did, where it kept or settled
  * an item: answers what to add to the tool's answer, which is nothing
- * unless a line couldn't go as it should.
+ * unless a line couldn't go as it should, and whether an item it kept
+ * reached the steward, by this line or by one that stands from before.
  */
 export async function waitTold(
 	at: Local,
@@ -662,7 +663,7 @@ export async function waitTold(
 		readonly kept?: { readonly item: WaitingItem; readonly again: boolean };
 		readonly settled?: WaitingItem;
 	},
-): Promise<string> {
+): Promise<{ readonly note: string; readonly reached: boolean }> {
 	const { kept, settled } = did;
 	const of = (item: WaitingItem) => askOfToDo(item.quest, item.id);
 	const said = kept
@@ -681,5 +682,10 @@ export async function waitTold(
 					closes(at, of(settled), { settles: true }, settled.title),
 				)
 			: {};
-	return said.note ? ` ${said.note}` : "";
+	const reached =
+		kept !== undefined &&
+		(said.message !== undefined ||
+			(at.asks !== undefined &&
+				standingAsk(at, at.asks, of(kept.item)) !== undefined));
+	return { note: said.note ? ` ${said.note}` : "", reached };
 }
