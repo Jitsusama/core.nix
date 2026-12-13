@@ -46,8 +46,10 @@ impl Fed {
     /// more go, one read after that piece went lets the next go, and
     /// one for a run that ended or was let go lets none.
     pub(super) fn takes<T>(&self, ask: u64, unanswered: &HashMap<u64, T>) {
-        let answered = !unanswered.contains_key(&ask);
-        if let Some(turn) = self.0.get(&ask).filter(|_| answered) {
+        if unanswered.contains_key(&ask) {
+            return;
+        }
+        if let Some(turn) = self.0.get(&ask) {
             let _ = turn.try_send(());
         }
     }
