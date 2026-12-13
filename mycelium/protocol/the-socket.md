@@ -8903,7 +8903,16 @@ carried. The node asks no look again; whoever was refused does.
 The look the node keeps taking at the fences its sessions show goes
 by the same eight and begins no second while its last was given up
 on and has not answered, so it keeps one place at the most and the
-fences it saw before stand. The log says the first look given up
+fences it saw before stand. The look the person's carry takes at
+the process of the session it carries (A Held Session) goes by the
+same eight too, is waited for five seconds and no longer, and
+begins no second for a session while the last for it was given up
+on and has not answered; refused a look, that carry is not
+refused: it goes on with its proof failed, as past its five
+seconds, and the log's line of that carry says why in the words
+an ask refused a look is told, ending at why: nobody asked for the
+line, so it says nothing of when asking again works. The log says
+the first look given up
 on, that all eight are, and, at the first look begun once none is
 out, that all have answered. It counts the asks to which no place
 came, saying the first and then each doubling of the count, as
