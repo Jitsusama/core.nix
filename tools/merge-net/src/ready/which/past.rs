@@ -83,6 +83,10 @@ const NEAR: usize = 10;
 const CHECK: &str = "(4) not run here: `cargo check --all-targets` in mycelium/ on that tree is \
      its writer's to run and to say with its end";
 
+/// Why the fourth term isn't run for a head a gate before it
+/// refused: it compiles for minutes, and the head is asked again.
+const REFUSED: &str = "a gate before it refused the head in this ask, and it is run once none does";
+
 /// Why the old-words list's program is still to run after a run
 /// that stands.
 const LISTED: &str = "main having moved the old-words list, which that program holds to files \
@@ -587,14 +591,18 @@ fn read(
 /// the folder. Where git couldn't be read the head is told that, and
 /// whether a run stands is its writer's to read. What it owes is a
 /// merge's tree that doesn't compile, by the check run here
-/// (`check.rs`).
+/// (`check.rs`), which is run only where the gates before it let the
+/// head by, as `stands` says.
 pub fn here(
     repo: &Path,
     at: (&str, &str),
     files: &[String],
     named: &dyn Fn(&str) -> Option<OsString>,
+    stands: bool,
 ) -> Result<Option<String>, String> {
-    over(repo, at, files, named, &check::ran)
+    let refused = |_: &Merge| Checked::Unrun(REFUSED.to_owned());
+    let runs: Runs = if stands { &check::ran } else { &refused };
+    over(repo, at, files, named, runs)
 }
 
 /// [`here`], the fourth term asked of `runs`.

@@ -89,7 +89,11 @@ fn the_merges_folder_is_laid_afresh_and_alone_and_the_check_run_in_it() {
     let seen = fs::read_to_string(laid.root.join("seen")).unwrap_or_default();
     let lands = crate::ready::merged::lands_as(&laid.repo, &laid.main, &laid.head).unwrap();
     let top = git_in(&laid.repo, &["rev-parse", "--show-toplevel"]);
+    // The shell says its folder as the disk has it, and the target's
+    // as it was handed, which a temporary folder behind a link tells
+    // apart.
     let root = fs::canonicalize(&laid.root).unwrap();
+    let handed_as = std::path::absolute(&laid.root).unwrap();
     laid.remove();
     assert!(
         matches!(checked, Ok(Checked::Passed(_))),
@@ -110,7 +114,7 @@ fn the_merges_folder_is_laid_afresh_and_alone_and_the_check_run_in_it() {
             &files[1],
             &files[2],
             &files[3],
-            root.join("target").to_str().unwrap(),
+            handed_as.join("target").to_str().unwrap(),
             "no session",
         ],
         "the check didn't run in the merge's folder, laid afresh with the files of both \
@@ -127,8 +131,10 @@ fn each_end_is_read_as_what_it_is() {
         [
             read(Some(0), 3, said),
             read(Some(124), 3, said),
+            read(Some(137), 900, said),
             read(Some(137), 3, said),
             read(Some(90), 3, said),
+            read(Some(101), 3, said),
             read(Some(1), 3, ""),
             read(None, 3, said),
         ],
@@ -137,7 +143,17 @@ fn each_end_is_read_as_what_it_is() {
             stopped(),
             stopped(),
             Checked::Unrun(
+                "what ran it was killed after 3 s, short of its 900, as a machine out of \
+                 memory kills"
+                    .to_owned()
+            ),
+            Checked::Unrun(
                 "cargo couldn't fetch the crates that tree's lock names: error: no such crate"
+                    .to_owned()
+            ),
+            Checked::Unrun(
+                "cargo ended 101 in 3 s and named no line of that tree an error lies at, as \
+                 a machine short of memory or disk ends it: error: no such crate"
                     .to_owned()
             ),
             Checked::Unrun(
@@ -156,7 +172,10 @@ fn a_failed_check_says_cargos_last_error_lines_bounded_in_count_and_bytes() {
     let wrong = [1, 2, 3, 4, 5, 6]
         .map(|number| format!("error[E{number}]: wrong\n  --> src/a.rs:{number}:1\n   |\n"))
         .concat();
-    let said = format!("   Compiling mycelium v0.1.0\n{wrong}warning: {long}\nerror: {long}\n");
+    let said = format!(
+        "   Compiling mycelium v0.1.0\n{wrong}warning: {long}\n  --> src/w.rs:1:1\nerror: \
+         {long}\n  --> src/b.rs:9:9\nerror: could not compile `mycelium` (lib)\n"
+    );
     let failed = read(Some(101), 40, &said);
     let kept = format!("error: {}", "\u{e9}".repeat(96));
     assert_eq!(
@@ -164,20 +183,98 @@ fn a_failed_check_says_cargos_last_error_lines_bounded_in_count_and_bytes() {
         Checked::Failed {
             seconds: 40,
             said: format!(
-                "--> src/a.rs:3:1; error[E4]: wrong; --> src/a.rs:4:1; error[E5]: wrong; \
-                 --> src/a.rs:5:1; error[E6]: wrong; --> src/a.rs:6:1; {kept}"
+                "error[E4]: wrong; --> src/a.rs:4:1; error[E5]: wrong; --> src/a.rs:5:1; \
+                 error[E6]: wrong; --> src/a.rs:6:1; {kept}; --> src/b.rs:9:9"
             ),
         },
-        "a failed check didn't say the last eight lines that name an error or where one \
-         lies, each cut to 200 bytes at a whole letter"
+        "a failed check didn't say the last eight lines that name an error with where it \
+         lies, each cut to 200 bytes at a whole letter, and no warning's place"
     );
+}
+
+#[test]
+fn only_an_error_of_the_trees_own_is_a_failure() {
+    let placed = "error[E0425]: cannot find value `gone`\n --> src/a.rs:3:5\n";
+    let stale = "error: the lock file /t/Cargo.lock needs to be updated but --locked was \
+                 passed to prevent this";
+    let unrun = |ended: Checked| matches!(ended, Checked::Unrun(_));
+    assert!(
+        unrun(read(Some(101), 1, "note: nothing more\n")),
+        "an end of 101 that named no error of the tree's read as a failure"
+    );
+    let machines = [
+        "error: could not compile `mycelium` (lib)\nCaused by:\n  process didn't exit \
+         successfully: `rustc` (signal: 9, SIGKILL: kill)\n",
+        "error: failed to write /t/target/x.rmeta: No space left on device (os error 28)\n",
+        "error: internal compiler error: unexpected region\n --> src/a.rs:1:1\n",
+    ];
+    for machine in machines {
+        assert!(
+            unrun(read(Some(101), 9, &format!("{placed}{machine}"))),
+            "a check the machine failed read as a failure of the tree's: {machine}"
+        );
+    }
     assert_eq!(
-        read(Some(101), 1, "note: nothing more\n"),
-        Checked::Failed {
-            seconds: 1,
-            said: "cargo named no error".to_owned(),
-        },
-        "a failed check that named no error wasn't said so"
+        [read(Some(90), 2, placed), read(Some(90), 2, stale)],
+        [
+            "error[E0425]: cannot find value `gone`; --> src/a.rs:3:5",
+            stale
+        ]
+        .map(|said| Checked::Failed {
+            seconds: 2,
+            said: said.to_owned()
+        }),
+        "a manifest cargo can't read or a lock it won't take, met behind a fetch that \
+         failed, wasn't read as a failure of the tree's"
+    );
+}
+
+#[test]
+fn the_shell_is_bounded_as_a_group_and_checks_whatever_the_fetch_said() {
+    let shell = shell("git+file:///r?rev=abc#mycelium");
+    let words: Vec<String> = shell
+        .get_args()
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        shell.get_program(),
+        "timeout",
+        "the check isn't run by what stops it at its bound"
+    );
+    let flake = "git+file:///r?rev=abc#mycelium";
+    assert_eq!(
+        words,
+        [
+            "-k", "10", "900", "nix", "develop", flake, "-c", "sh", "-c", SCRIPT
+        ],
+        "the check isn't stopped at its bound as a group, in the shell of the flake it \
+         is handed, running the fetch and the check"
+    );
+    // A cargo that ends its fetch and its check as the case says, and
+    // says what it was asked to check.
+    let ends = |fetch: u8, check: u8| {
+        let cargo = format!(
+            "cargo() {{ test \"$1\" = fetch && return {fetch}; echo \"$*\"; return {check}; }}"
+        );
+        let ran = Command::new("sh")
+            .args(["-c", &format!("{cargo}; {SCRIPT}")])
+            .output()
+            .expect("sh didn't run");
+        let asked = String::from_utf8_lossy(&ran.stdout).trim().to_owned();
+        (ran.status.code(), asked)
+    };
+    let asked = || "check --all-targets --locked --offline".to_owned();
+    assert_eq!(
+        [
+            ends(0, 0),
+            ends(7, 0),
+            ends(0, 101),
+            ends(7, 101),
+            ends(7, 2)
+        ],
+        [0, 0, 101, 90, 2].map(|code| (Some(code), asked())),
+        "the check wasn't made whatever the fetch said, or its end wasn't its own but \
+         where it failed behind a fetch that failed"
     );
 }
 

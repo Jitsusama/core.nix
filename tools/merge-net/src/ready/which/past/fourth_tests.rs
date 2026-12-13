@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::fs;
 
 use super::tests::{BOTH, Cut, far, main_on, text};
-use super::{Checked, Merge, RAN_WITH, over};
+use super::{Checked, Merge, RAN_WITH, here, over};
 use crate::state::short;
 use crate::tests::git_in;
 
@@ -72,6 +72,26 @@ fn a_merge_whose_tree_does_not_compile_is_owed_and_says_what_cargo_said() {
             )),
         "what a merge that doesn't compile owes didn't say each term, the tree, cargo's \
          lines and what mends it: {owed}"
+    );
+}
+
+#[test]
+fn a_head_a_gate_before_it_refused_has_no_check_run() {
+    let (cut, ran, main) = far("fourth-refused");
+    let named = |word: &str| (word == RAN_WITH).then(|| OsString::from(&ran));
+    let at = (cut.head.as_str(), main.as_str());
+    let said = here(&cut.repo, at, &[BOTH.to_owned()], &named, false);
+    fs::remove_dir_all(&cut.repo).unwrap();
+    assert!(
+        said.as_ref()
+            .is_ok_and(|said| said.as_deref().is_some_and(|said| {
+                said.contains(
+                    "; (4) could not be run here, since a gate before it refused the head in \
+                 this ask, and it is run once none does, so ",
+                )
+            })),
+        "a head a gate before the fourth term refused had its check run, or wasn't told \
+         why it wasn't: {said:?}"
     );
 }
 

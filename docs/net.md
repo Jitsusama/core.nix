@@ -289,14 +289,22 @@ the check have 900 seconds between them. A check that passed is said with its
 seconds, and a run that stands then lands on it. One that ran and
 failed, cargo ending 101 as a target that doesn't compile or a manifest
 cargo can't read does, withholds the yes: a merge that doesn't compile
-is a red at main the minute it lands. It is said with the last 8 lines
-cargo wrote of an error or where one lies, each cut to 200 bytes, and it
-ends as the head is remade on main and gated again. A writer who doubts
-a failure removes `fourth/target` under the net's state, and the next
-ask judges from nothing. One that couldn't run withholds nothing and
-stays the writer's, said with its why: no nix or no timeout program, a
-shell nix couldn't make, crates that couldn't be fetched, the 900
-seconds passed, or a folder another ask holds
+is a red at main the minute it lands. Cargo ends 101 for a machine's
+faults as well, so a failure is that end where cargo names a line of the
+tree an error lies at, or a lock the manifest has left behind, and says
+nothing of a compiler killed, a disk with no room or a compiler's own
+fault. It is said with the last 8 such lines, each cut to 200 bytes, and
+it ends as the head is remade on main and gated again. A writer who
+doubts a failure removes `fourth/target` under the net's state, and the
+next ask judges from nothing. One that couldn't run withholds nothing
+and stays the writer's, said with its why: no nix or no timeout program,
+a shell nix couldn't make, crates that couldn't be fetched, an end of
+101 that names no line of the tree, the 900 seconds passed, a folder
+another ask holds, or a gate before it that refused the head, which is
+asked again once that is mended. The check runs as its asker, outside
+any sandbox, with the head's own build scripts, and at once, in no turn
+among the machine's heavy work; its wrapper and compiler flags are the
+shell's and none of the asker's
 (`tools/merge-net/src/ready/which/past/check.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the

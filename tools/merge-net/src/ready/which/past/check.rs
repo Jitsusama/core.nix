@@ -11,13 +11,16 @@
 //! the whole of it, shell and fetch and check, is ended at [`WITHIN`]
 //! seconds.
 //!
-//! Only a check that ran and failed is a failure: cargo ends
-//! [`FAILED`] where a target doesn't compile. Any other end but 0, a
-//! shell nix couldn't make, crates that couldn't be fetched, a stop
-//! at the bound, is a check that couldn't run, which is said with its
-//! why and stays the writer's.
+//! Only a check that ran and failed is a failure. Cargo ends
+//! [`FAILED`] for a tree that doesn't compile and for a machine short
+//! of memory or disk alike, so a failure is that end where cargo
+//! names a line of the tree an error lies at, or a lock the manifest
+//! has left behind. Any other end but 0, a shell nix couldn't make,
+//! crates that couldn't be fetched, a compiler the machine killed, a
+//! stop at the bound, is a check that couldn't run, which is said
+//! with its why and stays the writer's.
 
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -39,17 +42,48 @@ pub const WITHIN: u64 = 900;
 /// each.
 pub const SAID: (usize, usize) = (8, 200);
 
-/// What cargo ends with where a target doesn't compile.
+/// What cargo ends with at any error of its own: a target that
+/// doesn't compile, and a compiler the machine killed.
 const FAILED: i32 = 101;
 
-/// What [`SCRIPT`] ends with where cargo couldn't fetch the crates.
+/// What [`SCRIPT`] ends with where the check failed behind a fetch
+/// of the crates that failed.
 const UNFETCHED: i32 = 90;
 
+/// What cargo says of a lock the tree's manifest has left behind.
+const STALE: &str = "needs to be updated but --locked was passed";
+
+/// What cargo and the compiler say where the machine failed them: a
+/// compiler killed, a disk with no room, a compiler's own fault.
+const MACHINES: [&str; 3] = [
+    "(signal:",
+    "No space left on device",
+    "internal compiler error",
+];
+
+/// What an asker's environment could change the compiling by, taken
+/// out of the check's: the tree's own shell says how it compiles.
+const ASKERS: [&str; 6] = [
+    // A session's cargo is handed to nix-offload, which has a check
+    // wait its turn; the wait would count against the bound, and one
+    // ask at a time checks here as it is.
+    "PI_CODING_AGENT",
+    "RUSTC_WRAPPER",
+    "CARGO_BUILD_RUSTC_WRAPPER",
+    "RUSTFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+    "CARGO_BUILD_RUSTFLAGS",
+];
+
 /// What the shell runs in the folder. The crates are fetched first
-/// and the check made with no fetch of its own, so a machine that
-/// can't reach them ends apart from a tree that doesn't compile.
-const SCRIPT: &str = "cargo fetch --locked >&2 || exit 90; \
-     exec cargo check --all-targets --locked --offline";
+/// and the check made with no fetch of its own, whatever the fetch
+/// said: crates already here need none, and a manifest or a lock
+/// cargo won't take is then said by the check itself. A check that
+/// failed behind a fetch that failed ends apart, since a machine
+/// that can't reach the crates fails it as well.
+const SCRIPT: &str = "cargo fetch --locked >&2; fetched=$?; \
+     cargo check --all-targets --locked --offline; checked=$?; \
+     [ \"$checked\" = 101 ] && [ \"$fetched\" != 0 ] && exit 90; exit \"$checked\"";
 
 /// A merge the check is asked of.
 pub struct Merge<'a> {
@@ -85,6 +119,11 @@ pub type Runs<'a> = &'a dyn Fn(&Merge) -> Checked;
 /// The check of `merge`, run in the net's state by nix and cargo.
 pub fn ran(merge: &Merge) -> Checked {
     let root = State::from_env().root.join(FOLDER);
+    eprintln!(
+        "merge-net: running {ASKED} on the tree {} in {}, within {WITHIN} seconds",
+        crate::state::short(merge.tree),
+        root.display()
+    );
     over(&root, merge, &shell).unwrap_or_else(Checked::Unrun)
 }
 
@@ -116,24 +155,36 @@ pub(super) fn over(
     let lock = root.join("lock");
     let held = File::create(&lock)
         .map_err(|error| format!("{} couldn't be written: {error}", lock.display()))?;
-    if held.try_lock().is_err() {
-        return Err(format!(
-            "another ask's check holds {}, one at a time",
-            root.display()
-        ));
+    match held.try_lock() {
+        Ok(()) => {}
+        Err(TryLockError::WouldBlock) => {
+            return Err(format!(
+                "another ask's check holds {}, one at a time",
+                root.display()
+            ));
+        }
+        Err(TryLockError::Error(error)) => {
+            return Err(format!("{} couldn't be held: {error}", lock.display()));
+        }
     }
     let lands = crate::ready::merged::lands_as(merge.repo, merge.main, merge.commit)?;
-    // A repository with no tree is named by its own folder.
-    let top = crate::git_at(merge.repo, &["rev-parse", "--show-toplevel"])
-        .unwrap_or_else(|_| merge.repo.display().to_string());
+    // A repository with no tree is named by its own folder, whole,
+    // since nix reads the flake from the folder laid.
+    let top = crate::git_at(merge.repo, &["rev-parse", "--show-toplevel"]).unwrap_or_else(|_| {
+        let whole = std::path::absolute(merge.repo);
+        whole.as_deref().unwrap_or(merge.repo).display().to_string()
+    });
     let folder = lay(merge, &root)?;
     let began = Instant::now();
-    let ended = shell(&format!("git+file://{top}?rev={lands}#mycelium"))
+    let mut asked = shell(&format!("git+file://{top}?rev={lands}#mycelium"));
+    for word in ASKERS {
+        asked.env_remove(word);
+    }
+    let ended = asked
         .current_dir(&folder)
         .env("CARGO_TARGET_DIR", root.join("target"))
-        // A session's cargo sends its work to another machine, and
-        // this check is of the folder laid here.
-        .env_remove("PI_CODING_AGENT")
+        // What is said of a failure is read by its plain words.
+        .env("CARGO_TERM_COLOR", "never")
         .stdin(Stdio::null())
         .output();
     let seconds = began.elapsed().as_secs();
@@ -154,18 +205,27 @@ fn read(code: Option<i32>, seconds: u64, said: &str) -> Checked {
     };
     match code {
         Some(0) => Checked::Passed(seconds),
-        Some(FAILED) => Checked::Failed {
-            seconds,
-            said: errors(said),
+        Some(code @ (FAILED | UNFETCHED)) => match errors(said) {
+            Some(said) => Checked::Failed { seconds, said },
+            None if code == UNFETCHED => Checked::Unrun(format!(
+                "cargo couldn't fetch the crates that tree's lock names: {}",
+                last()
+            )),
+            None => Checked::Unrun(format!(
+                "cargo ended {FAILED} in {seconds} s and named no line of that tree an \
+                 error lies at, as a machine short of memory or disk ends it: {}",
+                last()
+            )),
         },
         // `timeout` ends 124 where it stopped what it ran, and 137
-        // where it had to kill it.
+        // where it had to kill it; a kill well short of the bound
+        // is the machine's.
+        Some(137) if seconds < WITHIN => Checked::Unrun(format!(
+            "what ran it was killed after {seconds} s, short of its {WITHIN}, as a machine \
+             out of memory kills"
+        )),
         Some(124 | 137) => Checked::Unrun(format!(
             "it wasn't done within {WITHIN} seconds and was stopped"
-        )),
-        Some(UNFETCHED) => Checked::Unrun(format!(
-            "cargo couldn't fetch the crates that tree's lock names: {}",
-            last()
         )),
         Some(code) => Checked::Unrun(format!(
             "what ran it ended {code} in {seconds} s, which is no end of a check: {}",
@@ -186,23 +246,32 @@ fn cut(line: &str) -> &str {
     &line[..end]
 }
 
-/// The last lines of `said` that name an error or where one lies, as
-/// many as are said and each no longer than is.
-fn errors(said: &str) -> String {
-    let mut lines: Vec<&str> = said
+/// The last lines of `said` that name an error of the tree's, as many
+/// as are said and each no longer than is: an error with the line
+/// that says where it lies, and a lock the manifest has left behind.
+/// None where cargo named no such error, or said the machine failed
+/// it, which is no failure of the tree's.
+fn errors(said: &str) -> Option<String> {
+    if MACHINES.iter().any(|mark| said.contains(mark)) {
+        return None;
+    }
+    let lines: Vec<&str> = said
         .lines()
         .map(str::trim)
-        .filter(|line| line.starts_with("error") || line.starts_with("-->"))
-        .rev()
-        .take(SAID.0)
-        .map(cut)
+        .filter(|line| !line.is_empty())
         .collect();
-    lines.reverse();
-    if lines.is_empty() {
-        "cargo named no error".to_owned()
-    } else {
-        lines.join("; ")
+    let mut named = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let place = lines.get(at + 1).filter(|next| next.starts_with("-->"));
+        match place {
+            Some(place) if line.starts_with("error") => named.extend([*line, *place]),
+            _ if line.contains(STALE) => named.push(*line),
+            _ => {}
+        }
     }
+    let last = named.len().saturating_sub(SAID.0);
+    let said: Vec<&str> = named[last..].iter().map(|line| cut(line)).collect();
+    (!said.is_empty()).then(|| said.join("; "))
 }
 
 /// Lays `merge`'s tree of the folder under `root`, afresh, and says
