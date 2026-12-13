@@ -36,7 +36,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use super::Shared;
@@ -181,7 +181,9 @@ pub(super) struct Rooms {
     /// where the person's stop said here stands, then a line for
     /// each room, `ours MACHINE` or `theirs MACHINE`. A program able
     /// to write there could have a resume pass a room over or lift
-    /// one, as it could lift the stop itself.
+    /// one, as it could lift the stop itself. The record is read
+    /// from the name a later build keeps it under where that stands
+    /// ([`later`]), and written under this one alone.
     file: PathBuf,
     kept: Mutex<Kept>,
     /// One turn a room, so a room is asked what it is owed, and a
@@ -195,6 +197,23 @@ pub(super) struct Rooms {
     pub(super) reads: super::rooms_made::Reads,
 }
 
+/// The name a build after this one keeps the record of `file`
+/// under, `starts.stopped.machines` beside it. This build reads it
+/// where it stands and writes it never, taking it away as it writes
+/// `file`: a node from before this build knows `file` alone, so one
+/// started again here still reads what this one kept.
+fn later(file: &Path) -> PathBuf {
+    file.with_extension("machines")
+}
+
+/// Takes `file` away where it stands.
+fn gone(file: &Path) -> io::Result<()> {
+    match std::fs::remove_file(file) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// Whether `machine` can be a line's last word: no room is named
 /// with a space or a line's end, and such a name is kept by nothing
 /// here, so it can write no line of another's.
@@ -206,12 +225,20 @@ fn named_plainly(machine: &str) -> bool {
 }
 
 impl Rooms {
-    /// The record kept in `file`, read back: a line it can't read
-    /// is passed over alone, and a file it can't read at all leaves
-    /// it empty, saying why once ([`Self::unread`]).
+    /// The record kept in `file`, read back, or the one kept under
+    /// its later name where that stands ([`later`]): a line it
+    /// can't read is passed over alone, and a file it can't read at
+    /// all leaves it empty, saying why once ([`Self::unread`]). So
+    /// one under the later name that can't be read is read as no
+    /// record, whatever `file` holds: that is older, and a resume
+    /// by it could let go what the person has since stopped by name.
     pub(super) fn at(file: PathBuf) -> Self {
         let mut kept = Kept::default();
-        match std::fs::read_to_string(&file) {
+        let read = match std::fs::read_to_string(later(&file)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => std::fs::read_to_string(&file),
+            read => read,
+        };
+        match read {
             Ok(lines) => {
                 for line in lines.lines() {
                     match line.split_once(' ') {
@@ -257,13 +284,13 @@ impl Rooms {
     }
 
     /// Writes the record whole, beside its file and then over it, or
-    /// takes the file away where nothing is left to keep.
+    /// takes the file away where nothing is left to keep. Either
+    /// way the one under the later name ([`later`]) is taken away
+    /// after, so what is read back is never older than this.
     fn write(&self, kept: &Kept) -> io::Result<()> {
         if !kept.reaching && kept.rooms.is_empty() {
-            return match std::fs::remove_file(&self.file) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            };
+            gone(&self.file)?;
+            return gone(&later(&self.file));
         }
         let mut lines = String::new();
         if kept.reaching {
@@ -274,7 +301,8 @@ impl Rooms {
         }
         let beside = self.file.with_extension("rooms.new");
         std::fs::write(&beside, lines)?;
-        std::fs::rename(&beside, &self.file)
+        std::fs::rename(&beside, &self.file)?;
+        gone(&later(&self.file))
     }
 
     /// Why the record couldn't be read as this node started, said
