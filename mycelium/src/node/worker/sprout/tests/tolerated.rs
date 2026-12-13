@@ -4,10 +4,15 @@
 //! says none, ending on the flag that says one, and takes the sprout
 //! that says it; no key a session says lifts what no toleration
 //! lifts; and a sprout that names more taints than one may, or a
-//! longer one, is refused before any machine is asked.
+//! longer one, is refused before any machine is asked. And how many
+//! lines the log says of sprouts that started nothing: sixty in the
+//! hour from the first, then one that says no more are said.
+
+use std::time::SystemTime;
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
+use super::refused_early::ends_said;
 use super::*;
 use crate::declared::{Declared, Effect, Kind, Taint};
 use crate::placement::{LACKS_FOLDER, LIFTS_FENCE, LOOSER_GROUND, RUNS_NOTHING, WORKER};
@@ -228,4 +233,57 @@ async fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_and_
         "tern is asked one start, whose work tolerates each key whole"
     );
     assert!(!given.exists(), "and nothing was started on skiff");
+}
+
+// A sprout that started nothing says a line of why, once an ask,
+// and a session may ask as often as it likes, so one asking without
+// end filled the journal. Sixty are said in the hour from the first,
+// then one line that says no more are said and until when; the
+// sixty-first is said nowhere and its asker is answered as the
+// others were. The hour is not stepped here: the case reads the
+// machine's clock before the first and after the last, taking the
+// line made of either reading.
+#[tokio::test]
+async fn the_sixty_first_sprout_that_started_nothing_in_an_hour_is_answered_and_says_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    tern_declares(&skiff, |said| {
+        said.taints.push(Taint {
+            key: "stepping".to_owned(),
+            effect: Effect::Never,
+            why: STEPPING.to_owned(),
+        });
+    });
+    let early = SystemTime::now();
+    let mut heard = Vec::new();
+    for _ in 0..61 {
+        let refused = sprouts(&skiff, on_tern_tolerating(&[])).await;
+        heard.push(refused.expect_err("tern takes only work that tolerates its taint"));
+    }
+    let late = SystemTime::now();
+
+    assert!(
+        heard.iter().all(|why| *why == heard[0]),
+        "wanted each of the sixty-one answered the one refusal: {heard:?}"
+    );
+    let opening = "sprouted nothing";
+    let said = crate::lines::said_holding(opening);
+    let ending = format!(" {opening}: {}", heard[0]);
+    assert!(
+        said.len() >= 60 && said[..60].iter().all(|line| line.ends_with(&ending)),
+        "wanted each of the first sixty said, each ending {ending:?}: {said:?}"
+    );
+    let wanted = [ends_said(opening, early), ends_said(opening, late)];
+    assert!(
+        said.len() == 61 && wanted.contains(&said[60]),
+        "wanted one line after the sixtieth, {:?}, and none of the sixty-first, and the log \
+         says after it {:?}",
+        wanted[0],
+        said.get(60..)
+    );
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "wanted tern asked nothing for a sprout it would refuse"
+    );
 }
