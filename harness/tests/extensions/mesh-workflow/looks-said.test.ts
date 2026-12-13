@@ -392,6 +392,72 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		return heard;
 	}
 
+	/** What the session's wants say from now on. */
+	function wantsHeard(): WantEvent[] {
+		const bus = createEventBus();
+		const heard: WantEvent[] = [];
+		onWants(bus, (want) => heard.push(want));
+		withSession("S1", () => sessionWants().bind(bus));
+		return heard;
+	}
+
+	// A new pi on the same session holds no want: on 13 December a look
+	// with choices stood on his list for fifteen minutes that no session
+	// held, after its session began itself again.
+	it("raises again at a start, on a worker machine, the look its session laid that no want stands for", async () => {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(dir, "worker.sock"));
+		const at = new Date("2026-12-13T08:29:09.000Z");
+		const look = pointAt(dir, asking, { session: "S1" }, at);
+		const other = { ...asking, target: "https://example.test/other" };
+		pointAt(dir, { ...other, title: "Another's" }, { session: "S2" }, at);
+		const heard = wantsHeard();
+		const { m, peer } = mesh();
+		const sent: string[] = [];
+		Object.assign(m.pi, {
+			sendMessage: (message: { content: string }) => sent.push(message.content),
+		});
+
+		keepLooksClock(m, peer);
+
+		await vi.waitFor(() =>
+			expect(heard.at(-1), "since it was laid").toMatchObject({
+				kind: "approval",
+				said: "Look: The tour",
+				since: at.toISOString(),
+			}),
+		);
+		clearInterval(m.looksClock);
+		expect(heard.length, "its own alone, said once").toBe(1);
+		withSession("S1", () =>
+			sessionWants().answer?.(wantId("approval", at.toISOString()), {
+				value: "Keep It",
+			}),
+		);
+		expect(sent, "the pick told by this start").toEqual([
+			`The person picked "Keep It" on the look "The tour" (${look.target}).`,
+		]);
+		expect(looksIn(dir).map((held) => held.how)).toContain("answered: Keep It");
+	});
+
+	it("raises none where the look's want stands already, as after a reload, nor where a launcher reads the folder", async () => {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+		const look = pointAt(dir, asking, { session: "S1" }, new Date());
+		const heard = wantsHeard();
+		const { m, peer, told } = mesh();
+
+		keepLooksClock(m, peer);
+		await vi.waitFor(() => expect(told.length).toBe(1));
+		clearInterval(m.looksClock);
+		expect(heard, "a launcher reads the folder").toEqual([]);
+
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(dir, "worker.sock"));
+		withSession("S1", () => raiseLook(look, () => undefined));
+		keepLooksClock(m, peer);
+		await vi.waitFor(() => expect(told.length).toBe(2));
+		clearInterval(m.looksClock);
+		expect(heard.length, "said once, by the load that raised it").toBe(1);
+	});
+
 	it("ends the look he picked on through that start's peer, saying its looks then", () => {
 		const { m, peer, told } = mesh();
 		keepLooksClock(m, peer);
