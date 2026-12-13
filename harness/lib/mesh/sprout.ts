@@ -185,6 +185,21 @@ export const BESIDE_PATIENCE_MS = 5 * 60_000;
 const MOST_SAID = 500;
 
 /**
+ * What a run asked under `name` wrote on stderr, without the line
+ * mycelium says before it asks the node: what the ask waits on and how
+ * to ask again under that name, which every answer here says itself,
+ * and whose length would cost a failed run's quote its cause. Only a
+ * line mycelium wrote itself, opening with those words and this name,
+ * is left out; one that relays them, or names another start, stays.
+ */
+function pastAsking(stderr: string, name: string): string {
+	const asking = `mycelium sprout: asking the node under the name ${name}. `;
+	const lines = stderr.split("\n");
+	const at = lines.findIndex((line) => line.startsWith(asking));
+	return at < 0 ? stderr : lines.filter((_, index) => index !== at).join("\n");
+}
+
+/**
  * What a sprout that may have started says to do where it was asked
  * under no name to join it by, so another ask starts a second cell.
  */
@@ -419,20 +434,25 @@ function answered(
 			mayLand: true,
 		};
 	}
+	// What it said of why it failed: asked under a name, all but the line
+	// it says before it asks, so that line alone counts as saying nothing.
+	const name = nameOf(sprouting);
+	const wrote = name ? pastAsking(ran.stderr, name) : ran.stderr;
+	const why = shownLines(wrote, MOST_SAID);
 	// Its JSON counts only where it says started or refused; any other,
 	// a bare number say, beats nothing stderr says of why it failed.
 	const answer = line ? answeredBy(line) : undefined;
-	if (answer && (answer.ok || (line && refusedByNode(line)) || !said)) {
+	if (answer && (answer.ok || (line && refusedByNode(line)) || !why)) {
 		return told(answer, then);
 	}
 	// Quoted as written, since unreadAnswer cleans it, and cleaned twice
 	// its lines would read as one, cut where its last should show.
-	if (!said && shownLines(ran.stdout, 1)) return unreadAnswer(ran.stdout);
+	if (!why && shownLines(ran.stdout, 1)) return unreadAnswer(ran.stdout);
 	return {
 		ok: false,
 		reason:
-			said ||
-			`mycelium sprout ended with ${ran.code ?? "no code"} and said ${ran.stderr.trim() || ran.stdout.trim() ? NOTHING_SHOWN : "nothing"}`,
+			why ||
+			`mycelium sprout ended with ${ran.code ?? "no code"} and said ${wrote.trim() || ran.stdout.trim() ? NOTHING_SHOWN : "nothing"}`,
 	};
 }
 
