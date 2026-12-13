@@ -3,14 +3,18 @@
 
 use std::time::Duration;
 
-/// The most of what took a starting line away that the log quotes.
-const SHOWN_LOGGED: usize = 48;
+/// The most bytes of what took a starting line away that the log
+/// quotes: a sentence, as a program that ends at once says why in
+/// one, and 48 cut that one mid-word.
+const SHOWN_LOGGED: usize = 200;
 
 /// What the node's log says of `id`'s starting line going after it
 /// `stood`, as `why`, quoting the start of what was `shown` with its
 /// escapes, since a program wrote it, or saying it quotes none where
-/// nothing is, as once keys were typed. The id is escaped too, as
-/// `holder --id` takes any words.
+/// nothing is, as once keys were typed. A quote cut at its bound says
+/// so after it, with how many bytes came, counted as the bound is,
+/// before any is escaped. The id is escaped too, as `holder --id`
+/// takes any words.
 pub(super) fn starting_line_went(
     id: &str,
     stood: Duration,
@@ -19,10 +23,19 @@ pub(super) fn starting_line_went(
 ) -> String {
     let id = id.as_bytes().escape_ascii();
     match shown {
-        Some(shown) => format!(
-            "mycelium: {id}'s starting line went after {stood:?}, as {why}: \"{}\"",
-            shown[..shown.len().min(SHOWN_LOGGED)].escape_ascii()
-        ),
+        Some(shown) => {
+            let quoted = &shown[..shown.len().min(SHOWN_LOGGED)];
+            let cut = match shown.len() {
+                came if came > SHOWN_LOGGED => {
+                    format!(", cut at {SHOWN_LOGGED} of the {came} bytes that came")
+                }
+                _ => String::new(),
+            };
+            format!(
+                "mycelium: {id}'s starting line went after {stood:?}, as {why}: \"{}\"{cut}",
+                quoted.escape_ascii()
+            )
+        }
         None => format!(
             "mycelium: {id}'s starting line went after {stood:?}, as {why}, \
              unquoted as keys were typed"
