@@ -1001,8 +1001,10 @@ with its cell's address and its id. A sense taken that a look then
 leaves out waits and is no word of its own: the look's line counts it.
 Taken again once a look tells, it is said with the others of its cell
 in one line that says how many are, where the look's line was said,
-and in none where it wasn't. The address is the cell's own word, so
-it is said escaped and cut to 16 bytes.
+and in none where it wasn't. Let go while it waits, neither taken nor
+refused, as where its session goes, it is said with the others of its
+cell in one line that says how many are let go. The address is the
+cell's own word, so it is said escaped and cut to 16 bytes.
 
 What senses say is bounded. One cell's add at most 192 such lines to
 the log in any minute, and all cells' together at most 960, however

@@ -1389,7 +1389,6 @@ impl Sensing {
         let (mut unsaid, mut unsaid_of) = (0, 0);
         let mut raising = Vec::new();
         let waiting = |session: &str| on_look.iter().find(|look| look.session == session);
-        waited.keep_only(|session| cells.contains_key(session) || waiting(session).is_some());
         for session in sessions {
             let unshown = waiting(&session).map_or_else(BTreeSet::new, |look| look.ids.clone());
             let (before, after) = (was.get(&session), cells.get(&session));
@@ -1412,6 +1411,7 @@ impl Sensing {
                 raising.push((since, session, raised));
             }
         }
+        waited.keep_only(|session| cells.contains_key(session) || waiting(session).is_some());
         if unsaid > 0 {
             lines.push(lowered_unsaid(unsaid, unsaid_of));
         }

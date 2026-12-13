@@ -62,7 +62,9 @@ impl Waited {
 /// anew under an id is one lowered and one taken. A sense whose want's
 /// id is among `unshown`, left out by a look, waits rather than being
 /// lowered and is said by no line here; taken again, it is said in one
-/// line with the others of its cell, where the log said they waited.
+/// line with the others of its cell, where the log said they waited,
+/// and let go, neither taken nor refused, as where its session went,
+/// in one line with the others of its cell.
 pub(super) fn moved(
     session: &str,
     before: Option<&Cell>,
@@ -119,6 +121,19 @@ pub(super) fn moved(
             "mycelium: a look told the fence of {who}, so {} that waited on it {verb} taken \
              again",
             counted(again, "sense")
+        ));
+    }
+    let refused = |id: &String| after.refused.iter().any(|refused| refused.id == *id);
+    let let_go = waits
+        .ids
+        .iter()
+        .filter(|id| !unshown.contains(*id) && !refused(id))
+        .count();
+    if let_go > 0 {
+        let verb = if let_go == 1 { "is" } else { "are" };
+        lines.lowered.push(format!(
+            "mycelium: {} of {who} that waited on a look {verb} let go",
+            counted(let_go, "sense")
         ));
     }
     waits.ids.retain(|id| unshown.contains(id));
