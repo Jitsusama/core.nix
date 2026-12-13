@@ -185,6 +185,14 @@ export const BESIDE_PATIENCE_MS = 5 * 60_000;
 const MOST_SAID = 500;
 
 /**
+ * The line mycelium says on stderr before it asks the node, past its
+ * first sentence: what the ask waits on and how to ask again, which a
+ * run that failed outright has no use for, and whose length would cost
+ * the quote its cause. The first sentence names what the ask went under.
+ */
+const ASKING_REST = /^(mycelium sprout: asking the node under [^.\n]*)\..*$/mu;
+
+/**
  * What a sprout that may have started says to do where it was asked
  * under no name to join it by, so another ask starts a second cell.
  */
@@ -431,7 +439,7 @@ function answered(
 	return {
 		ok: false,
 		reason:
-			said ||
+			shownLines(ran.stderr.replace(ASKING_REST, "$1"), MOST_SAID) ||
 			`mycelium sprout ended with ${ran.code ?? "no code"} and said ${ran.stderr.trim() || ran.stdout.trim() ? NOTHING_SHOWN : "nothing"}`,
 	};
 }

@@ -208,10 +208,9 @@ Pieces, so a change to one piece touches that piece's note.
   the machine it fell to; a mycelium that takes no need on a sprout
   is asked again likewise. An ask that failed any other way is not
   asked twice.
-  The new session makes its own quest, asking the map to tie it
-  to this cell by `--from`, and runs in no window; the answer says
-  how to join it, and that the tie is there only once the map
-  shows it.
+  The new session makes its own quest, which records that it
+  split from this cell (`--from`), and runs in no window; the
+  answer says how to join it. It asks the map for no tie.
   A session whose node is reached through the worker socket
   (`MYCELIUM_WORKER_SOCKET`), as a cloud room's is, asks less:
   mycelium refuses its whole ask where it names `--from`, since

@@ -152,7 +152,7 @@ describe("mesh_sprout", () => {
 			/Sprouted on skiff in \/home\/joel\/src\/core\.nix/u,
 		);
 		expect(said(answer)).toMatch(
-			/A quest it makes, it asks to tie to this cell, 42P0R4, on the map as it starts; one it joins, this start doesn't tie\. Until the map shows the tie, it isn't there/u,
+			/A quest it makes records that it split from this cell, 42P0R4; one it joins doesn't\. It runs in no window/u,
 		);
 		expect(said(answer)).toMatch(/mycelium attach 01JHELD/u);
 	});
