@@ -2,7 +2,8 @@
 
 The stand-in node's realms: node.json's, with the balance service's reading
 made fresh as a case starts, that realm grown to a day's talk or a
-thousand cells (grown), and the made-up fleet fleet.ts tells (fleet). The
+thousand cells (grown), and the made-up fleet fleet.ts tells (fleet), read
+by a page whose clock is held at the moment it is told at. The
 real sites' server beside the node, its feed as home.nix declares it
 (NODE_KINDS), and a tab on the page that fails its case on anything logged.
 And how a case waits on what the page says of itself and
@@ -11,15 +12,13 @@ reads where it drew its marks. The map's check loads this as a pytest plugin
 imports the rest by name, the check putting this folder on Python's path.
 """
 
-import calendar
 import copy
 import json
 import os
-import re
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import pytest
 from live_page import SIZES, Opened, Served, serving
@@ -34,8 +33,6 @@ type Record = dict[str, object]
 type Kinds = dict[str, list[Record]]
 
 HERE = Path(__file__).parent
-# A moment as the node writes one: a day, a T, a time to the second or finer, and Z.
-MOMENT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z")
 PHONE_SIZE, DESK_SIZE = SIZES[0], SIZES[-1]
 # The page takes a reading at most every 2 seconds (feeds.ts's FLOOR_MS), and a loaded
 # builder's frames come late, so what a case waits for has this long to be said. A wait ends
@@ -184,37 +181,43 @@ def grown(cells: int, pairs: int) -> Kinds:
 FLEET_MARKS = 131
 
 
-def moved_to(value: object, by: int) -> object:
-    """Give `value` with every time in it `by` milliseconds later, as deep as it goes.
-
-    A time is a moment written as the node writes one, or the number a record was `heard` at.
-    """
-    if isinstance(value, dict):
-        return {
-            field: each + by if field == "heard" and isinstance(each, int) else moved_to(each, by)
-            for field, each in value.items()
-        }
-    if isinstance(value, list):
-        return [moved_to(each, by) for each in value]
-    if isinstance(value, str) and MOMENT.fullmatch(value):
-        at = calendar.timegm(time.strptime(value[:19], "%Y-%m-%dT%H:%M:%S"))
-        return said_now(at + by / 1000)
-    return value
-
-
 def fleet() -> Kinds:
-    """Give the made-up fleet as the node tells it, every time in it moved to this moment.
+    """Give the made-up fleet as the node tells it, as of the moment fleet.ts tells it at.
 
     The check that builds the page has fleet.ts say it once (FLEET, as tell-fleet.ts writes
-    it), as of a moment of its own, so Node's cases and these are held to one fleet; a tie
-    heard a day ago is no tie, so each case hears it as of now.
+    it), so Node's cases and these are held to one fleet. A tie heard a day ago is no tie,
+    and the page fades each to the millisecond it reads, which moves the layout: so a page
+    that reads the fleet has its clock held at that moment (at_the_fleets_moment), where
+    its ties are as fresh as told and every load lays the same web out.
     """
-    told = json.loads(Path(os.environ["FLEET"]).read_text())
-    by = now_ms() - told["at"]
-    return {
-        kind: [cast("Record", moved_to(record, by)) for record in records]
-        for kind, records in told["kinds"].items()
-    }
+    kinds: Kinds = json.loads(Path(os.environ["FLEET"]).read_text())["kinds"]
+    return kinds
+
+
+def fleet_moment() -> int:
+    """Give the moment the fleet is told at, in ms, which a page reading it holds its clock to."""
+    at: int = json.loads(Path(os.environ["FLEET"]).read_text())["at"]
+    return at
+
+
+def at_the_fleets_moment(page: Page) -> None:
+    """Hold what `page` reads as this moment at the one the fleet is told at, before it loads.
+
+    Only the moment the page reads its records at stands still (feeds.ts asks Date.now):
+    its timers, its frames and what it measures of them run on, so it draws, glides and
+    waits as it does on any day, and a frame's cost is still its own.
+    """
+    page.add_init_script(f"Date.now = () => {fleet_moment()};")
+
+
+def fleet_picture(page: Page) -> str:
+    """Say what lays this picture of the fleet out again, for a case that fails on it."""
+    size = page.viewport_size or {"width": 0, "height": 0}
+    held = said_now(fleet_moment() / 1000)
+    return (
+        f"the fleet as tell-fleet.ts tells it, the page's clock held at {held}, in a window "
+        f"{size['width']} by {size['height']}: the same at every load"
+    )
 
 
 def fleet_names() -> dict[str, str]:
@@ -240,6 +243,22 @@ def fleet_strong() -> list[list[str]]:
         str(tie["key"]).removeprefix("tie:").split("~")
         for tie in fleet()["tie"]
         if float(str(tie["strength"])) >= strong
+    ]
+
+
+# How long ago a pair of the fleet's was last heard, at the most, for its line to be plain
+# to see: fleet.ts tells a pair strong and heard this minute, plain and heard this hour, or
+# faint and hours old.
+PLAIN_WITHIN_MS = 60 * 60_000
+
+
+def fleet_plain() -> list[list[str]]:
+    """Give the two ends of each pair of the fleet whose line is plain to see: heard this hour."""
+    since = fleet_moment() - PLAIN_WITHIN_MS
+    return [
+        str(tie["key"]).removeprefix("tie:").split("~")
+        for tie in fleet()["tie"]
+        if float(str(tie["heard"])) >= since
     ]
 
 
@@ -405,6 +424,20 @@ def drawn_whole(page: Page, marks: int) -> None:
     at_rest(page, marks)
     page.evaluate("() => document.fonts.ready.then(() => true)")
     at_rest(page, marks)
+
+
+@contextmanager
+def visiting_the_fleet(
+    browser: Browser, served: Served, size: tuple[int, int] = DESK_SIZE
+) -> Iterator[Opened]:
+    """Open the map beside the fleet's node at `size`, drawn whole, at the fleet's moment.
+
+    Every page that reads the fleet comes through here, so none reads it by the day's own
+    clock, where its ties would be a day old and its layout another at each run.
+    """
+    with visiting(browser, home(served), size, before=at_the_fleets_moment) as tab:
+        tab.first(lambda page: drawn_whole(page, FLEET_MARKS))
+        yield tab
 
 
 def stands(page: Page, state: str, timeout: int = SOON_MS) -> None:

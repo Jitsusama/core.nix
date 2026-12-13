@@ -180,14 +180,22 @@ it("keeps the standing names off the same lines wherever the keys are", () => {
 });
 
 // At five times in a fleet's middle showed nine marks and named three: thirty ties leave a
-// busy mark every way, so no spot by it was clear of them all.
-it("keeps a name off fewer lines the closer the view: only those as many times plainer", () => {
+// busy mark every way, so no spot by it was clear of them all. And a step or two in, with
+// every name let lie over a line twice as plain, forty lay on plates through the middle.
+it("keeps a name at rest off every plain line to twice in, and off fewer the closer the view past it", () => {
   const twice = scene({ view: { z: 2, dx: -720, dy: -450 } });
   const { heavy } = linesOf(twice, shownOf(twice));
-  const plain = web.pairs.filter((pair) => widthOf(pair.share, false) * pair.fresh >= 1);
-  assert.equal(heavy.length, plain.length + web.makings.length * 10);
   const rest = linesOf(scene(), shownOf(scene())).heavy.length;
-  assert.ok(heavy.length < rest, `${heavy.length} lines twice in, ${rest} at the whole web`);
+  assert.equal(heavy.length, rest, "twice in, a name at rest keeps off them all");
+  const plain = (least: number): number =>
+    web.pairs.filter((pair) => widthOf(pair.share, false) * pair.fresh >= least).length;
+  const makings = web.makings.length * 10;
+  const thrice = scene({ view: { z: 3, dx: -1440, dy: -900 } });
+  assert.equal(
+    linesOf(thrice, shownOf(thrice)).heavy.length,
+    plain(1) + makings,
+    "three times in, off those twice as plain",
+  );
   const close = scene({ view: { z: 6, dx: -3600, dy: -2250 } });
   const still = linesOf(close, shownOf(close)).heavy.length;
   assert.ok(still > 0 && still < heavy.length, "six times in, the heaviest are still kept off");
@@ -206,12 +214,13 @@ it("asks for the names of each cell that needs him or is stuck, then the eight b
   assert.deepEqual(
     asked.slice(0, 5).map((each) => [each.words, each.note, each.minor]),
     [
-      ["Step The Oars", "needs you", false],
-      ["Mend The Sails", "needs you", false],
-      ["Salt The Stores", "needs you", false],
-      ["Plot The Shoals", "stuck", false],
-      ["Splice The Lines", "stuck", false],
+      ["Step The Oars", "", false],
+      ["Mend The Sails", "", false],
+      ["Salt The Stores", "", false],
+      ["Plot The Shoals", "", false],
+      ["Splice The Lines", "", false],
     ],
+    "none with a note: at rest its mark's ring says it",
   );
   assert.equal(asked.length, 13);
   assert.ok(asked.slice(5).every((each) => each.minor && each.note === ""));

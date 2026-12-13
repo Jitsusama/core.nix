@@ -118,3 +118,25 @@ it("reads a ground coarsely: a box over a cell a run touches is taken, one well 
   const off = coarse({ width: 400, height: 300 }, [[-900, -50, -100, -20]], 2);
   assert.equal(off(0, 0, 400, 300), false, "nor has one whose runs lie off it");
 });
+
+// The map draws again at each move of the pointer, with its heavy lines in a list made anew
+// each time: the ground was read again at each, 109,000 cells of it at 1728 by 1000.
+it("reads a ground once while its window and its runs are the same, however they are handed over", () => {
+  const runs: Run[] = [
+    [0, 150, 400, 150],
+    [200, 0, 200, 300],
+  ];
+  const first = coarse({ width: 400, height: 300 }, runs, 2);
+  const again = coarse(
+    { width: 400, height: 300 },
+    runs.map(([x0, y0, x1, y1]): Run => [x0, y0, x1, y1]),
+    2,
+  );
+  assert.equal(again, first, "the same runs in a list made anew are the reading already held");
+  const moved = coarse({ width: 400, height: 300 }, [[0, 160, 400, 160]], 2);
+  assert.notEqual(moved, first, "a run that moved is read again");
+  assert.equal(moved(100, 140, 200, 150), false, "as it now lies");
+  const wider = coarse({ width: 800, height: 300 }, runs, 2);
+  assert.notEqual(wider, first, "and a window resized reads its own ground");
+  assert.equal(wider(100, 140, 200, 160), true, "where the same runs lie");
+});

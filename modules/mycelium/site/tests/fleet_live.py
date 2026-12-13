@@ -166,7 +166,7 @@ BOX_READ = f"""(found) => {{{READS}
       bars: kid.querySelector(".bars") === null ? null : boxOf(kid.querySelector(".bars")),
       count: told(kid.querySelector(".count")),
     }})),
-    facts: [...inside.querySelectorAll(":scope > .fact > span")].map(told),
+    facts: [...inside.querySelectorAll(":scope > .fact > span:not(.sep)")].map(told),
     fact: told(part(inside, ".fact")),
     ways: [...inside.querySelectorAll(":scope > .ways a")].map(told),
     waysLine: part(inside, ".ways") === null ? null : boxOf(part(inside, ".ways")),
@@ -231,6 +231,31 @@ PRESSED_READ = f"""() => {{{READS}
   }};
 }}"""
 
+# The dots the page draws between the parts of a run of words (rows.css's .sep): how wide
+# each is drawn, whether a part stands on its line to its left and to its right, and how
+# many parts of the run are shown. A dot at a line's break takes no room, so it is none; one
+# that takes room with no part on a side of it starts or ends a line; and a run shows one
+# dot fewer than its parts, so a part a narrow window leaves out leaves no dot behind.
+DOTS_READ = """(found) => {
+  const run = document.querySelector(found);
+  const shown = [...run.querySelectorAll(".part")].filter((each) => each.checkVisibility());
+  const parts = shown.flatMap((each) => [...each.getClientRects()]);
+  const dots = [...run.querySelectorAll(".sep")].filter((each) => each.checkVisibility());
+  return {
+    parts: shown.length,
+    dots: dots.map((each) => {
+      const box = each.getBoundingClientRect();
+      const beside = parts.filter((part) =>
+        part.width > 0 && part.top < box.bottom && part.bottom > box.top);
+      return {
+        wide: box.width,
+        before: beside.some((part) => part.right <= box.left + 1),
+        after: beside.some((part) => part.left >= box.right - 1),
+      };
+    }),
+  };
+}"""
+
 # How near two measures must stand to be taken as one, in px.
 NEAR = 1
 # The most lines the foot's line takes of a fleet at rest in a desk's window, however narrow.
@@ -263,13 +288,27 @@ def crosses(start: list[float], end: list[float], box: Box) -> bool:
     return first <= last
 
 
-def foot_faults(lines: list[str]) -> list[str]:
-    """Say each line of the foot that ends on the dot between two of its parts.
+def dot_faults(lines: list[str], read: Reading, what: str) -> list[str]:
+    """Say each line of `what`, a run of parts, that starts or ends on the dot between two.
 
-    A dot stands before the part it leads, so a line that breaks starts on a whole part and
-    none ends on a mark with nothing after it.
+    `lines` are its words as they are drawn and `read` the parts it shows and the dots it
+    draws (DOTS_READ): a dot stands between two parts on one line, and where a line breaks
+    between them there is none. A run shows one dot fewer than its parts: more is a dot left
+    behind by a part a narrow window leaves out, and fewer a dot the run does not draw.
     """
-    return [f'a line of the foot ends on a dot: "{line}"' for line in lines if line.endswith("·")]
+    dots: list[Reading] = read["dots"]
+    faults = [
+        f'a line of {what} starts or ends on a dot: "{line}"'
+        for line in lines
+        if "·" in (line[:1], line[-1:])
+    ]
+    if read["parts"] > 0 and len(dots) != read["parts"] - 1:
+        faults.append(f"{what} draws {len(dots)} dots between {read['parts']} parts")
+    return faults + [
+        f"a dot of {what}, {dot['wide']} px wide, has a part on one side of it alone"
+        for dot in dots
+        if dot["wide"] > NEAR and not (dot["before"] and dot["after"])
+    ]
 
 
 def pressed_faults(read: Reading) -> list[str]:
