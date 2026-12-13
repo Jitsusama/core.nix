@@ -1,12 +1,10 @@
 # core.nix knows nothing about what builds on it: no file names a machine, a
 # machine repository or an employer, so the repositories that use core name
 # it and never the other way round. Every file's lines are read but
-# those of four, each by its whole path: this one, which has to name
+# those of three, each by its whole path: this one, which has to name
 # the words, mycelium's nix/checks.nix, which names eight of them for
-# its own crate's check, modules/code-health/checks.nix, where one
-# comment says one, until its owner rewords the line, and the harness's
-# tests/package/code/names-stay-out.test.ts, the harness's own test of
-# the same words, which names them as this file does. A file of one of
+# its own crate's check, and modules/code-health/checks.nix, where one
+# comment says one, until its owner rewords the line. A file of one of
 # their names in another folder is read. Until 13 December 2026 every
 # checks.nix and every flake.lock was read past, in any folder, 229
 # checks.nix files and the one lock, which names no word. What a file is
@@ -160,7 +158,6 @@ let
             "!/tests/repository/stands-alone.nix"
             "!/mycelium/nix/checks.nix"
             "!/modules/code-health/checks.nix"
-            "!/harness/tests/package/code/names-stay-out.test.ts"
           ]
           ++ readPast listed
         )}
