@@ -282,6 +282,22 @@ export function sayToDos(
 	peer.setToDos(held.filter((one) => one.owner?.session === peer.session));
 }
 
+/**
+ * Why the person's list says an answer no to-do took was lost: true
+ * of one said again since, settled, or another's, where the words for
+ * an ask that left would say nothing waits.
+ */
+export const TO_DO_ANSWER_LOST =
+	"it no longer waits as it was said when this answer was given, so nothing took it; where it still waits, it is listed as it now reads";
+
+/** Why his list says so of one whose taking failed. */
+export const TO_DO_UNWRITTEN =
+	"its session couldn't write the answer down, so nothing took it; it still waits";
+
+/** What the window says of an answer no to-do took, and `why`. */
+export const toDoGone = (why: string): string =>
+	`An answer from outside this window came for something waiting on the person: ${why}.`;
+
 /** What the window says of an answer that came for a to-do now other. */
 export const TO_DO_GONE =
 	"An answer from outside this window came for something waiting on the person that no longer waits as it was said, so nothing was answered.";

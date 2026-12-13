@@ -168,7 +168,12 @@ describe("what a session has waiting on its person, in its presence", () => {
 		const waits = (signal: string, machine?: string) =>
 			raise({ ...TO_DO, doneWhen: { signal }, machine });
 
-		for (const signal of ["file:/tmp/flag", "device:key", "switch:0123abc"]) {
+		for (const signal of [
+			"file:/tmp/flag",
+			"device:key",
+			"switch:0123abc",
+			"signin:eero",
+		]) {
 			expect(await waits(signal, "osprey"), signal).toMatch(
 				/^Nothing was kept: nothing hears .* for an item raised on this machine/,
 			);
