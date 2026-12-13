@@ -86,4 +86,23 @@ mod tests {
             "the levels of a right refused at a path that can be looked at and at one that can't"
         );
     }
+
+    #[test]
+    fn a_right_refused_of_a_file_gone_by_the_look_is_its_askers_where_its_folder_stands() {
+        // The look comes after the opening that failed, so a file
+        // its asker shut and then took away is gone by it. Any look
+        // that failed read as a folder's, and the asker's own doing
+        // was warned of against the machine's day (a council,
+        // 2026-12-13). A look that fails for another cause says
+        // nothing of whose the fault is, and is warned of.
+        assert_eq!(
+            (
+                level(libc::EACCES, "/no-such-file-stands-here"),
+                level(libc::EACCES, "/dev/null/no-file")
+            ),
+            (5, 4),
+            "the levels of a right refused of a file gone by the look, its folder standing, and \
+             of one whose folder is no folder"
+        );
+    }
 }

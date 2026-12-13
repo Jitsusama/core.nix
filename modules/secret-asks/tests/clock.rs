@@ -331,6 +331,14 @@ impl Stood {
             .collect()
     }
 
+    /// Each line the journal was told of the ask's file, whatever
+    /// its words: held to the words the engine has today, a case
+    /// that expects none passed a line reworded (a council,
+    /// 2026-12-13).
+    fn told_of_file(&self) -> Vec<String> {
+        self.told_holding(&format!("{}'s file ", self.id))
+    }
+
     /// Has `then` happen once, as the next yes has read its ask.
     fn once_read(&self, then: impl FnOnce() + Send + 'static) {
         *self
