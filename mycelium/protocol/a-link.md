@@ -2888,11 +2888,11 @@ The lines are:
     carries the node's asks of that machine meanwhile: `room` is
     the ask's own word, and a link another process carries to the
     node proves at most the end of a link, and never a worker machine,
-    which makes no machine one and unmakes none. So an ask naming any
-    other machine is refused, with no name back, and nothing is kept for
-    it. A link another process carries still takes the node's own
-    asks of its machine while it stands, and as it hangs up leaves
-    them unreached until a link next takes them: another that a
+    which makes no machine a worker machine and unmakes none. So an ask
+    naming any other machine is refused, with no name back, and nothing
+    is kept for it. A link another process carries still takes the
+    node's own asks of its machine while it stands, and as it hangs up
+    leaves them unreached until a link next takes them: another that a
     process carries, or one the node keeps that opens then, which
     nothing here brings about while the kept link stands. The node
     tells a worker machine of a unit whose cell `fences` says runs in
