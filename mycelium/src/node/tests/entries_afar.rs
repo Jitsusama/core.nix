@@ -32,10 +32,16 @@ const FOLLOWS_BUSY: &str = "8 asks to follow a session's entries made over links
                             answered here already, the most at once: ask without following, \
                             and follow again once one has ended";
 
+/// Skiff as a machine tern made and keeps as a worker, with nobody
+/// working on it: the machine an ask over a link is put to.
+pub(super) fn made_by_tern(dir: &Path) -> Shared<Memory> {
+    a_room(dir, Keeps::AsAWorker, false).0
+}
+
 /// Has the room in `dir` read this process, which the kernel names
 /// as the one at each connection's other end, as its end of a link,
 /// or as a session's process where `a_sessions`.
-fn asks_as(dir: &Path, a_sessions: bool) {
+pub(super) fn asks_as(dir: &Path, a_sessions: bool) {
     let pid = std::process::id();
     let process = dir.join("proc").join(pid.to_string());
     fs::create_dir_all(&process).expect("its folder is made");
@@ -77,7 +83,7 @@ fn entry(id: &str) -> String {
 /// Asks `link` for the entries `asked` names as its link's end says
 /// `from` asked, proven and made as given, on a connection of its
 /// own, in the words an end writes, and answers what it says there.
-async fn asks(
+pub(super) async fn asks(
     link: &Shared<Memory>,
     (from, proven, made): (&str, bool, bool),
     asked: Value,
@@ -280,7 +286,7 @@ async fn entries_asked_over_a_link_are_refused_every_asker_but_the_maker() {
 #[tokio::test]
 async fn a_room_answers_four_asks_for_entries_over_links_at_once_and_refuses_a_fifth() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let mut link = made_by_tern(dir.path());
     asks_as(dir.path(), false);
     let (marks, go) = (dir.path().join("marks"), dir.path().join("go"));
     fs::create_dir(&marks).expect("a folder for each reader's mark");
@@ -345,7 +351,7 @@ async fn a_room_answers_four_asks_for_entries_over_links_at_once_and_refuses_a_f
 #[tokio::test]
 async fn a_room_answers_eight_follows_over_links_beside_four_reads_and_refuses_a_ninth() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let mut link = made_by_tern(dir.path());
     asks_as(dir.path(), false);
     reads(&mut link, dir.path(), "sleep 30", &entry("e1"));
     let read = || json!({"session": "s-a"});
@@ -382,7 +388,7 @@ async fn a_room_answers_eight_follows_over_links_beside_four_reads_and_refuses_a
 #[tokio::test]
 async fn entries_asked_over_a_link_are_held_to_an_asks_shape_and_to_this_machines_sessions() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let mut link = made_by_tern(dir.path());
     asks_as(dir.path(), false);
     let maker = (MAKER, true, true);
     let mut said = asks(&link, maker, json!({"session": "s-a"})).await;
@@ -426,7 +432,7 @@ async fn entries_asked_over_a_link_are_held_to_an_asks_shape_and_to_this_machine
 #[tokio::test]
 async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_held_to_its_shape() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let mut link = made_by_tern(dir.path());
     asks_as(dir.path(), false);
     reads(&mut link, dir.path(), "true", &entry("e7"));
     let maker = (MAKER, true, true);
@@ -470,7 +476,7 @@ async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_he
 #[tokio::test]
 async fn a_readers_line_that_names_its_page_is_said_first_and_unchanged_over_a_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let mut link = made_by_tern(dir.path());
     asks_as(dir.path(), false);
     let page = "{\"type\":\"page\",\"last\":2}\n";
     let lines = format!("{page}{}{}", entry("e7"), entry("e8"));

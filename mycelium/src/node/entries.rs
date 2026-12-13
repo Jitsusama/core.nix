@@ -10,8 +10,9 @@
 //! ([`crate::run::PIECE`]), each written before the next is taken,
 //! so an asker that reads slowly slows the reader. One that takes
 //! nothing is hung up on, with no last line, [`LAST_WITHIN`] past
-//! the time an ask is answered for, so the turn it held is
-//! another's whether or not it ever reads on.
+//! the time an ask is answered for, or past a line it was written
+//! where no clock ends its answer, so the turn it held is another's
+//! whether or not it ever reads on.
 //!
 //! The person's own login is answered, as for a recall: of a
 //! session the record shows on no other machine by this machine's
@@ -36,20 +37,30 @@
 //! hangs up, the reader has said a whole entry and [`SAID_MOST`]
 //! bytes or more, or [`LONGEST`] has passed. The node asks no
 //! reader again and keeps nothing of an ask or of what was said.
-//! Its log says that a reader failed and how, and never a session
-//! named or a line said.
+//! Its log says that a reader failed and how, the last line the
+//! reader wrote on its error stream with it ([`last_word`]), and
+//! never a line said; it names a session only by the id an asker
+//! it hung up on asked for ([`offered`]). A reader that ended
+//! badly is said to have failed [`last_word::WHY_WITHIN`] past its
+//! end at the latest, whatever holds that stream open.
 //!
 //! An ask may follow ([`Entries::follow`]): the reader is handed
-//! the word and is what stays, and the node answers it under the
-//! bounds any ask has, so a follow is one answer among many that
-//! its asker asks again. While the node has sent such an asker
+//! the word and is what stays. One made over a link is answered
+//! under the bounds any ask has, so it is one answer among many
+//! that its asker asks again. One asked on the session's own
+//! machine stands ([`Begun::stands`]): no clock ends its reader,
+//! and an asker that takes no line within [`LAST_WITHIN`] is hung
+//! up on. It is cut at the beat after the record shows its session
+//! on another machine ([`Carried`]), so its asker asks again, over
+//! the link. While the node has sent an asker that follows
 //! nothing for [`QUIET_EVERY`] it says so ([`Entered::Quiet`]),
 //! since a session that writes nothing and an answer that died
 //! look the same otherwise. A follow that reaches its time having
 //! been sent no entry is cut, never failed, since its session
 //! wrote none ([`cut`]). Follows take turns of their own
 //! ([`FOLLOWS_HERE_AT_ONCE`], [`FOLLOWS_AFAR_AT_ONCE`]), since
-//! each holds one for as long as an ask is answered.
+//! each holds one for as long as it is answered: where no clock
+//! ends an answer, those turns bound how many readers stand.
 
 use std::process::Stdio;
 use std::sync::Arc;
@@ -68,6 +79,12 @@ use super::{Shared, entries_shape, recall, write};
 use crate::run::{BACKLOG, PIECE};
 use crate::store::Store;
 use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
+
+mod carried;
+mod last_word;
+
+use carried::Carried;
+use last_word::LastWord;
 
 /// How many asks for entries this node answers at once.
 pub const HERE_AT_ONCE: usize = 4;
@@ -98,7 +115,7 @@ fn afar_busy() -> String {
 
 /// How many asks that follow this node answers at once, of their
 /// own and apart from [`HERE_AT_ONCE`]: a follow holds its turn
-/// for as long as an ask is answered, so counted with the rest a
+/// for as long as it is answered, so counted with the rest a
 /// few pages left open would have every read refused.
 pub const FOLLOWS_HERE_AT_ONCE: usize = 8;
 
@@ -142,16 +159,19 @@ pub const SAID_MOST: usize = 32 * 1024 * 1024;
 #[cfg(test)]
 pub const SAID_MOST: usize = 256 * 1024;
 
-/// How long one ask is answered for: its reader is ended then.
-/// The node's tests wait none of it out: each has it pass on a
-/// clock it holds.
+/// How long one ask is answered for: its reader is ended then,
+/// but that of a follow that stands ([`Begun::stands`]). The
+/// node's tests wait none of it out: each has it pass on a clock
+/// it holds.
 pub const LONGEST: Duration = Duration::from_secs(5 * 60);
 
 /// How long past [`LONGEST`] an asker has to take what its answer
 /// ends with before the node hangs up on it. Until the change
 /// after 10 December 2026 nothing bounded it: an asker that stayed
 /// and read nothing kept its turn for as long as it stayed, and
-/// four such had every ask after them refused.
+/// four such had every ask after them refused. Of a follow that
+/// stands it is how long its asker has to take each line
+/// ([`offered`]).
 pub const LAST_WITHIN: Duration = Duration::from_secs(30);
 
 /// The longest line of a reader's the node holds: the longest a
@@ -190,6 +210,10 @@ struct Begun {
     /// The turn an ask made of another machine holds here until its
     /// answer is let go; a reader here holds its own.
     turn: Option<tokio::sync::OwnedSemaphorePermit>,
+    /// The ask, where it follows and was asked on the machine
+    /// whose reader answers it: such an answer stands, ended by no
+    /// clock, and its asker takes each line in time ([`offered`]).
+    stands: Option<Entries>,
 }
 
 /// How the answer to `asked` that the node ended at `bound`, a
@@ -239,27 +263,35 @@ enum Left {
     Late,
     /// Its asker let go.
     Gone,
+    /// The record shows the session on this other machine now: of
+    /// a follow that stands ([`Carried`]).
+    Carried(String),
 }
 
 impl Left {
     /// How the answer to `asked` ends for it, `last` the last entry
-    /// sent whole: cut at its time, or with nothing where there is
-    /// nobody to tell. `realm` is the node's own, which a cut that
-    /// names a command names.
+    /// sent whole: cut at its time or as its session was carried,
+    /// or with nothing where there is nobody to tell. `realm` is
+    /// the node's own, which a cut that names a command names.
     fn ended(self, last: Option<String>, asked: &Entries, realm: &str) -> Option<Entered> {
         match self {
             Self::Late => Some(cut(last, asked, &late(), realm)),
+            Self::Carried(to) => Some(cut(last, asked, &carried::bound(&to), realm)),
             Self::Gone => None,
         }
     }
 }
 
 /// What paces one answer: when its time is up and, of an ask that
-/// follows, when the node next says it has sent nothing.
+/// follows, when the node next says it has sent nothing, or cuts
+/// one that stands whose session was carried.
 struct Pace {
     /// Whether the ask follows, and so is said [`Entered::Quiet`].
     follows: bool,
-    /// When the ask's time is up.
+    /// What a follow that stands asks at each beat, which no
+    /// clock ends; none of an answer a clock ends.
+    stands: Option<Carried>,
+    /// When the ask's time is up, where a clock ends its answer.
     by: Instant,
     /// When [`QUIET_EVERY`] has passed since the node last sent
     /// anything, or since the answer began.
@@ -268,11 +300,12 @@ struct Pace {
 
 impl Pace {
     /// The pace of an answer that begins now, to an ask that
-    /// `follows` or doesn't.
-    fn begun(follows: bool) -> Self {
+    /// `follows` or doesn't, and `stands` where no clock ends it.
+    fn begun(follows: bool, stands: Option<Carried>) -> Self {
         let now = Instant::now();
         Self {
             follows,
+            stands,
             by: now + LONGEST,
             quiet: now + QUIET_EVERY,
         }
@@ -282,7 +315,9 @@ impl Pace {
     async fn tell(&mut self, said: &mpsc::Sender<Entered>, entered: Entered) -> Result<(), Left> {
         tokio::select! {
             biased;
-            () = tokio::time::sleep_until(self.by) => return Err(Left::Late),
+            () = tokio::time::sleep_until(self.by), if self.stands.is_none() => {
+                return Err(Left::Late);
+            }
             sent = said.send(entered) => sent.map_err(|_| Left::Gone)?,
         }
         self.quiet = Instant::now() + QUIET_EVERY;
@@ -294,7 +329,9 @@ impl Pace {
     /// reader let go. While `doing` goes on, an ask that follows is
     /// told [`Entered::Quiet`] each time [`QUIET_EVERY`] has passed
     /// with nothing sent; `doing` is kept as it stands across each,
-    /// so a line half read loses nothing.
+    /// so a line half read loses nothing. One that stands is left
+    /// then instead, once the record shows its session on another
+    /// machine: its reader has no more to say of it.
     async fn wait<T>(
         &mut self,
         doing: impl Future<Output = T>,
@@ -304,10 +341,15 @@ impl Pace {
         loop {
             tokio::select! {
                 biased;
-                () = tokio::time::sleep_until(self.by) => return Err(Left::Late),
+                () = tokio::time::sleep_until(self.by), if self.stands.is_none() => {
+                    return Err(Left::Late);
+                }
                 () = said.closed() => return Err(Left::Gone),
                 done = &mut doing => return Ok(done),
                 () = tokio::time::sleep_until(self.quiet), if self.follows => {}
+            }
+            if let Some(to) = self.stands.as_ref().and_then(Carried::to) {
+                return Err(Left::Carried(to));
             }
             self.tell(said, Entered::Quiet).await?;
         }
@@ -321,17 +363,18 @@ impl Pace {
 /// until then, since its closing is how a reader is told its asker
 /// left; it is killed then, by its own id and with its process
 /// group, however this ends, and waited for, so it leaves no
-/// process behind that its group holds.
+/// process behind that its group holds. What it writes on its
+/// error stream is read beside its lines ([`LastWord`]).
 async fn tell(
     (program, rest): (&String, &[String]),
-    (asked, realm): (&Entries, &str),
+    (asked, realm, stands): (&Entries, &str, Option<Carried>),
     said: &mpsc::Sender<Entered>,
 ) -> Option<Entered> {
     let spawned = tokio::process::Command::new(program)
         .args(rest)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .process_group(0)
         .kill_on_drop(true)
         .spawn();
@@ -340,7 +383,9 @@ async fn tell(
         Err(error) => return Some(Entered::Failed(format!("{program} didn't start: {error}"))),
     };
     let group = Group::of(&child);
-    let ended = follow(program, &mut child, (asked, realm), said).await;
+    let mut why = LastWord::of(child.stderr.take());
+    let (asked, said) = ((asked, realm, stands), (said, &mut why));
+    let ended = follow(program, &mut child, asked, said).await;
     let _ = child.start_kill();
     drop(group);
     let _ = child.wait().await;
@@ -352,12 +397,15 @@ async fn tell(
 /// at a time, until it ends, a bound of the node's is reached or
 /// `said`'s reader lets go, which answers nothing. An ask that
 /// follows is told besides each time nothing was sent for a while
-/// ([`Pace::wait`]).
+/// ([`Pace::wait`]), and one that `stands` is ended by no time,
+/// and cut once its session was carried. A reader that ended badly
+/// is said to have in `why`'s words too, its own, which are waited
+/// for no longer than [`LastWord::said`] waits.
 async fn follow(
     program: &str,
     child: &mut tokio::process::Child,
-    (asked, realm): (&Entries, &str),
-    said: &mpsc::Sender<Entered>,
+    (asked, realm, stands): (&Entries, &str, Option<Carried>),
+    (said, why): (&mpsc::Sender<Entered>, &mut LastWord),
 ) -> Option<Entered> {
     let (Some(mut input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
         return Some(Entered::Failed(format!("{program} was started unheard")));
@@ -366,7 +414,7 @@ async fn follow(
     // A reader that ended before it took its ask is judged by what
     // it said and how it ended.
     let _ = input.write_all(format!("{handed}\n").as_bytes()).await;
-    let mut pace = Pace::begun(asked.follow);
+    let mut pace = Pace::begun(asked.follow, stands);
     let mut output = BufReader::with_capacity(PIECE, output);
     let (mut last, mut bytes) = (None, 0_usize);
     loop {
@@ -416,7 +464,10 @@ async fn follow(
     };
     Some(match ended {
         Ok(ended) if ended.success() => Entered::Ended,
-        Ok(ended) => Entered::Failed(format!("{program} ended as {ended}")),
+        Ok(ended) => {
+            let why = why.said().await;
+            Entered::Failed(format!("{program} ended as {ended}{why}"))
+        }
         Err(error) => Entered::Failed(format!("how {program} ended wasn't read: {error}")),
     })
 }
@@ -433,9 +484,11 @@ impl<S: Store> Shared<S> {
     /// ([`HERE_AT_ONCE`]) until its answer is let go, so the
     /// person's login has no more answered across links than here.
     /// An ask that follows takes its turn of the follows' own
-    /// instead ([`FOLLOWS_HERE_AT_ONCE`]), here and across links.
-    /// Letting what is answered go ends the reader, wherever it
-    /// runs.
+    /// instead ([`FOLLOWS_HERE_AT_ONCE`]), here and across links,
+    /// and one this machine's reader answers stands
+    /// ([`Begun::stands`]): this is the one ask not made over a
+    /// link. Letting what is answered go ends the reader, wherever
+    /// it runs.
     ///
     /// # Errors
     ///
@@ -456,11 +509,13 @@ impl<S: Store> Shared<S> {
             (&self.entries_here, here_busy)
         };
         let Some(machine) = self.runs_elsewhere(&asked.session) else {
-            let said = self.read_by(asked, turns, busy)?;
+            let stands = asked.follow.then(|| asked.clone());
+            let said = self.read_by(asked, turns, busy, stands.is_some())?;
             return Ok(Begun {
                 machine: self.machine.clone(),
                 said,
                 turn: None,
+                stands,
             });
         };
         let Ok(turn) = Arc::clone(turns).try_acquire_owned() else {
@@ -472,6 +527,7 @@ impl<S: Store> Shared<S> {
             machine,
             said,
             turn: Some(turn),
+            stands: None,
         })
     }
 
@@ -479,8 +535,8 @@ impl<S: Store> Shared<S> {
     /// link says the machine it names asked, over a link its key
     /// proved and as the machine kept as having made this one where
     /// it says each: what this machine's reader says, as the
-    /// person's own ask here is answered ([`Self::entries`]). It
-    /// asks no machine on.
+    /// person's own ask here is answered ([`Self::entries`]), but
+    /// that a follow asked so never stands. It asks no machine on.
     ///
     /// What a session wrote is the person's, so it is answered only
     /// the machine this node reads as its maker, judged as a recall
@@ -519,9 +575,9 @@ impl<S: Store> Shared<S> {
             ));
         }
         let heard = if asked.follow {
-            self.read_by(asked, &self.follows_afar, follows_afar_busy)?
+            self.read_by(asked, &self.follows_afar, follows_afar_busy, false)?
         } else {
-            self.read_by(asked, &self.entries_afar, afar_busy)?
+            self.read_by(asked, &self.entries_afar, afar_busy, false)?
         };
         self.makers_answered("entries", &from);
         Ok(heard)
@@ -537,7 +593,9 @@ impl<S: Store> Shared<S> {
 
     /// Runs this machine's reader for `asked` on a turn of `turns`,
     /// which it holds until the reader has ended, and answers what
-    /// the reader says, a piece each, and then how it ended.
+    /// the reader says, a piece each, and then how it ended. No
+    /// time ends a reader whose answer `stands`: it asks at each
+    /// beat whether its session was carried ([`Carried`]).
     ///
     /// # Errors
     ///
@@ -548,6 +606,7 @@ impl<S: Store> Shared<S> {
         asked: Entries,
         turns: &Arc<tokio::sync::Semaphore>,
         busy: fn() -> String,
+        stands: bool,
     ) -> Result<mpsc::Receiver<Entered>, String> {
         if self.entries.is_empty() {
             return Err(
@@ -560,12 +619,14 @@ impl<S: Store> Shared<S> {
         let (said, heard) = mpsc::channel(BACKLOG);
         let words = Arc::clone(&self.entries);
         let realm = self.realm.clone();
+        let stands = stands.then(|| Carried::of(self, &asked.session));
         tokio::spawn(async move {
             let _turn = turn;
             let Some((program, rest)) = words.split_first() else {
                 return;
             };
-            let Some(ended) = tell((program, rest), (&asked, &realm), &said).await else {
+            let told = tell((program, rest), (&asked, &realm, stands), &said).await;
+            let Some(ended) = told else {
                 return;
             };
             if let Entered::Failed(why) = &ended {
@@ -586,14 +647,15 @@ impl<S: Store> Shared<S> {
 /// took. A client that hangs up, or says anything more, ends it;
 /// one that has not taken the answer's end [`LAST_WITHIN`] past
 /// [`LONGEST`] is hung up on, within a line where one was being
-/// written, which frees its turn. The one deadline holds every
-/// line of the answer, the first among them: until the change
-/// after 11 December 2026 it held all but that one, so a client
-/// whose connection held no more as it asked was never hung up on.
-/// A refusal is one line of that answer, held to the same deadline:
-/// until the change after that one it was written with none, so a
-/// client refused whose connection held no more kept the node
-/// writing to it for as long as it stayed.
+/// written, which frees its turn; of a follow that stands, one
+/// that leaves a line that long ([`offered`]). The one deadline
+/// holds every line of the answer, the first among them: until the
+/// change after 11 December 2026 it held all but that one, so a
+/// client whose connection held no more as it asked was never hung
+/// up on. A refusal is one line of that answer, held to the same
+/// deadline: until the change after that one it was written with
+/// none, so a client refused whose connection held no more kept
+/// the node writing to it for as long as it stayed.
 pub(super) async fn hand_on<S: Store>(
     shared: &Shared<S>,
     asked: Entries,
@@ -650,12 +712,41 @@ async fn hand_on_for<S: Store>(
         machine: shared.machine.clone(),
         said,
         turn: None,
+        stands: None,
     });
     say_on(begun, lines, writing).await;
 }
 
 /// What an asker says on its connection, a line at a time.
 type Asking = tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>;
+
+/// Writes `line` of an answer to its asker, and answers whether it
+/// was written whole. A line of an answer that stands, to the ask
+/// `stands` holds, has [`LAST_WITHIN`] to be taken, since no clock
+/// ends that answer: past it the asker is hung up on, within the
+/// line, and the log says so, once, as the answer ends there, and
+/// names the asker by what it asked alone.
+async fn offered(
+    writing: &mut tokio::net::unix::OwnedWriteHalf,
+    line: &impl serde::Serialize,
+    stands: Option<&Entries>,
+) -> bool {
+    let Some(asked) = stands else {
+        return write(writing, line).await.is_ok();
+    };
+    let taken = tokio::time::timeout(LAST_WITHIN, write(writing, line)).await;
+    if taken.is_err() {
+        let after = asked.after.as_ref().map(|after| format!("entry {after}"));
+        said!(
+            "a follow of session {}, asked after {}, was hung up on: its asker took no line \
+             within {} seconds",
+            asked.session,
+            after.as_deref().unwrap_or("no entry"),
+            LAST_WITHIN.as_secs()
+        );
+    }
+    taken.is_ok_and(|wrote| wrote.is_ok())
+}
 
 /// Writes the answer to an ask for entries that `begun` holds, as
 /// [`hand_on`] says it is written: its refusal, or which machine's
@@ -666,6 +757,7 @@ async fn say_on(
     mut lines: Asking,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
+    let stands = (begun.as_ref().ok()).and_then(|begun| begun.stands.clone());
     let by = Instant::now() + LONGEST + LAST_WITHIN;
     let answering = async {
         let (machine, mut said, _turn) = match begun {
@@ -676,10 +768,8 @@ async fn say_on(
                 return;
             }
         };
-        if write(&mut writing, &Reply::Ok(Response::Entering { machine }))
-            .await
-            .is_err()
-        {
+        let entering = Reply::Ok(Response::Entering { machine });
+        if !offered(&mut writing, &entering, stands.as_ref()).await {
             return;
         }
         loop {
@@ -689,12 +779,17 @@ async fn say_on(
                 }),
                 _ = lines.next_line() => return,
             };
-            if write(&mut writing, &entered).await.is_err() || entered.ends() {
+            if !offered(&mut writing, &entered, stands.as_ref()).await || entered.ends() {
                 return;
             }
         }
     };
     // One deadline over all of it, whichever line the asker left
-    // untaken. Returning drops what the reader says, which ends it.
-    let _ = tokio::time::timeout_at(by, answering).await;
+    // untaken, but of an answer that stands, each line of which has
+    // its own. Returning drops what the reader says, which ends it.
+    tokio::select! {
+        biased;
+        () = answering => {}
+        () = tokio::time::sleep_until(by), if stands.is_none() => {}
+    }
 }

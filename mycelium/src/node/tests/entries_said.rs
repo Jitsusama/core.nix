@@ -63,7 +63,7 @@ pub(super) fn skiff(dir: &Path) -> Node {
 }
 
 /// [`skiff`], its node keeping what it knows in `store`.
-fn skiff_keeping(dir: &Path, store: &Memory) -> Node {
+pub(super) fn skiff_keeping(dir: &Path, store: &Memory) -> Node {
     let socket = socket_in(dir);
     let dials = Vec::<Piped>::new();
     let node = node_sharing(store, "skiff", dials, None, &socket, None);
