@@ -30,8 +30,10 @@ describe("the to-dos a presence says", () => {
 		const [said] = toDosToSay([
 			item({
 				when: "tonight",
+				minutes: 20_000,
 				at: "2026-12-14T09:00:00-05:00",
-				deadline: "2026-12-15T00:00:00Z",
+				// As mesh_wait takes it: a time that names no zone.
+				deadline: "2026-12-15T17:00:00",
 				where: { machine: "kestrel", window: "pi: the mesh" },
 				steps: ["Open the app", "Sign in"],
 				raisedAt: "2026-12-13T19:00:00.000Z",
@@ -47,31 +49,37 @@ describe("the to-dos a presence says", () => {
 			id: "eero-login",
 			title: "Log in to eero",
 			why: "Only he has the account",
-			minutes: 2,
+			minutes: 10_080,
 			ready: false,
 			when: "tonight",
 			at: "2026-12-14T14:00:00.000Z",
-			deadline: "2026-12-15T00:00:00.000Z",
+			deadline: new Date("2026-12-15T17:00:00").toISOString(),
 			machine: "kestrel",
 			steps: ["Open the app", "Sign in"],
 			raisedAt: "2026-12-13T19:00:00.000Z",
-			checkedAt: "2026-12-13T19:05:00.000Z",
 			said: 3,
 			done: "person",
 			readyBy: "signal:boot",
 		});
 	});
 
-	it("says a check as the one word, never its command", () => {
+	it("says a check as the one word and a file as its kind, never a command or a path, and how it readies only while it isn't", () => {
 		const said = toDosToSay([
 			item({
 				doneWhen: { check: "test -e /home/robin/.config/eero/token" },
 				ready: false,
 				readyWhen: { check: "pgrep -x eero" },
 			}),
+			item({
+				id: "token",
+				doneWhen: { signal: "file:/home/robin/.config/eero/token" },
+				ready: true,
+				readyWhen: { check: "pgrep -x eero" },
+			}),
 		]);
 
 		expect(said.map((one) => [one.done, one.readyBy])).toEqual([
+			["signal:file", undefined],
 			["check", "check"],
 		]);
 		expect(JSON.stringify(said)).not.toMatch(/eero\/token|pgrep/);
@@ -118,20 +126,29 @@ describe("the to-dos a presence says", () => {
 		expect(said.filter((one) => one.title === "Twice")).toEqual([]);
 	});
 
-	it("leaves out an item out of shape, and one of a quest kept home", () => {
+	it("leaves out an item out of shape, whole", () => {
 		const odd = { ...item({ id: "no-how" }), doneWhen: { by: "nobody" } };
 		const signal = item({ id: "odd-signal", doneWhen: { signal: "tide" } });
 		const unready = item({
 			id: "odd-ready",
 			ready: false,
-			readyWhen: { signal: "file:/tmp/a\u202eb" },
+			readyWhen: { signal: "signin:Eero Home" },
 		});
-		const home = item({ id: "kept-home", quest: "QEST-20261203-K3STR1" });
+		// What names a thing is said whole or not at all.
+		const named = [
+			item({ id: "odd\u202eid" }),
+			item({ id: "a".repeat(201) }),
+			item({ id: "far", quest: "QEST\u202e-20261025-QCXZEB" }),
+		];
 
-		const said = toDosToSay(
-			[odd as WaitingItem, signal, unready, home, item({ title: " " }), item()],
-			(quest) => quest === "QEST-20261203-K3STR1",
-		);
+		const said = toDosToSay([
+			odd as WaitingItem,
+			signal,
+			unready,
+			...named,
+			item({ id: "blank", title: " " }),
+			item(),
+		]);
 
 		expect(said.map((one) => one.id)).toEqual(["eero-login"]);
 	});
@@ -174,11 +191,16 @@ describe("the to-dos read from a presence", () => {
 			{ ...said, id: "b", done: "signal:tide" },
 			{ ...said, id: "c", readyBy: "soon" },
 			{ ...said, id: "d", done: "check", check: "curl example.test" },
+			{ ...said, id: "e", done: "signal:file:/home/robin/notes" },
+			{ ...said, id: "f", done: "signal:file" },
 			"no entry",
 			{ ...said, quest: "" },
 		]);
 
-		expect(read.toDos).toEqual([{ ...said, id: "d", done: "check" }]);
+		expect(read.toDos).toEqual([
+			{ ...said, id: "d", done: "check" },
+			{ ...said, id: "f", done: "signal:file" },
+		]);
 	});
 
 	it("reads its first sixty-four entries and says sixteen of them", () => {
@@ -206,6 +228,7 @@ describe("the to-dos read from a presence", () => {
 					why: "w ".repeat(450),
 					said: "twice",
 					at: "2026-12-14 09:00",
+					checkedAt: "2026-12-13T19:05:00.000Z",
 					steps: Array.from({ length: 12 }, (_, at) => `Step ${at}`),
 					machine: "kes\u202etrel",
 				},

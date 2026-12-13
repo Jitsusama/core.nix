@@ -39,7 +39,7 @@ const kept = (id: string, owner = session) => ({
 const said = () => ownPresence()?.toDos?.map((one) => [one.id, one.said]);
 
 describe("what a session has waiting on its person, in its presence", () => {
-	it("is said as it is raised, counted as it is said again, and gone as it settles", async () => {
+	it("is said as it is raised, under a number that only grows, and gone as it settles", async () => {
 		onQuest();
 		const { raise } = await telling();
 		expect(ownPresence()).not.toHaveProperty("toDos");
@@ -49,6 +49,13 @@ describe("what a session has waiting on its person, in its presence", () => {
 		await raise({ ...TO_DO, title: "Log in to eero again" });
 		const again = ownPresence()?.toDos;
 		await raise({ id: TO_DO.id, done: true });
+		const settled = ownPresence();
+		// A saying's number is its time: the next shares no millisecond.
+		await new Promise((resolve) => setTimeout(resolve, 2));
+		await raise(TO_DO);
+		const numbers = [first, again, ownPresence()?.toDos].map(
+			(list) => list?.[0]?.said ?? 0,
+		);
 
 		expect(first).toMatchObject([
 			{
@@ -59,29 +66,40 @@ describe("what a session has waiting on its person, in its presence", () => {
 				minutes: 2,
 				ready: true,
 				steps: TO_DO.steps,
-				said: 1,
 				done: "person",
 			},
 		]);
-		expect(again).toMatchObject([{ title: "Log in to eero again", said: 2 }]);
-		expect(ownPresence()).not.toHaveProperty("toDos");
+		expect(again).toMatchObject([{ title: "Log in to eero again" }]);
+		expect(settled).not.toHaveProperty("toDos");
+		expect(numbers[0]).toBeGreaterThan(0);
+		expect(numbers[1]).toBeGreaterThan(numbers[0] ?? 0);
+		expect(
+			numbers[2],
+			"raised again once settled, it is no earlier saying",
+		).toBeGreaterThan(numbers[1] ?? 0);
 	});
 
-	it("keeps the count in the quest's file, where a far answer's is held against it", async () => {
+	it("keeps the number in the quest's file, where a far answer's is held against it", async () => {
 		onQuest();
 		const { raise } = await telling();
 
 		await raise(TO_DO);
 		await raise(TO_DO);
-		await raise(TO_DO);
 
-		expect(waitingOf(waiting(), QUEST).map((one) => one.said)).toEqual([3]);
+		expect(waitingOf(waiting(), QUEST).map((one) => one.said)).toEqual(
+			said()?.map(([, number]) => number),
+		);
 	});
 
-	it("is said as a session starts on what it raised before, and none another session holds", async () => {
+	it("is said as a session starts on what it raised before and what one that ended left, and none another holds", async () => {
 		onQuest();
 		addWaiting(waiting(), { ...kept("its-own"), said: 4 });
 		addWaiting(waiting(), kept("another's", "session-elsewhere"));
+		const left = kept("left-behind", "session-ended");
+		addWaiting(waiting(), {
+			...left,
+			owner: { ...left.owner, state: "ended" },
+		});
 		// A file is whatever was written to it: an item in this quest's
 		// that names another quest is said under neither.
 		const file = waitingFile(waiting(), QUEST);
@@ -91,7 +109,10 @@ describe("what a session has waiting on its person, in its presence", () => {
 
 		await telling();
 
-		expect(said()).toEqual([["its-own", 4]]);
+		expect(said()).toEqual([
+			["its-own", 4],
+			["left-behind", 0],
+		]);
 	});
 
 	it("follows the file at each tick of the clock: what settled goes, what it took up comes", async () => {
@@ -111,6 +132,12 @@ describe("what a session has waiting on its person, in its presence", () => {
 			["laid-since", 0],
 		]);
 		expect(said(), "one another session now holds is that one's").toEqual([
+			["laid-since", 0],
+		]);
+		// A file that can't be read says nothing new: what was said stands.
+		writeFileSync(waitingFile(waiting(), QUEST), "{");
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(said(), "nor does a torn file say none waits").toEqual([
 			["laid-since", 0],
 		]);
 	});
