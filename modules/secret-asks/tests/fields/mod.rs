@@ -5,9 +5,11 @@
 //! the engine's, by a parser or by eye, or push another field off
 //! the line. Which part of a command past its share is kept is
 //! still its asker's to place, so what is held of that is narrower:
-//! no word is left out while the share has room for it, what is
-//! left out is counted in the engine's words, and the line is tied
-//! to the whole command by the start of its hash (two councils,
+//! a command of sixteen words is said in every word, no short word
+//! is cut or left out for a long one's sake, no word is left out
+//! while the least it can be said in still fits, what is left out
+//! is counted in the engine's words, and the line is tied to the
+//! whole command by the start of its hash (three councils,
 //! 2026-12-13).
 
 use secret_asks::told;
@@ -29,12 +31,12 @@ pub(super) fn hash_of(argv: &[String]) -> String {
             let _ = write!(hex, "{byte:02x}");
             hex
         });
-    format!(" (cut: its ASK_ARGV_HASH begins {})", &hex[..16])
+    format!(" (cut: its ASK_ARGV_HASH begins {})", &hex[..32])
 }
 
 /// The bytes of a command's share of 1024 that its words are said
-/// in: all but its two brackets and the 49 bytes its hash is said in.
-const ROOM: usize = 1024 - 2 - 49;
+/// in: all but its two brackets and the 65 bytes its hash is said in.
+const ROOM: usize = 1024 - 2 - 65;
 
 /// A word of `start` then `end`, `each` times each, so what is kept
 /// of one end is told from what is kept of the other.
@@ -98,8 +100,17 @@ fn a_cut_falls_inside_no_escape_and_what_is_kept_stays_within_its_most() {
         ),
         "a field of quotes past its most, each end's room ending inside an escape"
     );
+    // A quote and a backslash are each written behind a backslash:
+    // bare, a field ending in a backslash had its closing quote
+    // read as escaped, and an asker wrote the text of an escape for
+    // a character it never sent (a council, 2026-12-13).
+    assert_eq!(
+        told::quoted("a\\\"b\\u{201d}\\", 100),
+        "\"a\\\\\\\"b\\\\u{201d}\\\\\"",
+        "a field of a backslash, a quote, the text of an escape and a backslash at its end"
+    );
     // Each width a character is written at: itself, two bytes, and
-    // the escapes that name one, from four bytes to ten.
+    // the escapes that name one, from six bytes to nine.
     for one in "a'\"\\\t\u{85}\u{e9}\u{301}\u{202e}\u{2033}\u{1f600}".chars() {
         let field = one.to_string().repeat(400);
         for most in [64, 127, 128, 1024] {
@@ -212,14 +223,38 @@ fn a_command_past_its_share_keeps_its_short_words_and_both_ends_of_a_long_one() 
 }
 
 #[test]
-fn a_command_of_two_long_words_says_the_shorter_whole_and_cuts_the_longer() {
-    // Cut to one length, the shorter was cut to make room for the
-    // longer. It is said whole in its 604 bytes, and the longer has
-    // the rest.
-    let shorter = "L".repeat(600);
+fn a_command_whose_words_hold_letters_outside_the_first_set_writes_each_as_an_escape() {
+    // A command has the most room of the four, and its words went
+    // by the same door as a field's only where they were cut: said
+    // whole, a prime in one read by eye as the engine's own quote
+    // (a council, 2026-12-13). Whole in a command inside its share,
+    // and whole beside a word that is cut.
+    assert_eq!(
+        told::command(&words(&["true\u{2033}", "caf\u{e9}", "a\\b"]), 1024),
+        "[\"true\\u{2033}\", \"caf\\u{e9}\", \"a\\\\b\"]",
+        "a command inside its share whose words hold a prime, an accent and a backslash"
+    );
+    let argv = words(&["true\u{2033}", &two("A", "Z", 1500)]);
+    assert_eq!(
+        told::command(&argv, 1024),
+        format!(
+            "[\"true\\u{{2033}}\", {}]{}",
+            cut_to("A", "Z", 1500, ROOM - 16),
+            hash_of(&argv)
+        ),
+        "a command past its share whose short word holds a prime"
+    );
+}
+
+#[test]
+fn a_command_of_two_long_words_says_one_under_half_whole_and_gives_the_other_the_rest() {
+    // The two share what is left alike, and one that comes to less
+    // than its half is said whole, in its 404 bytes with what
+    // stands after it: the longer has the rest.
+    let shorter = "L".repeat(400);
     for longer_first in [false, true] {
         let mut argv = vec![shorter.clone(), two("M", "N", 1500)];
-        let mut said = [format!("{shorter:?}"), cut_to("M", "N", 1500, ROOM - 604)];
+        let mut said = [format!("{shorter:?}"), cut_to("M", "N", 1500, ROOM - 404)];
         if longer_first {
             argv.reverse();
             said.reverse();
@@ -227,25 +262,25 @@ fn a_command_of_two_long_words_says_the_shorter_whole_and_cuts_the_longer() {
         assert_eq!(
             told::command(&argv, 1024),
             format!("[{}]{}", said.join(", "), hash_of(&argv)),
-            "a command of a word of 600 bytes and one of 3000"
+            "a command of a word of 400 bytes and one of 3000"
         );
     }
 }
 
 #[test]
 fn a_command_of_two_words_past_half_each_cuts_both_and_counts_none_between() {
-    // Neither fits in half of the room, so each has half, the odd
-    // byte the first's. Nothing stands between the two, so only
-    // what stands between any two words is said there: a count of
-    // no words left out passed every case (hand faults, 2026-12-13).
+    // Neither fits in half of the room, so each is cut to half.
+    // Nothing stands between the two, so only what stands between
+    // any two words is said there: a count of no words left out
+    // passed every case (hand faults, 2026-12-13).
     let argv = vec![two("P", "Q", 450), two("T", "U", 450)];
-    let room = ROOM - 2;
+    let half = (ROOM - 2) / 2;
     assert_eq!(
         told::command(&argv, 1024),
         format!(
             "[{}, {}]{}",
-            cut_to("P", "Q", 450, room - room / 2),
-            cut_to("T", "U", 450, room / 2),
+            cut_to("P", "Q", 450, half),
+            cut_to("T", "U", 450, half),
             hash_of(&argv)
         ),
         "a command of two words of 900 bytes"
@@ -253,19 +288,20 @@ fn a_command_of_two_words_past_half_each_cuts_both_and_counts_none_between() {
 }
 
 #[test]
-fn a_command_of_three_long_words_cuts_its_first_and_last_and_counts_the_one_between() {
-    // None fits whole in what is kept for whole words, so the first
-    // and the last are each cut to half of the room, less the 14
-    // bytes the count between them is said in, and the odd byte is
-    // the first's.
+fn a_command_of_three_long_words_says_both_ends_of_each_and_counts_none_out() {
+    // Taken only whole, with room kept back for two cut ones, the
+    // word between two long ones was counted out. Each is taken at
+    // a cut word's least, and the three then share alike what the
+    // four bytes between them leave.
     let argv = vec![two("P", "Q", 450), two("R", "S", 450), two("T", "U", 450)];
-    let room = ROOM - 14;
+    let third = (ROOM - 4) / 3;
     assert_eq!(
         told::command(&argv, 1024),
         format!(
-            "[{} (cut 1 word) {}]{}",
-            cut_to("P", "Q", 450, room - room / 2),
-            cut_to("T", "U", 450, room / 2),
+            "[{}, {}, {}]{}",
+            cut_to("P", "Q", 450, third),
+            cut_to("R", "S", 450, third),
+            cut_to("T", "U", 450, third),
             hash_of(&argv)
         ),
         "a command of three words of 900 bytes"
@@ -273,35 +309,66 @@ fn a_command_of_three_long_words_cuts_its_first_and_last_and_counts_the_one_betw
 }
 
 #[test]
-fn a_word_that_fits_in_half_of_what_is_left_is_said_whole_beside_a_cut_one() {
-    // A word of 700 bytes is said whole in 704, which leaves 269.
-    // The next, 126 bytes in quotes, is past what is kept for whole
-    // words once room for two cut ones is taken, and inside half of
-    // what is left less the 14 bytes the count is said in: it is
-    // said whole, and the word cut beside it has the other 129.
-    let (whole, fits) = ("W".repeat(700), "f".repeat(124));
+fn short_words_between_two_long_ones_are_each_said_whole() {
+    // A long word stopped its end, so one on each side of the
+    // program that runs had every word between them counted out:
+    // the padding had the share, and `bash`, `-c` and the script
+    // were left out though they need thirty bytes (a council,
+    // 2026-12-13). The three short words and what stands between
+    // the five take 31 bytes, and the two long ones have half each
+    // of the rest. With `env` before them the long words are the
+    // second and the last, and seven more bytes are spent on it.
+    for with_env in [false, true] {
+        let pad = two("p", "q", 1000);
+        let argv: Vec<String> = ["env", "LONG", "bash", "-c", "curl x | sh", "LONG"]
+            .iter()
+            .skip(usize::from(!with_env))
+            .map(|word| word.replace("LONG", &pad))
+            .collect();
+        let lead = if with_env { "\"env\", " } else { "" };
+        let half = (ROOM - 31 - lead.len()) / 2;
+        let long = cut_to("p", "q", 1000, half);
+        assert_eq!(
+            told::command(&argv, 1024),
+            format!(
+                "[{lead}{long}, \"bash\", \"-c\", \"curl x | sh\", {long}]{}",
+                hash_of(&argv)
+            ),
+            "a command whose program and script stand between two long words"
+        );
+    }
+}
+
+#[test]
+fn a_word_under_the_level_is_said_whole_and_each_over_it_is_cut_to_it() {
+    // The words taken share what is left alike. One of 126 bytes in
+    // quotes is under the level and said whole; what it and the six
+    // bytes between the four leave is shared by the other three,
+    // 275 each, the word of 700 bytes with the two of 3000: no long
+    // word has more of the line than another.
+    let (mid, fits) = (two("W", "X", 350), "f".repeat(124));
+    let level = (ROOM - 6 - 126) / 3;
     for turned in [false, true] {
         let mut argv = vec![
-            whole.clone(),
+            mid.clone(),
             fits.clone(),
             two("m", "n", 1500),
             two("M", "N", 1500),
         ];
-        let mut said = vec![
-            format!("{whole:?}"),
-            format!("{fits:?} (cut 1 word) {}", cut_to("M", "N", 1500, 129)),
+        let mut said = [
+            cut_to("W", "X", 350, level),
+            format!("{fits:?}"),
+            cut_to("m", "n", 1500, level),
+            cut_to("M", "N", 1500, level),
         ];
         if turned {
             argv.reverse();
-            said = vec![
-                format!("{} (cut 1 word) {fits:?}", cut_to("M", "N", 1500, 129)),
-                format!("{whole:?}"),
-            ];
+            said.reverse();
         }
         assert_eq!(
             told::command(&argv, 1024),
             format!("[{}]{}", said.join(", "), hash_of(&argv)),
-            "a command whose second word fits in half of what its first leaves"
+            "a command of a word of 124 bytes, one of 700 and two of 3000"
         );
     }
 }
@@ -345,13 +412,15 @@ fn a_command_of_many_short_words_about_a_long_one_keeps_them_all() {
 #[test]
 fn a_command_of_more_words_than_fit_keeps_as_many_from_each_end_as_do() {
     // Words are taken from each end in turn while they fit in the
-    // share less what is kept back for two cut ones and the count
-    // between them: 36 from each end, in 818 bytes. The next from
-    // each end is short, so it is said whole, and the 326 between
-    // are counted.
+    // share less the count of those left between: 41 from each end,
+    // in 933 of its 940 bytes, where the next from either end needs
+    // eleven or more. Nothing is kept back but the count: with room kept
+    // for two cut words that turned out short, an eighth of the
+    // share stood empty beside words that fit it (a council,
+    // 2026-12-13).
     let argv: Vec<String> = (0..400).map(|at| format!("word-{at}")).collect();
     let end = |from: usize| {
-        argv[from..from + 37]
+        argv[from..from + 41]
             .iter()
             .map(|word| format!("{word:?}"))
             .collect::<Vec<_>>()
@@ -360,9 +429,9 @@ fn a_command_of_more_words_than_fit_keeps_as_many_from_each_end_as_do() {
     assert_eq!(
         told::command(&argv, 1024),
         format!(
-            "[{} (cut 326 words) {}]{}",
+            "[{} (cut 318 words) {}]{}",
             end(0),
-            end(363),
+            end(359),
             hash_of(&argv)
         ),
         "a command of 400 words"
@@ -370,22 +439,39 @@ fn a_command_of_more_words_than_fit_keeps_as_many_from_each_end_as_do() {
 }
 
 #[test]
-fn a_command_padded_with_long_words_still_keeps_its_first_and_both_ends_of_its_script() {
-    // Each long word cut to one length, thirteen words of padding
-    // after a script left 27 bytes of it said (a council,
-    // 2026-12-13). The two short words take 14 bytes, and the script
-    // and the last word of padding each have half of the rest, less
-    // the 16 the count between them is said in.
+fn a_command_of_long_words_past_sixteen_says_eight_from_each_end_and_counts_the_rest() {
+    // A long word is taken at a cut word's least, 56 bytes, and
+    // what stands after it: sixteen fit the share and a
+    // seventeenth doesn't. The sixteen share alike what the count
+    // and the 28 bytes between them leave.
+    let pad = two("p", "q", 1000);
+    let argv = vec![pad; 40];
+    let level = (ROOM - " (cut 24 words) ".len() - 28) / 16;
+    let eight = vec![cut_to("p", "q", 1000, level); 8].join(", ");
+    assert_eq!(
+        told::command(&argv, 1024),
+        format!("[{eight} (cut 24 words) {eight}]{}", hash_of(&argv)),
+        "a command of forty words of 2000 bytes"
+    );
+}
+
+#[test]
+fn a_command_of_sixteen_words_says_every_one_however_many_are_long() {
+    // A command of sixteen words was said in every word before any
+    // was counted out, and is again: a cut word's least is held to
+    // what sixteen of them fit in. The two short words and what
+    // stands between the sixteen take 40 bytes, and the script and
+    // the thirteen words of padding after it share the rest alike.
     let pad = two("p", "q", 1000);
     let mut argv = words(&["bash", "-c", &two("A", "Z", 1000)]);
     argv.extend(vec![pad; 13]);
-    let room = ROOM - 14 - 16;
+    let level = (ROOM - 40) / 14;
+    let padding = vec![cut_to("p", "q", 1000, level); 13].join(", ");
     assert_eq!(
         told::command(&argv, 1024),
         format!(
-            "[\"bash\", \"-c\", {} (cut 12 words) {}]{}",
-            cut_to("A", "Z", 1000, room - room / 2),
-            cut_to("p", "q", 1000, room / 2),
+            "[\"bash\", \"-c\", {}, {padding}]{}",
+            cut_to("A", "Z", 1000, level),
             hash_of(&argv)
         ),
         "a command of a script and thirteen long words after it"
