@@ -21,8 +21,16 @@ import {
 	namedIn,
 } from "../../../extensions/loadout-workflow/loadable.ts";
 import { senseRefusal } from "../../../lib/mesh/sense.ts";
+import { until } from "../../support/until.ts";
 import { startSession } from "./support/mesh.ts";
-import { cell, holding, record, useCells } from "./support/sense.ts";
+import {
+	cell,
+	holding,
+	QUIET,
+	record,
+	UNIT,
+	useCells,
+} from "./support/sense.ts";
 
 useCells();
 
@@ -146,50 +154,70 @@ describe("the review skill, read by a session handed a change", () => {
 	});
 });
 
-describe("a Slack want the node refuses", () => {
-	/** What a refused Slack want ends on, whatever the node's reason. */
+// The person, 13 December, of a session on a worker machine that was
+// refused a Slack thread and told him it wasn't watched: "We can't have
+// things fucking blocking cloud sessions from connecting to receptors."
+describe("a want the node refuses", () => {
+	/** What every refusal ends on, whatever the unit and the node's reason. */
 	const ENDS_ON =
-		"The node senses nothing for this want, so tell whoever asked, in one line, that it isn't being watched, and read the thread with the Slack tools when its news is needed.";
+		"Where the unit is spelt as its source spells it, this machine's node is not one that senses it, and another machine's may be: ask the person's steward to hold this watch, with mesh_send as a question to person that carries the want's line as you said it, and it passes each move on to you. Never tell the person it can't be watched.";
+	const THREAD = "slack/acme/channels/C0123ABCD/1796497200.000200";
+	const refusedFor = (why: string) =>
+		holding(record({ seq: 3, state: "refused", told: [], why }));
 
 	// The line says no cause: a node that does sense Slack refuses a
 	// workspace it doesn't know, and the reason is the node's to give.
-	it.each(["no Slack here", "no such workspace"])(
-		"says in one line that it isn't watched and what to do, refused for %s",
-		async (why) => {
-			const { call } = cell(
-				{ read: holding(record({ state: "refused", told: [], why })) },
-				{},
-				45,
-			);
+	it.each([
+		[THREAD, "no Slack here"],
+		[THREAD, "no such workspace"],
+		[UNIT, "no such host"],
+	])(
+		"ends the want on the way to have %s watched, refused for %s",
+		async (unit, why) => {
+			const { call } = cell({ read: refusedFor(why) }, {}, 45);
 
-			const said = await call({
-				action: "want",
-				said: "slack/acme/channels/C0123ABCD/1796497200.000200",
-			});
+			const said = await call({ action: "want", said: unit });
 
 			expect(said).toMatch(/^⊘ Not taken: /u);
 			expect(said).toContain(why);
 			expect(said.endsWith(ENDS_ON), said).toBe(true);
-			expect(said).not.toContain("senses no Slack");
+			expect(said, "nothing to tell the person").not.toMatch(
+				/tell whoever asked|isn't being watched/u,
+			);
 		},
 	);
 
-	it("says no such line of a change", async () => {
-		const { call } = cell(
-			{
-				read: holding(
-					record({ state: "refused", told: [], why: "no such host" }),
-				),
-			},
-			{},
-			45,
-		);
-
-		const said = await call({
-			action: "want",
-			said: "changes/git.example/jsama/tern/12",
+	it("ends a read on it where the refusal came after the want", async () => {
+		const { call } = cell({
+			reads: [QUIET],
+			read: refusedFor("no Slack here"),
 		});
+		await call({ action: "want", said: THREAD });
 
-		expect(said).not.toContain("Slack");
+		const said = await call({ action: "read" });
+
+		expect(said).toContain("refused: no Slack here");
+		expect(said.endsWith(ENDS_ON), said).toBe(true);
+	});
+
+	it("ends a wait's word on it, and a wait on wants that can't change", async () => {
+		const first = cell({ waits: [refusedFor("no Slack here")] });
+		await first.call({ action: "want", said: THREAD });
+		await first.call({ action: "wait", seconds: 60 });
+		await until("the wait's word", () => first.finished.length > 0);
+		await first.call({ action: "wait", seconds: 60 });
+		await until("the next wait's end", () => first.finished.length > 1);
+
+		const [word, over] = first.finished.map((one) => one.summary);
+		expect(word?.endsWith(ENDS_ON), word).toBe(true);
+		expect(over).toMatch(/^Nothing this cell wants word of can change/u);
+		expect(over?.endsWith(ENDS_ON), over).toBe(true);
+	});
+
+	it("says no such line of a want the node took or ended", async () => {
+		const { call } = cell({ read: holding(record({ state: "ended" })) });
+		await call({ action: "want", said: UNIT });
+
+		expect(await call({ action: "read" })).not.toContain("steward");
 	});
 });
