@@ -89,7 +89,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   refused as one. A file so named, or a link so named that leads
   nowhere, is meant before the word too and refused as a folder
   named. The log says who sprouts the lane and never its words, and
-  it is fenced and booked as any sprout of its hold.
+  it is fenced and booked as any sprout of its hold. A zone whose
+  path only ends in the word, named with a machine beside, is a zone
+  a tree is cut for.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
   starts. A sprout ends with the hold it came from, where that hold's
   end was asked for what it sprouted too, though the book let its

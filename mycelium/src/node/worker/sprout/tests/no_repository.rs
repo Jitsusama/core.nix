@@ -240,3 +240,31 @@ async fn on_a_machine_beside_the_word_is_a_folder_and_refused_as_one() {
         "and tern is asked nothing"
     );
 }
+
+// Only the bare word is no zone: a zone whose path ends in it is one
+// a tree is cut for on the machine named, its session told nothing of
+// having no repository.
+#[tokio::test]
+async fn beside_a_zone_whose_path_only_ends_in_the_word_is_a_zone_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["plan the trip"], "on": "tern", "zone": "areas/none"});
+    if let Err(why) = sprouts(&skiff, asked).await {
+        panic!("a zone whose path ends in the word is asked of tern: {why}");
+    }
+    let asked = tern.lock().expect("what tern was asked").clone();
+    let [start] = asked.as_slice() else {
+        panic!("tern is asked one start: {asked:?}");
+    };
+    assert_eq!(
+        (start.folder.as_deref(), start.zone.as_deref()),
+        (None, Some(Path::new("areas/none"))),
+        "in a tree tern cuts for the zone, and no folder: {start:?}"
+    );
+    let told = |word: &String| word.contains("asked for with no repository");
+    assert!(
+        !start.command.iter().any(told),
+        "its session told nothing of having no repository: {start:?}"
+    );
+}
