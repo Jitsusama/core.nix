@@ -63,16 +63,14 @@ fn waited(entry: &Value) -> String {
     if rested + settled < 1.0 {
         return String::new();
     }
-    // A routine pass settles once for many batches of takes.
-    let times = match entry["batches"].as_u64().unwrap_or(0) {
-        1 => "once".to_owned(),
-        times => format!("{times} times"),
+    // A routine pass settles once for many batches of takes, and one
+    // ended before it measured settled never.
+    let settling = match entry["batches"].as_u64().unwrap_or(0) {
+        0 => String::new(),
+        1 => format!(" and {} settling once", span(settled)),
+        times => format!(" and {} settling {times} times", span(settled)),
     };
-    format!(
-        ", {} resting and {} settling {times}",
-        span(rested),
-        span(settled)
-    )
+    format!(", {} resting{settling}", span(rested))
 }
 
 /// What the pass `entry` left only for a session that lives, where

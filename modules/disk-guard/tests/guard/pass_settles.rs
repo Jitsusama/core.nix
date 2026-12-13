@@ -18,6 +18,8 @@ pub(crate) struct Ran {
     pub(crate) report: Report,
     /// How many times it settled the disk.
     pub(crate) settles: usize,
+    /// What the disk had free as the pass ended.
+    pub(crate) free: u64,
     pub(crate) taken: Vec<PathBuf>,
     pub(crate) learned: Learned,
 }
@@ -32,11 +34,23 @@ pub(crate) fn passed(
     stops_after: Option<usize>,
     frees: BTreeMap<PathBuf, u64>,
 ) -> Ran {
+    passed_keeping(disk, candidates, goal, stops_after, frees, Vec::new())
+}
+
+/// As `passed`, its reclaimer keeping each of `kept` where asked for it.
+pub(crate) fn passed_keeping(
+    disk: FakeDisk,
+    candidates: &[Candidate],
+    goal: Goal,
+    stops_after: Option<usize>,
+    frees: BTreeMap<PathBuf, u64>,
+    kept: Vec<PathBuf>,
+) -> Ran {
     let disk = std::cell::RefCell::new(disk);
     let mut reclaimer = FakeReclaimer {
         disk: &disk,
         frees,
-        kept: Vec::new(),
+        kept,
         taken: Vec::new(),
         stops_after,
         waits: false,
@@ -52,10 +66,13 @@ pub(crate) fn passed(
         goal,
         &mut learned,
     );
+    let taken = reclaimer.taken;
+    let disk = disk.into_inner();
     Ran {
         report,
-        settles: disk.borrow().settles,
-        taken: reclaimer.taken,
+        settles: disk.settles,
+        free: disk.free,
+        taken,
         learned,
     }
 }
@@ -72,18 +89,25 @@ fn a_take_a_second() -> FakeDisk {
 /// `count` builds of `size` each, idle so many `days`: due on a healthy
 /// disk past a week, and judged after every temp file.
 fn builds(count: usize, size: u64, days: f64) -> Vec<Candidate> {
-    (0..count)
-        .map(|n| Candidate {
-            path: PathBuf::from(format!("/home/u/t{n:02}/target")),
-            class: Class::Target,
-            idle: days * 86_400.0,
-            size,
-            occupied: false,
-            session_keeps: None,
-            spent: false,
-            checkout: None,
-        })
-        .collect()
+    let mut builds = temps(count, size);
+    for (n, build) in builds.iter_mut().enumerate() {
+        build.path = PathBuf::from(format!("/home/u/t{n:02}/target"));
+        build.class = Class::Target;
+        build.idle = days * 86_400.0;
+    }
+    builds
+}
+
+/// An upkeep on `disk` over ten temp files of 16 MiB that free whole:
+/// at a second a take, two batches of 80 MiB.
+fn upkeep_of_ten(disk: FakeDisk) -> Ran {
+    passed(
+        disk,
+        &temps(10, 16 * MIB),
+        Goal::Upkeep,
+        None,
+        BTreeMap::new(),
+    )
 }
 
 /// Every path of `candidates` freeing nothing.
@@ -154,7 +178,9 @@ fn a_routine_pass_measures_once_what_it_took_predicts_a_gigabyte() {
 
 // A batch that could stall its group by itself is judged by its own
 // measure: pooled with small takes that freed before it, what those
-// freed would pass for its own, and its group would never stall.
+// freed would pass for its own, and its group would never stall. Five
+// temp files fill the first batch's five seconds: with fewer, the
+// first build would join them in one batch, measured as one batch is.
 #[test]
 fn a_take_of_a_gigabyte_is_measured_apart_from_small_ones_held_before_it() {
     let mut candidates = temps(5, 180 * MIB);
@@ -233,13 +259,7 @@ fn a_pass_for_room_or_asked_for_measures_every_batch_however_small() {
 fn what_a_routine_pass_freed_is_measured_from_before_its_first_unmeasured_batch() {
     let mut disk = a_take_a_second();
     disk.written = MIB;
-    let ran = passed(
-        disk,
-        &temps(10, 16 * MIB),
-        Goal::Upkeep,
-        None,
-        BTreeMap::new(),
-    );
+    let ran = upkeep_of_ten(disk);
     assert_eq!(
         (ran.settles, ran.report.freed),
         (1, 150 * MIB),
@@ -252,13 +272,7 @@ fn a_routine_pass_that_cant_read_its_space_says_all_it_took_unmeasured() {
     let mut disk = a_take_a_second();
     // Its second read is the one before its second batch.
     disk.unread_from = Some(2);
-    let ran = passed(
-        disk,
-        &temps(10, 16 * MIB),
-        Goal::Upkeep,
-        None,
-        BTreeMap::new(),
-    );
+    let ran = upkeep_of_ten(disk);
     assert_eq!(
         ran.report.end,
         End::Failed("its space can't be read".to_owned()),
@@ -333,19 +347,19 @@ fn a_routine_pass_cut_at_twenty_minutes_stays_unfinished_though_its_settle_fails
         "a pass cut whose closing settle failed didn't stay unfinished with its twelve \
          takes unmeasured"
     );
+    // Its end no longer says the failure, so the report keeps why.
+    assert_eq!(
+        ran.report.unmeasured_for.as_deref(),
+        Some("it was stopped with the guard"),
+        "a pass cut whose closing settle failed kept nothing of why"
+    );
 }
 
 #[test]
 fn a_routine_pass_whose_last_settle_fails_says_all_it_took_unmeasured() {
     let mut disk = a_take_a_second();
     disk.unsettled = Some((1, "it was stopped with the guard"));
-    let ran = passed(
-        disk,
-        &temps(10, 16 * MIB),
-        Goal::Upkeep,
-        None,
-        BTreeMap::new(),
-    );
+    let ran = upkeep_of_ten(disk);
     assert_eq!(
         ran.report.end,
         End::Failed("it was stopped with the guard".to_owned()),
@@ -462,5 +476,10 @@ fn a_routine_batch_that_predicts_a_gigabyte_by_itself_still_stalls_its_group() {
         (ran.report.end, ran.taken.len()),
         (End::Stalled, 6),
         "three batches of 2 GiB that freed nothing didn't have the pass give up on their group"
+    );
+    // The two it gave up on are due still, though its plan dropped them.
+    assert_eq!(
+        ran.report.due, 8,
+        "a pass that gave up on a group said other than all eight of it due"
     );
 }

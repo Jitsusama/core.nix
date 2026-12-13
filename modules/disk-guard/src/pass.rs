@@ -30,8 +30,8 @@ const STALL_BATCHES: usize = 3;
 
 /// The least a batch must predict for its measurement to mean anything. A
 /// build writes a gigabyte in seconds, so a batch of temp files predicting
-/// a few megabytes measures the writer, not itself: it neither stalls nor
-/// teaches.
+/// a few megabytes measures the writer, not itself: it counts no stall,
+/// though what it frees still teaches.
 const STALL_FLOOR: u64 = 1 << 30;
 
 /// The longest a routine pass goes before it ends unfinished, leaving the
@@ -237,6 +237,10 @@ pub struct Report {
     /// planned: those it judged and those its plan still held, which a
     /// pass its length cut leaves for the next.
     pub due: usize,
+    /// Why what a pass its length cut took went unmeasured, where its
+    /// closing measure failed: the pass keeps its end, so its line says
+    /// this, or nothing would.
+    pub unmeasured_for: Option<String>,
     pub actions: Vec<Acted>,
 }
 
@@ -251,6 +255,7 @@ impl Report {
             batches: 0,
             settled: 0.0,
             due: 0,
+            unmeasured_for: None,
             actions: Vec::new(),
         }
     }
@@ -519,16 +524,17 @@ pub fn pass(
 /// The `report` of a pass that ends at `end` once what it had still to
 /// measure was `measured`, or that failed measuring it. A pass its
 /// length cut stays unfinished though that last measure failed: what it
-/// took is said unmeasured, and the rest it never came to stays due at
-/// the next step, where a failed upkeep's would wait for the next upkeep.
+/// took is said unmeasured with why, and the rest it never came to stays
+/// due at the next step, where a failed upkeep's would wait for the next
+/// upkeep.
 fn ended(mut report: Report, measured: io::Result<()>, end: End) -> Report {
     match measured {
-        Err(error) if end != End::Unfinished => failed(report, &error),
-        _ => {
-            report.end = end;
-            report
-        }
+        Err(error) if end != End::Unfinished => return failed(report, &error),
+        Err(error) => report.unmeasured_for = Some(error.to_string()),
+        Ok(()) => {}
     }
+    report.end = end;
+    report
 }
 
 /// What one batch took of what a pass offered.

@@ -23,6 +23,7 @@ fn report(freed: u64, outcomes: Vec<Outcome>) -> Report {
         batches: 0,
         settled: 0.0,
         due: 0,
+        unmeasured_for: None,
         actions: outcomes
             .into_iter()
             .enumerate()
@@ -127,6 +128,42 @@ fn a_pass_in_a_hurry_says_nothing_of_rest_and_settling_under_a_second() {
             ),
         ],
         "a pass's line said other than nothing of 0.75 s resting and settling, and both of 1 s"
+    );
+}
+
+// A routine pass measures once in a gigabyte, so one stopped before
+// that rested and never settled: its line says the rest alone, where
+// "0.0 s settling 0 times" would read as a measure made.
+#[test]
+fn a_pass_that_never_settled_says_its_rest_alone() {
+    let mut report = report(0, vec![Outcome::Reclaimed]);
+    report.unmeasured = GIB;
+    let spent = Spent {
+        seconds: 700.0,
+        rested: 600.0,
+    };
+    let line = told(&report, &spent, "then").unwrap();
+    assert_eq!(
+        line.split_once(" in 700.0 s").map(|(_, end)| end),
+        Some(": 600.0 s resting, and 1.0 GiB as listed taken and never measured"),
+        "a pass that rested and never settled said other than its rest"
+    );
+}
+
+// A pass its length cut keeps that end though its closing measure
+// fails, so only its line can say why what it took went unmeasured.
+#[test]
+fn a_pass_that_kept_its_end_says_why_it_never_measured() {
+    let mut report = report(0, vec![Outcome::Reclaimed]);
+    report.unmeasured = GIB;
+    report.unmeasured_for = Some("settling what went: the disk said no".to_owned());
+    let line = told(&report, &took(0.5), "then").unwrap();
+    assert!(
+        line.ends_with(
+            ", and 1.0 GiB as listed taken and never measured: settling what went: the \
+             disk said no"
+        ),
+        "a pass that couldn't measure said nothing of why: {line}"
     );
 }
 

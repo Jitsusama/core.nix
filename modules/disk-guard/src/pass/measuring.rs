@@ -51,8 +51,10 @@ pub(super) struct Unmeasured {
     groups: Vec<Group>,
     /// How many batches it holds. Only one that predicted `STALL_FLOOR`
     /// by itself counts as stalled where it frees little, and `take`
-    /// keeps such a one from joining others: smaller batches measured
-    /// together are swamped by a writer as each was.
+    /// keeps a take that predicts it from joining others: smaller
+    /// batches measured together are swamped by a writer as each was.
+    /// One that follows held takes ends where they reach the floor
+    /// together, so it can pass the floor by under a take, uncounted.
     batches: usize,
 }
 

@@ -35,21 +35,25 @@ pub fn told(report: &Report, spent: &Spent, when: &str) -> Option<String> {
     let waited = if rested + report.settled < 1.0 {
         String::new()
     } else {
-        // A routine pass settles once for many batches of takes.
-        let times = match report.batches {
-            1 => "once".to_owned(),
-            times => format!("{times} times"),
+        // A routine pass settles once for many batches of takes, and one
+        // ended before it measured settled never.
+        let settling = match report.batches {
+            0 => String::new(),
+            1 => format!(", {:.1} s settling once", report.settled),
+            times => format!(", {:.1} s settling {times} times", report.settled),
         };
-        format!(
-            ": {rested:.1} s resting, {:.1} s settling {times}",
-            report.settled
-        )
+        format!(": {rested:.1} s resting{settling}")
     };
     let unmeasured = if report.unmeasured == 0 {
         String::new()
     } else {
+        // Why, where a pass that kept its end couldn't measure.
+        let why = report
+            .unmeasured_for
+            .as_ref()
+            .map_or_else(String::new, |why| format!(": {why}"));
         format!(
-            ", and {} as listed taken and never measured",
+            ", and {} as listed taken and never measured{why}",
             crate::units::shown(report.unmeasured)
         )
     };

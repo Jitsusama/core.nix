@@ -23,7 +23,10 @@ fn upkeep(disk: FakeDisk, stops_after: Option<usize>) -> Report {
 
 // On 11 December a healthy laptop's pass took one 682 MB install in 568
 // seconds, and its row said the seconds and nothing of where they went:
-// a pass that can wait waits out the filesystem's commit for each batch.
+// a pass that can wait waits out the filesystem's commit at each measure.
+// These takes are a gigabyte each, so every batch here is measured: a
+// routine pass of smaller ones settles once for many, as
+// `pass_settles.rs` has it.
 #[test]
 fn a_pass_says_how_many_batches_it_settled_and_how_long_that_took() {
     let mut disk = FakeDisk::new(50 * GIB);
@@ -69,7 +72,8 @@ fn a_pass_that_fails_as_it_settles_says_what_its_batch_took_unmeasured() {
     );
 }
 
-// What went unmeasured is the last batch's alone: a pass that measured
+// What went unmeasured is what was taken since the last measure alone,
+// here one batch, since each predicts a gigabyte: a pass that measured
 // one batch and ended in the next says the first as freed and only the
 // second as unmeasured, or a long pass cut at its end would say the
 // same bytes twice.
@@ -126,6 +130,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         batches: 3,
         settled: 4.5,
         due: 5,
+        unmeasured_for: None,
         actions: vec![acted("/tmp/one"), acted("/tmp/other")],
     };
     let spent = Spent {

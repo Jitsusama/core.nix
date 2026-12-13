@@ -479,10 +479,12 @@ or launchd, and [`home.nix`][2] the account's.
   isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.
   Judging each cost two scans of every process.
-- **Measuring.** A pass reclaims a batch, lets it settle and measures it. A
+- **Measuring.** A pass reclaims a batch, lets it settle and measures it,
+  a routine one only as Pacing says. A
   group whose batches free under a tenth of what they predict, three times
   running, is left for the next group; a batch predicting under a gigabyte
-  measures whatever is writing, so it neither counts nor teaches. A pass
+  measures whatever is writing, so it counts no stall, though what it
+  frees still teaches. A pass
   that falls short rests before the next, doubling from a minute to fifteen
   while filling, five when nearly full and one when critically full. One
   on a filling or nearly full disk that finds nothing left to clear, after
@@ -576,9 +578,10 @@ or launchd, and [`home.nix`][2] the account's.
   alone: on 13 December an upkeep took 285 temp folders in 1,257 seconds,
   632 of them resting and 569 settling 21 batches of 6 MiB each, with
   12,000 more folders due. Small batches measured together count no
-  stall and are taught as one batch is; a take or a batch that predicts
-  a gigabyte by itself never joins them, so it stalls or teaches by its
-  own measure. A
+  stall and are taught as one batch is; a take that predicts a gigabyte
+  by itself never joins them, so it stalls or teaches by its own
+  measure, and a batch after them ends where they reach a gigabyte
+  together, which it can pass by under a take, counted no stall. A
   disk becoming nearly full ends the resting. Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited

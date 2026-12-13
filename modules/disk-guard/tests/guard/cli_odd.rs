@@ -507,6 +507,7 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
             r#","rested":0.2,"settled":0.3,"batches":1,"unmeasured":1048576"#,
             r#","rested":2.0,"settled":1.0,"batches":1,"unmeasured":0"#,
             r#","rested":480.0,"settled":61.0,"batches":3,"unmeasured":681914368"#,
+            r#","rested":600.0,"settled":0.0,"batches":0,"unmeasured":0"#,
         ],
         &["failed: settling", "B taken"],
         Room::Unbounded,
@@ -520,9 +521,10 @@ fn a_pass_s_row_says_where_its_seconds_went_and_what_it_never_measured() {
             format!("B taken unmeasured; {failed}"),
             format!("{failed}, 2 s resting and 1 s settling once"),
             format!("B taken unmeasured; {failed}, 8 m resting and 1 m 1 s settling 3 times"),
+            format!("{failed}, 10 m resting"),
         ],
-        "a row from before, two of a pass in a hurry, one of one batch and one that waited \
-         read otherwise: {said}"
+        "a row from before, two of a pass in a hurry, one of one batch, one that waited and \
+         one that never settled read otherwise: {said}"
     );
     assert!(
         said.contains("  1.0 MiB taken unmeasured; ")

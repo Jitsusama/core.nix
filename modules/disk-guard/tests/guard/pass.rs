@@ -63,6 +63,13 @@ impl FakeDisk {
 impl Disk for FakeDisk {
     fn space(&mut self) -> io::Result<Space> {
         self.reads += 1;
+        // A pass that turns without taking anything reads its space for
+        // ever, since nothing moves this disk's clock: far more reads
+        // than any case makes say so, where the suite would hang.
+        assert!(
+            self.reads <= 100_000,
+            "a pass read its disk's space 100,000 times: it turns and takes nothing"
+        );
         if self.unread_from.is_some_and(|from| self.reads >= from) {
             return Err(io::Error::other("its space can't be read"));
         }
@@ -190,34 +197,13 @@ fn run(
     frees: BTreeMap<PathBuf, u64>,
     kept: Vec<PathBuf>,
 ) -> Run {
-    let disk = std::cell::RefCell::new(disk);
-    let mut reclaimer = FakeReclaimer {
-        disk: &disk,
-        frees,
-        kept,
-        taken: Vec::new(),
-        stops_after: None,
-        waits: false,
-        held: 0,
-    };
-    let mut learned = Learned::default();
-    let report = pass(
-        &mut Shared(&disk),
-        &mut reclaimer,
-        candidates,
-        &thresholds(),
-        Band::Healthy,
-        goal,
-        &mut learned,
-    );
-    let taken = reclaimer.taken;
-    let disk = disk.into_inner();
+    let ran = crate::pass_settles::passed_keeping(disk, candidates, goal, None, frees, kept);
     Run {
-        end: report.end,
-        taken,
-        free: disk.free,
-        settles: disk.settles,
-        learned,
+        end: ran.report.end,
+        taken: ran.taken,
+        free: ran.free,
+        settles: ran.settles,
+        learned: ran.learned,
     }
 }
 
