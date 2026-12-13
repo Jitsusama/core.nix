@@ -458,6 +458,45 @@ fn what_is_installed_apart_from_its_ref_stays_and_is_said_until_the_ref_holds_it
 }
 
 #[test]
+fn what_is_installed_that_its_branch_doesnt_hold_is_refused_and_not_said_to_stay() {
+    // A branch made again without what is installed never comes to
+    // hold it, so «yet» would be false of it for as long as it stood.
+    let fixture = Fixture::new();
+    let config = following(&fixture);
+    let first = head(&fixture);
+    fixture.change("second");
+    let dropped = head(&fixture);
+    point(&fixture, JUDGED, &dropped);
+    let installed = update(&config).expect("an update");
+    git(&fixture.upstream, &["reset", "--quiet", "--hard", &first]);
+    fixture.change("another second");
+    let remade = head(&fixture);
+    point(&fixture, JUDGED, &remade);
+
+    let refused = update(&config);
+
+    assert_eq!(
+        installed.done,
+        Done::Moved {
+            from: None,
+            to: dropped.clone()
+        },
+        "what the ref named first wasn't installed"
+    );
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.contains(&format!("doesn't hold {dropped}"))),
+        "what its branch doesn't hold wasn't refused by that: {refused:?}"
+    );
+    assert_eq!(
+        fixture.place().current_commit(),
+        Some(dropped),
+        "what was installed moved under a refusal"
+    );
+}
+
+#[test]
 fn the_commit_a_ref_names_is_read_for_whoever_asks() {
     let fixture = Fixture::new();
     let config = following(&fixture);

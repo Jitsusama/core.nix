@@ -42,9 +42,9 @@ pub enum Followed {
 pub enum Names {
     /// One what is installed holds: the ref has yet to reach it.
     Behind(String),
-    /// One that neither holds what is installed nor is held by it: a
-    /// commit named by hand that a merge brought in sits so until the
-    /// ref passes the merge.
+    /// One that neither holds what is installed nor is held by it,
+    /// where the branch holds what is installed: a commit named by hand
+    /// that a merge brought in sits so until the ref passes the merge.
     Apart(String),
 }
 
@@ -190,7 +190,9 @@ fn on_line(
 ///
 /// Says why nothing is taken: the ref couldn't be read or names what
 /// is no commit, or it names no commit and nothing is installed, or it
-/// names one off the branch's own line.
+/// names one off the branch's own line, or one apart from what is
+/// installed where the branch doesn't hold that either, as one made
+/// again without it: the ref would never come to hold it.
 pub fn followed(
     config: &Config,
     package: &Package,
@@ -227,17 +229,21 @@ pub fn followed(
         return Ok(Followed::Takes(commit));
     };
     if version::reaches(config, place, &installed, &commit, env)? {
-        Ok(Followed::Takes(commit))
-    } else {
-        let behind = version::reaches(config, place, &commit, &installed, env)?;
-        let names = if behind {
-            Names::Behind(commit)
-        } else {
-            Names::Apart(commit)
-        };
-        Ok(Followed::Stays {
-            installed,
-            names: Some(names),
-        })
+        return Ok(Followed::Takes(commit));
     }
+    let names = if version::reaches(config, place, &commit, &installed, env)? {
+        Names::Behind(commit)
+    } else if version::reaches(config, place, &installed, head, env)? {
+        Names::Apart(commit)
+    } else {
+        return Err(format!(
+            "{reference} of {} names {commit}, and {} doesn't hold {installed}, \
+             which is installed, so nothing was built",
+            package.url, package.branch
+        ));
+    };
+    Ok(Followed::Stays {
+        installed,
+        names: Some(names),
+    })
 }

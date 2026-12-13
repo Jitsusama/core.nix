@@ -32,6 +32,8 @@
     "refs/judged/main",
     "refs/heads/main",
     "refs/tags/v1.2.3",
-    "refs/judged/a/longer_name-of.parts"
+    "refs/judged/a/longer_name-of.parts",
+    "refs/judged./main",
+    "refs/judged/a./longer.name"
   ]
 }
