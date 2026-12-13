@@ -768,9 +768,11 @@ describe("what tells nobody", () => {
 		await raise(TO_DO);
 		named(A, "other");
 		const clashed = await raise({ ...TO_DO, title: "Sign in again" });
+		const settled = await raise({ id: TO_DO.id, done: true });
 
 		expect(kept().map((one) => one.to)).toEqual([[`@${A}`], [`@${B}`]]);
 		expect(clashed).toContain(CLASH);
+		expect(settled, "its close reached none either").toContain(CLASH);
 	});
 
 	// Told beside what the tool keeps, never in its way.
