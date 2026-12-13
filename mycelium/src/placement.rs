@@ -463,8 +463,8 @@ fn saturated(room: &Room) -> bool {
 pub const DISK_FULL: &str = "disk-full";
 
 /// What the key of a taint begins with that a machine carries for each
-/// thing its room says a session started there would lack in its first
-/// minute ([`Room::lacks`]), the thing's name after it, as
+/// thing its own record says a session started there would lack in its
+/// first minute ([`Room::lacks`]), the thing's name after it, as
 /// `lacks-tool-gateway`: each takes no start, since a session placed
 /// there would start and fail, and a start that needs none of a thing
 /// tolerates it by its key. A run is kept off by none of them
@@ -473,7 +473,7 @@ pub const DISK_FULL: &str = "disk-full";
 /// ([`crate::room::Room::lacks`]).
 pub const LACKS: &str = "lacks-";
 
-/// The key of the taint a machine carries while its room says why it
+/// The key of the taint a machine carries while its node says why it
 /// says none of what a session started there would lack
 /// ([`Room::lacks_unsaid`]): its node is told of a queue's record that
 /// isn't there, can't be read or wasn't kept, as a made machine is from its
@@ -2001,8 +2001,8 @@ fn is_cordoned(rather_not: &[Taint]) -> bool {
 }
 
 /// The taints a machine carries now: those its configuration declares,
-/// and those its conditions set while they last, what its room says a
-/// session started there would lack last among them ([`lacked`]).
+/// and those its conditions set while they last, what its own record
+/// says a session started there would lack last among them ([`lacked`]).
 #[must_use]
 pub fn taints(machine: &Machine) -> Vec<Taint> {
     let mut taints = apart_from_its_lacks(machine);
@@ -2010,20 +2010,20 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
     taints
 }
 
-/// Whether all that refuses on `machine` is what its room says a
-/// session started there would lack: a run is kept off by none of
+/// Whether all that refuses on `machine` is what its own record says
+/// a session started there would lack: a run is kept off by none of
 /// that ([`as_a_run_meets`]), so runs go there still, which what shows
 /// its refusal says beside it. Not so of a machine that refuses for
-/// any other reason too, a taint declared under a room's key among
-/// them, nor of one whose room lacks nothing.
+/// any other reason too, a taint declared under such a key among
+/// them, nor of one that carries no taint of a lack.
 #[must_use]
 pub fn refuses_by_its_lacks_alone(machine: &Machine) -> bool {
     let refuses = |taint: &Taint| taint.effect == Effect::Never;
     lacked(machine).next().is_some() && !apart_from_its_lacks(machine).iter().any(refuses)
 }
 
-/// Whether `work` is kept off `machine` by a thing its room says a
-/// session started there would lack, which the work doesn't tolerate:
+/// Whether `work` is kept off `machine` by a thing its own record says
+/// a session started there would lack, which the work doesn't tolerate:
 /// what a machine just made or started again says until it is handed
 /// what its sessions need, so a start it was woken for waits for that.
 #[must_use]
@@ -2032,10 +2032,10 @@ pub fn kept_off_by_a_lack(work: &Work, machine: &Machine) -> bool {
 }
 
 /// Whether all that keeps `work` off `machine`, as `misses` say of
-/// it, is what its room says a session started there would lack:
-/// each reason one of the room's own taints ([`lacked`]), and as many
+/// it, is what its own record says a session started there would lack:
+/// each reason one of the taints laid for that ([`lacked`]), and as many
 /// reasons as the work doesn't tolerate of them. So a taint declared
-/// under a room's key says no, and so does ground, a need, a full
+/// under such a key says no, and so does ground, a need, a full
 /// machine or one away beside them: handing the machine what it lacks
 /// mends none of those, and a start that waited for it would wait for
 /// a refusal that was certain.
@@ -2053,7 +2053,7 @@ pub fn kept_off_by_its_lacks_alone(work: &Work, machine: &Machine, misses: &[Mis
     !lacked.is_empty() && its.len() == lacked.len() && its.iter().all(a_lack)
 }
 
-/// The taints `machine` carries but for what its room lacks.
+/// The taints `machine` carries but for those of its lacks.
 fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
     let mut taints = machine
         .declared
@@ -2153,10 +2153,10 @@ fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
     taints
 }
 
-/// The taint `machine` carries while its room says why it says none
+/// The taint `machine` carries while its node says why it says none
 /// of what a session started there would lack ([`ROOM_UNSAID`]), its
-/// why the room's own word. Of a machine that takes work alone, as
-/// what its room lacks is ([`lacked`]): what a machine away last said is
+/// why holding that node's word. Of a machine that takes work alone,
+/// as its lacks are ([`lacked`]): what a machine away last said is
 /// no word of it now.
 fn room_unsaid(machine: &Machine) -> Option<Taint> {
     let why = (machine.room.as_ref())
@@ -2165,18 +2165,18 @@ fn room_unsaid(machine: &Machine) -> Option<Taint> {
     Some(Taint {
         key: ROOM_UNSAID.to_owned(),
         effect: Effect::PreferNot,
-        why: format!("its room doesn't say what a session there would lack ({why})"),
+        why: format!("it doesn't say what a session there would lack ({why})"),
     })
 }
 
-/// A taint that refuses for each thing `machine`'s room says a session
-/// started there would lack, in the order the room said them; none where
-/// it lacks nothing or says none of it. None of a machine stopped or
-/// out of reach either: what its room last said it lacks says nothing
-/// of it once it is back, as its room's cores and memory don't, and a
-/// reason beside its being away would keep a stopped one from being
-/// started again and a start that may wait from waiting for it. Where
-/// it lacks several, each says how many more, since what shows one
+/// A taint that refuses for each thing `machine`'s own record says a
+/// session started there would lack, in the order it said them; none
+/// where it lacks nothing or says none of it. None of a machine stopped
+/// or out of reach either: what its record last said it lacks says
+/// nothing of it once it is back, as its room's cores and memory don't,
+/// and a reason beside its being away would keep a stopped one from
+/// being started again and a start that may wait from waiting for it.
+/// Where it lacks several, each says how many more, since what shows one
 /// refusal of a machine shows the first. Each why is short enough to
 /// be shown whole ([`crate::balance::MOST_WHY_CHARS`]), with that no
 /// run is kept off, for eight names of the most letters a name has;
