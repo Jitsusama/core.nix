@@ -15,8 +15,8 @@
 //! again at the main that is, up to [`ROUNDS`] times; a main that so
 //! moves under each is told to ask again. A main that moved and left
 //! the head alone leaves its yes standing as weighed, which is said
-//! (`weighed/apart.rs`): weighed again for every move, a head was
-//! answered no faster than main stood still.
+//! and kept (`weighed/apart.rs`): weighed again for every move, a
+//! head was answered no faster than main stood still.
 //! A no is given as it is, since nothing merges on it, and so is what
 //! a merge-net handed the ask answered, which read main for itself.
 //! A weighing again costs a writer little that it didn't pay before:
@@ -252,17 +252,10 @@ fn asked_with(
 /// said outside an ask, as a case says one, reads nothing.
 pub fn yes(commit: &str, say: &dyn Fn() -> ExitCode) -> ExitCode {
     let tell = |line: &str| eprintln!("merge-net: {line}");
-    let apart = |at: &str, is: &str| {
-        let said = super::weighed::apart::said(Path::new("."), commit, at, is);
-        said.unwrap_or_else(|why| {
-            tell(&format!(
-                "whether main's move left the head alone couldn't be read, so the head is \
-                 weighed again: {why}"
-            ));
-            None
-        })
-    };
-    yes_or_unread(&mains_head, &apart, say, &tell)
+    let past = super::weighed::apart::Past::of(commit);
+    let apart = |at: &str, is: &str| past.said(at, is, &tell);
+    let answer = yes_or_unread(&mains_head, &apart, say, &tell);
+    past.kept(answer)
 }
 
 /// What is said where a yes weighed at one main stands though main is
