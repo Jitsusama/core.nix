@@ -217,6 +217,7 @@ export type PersonsPath =
 export function personsPath(peer?: {
 	readonly stewardedBy?: string;
 	readonly stewards?: string;
+	readonly stewardFell?: boolean;
 }): PersonsPath | undefined {
 	if (peer?.stewards !== undefined) return { stewards: peer.stewards };
 	if (peer?.stewardedBy !== undefined) return { steward: peer.stewardedBy };

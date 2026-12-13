@@ -54,7 +54,7 @@ export function rolesSaid(one: Record<string, unknown>): Roles {
  * address.ts), so two sessions on one orchestrating quest never both
  * play the role. And the person's steward above it, apart from both.
  */
-export function orchestrationRoles(
+function orchestrationRoles(
 	orchestration: Orchestration,
 	signature: string | undefined,
 ): Roles {
@@ -72,10 +72,11 @@ export function orchestrationRoles(
 	};
 }
 
-/** What is read of a live session to tell whom it signs as. */
+/** What is read of a live session: whom it signs as, and the steward it names. */
 interface Signing {
 	readonly session: string;
 	readonly addresses: readonly string[];
+	readonly stewardedBy?: string;
 }
 
 /**
@@ -102,4 +103,33 @@ export function withLiveSteward(
 	if (there) return roles;
 	const { stewardedBy: _absent, ...rest } = roles;
 	return rest;
+}
+
+/** The roles a session says, those it goes by, and a clash it takes none of. */
+interface LiveRoles {
+	/** What its presence says: read from its own quests alone. */
+	readonly said: Roles;
+	/** What it goes by: those, with the steward it fell to where it did. */
+	readonly roles: Roles;
+	/** The stewards live sessions name, where they name more than one. */
+	readonly clash: readonly string[];
+}
+
+/**
+ * The roles a session says and those it goes by: the same, until a
+ * steward it fell to is read.
+ */
+export function liveRoles(
+	orchestration: Orchestration,
+	signature: string | undefined,
+	live: readonly Signing[],
+	session: string,
+	_counted: boolean,
+): LiveRoles {
+	const said = withLiveSteward(
+		orchestrationRoles(orchestration, signature),
+		live,
+		session,
+	);
+	return { said, roles: said, clash: [] };
 }

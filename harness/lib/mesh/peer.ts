@@ -88,11 +88,7 @@ import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
 import { personToSay } from "./presence-person.ts";
-import {
-	orchestrationRoles,
-	type Roles,
-	withLiveSteward,
-} from "./presence-roles.ts";
+import { liveRoles, type Roles } from "./presence-roles.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
@@ -179,6 +175,17 @@ export interface Peer {
 	 * person rather than through its orchestrator or another steward.
 	 */
 	readonly stewards?: string;
+	/**
+	 * Whether the steward it goes by is one it fell to, its quests
+	 * naming none: told what it lays for the person, and no more.
+	 */
+	readonly stewardFell?: boolean;
+	/**
+	 * The stewards live sessions name, where its quests name none and
+	 * they name more than one: it takes none of them, and its tools
+	 * say why nobody was told.
+	 */
+	readonly stewardClash?: readonly string[];
 	/**
 	 * The address of the orchestration its quest heads, whether this
 	 * session plays the role or another on the quest does; a hub from use
@@ -741,12 +748,15 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	let receiver: Receiver = { addresses, worksOn: "", owns: [] };
 	let roles: Roles = {};
+	// As its presence says them: without a steward it only fell to.
+	let saidRoles: Roles = {};
 	// Kept beside the roles rather than in them, since the roles are said
 	// in the presence and this is for the peer's own sends.
 	let questHeads: string | undefined;
 	// Kept beside the roles too: whether its own quest is the person's
 	// steward, which ends the person's path here.
 	let stewards: string | undefined;
+	let stewardClash: readonly string[] = [];
 	let quest: string | undefined;
 	let questInfo: QuestInfo | undefined;
 	let mission: Mission | undefined;
@@ -962,7 +972,7 @@ export function localPeer(at: Surroundings): Peer {
 				? {}
 				: titled(title)),
 			...(at.terminal ? { terminal: at.terminal } : {}),
-			...roles,
+			...saidRoles,
 			...(signsSince ? { signsSince: signsSince.since } : {}),
 			...(workspace ? { workspace } : {}),
 			...(questInfo ? { questInfo } : {}),
@@ -1075,16 +1085,19 @@ export function localPeer(at: Surroundings): Peer {
 			owns: ownsWith(work.owns, kept),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
-		roles = withLiveSteward(
-			// By the address it holds, so one signing as itself for a node's
-			// word still says it orchestrates what is put to that address.
-			orchestrationRoles(
-				work.orchestration,
-				heldBy({ session: at.session, addresses }),
-			),
+		// By the address it holds, so one signing as itself for a node's
+		// word still says it orchestrates what is put to that address.
+		({
+			said: saidRoles,
+			roles,
+			clash: stewardClash,
+		} = liveRoles(
+			work.orchestration,
+			heldBy({ session: at.session, addresses }),
 			live,
 			at.session,
-		);
+			counted !== undefined,
+		));
 		questHeads = work.orchestration.heads
 			? questAddress(work.orchestration.heads)
 			: undefined;
@@ -1227,6 +1240,12 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		get stewards() {
 			return stewards;
+		},
+		get stewardFell() {
+			return roles.stewardedBy !== saidRoles.stewardedBy;
+		},
+		get stewardClash() {
+			return stewardClash;
 		},
 		get quest() {
 			return quest;

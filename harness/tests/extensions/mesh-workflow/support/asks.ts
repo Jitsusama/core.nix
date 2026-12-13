@@ -27,6 +27,8 @@ import {
 	fixture,
 	fromElsewhere,
 	noNode,
+	onQuest,
+	peer,
 	session,
 	startSession,
 } from "./mesh.ts";
@@ -193,6 +195,16 @@ export function keptBefore(
 		...over,
 	});
 	return opened;
+}
+
+/**
+ * The fixture's quest, which names no steward, with a live session at
+ * `at` and a session `by` that names it as the steward above it.
+ */
+export function named(at: string, by = `by-${at}`): void {
+	onQuest();
+	peer(`at-${at}`, [at], []);
+	peer(by, [], [], false, at);
 }
 
 /** The steward, having stopped the session, or stopping it no longer. */

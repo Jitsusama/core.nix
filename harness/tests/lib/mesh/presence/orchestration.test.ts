@@ -18,7 +18,10 @@ import {
 } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
-import { withLiveSteward } from "../../../../lib/mesh/presence-roles.ts";
+import {
+	liveRoles,
+	withLiveSteward,
+} from "../../../../lib/mesh/presence-roles.ts";
 import { wantId } from "../../../../lib/mesh/want.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
@@ -456,6 +459,83 @@ describe("this session's peer", () => {
 				),
 				"kept, dropped twice, then kept",
 			).toEqual(["WCJQSG", undefined, undefined, "WCJQSG"]);
+		});
+
+		// On 13 December a session heading its own quest on a worker
+		// machine laid two to-dos that reached nobody: its quests name no
+		// steward. The steward and a session naming it are written as a
+		// node writes a session elsewhere.
+		it("falls to the steward the live name, said by presences of another machine, and never says so itself", () => {
+			write([[LOOP, readme(LOOP, "null")]], LOOP);
+			const at = surroundings();
+			const named = presence({
+				session: "s-2",
+				addresses: ["P9R1KI"],
+				stewardedBy: "WCJQSG",
+			});
+			mkdirSync(join(root, "presence"), { recursive: true });
+			for (const far of [stewardThere(), named]) {
+				writeFileSync(
+					join(root, "presence", `${far.session}.json`),
+					JSON.stringify({ ...far, machine: "kestrel" }),
+				);
+			}
+			const live = new Set([session, named.session, stewardThere().session]);
+
+			const peer = localPeer({ ...at, live: () => live });
+
+			expect([peer.stewardedBy, peer.stewardFell, peer.stewardClash]).toEqual([
+				"WCJQSG",
+				true,
+				[],
+			]);
+			expect(
+				createPresences(join(root, "presence")).of(session)?.stewardedBy,
+				"gone by and never said, or the fallen would keep one another there",
+			).toBeUndefined();
+		});
+
+		it("falls to one steward both named and held, and to none of two, nor uncounted, nor where it stewards or its quests name one", () => {
+			const steward = presence({ session: "s-2", addresses: ["WCJQSG"] });
+			const second = presence({ session: "s-3", addresses: ["SWARM1"] });
+			const names = (stewardedBy: string, by = 4) =>
+				presence({ session: `s-${by}`, addresses: [], stewardedBy });
+			// Its own word names nobody for itself.
+			const own = presence({ session, stewardedBy: "SWARM1" });
+			const falls = (
+				live: Parameters<typeof liveRoles>[2],
+				orchestration: Parameters<typeof liveRoles>[0] = {},
+				counted = true,
+			) => {
+				const { said, roles, clash } = liveRoles(
+					orchestration,
+					undefined,
+					live,
+					session,
+					counted,
+				);
+				return [said.stewardedBy, roles.stewardedBy, clash];
+			};
+			const one = [steward, names("WCJQSG")];
+
+			expect([
+				falls(one),
+				// Named twice, beside one named that nobody holds.
+				falls([...one, names("WCJQSG", 5), names("P9R1KI", 6), second, own]),
+				falls([...one, second, names("SWARM1", 5)]),
+				falls([steward, second]),
+				falls(one, {}, false),
+				falls(one, { stewards: LOOP }),
+				falls([second, names("SWARM1")], { steward: MISSION }),
+			]).toEqual([
+				[undefined, "WCJQSG", []],
+				[undefined, "WCJQSG", []],
+				[undefined, undefined, ["SWARM1", "WCJQSG"]],
+				[undefined, undefined, []],
+				[undefined, undefined, []],
+				[undefined, undefined, []],
+				[undefined, undefined, []],
+			]);
 		});
 
 		// The steward's own session ends the person's path, though an
