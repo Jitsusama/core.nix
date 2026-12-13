@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::io;
 
 use super::super::{FailedHere, Shared};
-use crate::carry::{chain, ease, kept, settle};
+use crate::carry::{Moved, chain, ease, kept, settle};
 use crate::forage;
 use crate::record::Session;
 use crate::store::Store;
@@ -50,6 +50,22 @@ impl<S: Store> Shared<S> {
         self.tell_orchestrating((quest, names, to), (told[0], &heard), failed, ("", &after));
     }
 
+    /// The carry of `names`, sessions of `quest`, by this machine's
+    /// node to `to`, as a telling names it: the one place the three
+    /// this node's tellings are handed in a row are given their names.
+    pub(in crate::node) fn told_of<'a>(
+        &'a self,
+        (quest, names, to): (&'a str, &'a str, &'a str),
+    ) -> Moved<'a> {
+        let here = self.machine.as_str();
+        Moved {
+            quest,
+            names,
+            here,
+            to,
+        }
+    }
+
     /// Tells the cell that orchestrates `quest`, by this node's own
     /// record ([`Self::orchestrator_of`]), that the carry of `names`
     /// to `to`, which `by` ordered, `failed`, as a finding, between
@@ -90,11 +106,8 @@ impl<S: Store> Shared<S> {
         }
         let by = self.ordered_said(by);
         let mut said = before.to_owned();
-        said.push_str(&crate::carry::orchestrator_said(
-            (quest, names, &self.machine, to),
-            &by,
-            failed,
-        ));
+        let carry = self.told_of((quest, names, to));
+        said.push_str(&crate::carry::orchestrator_said(carry, &by, failed));
         said.push_str(after);
         if let Err(error) = self.tell_found(&orchestrator, said) {
             said!(
@@ -201,8 +214,8 @@ impl<S: Store> Shared<S> {
         }
         let by = self.ordered_said(by);
         let mut said = before.to_owned();
-        let places = (quest, names, self.machine.as_str(), to);
-        said.push_str(&crate::carry::starter_said(places, &by, failed));
+        let carry = self.told_of((quest, names, to));
+        said.push_str(&crate::carry::starter_said(carry, &by, failed));
         said.push_str(after);
         if let Err(error) = self.tell_found(starter, said) {
             said!(
