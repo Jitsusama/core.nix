@@ -11,8 +11,8 @@
 //! the ask and its tree read as the digest the yes carries says, and the
 //! line was on screen long enough to read. A yes that finds its ask may
 //! no longer be served ends it there, its asker told why, where one
-//! refused for the screen or the line, or whose mark can't be left,
-//! leaves it waiting. The ask is read before the asks are held, and its
+//! refused for the screen or the line, or whose mark can't be left
+//! or file can't be read, leaves it waiting. The ask is read before the asks are held, and its
 //! asker writes the folder, so it could write another there in that
 //! while, seen by a look of the folder or not. So its file is read
 //! once more with the asks held: a yes that finds it other than it
@@ -37,7 +37,8 @@
 //! its session was told he saw nothing of an ask he had said yes to.
 //! Where its file was written over with what no line showed, it is
 //! answered `refused`, as a look answers such a file (three councils,
-//! 2026-12-13).
+//! 2026-12-13). A file that can't be read at a yes shows neither,
+//! so that yes answers nothing.
 //!
 //! An asker writes the asks' folder, so each path the engine opens
 //! there may hold what its asker left: a pipe, a link, a folder, a
@@ -313,6 +314,8 @@ enum Unserved {
     /// in the session's words; with the ask its file reads as, where
     /// it reads as one.
     Withheld(Option<Box<Ask>>, String),
+    /// Its file couldn't be read, and why, in the system's words.
+    Unread(String),
 }
 
 /// What the journal is told of an ask as it's taken in, in words: who
@@ -461,6 +464,7 @@ impl Engine {
         let seen = self.seen(id);
         let stands = match Self::ask_of(id, &seen) {
             Err(_) if matches!(seen, Seen::Gone(_)) => Err(Unserved::Gone),
+            Err(why) if matches!(seen, Seen::Unread(_)) => Err(Unserved::Unread(why)),
             Err(why) => Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
             Ok(ask) => {
                 if let Some(why) = self.refused(&ask) {
@@ -863,6 +867,21 @@ impl Engine {
         refused
     }
 
+    /// What a yes is told where its ask's file can't be read, for
+    /// `why` in the system's words, which the journal is warned of.
+    /// Such a file, shut for want of a right or a descriptor, shows
+    /// neither the ask held nor another. Its asker chooses whether
+    /// its file opens: answered as failed, it was told the yes was to
+    /// an ask it had written over unseen, and answered at all, a
+    /// fault of the machine's ended the ask for good. So nothing is
+    /// ended, and the ask waits on for a yes that can read it or for
+    /// its ten minutes (a council, 2026-12-13).
+    fn unread(&self, id: &str, why: &str) -> Value {
+        self.tell(4, &format!("{id}'s file can't be read at a yes: {why}"));
+        let why = "its file can't be read";
+        self.couldnt("failed", why, why)
+    }
+
     /// Ends an ask a yes found may no longer be served, its row already
     /// said to have failed: the asker is answered `why`, the journal
     /// told, and the yes refused with what his row says. Where the
@@ -957,6 +976,10 @@ impl Engine {
         let (now, tree) = match stands {
             Ok(read) => read,
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
+            Err(Unserved::Unread(why)) => {
+                drop(held);
+                return self.unread(&id, &why);
+            }
             // Left waiting, it was told gone or changed at each yes and
             // its asker nothing until its ten minutes ended: so too an
             // ask written over, where it stands, with one that may not
@@ -966,11 +989,7 @@ impl Engine {
                     why: WITHHELD.to_owned(),
                 };
                 one.since_ms = now_ms;
-                // A file that couldn't be read at all, for want of a
-                // right or a descriptor, isn't shown to hold another
-                // ask: the one held is the one a line showed.
-                let drawn =
-                    matches!(seen, Seen::Unread(_)) || read.is_some_and(|read| *read == one.ask);
+                let drawn = read.is_some_and(|read| *read == one.ask);
                 let ask = one.ask.clone();
                 drop(held);
                 return self.withheld(&ask, &why, drawn, said);

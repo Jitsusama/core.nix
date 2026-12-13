@@ -5,10 +5,13 @@
 //! bounds that reading is that no more of a file is read than an ask
 //! may be. No case held the bound (a council, 2026-12-13).
 //!
-//! A file that can't be opened isn't shown to hold another ask than
-//! the one a line showed, so its yes is answered as a yes that
-//! failed, where a file written over with what no line showed is
-//! answered as refused unseen.
+//! A file that can't be opened says nothing of what it holds, so a
+//! yes that finds one ends nothing: its asker chooses whether its
+//! file opens, and answered either way it was told what the engine
+//! couldn't know, that he had said yes to the ask a line showed or
+//! that he saw nothing of it. A fault of the machine's that kept the
+//! file from opening ended the ask for good too (a council,
+//! 2026-12-13).
 
 use std::os::unix::fs::PermissionsExt;
 
@@ -21,6 +24,9 @@ const MOST: usize = 64 * 1024;
 
 /// What an asker is told of a file past that.
 const TOO_BIG: &str = "not an ask: its file is too big";
+
+/// What a yes is told where its ask's file can't be read.
+const UNREADABLE: &str = "its file can't be read";
 
 /// An ask's `words` with blanks after them, `bytes` long in all,
 /// which read as the same ask.
@@ -99,24 +105,64 @@ fn a_yes_whose_ask_was_written_over_past_the_most_bytes_ends_it_refused() {
 }
 
 #[test]
-fn a_yes_to_an_ask_whose_file_cant_be_opened_is_answered_as_one_that_failed() {
-    // Answered refused, its session was told he saw nothing of an ask
-    // he had said yes to: the file isn't shown to be another's.
+fn a_yes_to_an_ask_whose_file_cant_be_opened_ends_nothing_and_a_later_yes_runs_it() {
     let stood = Stood::with_an_ask("unopened");
     let yes = stood.yes();
-    std::fs::set_permissions(stood.file(), std::fs::Permissions::from_mode(0o000))
-        .expect("the ask's file is shut to its owner");
+    let shut = |mode: u32| {
+        std::fs::set_permissions(stood.file(), std::fs::Permissions::from_mode(mode))
+            .expect("the ask's file takes its mode");
+    };
+    shut(0o000);
+    // Whoever may read every file reads this one too, and the yes
+    // below would run the ask with words here about something else.
+    assert!(
+        std::fs::File::open(stood.file()).is_err(),
+        "a file of mode 000 opens for whoever runs this case, which needs an account that \
+         a file's mode binds"
+    );
     let answer = stood.engine.release(&yes);
     assert_eq!(
-        answer["error"]["code"], "refused",
+        (
+            answer["error"]["code"].as_str(),
+            answer["error"]["message"].as_str()
+        ),
+        (Some("failed"), Some(UNREADABLE)),
         "a yes to an ask whose file can't be opened: {answer}"
     );
-    stood.waits_no_more();
-    let (state, why) = stood.told_asker(&stood.id);
+    let row = stood.row();
     assert_eq!(
-        state.as_deref(),
-        Some("failed"),
-        "the asker of an ask whose file couldn't be opened at its yes is told other than \
-         that it failed: {why:?}"
+        row["state"], "waiting",
+        "an ask whose file couldn't be opened at a yes doesn't wait on: {row}"
+    );
+    assert_eq!(
+        stood.told_asker(&stood.id),
+        (None, None),
+        "the asker of an ask whose file couldn't be opened at a yes was answered"
+    );
+    let told = format!(
+        "<4>secret-asks: {}'s file can't be read at a yes: ",
+        stood.id
+    );
+    let lines = stood
+        .told
+        .lock()
+        .expect("the lines told are held by a thread that failed")
+        .clone();
+    assert!(
+        lines.iter().any(|line| line.starts_with(&told)),
+        "the journal isn't warned that an ask's file couldn't be read at a yes: {lines:?}"
+    );
+    // The ask stood all the while, so a yes once its file opens
+    // again is a yes to it.
+    shut(0o600);
+    let answer = stood.engine.release(&stood.yes());
+    assert_eq!(
+        answer["releasing"], true,
+        "a yes to the ask once its file opens again: {answer}"
+    );
+    let written = stood.released();
+    assert_eq!(
+        written["state"], "ran",
+        "the ask whose file opens again didn't run on its yes: {written}"
     );
 }

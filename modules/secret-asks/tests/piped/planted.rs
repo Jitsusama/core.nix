@@ -59,8 +59,20 @@ impl Stood {
     }
 
     /// Says the yes answered `answer`, to an ask whose mark `laid`,
-    /// was told the mark couldn't be left, and that the ask waits on.
+    /// was told the mark couldn't be left, that the journal was told
+    /// so as an error, and that the ask waits on.
     fn unmarked(&self, answer: &Value, laid: &str) {
+        let told = format!("<3>secret-asks: can't mark {} as releasing: ", self.id);
+        let lines = self
+            .told
+            .lock()
+            .expect("the lines told are held by a thread that failed")
+            .clone();
+        assert!(
+            lines.iter().any(|line| line.starts_with(&told)),
+            "the journal isn't told as an error that a mark which {laid} can't be left: \
+             {lines:?}"
+        );
         assert_eq!(
             (
                 answer["error"]["code"].as_str(),
@@ -104,15 +116,15 @@ impl Stood {
         );
     }
 
-    /// How often the journal was told the ask `id` couldn't be
-    /// answered.
+    /// How often the journal was told, as an error, that the ask
+    /// `id` couldn't be answered.
     fn unanswerable(&self, id: &str) -> usize {
-        let told = format!("can't answer {id}");
+        let told = format!("<3>secret-asks: can't answer {id}: ");
         self.told
             .lock()
             .expect("the lines told are held by a thread that failed")
             .iter()
-            .filter(|line| line.contains(&told))
+            .filter(|line| line.starts_with(&told))
             .count()
     }
 }
