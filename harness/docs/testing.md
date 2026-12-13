@@ -384,6 +384,21 @@ which keeps their own tests from writing a pass by accident and holds
 against nothing that sets out to: the folder is the account's to
 write, so a pass there is as strong as the room's own bar.
 
+A pass names one main, and a head whose main has since moved the
+package has none on the main it would merge into. A kept run told
+`MERGED=1` weighs what such a merge would make without running the
+gate again: where main and the head moved no path of the package
+both, it checks out the tree git makes of the two and runs main's
+copy of `scripts/merged-rules.sh` there, the rules that read the
+package whole (lint, the type check, knip, every test under
+`tests/package`, the load check). At an end of 0 it leaves
+`out/merged-HEAD8.log`, whose first line is `head SHA main SHA
+merged TREE` and whose last is `rc=0`. That is no pass, and nothing
+that reads a pass reads it: it runs none of the tests a change on
+one side reaches through a file the other moved, and whether a
+repository's gate lets a head merge on it, beside the head's own
+pass, is that gate's to say.
+
 One ref on origin, `refs/judged/main`, is to name the newest
 main a gate or a net judged whole, and one script moves it
 (`scripts/judged-main.sh`). The gate run laid on the machine

@@ -13,10 +13,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when the
-// script it runs, or the gate main must hold for a run to judge at
-// all, changes alone.
+// script it runs, the rules that script starts by their name, the
+// gate main must hold for a run to judge at all, or the mover a
+// merged run is to tell nothing, changes alone.
 import "../../scripts/hgate-run.sh";
+import "../../scripts/judged-main.sh";
 import "../../scripts/lent-check.sh";
+import "../../scripts/merged-rules.sh";
 import {
 	CHECK,
 	endedAs,
