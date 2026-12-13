@@ -26,6 +26,9 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         "stop-all-1.stopped-lab.stopped-work",
         "stop-all-1.stopped-den.new",
         "stop-all-1.stopped-den.realms-noted",
+        // Copies of two more being written, in a realm and in none.
+        "stop-all-1.stopped-shed.new.work.4242",
+        "stop-all-1.stopped-barn.new.4242",
         "stop-all-1.stopped-lab.x",
         // Names no realm is written under.
         "stop-all-1.stopped-home lab",

@@ -726,31 +726,70 @@ fn two_runs_of_a_copys_script_at_once_each_put_it_whole_and_leave_nothing_beside
     }
 }
 
-/// A rename that moves nothing and ends the shell that asked it, as
-/// a run is stopped there.
-const ENDS: &str = "#!/bin/sh\nkill -TERM \"$PPID\"\n";
+/// A rename that sends the shell that asked it the signal `SIG`, as
+/// a run is stopped there, and then does what stands where `THEN`
+/// does: nothing, or the real rename.
+const ENDS: &str = "#!/bin/sh\nkill -SIG \"$PPID\"\nTHEN\n";
+
+/// What a run a signal stopped says as it ends.
+const STOPPED: &str = "pineapple: stopped by a signal\n";
+
+/// A realm no file's name takes as it is, and a shell reads as more.
+const ODD: &str = "it's $(: >\"$HOME/ran\") a/b";
 
 #[test]
-fn a_copy_whose_rename_fails_or_whose_run_is_stopped_leaves_nothing_it_wrote_beside_the_stops() {
+fn a_copys_script_leaves_none_of_its_own_beside_the_stops_however_it_ends() {
+    let real = format!("exec '{}' \"$@\"", on_path("mv").to_string_lossy());
+    let ends = |signal: &str, then: &str| ENDS.replace("SIG", signal).replace("THEN", then);
+    let kept = vec!["slack-C1-1.000000.json".to_owned()];
+    let unmoved = (Some(1), "mv: no room\n", Vec::new());
+    let stopped = (Some(1), STOPPED, Vec::new());
     let rows = [
-        ("script copy unmoved", UNMOVED, "mv: no room\n"),
-        ("script copy stopped", ENDS, ""),
+        ("script copy unmoved", UNMOVED.to_owned(), None, unmoved),
+        (
+            "script copy hung up on",
+            ends("HUP", ""),
+            None,
+            stopped.clone(),
+        ),
+        (
+            "script copy unread",
+            ends("PIPE", ""),
+            None,
+            stopped.clone(),
+        ),
+        ("script copy stopped", ends("TERM", ""), None, stopped),
+        // Its rename done all the same, the copy is in place.
+        (
+            "script copy stopped late",
+            ends("TERM", &real),
+            None,
+            (Some(1), STOPPED, kept.clone()),
+        ),
+        (
+            "script copy odd realm",
+            format!("#!/bin/sh\n{real}\n"),
+            Some(ODD),
+            (Some(0), "", kept),
+        ),
     ];
-    for (folder, rename, why) in rows {
+    for (folder, rename, realm, (ends, why, left)) in rows {
         let home = scratch(folder);
-        bare_with(&home, rename);
+        bare_with(&home, &rename);
         let record = heard("slack:C1:1.000000");
-        let given = carry::script("slack-C1-1.000000", &record, "listener", None);
+        let given = carry::script("slack-C1-1.000000", &record, "listener", realm);
 
         let (ended, said) = bare(&home, &given);
 
         assert_eq!(
-            (ended, said, kept_in(&home)),
-            (Some(1), format!("{BEGUN}{why}"), Vec::new()),
+            (ended, said, kept_in(&home), home.join("ran").exists()),
+            (ends, format!("{BEGUN}{why}"), left, false),
             "a run that wrote its copy and couldn't rename it, or was stopped as \
-             it did by a signal its shell can catch, fails, saying why where it \
-             can, and takes what it wrote away as it ends, so a failure each \
-             minute leaves no file for each ({folder})"
+             it did by a signal its shell can catch, fails, saying why, and takes \
+             what it wrote away as it ends, so a failure each minute leaves no \
+             file for each; one stopped as its rename lands leaves the copy in \
+             place and no other; and a realm is named as a file takes it, so \
+             none is a path or a command of the shell's ({folder})"
         );
         let _ = fs::remove_dir_all(&home);
     }

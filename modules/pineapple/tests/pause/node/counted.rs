@@ -302,8 +302,9 @@ fn a_name_owed_in_one_of_its_realms_alone_is_told_as_left_alone_under_a_held_loc
             vec![vec![], vec![], vec![passed]],
             "a name noted as holding the record in one realm is owed it all the \
              same in its other, which the note reads apart, so three looks on \
-             end under a held lock, a minute through, tell of it left alone \
-             ({folder})"
+             end under a held lock, a minute through, tell of it passed over: \
+             by the looks that leave it alone, or, of a stop pressed here, by \
+             its press's road, which meets the lock ({folder})"
         );
         drop(lock);
         let _ = fs::remove_dir_all(&state);

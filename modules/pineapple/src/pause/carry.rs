@@ -703,19 +703,20 @@ impl Carrier {
 /// it from the machine `from`: the record written whole beside its stops
 /// and renamed into place, so its guard never reads half of one, naming
 /// in `carried_from` the machine whose reader heard it. It is written
-/// under a name of the run's own, since a machine two realms list is
-/// run the script in each at once and keeps one folder: each run
-/// then puts a whole record in place, where two sharing a name would
-/// have one rename the other's half and the other fail. The name
-/// holds the `realm` the run is asked in, which the two differ by,
-/// ahead of its shell's number, which runs fenced apart may share.
-/// What a run that fails wrote is taken away as it ends, one ended
-/// by a signal its shell can catch too; one killed outright leaves
-/// its copy, which nothing reads as a stop. It and its
-/// folder are synced behind the script once it is in place, as
-/// `stop.sh` syncs its own, for its reasons and within its limits:
-/// waited for by nothing, and kept all the same, unsaid, where there
-/// is no sync or it fails.
+/// under a name of the run's own, since a machine two realms list is run
+/// the script in each at once and keeps one folder: each run then puts a
+/// whole record in place, where two sharing a name would have one rename
+/// the other's half and the other fail. The name holds the `realm` the
+/// run is asked in, as a file's name takes it, which the two differ by,
+/// ahead of its shell's number, which runs fenced apart may share and
+/// which alone parts a run sent again from one still going. What a run
+/// that fails wrote is taken away as it ends, as is that of one told to
+/// stop, hung up on or left unread, which says so once the command it
+/// waits on ends; one killed outright leaves its copy, which nothing
+/// reads as a stop. It and its folder are synced behind the script once
+/// it is in place, as `stop.sh` syncs its own, for its reasons and within
+/// its limits: waited for by nothing, and kept all the same, unsaid,
+/// where there is no sync or it fails.
 #[must_use]
 pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> String {
     let mut copy = record.clone();
@@ -728,7 +729,7 @@ pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> St
          mkdir -p \"$d\"\n\
          t=\"$d/{name}.new{place}.$$\"\n\
          trap 'rm -f \"$t\"' EXIT\n\
-         trap 'exit 1' HUP INT TERM\n\
+         trap 'echo \"pineapple: stopped by a signal\" >&2; exit 1' HUP PIPE TERM\n\
          printf '%s\\n' {record} > \"$t\"\n\
          mv \"$t\" \"$d/{name}.json\"\n\
          trap - EXIT\n\

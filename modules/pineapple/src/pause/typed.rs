@@ -564,10 +564,15 @@ pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .collect();
     names.sort();
-    // What each record there, or one being written, is kept under.
+    // What each record there, or one being written, is kept under:
+    // a copy another machine's reader gave is written under its
+    // record's name, `.new.` and what tells its run (`carry.rs`).
     let records: Vec<&str> = names
         .iter()
         .filter_map(|name| {
+            if let Some((record, _)) = name.split_once(".new.") {
+                return Some(record);
+            }
             let name = Path::new(name);
             let end = name.extension()?;
             (end == "json" || end == "new").then(|| name.file_stem()?.to_str())?
