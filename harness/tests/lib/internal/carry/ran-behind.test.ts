@@ -97,6 +97,21 @@ describe("the harness a session ran and the one in its place", () => {
 		expect(ranBehind(join(root, "versions", LATEST))).toBeUndefined();
 	});
 
+	// An install is read by what its `current` names, and no link beside.
+	it("are nothing where it runs its install's own version, though a link leads to another beside it", () => {
+		const root = install([OLD, LATEST], LATEST);
+		for (const file of NEEDED) {
+			mkdirSync(dirname(join(root, "versions", OLD, file)), {
+				recursive: true,
+			});
+			writeFileSync(join(root, "versions", OLD, file), "");
+		}
+		const link = join(root, "node-harness");
+		symlinkSync(join(root, "versions", OLD), link);
+
+		expect(ranBehind(join(root, "versions", LATEST), link)).toBeUndefined();
+	});
+
 	it("are nothing where the version it ran is gone from its install", () => {
 		const root = install([LATEST], LATEST);
 

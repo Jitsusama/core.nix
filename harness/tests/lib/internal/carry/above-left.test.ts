@@ -145,6 +145,29 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		]);
 	});
 
+	// The eighth names two above it, and each is said, not the first alone.
+	it("names each quest past the eighth, where the eighth names two", () => {
+		const ids = Array.from(
+			{ length: 10 },
+			(_, at) => `QEST-20260201-CHAIN${String.fromCharCode(65 + at)}`,
+		);
+		const store = Object.fromEntries(
+			ids.map((id, at) => [
+				id,
+				readme(id, ids[at + 1], at === 8 ? `orchestratedBy: ${OUTSIDE}\n` : ""),
+			]),
+		);
+		const why = "a carry takes the READMEs of 8 quests above one and no more";
+
+		const gathered = aboveGathered(ids[0] ?? "", reader(store));
+
+		expect(gathered.above.map((one) => one.quest)).toEqual(ids.slice(1, 9));
+		expect(gathered.left).toEqual([
+			{ quest: OUTSIDE, why },
+			{ quest: ids[9], why },
+		]);
+	});
+
 	it("names no quest twice where two name each other", () => {
 		const store = { [HUB]: readme(HUB, SEAT), [SEAT]: readme(SEAT, HUB) };
 
