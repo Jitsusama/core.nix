@@ -36,7 +36,11 @@ applies what it read as it starts and as each run ends, so an item
 clears itself. Sealing a quest removes its file. An item
 needs its why and its steps, since it opens in a drawer of its
 own rather than in the session (Joel, 8 November: "I have no
-clue what to act on or even how"). It carries `checkedAt`, when
+clue what to act on or even how"). It carries `said`, the
+number of its saying, and its session's presence says
+it with its other items (`toDos` in [presence.md](presence.md)),
+so a launcher on another machine can list it. It carries
+`checkedAt`, when
 it was last found still true (said again, or found ready by the
 daemon), and its `owner.state` is `ended` once the session that
 raised it ends for good, not parks, until that session starts

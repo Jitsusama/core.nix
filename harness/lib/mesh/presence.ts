@@ -73,7 +73,7 @@ import {
 	wholeWrites,
 	writeWhole,
 } from "../internal/write-whole.ts";
-import { isJobWait, type JobWait } from "../jobs/waits.ts";
+import type { JobWait } from "../jobs/waits.ts";
 import type { QuestFrontMatter } from "../quest/types.ts";
 import type { TerminalSessionHandle } from "../terminal/index.ts";
 import {
@@ -102,6 +102,8 @@ import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
+import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
 	type HeldTree,
@@ -359,6 +361,13 @@ export interface Presence extends Roles {
 	 * none runs, never empty.
 	 */
 	readonly waits?: readonly JobWait[];
+	/**
+	 * What it has waiting on the person for its quest, as it raised
+	 * each, so a launcher on another machine lists them
+	 * (presence-to-dos.ts): its loaded quest's alone, and none once
+	 * it ended or of a quest kept home. Missing while none waits.
+	 */
+	readonly toDos?: readonly SaidToDo[];
 	/**
 	 * Its strip: what last landed, what it does now and what it waits
 	 * on, as it says them above its input, each with when it was said, so
@@ -1365,6 +1374,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...footerSaid(one.footer),
 		...personSaid(one.person),
 		...looksSaid(one.looks),
+		...toDosSaid(one.toDos),
 		...codeSaid(one.code),
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),
@@ -1385,27 +1395,6 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...sharesSaid(one.shares),
 		at: typeof one.at === "string" ? one.at : "",
 	};
-}
-
-/**
- * The jobs a presence says it waits on, each held to a wait's shape
- * with its label on one line and only the times that read as times, or
- * nothing when none is well formed.
- */
-function waitsSaid(value: unknown): { waits?: readonly JobWait[] } {
-	if (!Array.isArray(value)) return {};
-	const waits = value.filter(isJobWait).map(({ job, label, since, until }) => ({
-		job,
-		label: oneLine(label),
-		...(readsAsTime(since) ? { since } : {}),
-		...(readsAsTime(until) ? { until } : {}),
-	}));
-	return waits.length > 0 ? { waits } : {};
-}
-
-/** Whether a wait's time is one a reader can place. */
-function readsAsTime(time: string | undefined): time is string {
-	return time !== undefined && Number.isFinite(Date.parse(time));
 }
 
 /** Whether a value is one of the fence kinds a presence says. */

@@ -19,6 +19,7 @@
  */
 
 import { existsSync } from "node:fs";
+import type { Peer } from "../../lib/mesh/peer.ts";
 import {
 	addWaiting,
 	applyVerdicts,
@@ -33,6 +34,7 @@ import {
 	verdictsIn,
 	verdictsOff,
 	type WaitingItem,
+	waitingKnown,
 	waitingOf,
 	waitingOff,
 	withVerdicts,
@@ -245,6 +247,32 @@ function unreachedSaid(ready: boolean): string {
 const RELAYED =
 	"No launcher reads this machine, so it reaches the person only through their steward, who was told of it. Settle it with done: true once it no longer waits.";
 
+/** The number `was` was last said under: none where its file has none. */
+function sayings(was: WaitingItem | undefined): number {
+	const said = was?.said;
+	return typeof said === "number" && Number.isSafeInteger(said) && said > 0
+		? said
+		: 0;
+}
+
+/**
+ * Say in `peer`'s presence what it has waiting on the person for the
+ * quest it has loaded, as the file keeps it now: as it starts, at each
+ * tick of its looks' clock and as it changes one itself, so a launcher
+ * on another machine lists what a session there raised.
+ */
+export function sayToDos(
+	waiting: Waiting,
+	peer: Pick<Peer, "session" | "setToDos">,
+): void {
+	const quest = waiting.quest();
+	const held = quest ? waitingKnown(waiting.folder, quest) : [];
+	// A file that can't be read says nothing new: what was said stands.
+	if (held === undefined) return;
+	// Its own: its presence says those of its loaded quest alone.
+	peer.setToDos(held.filter((one) => one.owner?.session === peer.session));
+}
+
 /** Add, replace or settle one item. */
 export function waitOnPerson(
 	waiting: Waiting,
@@ -371,6 +399,8 @@ export function waitOnPerson(
 			steps,
 			...(owner ? { owner } : {}),
 			raisedAt: was?.raisedAt ?? now.toISOString(),
+			// Its time, so a settle and a raise again give no number twice.
+			said: Math.max(sayings(was) + 1, now.getTime()),
 			checkedAt: now.toISOString(),
 		};
 		return { before, item, items: addWaiting(waiting.folder, item, now) };

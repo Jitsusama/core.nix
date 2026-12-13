@@ -35,7 +35,6 @@ import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
 import type { Served } from "../internal/quest/fields/serves.ts";
 import { type Doing, readDoing } from "../internal/quest/sessions/doing.ts";
-import { scrubSecrets } from "../internal/secrets/secrets.ts";
 import type { SaidCode } from "../internal/session/code.ts";
 import { recentEvents, type SessionEvent } from "../internal/session/events.ts";
 import type { SaidFooter } from "../internal/session/footer.ts";
@@ -68,7 +67,6 @@ import type { Look } from "./looks/looks.ts";
 import type { Listener } from "./message.ts";
 import type { MoveOff, Moving } from "./moving.ts";
 import { hubTakesNone } from "./need-route.ts";
-import { cutWhole, oneLine } from "./one-line.ts";
 import {
 	type FenceKind,
 	joinedWithin,
@@ -93,12 +91,15 @@ import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
+import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
+import { waitsToSay } from "./presence-waits.ts";
 import { heldTreesOf } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
-import { DETAIL_CHARS, type StepDetail, stepName } from "./step.ts";
+import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
 import { ownedPrefixes, subjectsOf } from "./subjects.ts";
 import { carriedUsage, type SessionUsage } from "./usage.ts";
+import type { WaitingItem } from "./waiting.ts";
 import {
 	shownFirst,
 	type Want,
@@ -333,6 +334,11 @@ export interface Peer {
 	 */
 	setLooks(looks: readonly Look[]): void;
 	/**
+	 * Say what it has waiting on the person, as its quest's file
+	 * keeps them, at once (see Presence's `toDos`).
+	 */
+	setToDos(items: readonly WaitingItem[]): void;
+	/**
 	 * Say what code it runs and whether it follows its install, at once,
 	 * in place of what it said before (see Presence's `code`).
 	 */
@@ -537,22 +543,6 @@ function doingOf(
 ): { doing?: Doing } {
 	const doing = folder ? readDoing(folder, session) : undefined;
 	return doing ? { doing } : {};
-}
-
-/** The most jobs a presence says its session waits on. */
-const MOST_WAITS = 12;
-
-/**
- * The jobs a session waits on as its presence says them, which every
- * peer and node reads: the first MOST_WAITS, each label with its
- * credentials put out of sight, on one line and no longer than a
- * step's detail, since a shell job's label is its command as typed.
- */
-function waitsToSay(waits: readonly JobWait[]): readonly JobWait[] {
-	return waits.slice(0, MOST_WAITS).map((wait) => ({
-		...wait,
-		label: cutWhole(oneLine(scrubSecrets(wait.label).text), DETAIL_CHARS),
-	}));
 }
 
 /** A presence's title field, when there is a title to say. */
@@ -874,6 +864,8 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried either: whoever keeps the looks says them again as
 	// the session starts and on each tick of their clock.
 	let looks: readonly SaidLook[] | undefined;
+	// Never carried either: whoever keeps what waits says it at a start.
+	let toDos: readonly SaidToDo[] = [];
 	// Never carried either: the code that loads says what it is as the
 	// session starts (lib/internal/session/code.ts).
 	let code: Code | undefined;
@@ -952,6 +944,8 @@ export function localPeer(at: Surroundings): Peer {
 				"looks",
 				ended ? [] : (looks ?? []).filter((look) => !kept(look.at)),
 			),
+			// Its loaded quest's: none ended, none of a quest kept home.
+			...listed("toDos", toDosNow(toDos, quest, Boolean(ended) || home)),
 			// An ended session runs nothing, whatever it last said.
 			...(code && !ended ? { code } : {}),
 			...listed(
@@ -1293,6 +1287,10 @@ export function localPeer(at: Surroundings): Peer {
 					!questKeptHome(at.records.quests, look.quest),
 			);
 			looks = looksToSay(said);
+			publish();
+		},
+		setToDos(next) {
+			toDos = toDosToSay(next);
 			publish();
 		},
 		setCode(next) {
