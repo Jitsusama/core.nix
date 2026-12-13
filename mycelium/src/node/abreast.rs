@@ -61,8 +61,8 @@ pub(super) fn read<S: Store>(store: &S, ids: &[String]) -> Vec<Value> {
                 Ok(reader) => beside.push(reader),
                 Err(error) => {
                     said!(
-                        "{} messages of the store are read by {} readers at once, not {READERS}, \
-                         as this machine gave no thread for one more: {error}",
+                        "{} messages of the store are read {} at once, not {READERS}, as this \
+                         machine gave no thread for one more: {error}",
                         ids.len(),
                         beside.len() + 1
                     );
