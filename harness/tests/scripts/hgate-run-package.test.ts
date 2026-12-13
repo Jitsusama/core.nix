@@ -448,6 +448,8 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 		/** The landing that moved nothing there, and the folder's tree in it. */
 		readonly sha: string;
 		readonly tree: string;
+		/** A commit off main, cut from the main before the folder last moved. */
+		readonly aside: string;
 		/** A commit off main that holds the same tree there. */
 		readonly stray: string;
 		/** A main past the landing that moved nothing there either. */
@@ -461,6 +463,8 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 		const inFolder = (at: string) =>
 			git(on.checkout, "rev-parse", `${at}:${PACKAGE}`);
 		const first = await git(on.checkout, "rev-parse", "HEAD");
+		const aside = await pushed(on, { "beside.txt": "aside\n" }, "aside");
+		await git(on.checkout, "checkout", "-q", "--detach", first);
 		const mover = await landed(on, {
 			[`${PACKAGE}/change.txt`]: "a change\n",
 		});
@@ -471,12 +475,16 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 		const moverPast = await landed(on, {
 			[`${PACKAGE}/change.txt`]: "another change\n",
 		});
+		// Main's tip is a mover past them all, so a ref past the landing
+		// has a main ahead of it that the landing's own parents lack.
+		await landed(on, { [`${PACKAGE}/change.txt`]: "a last change\n" });
 		return {
 			first,
 			firstTree: await inFolder(first),
 			mover,
 			sha,
 			tree: await inFolder(sha),
+			aside,
 			stray,
 			past,
 			moverPast,
@@ -540,11 +548,29 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 	const askMover = (at: Mains): string =>
 		`The main that last moved the folder is ${at.mover}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask`;
 
-	/** What it says of `next`, the main next ahead of a ref behind it. */
+	/** What it says of `next`, the first mover ahead of a ref behind it. */
 	const askNext = (next: string): string =>
-		`The main next ahead of the ref is ${next}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask; out/judged.log says why the ref stayed`;
+		`The first main ahead of the ref that moved the folder is ${next}: where its net is running still, ask this one again once it has ended, and otherwise its net is the one to ask; out/judged.log says what this run's move did with the ref`;
 
-	it("ends 96 naming the main next ahead of the ref, not the folder's last mover, where the ref is held behind both", async () => {
+	it("ends 96 naming the first mover ahead of the ref, not the main next ahead of it, where that one moved nothing under the folder", async () => {
+		const on = await holding();
+		const behind = await landed(on, { [`${PACKAGE}/early.txt`]: "early\n" });
+		const idle = await landed(on, { "beside.txt": "idle\n" });
+		const at = await mains(on);
+
+		const { code, result } = await ran(on, at.sha, {
+			...NET,
+			FAKE_JUDGED_NAMES: behind,
+		});
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`not this main's ${at.tree}. ${askNext(at.mover)}\n`,
+		);
+		expect(result, "the main that moved nothing there").not.toContain(idle);
+	});
+
+	it("ends 96 naming the first mover ahead of the ref, not the folder's last mover, where the ref is held behind both", async () => {
 		const on = await holding();
 		const behind = await git(on.checkout, "rev-parse", "HEAD");
 		const next = await landed(on, { [`${PACKAGE}/early.txt`]: "early\n" });
@@ -587,6 +613,12 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 			"a commit off main's landings that holds the same tree there",
 			(at: Mains) => at.stray,
 			(at: Mains) => `${at.stray}, which isn't among main's first parents`,
+			askMover,
+		],
+		[
+			"a commit off main's landings cut before the folder last moved",
+			(at: Mains) => at.aside,
+			(at: Mains) => `${at.aside}, which isn't among main's first parents`,
 			askMover,
 		],
 	])(
