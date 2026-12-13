@@ -49,6 +49,7 @@ use crate::watched::Watched;
 use crate::words::{self, Word};
 
 mod beneath;
+mod ended;
 mod jumped;
 mod placed;
 mod read;
@@ -245,9 +246,10 @@ struct Stood {
     /// cleared its lines, where a talk drawn again had his rows
     /// nowhere near the line its top counts him to: they're looked
     /// for near that line, which is counted from the talk's end,
-    /// at each look until the wait has run out. A key pressed
-    /// meanwhile went from where the count put him, and they're
-    /// looked for no more.
+    /// at each look until the wait has run out, found or not, as
+    /// rows found while it's half drawn may be an earlier saying of
+    /// his (`ended`). A key pressed meanwhile went from where a
+    /// look put him, and they're looked for no more.
     ended: Option<(i32, usize, Instant)>,
 }
 
@@ -945,36 +947,6 @@ impl Joined {
         self.finds_near(screen, was, put)
     }
 
-    /// Looks once more for the rows a talk drawn again had nowhere
-    /// near the line its top counts him to, near the line he was on
-    /// counted from its end, and says where that leaves him: on
-    /// them, or as he `was` with them still sought or the wait run
-    /// out. Lines added above what he reads leave it as far from the
-    /// talk's end as it was, which no count from its top finds: a
-    /// session's record gains all the talk before the part he was
-    /// shown at once, and he was left that many rows up, on other
-    /// words (Joel, 2026-12-12: "start with newest first at the
-    /// bottom of the page and then newer records should go to the
-    /// top offscreen where you can scroll up to, like a normal
-    /// terminal window"). The talk's end isn't there until it's all
-    /// drawn, so they're looked for at each look.
-    fn finds_from_end(
-        &self,
-        screen: &mut Term<Listener>,
-        was: Stood,
-        seen: Stood,
-        now: Instant,
-    ) -> Result<Stood, Stood> {
-        let waited = |cleared| now.saturating_duration_since(cleared) < REDRAWN;
-        let Some((line, back, _)) = was.ended.filter(|ended| !seen.other && waited(ended.2)) else {
-            return Err(Stood { ended: None, ..was });
-        };
-        if self.finds_near(screen, Stood { back, line, ..seen }, line) {
-            return Ok(Stood::on(screen, &self.bare));
-        }
-        Err(was)
-    }
-
     /// Puts him on the rows that read as his did and are nearest
     /// the line `near`, which is where the count would have him: a
     /// line the screen may not hold, where the talk was drawn again
@@ -1353,11 +1325,10 @@ impl Joined {
             // Where no rows near the count read as his, the talk has
             // far more lines above them, or far fewer: they're as
             // far from its end as they were, and looked for there,
-            // now and at each look after, the end being there only
-            // once all of it is drawn.
+            // now and at each look after, found there or not, the
+            // end being there only once all of it is drawn.
             let ended = if anew && was.off > 0 {
-                let found = self.finds(screen, was) || self.finds_near(screen, was, was.line);
-                (!found).then_some((was.line, was.back, cleared))
+                self.seeks_from_end(screen, was, cleared)
             } else {
                 was.ended
             };
@@ -2470,7 +2441,7 @@ mod tests {
 
     /// Joins a cell that is a shell running `script`, and waits until
     /// its screen shows `wanted` or it has gone.
-    fn shown(script: &str, wanted: &str) -> (Joined, Frame, Option<Caret>) {
+    pub(super) fn shown(script: &str, wanted: &str) -> (Joined, Frame, Option<Caret>) {
         shown_in(script, wanted, SIZE)
     }
 
