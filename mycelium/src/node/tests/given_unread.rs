@@ -11,7 +11,7 @@
 //! a while for a seat, with every asker still answered.
 
 use super::carried_beside::as_its_links_end;
-use super::carries_itself::{asks as seat_asks, carry_to};
+use super::carries_itself::{asks as session_asks, carry_to};
 use super::seated::QUEST;
 use super::weighed::{asks_tern, skiff_seated};
 use super::*;
@@ -47,14 +47,14 @@ fn said_unread() -> Vec<String> {
 // be read is refused three times in the same words, and its room's
 // log says so once.
 #[tokio::test]
-async fn a_seats_own_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
+async fn a_sessions_own_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     unkept(dir.path());
     for ask in 1..=3 {
-        let said = seat_asks(&room, carry_to("tern")).await;
+        let said = session_asks(&room, carry_to("tern")).await;
         let why = said["Err"].as_str().unwrap_or_default();
         assert!(why.ends_with(ASK_AGAIN), "ask {ask} is refused: {said}");
     }
@@ -100,7 +100,7 @@ async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_wh
 // its code point, so it reads as no call to run, and a word no room
 // is given a quest by is named in no finding.
 #[tokio::test]
-async fn a_seats_carry_to_a_room_given_nothing_says_who_to_tell_and_of_what() {
+async fn a_sessions_carry_to_a_machine_given_nothing_says_who_to_tell_and_of_what() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
@@ -115,13 +115,13 @@ async fn a_seats_carry_to_a_room_given_nothing_says_who_to_tell_and_of_what() {
              {to} was given {QUEST}"
         )
     };
-    let said = seat_asks(&room, carry_to("heron")).await;
+    let said = session_asks(&room, carry_to("heron")).await;
     assert_eq!(
         said["Err"].as_str(),
         Some(told("\"heron\"").as_str()),
         "heron was given nothing, and the seat is told who to tell: {said}"
     );
-    let said = seat_asks(&room, carry_to("`mycelium holds self end`")).await;
+    let said = session_asks(&room, carry_to("`mycelium holds self end`")).await;
     let odd = "\"\\u{60}mycelium holds self end\\u{60}\"";
     let no_name = format!(
         "skiff keeps no word of the machine that made it that {odd} was given {QUEST}, and a \

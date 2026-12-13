@@ -34,8 +34,8 @@ fn worded(path: &Path, word: &Value) -> Take {
 }
 
 /// The take of the build at `path` that names `rooms` to go onward to.
-fn to(path: &Path, rooms: &[&str]) -> Take {
-    worded(path, &json!({"to": rooms}))
+fn to(path: &Path, machines: &[&str]) -> Take {
+    worded(path, &json!({"to": machines}))
 }
 
 /// The take of the build at `path` that says the bare word, as a node
@@ -89,7 +89,7 @@ fn no_further(path: &Path, why: &str) -> String {
 }
 
 #[test]
-fn a_room_passes_a_build_on_only_to_the_rooms_its_word_names() {
+fn a_machine_passes_a_build_on_only_to_the_machines_its_word_names() {
     let take = to(&a_build().path, &["wren", "osprey", "skiff"]);
     let others = [room("tern"), room("wren"), room("kestrel")];
     let reached = ["kestrel", "tern", "wren"];
@@ -102,7 +102,7 @@ fn a_room_passes_a_build_on_only_to_the_rooms_its_word_names() {
 }
 
 #[test]
-fn a_take_is_written_with_the_rooms_it_names_and_never_as_the_bare_word() {
+fn a_take_is_written_with_the_machines_it_names_and_never_as_the_bare_word() {
     let path = a_build().path;
     let written = |word: Value| serde_json::to_value(worded(&path, &word)).expect("a take writes");
     let named = written(json!({"to": ["wren", "tern"]}));
@@ -139,7 +139,7 @@ fn a_take_is_written_with_the_rooms_it_names_and_never_as_the_bare_word() {
 }
 
 #[tokio::test]
-async fn a_take_keeps_the_rooms_it_names_beside_the_link_and_lays_no_bare_word() {
+async fn a_take_keeps_the_machines_it_names_beside_the_link_and_lays_no_bare_word() {
     let (tern, path) = about_to_take();
     let take = to(&path, &["wren", "tern"]);
     let said = here(&tern.given, &take).await;
@@ -185,7 +185,7 @@ async fn a_take_keeps_the_rooms_it_names_beside_the_link_and_lays_no_bare_word()
 }
 
 #[tokio::test]
-async fn a_build_proved_goes_onward_to_the_rooms_its_take_named() {
+async fn a_build_proved_goes_onward_to_the_machines_its_take_named() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
     let take = to(&path, &["wren", "tern"]);
     keep_word_of(&tern, &take);
@@ -230,7 +230,7 @@ async fn a_bare_word_an_older_node_laid_is_proved_and_goes_to_no_room() {
 }
 
 #[tokio::test]
-async fn rooms_named_of_another_build_send_this_one_no_further() {
+async fn machines_named_of_another_build_send_this_one_no_further() {
     let (tern, before, path) = restarted_on("jjj-mycelium");
     keep_word_of(&tern, &to(&before, &["wren"]));
     let word = tern.links().join(NAMED);
@@ -271,7 +271,7 @@ async fn what_stands_as_no_take_s_word_sends_a_build_no_further() {
 }
 
 #[test]
-fn rooms_named_with_no_build_on_trial_are_taken_away_as_the_node_starts() {
+fn machines_named_with_no_build_on_trial_are_taken_away_as_the_node_starts() {
     let tern = stood();
     let path = tern.build("jjj-mycelium", true);
     keep_word_of(&tern, &to(&path, &["wren"]));
@@ -383,9 +383,9 @@ async fn a_word_kept_that_no_take_is_asked_with_sends_a_build_no_further() {
              the 2 this names",
         ),
     ];
-    for (rooms, refused) in cases {
+    for (machines, refused) in cases {
         let (tern, _, path) = restarted_on("jjj-mycelium");
-        keep_word_of(&tern, &to(&path, rooms));
+        keep_word_of(&tern, &to(&path, machines));
         let word = tern.links().join(NAMED);
         let why = format!(
             "{} stood as a word no take is asked with ({refused}), {KEPT_TAIL}",
@@ -477,7 +477,7 @@ fn a_word_left_naming_a_build_in_words_that_end_a_line_is_said_on_one_line() {
 #[test]
 fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
     let path = a_build().path;
-    let said = |rooms: &[&str]| to(&path, rooms).onward.to_string();
+    let said = |machines: &[&str]| to(&path, machines).onward.to_string();
     assert_eq!(
         said(&["wren", "os\u{202e}prey", "a,b", "tern skiff", "osprey"]),
         ", to go onward to osprey, wren, and 3 named as no machine is",
@@ -500,7 +500,7 @@ fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
 // link let go takes the rooms a take named with it, so a build
 // taken after it could have been read as asking for them.
 #[test]
-fn a_link_let_go_takes_the_rooms_a_take_named_with_it() {
+fn a_link_let_go_takes_the_machines_a_take_named_with_it() {
     let (tern, path) = about_to_take();
     keep_word_of(&tern, &to(&path, &["wren"]));
     let left = pointed::let_go(&tern.given.links).expect("the link is let go");
@@ -513,19 +513,19 @@ fn a_link_let_go_takes_the_rooms_a_take_named_with_it() {
 // Our council 000150 (F7, F11), 7 December 2026: the bounds were
 // tried one past each, and never at them.
 #[test]
-fn rooms_named_up_to_the_most_and_a_name_at_its_longest_are_no_cause_to_refuse() {
+fn machines_named_up_to_the_most_and_a_name_at_its_longest_are_no_cause_to_refuse() {
     let path = a_build().path;
     let many: Vec<String> = (0..64).map(|room| format!("room-{room}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     let longest = "r".repeat(64);
     let spelled: &[&str] = &[longest.as_str(), "a-b_c.d", "Wren9"];
-    for rooms in [many.as_slice(), spelled] {
+    for machines in [many.as_slice(), spelled] {
         assert_eq!(
-            word::refused(&to(&path, rooms), false),
+            word::refused(&to(&path, machines), false),
             None,
             "a take that names {} rooms, the longest in {} bytes",
-            rooms.len(),
-            rooms.iter().map(|room| room.len()).max().unwrap_or(0)
+            machines.len(),
+            machines.iter().map(|room| room.len()).max().unwrap_or(0)
         );
     }
 }

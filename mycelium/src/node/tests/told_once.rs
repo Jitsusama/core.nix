@@ -10,7 +10,7 @@
 //! session from here that hasn't landed, failed or stood stuck.
 
 use super::carried_beside::as_its_links_end;
-use super::carries_itself::{asks as seat_asks, carry_to, skiff_seated_alone, told_its_seat};
+use super::carries_itself::{asks as session_asks, carry_to, skiff_seated_alone, told_its_session};
 use super::seated::QUEST;
 use super::weighed::{
     WEIGHED, asks_heron, handed, heron_given, refused, skiff_seated, weighs_beside,
@@ -79,19 +79,19 @@ async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let seat = said_of_itself(dir.path());
+    let session = said_of_itself(dir.path());
     let end = as_its_links_end(dir.path(), &room);
     let told = answered(&end, Ok(asks_heron())).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
         "the program's carry to heron is made: {told:?}"
     );
-    put_back(&seat);
+    put_back(&session);
     let carries = dir.path().join("carries.jsonl");
     let kept = fs::read_to_string(&carries).expect("the carry kept");
     assert!(kept.contains("\"01b2\""), "kept as the seat's: {kept}");
     fs::write(&carries, kept.replace("\"01b2\"", "\"01c3\"")).expect("kept as another's");
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert_eq!(
         said,
         json!({"Ok": {"Carrying": {"quest": QUEST, "to": "tern"}}}),
@@ -110,7 +110,7 @@ async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     its_session_refuses(dir.path());
     let end = as_its_links_end(dir.path(), &room);
@@ -134,7 +134,7 @@ async fn a_seats_own_carry_its_session_refused_reads_on_its_way_no_more() {
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     assert!(
         matches!(room.none_on_way("01b2", "7WRKR1"), Err(OnWay::Told(_))),
@@ -213,7 +213,7 @@ async fn a_carry_told_before_this_node_began_and_never_left_holds_no_asking_back
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     kept_by_a_node_before(dir.path());
     let end = as_its_links_end(dir.path(), &room);
@@ -235,7 +235,7 @@ async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     kept_by_a_build_before(dir.path());
     let end = as_its_links_end(dir.path(), &room);
@@ -255,13 +255,13 @@ async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
 // a program's asking is refused all the same, the line saying this
 // node's run.
 #[tokio::test]
-async fn a_carry_this_node_told_holds_its_seat_though_timed_before_the_node_began() {
+async fn a_carry_this_node_told_holds_its_session_though_timed_before_the_node_began() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     timed_before_its_node(dir.path());
     let end = as_its_links_end(dir.path(), &room);
@@ -285,7 +285,7 @@ async fn asked_once_kept_as(as_kept: impl Fn(&mut Value, i64)) -> (Answer, usize
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     let began = room.run.began;
     kept_as(dir.path(), |line| as_kept(line, began));
@@ -327,7 +327,7 @@ async fn a_carry_another_run_told_holds_no_asking_back_though_timed_since_this_n
 // seat's next asking back as every line did before one said its
 // run.
 #[tokio::test]
-async fn a_carry_whose_line_says_no_run_holds_its_seat_where_ordered_since_the_node_began() {
+async fn a_carry_whose_line_says_no_run_holds_its_session_where_ordered_since_the_node_began() {
     let no_run = |line: &mut Value, _| {
         if let Some(line) = line.as_object_mut() {
             line.remove("run");
@@ -384,7 +384,7 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carries kept");
     let runs: Vec<Value> = (kept.lines())
@@ -410,13 +410,13 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
 // none of this node's files, which the node's log alone does: a seat
 // in a fence is told nothing of where its node keeps what.
 #[tokio::test]
-async fn a_seat_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_are() {
+async fn a_session_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_are() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     fs::create_dir_all(dir.path().join("carries.jsonl")).expect("a folder where they are kept");
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert_eq!(
         said,
         json!({"Err": "which carries of 7WRKR1 are on their way can't be read now, as this \
@@ -424,7 +424,7 @@ async fn a_seat_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_ar
         "it is refused, in words that name no file of the node's"
     );
     assert!(
-        told_its_seat(dir.path()).is_empty(),
+        told_its_session(dir.path()).is_empty(),
         "its seat is told nothing"
     );
 }
@@ -433,27 +433,31 @@ async fn a_seat_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_ar
 // seat's own asking read no carry on its way, so it was told a second
 // to tern and two were kept.
 #[tokio::test]
-async fn a_seat_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
+async fn a_session_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let seat = said_of_itself(dir.path());
+    let session = said_of_itself(dir.path());
     let end = as_its_links_end(dir.path(), &room);
     let told = answered(&end, Ok(asks_heron())).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
         "the program's carry to heron is made: {told:?}"
     );
-    put_back(&seat);
-    let said = seat_asks(&room, carry_to("tern")).await;
+    put_back(&session);
+    let said = session_asks(&room, carry_to("tern")).await;
     let why = said["Err"].as_str().unwrap_or_default();
     assert!(
         why.contains("7WRKR1 was told a carry to heron") && why.ends_with(NO_OTHER),
         "its own asking is refused for the carry on its way: {said}"
     );
-    assert_eq!(told_its_seat(dir.path()).len(), 1, "its seat is told once");
+    assert_eq!(
+        told_its_session(dir.path()).len(),
+        1,
+        "its seat is told once"
+    );
     assert_eq!(carries_kept(dir.path()), 1, "and one carry is kept");
 }
 
@@ -462,13 +466,13 @@ async fn a_seat_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
 // program or to ease the room, so the seat was told a second to
 // heron.
 #[tokio::test]
-async fn a_seat_told_its_own_carry_is_told_no_programs_meanwhile() {
+async fn a_session_told_its_own_carry_is_told_no_programs_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     heron_given(dir.path());
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert_eq!(
         said,
         json!({"Ok": {"Carrying": {"quest": QUEST, "to": "tern"}}}),
@@ -481,7 +485,11 @@ async fn a_seat_told_its_own_carry_is_told_no_programs_meanwhile() {
         why.contains("7WRKR1 was told a carry to tern") && why.ends_with(NO_OTHER),
         "the program's asking is refused for the carry on its way: {told:?}"
     );
-    assert_eq!(told_its_seat(dir.path()).len(), 1, "its seat is told once");
+    assert_eq!(
+        told_its_session(dir.path()).len(),
+        1,
+        "its seat is told once"
+    );
     assert_eq!(carries_kept(dir.path()), 1, "and one carry is kept");
 }
 
@@ -490,7 +498,7 @@ async fn a_seat_told_its_own_carry_is_told_no_programs_meanwhile() {
 // program's carry of the seat to heron is made while tern holds its
 // answer, so tern's yes lets nothing.
 #[tokio::test]
-async fn a_yes_to_a_seats_own_carry_lets_none_once_a_programs_was_told() {
+async fn a_yes_to_a_sessions_own_carry_lets_none_once_a_programs_was_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -498,14 +506,14 @@ async fn a_yes_to_a_seats_own_carry_lets_none_once_a_programs_was_told() {
     heron_given(dir.path());
     let (mut asks, says) = weighs_when_told(&room, "tern").await;
     drop(weighs_beside(&room, "heron", Some(WEIGHED)).await);
-    let first = seat_asks(&room, carry_to("tern"));
+    let first = session_asks(&room, carry_to("tern"));
     tokio::pin!(first);
     let asked = tokio::select! {
         asked = handed(&mut asks) => asked,
         early = &mut first => panic!("its own asking waits on tern: {early}"),
     };
     assert!(asked.is_some(), "tern is asked, and holds its answer");
-    let seat = said_of_itself(dir.path());
+    let session = said_of_itself(dir.path());
     let end = as_its_links_end(dir.path(), &room);
     let told = tokio::select! {
         told = answered(&end, Ok(asks_heron())) => told,
@@ -515,7 +523,7 @@ async fn a_yes_to_a_seats_own_carry_lets_none_once_a_programs_was_told() {
         matches!(&told, Answer::Ok(Response::Carried(_))),
         "the program's carry to heron is made meanwhile: {told:?}"
     );
-    put_back(&seat);
+    put_back(&session);
     says.send(WEIGHED).expect("tern says yes");
     let first = first.await;
     let why = first["Err"].as_str().unwrap_or_default();
@@ -523,6 +531,10 @@ async fn a_yes_to_a_seats_own_carry_lets_none_once_a_programs_was_told() {
         why.contains("7WRKR1 was told a carry to heron") && why.ends_with(NO_OTHER),
         "judged again with tern's yes, it is refused for the carry made since: {first}"
     );
-    assert_eq!(told_its_seat(dir.path()).len(), 1, "its seat is told once");
+    assert_eq!(
+        told_its_session(dir.path()).len(),
+        1,
+        "its seat is told once"
+    );
     assert_eq!(carries_kept(dir.path()), 1, "and one carry is kept");
 }

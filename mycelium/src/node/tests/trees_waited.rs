@@ -223,7 +223,7 @@ async fn a_carried_sessions_arrival_waits_for_a_dropped_link_to_the_room_its_mak
 // is placed, it takes none by the carry's line, though agent-rooms
 // names it by then, and the log says none placed by it.
 #[tokio::test(start_paused = true)]
-async fn a_room_another_booked_as_a_start_waited_takes_none_by_the_carrys_line() {
+async fn a_machine_another_booked_as_a_start_waited_takes_none_by_the_carrys_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
     let _stops = Stops(shared.stopped.clone());

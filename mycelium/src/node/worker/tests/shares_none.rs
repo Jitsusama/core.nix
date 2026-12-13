@@ -9,15 +9,15 @@ use super::*;
 // it and looks for none, so its refusal says that it shares none and
 // nothing of a maker it never read.
 #[tokio::test]
-async fn a_seats_share_asked_of_a_node_that_shares_no_quests_says_that_it_shares_none() {
+async fn a_sessions_share_asked_of_a_node_that_shares_no_quests_says_that_it_shares_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
     let given = worker_within(dir.path(), Some(P4242));
     let (stop, node) = alone_with(&Memory::default(), &socket, given);
     let said = tokio::task::spawn_blocking(move || {
-        let mut seat = Client::connect(&worker);
-        seat.ask(&json!({"ShareOwn": {"quest": "QEST-20261210-MADE01"}}))
+        let mut session = Client::connect(&worker);
+        session.ask(&json!({"ShareOwn": {"quest": "QEST-20261210-MADE01"}}))
     })
     .await
     .expect("the seat's ask");

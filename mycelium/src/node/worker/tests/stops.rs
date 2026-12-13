@@ -18,7 +18,7 @@ use crate::wire::NO_SUCH_ASK;
 // A desk's read of 10 December 2026: the worker socket's asks hold no
 // `Stops`, read from the source and held by no test.
 #[tokio::test]
-async fn a_seat_that_asks_a_stops_record_kept_or_dropped_is_asked_nothing_of_and_none_changes() {
+async fn a_session_that_asks_a_stops_record_kept_or_dropped_is_asked_nothing_of_and_none_changes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");

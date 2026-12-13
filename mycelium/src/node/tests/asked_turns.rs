@@ -85,7 +85,7 @@ async fn a_way_that_waited_behind_turns_asked_says_so_once() {
 // 2026, and every dial a home makes through its tunnel may come from
 // one address.
 #[tokio::test(start_paused = true)]
-async fn twenty_windows_are_given_five_turns_at_a_room_and_its_link_keeps_two() {
+async fn twenty_windows_are_given_five_turns_at_a_machine_and_its_link_keeps_two() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = socket_in(dir.path());
     let (dialled, mut dials) = mpsc::unbounded_channel();

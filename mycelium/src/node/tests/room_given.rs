@@ -9,8 +9,8 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::{Client, presence};
 use super::room_eases::{
-    as_a_room_beside, its_seat_to_tern, nothing_told_or_kept, shares_its_quest,
-    skiff_over_with_a_seat_to_choose,
+    as_a_machine_beside, its_session_to_tern, nothing_told_or_kept, shares_its_quest,
+    skiff_over_with_a_session_to_choose,
 };
 use super::seated::QUEST;
 use super::weighed::skiff_seated;
@@ -21,35 +21,35 @@ const NO_ID: &str = "skiff carries a seat to ease itself only by a quest's id, a
                      none, so it is carried nowhere";
 
 /// Skiff over with a seat a look may choose
-/// ([`skiff_over_with_a_seat_to_choose`]), which then says it runs
+/// ([`skiff_over_with_a_session_to_choose`]), which then says it runs
 /// `quest`, all else it said of itself the same.
-async fn skiff_whose_seat_says(
+async fn skiff_whose_session_says(
     dir: &Path,
     store: &Memory,
     quest: &'static str,
 ) -> (Shared<Memory>, Holdings, Client) {
-    let (room, holdings, seat) = skiff_over_with_a_seat_to_choose(dir, store).await;
+    let (room, holdings, session) = skiff_over_with_a_session_to_choose(dir, store).await;
     let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
-    let seat = tokio::task::spawn_blocking(move || {
-        let mut seat = seat;
+    let session = tokio::task::spawn_blocking(move || {
+        let mut session = session;
         let mut says = presence("01b2", "7WRKR1");
         says["fence"] = json!("none");
         says["screen"] = json!({"focused": false, "since": left.to_string()});
         says["driven"] = json!(false);
         says["leases"] = json!({"background": true});
         says["quest"] = json!(quest);
-        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        let said = session.ask(&json!({"Presence": {"presence": says}}));
         assert_eq!(
             said,
             json!({"Ok": "Present"}),
             "its node keeps what it says"
         );
-        seat
+        session
     })
     .await
     .expect("it presents again");
     room.read_sessions();
-    (room, holdings, seat)
+    (room, holdings, session)
 }
 
 // The room beside starts a seat only of a quest its own record says
@@ -58,12 +58,12 @@ async fn skiff_whose_seat_says(
 // none of itself is carried nowhere, though kestrel said tern was
 // given it: the seat would end for a start tern refuses.
 #[tokio::test]
-async fn a_rooms_carry_refuses_a_quest_the_room_shares_none_of_itself() {
+async fn a_machines_carry_refuses_a_quest_the_room_shares_none_of_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     assert_eq!(
-        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        room.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!(
             "skiff shares none of {QUEST} itself, so it carries no seat of it to ease itself"
         )),
@@ -79,12 +79,12 @@ async fn a_rooms_carry_refuses_a_quest_the_room_shares_none_of_itself() {
 // so no room was given it. The refusal says that, lays nothing on
 // the machine that made skiff, and holds none of the seat's word.
 #[tokio::test]
-async fn a_rooms_carry_refuses_a_plain_name_that_is_no_quests_id() {
+async fn a_machines_carry_refuses_a_plain_name_that_is_no_quests_id() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _seat) = skiff_whose_seat_says(dir.path(), &store, "scratch").await;
+    let (room, _holdings, _session) = skiff_whose_session_says(dir.path(), &store, "scratch").await;
     assert_eq!(
-        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        room.carry_to_ease(&its_session_to_tern(), None).await,
         Err(NO_ID.to_owned()),
         "a name no record holds is refused as that"
     );
@@ -99,12 +99,12 @@ async fn a_rooms_carry_refuses_a_plain_name_that_is_no_quests_id() {
 // its node then refuses, and none of what the seat said is in its
 // line.
 #[tokio::test]
-async fn a_rooms_look_carries_a_seat_that_says_no_quests_id_nowhere() {
+async fn a_machines_look_carries_a_session_that_says_no_quests_id_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let said = "QEST-20261120-DOCK/../QEST-20261007-QUAY";
-    let (room, _holdings, _seat) = skiff_whose_seat_says(dir.path(), &store, said).await;
-    let line = last_look_beside(&room, &["heron"], as_a_room_beside(dir.path())).await;
+    let (room, _holdings, _session) = skiff_whose_session_says(dir.path(), &store, said).await;
+    let line = last_look_beside(&room, &["heron"], as_a_machine_beside(dir.path())).await;
     let why = line["why"].as_str().unwrap_or_default();
     assert!(
         line["choice"] == "nothing" && why.contains(NO_ID) && !why.contains("QUAY"),
@@ -118,11 +118,11 @@ async fn a_rooms_look_carries_a_seat_that_says_no_quests_id_nowhere() {
 // left out, in the carry's own words, rather than chosen for a carry
 // its node refuses each time it is asked.
 #[tokio::test]
-async fn a_rooms_look_passes_over_a_room_whose_launcher_takes_no_arrival() {
+async fn a_machines_look_passes_over_a_machine_whose_launcher_takes_no_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
-    let beside = as_a_room_beside(dir.path());
+    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let beside = as_a_machine_beside(dir.path());
     let unsaid = |one: &mut facts::Machine| {
         beside(one);
         let declared = one.declared.as_mut().expect("it declares");
@@ -158,15 +158,15 @@ async fn a_rooms_look_passes_over_a_room_whose_launcher_takes_no_arrival() {
 // measures on a busy machine, and the look took the roomier of the
 // two.
 #[tokio::test]
-async fn a_rooms_look_tries_the_next_room_past_one_whose_launcher_takes_no_arrival() {
+async fn a_machines_look_tries_the_next_machine_past_one_whose_launcher_takes_no_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     let state = dir.path().join("places").join("state");
     let mark = state.join("siblings").join("heron").join(QUEST);
     fs::create_dir_all(&mark).expect("the mark's folder");
     fs::write(mark.join("given"), "").expect("kestrel said heron was given the quest");
-    let beside = as_a_room_beside(dir.path());
+    let beside = as_a_machine_beside(dir.path());
     let line = last_look_beside(&room, &["heron"], &beside).await;
     assert_eq!(line["choice"], "carry", "one of the two is chosen: {line}");
     let first = line["to"].as_str().expect("a room").to_owned();
@@ -196,13 +196,13 @@ async fn a_rooms_look_tries_the_next_room_past_one_whose_launcher_takes_no_arriv
 // marked as last kept with a fault, tern is left out though it was
 // given the quest, in words that send the reader to this node's log.
 #[tokio::test]
-async fn a_rooms_look_carries_nothing_where_what_its_maker_gave_cant_be_read() {
+async fn a_machines_look_carries_nothing_where_what_its_maker_gave_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     let state = dir.path().join("places").join("state");
     fs::write(state.join("siblings-unkept"), "").expect("the record is marked unkept");
-    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
     let why = line["why"].as_str().unwrap_or_default();
     let unread = format!(
         "what the machine that made skiff said of the rooms beside it can't be read now, as \

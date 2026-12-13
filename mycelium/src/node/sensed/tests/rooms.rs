@@ -117,7 +117,7 @@ fn tells(number: u32, fields: Value, ends: bool) -> Value {
 }
 
 #[tokio::test]
-async fn what_a_room_senses_is_told_only_to_the_nodes_own_process() {
+async fn what_a_machine_senses_is_told_only_to_the_nodes_own_process() {
     let dir = tempfile::tempdir().expect("a folder");
     let mut shared = asked_by_its_link(dir.path());
     shared.sensing.tray.stand(&one(&[TERN]), 1_000);
@@ -143,7 +143,7 @@ async fn what_a_room_senses_is_told_only_to_the_nodes_own_process() {
 }
 
 #[tokio::test]
-async fn a_room_is_told_each_unit_that_moved_after_its_count_lowest_first() {
+async fn a_machine_is_told_each_unit_that_moved_after_its_count_lowest_first() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -375,7 +375,7 @@ async fn a_node_whose_tray_lanes_say_into_tells_no_room() {
 }
 
 #[tokio::test]
-async fn a_unit_open_to_fenced_cells_alone_is_shut_to_a_room() {
+async fn a_unit_open_to_fenced_cells_alone_is_shut_to_a_machine() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -441,7 +441,7 @@ async fn an_answer_is_cut_to_what_one_holds_with_the_units_it_says_shut() {
 }
 
 #[tokio::test]
-async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
+async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
     let (room, thread) = (
         "threads/harbour/channels/C0123ABCD",
         "threads/harbour/channels/C0123ABCD/1796497200.000200",
@@ -479,9 +479,9 @@ async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
     // The room's node, whose table says the source alike and whose
     // cell senses the room.
     let far = tempfile::tempdir().expect("a folder");
-    let rooms = asked_under(far.path(), &table);
-    rooms.sensing.tray.stand(&one(&[room]), 3_000);
-    let taken = rooms.sensing.tray.found("threads", &line, 4_000);
+    let machines = asked_under(far.path(), &table);
+    machines.sensing.tray.stand(&one(&[room]), 3_000);
+    let taken = machines.sensing.tray.found("threads", &line, 4_000);
     assert_eq!(
         taken.map(|found| (found.moved, found.refused)),
         Ok((1, 0)),
@@ -491,7 +491,7 @@ async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
 }
 
 #[tokio::test]
-async fn a_unit_only_a_room_asks_of_is_kept_as_it_is_said_and_told_to_the_room() {
+async fn a_unit_only_a_machine_asks_of_is_kept_as_it_is_said_and_told_to_the_room() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -541,7 +541,7 @@ async fn a_unit_only_a_room_asks_of_is_kept_as_it_is_said_and_told_to_the_room()
 }
 
 #[tokio::test(start_paused = true)]
-async fn what_a_room_asks_of_is_kept_five_minutes_past_its_ask_and_no_longer() {
+async fn what_a_machine_asks_of_is_kept_five_minutes_past_its_ask_and_no_longer() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -565,7 +565,7 @@ async fn what_a_room_asks_of_is_kept_five_minutes_past_its_ask_and_no_longer() {
 }
 
 #[tokio::test]
-async fn a_rooms_later_ask_of_a_source_takes_the_place_of_its_last() {
+async fn a_machines_later_ask_of_a_source_takes_the_place_of_its_last() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -597,7 +597,7 @@ async fn a_rooms_later_ask_of_a_source_takes_the_place_of_its_last() {
 }
 
 #[tokio::test]
-async fn what_a_room_asks_of_one_source_stands_beside_what_it_asks_of_another() {
+async fn what_a_machine_asks_of_one_source_stands_beside_what_it_asks_of_another() {
     let (room, thread) = (
         "threads/harbour/channels/C0123ABCD",
         "threads/harbour/channels/C0123ABCD/1796497200.000200",
@@ -641,7 +641,7 @@ async fn what_a_room_asks_of_one_source_stands_beside_what_it_asks_of_another() 
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_rooms_of_a_node_ask_of_4096_units_between_them_at_most() {
+async fn the_machines_of_a_node_ask_of_4096_units_between_them_at_most() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many: Vec<String> = (0..1024).map(|number| format!("{TERN}/{number}")).collect();
@@ -687,7 +687,7 @@ async fn the_rooms_of_a_node_ask_of_4096_units_between_them_at_most() {
 }
 
 #[tokio::test]
-async fn a_full_tray_says_how_much_of_it_is_held_for_rooms_alone() {
+async fn a_full_tray_says_how_much_of_it_is_held_for_machines_alone() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -721,7 +721,7 @@ async fn a_full_tray_says_how_much_of_it_is_held_for_rooms_alone() {
 }
 
 #[tokio::test]
-async fn a_unit_a_room_asks_of_stays_where_a_full_tray_lets_go_what_no_cell_senses() {
+async fn a_unit_a_machine_asks_of_stays_where_a_full_tray_lets_go_what_no_cell_senses() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -749,7 +749,7 @@ async fn a_unit_a_room_asks_of_stays_where_a_full_tray_lets_go_what_no_cell_sens
 }
 
 #[tokio::test]
-async fn a_unit_only_a_room_asks_of_is_one_this_nodes_reader_is_asked_to_read() {
+async fn a_unit_only_a_machine_asks_of_is_one_this_nodes_reader_is_asked_to_read() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let changes = crate::receptor::Source::of("changes").expect("a source");

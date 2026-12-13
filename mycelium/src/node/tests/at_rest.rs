@@ -55,7 +55,7 @@ async fn stands(skiff: &Home, machine: &str, settled: impl Fn(&Value) -> bool) -
 
 /// Skiff's node linking each of [`ROOMS`] ([`linking`]), each claim
 /// held in the place of its room, so one can be let go.
-fn linking_rooms(dir: &Path) -> (Shared<Memory>, Vec<Option<store::Claim>>) {
+fn linking_machines(dir: &Path) -> (Shared<Memory>, Vec<Option<store::Claim>>) {
     let (shared, claims) = linking(dir, &ROOMS);
     (shared, claims.into_iter().map(Some).collect())
 }
@@ -87,7 +87,7 @@ fn times_said(line: &str) -> usize {
 // road is the room beside it, which tells home who lives on a room
 // home links no longer; the bound is one look after it tells.
 #[tokio::test]
-async fn a_room_let_rest_is_dialled_again_as_a_room_beside_tells_of_a_session_on_it() {
+async fn a_machine_let_rest_is_dialled_again_as_a_machine_beside_tells_of_a_session_on_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "osprey", "tern", "wren"];
@@ -153,7 +153,7 @@ async fn a_room_let_rest_is_dialled_again_as_a_room_beside_tells_of_a_session_on
 #[tokio::test(start_paused = true)]
 async fn a_link_dialled_out_of_its_rest_is_let_rest_no_sooner_than_it_is_awaited() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, mut claims) = linking_rooms(dir.path());
+    let (skiff, mut claims) = linking_machines(dir.path());
     let pace = Pace {
         apart: 0,
         ..Pace::USUAL
@@ -205,7 +205,7 @@ async fn a_link_dialled_out_of_its_rest_is_let_rest_no_sooner_than_it_is_awaited
 #[tokio::test(start_paused = true)]
 async fn a_row_counted_before_its_link_was_awaited_is_counted_anew_from_the_minutes_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, mut claims) = linking_rooms(dir.path());
+    let (skiff, mut claims) = linking_machines(dir.path());
     let pace = Pace {
         apart: 60,
         ..Pace::USUAL
@@ -312,7 +312,7 @@ async fn a_row_kept_before_its_rest_is_due_isnt_let_rest_and_the_log_says_what_k
 #[tokio::test]
 async fn a_machine_at_rest_reads_stopped_to_who_asks_and_out_of_reach_to_the_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, mut claims) = linking_rooms(dir.path());
+    let (skiff, mut claims) = linking_machines(dir.path());
     rested(&skiff, &mut claims, "wren", 7);
 
     let wren = |machines: Vec<facts::Machine>| {
@@ -364,9 +364,9 @@ async fn a_machine_at_rest_reads_stopped_to_who_asks_and_out_of_reach_to_the_nod
 // longest first, when fewer rooms than the ground stand linked with
 // nothing on them. Each dial is one line in the log, saying why.
 #[tokio::test]
-async fn a_room_at_rest_is_dialled_as_ground_runs_short_as_none_names_it_and_after_an_hour() {
+async fn a_machine_at_rest_is_dialled_as_ground_runs_short_as_none_names_it_and_after_an_hour() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, mut claims) = linking_rooms(dir.path());
+    let (skiff, mut claims) = linking_machines(dir.path());
     let began = jiff::Timestamp::now();
     let mut due = rested::Due::new();
     rested(&skiff, &mut claims, "wren", began.as_second() - 5);
@@ -527,7 +527,7 @@ async fn what_is_asked_of_a_machine_at_rest_dials_it_first_and_waits_for_its_lin
 #[tokio::test(start_paused = true)]
 async fn a_run_or_a_carry_waits_for_no_link_let_rest_whose_only_way_stands_aside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, mut claims) = linking_rooms(dir.path());
+    let (skiff, mut claims) = linking_machines(dir.path());
     let _way = skiff.at_rest.kept(|| Some("wren".to_owned()));
     rested(
         &skiff,

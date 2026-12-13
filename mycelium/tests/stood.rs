@@ -46,7 +46,7 @@ const CHOSEN: &str = "gull answered: not an ask of the worker socket: unknown va
 // line of JSON with nothing around it, and a refusal is no line at
 // all and an end that isn't zero, never a line that reads as a room.
 #[test]
-fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said() {
+fn stood_prints_what_a_machine_says_of_its_take_alone_and_fails_where_none_is_said() {
     let home = tempfile::tempdir().expect("a home");
     let runtime = home.path().join("r").join("mycelium");
     fs::DirBuilder::new()
@@ -139,7 +139,7 @@ fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said(
 // (F1, F5): nothing ran the command there, nor showed which refusal
 // it reads as a node from before the ask.
 #[test]
-fn stood_on_a_room_asks_the_worker_socket_its_session_was_told() {
+fn stood_on_a_machine_asks_the_worker_socket_its_session_was_told() {
     let home = tempfile::tempdir().expect("a home");
     fs::DirBuilder::new()
         .recursive(true)

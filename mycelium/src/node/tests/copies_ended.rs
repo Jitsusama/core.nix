@@ -122,7 +122,7 @@ fn a_make_under_that_name_whose_time_was_up_is_not_said_let_go_in_a_book_none_ca
 // which says each: the book's own word of a released name leaving
 // the rooms is another line, said where the start's is not.
 #[test]
-fn a_make_under_that_name_that_was_a_room_and_past_its_time_is_neither_as_the_node_starts() {
+fn a_make_under_that_name_that_was_a_machine_and_past_its_time_is_neither_as_the_node_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let book = book_of_wren_past_its_time(dir.path());
     book.name_agent_machine("wren").expect("it is named a room");

@@ -281,7 +281,7 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
 // dialled, which is the room's image's build and may be older than the
 // ask. The node reads the link's own word for it as it connects.
 #[tokio::test]
-async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
+async fn what_a_machine_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = node(dir.path());
     let units = vec!["threads/harbour/channels/1".to_owned()];

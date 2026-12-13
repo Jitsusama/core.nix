@@ -13,7 +13,7 @@
 
 use std::process::{Command, Stdio};
 
-use super::beside::{a_room, sprouts};
+use super::beside::{a_machine, sprouts};
 use super::*;
 
 /// Has `room` run its sessions as another account than this node's,
@@ -82,9 +82,9 @@ fn own_then_began(words: &[String], home: &Path, began: &Path) -> (bool, String,
 // words end with the words that run it for this sprout, by its name,
 // and the lane's command begins in the folder it printed.
 #[tokio::test]
-async fn a_room_that_declares_how_has_a_lanes_own_folder_made_within_its_launcher() {
+async fn a_machine_that_declares_how_has_a_lanes_own_folder_made_within_its_launcher() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_room(dir.path(), "skiff");
+    let (mut room, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
     runs_apart(&mut room, Some(&own));
     let home = fs::canonicalize(dir.path().join("worker")).expect("the sessions' home");
@@ -146,7 +146,7 @@ async fn a_room_that_declares_how_has_a_lanes_own_folder_made_within_its_launche
 #[tokio::test]
 async fn an_own_folder_that_isnt_made_leaves_the_lane_to_begin_where_it_would_have() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_room(dir.path(), "skiff");
+    let (mut room, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
     runs_apart(&mut room, Some(&own));
     let home = fs::canonicalize(dir.path().join("worker")).expect("the sessions' home");
@@ -202,9 +202,9 @@ async fn an_own_folder_that_isnt_made_leaves_the_lane_to_begin_where_it_would_ha
 // launcher is given no words of an own folder, and the lane begins in
 // its sessions' home with nothing made.
 #[tokio::test]
-async fn a_room_that_declares_none_begins_the_lane_in_its_sessions_home_as_before() {
+async fn a_machine_that_declares_none_begins_the_lane_in_its_sessions_home_as_before() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, cut) = a_room(dir.path(), "skiff");
+    let (mut room, given, cut) = a_machine(dir.path(), "skiff");
     runs_apart(&mut room, None);
     let home = dir.path().join("worker");
     let started = sprouts_none(&room).await;
@@ -231,7 +231,7 @@ async fn a_room_that_declares_none_begins_the_lane_in_its_sessions_home_as_befor
 #[tokio::test]
 async fn a_node_whose_own_account_runs_its_sessions_makes_the_folder_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_room(dir.path(), "skiff");
+    let (room, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
     declares_own(&room, Some(&own));
     let home = dir.path().join("worker");
@@ -259,7 +259,7 @@ async fn a_node_whose_own_account_runs_its_sessions_makes_the_folder_itself() {
 #[tokio::test]
 async fn a_lane_whose_own_folder_its_launcher_makes_is_answered_that_folder() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_room(dir.path(), "skiff");
+    let (mut room, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
     runs_apart(&mut room, Some(&own));
     let home = dir.path().join("worker");

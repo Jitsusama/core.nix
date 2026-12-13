@@ -191,25 +191,27 @@ async fn no_how_is_looked_for_of_an_end_older_than_an_outcome_is_kept() {
 // and no other: a hold whose command names the session, ended after
 // its seat's, says nothing of how the session ended.
 #[tokio::test]
-async fn on_a_room_an_end_says_how_its_seats_hold_ended_and_no_other() {
+async fn on_a_machine_an_end_says_how_its_sessions_hold_ended_and_no_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
-    let seat = minted(jiff::SignedDuration::from_secs(5), 51);
+    let session = minted(jiff::SignedDuration::from_secs(5), 51);
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
     let skiff = room(dir.path(), &store);
-    let said = (seat.as_str(), &json!({}));
+    let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e5f0051", &["pi"]), said, &mut let_go);
     looks(&skiff);
     assert!(ends(&skiff).is_empty(), "it runs");
     fs::remove_file(held.join("5e5f0051.json")).expect("its record goes");
     ended_here(dir.path(), "5e5f0051", 0, &json!({"code": 3}));
-    store.remove_own_presence(&seat).expect("its presence goes");
-    resumed_here(dir.path(), "5e5f0052", (&seat, &seen(1)), 9);
+    store
+        .remove_own_presence(&session)
+        .expect("its presence goes");
+    resumed_here(dir.path(), "5e5f0052", (&session, &seen(1)), 9);
     looks(&skiff);
     assert_eq!(
-        how(&skiff, &seat),
+        how(&skiff, &session),
         [json!("exited"), json!(3), Value::Null, json!("seat")],
         "how its own seat's hold ended: {:?}",
         ends(&skiff)

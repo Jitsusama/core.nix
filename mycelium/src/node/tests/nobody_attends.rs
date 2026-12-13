@@ -18,7 +18,7 @@ use super::begins_again::{asked, begun, booked_last, booted, judged, left_by_a_b
 use super::carries_itself::{listed, skiff_room};
 use super::carry_failed::carried_on;
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
-use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine, declaring_none, relayed_as};
 use super::*;
 use crate::carry::ordered;
 
@@ -140,7 +140,7 @@ async fn a_start_saying_nobody_attends_it_is_booked_so_whichever_relay_says_it()
         (MAKER, false, true),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
         let said = saying_nobody_attends(&declaring_none(&fenced));
         let began = relayed_as(&link, dir.path(), marked, said).await;
         assert!(began.is_ok(), "{marked:?}'s relay begins: {began:?}");
@@ -159,7 +159,7 @@ async fn a_start_saying_nobody_attends_it_is_booked_so_whichever_relay_says_it()
 #[tokio::test]
 async fn a_relayed_start_saying_nothing_of_who_attends_it_is_booked_with_no_such_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let began = relayed_as(
         &link,
         dir.path(),

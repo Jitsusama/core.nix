@@ -168,7 +168,7 @@ fn said_of_passing() -> Vec<String> {
 }
 
 #[test]
-fn a_room_passes_a_build_on_to_the_rooms_beside_it_that_it_reaches_and_no_other() {
+fn a_machine_passes_a_build_on_to_the_machines_beside_it_that_it_reaches_and_no_other() {
     let kestrel = "kestrel".to_owned();
     // A machine that declares nothing, and one that is no worker.
     let unsaid = Machine {
@@ -224,7 +224,7 @@ fn a_room_passes_a_build_on_to_the_rooms_beside_it_that_it_reaches_and_no_other(
 }
 
 #[test]
-fn a_room_that_says_it_was_asked_the_build_is_not_asked_it_again() {
+fn a_machine_that_says_it_was_asked_the_build_is_not_asked_it_again() {
     let take = a_build();
     let ended = |path: &Path, ended: &str| Some(json!({"path": path, "ended": ended}));
     let others = [
@@ -255,7 +255,7 @@ fn a_room_that_says_it_was_asked_the_build_is_not_asked_it_again() {
 }
 
 #[test]
-fn only_a_room_passes_a_build_on_and_only_one_of_mycelium() {
+fn only_a_machine_passes_a_build_on_and_only_one_of_mycelium() {
     let (others, reached) = ([room("tern")], ["tern"]);
     let passed = |take: &Take, declared: Option<&Declared>, maker| {
         whom(take, declared, maker, (&others, &reached))
@@ -437,7 +437,7 @@ async fn next(asked: &mut mpsc::UnboundedReceiver<String>) -> Option<String> {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_build_is_passed_once_to_each_room_that_comes_into_reach_within_five_minutes() {
+async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_five_minutes() {
     let take = a_build();
     let path = take.path.display().to_string();
     let rooms = Arc::new(Mutex::new(vec!["osprey".to_owned(), "tern".to_owned()]));
@@ -701,7 +701,7 @@ fn how_a_take_passed_on_ended_is_said_as_its_room_answered() {
 // own word, and a node that passes builds on asks every room beside
 // it unprompted, so each may write into its log.
 #[test]
-fn what_a_room_answers_a_take_passed_on_is_said_plain_and_no_longer_than_a_line_keeps() {
+fn what_a_machine_answers_a_take_passed_on_is_said_plain_and_no_longer_than_a_line_keeps() {
     let own = json!({"ended": "took\ntake passed on to wren ended: took"});
     let line = said_as_ended("tern", &a_build(), &Ok(Response::Taken(own)));
     assert_eq!(
@@ -737,7 +737,7 @@ fn what_a_room_answers_a_take_passed_on_is_said_plain_and_no_longer_than_a_line_
 // ends the passing where it stands: it is said once, and no room
 // that comes after is looked for or asked.
 #[tokio::test(start_paused = true)]
-async fn a_look_that_passes_to_none_ends_a_passing_that_had_asked_rooms() {
+async fn a_look_that_passes_to_none_ends_a_passing_that_had_asked_machines() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (machines, moved) = watch::channel(0_u64);
@@ -778,7 +778,7 @@ async fn a_look_that_passes_to_none_ends_a_passing_that_had_asked_rooms() {
 // Our council 000124 (F5, F10): the closing line's wording for one
 // room asked was run by no test.
 #[tokio::test(start_paused = true)]
-async fn a_proof_that_asked_one_room_says_one_as_its_five_minutes_end() {
+async fn a_proof_that_asked_one_machine_says_one_as_its_five_minutes_end() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (_machines, moved) = watch::channel(0_u64);

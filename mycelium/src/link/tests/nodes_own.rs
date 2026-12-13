@@ -127,7 +127,7 @@ fn as_its_nodes() -> (String, String) {
 // over a way its make booked under the room's name: how home
 // reaches every room.
 #[tokio::test]
-async fn a_room_its_makers_program_reached_has_its_node_heard_under_its_name() {
+async fn a_machine_its_makers_program_reached_has_its_node_heard_under_its_name() {
     assert_eq!(
         kept_of_its_node(booked_by_a_make, LetIn::Unkeyed).await,
         Some(as_its_nodes()),

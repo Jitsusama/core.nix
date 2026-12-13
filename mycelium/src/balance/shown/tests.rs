@@ -1081,7 +1081,7 @@ fn machines_that_refuse_by_any_key_stand_as_refusing_and_share_a_sentence() {
 // session there would lack a thing was said to take only work that
 // tolerates its key, though every run still goes there.
 #[test]
-fn a_room_that_lacks_a_thing_is_said_to_take_runs_and_refuse_sessions() {
+fn a_machine_that_lacks_a_thing_is_said_to_take_runs_and_refuse_sessions() {
     let mut hot = machine("kestrel", 0.9, 28, 1.75);
     hot.over = true;
     let flags = vec![
@@ -1125,7 +1125,7 @@ fn lacking(name: &str) -> Load {
 // one sentence, which said the room takes no run. In the same answer
 // the room's own row and its other sentences said it does.
 #[test]
-fn a_room_that_takes_runs_is_said_apart_from_one_under_its_key_that_takes_none() {
+fn a_machine_that_takes_runs_is_said_apart_from_one_under_its_key_that_takes_none() {
     let declares = refusing_by(&cool("wren", 0.4), "lacks-delta", "its keeper's word");
     let shown = whole(vec![lacking("osprey"), declares, lacking("tern")], vec![]);
     for sentence in [

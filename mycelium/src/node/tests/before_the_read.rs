@@ -67,7 +67,7 @@ fn read_for_long() -> (Memory, Held) {
 
 /// What a node on `socket` whose sessions run as this account, on
 /// the worker socket `worker`, is given.
-fn a_room(socket: &Path, worker: &Path) -> Given {
+fn a_machine(socket: &Path, worker: &Path) -> Given {
     Given {
         worker: Some(Worker {
             socket: worker.to_owned(),
@@ -193,12 +193,12 @@ async fn stopped(
 // reads who lives, while the node still reads its messages. What the
 // seat sends on that connection waits for the read, in its turn.
 #[tokio::test]
-async fn a_seat_says_its_presence_and_stands_while_its_node_reads_its_store() {
+async fn a_session_says_its_presence_and_stands_while_its_node_reads_its_store() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
     let (store, held) = read_for_long();
-    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let running = alone_with(&store, &socket, a_machine(&socket, &worker));
     tokio::task::spawn_blocking(move || {
         let mut seat = Asking::of(&worker);
         seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
@@ -334,7 +334,7 @@ async fn every_other_word_waits_until_its_node_has_read_its_store() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
     let (store, held) = read_for_long();
-    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let running = alone_with(&store, &socket, a_machine(&socket, &worker));
     tokio::task::spawn_blocking(move || {
         let words = [
             json!("Machine"),
@@ -443,28 +443,28 @@ async fn logged(before: usize, what: &str) -> String {
 // word that reads no message waits behind its presence as one that
 // sends does, where the fake store's held reads would not hold it.
 #[tokio::test]
-async fn a_word_behind_a_seats_presence_waits_though_it_reads_no_message() {
+async fn a_word_behind_a_sessions_presence_waits_though_it_reads_no_message() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
     let (store, held) = read_for_long();
-    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let running = alone_with(&store, &socket, a_machine(&socket, &worker));
     tokio::task::spawn_blocking(move || {
-        let mut seat = Asking::of(&worker);
-        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        let mut session = Asking::of(&worker);
+        session.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(
-            seat.next("its presence is taken while the store is read"),
+            session.next("its presence is taken while the store is read"),
             json!({"Ok": "Present"}),
             "a seat's presence is taken while the store is read"
         );
-        seat.say(&json!({"Tidies": {}}));
+        session.say(&json!({"Tidies": {}}));
         assert_eq!(
-            seat.answer(QUIET),
+            session.answer(QUIET),
             None,
             "what the node tidies reads no message, and waits for the read all the same"
         );
         held.let_go();
-        let tidies = seat.next("what the node tidies is said once the store is read");
+        let tidies = session.next("what the node tidies is said once the store is read");
         assert!(
             tidies["Ok"]["Tidies"].is_object(),
             "the ask is answered as it would have been, once the read is over: {tidies}"
@@ -545,12 +545,12 @@ const LET_GO: &str = "is let go unanswered, since its asker hung up";
 // whose seat stays and whose same send is answered `Sent`.
 #[cfg(target_os = "linux")]
 #[tokio::test]
-async fn a_seat_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends() {
+async fn a_session_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
     let (store, held) = read_for_long();
-    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let running = alone_with(&store, &socket, a_machine(&socket, &worker));
     let mut told = store.changes().expect("the store tells its changes");
     let put = store.messages_put();
     tokio::task::spawn_blocking(move || {
@@ -639,7 +639,7 @@ async fn a_workers_first_ask_is_let_go_as_its_asker_hangs_up() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
     let (store, held) = read_for_long();
-    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let running = alone_with(&store, &socket, a_machine(&socket, &worker));
     let before = crate::lines::said().len();
     tokio::task::spawn_blocking(move || {
         let mut watch = Asking::of(&worker);
@@ -741,19 +741,19 @@ async fn a_line_of_two_keys_waits_whatever_its_first_is() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let worker = dir.path().join("worker").join("socket");
     let (store, held) = read_for_long();
-    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let running = alone_with(&store, &socket, a_machine(&socket, &worker));
     tokio::task::spawn_blocking(move || {
         let mut hello = Asking::of(&socket);
         hello.say(&json!({"Present": null, "id": 1, "ask": "hello"}));
-        let mut seat = Asking::of(&worker);
+        let mut session = Asking::of(&worker);
         let presence = presence("01b2", "7WRKR1");
-        seat.say(&json!({"Presence": {"presence": presence}, "id": 1, "ask": "hello"}));
+        session.say(&json!({"Presence": {"presence": presence}, "id": 1, "ask": "hello"}));
         // The first is given the whole quiet stretch to be answered
         // in, and the second, said before it began, an instant more.
         let instant = Duration::from_millis(1);
         for (whose, one, within) in [
             ("the node's", &mut hello, QUIET),
-            ("the worker's", &mut seat, instant),
+            ("the worker's", &mut session, instant),
         ] {
             assert_eq!(
                 one.answer(within),
@@ -771,7 +771,7 @@ async fn a_line_of_two_keys_waits_whatever_its_first_is() {
             "the node's socket answers the hello it was: {answered}"
         );
         assert_eq!(answered["id"], 1, "by the id it was asked with: {answered}");
-        let answered = seat.next("the worker's is answered once the store is read");
+        let answered = session.next("the worker's is answered once the store is read");
         assert_eq!(
             answered["error"]["code"], "refused",
             "the worker's socket refuses it in that interface's words: {answered}"

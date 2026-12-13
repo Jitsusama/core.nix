@@ -169,7 +169,7 @@ async fn a_node_not_started_to_takes_and_says_nothing_of_what_cells_sense() {
 // and the lane whose hold runs the cell reads it, each unit told
 // marked as the worker account's word, which any lane's may be.
 #[tokio::test]
-async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_word() {
+async fn a_machines_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();

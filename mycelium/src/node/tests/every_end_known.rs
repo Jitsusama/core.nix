@@ -357,7 +357,7 @@ fn line_of(dir: &Path, session: &str) -> Option<Value> {
 // the id of a session carried away, or of one this node never knew,
 // had it told ended here, and what was held in its name purged.
 #[tokio::test]
-async fn a_session_a_held_program_only_said_moves_nothing_on_a_room() {
+async fn a_session_a_held_program_only_said_moves_nothing_on_a_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let day = jiff::SignedDuration::from_hours(24);
     let (carried, unknown) = (minted(day * 3, 1), minted(day * 4, 2));
@@ -477,7 +477,7 @@ async fn a_park_a_held_program_says_of_another_session_is_no_end() {
 // (`--session-id`) and as a carry arrives; none by a line laid in
 // the book of starts, which a room's node writes for none of them.
 #[tokio::test]
-async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_room() {
+async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_machine() {
     const QUEST: &str = "QEST-20261115-HARBOR";
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
@@ -506,7 +506,7 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_room() {
         "carry on",
     ];
     let fork = ["pi", "--fork", "/copy", "--session-id", forked.as_str()];
-    let seats: [(&str, &[&str], &String); 4] = [
+    let sessions: [(&str, &[&str], &String); 4] = [
         ("5e551085", &["pi"], &began_here),
         ("5e551086", &again, &reopened),
         ("5e551087", &fork, &forked),
@@ -516,13 +516,13 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_room() {
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
     let skiff = room(dir.path(), &store);
-    for (hold, command, session) in seats {
+    for (hold, command, session) in sessions {
         let said = (session.as_str(), &json!({}));
         said_in((&store, &held), (hold, command), said, &mut let_go);
     }
     looks(&skiff);
     assert!(ended(&skiff).is_empty(), "each runs");
-    for (hold, command, session) in seats {
+    for (hold, command, session) in sessions {
         over(dir.path(), &store, (hold, command), session);
     }
     looks(&skiff);
@@ -541,7 +541,7 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_room() {
 // again, and the end of the hold it came back into is noted of it,
 // as a leaving still within the hour of the carry ordered.
 #[tokio::test]
-async fn a_seat_carried_from_a_room_is_kept_as_left_until_a_start_brings_it_back() {
+async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_it_back() {
     const QUEST: &str = "QEST-20261115-HARBOR";
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
@@ -621,20 +621,20 @@ async fn a_seat_carried_from_a_room_is_kept_as_left_until_a_start_brings_it_back
 // word, so a held program holds back another session's end no
 // longer than its own hold lives.
 #[tokio::test]
-async fn an_old_holds_end_ends_no_seat_the_node_sees_in_a_living_hold() {
+async fn an_old_holds_end_ends_no_session_the_node_sees_in_a_living_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
-    let seat = minted(jiff::SignedDuration::from_secs(5), 11);
+    let session = minted(jiff::SignedDuration::from_secs(5), 11);
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
     let skiff = room(dir.path(), &store);
-    let said = (seat.as_str(), &json!({}));
+    let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e55108b", &["pi"]), said, &mut let_go);
     looks(&skiff);
     // Its hold ends, and it runs again in another before the next
     // look, started by a command that names no session.
-    over(dir.path(), &store, ("5e55108b", &["pi"]), &seat);
+    over(dir.path(), &store, ("5e55108b", &["pi"]), &session);
     let again = ["pi", "--continue"];
     said_in((&store, &held), ("5e55108c", &again), said, &mut let_go);
     looks(&skiff);
@@ -644,7 +644,7 @@ async fn an_old_holds_end_ends_no_seat_the_node_sees_in_a_living_hold() {
         "one that runs here is not ended by a hold it ran in before: {told:?}"
     );
     assert_eq!(
-        line_of(dir.path(), &seat),
+        line_of(dir.path(), &session),
         None,
         "and nothing is kept of it"
     );
@@ -661,22 +661,22 @@ async fn an_old_holds_end_ends_no_seat_the_node_sees_in_a_living_hold() {
 async fn one_kept_as_ended_that_runs_again_in_any_living_hold_is_forgotten() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
-    let seat = minted(jiff::SignedDuration::from_secs(5), 12);
+    let session = minted(jiff::SignedDuration::from_secs(5), 12);
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
     let skiff = room(dir.path(), &store);
-    let said = (seat.as_str(), &json!({}));
+    let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e55108d", &["pi"]), said, &mut let_go);
     looks(&skiff);
-    over(dir.path(), &store, ("5e55108d", &["pi"]), &seat);
+    over(dir.path(), &store, ("5e55108d", &["pi"]), &session);
     looks(&skiff);
-    let kept = line_of(dir.path(), &seat).expect("it is kept");
+    let kept = line_of(dir.path(), &session).expect("it is kept");
     assert_eq!(kept["why"], json!("ended"), "as ended: {kept}");
     let again = ["pi", "--continue"];
     said_in((&store, &held), ("5e55108e", &again), said, &mut let_go);
     looks(&skiff);
-    assert_eq!(line_of(dir.path(), &seat), None, "it runs here again");
+    assert_eq!(line_of(dir.path(), &session), None, "it runs here again");
 }
 
 // The same round (F6): a conversation a host runs says its presence
@@ -717,37 +717,37 @@ async fn a_hosts_holds_end_ends_no_conversation_it_ran() {
 // end, so its old hold's end is not its end, and one kept as ended
 // is forgotten, as before seats were kept.
 #[tokio::test]
-async fn an_old_holds_end_ends_no_seat_that_runs_here_in_no_hold() {
+async fn an_old_holds_end_ends_no_session_that_runs_here_in_no_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     began(dir.path(), 9);
-    let seat = minted(jiff::SignedDuration::from_secs(5), 14);
+    let session = minted(jiff::SignedDuration::from_secs(5), 14);
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
     let skiff = room(dir.path(), &store);
-    let said = (seat.as_str(), &json!({}));
+    let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e551090", &["pi"]), said, &mut let_go);
     looks(&skiff);
-    over(dir.path(), &store, ("5e551090", &["pi"]), &seat);
+    over(dir.path(), &store, ("5e551090", &["pi"]), &session);
     let bare = || {
-        json!({"session": seat, "addresses": ["BARE"], "groups": [], "busy": false,
+        json!({"session": session, "addresses": ["BARE"], "groups": [], "busy": false,
                "state": "listening", "at": jiff::Timestamp::now().to_string(),
                "owner": {"pid": std::process::id()}})
     };
-    store.start_here(&seat, bare(), true);
+    store.start_here(&session, bare(), true);
     looks(&skiff);
     assert_eq!(
-        line_of(dir.path(), &seat),
+        line_of(dir.path(), &session),
         None,
         "it runs here, in no hold, so nothing is kept of it"
     );
     // And where a look falls while it runs nowhere, it is kept as
     // ended until it runs again.
-    store.remove_own_presence(&seat).expect("it goes");
+    store.remove_own_presence(&session).expect("it goes");
     looks(&skiff);
-    let kept = line_of(dir.path(), &seat).expect("it is kept");
+    let kept = line_of(dir.path(), &session).expect("it is kept");
     assert_eq!(kept["why"], json!("ended"), "as ended: {kept}");
-    store.start_here(&seat, bare(), true);
+    store.start_here(&session, bare(), true);
     looks(&skiff);
-    assert_eq!(line_of(dir.path(), &seat), None, "it runs here again");
+    assert_eq!(line_of(dir.path(), &session), None, "it runs here again");
 }

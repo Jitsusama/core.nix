@@ -459,7 +459,7 @@ fn what_is_written_of_entries_asked_over_links_at_once_is_said_once() {
 // drops (the keeper's ruling of 9 December 2026). It says once that
 // none is started so, and says neither of the two again.
 #[test]
-fn what_is_written_of_a_room_is_what_tells_one_and_no_flag_none_is_started_with() {
+fn what_is_written_of_a_machine_is_what_tells_one_and_no_flag_none_is_started_with() {
     assert!(
         !Processes::here().is_unattended(),
         "a node is one no person works on only where its start says so"
@@ -497,7 +497,7 @@ fn what_is_written_of_a_room_is_what_tells_one_and_no_flag_none_is_started_with(
 // believed for who asked, and its words on a lend's file reading as
 // a room's (our council on that change, 9 December 2026).
 #[test]
-fn what_is_written_of_a_room_says_the_flag_would_tell_one_and_what_weighs_a_relay() {
+fn what_is_written_of_a_machine_says_the_flag_would_tell_one_and_what_weighs_a_relay() {
     let protocol = protocol();
     for written in [
         "This flag is the first of them, and tells no room while none is started with it;",

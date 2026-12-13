@@ -17,8 +17,8 @@ use crate::share::exchange::Say;
 /// its book, and tern, its link open and its first facts heard:
 /// they say it links wren, and a word of wren's session is listed.
 async fn tern_heard(dir: &Path, store: &Memory) -> (Home, Room) {
-    let (skiff, mut rooms) = home(dir, store, &["tern"], &["wren", "gull", "heron"]);
-    let mut tern = rooms.remove(0);
+    let (skiff, mut machines) = home(dir, store, &["tern"], &["wren", "gull", "heron"]);
+    let mut tern = machines.remove(0);
     tern.opens(&["wren"]).await;
     tern.says(&[tells("s-wren", "WRENAA", "wren")]).await;
     skiff.lists_one("s-wren").await;
@@ -102,7 +102,7 @@ async fn one_said_in_a_breath_with_the_facts_that_first_name_its_room_is_listed(
 // one of a session on heron, said in a breath with facts that add
 // gull, is let go in the words it is let go by when heard in turn.
 #[tokio::test]
-async fn one_said_in_a_breath_with_facts_that_name_another_room_is_let_go() {
+async fn one_said_in_a_breath_with_facts_that_name_another_machine_is_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut tern) = tern_heard(dir.path(), &store).await;

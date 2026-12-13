@@ -60,7 +60,7 @@ fn said_of(answer: &Value) -> Result<&str, &str> {
 // 2026 a seat's carry was refused so, and seven quests on four rooms
 // waited on a hand. A seat's own `mycelium share` asks its node.
 #[tokio::test]
-async fn a_rooms_seat_asks_its_own_node_to_share_a_quest_made_there() {
+async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -141,7 +141,7 @@ async fn a_rooms_seat_asks_its_own_node_to_share_a_quest_made_there() {
 // of the room's quests, no stop of a person's lifted, and none on a
 // machine nothing made, which has its own socket to ask.
 #[tokio::test]
-async fn a_seats_share_is_refused_where_it_would_do_more_than_share_a_quest_made_there() {
+async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -259,7 +259,7 @@ async fn a_seats_share_is_refused_where_it_would_do_more_than_share_a_quest_made
 // more at a seat's ask: what a seat's asks grow in its node's state
 // ends there.
 #[tokio::test]
-async fn a_room_that_shares_as_many_quests_as_a_link_names_shares_no_more_for_a_seat() {
+async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for_a_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -299,7 +299,7 @@ async fn a_room_that_shares_as_many_quests_as_a_link_names_shares_no_more_for_a_
 // README alone. A seat's ask leaves it so, and says what makes it
 // whole.
 #[tokio::test]
-async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_seats_ask() {
+async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -349,7 +349,7 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_seats_ask() {
 // that is no plain file and a record that waits to move aside for
 // another machine's copy refuse the ask the same.
 #[tokio::test]
-async fn a_seats_share_shares_one_quest_and_keeps_nothing_where_it_is_refused() {
+async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -443,7 +443,7 @@ async fn a_seats_share_shares_one_quest_and_keeps_nothing_where_it_is_refused() 
 // judges it before any ledger is kept, and by nothing that leads
 // the node out of the quest's scratch or into a read with no end.
 #[tokio::test]
-async fn a_handover_a_seat_lays_is_judged_before_any_ledger_is_kept() {
+async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -522,7 +522,7 @@ async fn a_handover_a_seat_lays_is_judged_before_any_ledger_is_kept() {
 // A quest's scratch folder is the seat's to lay as its handover is,
 // so one laid as a link leads the node to no handover elsewhere.
 #[tokio::test]
-async fn a_scratch_folder_a_seat_lays_as_a_link_leads_to_no_handover() {
+async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
@@ -591,7 +591,7 @@ async fn a_scratch_folder_a_seat_lays_as_a_link_leads_to_no_handover() {
 // A README is a seat's to write at whatever length, and it is read
 // with every seat's turn held: so no further than a bound.
 #[tokio::test]
-async fn a_readme_a_seat_lays_is_read_no_further_than_its_bound() {
+async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -631,7 +631,7 @@ async fn a_readme_a_seat_lays_is_read_no_further_than_its_bound() {
 // A link among the quests is followed for no quest above the one
 // asked either, so the answer says nothing of what stands behind it.
 #[tokio::test]
-async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_seats_ask() {
+async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
@@ -679,7 +679,7 @@ async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_seats_ask()
 // ask would wait: the reader is let go once the wait is up, so the
 // case ends either way.
 #[tokio::test]
-async fn a_readme_a_seat_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
+async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;

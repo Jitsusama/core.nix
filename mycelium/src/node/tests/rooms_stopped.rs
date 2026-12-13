@@ -194,7 +194,7 @@ async fn asked_nothing_before(
 }
 
 #[tokio::test]
-async fn the_persons_stop_where_they_work_stops_each_room_a_link_reaches_till_their_resume() {
+async fn the_persons_stop_where_they_work_stops_each_machine_a_link_reaches_till_their_resume() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -209,7 +209,7 @@ async fn the_persons_stop_where_they_work_stops_each_room_a_link_reaches_till_th
 }
 
 #[tokio::test]
-async fn a_room_found_stopped_is_left_stopped_at_the_persons_resume() {
+async fn a_machine_found_stopped_is_left_stopped_at_the_persons_resume() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -223,7 +223,7 @@ async fn a_room_found_stopped_is_left_stopped_at_the_persons_resume() {
 }
 
 #[tokio::test]
-async fn a_room_that_links_while_the_stop_stands_is_stopped_as_it_links() {
+async fn a_machine_that_links_while_the_stop_stands_is_stopped_as_it_links() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -240,7 +240,7 @@ async fn a_room_that_links_while_the_stop_stands_is_stopped_as_it_links() {
 }
 
 #[tokio::test]
-async fn a_room_stopped_with_the_stop_is_stopped_again_where_it_links_anew_allowed() {
+async fn a_machine_stopped_with_the_stop_is_stopped_again_where_it_links_anew_allowed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -259,7 +259,7 @@ async fn a_room_stopped_with_the_stop_is_stopped_again_where_it_links_anew_allow
 }
 
 #[tokio::test]
-async fn the_list_names_a_room_that_links_anew_as_asked_until_it_answers_again() {
+async fn the_list_names_a_machine_that_links_anew_as_asked_until_it_answers_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -277,7 +277,7 @@ async fn the_list_names_a_room_that_links_anew_as_asked_until_it_answers_again()
 }
 
 #[tokio::test]
-async fn a_room_out_of_reach_at_the_resume_is_let_go_as_it_links_again() {
+async fn a_machine_out_of_reach_at_the_resume_is_let_go_as_it_links_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -291,7 +291,7 @@ async fn a_room_out_of_reach_at_the_resume_is_let_go_as_it_links_again() {
 }
 
 #[tokio::test]
-async fn a_room_the_person_resumed_by_name_stays_resumed_as_it_links_again() {
+async fn a_machine_the_person_resumed_by_name_stays_resumed_as_it_links_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -320,7 +320,7 @@ async fn a_room_the_person_resumed_by_name_stays_resumed_as_it_links_again() {
 }
 
 #[tokio::test]
-async fn a_room_the_person_stopped_by_name_stays_stopped_at_their_resume() {
+async fn a_machine_the_person_stopped_by_name_stays_stopped_at_their_resume() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -345,7 +345,7 @@ async fn a_room_the_person_stopped_by_name_stays_stopped_at_their_resume() {
 }
 
 #[tokio::test]
-async fn a_stop_said_twice_asks_a_room_once() {
+async fn a_stop_said_twice_asks_a_machine_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -357,7 +357,7 @@ async fn a_stop_said_twice_asks_a_room_once() {
 }
 
 #[tokio::test]
-async fn a_room_whose_answer_told_nothing_is_asked_once_however_many_others_link() {
+async fn a_machine_whose_answer_told_nothing_is_asked_once_however_many_others_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -379,7 +379,7 @@ async fn a_room_whose_answer_told_nothing_is_asked_once_however_many_others_link
 }
 
 #[tokio::test]
-async fn a_room_whose_answer_told_nothing_is_asked_again_at_the_persons_next_word() {
+async fn a_machine_whose_answer_told_nothing_is_asked_again_at_the_persons_next_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -413,7 +413,7 @@ async fn a_node_started_again_lets_go_at_the_resume_the_room_the_one_before_stop
 }
 
 #[tokio::test]
-async fn the_persons_stop_is_answered_whatever_a_room_answers() {
+async fn the_persons_stop_is_answered_whatever_a_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -432,7 +432,7 @@ async fn the_persons_stop_is_answered_whatever_a_room_answers() {
 // each room the stop goes on to before any has answered, so none is
 // taken as stopped for being left out.
 #[tokio::test]
-async fn the_stops_own_answer_names_each_room_it_asks_in_the_order_of_their_names() {
+async fn the_stops_own_answer_names_each_machine_it_asks_in_the_order_of_their_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -455,7 +455,7 @@ async fn the_stops_own_answer_names_each_room_it_asks_in_the_order_of_their_name
 // stop them and said they are stopped, so it is this node's to
 // resume.
 #[tokio::test]
-async fn the_list_names_a_room_stopped_with_the_stop() {
+async fn the_list_names_a_machine_stopped_with_the_stop() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -469,7 +469,7 @@ async fn the_list_names_a_room_stopped_with_the_stop() {
 // person's resume here won't undo, so it is told apart from one
 // this stop stopped.
 #[tokio::test]
-async fn the_list_names_a_room_found_stopped_as_left_to_its_word() {
+async fn the_list_names_a_machine_found_stopped_as_left_to_its_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -483,7 +483,7 @@ async fn the_list_names_a_room_found_stopped_as_left_to_its_word() {
 // them not known stopped, and the person is told so, with the word
 // the ask ended in, and never left to read silence as a stop.
 #[tokio::test]
-async fn the_list_names_a_room_whose_answer_told_nothing_as_not_known_stopped() {
+async fn the_list_names_a_machine_whose_answer_told_nothing_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -521,7 +521,7 @@ async fn the_list_names_a_machine_that_takes_no_word_from_here_as_not_known_stop
 // stood is theirs, and neither the stop nor its resume asks that
 // room again, so the list says whose word it stands by.
 #[tokio::test]
-async fn the_list_names_a_room_the_person_said_a_word_of_by_name() {
+async fn the_list_names_a_machine_the_person_said_a_word_of_by_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -545,7 +545,7 @@ async fn the_list_names_a_room_the_person_said_a_word_of_by_name() {
 // stopped stays named until it says its starts are allowed, so the
 // person sees which rooms their resume hasn't reached.
 #[tokio::test]
-async fn the_list_names_a_room_the_resume_has_not_reached_as_stopped_still() {
+async fn the_list_names_a_machine_the_resume_has_not_reached_as_stopped_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -570,7 +570,7 @@ async fn the_list_names_a_room_the_resume_has_not_reached_as_stopped_still() {
 // names a room the one before stopped as not known stopped until a
 // link reaches it: it never says more than it knows.
 #[tokio::test]
-async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
+async fn a_node_started_again_names_a_machine_out_of_reach_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let before = works_here(dir.path());
     let mut link = carried(&before, &carries()).await;
@@ -595,7 +595,7 @@ async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
 // answer over a word it doesn't know: the answer is read whole and
 // said again as it was given.
 #[test]
-fn an_answer_naming_a_room_by_a_word_of_tomorrow_is_read_whole_and_said_as_given() {
+fn an_answer_naming_a_machine_by_a_word_of_tomorrow_is_read_whole_and_said_as_given() {
     // What a later node may answer: a word this build knows none
     // of, and one that is no word at all.
     let answer = json!({"Starts": {"stopped": true, "newest": [], "rooms": [
@@ -674,7 +674,7 @@ pub(super) fn made_here(shared: &Shared<Memory>, machine: &str) -> Made {
 // so the answer names it as not known stopped, which the log alone
 // could not say, having heard nothing of it.
 #[tokio::test]
-async fn the_list_names_a_room_made_here_that_no_link_reaches_as_not_known_stopped() {
+async fn the_list_names_a_machine_made_here_that_no_link_reaches_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -689,7 +689,7 @@ async fn the_list_names_a_room_made_here_that_no_link_reaches_as_not_known_stopp
 
 // The stop's own answer says so too, beside the rooms it asks.
 #[tokio::test]
-async fn the_stops_own_answer_names_a_room_made_here_that_no_link_reaches() {
+async fn the_stops_own_answer_names_a_machine_made_here_that_no_link_reaches() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);

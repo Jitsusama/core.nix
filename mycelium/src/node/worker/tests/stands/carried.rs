@@ -86,7 +86,7 @@ fn on_tern() -> serde_json::Value {
 // and one whose carry is older than the hour a carried end is read
 // for. Each hangs up in a hold that lives, which starts it again.
 #[tokio::test]
-async fn a_seat_no_carry_took_from_here_stands_past_its_close_as_it_did() {
+async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
     type Lays = fn(&Shared<Memory>);
     let cases: [(&str, Lays); 4] = [
         ("no carry of it is kept", |_| {}),
@@ -158,8 +158,8 @@ async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_
 // One that stood because the carries couldn't be read as it closed
 // is let go at the look that reads them.
 #[tokio::test]
-async fn a_carried_seat_that_stood_while_the_carries_were_unread_goes_at_the_look_that_reads_them()
-{
+async fn a_carried_session_that_stood_while_the_carries_were_unread_goes_at_the_look_that_reads_them()
+ {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = carrying_room(room.path());
     let holdings = Holdings::default();
@@ -190,7 +190,7 @@ async fn a_carried_seat_that_stood_while_the_carries_were_unread_goes_at_the_loo
 // a seat nothing said again is told of; its carry still reads as on
 // its way, so nothing here reopens it; and back, it is the one seat.
 #[tokio::test(start_paused = true)]
-async fn a_seat_started_again_in_place_while_its_carry_is_in_flight_is_told_of_to_nobody_and_is_one_seat()
+async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_of_to_nobody_and_is_one_session()
  {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = carrying_room(room.path());
@@ -235,7 +235,8 @@ async fn a_seat_started_again_in_place_while_its_carry_is_in_flight_is_told_of_t
 // is refused again, and a close in its hold stands as before, its
 // carry no end of it any more.
 #[tokio::test]
-async fn a_seat_brought_back_after_its_carry_failed_before_a_start_is_the_one_seat_and_stands() {
+async fn a_session_brought_back_after_its_carry_failed_before_a_start_is_the_one_session_and_stands()
+ {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = carrying_room(room.path());
     let holdings = Holdings::default();

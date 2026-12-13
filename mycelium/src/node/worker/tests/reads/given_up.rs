@@ -15,7 +15,7 @@ use crate::node::tests::carried::{carried, handed, said};
 // taken once the node has heard the one before hang up, and none is
 // refused for a place a seat gone still kept.
 #[tokio::test]
-async fn a_seat_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
+async fn a_session_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside("wigeon")).await;
@@ -41,16 +41,16 @@ async fn a_seat_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
         drop(last.take());
         let waits = soon(async {
             loop {
-                let mut seat = client_of(&room);
-                seat.say(&of_wigeon);
+                let mut session = client_of(&room);
+                session.say(&of_wigeon);
                 let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
                     .await
                     .expect("the seat's run");
                 assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
                 // Refused only until the node has heard the seat
                 // before it hang up; then it is taken and waits.
-                if unanswered(&seat) {
-                    break seat;
+                if unanswered(&session) {
+                    break session;
                 }
             }
         })

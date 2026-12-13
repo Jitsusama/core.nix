@@ -221,7 +221,7 @@ async fn a_machine_its_asker_takes_is_neither_lent_nor_said_withheld() {
 // place, the line lending and withholding nothing, where the
 // person's is still held from it.
 #[tokio::test]
-async fn a_room_for_agents_is_an_agent_askers_own_whatever_the_line_names() {
+async fn a_machine_for_agents_is_an_agent_askers_own_whatever_the_line_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
     let _stops = Stops(shared.stopped.clone());
@@ -272,7 +272,7 @@ fn nothing_is_lent_of_a_booking_for_nobody_known() {
 // line that lends would say the room is booked for no start of an
 // asker who takes it.
 #[tokio::test]
-async fn a_room_the_lines_address_booked_is_still_an_agent_askers_own() {
+async fn a_machine_the_lines_address_booked_is_still_an_agent_askers_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
     let _stops = Stops(shared.stopped.clone());

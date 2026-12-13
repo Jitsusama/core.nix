@@ -12,7 +12,7 @@
 //! as ended and no more: a look weighs no such session at all.
 
 use super::carries_itself::skiff_room;
-use super::room_eases::{as_a_room_beside, shares_its_quest};
+use super::room_eases::{as_a_machine_beside, shares_its_quest};
 use super::seated::QUEST;
 use super::*;
 
@@ -117,7 +117,7 @@ async fn a_node_gives_no_words_to_join_a_presence_naming_its_machine() {
 // look's line is what a room with no such presence says, so each
 // case holds first that the node lists it, on skiff.
 #[tokio::test]
-async fn a_rooms_look_chooses_no_presence_naming_it_whatever_host_it_says() {
+async fn a_machines_look_chooses_no_presence_naming_it_whatever_host_it_says() {
     let unsaid = "whether REED01 is on the person's screen can't be told";
     let cases = [
         ("idle", false, unsaid),
@@ -144,7 +144,7 @@ async fn a_rooms_look_chooses_no_presence_naming_it_whatever_host_it_says() {
                 "{state} in {host}, it is listed, held by nobody"
             );
             over_its_processor(&dir.path().join("work.sock"));
-            let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+            let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
             assert_eq!(
                 (&line["choice"], &line["why"]),
                 (&json!("nothing"), &json!(why)),

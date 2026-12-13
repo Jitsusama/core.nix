@@ -166,7 +166,7 @@ async fn a_run_its_machine_refuses_by_a_taint_is_told_the_flag_that_asks_again()
 #[tokio::test]
 async fn a_run_asked_again_with_the_flags_its_refusal_ends_with_is_taken() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let skiff = a_room_sharing(dir.path());
+    let skiff = a_machine_sharing(dir.path());
     declares(&skiff, |said| {
         for (key, why) in [("stepping", STEPPING), ("on-loan", "lent for a day")] {
             said.taints.push(Taint {
@@ -284,7 +284,7 @@ async fn a_start_told_to_say_it_may_cost_is_told_after_of_no_flag_that_asks_past
 /// Skiff, a room that takes no work that doesn't tolerate
 /// `stepping`, its declaration kept under `dir`.
 fn skiff_refusing_by_stepping(dir: &Path) -> Shared<Memory> {
-    let skiff = a_room_sharing(dir);
+    let skiff = a_machine_sharing(dir);
     declares(&skiff, |said| {
         said.taints.push(Taint {
             key: "stepping".to_owned(),

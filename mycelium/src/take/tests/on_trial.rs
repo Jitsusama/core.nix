@@ -10,7 +10,7 @@
 use super::*;
 
 #[tokio::test]
-async fn a_room_passed_the_build_it_has_on_trial_says_so_and_takes_nothing() {
+async fn a_machine_passed_the_build_it_has_on_trial_says_so_and_takes_nothing() {
     let tern = stood();
     let first = tern.build("ggg-mycelium", true);
     let second = tern.build("hhh-mycelium", true);

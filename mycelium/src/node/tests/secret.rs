@@ -5,7 +5,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::starter_said::ends_link_with;
 use super::*;
 
@@ -49,7 +49,7 @@ async fn handed(room: &Shared<Memory>, given: Value) -> Result<Value, String> {
 /// Skiff, a room keeping of its maker what `keeps` says, asked by
 /// the end of its link with `linked`.
 fn skiff_linked_with(dir: &Path, keeps: Keeps, linked: &str) -> Shared<Memory> {
-    let (mut room, _) = a_room(dir, keeps, false);
+    let (mut room, _) = a_machine(dir, keeps, false);
     ends_link_with(&mut room, dir, linked);
     room
 }
@@ -90,7 +90,7 @@ fn files_saying(dir: &Path, said: &str) -> Vec<PathBuf> {
 // room takes a value only from the end of its link with the machine
 // its own record says made it.
 #[tokio::test]
-async fn a_room_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its_maker() {
+async fn a_machine_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its_maker() {
     let no_end = "skiff takes a secret's value only from the end of its link with the machine \
                   that made it";
     let not_its_maker = "skiff takes a secret's value only from the machine that made it, which \
@@ -108,7 +108,7 @@ async fn a_room_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its_ma
     );
     // An asker that says its maker, and isn't the end of that link.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (room, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
     assert_eq!(
         handed(&room, value.clone()).await,
         Err(format!("{no_end}, and this asker isn't proved that end")),
@@ -147,7 +147,7 @@ async fn a_room_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its_ma
 // is ever cut to fit. Each refusal is fixed words that say nothing
 // of the value.
 #[tokio::test]
-async fn a_room_refuses_a_secret_s_value_sent_past_a_bound_in_fixed_words() {
+async fn a_machine_refuses_a_secret_s_value_sent_past_a_bound_in_fixed_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
     let named = "it names no session or want, or one past 128 bytes";
@@ -224,7 +224,7 @@ async fn a_room_refuses_a_secret_s_value_sent_past_a_bound_in_fixed_words() {
 // the value in no form: raw, base64 or hex. The log says who sent
 // it and for which want.
 #[tokio::test]
-async fn a_room_with_no_place_to_run_a_secret_s_command_keeps_and_says_nothing_of_its_value() {
+async fn a_machine_with_no_place_to_run_a_secret_s_command_keeps_and_says_nothing_of_its_value() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = skiff_linked_with(dir.path(), Keeps::AsAWorker, MAKER);
     let before = crate::lines::said().len();

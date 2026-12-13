@@ -7,7 +7,7 @@
 //! The ask and the word are spelt here as they cross, so these tests
 //! name nothing that came with them.
 
-use super::makers::{Keeps, MAKER, a_room};
+use super::makers::{Keeps, MAKER, a_machine};
 use super::*;
 
 /// What `room` answers the read, as its line's JSON.
@@ -30,7 +30,7 @@ fn said_by(room: &Shared<Memory>, machine: &str, mark: &Value) {
 #[tokio::test]
 async fn a_room_answers_what_the_machine_that_made_it_said_of_the_person() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (room, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let none = json!({"Ok": {"HereMark": null}});
     assert_eq!(asked(&room), none, "its maker has said none");
     said_by(

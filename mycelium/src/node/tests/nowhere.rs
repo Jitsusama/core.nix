@@ -1618,7 +1618,7 @@ async fn a_links_word_of_a_line_already_judged_changes_nothing_told() {
 // its node now, which tells the sender as it would of a link of its
 // own; of the line that link sent to skiff it tells nobody.
 #[tokio::test(start_paused = true)]
-async fn a_rooms_node_tells_of_a_line_its_dialled_link_held_back() {
+async fn a_machines_node_tells_of_a_line_its_dialled_link_held_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let far_socket = socket_in(dir.path(), "kestrel");
     let far_store = Memory::default();
@@ -2021,8 +2021,8 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     let provider = told_provider(dir.path());
     let store = Memory::default();
     let room = |number: usize| format!("room-{number:02}");
-    let rooms = 1..=21;
-    let dials: Vec<Program> = (rooms.clone())
+    let machines = 1..=21;
+    let dials: Vec<Program> = (machines.clone())
         .map(|number| Program {
             program: provider.display().to_string(),
             place: room(number),
@@ -2040,7 +2040,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
         let way = dial.lasting().expect("a program's way has a lasting name");
         (store.keep_named_over(&way, &dial.place)).expect("the machine it reached is kept");
     }
-    for number in rooms.clone() {
+    for number in machines.clone() {
         let (session, address) = (format!("s-{number:02}"), format!("ROOM{number:02}"));
         store.start_elsewhere(&session, &room(number), answers_to(&session, &address));
     }
@@ -2060,7 +2060,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
             .join(format!("started-{}", room(*number)))
             .exists()
     };
-    let waiting: Vec<(usize, String)> = (rooms.filter(waits))
+    let waiting: Vec<(usize, String)> = (machines.filter(waits))
         .map(|number| {
             let (from, to) = (format!("ASK{number:03}"), format!("@ROOM{number:02}"));
             (number, says(&store, &from, &[&to]))

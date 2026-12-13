@@ -597,7 +597,7 @@ async fn a_hold_that_keeps_presenting_is_told_each_the_store_refused_in_its_turn
 // seat stands unsaid still (council 000067, F3, F9 and F12). The
 // log says which.
 #[tokio::test(start_paused = true)]
-async fn the_log_says_a_telling_refused_for_each_cell_waits_on_the_seat() {
+async fn the_log_says_a_telling_refused_for_each_cell_waits_on_the_session() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();

@@ -9,7 +9,7 @@ use crate::take::started::{Started, settle, started};
 
 /// A room's folder for the node on `socket`, its own alone, with
 /// stand-ins for nix beside it: the store they fetch into.
-fn a_room(socket: &Path) -> PathBuf {
+fn a_machine(socket: &Path) -> PathBuf {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -112,7 +112,7 @@ fn commit(digit: char) -> String {
 /// sessions `one` and `two`, and a second build for it to take:
 /// the two builds.
 fn skiff_holding_two(socket: &Path) -> (PathBuf, PathBuf) {
-    let store = a_room(socket);
+    let store = a_machine(socket);
     let first = a_build(&store, 'a', "1796605410", Some(&commit('1')));
     let second = a_build(&store, 'b', "1796609999", Some(&commit('2')));
     runs(socket, &first);
@@ -148,10 +148,10 @@ async fn on_trial(
 // brought it says the build alone, every other word null: none is
 // left out and none says nought for what the room can't know.
 #[tokio::test]
-async fn a_room_no_take_brought_its_build_to_says_the_build_and_nothing_of_a_take() {
+async fn a_machine_no_take_brought_its_build_to_says_the_build_and_nothing_of_a_take() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
-    let store = a_room(&socket);
+    let store = a_machine(&socket);
     let build = a_build(&store, 'a', "1796605410", Some(&commit('1')));
     runs(&socket, &build);
     holds(&held_of(&socket), "one");
@@ -193,7 +193,7 @@ async fn a_room_no_take_brought_its_build_to_says_the_build_and_nothing_of_a_tak
 // it runs, and `kept` is what the take lost: judged once, as its
 // health passes.
 #[tokio::test]
-async fn a_room_says_when_it_took_the_build_it_runs_and_what_came_through_the_take() {
+async fn a_machine_says_when_it_took_the_build_it_runs_and_what_came_through_the_take() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (first, second) = skiff_holding_two(&socket);
@@ -280,7 +280,7 @@ async fn a_room_says_when_it_took_the_build_it_runs_and_what_came_through_the_ta
 }
 
 #[tokio::test]
-async fn a_room_says_a_take_a_room_beside_passed_on_and_a_session_it_lost_to_it() {
+async fn a_machine_says_a_take_a_machine_beside_passed_on_and_a_session_it_lost_to_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (_first, second) = skiff_holding_two(&socket);
@@ -318,7 +318,8 @@ async fn a_room_says_a_take_a_room_beside_passed_on_and_a_session_it_lost_to_it(
 // went back from, so a room that went back says which build, by its
 // commit, and says no take of the build it went back to.
 #[tokio::test]
-async fn a_room_that_went_back_says_the_build_it_went_back_from_and_no_take_of_the_one_it_runs() {
+async fn a_machine_that_went_back_says_the_build_it_went_back_from_and_no_take_of_the_one_it_runs()
+{
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (first, second) = skiff_holding_two(&socket);
@@ -361,7 +362,7 @@ async fn a_room_that_went_back_says_the_build_it_went_back_from_and_no_take_of_t
 // a key proved. So it is bounded as it is kept: so many characters,
 // and none of them one that moves a terminal.
 #[tokio::test]
-async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_character_a_log_line_escapes() {
+async fn why_a_machine_went_back_leaves_it_cut_short_and_with_no_character_a_log_line_escapes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (first, second) = skiff_holding_two(&socket);
@@ -405,7 +406,7 @@ async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_character_a_log_li
 // from before that word kept, nothing where the take was held as
 // one passed on, since such a node kept a take by name so too.
 #[tokio::test]
-async fn a_room_says_a_take_was_passed_on_only_as_far_as_what_it_kept_can_say() {
+async fn a_machine_says_a_take_was_passed_on_only_as_far_as_what_it_kept_can_say() {
     // What the record holds of the take; what the room answers.
     let rows = [
         (json!({"passed_on": true, "vouched": true}), json!(true)),
@@ -624,7 +625,7 @@ async fn how_a_take_went_is_asked_only_over_a_link_that_says_it_asks_none_but_an
 // name, chooses each word. So the asking node passes on an answer
 // only in the shape a room says one, whole or not at all.
 #[tokio::test]
-async fn what_another_room_answers_is_passed_on_only_in_the_shape_a_room_says_it() {
+async fn what_another_machine_answers_is_passed_on_only_in_the_shape_a_machine_says_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = node(dir.path());
     let newer = json!({"Carry": {

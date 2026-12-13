@@ -12,7 +12,7 @@
 //! shows beside it, in the same sweep, one that ends: the sprout of
 //! a hold the person ended.
 
-use super::beside::{skiff_beside_rooms, sprouts};
+use super::beside::{skiff_beside_machines, sprouts};
 use super::ended::asks_socket;
 use super::*;
 use crate::node::Shared;
@@ -129,7 +129,7 @@ async fn swept_ending_the_control(room: &Shared<Memory>, dir: &Path) {
 #[tokio::test]
 async fn the_persons_end_of_a_hold_ends_what_it_sprouted_and_nothing_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     lane(&room, "c1c1c1c1", "b0b0d1ce");
     lane(&room, "c2c2c2c2", "c1c1c1c1");
     lane(&room, "c3c3c3c3", "5e551011");
@@ -159,7 +159,7 @@ async fn the_persons_end_of_a_hold_ends_what_it_sprouted_and_nothing_beside_it()
 #[tokio::test]
 async fn a_hold_gone_with_no_end_asked_leaves_what_it_sprouted_holding() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     lane(&room, "c1c1c1c1", "b0b0d1ce");
     lane(&room, "c2c2c2c2", "c1c1c1c1");
 
@@ -179,7 +179,7 @@ async fn a_hold_gone_with_no_end_asked_leaves_what_it_sprouted_holding() {
 #[tokio::test]
 async fn a_session_that_ends_its_own_hold_leaves_what_it_sprouted_holding() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     lane(&room, "c1c1c1c1", "5e551011");
 
     let ending = asks_socket(&room, &json!({"EndOwn": {}})).await;
@@ -208,7 +208,7 @@ async fn a_session_that_ends_its_own_hold_leaves_what_it_sprouted_holding() {
 #[tokio::test]
 async fn a_hold_held_again_under_its_id_keeps_what_it_sprouted_until_its_end_is_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     lane(&room, "c1c1c1c1", "b0b0d1ce");
 
     goes_unasked(&room, "b0b0d1ce");
@@ -239,7 +239,7 @@ async fn a_hold_held_again_under_its_id_keeps_what_it_sprouted_until_its_end_is_
 #[tokio::test]
 async fn an_end_asked_before_a_hold_began_again_ends_nothing_it_sprouts_since() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     end_asked_of(&room.held, "b0b0d1ce");
     let asked = room.held.with_extension("families").join("b0b0d1ce");
     let a_minute_on = jiff::Timestamp::from_second(jiff::Timestamp::now().as_second() + 60)
@@ -267,9 +267,9 @@ async fn an_end_asked_before_a_hold_began_again_ends_nothing_it_sprouts_since() 
 // and the node's own socket isn't a room's session's to open. It
 // ends it as that socket ends a hold for its starter.
 #[tokio::test]
-async fn a_rooms_session_ends_the_lane_it_sprouted_below_its_own_hold() {
+async fn a_machines_session_ends_the_lane_it_sprouted_below_its_own_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let below = sprouts(&room, json!({"words": ["Look"]}))
         .await
         .expect("it sprouts below its hold");
@@ -306,7 +306,7 @@ async fn a_rooms_session_ends_the_lane_it_sprouted_below_its_own_hold() {
 #[tokio::test]
 async fn a_lane_here_sprouted_from_another_hold_is_refused_its_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     lane(&room, "c1c1c1c1", "b0b0d1ce");
 
     let refused = asks_socket(&room, &json!({"EndStarted": {"held": "c1c1c1c1"}})).await;
@@ -336,7 +336,7 @@ async fn a_lane_here_sprouted_from_another_hold_is_refused_its_end() {
 #[tokio::test]
 async fn a_cell_that_names_its_own_hold_is_told_the_ask_that_ends_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
 
     let refused = asks_socket(&room, &json!({"EndStarted": {"held": "5e551011"}})).await;
 

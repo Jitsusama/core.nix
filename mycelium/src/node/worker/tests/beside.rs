@@ -636,7 +636,7 @@ async fn a_room_beside_is_asked_where_the_machine_hung_from_answers_no_quest_at_
 // beside it. A record names up to thirty-two machines a quest; one
 // ask writes to the first eight by name and no more.
 #[tokio::test]
-async fn no_more_than_eight_rooms_beside_are_asked_the_first_by_name() {
+async fn no_more_than_eight_machines_beside_are_asked_the_first_by_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut room = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
@@ -708,7 +708,7 @@ async fn no_more_than_eight_rooms_beside_are_asked_the_first_by_name() {
 // is asked of it by name as of the machine a node hangs from, read as
 // that room said it, and a record alone is no answer to it.
 #[tokio::test]
-async fn a_document_is_read_from_a_room_beside_as_its_record_is() {
+async fn a_document_is_read_from_a_machine_beside_as_its_record_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut room = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
@@ -770,13 +770,13 @@ type Room = super::super::super::Shared<crate::store::memory::Memory>;
 
 /// Skiff as [`hanging`] has it, declaring itself a worker as a room
 /// does, with osprey kept as the machine that made it.
-fn a_room(dir: &std::path::Path) -> Room {
-    a_room_to_wait(dir, None)
+fn a_machine(dir: &std::path::Path) -> Room {
+    a_machine_to_wait(dir, None)
 }
 
 /// The same, an ask past the two its node asks at once waiting
 /// `wait` for a turn.
-fn a_room_to_wait(dir: &std::path::Path, wait: Option<Duration>) -> Room {
+fn a_machine_to_wait(dir: &std::path::Path, wait: Option<Duration>) -> Room {
     let mut room = hanging_to_wait(dir, "\"fence\"", wait);
     let declared = crate::declared::Declared {
         costs_money: true,
@@ -816,9 +816,9 @@ async fn until_reached(room: &Room, machine: &str, reached: bool) {
 // its own record of what the maker said this room reaches. Where the
 // maker can be asked, its word stands and no room beside hears of it.
 #[tokio::test]
-async fn a_room_whose_maker_no_link_reaches_reads_a_quest_through_the_rooms_beside_it() {
+async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machines_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_room(dir.path());
+    let room = a_machine(dir.path());
     let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
     let (mut wren, mut wrens) = dialled(&room, &carry("wren")).await;
 
@@ -917,7 +917,7 @@ async fn a_room_whose_maker_no_link_reaches_reads_a_quest_through_the_rooms_besi
 #[tokio::test]
 async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_room(dir.path());
+    let room = a_machine(dir.path());
     let mut links = Vec::new();
     for machine in NINE.iter().rev() {
         links.push(dialled(&room, &carry(machine)).await);
@@ -989,7 +989,7 @@ async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
 #[tokio::test]
 async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = a_room(dir.path());
+    let mut room = a_machine(dir.path());
     room.lends_from = None;
     let none = json!({"Err": "this node's index holds no such quest"});
     let read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
@@ -1079,9 +1079,9 @@ async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_besid
 // given to. No more than thirty-two are asked, in the order of their
 // names, and a machine asked nothing is none of the thirty-two.
 #[tokio::test]
-async fn no_more_than_thirty_two_rooms_no_record_names_are_asked() {
+async fn no_more_than_thirty_two_machines_no_record_names_are_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_room(dir.path());
+    let room = a_machine(dir.path());
     let names: Vec<String> = (1..=34).map(|n| format!("tern{n:02}")).collect();
     let mut links = Vec::new();
     for machine in names.iter().rev() {
@@ -1127,7 +1127,7 @@ async fn no_more_than_thirty_two_rooms_no_record_names_are_asked() {
 #[tokio::test]
 async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_room(dir.path());
+    let room = a_machine(dir.path());
     let (mut gull, mut gulls) = dialled(&room, &carry("gull")).await;
     let (mut heron, mut herons) = dialled(&room, &carry("heron")).await;
     let (mut ibis, mut ibises) = dialled(&room, &carry("ibis")).await;
@@ -1197,9 +1197,9 @@ async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
 // of the eight refuses, and its answer is read: a document, asked
 // of it by name as a record is.
 #[tokio::test]
-async fn a_room_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
+async fn a_machine_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_room(dir.path());
+    let room = a_machine(dir.path());
     let mut links = Vec::new();
     for machine in NINE.iter().rev() {
         links.push(dialled(&room, &carry(machine)).await);
@@ -1245,7 +1245,7 @@ async fn a_room_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
 #[tokio::test]
 async fn a_maker_its_link_asks_nothing_is_one_that_cant_be_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = a_room(dir.path());
+    let room = a_machine(dir.path());
     maker_said_given(&shares_in(dir.path()), "tern", BOTH);
     let (mut osprey, mut ospreys) = dialled(&room, &carry("osprey")).await;
     let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
@@ -1285,9 +1285,9 @@ async fn a_maker_its_link_asks_nothing_is_one_that_cant_be_asked() {
 // document no record could name is asked of no machine, the node
 // answering both as it always did.
 #[tokio::test]
-async fn a_room_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() {
+async fn a_machine_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = a_room(dir.path());
+    let mut room = a_machine(dir.path());
     room.lends_from = None;
     let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
 
@@ -1333,9 +1333,9 @@ async fn a_room_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() {
 // quest, that room is asked and no other, as on a room that hangs
 // from a machine: the maker's word bounds who hears of a quest.
 #[tokio::test]
-async fn a_room_that_hangs_from_none_asks_the_rooms_its_record_names_and_no_other() {
+async fn a_machine_that_hangs_from_none_asks_the_machines_its_record_names_and_no_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = a_room(dir.path());
+    let mut room = a_machine(dir.path());
     room.lends_from = None;
     maker_said_given(&shares_in(dir.path()), "wren", WRENS);
     let (mut tern, _terns) = dialled(&room, &carry("tern")).await;
@@ -1372,9 +1372,9 @@ async fn a_room_that_hangs_from_none_asks_the_rooms_its_record_names_and_no_othe
 // past them told to ask again, so what its sessions cost the rooms
 // beside it is bounded.
 #[tokio::test]
-async fn a_room_that_hangs_from_none_asks_the_rooms_beside_it_for_two_quests_at_once() {
+async fn a_machine_that_hangs_from_none_asks_the_machines_beside_it_for_two_quests_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = a_room_to_wait(dir.path(), Some(Duration::from_secs(1)));
+    let mut room = a_machine_to_wait(dir.path(), Some(Duration::from_secs(1)));
     room.lends_from = None;
     let (mut tern, _terns) = dialled(&room, &carry("tern")).await;
     let mut first = asking(&room, json!({"Hyphae": {"quest": LATER}}));

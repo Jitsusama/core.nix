@@ -33,7 +33,7 @@ fn word_of(take: &Value) -> [Option<Value>; 4] {
 }
 
 #[tokio::test]
-async fn a_bare_word_said_at_a_socket_is_refused_and_says_to_name_the_rooms() {
+async fn a_bare_word_said_at_a_socket_is_refused_and_says_to_name_the_machines() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
@@ -63,7 +63,7 @@ async fn a_bare_word_said_at_a_socket_is_refused_and_says_to_name_the_rooms() {
 }
 
 #[tokio::test]
-async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
+async fn machines_named_past_the_most_or_by_no_name_are_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
@@ -110,14 +110,14 @@ async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
 }
 
 #[tokio::test]
-async fn a_take_crosses_with_the_rooms_it_names_and_never_the_bare_word_beside_them() {
+async fn a_take_crosses_with_the_machines_it_names_and_never_the_bare_word_beside_them() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;
     let path = socket.with_file_name("store").join(store_entry("mycelium"));
-    let rooms = json!(["tern", "wren"]);
+    let machines = json!(["tern", "wren"]);
     // Passed on by skiff, whose own health proved it.
-    let said = json!({"kind": "mycelium", "path": path, "to": rooms});
+    let said = json!({"kind": "mycelium", "path": path, "to": machines});
     let named: crate::take::Take = serde_json::from_value(said).expect("a take reads");
     proved(&builds, &named);
     let crossed = tokio::time::timeout(PATIENCE, next_take(&mut lines))
@@ -125,7 +125,7 @@ async fn a_take_crosses_with_the_rooms_it_names_and_never_the_bare_word_beside_t
         .expect("tern, which the word names, is asked the build skiff proved");
     assert_eq!(
         word_of(&crossed),
-        [Some(json!(true)), Some(rooms.clone()), None, None],
+        [Some(json!(true)), Some(machines.clone()), None, None],
         "with the rooms as they were named, for tern to pass it on by, and no bare word, \
          which an end from before rooms were named would read as every room: {crossed}"
     );
@@ -134,8 +134,8 @@ async fn a_take_crosses_with_the_rooms_it_names_and_never_the_bare_word_beside_t
     let every = json!({"onward": true, "to_all": true});
     let words = [
         (
-            json!({"to": rooms}),
-            [None, Some(rooms.clone()), None, None],
+            json!({"to": machines}),
+            [None, Some(machines.clone()), None, None],
         ),
         (every, [None, None, Some(json!(true)), Some(json!(true))]),
     ];
