@@ -4,10 +4,13 @@
 //! the proof of its session ended.
 
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use crate::declared::{Declared, NotKnown};
+use crate::guarded::Guarded;
 use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
 use crate::store::Store;
@@ -30,6 +33,23 @@ pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
         });
     }
     start
+}
+
+/// The start a sprout makes on `here`, judged as [`sprouted`] judges
+/// it, by what this machine declares where that is `known`. One
+/// judged while it isn't known, its file having given no answer, is
+/// judged as on a machine that declares nothing.
+pub(super) fn sprouted_known(
+    asked: &Sprout,
+    by: By,
+    connected: Option<(i32, u64)>,
+    processes: &Processes,
+    home: &Path,
+    here: &str,
+    (known, guarded): (&Result<Option<Declared>, NotKnown>, &Guarded),
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
+    let declared = (known.as_ref().ok().and_then(Option::as_ref), guarded);
+    sprouted(asked, by, connected, processes, home, here, declared)
 }
 
 /// What follows why no session of a named sprout's start was present.
@@ -98,10 +118,10 @@ impl<S: Store> Shared<S> {
         // sessions standing here claim it for one alone.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
-            let declared = crate::declared::kept(&declared_at);
+            let known = crate::declared::known(&declared_at);
             let connected = client.zip(started);
-            let declared = (declared.as_ref(), &guarded);
-            let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
+            let known = (&known, &guarded);
+            let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let asking = client.map(|client| (client, started));
             (
                 judged,
