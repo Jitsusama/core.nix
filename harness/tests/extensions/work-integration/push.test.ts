@@ -48,6 +48,20 @@ describe("push", () => {
 			details: { ok: true, branch: "topic", published: false },
 		});
 	});
+
+	it("says what a later push adds, by what its lines are", async () => {
+		const path = await treeWithOrigin();
+		await work({ action: "push" });
+		mkdirSync(join(path, "tests"));
+		writeFileSync(join(path, "a.ts"), "// why\nconst a = 1;\n");
+		writeFileSync(join(path, "tests", "a.test.ts"), "it();\n");
+		await git(path, "add", "a.ts", "tests/a.test.ts");
+		await git(path, "commit", "-q", "-m", "more");
+
+		expect((await work({ action: "push" })).text).toBe(
+			`${GLYPH.tree} topic published to origin.\n   this push: 1 program, 1 test, 1 comment and 0 document lines added, 0 removed, in 2 files of 2 zones ((top), tests); 2.0 lines of test, comment and document to each of program`,
+		);
+	});
 });
 
 describe("push, in a checkout with a push check", () => {

@@ -10,7 +10,9 @@
 
 import { describe, expect, it } from "vitest";
 import { proposalLine } from "../../../extensions/review-integration/render.ts";
+import { parseUnifiedDiff } from "../../../lib/core/review/diff.ts";
 import type { Change } from "../../../lib/core/review/index.ts";
+import { type Size, sizeOf, sizeSaid } from "../../../lib/core/review/size.ts";
 
 function change(size: Partial<Change>): Change {
 	return {
@@ -74,5 +76,116 @@ describe("stating the size of a change", () => {
 		expect(line).toContain("open");
 		expect(line).toContain("topic");
 		expect(line).toContain("main");
+	});
+});
+
+/** A unified diff that adds `lines` to the file at `path`. */
+function adding(path: string, lines: readonly string[]): string {
+	return [
+		`diff --git a/${path} b/${path}`,
+		`--- a/${path}`,
+		`+++ b/${path}`,
+		`@@ -0,0 +1,${lines.length} @@`,
+		...lines.map((line) => `+${line}`),
+	].join("\n");
+}
+
+/** A change of nothing, for a row to say what it counts. */
+const NOTHING: Size = {
+	program: 0,
+	tests: 0,
+	comments: 0,
+	documents: 0,
+	removed: 0,
+	files: 1,
+	zones: [],
+};
+
+describe("counting a change by what its lines are", () => {
+	it.each([
+		["a program's lines", "lib/a.ts", ["const a = 1;"], { program: 1 }],
+		["a test's, by its folder", "tests/lib/a.ts", ["it();"], { tests: 1 }],
+		["a test's, by its name", "src/a_test.rs", ["fn t() {}"], { tests: 1 }],
+		["a test's, by its last name", "src/a.spec.js", ["it();"], { tests: 1 }],
+		["a document's", "docs/design.md", ["# Title", "Words."], { documents: 2 }],
+		[
+			"a comment in a program",
+			"lib/a.ts",
+			["// why", "/** what */", " * more", "const a = 1;"],
+			{ comments: 3, program: 1 },
+		],
+		["a comment in a test", "tests/a.test.ts", ["\t// why"], { comments: 1 }],
+		[
+			"a hash comment where the language has one, its first line apart",
+			"scripts/run.sh",
+			["#!/bin/sh", "# why", "echo"],
+			{ comments: 1, program: 2 },
+		],
+		["a hash line where it has none", "lib/a.ts", ["#n = 1;"], { program: 1 }],
+		["no blank line", "lib/a.ts", ["", "  "], {}],
+	])("counts %s", (_what, path, lines, counted) => {
+		const zone = path.split("/").slice(0, -1).slice(0, 2).join("/");
+
+		expect(sizeOf(parseUnifiedDiff(adding(path, lines)))).toEqual({
+			...NOTHING,
+			zones: [zone],
+			...counted,
+		});
+	});
+
+	it("counts what is removed, each file once, and the folders two deep", () => {
+		const diff = parseUnifiedDiff(
+			[
+				adding("harness/lib/mesh/a.ts", ["const a = 1;"]),
+				adding("harness/lib/b.ts", ["const b = 1;"]),
+				adding("README.md", ["Words."]),
+				"diff --git a/modules/x.nix b/modules/x.nix",
+				"--- a/modules/x.nix",
+				"+++ b/modules/x.nix",
+				"@@ -1,2 +1 @@",
+				"-old",
+				"-older",
+				"+new",
+			].join("\n"),
+		);
+
+		expect(sizeOf(diff)).toEqual({
+			program: 3,
+			tests: 0,
+			comments: 0,
+			documents: 1,
+			removed: 2,
+			files: 4,
+			zones: ["(top)", "harness/lib", "modules"],
+		});
+	});
+
+	it.each([
+		[
+			"each kind, and how the rest stands to the program",
+			{ program: 85, tests: 589, comments: 31, documents: 12, removed: 47 },
+			["harness/lib", "harness/tests", "modules/portal"],
+			"85 program, 589 test, 31 comment and 12 document lines added, 47 removed, in 9 files of 3 zones (harness/lib, harness/tests, modules/portal); 7.4 lines of test, comment and document to each of program",
+		],
+		[
+			"a change of no program as that",
+			{ documents: 4 },
+			["docs"],
+			"0 program, 0 test, 0 comment and 4 document lines added, 0 removed, in 9 files of 1 zone (docs); no line of program",
+		],
+		[
+			"a change of program alone with nothing after it",
+			{ program: 7 },
+			["a", "b", "c", "d", "e"],
+			"7 program, 0 test, 0 comment and 0 document lines added, 0 removed, in 9 files of 5 zones (a, b, c and 2 more)",
+		],
+	])("says %s", (_what, counted, zones, said) => {
+		expect(sizeSaid({ ...NOTHING, files: 9, ...counted, zones })).toBe(said);
+	});
+
+	it("says one file as a file", () => {
+		expect(sizeSaid({ ...NOTHING, program: 1, zones: ["lib"] })).toContain(
+			"in 1 file of 1 zone (lib)",
+		);
 	});
 });
