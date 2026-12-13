@@ -65,6 +65,7 @@ pub fn tells(node: PathBuf, on: &str, target: &Target, window: Window, waits: Wa
         host,
         conversation,
         window,
+        afar: None,
     });
     let apart = Duration::from_millis(u64::from(std::process::id() % 1000));
     let telling = tokio::spawn(async move {

@@ -59,11 +59,12 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 /// The most joins a node owes the processes that told the nodes
-/// before it: as many as a node keeps.
+/// before it: as many as a node keeps of this machine's own. One that
+/// kept more, views from other machines among them, owes none.
 const OWED_MOST: usize = super::joins::MOST;
 
 /// The most conversations a node keeps as untold by name: as many
-/// as the joins it keeps.
+/// as the joins of this machine's own it keeps.
 const UNTOLD_MOST: usize = super::joins::MOST;
 
 /// The most bytes of a host's key, or of a conversation's id, that a

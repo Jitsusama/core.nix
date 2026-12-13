@@ -25,7 +25,7 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 mod acts;
 pub use acts::{Act, Acting};
 mod joined;
-pub use joined::Joined;
+pub use joined::{Afar, Joined};
 mod none_joined;
 pub use none_joined::NoneJoined;
 mod ran;
