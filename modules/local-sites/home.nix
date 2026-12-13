@@ -257,6 +257,9 @@ let
   astray = lib.filter (path: builtins.match "${step}(/${step})*" path == null) (
     lib.attrNames cfg.rows
   );
+  # Rows with no name, which the builder refuses as well (home/home.py's
+  # unlisted), named here for the same reason.
+  nameless = lib.attrNames (lib.filterAttrs (_: row: row.name == "") cfg.rows);
   # Kinds two declared sites are home to, patterns the homes' readers would
   # drop, and kinds one site gives two patterns, each of which takes links
   # away (rows-homes.nix says how).
@@ -618,6 +621,13 @@ in
         "jitsusama.local-sites.rows names sites by paths that lead off the sites: "
         "${toString astray}; name each by plain steps of letters, digits and -._~, "
         "none starting with a dot"
+      ];
+    }
+    {
+      assertion = nameless == [ ];
+      message = lib.concatStrings [
+        "jitsusama.local-sites.rows names sites with no name: ${toString nameless}; "
+        "give each the name the home lists it by"
       ];
     }
     {
