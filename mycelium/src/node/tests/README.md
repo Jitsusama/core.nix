@@ -689,7 +689,9 @@ areas sharing one would hide one from a reader:
   notes the return once as it brings the session back.
   `came_back_paced/older.rs` holds that the count keeps a session's
   returns by when each carry began, whatever order they are noted
-  in.
+  in, and `came_back_paced/counted.rs` what it keeps as a note is
+  taken back, and that a carry dated ahead of the clock is counted
+  until an hour past its date.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for

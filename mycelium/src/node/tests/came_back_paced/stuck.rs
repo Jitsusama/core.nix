@@ -34,6 +34,10 @@ async fn a_failed_carry_whose_word_couldnt_be_taken_back_is_counted() {
     if rustix::process::geteuid().is_root() {
         // Root writes whatever a folder's mode says, so the word is
         // taken away all the same and nothing here is held.
+        eprintln!(
+            "run as root, which writes whatever a folder's mode says, so this run held \
+             nothing of whether a word that couldn't be taken back is counted"
+        );
         return;
     }
     let dir = tempfile::tempdir().expect("a temporary folder");
