@@ -1,5 +1,5 @@
 //! A head that moves the agent harness's folder merges on the
-//! harness's own gate, passed at that head on the room that asks.
+//! harness's own gate, passed at that head.
 //!
 //! The harness comes into this repository under `harness/` with a
 //! gate of its own, `harness/scripts/merge-gate.sh`, which runs the
@@ -19,8 +19,10 @@
 //! run that failed leaves no log: what `rc.txt` says is then told
 //! beside the refusal, as the folder's last run's end.
 //!
-//! Three things differ. The folder is not carried: it lies where the
-//! run named it, and `ready` is asked on the room that ran the gate.
+//! Three things differ. The folder lies where the run named it, on
+//! the machine that ran the gate, or is a kept run's `out` carried
+//! back (`harness/scripts/hgate-run.sh`), and is read the same.
+//! The machine the gate ran on is not asked for.
 //! The gate that runs is main's copy, called from a tree at origin's
 //! main inside the head's harness folder, but its log names no copy,
 //! so no line of it is held to main's. And the base the run named is read, which is
@@ -205,9 +207,9 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
          there), run main's copy of the gate from that folder, `cd harness && \
          {FOLDER}=FOLDER bash MAINTREE/{PROGRAM} {commit}`, MAINTREE the whole path of \
          a tree of this repository at origin's main and FOLDER a whole path that is \
-         this head's alone, and ask again on that same room as `{FOLDER}=FOLDER \
-         merge-net ready {commit}`: the folder is read where it lies, and nothing is \
-         carried",
+         this head's alone, and ask again as `{FOLDER}=FOLDER merge-net ready \
+         {commit}` wherever that folder lies: on that machine, or where a kept run's \
+         `out` folder was carried back",
         short(commit),
         super::plainly(moved)
     )
