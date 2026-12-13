@@ -188,6 +188,7 @@ mod turns;
 mod typed_said;
 mod unattended;
 mod unbegun;
+mod uncounted;
 mod weighed;
 use weighed::{Ask, Owing};
 mod worker;
@@ -10746,6 +10747,7 @@ impl<S: Store> Shared<S> {
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner {
             kits: placement::Kits::at(runs.journal.with_file_name("kits.tsv")),
+            joins: joins::Standing::beside(&carries, &hello.realm, &store),
             ..Inner::after(&flows, &hello.realm)
         }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
