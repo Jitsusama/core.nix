@@ -62,16 +62,16 @@ pub(super) struct Place {
 impl Drop for Place {
     fn drop(&mut self) {
         let mut machines = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(room) = machines.get_mut(&self.machine) else {
+        let Some(in_hand) = machines.get_mut(&self.machine) else {
             return;
         };
-        if let Some(asks) = room.holds.get_mut(&self.held) {
+        if let Some(asks) = in_hand.holds.get_mut(&self.held) {
             *asks = asks.saturating_sub(1);
             if *asks == 0 {
-                room.holds.remove(&self.held);
+                in_hand.holds.remove(&self.held);
             }
         }
-        if room.holds.is_empty() {
+        if in_hand.holds.is_empty() {
             machines.remove(&self.machine);
         }
     }
@@ -95,29 +95,29 @@ enum Full {
 fn place(machine: &str, held: &str) -> Result<Place, Full> {
     let mut machines = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
     let asked = machines.get(machine);
-    let own = asked.and_then(|room| room.holds.get(held)).copied();
+    let own = asked.and_then(|in_hand| in_hand.holds.get(held)).copied();
     if own.unwrap_or(0) >= STOOD_OF_A_HOLD {
         return Err(Full::Hold);
     }
-    if let Some(room) = asked
-        && room.holds.values().sum::<usize>() >= STOOD_IN_HAND
+    if let Some(in_hand) = asked
+        && in_hand.holds.values().sum::<usize>() >= STOOD_IN_HAND
     {
-        let holds: Vec<String> = (room.holds.iter())
+        let holds: Vec<String> = (in_hand.holds.iter())
             .map(|(hold, asks)| format!("{asks} of {hold}'s"))
             .collect();
         return Err(Full::Room(holds.join(", ")));
     }
-    let room = machines
+    let in_hand = machines
         .entry(machine.to_owned())
         .or_insert_with(|| InHand {
             turn: Arc::new(Semaphore::new(1)),
             holds: BTreeMap::new(),
         });
-    *room.holds.entry(held.to_owned()).or_default() += 1;
+    *in_hand.holds.entry(held.to_owned()).or_default() += 1;
     Ok(Place {
         machine: machine.to_owned(),
         held: held.to_owned(),
-        turn: Arc::clone(&room.turn),
+        turn: Arc::clone(&in_hand.turn),
     })
 }
 

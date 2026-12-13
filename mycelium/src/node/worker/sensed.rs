@@ -265,21 +265,21 @@ fn session_fenced<S>(
     session: &str,
     wake: Option<&str>,
 ) -> Result<Kind, String> {
-    let seat = session.escape_debug();
+    let escaped = session.escape_debug();
     let hold = wake.and_then(|wake| {
         let hold = Path::new(wake).file_stem()?.to_str()?;
         (crate::hold::wake(&shared.held, hold).to_str() == Some(wake)).then_some(hold)
     });
     let Some(hold) = hold else {
         return Err(format!(
-            "{seat}'s presence is held through the worker socket by no process this node found \
+            "{escaped}'s presence is held through the worker socket by no process this node found \
              in a hold of its own, so no hold tells the fence it runs in"
         ));
     };
     match reads::nodes_word(shared, hold) {
         Ok(Some(kind)) => Ok(kind),
         Ok(None) => Err(format!(
-            "this node says no fence of {hold}, so the fence its seat {seat} runs in can't be \
+            "this node says no fence of {hold}, so the fence its seat {escaped} runs in can't be \
              told"
         )),
         Err(why) => Err(format!(
