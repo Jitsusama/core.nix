@@ -920,6 +920,33 @@ in
         here with takeKey unset is refused.
       '';
     };
+    # The name and the one folder are mycelium's lead's (KP0L6A,
+    # 2026-12-13 [565eab26]); the value is each machine's own, and no
+    # machine's folder is written here beyond the example's made-up one.
+    harnessState = lib.mkOption {
+      # A whole path with nothing systemd would read as more than one
+      # word of an environment line, or as a specifier of its own.
+      type = lib.types.nullOr (lib.types.strMatching "/[^[:space:]%\"'\\\\]*");
+      default = null;
+      example = "/home/someone/.local/state/a-harness";
+      description = ''
+        The folder where this machine's sessions' harness keeps its
+        work: the trees it cut, its record of each and what each
+        session is working on, under the folder as the harness lays
+        them. Each of this machine's nodes, the home realm's and each
+        further realm's, is told it in its environment, as
+        `MYCELIUM_HARNESS_STATE`, and a node that knows the word judges
+        by it whether a folder another machine's agent asks to run in
+        is some session's work tree. Left unset, the variable is named nowhere and a node
+        reads its own account's state home, which is right wherever
+        the node and the sessions run as one account. A machine whose
+        node runs as another account than its sessions sets it, since
+        that node's own state home holds none of their work and it
+        would judge every folder as in no work tree. On Linux, where
+        no switch restarts a node, it takes hold at each node's next
+        start; on a Mac the switch that sets it restarts each node.
+      '';
+    };
     # The word is a term mycelium's lead set for a desktop's nodes, so
     # neither this default nor a desktop's own setting takes it off
     # without a line of his (KP0L6A, 2026-12-11 [8f0ad883]).

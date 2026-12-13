@@ -2038,6 +2038,62 @@ onLinux {
         && lib.elem "const BOOT_BEGINS_NONE_SAID: &str = \"${word}\";" (lockedLines "main/unit_said.rs")
       );
 
+  # A machine that says where its sessions' harness keeps its work
+  # (home.nix's `harnessState`) tells each of its nodes so, the home
+  # realm's and each further realm's, as MYCELIUM_HARNESS_STATE in its
+  # environment with the folder as it was written, once, on Linux and
+  # on a Mac. One that says none names the variable nowhere, so its
+  # nodes read their own account's state home as before the word, and
+  # what else a unit's environment says is as it was. A folder that is
+  # no whole path, or holds a space, a quote, a backslash or a percent
+  # sign, which systemd would read as more than one word or as a
+  # specifier of its own, is refused. It proves what a unit says, not
+  # that a node reads it nor what one judges by it, which is mycelium's
+  # own.
+  mycelium-tells-each-node-where-the-harness-keeps-its-work =
+    holds "mycelium-tells-each-node-where-the-harness-keeps-its-work"
+      "A machine saying where its sessions' harness keeps its work doesn't tell each of its nodes that folder as MYCELIUM_HARNESS_STATE, once and as written; or one saying none names the variable, or says something else in a unit's environment than it did; or a folder that is no whole path, or holds a space, a quote, a backslash or a percent sign, is taken"
+      (
+        let
+          word = "MYCELIUM_HARNESS_STATE";
+          folder = "/a/state/a-harness";
+          saying = said: both // { harnessState = said; };
+          said = home: name: home.systemd.user.services.${name}.Service.Environment;
+          named = home: name: lib.filter (lib.hasPrefix "${word}=") (said home name);
+          macSaid = home: name: home.launchd.agents.${name}.config.EnvironmentVariables;
+          nodes = [
+            "mycelium"
+            "mycelium-other"
+          ];
+          told = linux (saying folder);
+          toldMac = mac (saying folder);
+          untoldMac = mac both;
+          taken =
+            path: (builtins.tryEval (builtins.deepSeq (said (linux (saying path)) "mycelium") true)).success;
+        in
+        lib.all (
+          name:
+          named told name == [ "${word}=${folder}" ]
+          && named bothOn name == [ ]
+          && lib.subtractLists (named told name) (said told name) == said bothOn name
+          && (macSaid toldMac name).${word} == folder
+          && !((macSaid untoldMac name) ? ${word})
+          && removeAttrs (macSaid toldMac name) [ word ] == macSaid untoldMac name
+        ) nodes
+        && taken folder
+        && !(lib.any taken [
+          "a/state"
+          "~/state"
+          "%S/a-harness"
+          "/a/%h/state"
+          "/a folder/state"
+          "/a/\"state\""
+          "/a/'state'"
+          "/a/state\\"
+          ""
+        ])
+      );
+
   # The home realm's node reads taints only from a file a machine names
   # (placement/taints.nix), so a line written there holds a machine out of
   # placement with no switch: it alone is handed the file, on Linux and

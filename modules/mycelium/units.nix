@@ -18,6 +18,15 @@ let
   beginsNone = lib.optionalAttrs config.jitsusama.mycelium.bootBeginsNone {
     MYCELIUM_BOOT_BEGINS_NONE = "1";
   };
+  # Where the machine says its sessions' harness keeps its work
+  # (home.nix's `harnessState`), the folder as it was written. A
+  # machine that says none names the variable nowhere, and a node told
+  # nothing reads its own account's state home, as before the word.
+  harnessKeeps = lib.optionalAttrs (config.jitsusama.mycelium.harnessState != null) {
+    MYCELIUM_HARNESS_STATE = config.jitsusama.mycelium.harnessState;
+  };
+  # What each node's environment is told beyond its words.
+  told = beginsNone // harnessKeeps;
 in
 {
   # The node NAME, as a unit. HELD is what else its service is given, such
@@ -92,13 +101,13 @@ in
         # The store a take's build must be an entry of is set here, so one
         # the service manager's environment names can't loosen the rule;
         # only starts-its-link's tests name another. Whether the node
-        # begins no session again after a boot is said here too
-        # (`beginsNone` above).
+        # begins no session again after a boot is said here too, and
+        # where its sessions' harness keeps its work (`told` above).
         Environment = [
           "STARTS_ITS_LINK_STORE=${builtins.storeDir}"
         ]
         ++ lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock"
-        ++ lib.mapAttrsToList (name: said: "${name}=${said}") beginsNone;
+        ++ lib.mapAttrsToList (name: said: "${name}=${said}") told;
         # The node lets go of the sessions it carried when told to stop,
         # and redials a dropped link itself. It is started again however
         # it ends, unless systemd stopped it: a terminate signal from
@@ -179,9 +188,10 @@ in
         # restarts the node, unlike a Linux node, which keeps running.
         MYCELIUM_SERVES = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
       }
-      # Whether the node begins no session again after a boot, where the
-      # machine says so (`beginsNone` above).
-      // beginsNone;
+      # Whether the node begins no session again after a boot, and where
+      # its sessions' harness keeps its work, where the machine says
+      # either (`told` above).
+      // told;
       RunAtLoad = true;
       # Started again whenever it stops, but not more than every 30 s.
       KeepAlive = true;
