@@ -22,9 +22,11 @@ from typing import TYPE_CHECKING
 import pytest
 from fleet_live import (
     BOX_READ,
+    FOOT_LINES,
     LINES_READ,
     LIST_READ,
     NAME_LINES,
+    PRESSED_READ,
     STILLED,
     Reading,
     box_faults,
@@ -32,6 +34,7 @@ from fleet_live import (
     hung_faults,
     measure_faults,
     phone_faults,
+    pressed_faults,
     rows_faults,
 )
 from map_live import (
@@ -258,14 +261,19 @@ def test_a_fleets_opened_cell_holds_together_clear_of_the_foot_with_nothing_unde
 
 
 # The foot's line wraps where a window is too narrow for all it says of a fleet, and each
-# line it takes ends on a whole part: the dot between two parts leads the second. Held at
-# every width a desk's window is dragged through, from 1280 px down to where a page is a
-# phone's, since which part a line breaks before changes with each few px.
-NARROWED = range(DESKS[1][0], 656, -16)
+# line it takes ends on a whole part: the dot between two parts leads the second. It takes
+# two lines at the most beside the three words at its right, and a part that is pressed is
+# whole and lies over none of them. Held at every width a desk's window is dragged through,
+# from 1280 px down to 640, under which a page is a phone's, since which part a line breaks
+# before changes with each few px.
+NARROWED = range(DESKS[1][0], 640, -16)
+# How many things are pressed at a desk's foot on the fleet: who needs him, its machine in
+# trouble, and the three words at its right.
+PRESSED = 5
 
 
 @pytest.mark.parametrize("fleet_page", [DESKS[1]], indirect=True)
-def test_a_fleets_foot_wraps_between_two_parts_and_no_line_ends_on_a_dot(
+def test_a_fleets_foot_takes_two_lines_at_most_breaks_between_parts_and_covers_nothing_pressed(
     fleet_page: Page,
 ) -> None:
     wrapped = 0
@@ -273,6 +281,10 @@ def test_a_fleets_foot_wraps_between_two_parts_and_no_line_ends_on_a_dot(
         fleet_page.set_viewport_size({"width": width, "height": DESKS[1][1]})
         lines: list[str] = fleet_page.evaluate(LINES_READ, "#asof")
         assert foot_faults(lines) == [], f"at {width} px: {foot_faults(lines)}"
+        assert len(lines) <= FOOT_LINES, f"at {width} px the foot takes {len(lines)} lines: {lines}"
+        pressed: Reading = fleet_page.evaluate(PRESSED_READ)
+        assert len(pressed["pressed"]) == PRESSED, f"at {width} px these are pressed: {pressed}"
+        assert pressed_faults(pressed) == [], f"at {width} px: {pressed_faults(pressed)}"
         wrapped += len(lines) > 1
         if width == DESKS[-1][0]:
             assert len(lines) > 1, f"the foot fits one line at {width} px: {lines}"
