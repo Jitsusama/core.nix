@@ -292,7 +292,7 @@ ShellRoot {
                 + "is told the usual way", told(),
                 [[], "no bell rings and no message knocks, but for your safe word",
                     `${usual} ${holding}`]);
-            Options.backDoor = door(true, 1, "nothing was marked: nobody is there");
+            Options.backDoor = door(true, 20, "nothing was marked: nobody is there");
             piece.look();
             root.after(() => piece.looked === 2, refuses);
         });
@@ -401,13 +401,37 @@ ShellRoot {
             Expect.same("a press whose door ends after the mark was said again with another "
                 + "time is no press of that mark, which is offered one",
                 [piece.press, offers()], [null, [act]]);
-            keepsNone();
+            olderDoor();
+        });
+    }
+
+    // An older door ends 1 where it marked nothing, which is also how
+    // node ends where the door never ran: a crash was read as the door's
+    // refusal, and the drawer said the last line of its stack as why (a
+    // council, 2026-12-12). The exit is the door's word only where the
+    // last line on stderr bears the door's name; all a crash left is the
+    // journal's (tests/marked-away-said.sh).
+    function olderDoor() {
+        const crashed = 'echo "pi-here: on the other stream"; printf "%s\\n" '
+            + '"file:///stood/pi-here.ts:3" "" "SyntaxError: stood in" "Node.js v22" >&2; exit 1';
+        press(door(true, 1, "nothing was marked: an older door"), () => {
+            Expect.same("an older door's exit under the door's name is its refusal, and "
+                + "the drawer says its line", told(), [[act], still,
+                    "Nothing was marked: an older door. Still on: the press didn't take it off."]);
+            press({ there: ["sh", "-c", "exit 0"], says: ["sh", "-c", crashed] }, () => {
+                Expect.same("the same exit with no line of the door's last on stderr is a "
+                    + "program that failed: a fault of the launcher's, and no line of its "
+                    + "stack is said as why", told(), [[act], still,
+                        "The press went wrong by the launcher's own fault, which its journal "
+                            + `names. ${usual} Still on: the press didn't take it off.`]);
+                keepsNone();
+            });
         });
     }
 
     function keepsNone() {
         const cloud = "this is a cloud machine: press it there";
-        press(door(true, 3, cloud), () => {
+        press(door(true, 21, cloud), () => {
             Expect.same("a machine that keeps no mark says so in the door's words and is "
                 + "offered no press again, through the next mark too",
                 [told(), marked(false, 0, answers)[0], marked(true, 0, answers)[0], told()],

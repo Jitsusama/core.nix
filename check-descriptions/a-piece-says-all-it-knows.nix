@@ -11,8 +11,10 @@
   the time its line is made, or the second alone where the clock gave none; and its own words
   stand where the vocabulary has none, what the mark holds and the drawer's sentences among
   them;
-  and a press that says he is back is read from the door's exit alone, its line the last the
-  door said, on one line and cut; the row's note says a press being asked, then what it became,
+  and a press that says he is back is read from the door's exit, an older door's two only
+  under the door's name on stderr's last line, its line the last the door said on the stream
+  it answers by, on one line and cut, and a fault's all its program left, cut with its length
+  said; the row's note says a press being asked, then what it became,
   before what the mark holds; and the drawer says the press as the way off where it is offered,
   the door's line where it refused, the launcher's fault where it was one, and no way more once
   he is said back

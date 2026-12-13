@@ -92,21 +92,22 @@ $asked
 mark: fresh
 pi-here: marked here" "$door"
 
-SAYS="nothing was marked" EXITS=1 holds "a door that refuses is passed on, its line and its exit" \
-  "exit 1
+SAYS="nothing was marked" EXITS=20 holds "a door that refuses is passed on, its line and its exit" \
+  "exit 20
 $asked
 mark: fresh
 pi-here: nothing was marked" "$door"
 
-SAYS="a cloud machine" EXITS=3 holds "a door on a machine that keeps no mark is passed on too" \
-  "exit 3
+SAYS="a cloud machine" EXITS=21 holds "a door on a machine that keeps no mark is passed on too" \
+  "exit 21
 $asked
 mark: fresh
 pi-here: a cloud machine" "$door"
 
 touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
-holds "a door that isn't there is never run, marks nothing and says the way that works" \
-  "exit 1
+holds "a door that isn't there is never run, marks nothing, says the way that works and ends \
+as a door that marked nothing does, not as a program that failed" \
+  "exit 20
 $absent" "$work/none"
 holds "--there says a door that is there and runs nothing" "exit 0" --there "$door"
 holds "--there says a door that isn't by its exit alone, since it is asked each minute" \

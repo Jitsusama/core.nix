@@ -9,7 +9,8 @@
 // left and nothing a case about something else happened to
 // (tests/marked-away-said.sh reads it): a line for a mark with no time,
 // none as it comes off, a line again for the next such mark, as each
-// mark on a desktop is an event of its own, none once a day can be
+// mark on a desktop is an event of its own, none again where that mark
+// goes and is back inside one event, none once a day can be
 // said, one line for a mark that arrives in parts inside one event, of
 // the time it ends with, and none once no mark stands.
 //
@@ -71,6 +72,9 @@ ShellRoot {
     function lookedSettled() {
         root.changed("looked");
     }
+    function eventOver() {
+        root.changed("event");
+    }
     Connections {
         target: piece
         function onUndatedToldChanged() {
@@ -88,7 +92,9 @@ ShellRoot {
     // once shared its marks with the press's cases, and what it held of
     // the journal moved with how those were grouped into events; one
     // step could not fail for the fault it named (two councils,
-    // 2026-12-12 and 2026-12-13).
+    // 2026-12-12 and 2026-12-13). A step that leaves what was told as
+    // it was changes nothing to wait on, and is taken up as its event
+    // ends: the piece settles first, having been called on before.
     function unsaid() {
         const none = "the mark bears no time the shell takes: none, no number, or one from "
             + "before 2020";
@@ -106,6 +112,15 @@ ShellRoot {
             does: () => mark(true, 0),
             what: "the next mark with no time has it written again, each mark being one "
                 + "of its own",
+            meant: none
+        }, {
+            does: () => {
+                mark(false, 0);
+                mark(true, 0);
+            },
+            ends: "event",
+            what: "a mark that goes and is back inside one event, its day unsaid for the "
+                + "reason already told, is told of no more (the journal holds no third line)",
             meant: none
         }, {
             does: () => mark(true, long),
@@ -131,11 +146,13 @@ ShellRoot {
                 Qt.callLater(Qt.exit, 0);
                 return;
             }
-            root.after("told", () => {
+            root.after(steps[at].ends ?? "told", () => {
                 Expect.same(steps[at].what, piece.undatedTold, steps[at].meant);
                 take(at + 1);
             });
             steps[at].does();
+            if (steps[at].ends === "event")
+                Qt.callLater(root.eventOver);
         };
         take(0);
     }
