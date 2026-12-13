@@ -420,8 +420,10 @@ Programs run beside the repository rather than built into the command:
   they name and each file under tests and benches by itself. Every
   file is asked before it ends, 1 where rustfmt would lay any out
   otherwise. Given `--lay` it lays each out where it lies, in place
-  of asking. The check `rust-is-formatted` runs it, and so does the
-  writers' gate, ahead of a build
+  of asking. rustfmt follows a link, so a crate with one under src,
+  tests or benches is asked nothing and ends 1, each link named. The
+  check `rust-is-formatted` runs it, and so does the writers' gate,
+  ahead of a build
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a machine lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step it judges the address the head's commits bear, as
@@ -575,6 +577,8 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-format-test.sh`: its cases of what it asks of Rust's
   layout ahead of a build, the head's own `rust-is-formatted.sh` a
   stand-in that says and ends as a case orders, run beside them
+- `rust-is-formatted-test.sh`: the layout script's cases, with a
+  stand-in rustfmt, which `merge-gate-holds` runs
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-laid-cases.sh`: those of them that ask what it says laid
