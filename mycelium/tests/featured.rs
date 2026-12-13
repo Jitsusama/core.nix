@@ -10,7 +10,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::os::unix::fs::DirBuilderExt as _;
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -97,22 +97,43 @@ struct Ended {
 }
 
 /// `mycelium attach --host work-attended --session s1` run to its end
-/// against a stand-in host in a home of its own, its input a terminal
-/// of its own, as a viewer that wraps it gives it and as
-/// tests/through.rs gives a room one, and [`VARIABLE`] set to
-/// `features`, or not set at all. It is given [`PATIENCE`] to end, so
-/// one that never does fails its test rather than holding it.
+/// against a stand-in host in a home of its own ([`ran`]), and
+/// [`VARIABLE`] set to `features`, or not set at all.
 fn attached(features: Option<&OsStr>) -> Ended {
     let home = short_home();
     let heard = host(home.path());
+    let asked = ["attach", "--host", "work-attended", "--session", "s1"];
+    let (code, said) = ran(home.path(), &asked, None, features);
+    let joins = heard
+        .try_iter()
+        .map(|opening| serde_json::from_str(&opening).expect("a join opens with a line of JSON"))
+        .collect();
+    Ended { code, said, joins }
+}
+
+/// `mycelium --realm work` and the words `asked` run to its end in
+/// `home`, its input a terminal of its own, as a viewer that wraps an
+/// attach gives it and as tests/through.rs gives a worker machine one, and
+/// [`VARIABLE`] set to `features`, or not set at all: the code it
+/// exited with, or none where a signal ended it, and what it said on
+/// its standard error. Where `keyed` says what a key's client asked,
+/// it is told that as SSH tells a pinned key's command, as
+/// tests/ssh.rs runs one. It is given [`PATIENCE`] to end, so one that
+/// never does fails its test rather than holding it.
+fn ran(
+    home: &Path,
+    asked: &[&str],
+    keyed: Option<&str>,
+    features: Option<&OsStr>,
+) -> (Option<i32>, String) {
     let (_terminal, pts) = pty_process::blocking::open().expect("a terminal");
     let mut attach = Command::new(env!("CARGO_BIN_EXE_mycelium"));
     attach
-        .args(["--realm", "work", "attach", "--host", "work-attended"])
-        .args(["--session", "s1"])
-        .env("HOME", home.path())
-        .env("XDG_RUNTIME_DIR", home.path().join("r"))
-        .env("XDG_STATE_HOME", home.path().join("s"))
+        .args(["--realm", "work"])
+        .args(asked)
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
         .env("NO_COLOR", "1")
         // Nothing of a session or a hold the tests may run in: its
         // agents' runtime folder is read ahead of the one set here, and
@@ -122,7 +143,12 @@ fn attached(features: Option<&OsStr>) -> Ended {
         .env_remove("MYCELIUM_REALM")
         .env_remove("MYCELIUM_GONE")
         .env_remove("MYCELIUM_REACHED")
+        .env_remove("MYCELIUM_FROM_A_WAY")
         .env_remove("JOURNAL_STREAM");
+    match keyed {
+        Some(keyed) => attach.env("SSH_ORIGINAL_COMMAND", keyed),
+        None => attach.env_remove("SSH_ORIGINAL_COMMAND"),
+    };
     match features {
         Some(features) => attach.env(VARIABLE, features),
         None => attach.env_remove(VARIABLE),
@@ -143,14 +169,148 @@ fn attached(features: Option<&OsStr>) -> Ended {
     });
     let Ok(said) = told.recv_timeout(PATIENCE) else {
         let _ = runs.kill();
-        panic!("the attach with {VARIABLE} as {features:?} never ended");
+        panic!("{asked:?} with {VARIABLE} as {features:?} never ended");
     };
-    let code = runs.wait().expect("it ended").code();
-    let joins = heard
-        .try_iter()
-        .map(|opening| serde_json::from_str(&opening).expect("a join opens with a line of JSON"))
-        .collect();
-    Ended { code, said, joins }
+    (runs.wait().expect("it ended").code(), said)
+}
+
+/// What an attach to the hold `ab12` says last, and all it says, once
+/// its holder lets it go and kept nothing of how its program ended.
+const LET_GO: &str = "mycelium: the session held as ab12 has ended\n";
+
+/// The frame a terminal that can't say its size says one in: the tag
+/// 1, then 24 rows and 80 columns, two bytes each.
+fn size() -> (u8, Vec<u8>) {
+    (1, vec![0, 24, 0, 80])
+}
+
+/// The record of the hold `ab12` as a holder writes one, `more` its
+/// last keys.
+fn record(more: &str) -> String {
+    format!(
+        concat!(
+            r#"{{"id":"ab12","command":["pi"],"folder":"/","holder":{holder},"#,
+            r#""pid":{holder},"since":"2026-12-13T22:00:00Z"{more}}}"#
+        ),
+        holder = std::process::id(),
+        more = more
+    )
+}
+
+/// The tag of the lone frame a test says in a join of its own, which
+/// no terminal says: a holder that says it first heard no join before.
+const NONE_BEFORE: u8 = 0;
+
+/// A stand-in holder of `ab12` in `held`, as tests/held.rs stands one
+/// in: it takes one join, says the frames that join opens with, each
+/// its tag and what it carries, up to the one that says its size, and
+/// lets the join go as a holder whose program ended does.
+fn holder(held: &Path) -> mpsc::Receiver<Vec<(u8, Vec<u8>)>> {
+    let listener = UnixListener::bind(held.join("ab12.sock")).expect("a holder's socket");
+    let (say, heard) = mpsc::channel();
+    std::thread::spawn(move || {
+        let (mut joined, _) = listener.accept().expect("a join is taken");
+        joined
+            .set_read_timeout(Some(PATIENCE))
+            .expect("each read is bounded");
+        let mut frames = Vec::new();
+        // A terminal opens with three at most: names, size, window.
+        while frames.len() < 3 {
+            let mut opens = [0u8; 3];
+            if joined.read_exact(&mut opens).is_err() {
+                break;
+            }
+            let [tag, high, low] = opens;
+            let mut carried = vec![0u8; usize::from(u16::from_be_bytes([high, low]))];
+            if joined.read_exact(&mut carried).is_err() {
+                break;
+            }
+            frames.push((tag, carried));
+            if tag == 1 {
+                break;
+            }
+        }
+        // Said before the join is let go, so whoever reads what an
+        // attach that ended said finds what its holder heard.
+        let _ = say.send(frames);
+    });
+    heard
+}
+
+/// How an attach to a hold ended.
+struct Joined {
+    /// The code it exited with, or none where a signal ended it.
+    code: Option<i32>,
+    /// What it said on its standard error.
+    said: String,
+    /// The frames its join opened with, as its holder heard them, or
+    /// none where its holder heard no join of it.
+    frames: Option<Vec<(u8, Vec<u8>)>>,
+}
+
+/// Holds that the attach `ended` as one its holder let go does: it
+/// exits 0 and says only that its session ended. `why` names the case.
+#[track_caller]
+fn let_go(ended: &Joined, why: &str) {
+    assert_eq!(
+        ended.code,
+        Some(0),
+        "{why}: wanted it to end as its holder let it go: {}",
+        ended.said
+    );
+    assert_eq!(
+        ended.said, LET_GO,
+        "{why}: wanted only that its session ended said"
+    );
+}
+
+/// `mycelium attach ab12` run to its end ([`ran`]) against a stand-in
+/// holder ([`holder`]) in a home of its own, beside the `record` given
+/// or beside none, and [`VARIABLE`] set to `features`, or not set at
+/// all.
+fn joined(features: Option<&OsStr>, record: Option<&str>) -> Joined {
+    joined_as(false, features, record)
+}
+
+/// What [`joined`] runs, or, where `keyed`, the same attach asked by
+/// the client of kestrel's pinned key, as SSH runs that key's command
+/// on the machine that holds the session.
+fn joined_as(keyed: bool, features: Option<&OsStr>, record: Option<&str>) -> Joined {
+    let home = short_home();
+    let held = home.path().join("r/mycelium/work.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("the folder of holds");
+    if let Some(record) = record {
+        fs::write(held.join("ab12.json"), record).expect("its record");
+    }
+    let heard = holder(&held);
+    let kept = home.path().join("kept");
+    let kept = kept.to_str().expect("a home whose path is UTF-8");
+    let (code, said) = if keyed {
+        let key = ["ssh", "--from", "kestrel", "--state", kept];
+        let asked = "mycelium --realm work attach ab12";
+        ran(home.path(), &key, Some(asked), features)
+    } else {
+        ran(home.path(), &["attach", "ab12"], None, features)
+    };
+    // A join of the test's own, behind any the attach made, so its
+    // holder says what the first join it heard opened with, and one
+    // that heard none of the attach's is told apart with no wait.
+    if let Ok(mut behind) = UnixStream::connect(held.join("ab12.sock")) {
+        let _ = behind.write_all(&[NONE_BEFORE, 0, 0]);
+    }
+    let first = heard
+        .recv_timeout(PATIENCE)
+        .expect("its holder says what the first join it heard opened with");
+    let own = [(NONE_BEFORE, Vec::new())];
+    Joined {
+        code,
+        said,
+        frames: (first != own).then_some(first),
+    }
 }
 
 // What attach said before any viewer could say more, pinned as the
@@ -254,6 +414,65 @@ fn a_list_of_a_viewers_features_out_of_shape_is_refused_whole_and_its_host_asked
             ended.joins.is_empty(),
             "{why}: and its host is asked nothing, no name of the list passed on: {:?}",
             ended.joins
+        );
+    }
+}
+
+// A terminal whose viewer names nothing says its size first, as every
+// attach did before any said names: no frame of names goes ahead of
+// it, an empty one neither, to a holder that would read one.
+#[test]
+fn an_attach_to_a_hold_says_its_size_first_where_its_viewer_names_nothing() {
+    let reads_names = record(r#","viewers_say":[]"#);
+    for features in [None, Some(OsStr::new(""))] {
+        let ended = joined(features, Some(&reads_names));
+        let_go(&ended, &format!("{features:?}"));
+        assert_eq!(
+            ended.frames,
+            Some(vec![size()]),
+            "{features:?}: wanted its size the first frame its holder heard"
+        );
+    }
+}
+
+// A holder of a build that reads no names stops reading a terminal
+// that sends their frame, which would leave its window dead. So names
+// go only where the record says its holder reads them: a record with
+// no such key, one that is no record, and none at all, are each said
+// the size first and no names.
+#[test]
+fn an_attach_to_a_hold_whose_record_says_no_names_are_read_names_none() {
+    let reads_none = record("");
+    for (record, why) in [
+        (Some(reads_none.as_str()), "a record with no such key"),
+        (Some("no record"), "what is no record"),
+        (None, "no record beside its socket"),
+    ] {
+        let ended = joined(Some(OsStr::new("status,wide-2")), record);
+        let_go(&ended, why);
+        assert_eq!(
+            ended.frames,
+            Some(vec![size()]),
+            "{why}: wanted its size the first frame its holder heard, no names before it"
+        );
+    }
+}
+
+// A join a machine's key asks runs on the machine that holds the
+// session, where the variable is that login's and no word of the
+// viewer that asked from the other machine. So it names nothing to
+// a holder that reads names, and a list out of shape there ends no
+// join either: the viewer never wrote it.
+#[test]
+fn an_attach_a_machines_key_asks_names_nothing_whatever_its_login_names() {
+    let reads_names = record(r#","viewers_say":[]"#);
+    for list in ["status,wide-2", "status,,wide"] {
+        let ended = joined_as(true, Some(OsStr::new(list)), Some(&reads_names));
+        let_go(&ended, list);
+        assert_eq!(
+            ended.frames,
+            Some(vec![size()]),
+            "{list}: wanted its size the first frame its holder heard, no names before it"
         );
     }
 }

@@ -105,7 +105,13 @@ reader.
   it says of itself in that variable, as given and in the order
   given; and a list out of shape, or naming one of the three, ending
   the attach 1 in one line that says the shape and the variable, its
-  host asked nothing
+  host asked nothing; and `mycelium attach <id>`, run the same way
+  against a stand-in holder that says the frames its join opens
+  with: its size first where its viewer names nothing; its size
+  first and no names where the record beside the socket has no
+  `viewers_say`, is no record or isn't there; its size first and no
+  names where a machine's key asks the attach, whatever its login's
+  variable says, a list out of shape included
 - `fed.rs`: `mycelium run --input` asking its node once for a run
   that names its command beside the bytes to come, then feeding its
   own standard input in pieces and saying its end; input past what a
