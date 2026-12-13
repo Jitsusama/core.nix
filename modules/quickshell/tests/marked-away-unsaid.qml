@@ -159,8 +159,11 @@ ShellRoot {
             });
             // A step the piece stays quiet for is never taken up, and the
             // check's bound then ended the run with no step named (a
-            // council, 2026-12-13): the last of these lines names it.
-            console.info(`marked-away-unsaid: waiting on the piece for: ${steps[at].what}`);
+            // council, 2026-12-13): the last of these lines names it. Its
+            // number is what the script reads each of the journal's lines
+            // after, so a line too many is laid to the step that left it.
+            console.info(`marked-away-unsaid: waiting on the piece for step ${at + 1}: `
+                + steps[at].what);
             steps[at].does();
             if (steps[at].ends === "event")
                 Qt.callLater(root.eventOver);

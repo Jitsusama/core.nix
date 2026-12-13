@@ -121,8 +121,8 @@ QtObject {
     // one became before what the mark holds. What the drawer says of a
     // press is tests/piece-drawers.qml's.
     function awayPress() {
-        const pressed = (code, out, err) => {
-            const one = AwayMark.pressed(code, out, err);
+        const pressed = (code, out, err, signalled) => {
+            const one = AwayMark.pressed(code, out, err, signalled);
             return `${one.kind} | ${one.line}`;
         };
         Expect.same("what a press became is read from the door's exit, and its line is the last "
@@ -132,28 +132,62 @@ QtObject {
                 pressed(21, "", "pi-here: this is a cloud machine"),
                 pressed(20, "say-back: only here", ""), pressed(0, "", "pi-here: marked"),
                 pressed(20, "", "pi-here: a\tb\u0007c"), pressed(69, "", "say-back: no door"),
-                pressed(20, "", `pi-here: ${"x".repeat(600)}`).length], [
+                pressed(20, "", `pi-here: ${"x".repeat(600)}`).length,
+                pressed(20, "", ""), pressed(0, undefined, undefined)], [
                 "back | marked here at 2026", "refused | nothing was marked",
                 "never | this is a cloud machine", "refused | only here", "back | marked",
-                "refused | a b c", "refused | no door", 490]);
+                "refused | a b c", "refused | no door", 490, "refused | ", "back | "]);
+        // The row's own filter let through what a terminal or a line of
+        // text takes as more than a character: the second set of
+        // controls, the separators that break a line, the marks that
+        // turn the way text reads and the ones with no width (a council
+        // and HBZALA, 2026-12-13).
+        Expect.same("a line is said in plain characters: a control of either set, a line or "
+            + "paragraph separator, a mark that turns the direction and one of no width "
+            + "are each said as a space",
+            pressed(20, "", "pi-here: a\u009bb\u2028c\u2029d\u202ee\u2066f\u200bg\ufeffh\u007fi"),
+            "refused | a b c d e f g h i");
         Expect.same("an older door's 1 and 3 are its word only where stderr's last line bears its "
             + "name; any other exit is a fault, whose line is all stderr bore, names kept, "
             + "or all stdout did, and cut with its whole length said",
             [pressed(1, "", "say-back: couldn't mark\npi-here: an older door refused"),
                 pressed(3, "out", "pi-here: an older door's cloud"),
                 pressed(1, "pi-here: on stdout", "SyntaxError: stood\tin\n\nNode.js v22\n"),
-                pressed(3, "", ""), pressed(1, "", "pi-here: first\nsay-back: last"),
-                pressed(1, undefined, undefined),
+                pressed(1, "", "pi-here: first\nsay-back: last"),
+                pressed(1, "", "Error: pi-here: threw"),
                 pressed(2, "out", "pi-here: back takes nothing"),
                 pressed(64, "", "say-back needs the door's path\n  try  say-back --help"),
                 pressed(127, "only stdout\nsaid this", ""), pressed("constructor", "", "x"),
+                pressed("constructor", "", "pi-here: x"),
                 pressed(9, "", "y".repeat(2400)).slice(2004)], [
                 "refused | an older door refused", "never | an older door's cloud",
-                "fault | SyntaxError: stood in | Node.js v22", "fault | ",
-                "fault | pi-here: first | say-back: last", "fault | ",
+                "fault | SyntaxError: stood in | Node.js v22",
+                "fault | pi-here: first | say-back: last", "fault | Error: pi-here: threw",
                 "fault | pi-here: back takes nothing",
                 "fault | say-back needs the door's path | try  say-back --help",
-                "fault | only stdout | said this", "fault | x", "yyyy (cut, of 2400 characters)"]);
+                "fault | only stdout | said this", "fault | x", "fault | pi-here: x",
+                "yyyy (cut, of 2400 characters)"]);
+        // The cut was held over one line alone, so one that bounded each
+        // line and never the whole passed; a fault that left nothing was
+        // written with nothing after the colon; and a program a signal
+        // ended read as one that couldn't be started (a council,
+        // 2026-12-13).
+        const stack = Array(60).fill("z".repeat(80)).join("\n");
+        const silent = "fault | it left nothing on stderr or stdout";
+        Expect.same("a fault's lines are cut as a whole, at two thousand characters and not "
+            + "one before; one that left nothing says so; and one a signal ended says that "
+            + "first, whatever it exited with and whatever it left",
+            [pressed(9, "", stack).slice(1997), pressed(9, "", "y".repeat(2000)).length,
+                pressed(9, "", "y".repeat(2001)).slice(2004),
+                pressed(3, "", ""), pressed(1, undefined, undefined),
+                pressed(20, "", "pi-here: nothing was marked", true),
+                pressed(-1, "", "", true)], [
+                " | zzzzzzzz (cut, of 4977 characters)", 2008, "yyyy (cut, of 2001 characters)",
+                silent, silent, "fault | a signal ended it; pi-here: nothing was marked",
+                "fault | a signal ended it; it left nothing on stderr or stdout"]);
+        Expect.same("a press found no door to ask only where it ended as say-back does for "
+            + "that", [69, 20, 1, "69"].map(code => AwayMark.doorless(code)),
+            [true, false, false, false]);
         const words = {
             holds: "holds", soundless: "soundless", asking: "asking", told: "told",
             refused: "refused"

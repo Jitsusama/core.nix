@@ -158,9 +158,11 @@
   #
   # Its row's press that says he is back is made over doors stood in, one
   # that isn't there, one that refuses, one that takes it, one asked wrongly,
-  # a program that can't be started and a machine that keeps no mark, and
-  # modules/quickshell/tests/marked-away-said.sh reads what the journal holds
-  # of each. That the door is looked for again each minute is read, not run.
+  # a program that can't be started, an older door that refuses under its
+  # name, a program that crashed with the same exit, a door gone by the time
+  # it is pressed, a program a signal ended and a machine that keeps no mark,
+  # and modules/quickshell/tests/marked-away-said.sh reads what the journal
+  # holds of each. That the door is looked for again each minute is read, not run.
   #
   # What the piece does given less is modules/quickshell/tests/
   # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
