@@ -79,7 +79,7 @@ src/link/weigh.rs 1
 src/machines.rs 118
 src/machines/tests/unanswered.rs 5
 src/made.rs 74
-src/main.rs 118
+src/main.rs 109
 src/main/sharing.rs 3
 src/main/tests/share_flags.rs 6
 src/networks/kept.rs 1
@@ -88,6 +88,7 @@ src/networks/made/read.rs 2
 src/networks/mod.rs 1
 src/networks/shown.rs 12
 src/networks/tests.rs 3
+src/node/agent_machines.rs 3
 src/node/asked_carry.rs 19
 src/node/asker.rs 27
 src/node/asks_carry.rs 10
@@ -111,7 +112,7 @@ src/node/hub.rs 3
 src/node/kept_told.rs 12
 src/node/line_kept.rs 31
 src/node/maker_reads.rs 1
-src/node/mod.rs 969
+src/node/mod.rs 964
 src/node/nowhere/mod.rs 8
 src/node/once.rs 2
 src/node/placed/chosen.rs 4

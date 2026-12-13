@@ -524,6 +524,10 @@ areas sharing one would hide one from a reader:
   make booked; a machine nobody booked is lent nothing; and the log
   says once when a line read ahead of a start's waits lends it
   nothing at its placing.
+- `agent_machines.rs`: the machines made for agents to share, as a
+  node is asked of them by either of the request's two words. It
+  answers each in the word it was asked in, key for key, and judges
+  an ask alike whichever word brought it.
 - `made_as_copies.rs`: a machine made under the name of the machine
   that keeps copies. A start whose make a provider names so is
   refused and the machine asked released, one the book holds from

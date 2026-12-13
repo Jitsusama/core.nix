@@ -68,6 +68,7 @@ use turns::{Asked, Turns};
 
 mod abreast;
 mod acted;
+mod agent_machines;
 mod arrival;
 mod asked_carry;
 mod asker;
@@ -15649,7 +15650,8 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Rooms { .. } => Err("rooms are answered by `rooms_asked`".to_owned()),
+            Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
+            Request::AgentMachines(_) => Err("answered by `machines_asked_later`".to_owned()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
@@ -19986,22 +19988,7 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// Names `machine` a room for agents to share, or takes it out, or
-    /// only says which machines are, as `act` asks, for whoever asks, as
-    /// [`Self::rooms_asked_by`] judges it.
-    async fn rooms_asked(&self, act: crate::wire::RoomsAct, machine: Option<String>) -> Reply {
-        // A session the person granted makes as the person, but names a
-        // room only as itself, so it opens no other agent's machine.
-        let who = if matches!(act, crate::wire::RoomsAct::List) {
-            String::new()
-        } else {
-            let asker = self.asker_of_a_make().await;
-            asker.granted.unwrap_or(asker.told)
-        };
-        self.rooms_asked_by(act, machine, &who).await
-    }
-
-    /// As [`Self::rooms_asked`], asked by `who`, as [`Self::asker_of_a_make`]
+    /// As [`Self::machines_asked`], asked by `who`, as [`Self::asker_of_a_make`]
     /// tells it, a granted session by its own address. This node writes
     /// `agent-rooms` as asked, and names a machine
     /// a room only where its own book holds it standing, made by this
@@ -26324,7 +26311,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
-        Ok(Request::Rooms { act, machine }) => shared.rooms_asked(act, machine).await.into(),
+        Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
+        Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::Spawned {
             pid,
             started,
@@ -27935,6 +27923,8 @@ mod tests {
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
     mod makers;
+    // And the machines made for agents, asked of by either word.
+    mod agent_machines;
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;
