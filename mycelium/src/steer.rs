@@ -12,6 +12,8 @@
 //! on its own machine: those lines are carried back, whole lines only, in
 //! their order, each end knowing how far it has by the file's length.
 
+mod answering;
+
 use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};

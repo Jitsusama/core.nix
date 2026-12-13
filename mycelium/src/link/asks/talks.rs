@@ -374,3 +374,39 @@ impl<S: Store> End<S> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use crate::link::steers::Following;
+
+    // A look on the person's list is answered from the machine the
+    // person is at, so its answer crosses a link to its session, and
+    // this end writes it there: the showing it names must be in what
+    // the session reads, or it refuses the answer as naming none.
+    #[test]
+    fn an_answer_the_other_end_carries_is_written_with_the_showing_it_names() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut following = Following::new(dir.path().to_owned());
+        let seen = json!({"act": "answer", "look": "look-1", "value": "seen", "raised": 3,
+                          "from": "joel", "at": "2026-12-13T00:56:57.024Z"});
+
+        following
+            .deliver("SAK9FZ", &seen, true)
+            .expect("an answer the other end checked is delivered");
+
+        let inbox = std::fs::read_dir(dir.path().join("SAK9FZ")).expect("its inbox is made");
+        let written: Vec<Value> = inbox
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+            .map(|entry| std::fs::read_to_string(entry.path()).expect("a steer reads"))
+            .map(|steer| serde_json::from_str(&steer).expect("a steer is JSON"))
+            .collect();
+        assert_eq!(
+            written,
+            [seen],
+            "the one steer written says all the answer said, its showing too"
+        );
+    }
+}
