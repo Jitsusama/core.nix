@@ -208,11 +208,15 @@ in
           description = ''
             The GiB in no chunk under which a night that packs the root's
             metadata chunks packs those over 40% full too, up to 70% full.
-            With that much or more in no chunk as packing begins it stops
+            With that much or more in no chunk as a step up to 40% full is
+            about to start, read again after a wait for someone, it stops
             at chunks 40% full, since the fuller a chunk, the more is
             written to hand back what it holds empty. Null packs up to 70%
-            full whatever is in no chunk, and 0 never packs the fuller
-            chunks.
+            full whatever is in no chunk. 0 never packs the fuller chunks,
+            and neither does a room no larger than a night wants in no
+            chunk before it packs at all: a tenth of the disk, 50 GiB at
+            the most. A disk that stops at 40% may begin packing each
+            night and find little to move, which is how it rests.
           '';
         };
       };

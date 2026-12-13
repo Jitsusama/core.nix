@@ -49,9 +49,10 @@
 # moves metadata, so what it hands back is paid for in writes, and what
 # systemd counts for the unit leaves out those the kernel makes for it.
 # A wait for someone between steps is none of that cost. Each step
-# that started says the same of itself, in MiB, so what a GiB handed
-# back costs in writes is known for each fullness: on 13 December a
-# laptop's night was written 67 GiB to hand back 5 GiB a copy.
+# whose chunks were read after it says the same of itself, in MiB, so
+# what a GiB handed back costs in writes is known for each fullness:
+# on 13 December a laptop's night was written 67 GiB to hand back
+# 5 GiB a copy.
 #
 # The fuller a chunk, the more of it is moved to free what it holds
 # empty. So a unit may name, as CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER,
@@ -59,8 +60,16 @@
 # too: with that much or more in no chunk a night packs only the
 # chunks up to 40% full, since a disk with room to spare gains little
 # from what the fuller ones hand back for their writes. It is judged
-# once, as packing begins, so a night says at its start how far it
-# goes; the few GiB the emptier steps hand back don't change it. A
+# as each step of chunks up to 40% full is about to start, so after
+# any wait for someone, which may be hours of their writes and has
+# the room read again; the night says which way it went, and again
+# where a later judging differs. Once a fuller step has begun, the
+# night packs on to 70%. A room no larger than packing itself wants
+# in no chunk, a tenth of the disk and 50 GiB at the most, never
+# packs the fuller chunks, as 0 never does: with less in no chunk a
+# night packs nothing. A disk that stops at 40% may be left chunks
+# that hold empty more than begins packing, so the next night begins
+# again and finds little to move: that is how such a disk rests. A
 # unit that names none packs up to 70% full whatever is in no chunk.
 #
 #   chunks-given-back MOUNT   MOUNT a Btrfs file system's mount point
@@ -553,7 +562,9 @@ step_ends() {
 # what the device was written as it ran: the chunks up to FULL% full,
 # which took WAS bytes before it. A step with nowhere to keep its
 # words ends the night before its btrfs starts, so none comes here
-# that didn't start. In MiB,
+# that didn't start; and one the night was ended under, or that
+# Btrfs gave no reading after, never comes here, its writes said in
+# the night's own line alone. In MiB,
 # since a step moves a few chunks and a tenth of a GiB would round
 # most of one away. The night's own line sums the steps; a step's
 # says what a GiB handed back cost at its fullness, which the room
@@ -973,14 +984,15 @@ balance_step() {
 # names in their place), the chunks left are 70% full or 06:00
 # came, and failed when no step finished or the last didn't. The
 # chunks left are 40% full instead where the unit names the GiB in no
-# chunk under which fuller ones are packed and as much is there as
-# packing begins, which the night says then and as it ends. It comes
+# chunk under which fuller ones are packed and as much is there as a
+# step up to 40% full is about to start, which the night says where
+# it differs from the last such judging and as it ends. It comes
 # back only where a wait for someone left too little in no chunk: less
 # than is wanted once they have gone, or under the floor with them
 # still there, which data chunks don't wait under.
 pack_metadata() {
   local empty spare keep full onward again before was reread ran=0 last=finished
-  local fullest=70 far="which is as far as they're packed"
+  local fullest=70 judged="" far="which is as far as they're packed"
   read_metadata
   empty=$((held - filled))
   spare=$((filled * over_percent / 100))
@@ -996,27 +1008,12 @@ pack_metadata() {
   fi
   echo "metadata chunks hold $((empty / gib)) GiB empty beside $((filled / gib)) GiB" \
     "of metadata, so they are packed"
-  if [ -n "$fuller_under" ]; then
-    if [ "$free" -ge $((fuller_under * gib)) ]; then
-      fullest=40
-      far+=" with $fuller_under GiB or more in no chunk"
-      echo "$((free / gib)) GiB is in no chunk, not under the $fuller_under below which" \
-        "metadata chunks over 40% full are packed too, so packing stops at those up to" \
-        "40% full"
-    else
-      echo "$((free / gib)) GiB is in no chunk, under the $fuller_under below which" \
-        "metadata chunks over 40% full are packed too, so packing goes on to those up to" \
-        "70% full"
-    fi
-  fi
   took=$held
   for full in 10 25 40 55 70; do
+    # Asked before any wait, so a night that packs no fuller chunk
+    # waits for nobody to go before it says so.
     if [ "$full" -gt "$fullest" ]; then
       break
-    fi
-    onward=", so the next step is tried"
-    if [ "$full" -eq "$fullest" ]; then
-      onward=""
     fi
     # A step ended for someone who came is run again once they have
     # gone: it finished nothing a fuller step should follow. So is one
@@ -1042,6 +1039,33 @@ pack_metadata() {
         if [ "$free" -lt "$want" ]; then
           return
         fi
+      fi
+      # Whether the fuller chunks are packed too, by the room as last
+      # read, which only a wait reads again: judged here and not as
+      # packing begins, since the first wait may be the longest. Not
+      # judged once a fuller step has begun, which the night then
+      # finishes.
+      if [ -n "$fuller_under" ] && [ "$full" -le 40 ]; then
+        fullest=70
+        if [ "$free" -ge $((fuller_under * gib)) ]; then
+          fullest=40
+        fi
+        if [ "$fullest" != "$judged" ]; then
+          judged=$fullest
+          if [ "$fullest" -eq 40 ]; then
+            echo "$((free / gib)) GiB is in no chunk, not under the $fuller_under below" \
+              "which metadata chunks over 40% full are packed too, so packing stops at" \
+              "those up to 40% full"
+          else
+            echo "$((free / gib)) GiB is in no chunk, under the $fuller_under below which" \
+              "metadata chunks over 40% full are packed too, so packing goes on to those" \
+              "up to 70% full"
+          fi
+        fi
+      fi
+      onward=", so the next step is tried"
+      if [ "$full" -eq "$fullest" ]; then
+        onward=""
       fi
       before=$empty
       was=$held
@@ -1093,6 +1117,9 @@ pack_metadata() {
   # The chunks left are at least 70% full, and packing fuller ones moves
   # most of the metadata to free little; or over 40% full on a disk
   # with the room in no chunk its unit names.
+  if [ "$fullest" -eq 40 ]; then
+    far+=" while $fuller_under GiB or more is in no chunk"
+  fi
   echo "$((empty / gib)) GiB is empty in metadata chunks after chunks up to $fullest% full," \
     "$far"
   exit 0

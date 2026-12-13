@@ -40,11 +40,13 @@ if [ -z "$wide" ] && [ "$kernel" = Linux ]; then
 fi
 
 # Runs the script on MOUNT with packing misnamed, in that locale, for
-# what it says to try: a refusal reads nothing of the mount.
+# what it says to try: a refusal reads nothing of the mount. Misnamed
+# as MISNAMED, a name and what it is set to, where a case says which.
 tries() {
   local status=0 but_mount=$((${#as_given[@]} - 1))
+  local misnamed=${2:-CHUNKS_GIVEN_BACK_PACKED_OVER=half}
   disk 950 50
-  LC_ALL=$wide CHUNKS_GIVEN_BACK_PACKED_OVER=half "${as_given[@]:0:but_mount}" "$1" \
+  LC_ALL=$wide env "$misnamed" "${as_given[@]:0:but_mount}" "$1" \
     >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
 }
@@ -314,6 +316,8 @@ expect_said "what packing left metadata chunks taking couldn't be read, and the 
   "a night that can't read the chunks after a step says so of the chunks"
 expect_said "under / was written 1.0 GiB during its steps" \
   "a night that can't read the chunks after a step says the writes it read"
+expect_unsaid "the step of metadata chunks" \
+  "a step whose chunks can't be read after it says no line of its own"
 
 # Btrfs failing outright after a step, and a night ended with a step
 # under way, leave the chunks unread as well: the reading before the
@@ -512,8 +516,20 @@ disk 950 50 "m10 21"
 metadata 48 22
 hold 2
 give
-expect_said_times 2 "$of_step 10% full left them taking" \
-  "a step ended for someone and the one run after them each say what they handed back"
+expect_said_once "$of_step 10% full left them taking 0 MiB less a copy, and the device under /" \
+  "a step ended for someone says it handed nothing back"
+expect_said_once "$of_step 10% full left them taking 21504 MiB less a copy, and the device" \
+  "the step run after someone went says what it handed back"
+expect_said_times 2 "was written 1124 MiB during it" \
+  "a step ended for someone and the one run after them say their own writes, not the wait's"
+
+# A step that hands back part of a GiB says it to the MiB.
+disk 950 50
+metadata 48 22
+echo "m10 $((gib + gib / 2)) 1 -" >>"$work/gives"
+give
+expect_said_once "$of_step 10% full left them taking 1536 MiB less a copy, and the device under" \
+  "a step that hands back a GiB and a half says so to the MiB"
 
 disk 950 50 "m10 20"
 metadata 48 22
@@ -527,7 +543,10 @@ expect_unsaid "$of_step" "a step of packing's that never started says nothing of
 # as packing begins a night packs up to 40% full, says why it goes no
 # further and ends as a night at 70% does. With less it packs as far
 # as any, and a unit that names none packs so whatever is in no
-# chunk, saying nothing of it.
+# chunk, saying nothing of it. The room is judged as each step up to
+# 40% full is about to start, so after any wait for someone, whose
+# writes may have taken it; once a fuller step has begun the night
+# packs on, and one that stops at 40% waits for nobody before it ends.
 disk 950 136 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
@@ -538,7 +557,7 @@ expect_said_once "metadata chunks over 40% full are packed too, so packing stops
   "packing that stops at chunks 40% full says so as it begins"
 expect_said_once "25 GiB is empty in metadata chunks after chunks up to 40% full, which is as" \
   "packing that stops at chunks 40% full says how far it went"
-expect_said_once "far as they're packed with 100 GiB or more in no chunk" \
+expect_said_once "far as they're packed while 100 GiB or more is in no chunk" \
   "packing that stops at chunks 40% full says why that is as far as it goes"
 expect_unsaid "70% full" "packing that stops at chunks 40% full says nothing of 70%"
 
@@ -556,7 +575,57 @@ expect_said_once "99 GiB is in no chunk, under the 100 below which metadata chun
   "packing that goes on to the fuller chunks says the room that has it do so"
 expect_said "which is as far as they're packed" \
   "packing that goes on to the fuller chunks ends as one whose unit names no room"
-expect_unsaid "or more in no chunk" "packing that went to 70% says no room kept it from more"
+expect_unsaid "or more is in no chunk" "packing that went to 70% says no room kept it from more"
+
+disk 950 136 "m10 1"
+metadata 48 22
+someone 1
+echo $((60 * gib)) >"$work/takes"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "a wait before the first step that leaves under the room named has packing go to 70%"
+expect_said_once "60 GiB is in no chunk, under the 100 below which" \
+  "the room is judged as it is read after a wait before the first step"
+expect_unsaid "136 GiB is in no chunk" "the room as the night began is judged by no step"
+
+disk 950 99 "m10 1"
+metadata 48 22
+someone 1
+echo $((120 * gib)) >"$work/takes"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 0 \
+  "a wait before the first step that leaves the room named has packing stop at 40%"
+expect_said_once "120 GiB is in no chunk, not under the 100 below which" \
+  "the room a wait left is the one that stops packing at 40%"
+
+disk 950 136 "m10 1"
+metadata 48 22
+hold 2
+echo $((60 * gib)) >"$work/takes"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m10 m25 m40 m55 m70 " 0 \
+  "a wait between two steps that leaves under the room named has packing go on to 70%"
+expect_said_once "136 GiB is in no chunk, not under the 100 below which" \
+  "packing judged before a wait says what it found then"
+expect_said_once "60 GiB is in no chunk, under the 100 below which" \
+  "packing judged again after a wait says what differs"
+expect_unsaid "or more is in no chunk" \
+  "packing that went on to 70% after a wait says no room kept it from more"
+
+disk 950 99 "m10 1" "m55 comes+1"
+metadata 48 22
+echo $((120 * gib)) >"$work/takes"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "a wait once a fuller step has begun leaves packing to go on to 70%"
+expect_unsaid "120 GiB is in no chunk" "the room isn't judged once a fuller step has begun"
+
+disk 950 136 "m10 1" "m40 comes+1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 0 "packing that stops at 40% as someone comes ends all the same"
+expect_unsaid "balancing waits for them to go" \
+  "packing that stops at 40% waits for nobody before it ends"
 
 disk 950 136 "m10 1"
 metadata 48 22
@@ -608,11 +677,30 @@ for named in ten "100 4" 0100 -1 1.5 1000000 " " "" $'100\n'; do
   expect_said "packs the fuller metadata chunks under a whole number of GiB in no chunk" \
     "fuller chunks packed under '$named' GiB says what the room is named by"
 done
+disk 950 136 "m10 1"
+metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=ten give
+expect "" 64 "fuller chunks packed under a word is refused by night too"
 expect_said "  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER was 'ten', not GiB up to 999999, written" \
   "fuller chunks packed under a word says what it was read as and what is taken"
 expect_said "  try  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 chunks-given-back /" \
   "fuller chunks packed under a word says a command to try"
+# Digits of another alphabet are no number, in a locale that reads
+# them as letters of its own: 100 as Arabic writes it.
+disk 950 136 "m10 1"
+metadata 48 22
+LC_ALL=$wide CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=$'\331\241\331\240\331\240' give
+expect "" 64 "fuller chunks packed under another alphabet's digits is refused"
+# Its line to try names the mount as the other refusal's does, and is
+# left out where a line can't hold the mount.
+tries "/mnt/\$(id)'s" CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=ten
+expect "" 64 "fuller chunks packed under a word is refused on a mount with marks in its name"
+expect_said "  try  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 chunks-given-back " \
+  "fuller chunks packed under a word says its own command to try on such a mount"
+expect_reads_back "/mnt/\$(id)'s"
+tries $'/mnt/a\n  try  b' CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=ten
+expect "" 64 "fuller chunks packed under a word is refused on a mount no line holds"
+expect_unsaid "  try  " "a mount no line holds is given no command to try by this refusal either"
 disk 950 136 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=999999 give
