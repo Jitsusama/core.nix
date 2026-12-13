@@ -5,21 +5,26 @@
 # here writes a record of a good row, one bad row and a good row written
 # after it, and holds that the bad row alone is left out: the two good rows
 # are on the page, in llms.txt, the twin and rows.json, the page after it has
-# its strip, the build ends 0, and standard error says the row, by its path or
-# by its place in the file where it has none, and why, in one line. The rows
-# are every way a row was found to fail the builder: no object, no path, name
-# or kind, a kind of no word, on a growing row or a kept one, for the site or
-# for a page of its own, pages that are no object, a page no file can be
-# named, a path that leads off the sites, NaN, an infinity, a lone surrogate
-# and a row nested past what a reader of rows.json takes. A page that can't
-# take its strip (a folder, one that isn't UTF-8, one with nowhere for it) is
-# said and passed over, its row still listed. Bad rows alone still write the
-# page. A bad row a declared row stands in for gives it its place and goes
-# unsaid, and a declared row that is bad itself fails the build with the
-# same words, before anything is written. Only a record that holds no list of
-# sites, or nests past what Python parses, stops the build, which keeps the
-# last one and says why. Every case runs, so one failure names each case that
-# fails.
+# its strip, the build ends 0, standard error says the row, by its path or
+# by its place in the file where it has none, and why, in one line, and the
+# home's own line counts it. The rows are every way a row was found to fail
+# the builder: no object, no path, name or kind, a kind of no word, on a
+# growing row or a kept one, for the site or for a page of its own, a kind
+# that is no text, pages that are anything but an object, a page no file can
+# be named, a page that is a file of the home's own, a path that leads off
+# the sites, NaN, an infinity, a lone surrogate and a row nested past what a
+# reader of rows.json takes, one level past the deepest that still builds.
+# What a line quotes of a row has each character that could move, break or
+# turn the line written as its escape, and is cut between characters. A page
+# that can't take its strip (a folder, one that isn't UTF-8, one with nowhere
+# for it) is said and passed over, its row still listed. A record whose rows
+# are all bad, or that can't be opened, keeps the last build, says so in one
+# line and fails, while one with no rows builds the home with nothing on it.
+# A bad row a declared row stands in for gives it its place and goes unsaid,
+# and a declared row that is bad itself fails the build with the same words,
+# before anything is written. A record that holds no list of sites, or nests
+# past what Python parses, keeps the last build, says why and ends 0. Every
+# case runs, so one failure names each case that fails.
 # usage: home-builds-past-a-bad-row.sh <python> <sources>
 set -euo pipefail
 
@@ -43,14 +48,17 @@ wren+=' "strip": true}'
 kinds="app, explainer, mock, proposal, record, test"
 # A sound row's opening, for each case to close with what is wrong in it.
 gull='{"path": "gull/", "name": "Gull", "kind": "mock"'
+# The row Nix declares in the cases that have one.
+echo '{"sites": [{"path": "grove/", "name": "The grove", "kind": "app", "when": "live"}]}' \
+  > "$work/declared.json"
 
 # Builds the home in $work/$1 from a record of Tern, the row $2 and Wren, in
 # that order, beside a page of Wren's that asks a strip. What it said on
-# standard output is kept in $work/$1.out and on standard error in $told. A
-# build that ended other than 0, or wrote no page, fails the case here in one
-# line and leaves $sound empty, since nothing more of it is worth saying.
+# standard output is kept in $said and on standard error in $told. A build
+# that ended other than 0, or wrote no page, fails the case here in one line
+# and leaves $sound empty, since nothing more of it is worth saying.
 built() {
-  local ended=0 said
+  local ended=0
   mkdir -p "$work/$1/wren"
   printf '<!doctype html>\n<body>\n<main></main>\n' > "$work/$1/wren/index.html"
   printf '{"sites": [\n%s,\n%s,\n%s\n]}\n' "$tern" "$2" "$wren" > "$work/$1/sites.json"
@@ -84,8 +92,8 @@ rest_built() {
 }
 
 # Holds that the row $2, every one of which says Gull, is left out alone of
-# the home built as $1, and that standard error says "home: $3: left out" and
-# no more.
+# the home built as $1, that standard error says "home: $3: left out" and no
+# more, and that the home's own line counts the one row and no other.
 left_out() {
   local listing
   built "$1" "$2"
@@ -97,8 +105,20 @@ left_out() {
     fi
   done
   [ "$told" = "home: $3: left out" ] || fail "$1: standard error said: $told"
+  [[ $said == *"; left out 1 row" ]] || fail "$1: the home's own line said: $said"
 }
 
+# Holds that the row $2 is listed with the rest in the home built as $1, and
+# that nothing is said of it.
+builds() {
+  built "$1" "$2"
+  [ -n "$sound" ] || return 0
+  rest_built "$1"
+  grep -q 'Gull' "$work/$1/rows.json" || fail "$1: the row was left out of rows.json"
+  [ -z "$told" ] || fail "$1: standard error said: $told"
+}
+
+builds "a sound row" "$gull}"
 left_out "a kind of no word" '{"path": "gull/", "name": "Gull", "kind": "tour"}' \
   "the row \"gull/\" has the kind \"tour\", which is none of $kinds"
 # Kept, it is the page itself that fails to write, not the lists after it.
@@ -107,6 +127,9 @@ left_out "a kind of no word, kept" \
   "the row \"gull/\" has the kind \"tour\", which is none of $kinds"
 left_out "a kind that is no text" '{"path": "gull/", "name": "Gull", "kind": 5}' \
   "the row \"gull/\" has the kind 5, which is none of $kinds"
+# A list can't be looked up in the table of kinds at all, as a number can.
+left_out "a kind that is a list" '{"path": "gull/", "name": "Gull", "kind": ["mock"]}' \
+  "the row \"gull/\" has the kind [\"mock\"], which is none of $kinds"
 left_out "no kind" '{"path": "gull/", "name": "Gull"}' 'the row "gull/" has no kind'
 left_out "no name" '{"path": "gull/", "what": "Gull.", "kind": "mock"}' \
   'the row "gull/" has no name'
@@ -117,12 +140,22 @@ left_out "a row that is no object" '"Gull"' \
   'row 2 of sites.json is "Gull", not an object with a path, a name and a kind'
 left_out "a row that is a list" '["Gull"]' \
   'row 2 of sites.json is ["Gull"], not an object with a path, a name and a kind'
-# The home's own line still says a stray path, as it did before each had a line.
+# A stray path is named once, on its own line, and the home's line counts it.
 plain="steps of letters, digits and -._~, none starting with a dot"
 left_out "a path off the sites" '{"path": "../gull/", "name": "Gull", "kind": "mock"}' \
   "row 2 of sites.json has the path \"../gull/\", no path of ours ($plain)"
-grep -q "; left out '../gull/', no path of ours\$" "$work/a path off the sites.out" ||
-  fail "a path off the sites: the home's own line no longer says it"
+[[ $said != *gull* ]] || fail "a path off the sites: the home's own line names it again: $said"
+
+# Each bad row is said by its own place, and the home's line counts them all.
+built "a second bad row" '{"name": "Gull", "kind": "mock"}, "Gull"'
+no_object='is "Gull", not an object with a path, a name and a kind: left out'
+want=$'home: row 2 of sites.json has no path: left out\n'
+want+="home: row 3 of sites.json $no_object"
+if [ -n "$sound" ]; then
+  rest_built "a second bad row"
+  [ "$told" = "$want" ] || fail "a second bad row: standard error said: $told"
+  [[ $said == *"; left out 2 rows" ]] || fail "a second bad row: the home's own line said: $said"
+fi
 
 # A page's kind is read only as its strip is written, after every list, so
 # the row stood in them all while the build failed and the pages after it
@@ -134,8 +167,38 @@ left_out "a page of no kind" \
   "the row \"gull/\" has the page \"more.html\" of the kind \"tour\", which is none of $kinds"
 left_out "pages that are no object" "$gull, \"pages\": [\"more.html\"]}" \
   'the row "gull/" has the pages ["more.html"], not an object giving each page its kind'
+# Pages that are there and are no object are no pages only where they are an
+# empty object: nothing else empty or false stands for one.
+for pages in '[]' '""' 0 false null; do
+  left_out "pages that are $pages" "$gull, \"pages\": $pages}" \
+    "the row \"gull/\" has the pages $pages, not an object giving each page its kind"
+done
+builds "pages that are an empty object" "$gull, \"pages\": {}}"
 left_out "a page no file can be named" "$gull, \"pages\": {\"a\u0000b\": \"test\"}}" \
   'the row "gull/" has the page "a\u0000b", a name no file can have'
+
+# A page that is a file the home itself writes or reads would take a strip
+# over the home's own work, or be listed as a site. The files are read from a
+# home just built, with its record, so one the home comes to write later is
+# held here too.
+for file in "$work/a sound row"/*; do
+  [ -f "$file" ] || continue
+  name=${file##*/}
+  left_out "a page that is the home's own $name" \
+    "$gull, \"strip\": true, \"pages\": {\"../$name\": \"test\"}}" \
+    "the row \"gull/\" has the home's own $name for its page \"../$name\""
+  ! grep -qs 'sites strip' "$work/a page that is the home's own $name/$name" ||
+    fail "a page that is the home's own $name: the home's own $name took a strip"
+done
+left_out "a row at the home's own page" \
+  '{"path": "index.html", "name": "Gull", "kind": "mock", "strip": true}' \
+  "the row \"index.html\" has the home's own index.html for its page"
+# A page is found as its strip would find it, so a link to the sites' folder
+# makes a site's own page the home's.
+mkdir -p "$work/a folder that is the sites' own"
+ln -s . "$work/a folder that is the sites' own/gull"
+left_out "a folder that is the sites' own" "$gull, \"strip\": true}" \
+  "the row \"gull/\" has the home's own index.html for its page"
 
 # What Python reads and no strict reader of rows.json does, which once kept
 # the whole record from being read.
@@ -150,6 +213,32 @@ left_out "a lone surrogate" "$gull, \"note\": \"\ud800\"}" \
 printf -v deep '%120s' ''
 left_out "a row nested past a reader's depth" "$gull, \"note\": ${deep// /[}${deep// /]}}" \
   'row 2 of sites.json nests past 100 levels, deeper than a strict reader of rows.json takes'
+# The bound itself: the row is the first level, so ninety-eight lists inside
+# it and the number the innermost holds make a hundred, and build; one list
+# more puts the number past it.
+printf -v bound '%98s' ''
+builds "a row nested to the bound" "$gull, \"note\": ${bound// /[}1${bound// /]}}"
+left_out "a row nested one past the bound" "$gull, \"note\": [${bound// /[}1${bound// /]}]}" \
+  'row 2 of sites.json nests past 100 levels, deeper than a strict reader of rows.json takes'
+
+# What a line quotes is read in a terminal or a log, so a character that
+# moves the cursor, breaks the line or turns its direction is written as its
+# escape: a control past the first thirty-two (DEL, a C1 control, NEL), a
+# line or paragraph separator, and a format character (a bidi override, an
+# isolate).
+for unseen in 007f 009b 0085 2028 2029 202e 2066; do
+  left_out "a kind holding U+$unseen" \
+    "{\"path\": \"gull/\", \"name\": \"Gull\", \"kind\": \"a\\u${unseen}b\"}" \
+    "the row \"gull/\" has the kind \"a\\u${unseen}b\", which is none of $kinds"
+done
+# A long value is cut after sixty characters as the record writes them, an
+# escape being one, so no escape is cut in two: the quote, fifty-eight
+# letters and the separator, whole.
+printf -v long '%58s' ''
+long=${long// /a}
+left_out "a long kind, cut after an escape" \
+  "{\"path\": \"gull/\", \"name\": \"Gull\", \"kind\": \"$long\\u2028bcd\"}" \
+  "the row \"gull/\" has the kind \"$long\\u2028..., which is none of $kinds"
 
 # Holds that the row $2, which asks a strip of a page that can't take one, is
 # listed in the home built as $1 with the rest, and that standard error says
@@ -178,69 +267,140 @@ unstripped "a page with nowhere for a strip" "$gull, \"strip\": true}" \
   '"gull/index.html"' \
   "it has no skip link and no <body> on a line of its own for one to follow"
 
-# Bad rows alone still write the page, with no bed on it, and every list.
-mkdir -p "$work/only"
+# Holds that the build of $1, its record set wrong over what is already in
+# $work/$1, keeps the last build: it ends other than 0, says nothing on
+# standard output, writes over no file, and standard error is the lines $2
+# and then "home: $3, so the last build stays" and no more, so no traceback.
+# $4 is the rows Nix declares, in a case that has them.
+stays() {
+  local ended=0 before after
+  before=$(cd "$work/$1" && find . -type f -printf '%p %T@\n' | sort)
+  "$python" "$sources/home.py" "$sources" "$work/$1" "$theme" ${4:+"$4"} \
+    > "$work/$1.out" 2> "$work/$1.said" || ended=$?
+  after=$(cd "$work/$1" && find . -type f -printf '%p %T@\n' | sort)
+  told=$(< "$work/$1.said")
+  said=$(< "$work/$1.out")
+  if [ "$ended" = 0 ]; then
+    fail "$1: the build ended 0: $said"
+  elif [ "$told" != "$2home: $3, so the last build stays" ]; then
+    fail "$1: standard error ended: ${told##*$'\n'}"
+  elif [ -n "$said" ]; then
+    fail "$1: standard output said: $said"
+  elif [ "$before" != "$after" ]; then
+    fail "$1: the last build was written over"
+  fi
+}
+
+# Bad rows alone would leave a home with nothing on it where it listed sites
+# a minute ago, which is worse than a stale one. The last build stays, each
+# row is still said, and the build fails, so its service shows it.
+built "bad rows alone" "$gull}"
 echo '{"sites": ["Gull", {"path": "gull/", "name": "Gull", "kind": "tour"}]}' \
-  > "$work/only/sites.json"
-only=0
-"$python" "$sources/home.py" "$sources" "$work/only" "$theme" > "$work/only.out" \
-  2> "$work/only.said" || only=$?
-page=$work/only/index.html
-said=$(< "$work/only.out")
-told=$(grep -c ': left out$' "$work/only.said") || true
-if [ "$only" != 0 ]; then
-  fail "bad rows alone: the build ended $only"
+  > "$work/bad rows alone/sites.json"
+rows="home: row 1 of sites.json $no_object"$'\n'
+rows+="home: the row \"gull/\" has the kind \"tour\", which is none of $kinds: left out"$'\n'
+stays "bad rows alone" "$rows" "no row of sites.json can be read"
+# The rows Nix declares don't make such a record good, nor does a bad row one
+# of them stands in for count as read.
+mkdir -p "$work/bad rows beside declared ones"
+echo '{"sites": [{"path": "./grove/", "kind": "tour"}, "Gull"]}' \
+  > "$work/bad rows beside declared ones/sites.json"
+rows="home: row 2 of sites.json $no_object"$'\n'
+stays "bad rows beside declared ones" "$rows" "no row of sites.json can be read" \
+  "$work/declared.json"
+# A record that can't be opened is said in one line, with its path and the
+# system's own reason, never a traceback.
+built "a record that can't be opened" "$gull}"
+rm "$work/a record that can't be opened/sites.json"
+mkdir "$work/a record that can't be opened/sites.json"
+stays "a record that can't be opened" "" \
+  "$work/a record that can't be opened/sites.json can't be opened (Is a directory)"
+
+# A record with no rows at all is no slip: it builds the home with nothing
+# on it, and every list.
+mkdir -p "$work/no rows"
+echo '{"sites": []}' > "$work/no rows/sites.json"
+none=0
+"$python" "$sources/home.py" "$sources" "$work/no rows" "$theme" > "$work/no rows.out" \
+  2> "$work/no rows.said" || none=$?
+page="$work/no rows/index.html"
+said=$(< "$work/no rows.out")
+told=$(< "$work/no rows.said")
+if [ "$none" != 0 ]; then
+  fail "no rows: the build ended $none: ${told##*$'\n'}"
 elif [ ! -f "$page" ]; then
-  fail "bad rows alone: no page was written: $said"
+  fail "no rows: no page was written: $said"
 elif ! grep -q '0 growing' "$page" || grep -q 'class="bed"' "$page"; then
-  fail "bad rows alone: the page isn't the home with nothing on it"
-elif [ ! -f "$work/only/llms.txt" ] || [ ! -f "$work/only/rows.json" ]; then
-  fail "bad rows alone: the page was written without its lists"
-elif [ "$told" != 2 ]; then
-  fail "bad rows alone: $told of the two rows were said"
+  fail "no rows: the page isn't the home with nothing on it"
+elif [ ! -f "$work/no rows/llms.txt" ] || [ ! -f "$work/no rows/rows.json" ]; then
+  fail "no rows: the page was written without its lists"
+elif [ -n "$told" ]; then
+  fail "no rows: standard error said: $told"
 fi
+
+# Holds that the home built as $1 from the record $2, beside the grove Nix
+# declares, lists $3 in llms.txt, in that order, and says nothing on standard
+# error.
+stood_in() {
+  local ended=0 listed
+  mkdir -p "$work/$1"
+  printf '%s\n' "$2" > "$work/$1/sites.json"
+  "$python" "$sources/home.py" "$sources" "$work/$1" "$theme" "$work/declared.json" \
+    > "$work/$1.out" 2> "$work/$1.said" || ended=$?
+  said=$(< "$work/$1.out")
+  told=$(< "$work/$1.said")
+  listed=$(grep -so '^- \[[^]]*\]' "$work/$1/llms.txt" | tr '\n' ' ') || true
+  if [ "$ended" != 0 ]; then
+    fail "$1: the build ended $ended: ${told##*$'\n'}"
+  elif [ ! -f "$work/$1/llms.txt" ]; then
+    fail "$1: nothing was built: $said"
+  elif [ "$listed" != "$3" ]; then
+    fail "$1: the declared row isn't in its place: $listed"
+  elif [ -n "$told" ]; then
+    fail "$1: standard error said: $told"
+  fi
+}
 
 # A recorded row a declared row stands in for is never read, only its place
 # taken, so what is wrong in it stops nothing and is no one's to be told.
-mkdir -p "$work/stood in"
-printf '{"sites": [%s, {"path": "./grove/", "kind": "tour"}, %s]}\n' "$tern" "$wren" \
-  > "$work/stood in/sites.json"
-echo '{"sites": [{"path": "grove/", "name": "The grove", "kind": "app", "when": "live"}]}' \
-  > "$work/declared.json"
-stood=0
-"$python" "$sources/home.py" "$sources" "$work/stood in" "$theme" "$work/declared.json" \
-  > "$work/stood in.out" 2> "$work/stood in.said" || stood=$?
-said=$(< "$work/stood in.out")
-told=$(< "$work/stood in.said")
-listed=$(grep -so '^- \[[^]]*\]' "$work/stood in/llms.txt" | tr '\n' ' ') || true
-if [ "$stood" != 0 ]; then
-  fail "a bad row a declared row stands in for: the build ended $stood: ${told##*$'\n'}"
-elif [ ! -f "$work/stood in/llms.txt" ]; then
-  fail "a bad row a declared row stands in for: nothing was built: $said"
-elif [ "$listed" != "- [Tern] - [The grove] - [Wren] " ]; then
-  fail "a bad row a declared row stands in for: the declared row isn't in its place: $listed"
-elif [ -n "$told" ]; then
-  fail "a bad row a declared row stands in for: standard error said: $told"
-fi
+stood_in "a bad row a declared row stands in for" \
+  "{\"sites\": [$tern, {\"path\": \"./grove/\", \"kind\": \"tour\"}, $wren]}" \
+  "- [Tern] - [The grove] - [Wren] "
+# Alone in the record, it leaves no row unread, so the home is built.
+stood_in "a lone bad row a declared row stands in for" \
+  '{"sites": [{"path": "./grove/", "kind": "tour"}]}' "- [The grove] "
+
+# Holds that the rows $2, declared as Nix's, fail the build of $1 before it
+# writes anything, its last line on standard error ending "the declared rows
+# can't be listed: $3".
+undeclared() {
+  local ended=0 written
+  mkdir -p "$work/$1"
+  printf '%s\n' "$2" > "$work/$1.json"
+  "$python" "$sources/home.py" "$sources" "$work/$1" "$theme" "$work/$1.json" \
+    > /dev/null 2> "$work/$1.said" || ended=$?
+  told=$(tail -n 1 "$work/$1.said")
+  written=$(ls -A "$work/$1")
+  if [ "$ended" = 0 ]; then
+    fail "$1: the build went on"
+  elif [[ $told != *"the declared rows can't be listed: $3" ]]; then
+    fail "$1: it failed saying: $told"
+  elif [ -n "$written" ]; then
+    fail "$1: it failed after writing $written"
+  fi
+}
 
 # A declared row is Nix's own, so one the home can't list is the build's
 # fault rather than a row to leave out: it fails before anything is written,
-# saying which row and why.
-mkdir -p "$work/declared wrong"
-echo '{"sites": [{"path": "grove/", "name": "The grove", "kind": "tour"}]}' > "$work/wrong.json"
-wrong=0
-"$python" "$sources/home.py" "$sources" "$work/declared wrong" "$theme" "$work/wrong.json" \
-  > /dev/null 2> "$work/wrong.said" || wrong=$?
-told=$(tail -n 1 "$work/wrong.said")
-written=$(ls -A "$work/declared wrong")
-want="the declared rows can't be listed: the row \"grove/\" has the kind \"tour\", which is"
-if [ "$wrong" = 0 ]; then
-  fail "a declared row of no kind: the build went on"
-elif [[ $told != *"$want none of $kinds" ]]; then
-  fail "a declared row of no kind: it failed saying: $told"
-elif [ -n "$written" ]; then
-  fail "a declared row of no kind: it failed after writing $written"
-fi
+# saying which row, by its path or by its place among them, and why.
+undeclared "a declared row of no kind" \
+  '{"sites": [{"path": "grove/", "name": "The grove", "kind": "tour"}]}' \
+  "the row \"grove/\" has the kind \"tour\", which is none of $kinds"
+undeclared "a declared row with an empty name" \
+  '{"sites": [{"path": "grove/", "name": "", "kind": "app"}]}' 'the row "grove/" has no name'
+undeclared "a declared row with no path" \
+  '{"sites": [{"path": "grove/", "name": "The grove", "kind": "app"}, {"name": "Gull"}]}' \
+  'declared row 2 has no path'
 
 # Holds that the record $2 is no row's fault: the build of $1 ends 0, writes
 # nothing, and says why in the words a record that can't be read always had,
