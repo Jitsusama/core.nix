@@ -92,6 +92,10 @@ PACE_MS = 6000
 # AGAIN) while the page stays connected to it, so a daemon back is live well
 # inside this.
 BACK_MS = 12000
+# The server holds back a reason that changes again inside ten seconds of the last change
+# it told (upstream.rs's RESTATED), and weighs it anew at each try, two seconds apart, so
+# a second change of reason is on the page well inside this.
+RESTATED_MS = 20000
 GIB = 1 << 30
 # What the day's hold says: how full the disk is, and how it stands to your line.
 SAID = "69.2% full · 7.6 GiB under your line"
@@ -1878,9 +1882,11 @@ def test_a_page_open_where_the_socket_isnt_there_follows_it_to_refusing_and_gone
     # comes to be there with no listener behind it, as one left by a daemon started by
     # hand and killed, refuses, and the page says a daemon that isn't answering and why,
     # and no longer where to look for a socket. Gone again, it is a socket that isn't
-    # there. This is not a unit started whose daemon doesn't answer: systemd holds that
-    # unit's socket and takes the connection, the server's try doesn't end while it is
-    # held, and the page isn't told (modules/local-sites/src/upstream.rs).
+    # there, told late: the server holds back a reason that changes again inside ten
+    # seconds of the last it told. This is not a unit started whose daemon doesn't answer:
+    # systemd holds that unit's socket and takes the connection, the server's try doesn't
+    # end while it is held, and the server tells the page so after five seconds in words
+    # of its own, which no case here reads (modules/local-sites/src/upstream.rs).
     comes = tmp_path / "comes.sock"
     with unheard_at(browser, tmp_path, comes, size) as (opened, _):
         page = opened.page
@@ -1900,7 +1906,7 @@ def test_a_page_open_where_the_socket_isnt_there_follows_it_to_refusing_and_gone
         comes.unlink()
         expect(
             page.locator("#lede"), "the page went on saying a socket that is gone isn't answering"
-        ).to_have_text(NO_SOCKET, timeout=BACK_MS)
+        ).to_have_text(NO_SOCKET, timeout=RESTATED_MS)
         none_here(page, "No daemon to reach here.")
         # The probe counts every shift since the load, so the whole way there and back.
         opened.holds_every_pixel()
