@@ -20,16 +20,10 @@ work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 file=$work/config.json
 
-# Runs the activation over the config at $1, as a switch does, keeping
-# what it says.
-activate() {
-  bash "$laid" "$1" 2> "$work/said"
-}
-
-# Holds that the activation stops over the config at $1, which is $2, and
-# ends what it says by the mend.
+# Holds that the activation, run over the config at $1 as a switch runs
+# it, stops, where that config is $2, and ends what it says by the mend.
 stops() {
-  if activate "$1"; then
+  if bash "$laid" "$1" 2> "$work/said"; then
     echo "a switch ended as done over a config that $2, which holds no row" \
       "this machine declares: stop it in modules/pi/harness-settings.nix"
     exit 1
@@ -86,7 +80,7 @@ left=$(find "$work" -name 'config.json.*')
 rows='.sections.workplace.hidden == [{"home": ".local/state/tideline/"}]'
 for before in '{"version":1}' '   ' ''; do
   printf '%s\n' "$before" > "$file"
-  activate "$file" || {
+  bash "$laid" "$file" 2> "$work/said" || {
     said=$(< "$work/said")
     echo "a switch stopped over a config it could lay the rows in ($before): $said"
     exit 1
