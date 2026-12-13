@@ -12,8 +12,8 @@
 //! that he saw nothing of it. A fault of the machine's that kept the
 //! file from opening ended the ask for good too (a council,
 //! 2026-12-13). The journal is told of such a file at the level of
-//! whose fault it is, and by how it stands with the asks held where
-//! a yes's two readings of it differ.
+//! whose fault it is, and where one alone of a yes's two readings
+//! couldn't be made, of which that was.
 
 use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::Ordering;
@@ -30,7 +30,7 @@ const MOST: usize = 64 * 1024;
 const TOO_BIG: &str = "not an ask: its file is too big";
 
 /// What a yes is told where its ask's file can't be read.
-const UNREADABLE: &str = "its file can't be read";
+pub(super) const UNREADABLE: &str = "its file can't be read";
 
 /// An ask's `words` with blanks after them, `bytes` long in all,
 /// which read as the same ask.
@@ -48,17 +48,6 @@ impl Stood {
         (said("state"), said("why"))
     }
 
-    /// Each line the journal was told that holds `words`.
-    fn told_holding(&self, words: &str) -> Vec<String> {
-        self.told
-            .lock()
-            .expect("the lines told are held by a thread that failed")
-            .iter()
-            .filter(|line| line.contains(words))
-            .cloned()
-            .collect()
-    }
-
     /// Each line the journal was told of a file that couldn't be
     /// read at a yes.
     fn told_unread(&self) -> Vec<String> {
@@ -72,6 +61,24 @@ impl Stood {
                 .expect("the ask is JSON");
         said["asked_ms"].as_i64().expect("the ask says when") + WAITS_MS + 1
     }
+
+    /// Makes the asks' folder no folder, which opening any file in
+    /// it fails for in words of its own, a fault no ask lays on its
+    /// own file. Answers what puts the folder back.
+    fn no_folder(&self) -> impl FnOnce() + Send + 'static {
+        let (asks, away) = (self.folder.join("asks"), self.folder.join("asks.away"));
+        std::fs::rename(&asks, &away).expect("the asks' folder is moved away");
+        std::fs::write(&asks, "no folder").expect("a file stands where the folder did");
+        move || {
+            std::fs::remove_file(&asks).expect("the file where the folder stood is taken away");
+            std::fs::rename(&away, &asks).expect("the asks' folder is put back");
+        }
+    }
+}
+
+/// The system's words for a file whose folder is no folder.
+fn no_folder_said() -> String {
+    std::io::Error::from_raw_os_error(libc::ENOTDIR).to_string()
 }
 
 #[test]
@@ -197,17 +204,12 @@ fn a_yes_to_an_ask_whose_file_cant_be_opened_ends_nothing_and_a_later_yes_runs_i
 #[test]
 fn a_yes_to_an_ask_whose_file_a_fault_of_the_machines_keeps_shut_warns_the_journal() {
     // A fault no asker lays on its own file by a mode or a lease is
-    // the machine's, and the journal is warned of it. The asks'
-    // folder is made no folder here, which opening any file in it
-    // fails for in words of its own.
+    // the machine's, and the journal is warned of it.
     let stood = Stood::with_an_ask("unopened-fault");
     let yes = stood.yes();
-    let (asks, away) = (stood.folder.join("asks"), stood.folder.join("asks.away"));
-    std::fs::rename(&asks, &away).expect("the asks' folder is moved away");
-    std::fs::write(&asks, "no folder").expect("a file stands where the folder did");
+    let back = stood.no_folder();
     let answer = stood.engine.release(&yes);
-    std::fs::remove_file(&asks).expect("the file where the folder stood is taken away");
-    std::fs::rename(&away, &asks).expect("the asks' folder is put back");
+    back();
     assert_eq!(
         answer["error"]["message"].as_str(),
         Some(UNREADABLE),
@@ -218,7 +220,7 @@ fn a_yes_to_an_ask_whose_file_a_fault_of_the_machines_keeps_shut_warns_the_journ
         [format!(
             "<4>secret-asks: {}'s file can't be read at a yes: {}",
             stood.id,
-            std::io::Error::from_raw_os_error(libc::ENOTDIR)
+            no_folder_said()
         )],
         "what the journal is warned of an ask's file a fault of the machine's kept shut"
     );
@@ -230,12 +232,54 @@ fn a_yes_to_an_ask_whose_file_a_fault_of_the_machines_keeps_shut_warns_the_journ
 }
 
 #[test]
-fn a_yes_whose_asks_file_opens_once_it_was_read_is_told_it_changed_and_what_kept_it_shut() {
+fn a_yes_whose_asks_folder_is_shut_warns_the_journal_of_a_fault_no_ask_laid_on_itself() {
+    // A right refused says nothing of where: told by its number
+    // alone, the asks' folder shut to the daemon refused every yes
+    // at notice, as each ask's own doing, where the machine's day
+    // doesn't read (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("folder-shut");
+    let yes = stood.yes();
+    let asks = stood.folder.join("asks");
+    let takes = |mode: u32| {
+        std::fs::set_permissions(&asks, std::fs::Permissions::from_mode(mode))
+            .expect("the asks' folder takes its mode");
+    };
+    takes(0o000);
+    let opened = std::fs::File::open(stood.file());
+    let answer = stood.engine.release(&yes);
+    takes(0o700);
+    let why = opened
+        .expect_err(
+            "a file in a folder of mode 000 opens here, so this case proves nothing: run it \
+             as an account that may not read every file, with its temporary folder on a \
+             filesystem that holds modes",
+        )
+        .to_string();
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes to an ask whose folder is shut: {answer}"
+    );
+    assert_eq!(
+        stood.told_holding("'s file c"),
+        [format!(
+            "<4>secret-asks: {}'s file can't be read at a yes: {why}",
+            stood.id
+        )],
+        "what the journal is warned of an ask's file in a folder shut to the daemon"
+    );
+}
+
+#[test]
+fn a_yes_whose_asks_file_opens_once_it_was_read_is_told_it_cant_be_read_and_of_no_change() {
     // A fault that clears between a yes's two readings leaves them
-    // unlike, and the yes is told the ask changed, which has him
-    // read it again: the next yes reads it whole. The journal was
-    // told the file had changed, though nobody wrote it, and what
-    // kept it shut was written nowhere (two councils, 2026-12-13).
+    // unlike, and nothing was written. Told the ask changed, he
+    // looked for a difference nobody made and the day's readings
+    // counted one; the journal held that the file had changed, and
+    // then that it could now be read, whatever the second reading
+    // found (three councils, 2026-12-13). The yes is answered as
+    // one to a file that can't be read, which is true of it as it
+    // began, and the next reads the file whole.
     let stood = Stood::with_an_ask("unopened-opens");
     let yes = stood.yes();
     let why = stood.shut();
@@ -246,7 +290,11 @@ fn a_yes_whose_asks_file_opens_once_it_was_read_is_told_it_changed_and_what_kept
     });
     let answer = stood.engine.release(&yes);
     assert_eq!(
-        answer["error"]["code"], "changed",
+        (
+            answer["error"]["code"].as_str(),
+            answer["error"]["message"].as_str()
+        ),
+        (Some("failed"), Some(UNREADABLE)),
         "a yes whose ask's file opened once it was read: {answer}"
     );
     assert_eq!(
@@ -254,21 +302,18 @@ fn a_yes_whose_asks_file_opens_once_it_was_read_is_told_it_changed_and_what_kept
         "",
         "an answer was written for an ask whose file opened once a yes had read it"
     );
-    stood.read_nothing();
+    let told = stood.read_nothing();
+    assert!(
+        !told.contains("ASK_OUTCOME=changed"),
+        "the day's readings count a change where a file only opened between a yes's two \
+         readings: {told}"
+    );
     assert_eq!(
-        (
-            stood.told_holding("as a yes"),
-            stood.told_unread(),
-            stood.told_holding("changed as a yes read it")
-        ),
-        (
-            vec![format!(
-                "<5>secret-asks: {}'s file couldn't be read as a yes began, and can now: {why}",
-                stood.id
-            )],
-            Vec::new(),
-            Vec::new()
-        ),
+        stood.told_holding("'s file c"),
+        [format!(
+            "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
+            stood.id
+        )],
         "what the journal is told of a file that opened between a yes's two readings"
     );
     let answer = stood.engine.release(&stood.yes());
@@ -276,6 +321,143 @@ fn a_yes_whose_asks_file_opens_once_it_was_read_is_told_it_changed_and_what_kept
         answer["releasing"], true,
         "the next yes to an ask whose file opened once a yes had read it: {answer}"
     );
+}
+
+#[test]
+fn a_fault_of_the_machines_that_clears_between_a_yess_two_readings_is_warned_of_as_it_was() {
+    // The order that line is written for, which no case laid: laid
+    // by an asker's mode alone, the line passed said at notice
+    // whatever the fault was (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("fault-clears");
+    let yes = stood.yes();
+    stood.once_read(stood.no_folder());
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes whose ask's folder was no folder as it began: {answer}"
+    );
+    assert_eq!(
+        stood.told_holding("'s file c"),
+        [format!(
+            "<4>secret-asks: {}'s file couldn't be read as a yes began: {}",
+            stood.id,
+            no_folder_said()
+        )],
+        "what the journal is warned of a fault of the machine's that cleared between a yes's \
+         two readings"
+    );
+    let answer = stood.engine.release(&stood.yes());
+    assert_eq!(
+        answer["releasing"], true,
+        "the next yes to an ask whose folder stands again: {answer}"
+    );
+}
+
+#[test]
+fn two_unlike_faults_at_a_yess_two_readings_are_each_told_at_its_own_level() {
+    // The second alone was told, so a fault of the machine's at the
+    // first, as no descriptor left, was written nowhere where the
+    // file was also shut by its asker (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("two-faults");
+    let yes = stood.yes();
+    let why = stood.shut();
+    stood.once_read(stood.no_folder());
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes whose two readings failed for unlike faults: {answer}"
+    );
+    assert_eq!(
+        stood.told_holding("'s file c"),
+        [
+            format!(
+                "<4>secret-asks: {}'s file couldn't be read as a yes began: {}",
+                stood.id,
+                no_folder_said()
+            ),
+            format!(
+                "<5>secret-asks: {}'s file can't be read at a yes: {why}",
+                stood.id
+            )
+        ],
+        "what the journal is told of a yes's two readings that failed for unlike faults"
+    );
+}
+
+#[test]
+fn a_file_shut_as_a_yes_began_and_gone_or_no_file_by_its_second_reading_isnt_said_to_open() {
+    // The journal was told such a file could now be read: of one
+    // taken away, and of a link put where it stood (a council,
+    // 2026-12-13).
+    for (name, linked) in [("shut-gone", false), ("shut-linked", true)] {
+        let stood = Stood::with_an_ask(name);
+        let yes = stood.yes();
+        let why = stood.shut();
+        let file = stood.file();
+        stood.once_read(move || {
+            std::fs::remove_file(&file).expect("the ask's file is taken away");
+            if linked {
+                std::os::unix::fs::symlink("nowhere", &file)
+                    .expect("a link is put where the ask's file stood");
+            }
+        });
+        let answer = stood.engine.release(&yes);
+        assert_eq!(
+            answer["error"]["message"].as_str(),
+            Some(UNREADABLE),
+            "a yes whose ask's file was shut as it began and no file after ({name}): {answer}"
+        );
+        assert_eq!(
+            stood.told_holding("'s file c"),
+            [format!(
+                "<5>secret-asks: {}'s file couldn't be read as a yes began: {why}",
+                stood.id
+            )],
+            "what the journal is told of a file shut as a yes began and no file after ({name})"
+        );
+        stood.read_nothing();
+    }
+}
+
+#[test]
+fn a_yes_at_a_locked_screen_whose_two_readings_differ_by_a_shut_file_is_told_it_is_locked() {
+    // No yes is weighed at a locked screen. A file that opened
+    // between the two readings was written to the journal before
+    // the lock was asked of, by a key nobody at the desk pressed,
+    // and no case laid a file shut between them there (a council,
+    // 2026-12-13).
+    for (name, opens) in [("locked-opens", true), ("locked-shuts", false)] {
+        let stood = Stood::with_an_ask(name);
+        let yes = stood.yes();
+        if opens {
+            stood.shut();
+        }
+        let file = stood.file();
+        let mode = if opens { 0o600 } else { 0o000 };
+        stood.once_read(move || {
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode))
+                .expect("the ask's file takes its mode");
+        });
+        stood.locked.store(true, Ordering::SeqCst);
+        let answer = stood.engine.release(&yes);
+        assert_eq!(
+            answer["error"]["said"].as_str(),
+            Some(stood.words.fill("locked", &[]).as_str()),
+            "a yes at a locked screen whose two readings differ by a shut file ({name}): {answer}"
+        );
+        let told = stood.read_nothing();
+        assert!(
+            told.contains("ASK_OUTCOME=locked\n"),
+            "the journal isn't told such a yes met a locked screen ({name}): {told}"
+        );
+        assert_eq!(
+            stood.told_holding("'s file c"),
+            Vec::<String>::new(),
+            "the journal is told of an ask's file at a yes that met a locked screen ({name})"
+        );
+    }
 }
 
 #[test]
