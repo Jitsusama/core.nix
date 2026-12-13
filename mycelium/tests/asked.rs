@@ -256,6 +256,38 @@ fn needs_help_names_the_machine_as_what_says_and_uses_its_cores_and_memory() {
     }
 }
 
+/// A sprout is weighed by a taint it tolerates only where the node
+/// reads the word, and a session learns the key from the machine
+/// that refused it, so the flag's help says what a key is, where it
+/// is said, and what a node from before the option does.
+#[test]
+fn sprouts_help_says_what_tolerating_a_taint_asks_and_what_an_older_node_does() {
+    let help = help_of(&["sprout", "--help"]);
+    assert!(
+        help.contains(
+            "A taint of the machine it starts on that the work doesn't mind, by its key, \
+             such as `on-battery`, as for `place`; given again for each"
+        ),
+        "says what a key is and that each is given by itself: {help}"
+    );
+    assert!(
+        help.contains(
+            "A machine that takes only work tolerating a key says the key where it \
+             refuses a sprout that names it"
+        ),
+        "says where a session learns the key: {help}"
+    );
+    // Read with the end of the sentence before it, since the help of
+    // `--quest` says the same of its own option.
+    assert!(
+        help.contains(
+            "a sprout that names it. A node older than the option starts nothing for it, \
+             and this command says so"
+        ),
+        "says, of this option, what a node from before it does: {help}"
+    );
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {
