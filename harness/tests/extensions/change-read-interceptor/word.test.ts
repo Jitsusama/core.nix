@@ -57,7 +57,7 @@ describe("a watch for word of a change", () => {
 		expect(word.heard(), "whether the node told of it").toBe(true);
 		expect(
 			stage.jobs.started.map(({ kind, label }) => ({ kind, label })),
-		).toEqual([{ kind: "sense", label: "word of shop/world#12" }]);
+		).toEqual([{ kind: "sense", label: "word of tideline/skiff#12" }]);
 		expect(stage.jobs.outcomes).toEqual([]);
 	});
 
@@ -80,7 +80,7 @@ describe("a watch for word of a change", () => {
 		expect(stage.jobs.outcomes).toEqual([
 			{
 				summary:
-					"Word of shop/world#12 from the machine's node (2026-12-05T17:00:42Z): checks failing, state open, merge queue none. Nothing watches it for this session now: read it once for the rest.",
+					"Word of tideline/skiff#12 from the machine's node (2026-12-05T17:00:42Z): checks failing, state open, merge queue none. Nothing watches it for this session now: read it once for the rest.",
 			},
 		]);
 		expect(stage.senses.live(), "the senses still said").toEqual([]);
@@ -190,7 +190,7 @@ describe("a watch for word of a change", () => {
 		});
 
 		expect(stage.jobs.outcomes[0]?.summary).toBe(
-			"Word of shop/world#12 from the machine's node (2026-12-05T17:01:00Z): checks unknown, state unknown, merge queue unknown. Nothing watches it for this session now: read it once for the rest.",
+			"Word of tideline/skiff#12 from the machine's node (2026-12-05T17:01:00Z): checks unknown, state unknown, merge queue unknown. Nothing watches it for this session now: read it once for the rest.",
 		);
 	});
 
@@ -221,7 +221,7 @@ describe("a watch for word of a change", () => {
 		watched.heard.word({ ...record(), told: [], unread: 1 });
 
 		expect(stage.jobs.outcomes[0]?.summary).toBe(
-			"The machine's node has word of shop/world#12 that can't be read here. Read it yourself; nothing watches it for this session now.",
+			"The machine's node has word of tideline/skiff#12 that can't be read here. Read it yourself; nothing watches it for this session now.",
 		);
 	});
 
@@ -325,7 +325,7 @@ describe("a watch where nothing tells", () => {
 		expect(stage.jobs.outcomes).toEqual([
 			{
 				summary:
-					"Nothing on this machine tells of shop/world#12 any more. It last stood at checks pending, state open, merge queue none (2026-12-05T17:00:07Z). Read it yourself when it matters.",
+					"Nothing on this machine tells of tideline/skiff#12 any more. It last stood at checks pending, state open, merge queue none (2026-12-05T17:00:07Z). Read it yourself when it matters.",
 			},
 		]);
 		expect(stage.ends).toEqual(["told"]);
@@ -347,7 +347,7 @@ describe("a watch where nothing tells", () => {
 		stage.clock.advance(REARM_EVERY_MS);
 
 		expect(stage.jobs.outcomes[0]?.summary).toContain(
-			"Nothing on this machine tells of shop/world#12 any more.",
+			"Nothing on this machine tells of tideline/skiff#12 any more.",
 		);
 		expect(stage.senses.watches).toHaveLength(REARM_MS / REARM_EVERY_MS);
 		expect(stage.clock.waiting(), "timers left waiting").toBe(0);
@@ -427,7 +427,7 @@ describe("a watch where nothing tells", () => {
 		expect(stage.jobs.outcomes).toEqual([
 			{
 				summary:
-					"No word that shop/world#12 came to rest in two hours of watching. It last stood at checks pending, state open, merge queue none (2026-12-05T17:00:03Z). Nothing watches it for this session now.",
+					"No word that tideline/skiff#12 came to rest in two hours of watching. It last stood at checks pending, state open, merge queue none (2026-12-05T17:00:03Z). Nothing watches it for this session now.",
 			},
 		]);
 		expect(stage.senses.live()).toEqual([]);
@@ -466,7 +466,7 @@ describe("what a read is told while word is promised", () => {
 		moves(watched, { checks: "pending", queue: "queued", at: 9 });
 
 		expect(word.note()).toBe(
-			"[harness] This session has read the state of shop/world#12 more than once in ten minutes. The machine's node now watches it for this session (job j1): word comes as a message, as a background command's result does, once it comes to rest, with its checks settled or the change merged, closed or out of the merge queue. As the node last read it (2026-12-05T17:00:09Z): checks pending, state open, merge queue queued. There is no need to read it again to wait: carry on with other work, or end the turn.",
+			"[harness] This session has read the state of tideline/skiff#12 more than once in ten minutes. The machine's node now watches it for this session (job j1): word comes as a message, as a background command's result does, once it comes to rest, with its checks settled or the change merged, closed or out of the merge queue. As the node last read it (2026-12-05T17:00:09Z): checks pending, state open, merge queue queued. There is no need to read it again to wait: carry on with other work, or end the turn.",
 		);
 	});
 

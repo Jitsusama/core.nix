@@ -4,6 +4,7 @@
  * ten minutes starts the watch `word.ts` keeps.
  */
 
+import type { ChangeRead } from "../../lib/change-reads/index.ts";
 import type { CarriedWork } from "../../lib/jobs/index.ts";
 import type { Taking } from "../../lib/jobs/take-up.ts";
 import {
@@ -13,7 +14,6 @@ import {
 	takeUpUnitRead,
 } from "../../lib/mesh/read-watching.ts";
 import type { WordDeps } from "../../lib/mesh/unit-word.ts";
-import type { ChangeRead } from "./reads.ts";
 import { takeUpWord, watchWord } from "./word.ts";
 
 /**
@@ -31,13 +31,17 @@ export function countRead(
 	);
 }
 
-/** Take up, in this session, a watch a move carried in. */
+/**
+ * Take up, in this session, a watch a move carried in, of the change
+ * `readOf` names at its unit.
+ */
 export function takeUpRead(
 	state: ReadWatching,
 	work: CarriedWork,
 	deps: WordDeps,
+	readOf: (unit: string) => ChangeRead | undefined,
 ): Taking | undefined {
 	return takeUpUnitRead(state, deps, (held, ended) =>
-		takeUpWord(work, deps, held, ended),
+		takeUpWord(work, deps, readOf, held, ended),
 	);
 }

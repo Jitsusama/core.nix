@@ -18,6 +18,7 @@ import {
 	WITHIN_MS,
 } from "../../../lib/mesh/read-watching.ts";
 import { SETTLE_MS } from "../../../lib/mesh/unit-word.ts";
+import { SHOAL, skiff } from "../../support/change-read-host.ts";
 import {
 	standInClock,
 	standInJobs,
@@ -25,8 +26,8 @@ import {
 } from "../../support/sense-stand-ins.ts";
 import { moves, passes, READ, UNIT } from "./stand-ins.ts";
 
-const OTHER = { unit: "changes/delta/shop/world/13", label: "shop/world#13" };
-const THIRD = { unit: "changes/delta/shop/world/14", label: "shop/world#14" };
+const OTHER = skiff(13);
+const THIRD = skiff(14);
 
 /** A session's reads over stand-ins. */
 function session() {
@@ -102,7 +103,7 @@ describe("counting a session's reads of a change", () => {
 		moves(latest(stage), { checks: "pending" });
 
 		expect(await second).toContain(
-			"This session has read the state of shop/world#12 more than once in ten minutes.",
+			"This session has read the state of tideline/skiff#12 more than once in ten minutes.",
 		);
 		expect(stage.senses.watches.map((one) => one.said)).toEqual([
 			`${UNIT} on=checks,state,queue`,
@@ -320,10 +321,7 @@ describe("a session's watches together", () => {
 	it("are six at most, leaving the cell's other senses for what the session asks", async () => {
 		const stage = session();
 		for (let number = 20; number < 20 + WATCHES_MOST + 1; number += 1) {
-			const read = {
-				unit: `changes/delta/shop/world/${number}`,
-				label: `shop/world#${number}`,
-			};
+			const read = skiff(number);
 			await stage.read(read);
 			void stage.read(read);
 			moves(latest(stage), { checks: "pending", unit: read.unit });
@@ -386,6 +384,7 @@ describe("a session's watches across a reload and a move", () => {
 			stage.state,
 			{ kind: WORD_WORK, unit: UNIT, startedAt: stage.clock.now() },
 			stage.deps,
+			SHOAL.readOf,
 		);
 		taking?.start(stage.jobs.adopt("j9"));
 		await passes(latest(stage), { checks: "pending" });
@@ -402,7 +401,12 @@ describe("a session's watches across a reload and a move", () => {
 		const stage = session();
 
 		expect(
-			takeUpRead(stage.state, { kind: "review-checks" }, stage.deps),
+			takeUpRead(
+				stage.state,
+				{ kind: "review-checks" },
+				stage.deps,
+				SHOAL.readOf,
+			),
 		).toBeUndefined();
 	});
 });

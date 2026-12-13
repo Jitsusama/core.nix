@@ -3,12 +3,13 @@
 Tells a session when a change it keeps reading comes to rest, so it
 stops reading it to wait.
 
-On 4 December optimus made 3,038 reads of a change's state from 73
-sessions. Of the 2,096 that named their change, 806 were one session
-reading the same change again within ten minutes: a session waiting
-on CI or a merge by looking (K205V7's count). The machine's node
-already reads each change its cells sense, once for all of them, so
-a session that waits this way is given the node's word instead.
+On 4 December one machine made 3,038 reads of a change's state from
+73 sessions, counted from its sessions' logs. Of the 2,096 that
+named their change, 806 were one session reading the same change
+again within ten minutes: a session waiting on CI or a merge by
+looking. The machine's node already reads each change its cells
+sense, once for all of them, so a session that waits this way is
+given the node's word instead.
 
 ## What It Does
 
@@ -21,7 +22,7 @@ the session's sense watcher, marked as a watch's. Once the node
 tells of the change running, its checks pending or a merge queue
 holding it:
 
-- a background job, `word of shop/world#12`, holds the wait;
+- a background job, `word of tideline/skiff#12`, holds the wait;
 - the read's result is followed by a note saying the node now watches
   the change, how it last stood, and that there is no need to read it
   again to wait. Each later read while word is promised says the same.
@@ -39,29 +40,37 @@ that change is not watched again in that session.
 
 ## Which Reads
 
-A read is told by its own words, without running anything:
+A read is told by its own words, without running anything. The
+harness knows GitHub's: `gh pr view N` and `gh pr checks N` where
+the command names the repository with `-R` or `--repo`, or the pull
+request by its address.
 
-- `devx ci status --pr N` and `devx ci drill why N`;
-- `dt pr view N` and `dt pr checks N`, of World;
-- `gh pr view N` and `gh pr checks N` where the command names the
-  repository with `-R` or `--repo`, or the pull request by its
-  address;
-- `devx binks check view shop/world#N`;
-- Merge Garden's `merge_garden_get_pull_request` for Shopify's
-  world, called directly or run by name through the tool gateway.
+Another host's reads are its own package's to tell. Such a package
+registers a host over pi's bus, by the contract in
+[`lib/change-reads`](../../lib/change-reads/): which changes a call
+reads, by its tool's name and input, and which read a unit of the
+node's names. A host may register before this extension loads or
+after, and registering again under one id replaces. With no host
+registered, only GitHub's reads are taken as waits.
+
+What a host tells is held to its shape before it is counted: a unit
+written `changes/HOST/OWNER/NAME/NUMBER`, a label of plain letters,
+digits and `._/#-`, and the same label when the host is asked for
+the unit's read. A read that fails any of them is passed over, as
+is a host that throws, so a registered host can leave a read
+uncounted but can put no words of its own in front of the model
+beyond such a label.
 
 A command that ended in an error is still a read: `gh pr checks`
 ends in one while checks run or fail. A command that starts
-something, such as `devx ci run`, is no read. Neither is a `view`
-asked for something a watch doesn't tell: its comments, a browser,
-or JSON fields naming none of the change's state. A read of a
-review's progress, as `devx binks review status` is, is passed over
-for the same reason.
+something is no read. Neither is a `view` asked for something a
+watch doesn't tell: its comments, a browser, or JSON fields naming
+none of the change's state.
 
 A read whose change its words don't name is passed over: a number
 xargs fills in, or `gh pr view` taking its repository from the
-folder. So is a call that reads more than three changes, a sweep
-rather than a wait. A read made inside a codemode script is not
+folder. So is a call that reads more than three changes across
+every host, a sweep rather than a wait. A read made inside a codemode script is not
 seen, and neither is the review tool's own, whose `watch` already
 waits this way.
 
@@ -103,8 +112,6 @@ silence.
 
 ## What It Leaves
 
-- `dt pr view N` with no `--repo` is taken as World's, whatever
-  folder it ran in.
 - A `gh` read made against another host, as one with `GH_HOST`
   set is, is named as github.com's.
 - On a pi that hosts one conversation, the counts are the process's
