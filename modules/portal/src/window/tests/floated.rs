@@ -44,6 +44,11 @@ fn a_list_opened_is_said_to_the_journal_once_and_again_as_another_takes_its_plac
         "a command line over it opened it"
     );
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(
+        drawn(&mut opened),
+        [""; 0],
+        "the line left, it opened again"
+    );
     // A level out is another list, said by its own title.
     opened.type_in("-");
     let out = drawn(&mut opened);
