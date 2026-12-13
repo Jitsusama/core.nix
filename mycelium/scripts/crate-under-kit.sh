@@ -37,9 +37,10 @@ done
 # a backtick, a line of the list of checks around the crate among
 # them: the copy would hide a word the file itself takes from a
 # shell or sets twice, and every case would pass on what no
-# repository runs.
+# repository runs. A file the script sources from beside itself is
+# laid beside the copy, which reads it from there as the script does.
 tried_copy() {
-  local script=$1 copy="${work}/tried-${1##*/}" worded faults
+  local script=$1 copy="${work}/tried-${1##*/}" worded faults beside line
   worded=$(grep -c '^crate=' "${script}" || true)
   if ((worded != 1)); then
     echo "FAIL ${script##*/} has ${worded} lines saying its crate's folder, where one is" \
@@ -81,6 +82,11 @@ tried_copy() {
     /^around=\(/ { print "around=()"; listed = ($0 !~ /\)[ \t]*$/); next }
     { print }
   ' "${script}" > "${copy}"
+  beside='^source ".*BASH_SOURCE\[0\][^/]*/([^"/]+)"$'
+  while IFS= read -r line; do
+    [[ ${line} =~ ${beside} ]] || continue
+    cp "${script%/*}/${BASH_REMATCH[1]}" "${work}/${BASH_REMATCH[1]}"
+  done < "${script}"
   printf '%s\n' "${copy}"
 }
 

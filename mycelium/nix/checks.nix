@@ -84,6 +84,9 @@ let
   # whatever awk its host has.
   # On Linux the red-first check's cases have util-linux's flock, so the two
   # of a place another shell really holds run there; a Mac's say they didn't.
+  # shellcheck reads a file a script sources as it reads the script
+  # (`--check-sourced`): scripts/red-first-reads-rust.sh only sets words
+  # red-first.sh reads, so checked alone it would be told they go unused.
   gateTools = [
     pkgs.git
     pkgs.shellcheck
@@ -93,7 +96,8 @@ let
     named:
     inCopy gateSource "merge-gate-holds" gateTools ''
       ${inUtf8}
-      shellcheck --enable=all --external-sources scripts/merge-gate.sh scripts/gate-test-kit.sh \
+      shellcheck --enable=all --external-sources --check-sourced \
+        scripts/merge-gate.sh scripts/gate-test-kit.sh \
         scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh \
         scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-lists-test.sh \
