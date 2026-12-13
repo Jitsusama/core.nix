@@ -21,11 +21,11 @@ const PRODUCER: Class = Class::Producer {
 /// A 100 GiB disk whose frees show only once settled, as Btrfs's do, and
 /// which another writer may fill as the pass goes.
 pub(crate) struct FakeDisk {
-    free: u64,
+    pub(crate) free: u64,
     pending: u64,
     /// Bytes another writer takes at each settle, one entry per settle.
     fills: Vec<u64>,
-    settles: usize,
+    pub(crate) settles: usize,
     clock: f64,
     /// Seconds each reclaim takes, so batches end on their clock.
     pub(crate) each: f64,
@@ -34,6 +34,12 @@ pub(crate) struct FakeDisk {
     /// Which settle fails, counted from one, and every one after it,
     /// with why, where any does, as one a stop cut short.
     pub(crate) unsettled: Option<(usize, &'static str)>,
+    /// Which read of its space fails, counted from one, and every one
+    /// after it, where any does.
+    pub(crate) unread_from: Option<usize>,
+    reads: usize,
+    /// Bytes another writer takes as each reclaim runs, at once.
+    pub(crate) written: u64,
 }
 
 impl FakeDisk {
@@ -47,12 +53,19 @@ impl FakeDisk {
             each: 0.0,
             settling: 0.0,
             unsettled: None,
+            unread_from: None,
+            reads: 0,
+            written: 0,
         }
     }
 }
 
 impl Disk for FakeDisk {
     fn space(&mut self) -> io::Result<Space> {
+        self.reads += 1;
+        if self.unread_from.is_some_and(|from| self.reads >= from) {
+            return Err(io::Error::other("its space can't be read"));
+        }
         Ok(Space {
             total: 100 * GIB,
             free: self.free,
@@ -105,6 +118,7 @@ impl Reclaimer for FakeReclaimer<'_> {
         {
             let mut disk = self.disk.borrow_mut();
             disk.clock += disk.each;
+            disk.free -= disk.written;
         }
         if self.kept.contains(&candidate.path) {
             self.held += 1;

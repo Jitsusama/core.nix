@@ -95,6 +95,22 @@ fn left(entry: &Value) -> String {
     )
 }
 
+/// How many of what the pass `entry` was offered it never came to,
+/// where its length cut it: what is still due, so what waits reads off
+/// the rows. On 13 December a laptop's upkeep was offered 12,832 dead
+/// folders and judged 434 of them, and only the JSON said either. A
+/// journal from before passes said what they were offered says nothing.
+fn undone(entry: &Value) -> String {
+    let counted = (entry["offered"].as_u64(), entry["judged"].as_u64());
+    match counted {
+        (Some(offered), Some(judged)) if entry["end"] == "unfinished" => format!(
+            " with {} of the {offered} offered left",
+            offered.saturating_sub(judged)
+        ),
+        _ => String::new(),
+    }
+}
+
 /// What a journal line says after when, whose and in what band: what
 /// was done, to what kind, how big, and what. A pass says its kind as
 /// what set it going, how big as what it freed, and what as how it ended
@@ -122,7 +138,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["why"].as_str().unwrap_or_default().to_owned(),
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
-                "{}{}{}{}{}",
+                "{}{}{}{}{}{}",
                 // What it freed is what it measured, so what it took and
                 // ended before measuring is said beside it: first, since
                 // a terminal cuts a row at its end, and a pass stopped
@@ -136,6 +152,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                         size(unmeasured)
                     )),
                 entry["end"].as_str().unwrap_or("?"),
+                undone(entry),
                 // A journal from before passes were timed says nothing.
                 entry["seconds"]
                     .as_f64()

@@ -569,6 +569,13 @@ or launchd, and [`home.nix`][2] the account's.
   waiting: one install of 40,000 files held a pass two hours on 16
   November. Before measuring, they wait for Btrfs's own commit rather than
   ask for one, since a commit asked for holds up every save on the disk. A
+  pass reaching for room measures each batch, as it plans the next by what
+  the last freed. A routine one takes all that's due whatever a measure
+  says, so it measures once what it took predicts a gigabyte, under which
+  a measure is of whoever else writes, or as it ends, and a command
+  alone: on 13 December an upkeep took 285 temp folders in 1,257 seconds,
+  632 of them resting and 569 settling 21 batches of 6 MiB each, with
+  12,000 more folders due. A
   disk becoming nearly full ends the resting. Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited
@@ -729,14 +736,18 @@ or launchd, and [`home.nix`][2] the account's.
   that can wait is the filesystem's own commit, half a minute a batch.
   On 11 December a healthy laptop's pass took one install in 568
   seconds and nothing said which held them. What a pass freed is what
-  it measured, so the listed size of a last batch it took and ended
-  before measuring, stopped or failing as it settled, is `unmeasured`:
+  it measured, so the listed size of what it took since it last
+  measured and ended before measuring, stopped or failing as it
+  settled, is `unmeasured`:
   that pass was stopped as it settled and said it freed nothing. Only
   takes that finished count there: one a stop cut part way is kept, and
   no size is listed for what it had taken. Its line in the log and its
   row in `disk-guard journal` say the same, the rest and the settling
   once the two come to a second, and the row what went unmeasured
-  first, since a terminal cuts a row at its end.
+  first, since a terminal cuts a row at its end. The row of a pass its
+  length cut says how many of its offers are left, so what still waits
+  reads off the rows: on 13 December an upkeep offered 12,832 dead
+  folders judged 434, and only the JSON said either.
   A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
@@ -2869,6 +2880,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/parks.rs`            | the sessions the harness parked, and what each still holds |
 | `src/pass/lines.rs`       | the lines a pass leaves in the log, and how its seconds were spent  |
+| `src/pass/measuring.rs`   | when a pass settles to measure, what that teaches and what stalls   |
 | `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
 | `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
 | `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |

@@ -445,6 +445,45 @@ fn a_pass_s_row_says_what_it_left_only_for_sessions_where_it_left_any() {
     );
 }
 
+// On 13 December a laptop's upkeep was offered 12,832 dead folders and
+// ended unfinished having judged 434, and its row said neither: how many
+// were still due read off the JSON alone.
+#[test]
+fn a_pass_cut_by_its_length_says_in_its_row_how_many_of_its_offers_are_left() {
+    let offers = [
+        "",
+        r#","offered":12832,"judged":434"#,
+        r#","offered":3,"judged":5"#,
+    ];
+    let (ends, said) = rows_of_passes(
+        r#""band":"healthy","end":"unfinished","freed":0,"seconds":1244.0,"why":"upkeep""#,
+        &offers,
+        &["unfinished"],
+        Room::Unbounded,
+    );
+    assert_eq!(
+        ends,
+        [
+            "unfinished in 20 m 44 s",
+            "unfinished with 12398 of the 12832 offered left in 20 m 44 s",
+            "unfinished with 0 of the 3 offered left in 20 m 44 s",
+        ],
+        "a row from before, one with offers left and one that judged more than it was \
+         offered read otherwise: {said}"
+    );
+    let (ends, said) = rows_of_passes(
+        r#""band":"healthy","end":"exhausted","freed":0,"seconds":2.0,"why":"upkeep""#,
+        &offers[1..2],
+        &["exhausted"],
+        Room::Unbounded,
+    );
+    assert_eq!(
+        ends,
+        ["exhausted in 2 s"],
+        "a pass that ran its course said offers were left: {said}"
+    );
+}
+
 /// The row a pass stopped as it settles ends with, as the guard writes
 /// it: on 11 December a healthy laptop's pass took one install in 568
 /// seconds and was stopped so.

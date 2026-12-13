@@ -3,10 +3,11 @@
 //! and the listed size of a last batch it ended before measuring. Apart
 //! from `pass`'s scenarios so neither file passes 800 lines.
 
-use crate::pass::{FakeDisk, FakeReclaimer, Shared, temps, thresholds};
+use crate::pass::{FakeDisk, temps};
+use crate::pass_settles::passed;
 use disk_guard::band::Band;
 use disk_guard::journal::{Beside, Journal, Line, Passed};
-use disk_guard::pass::{Acted, End, Goal, Learned, Outcome, Report, Spent, pass};
+use disk_guard::pass::{Acted, End, Goal, Outcome, Report, Spent};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -16,25 +17,8 @@ const GIB: u64 = 1 << 30;
 /// What an upkeep pass over four 1 GiB temp files on `disk` reports,
 /// stopped once it has taken `stops_after` where that says.
 fn upkeep(disk: FakeDisk, stops_after: Option<usize>) -> Report {
-    let disk = std::cell::RefCell::new(disk);
-    let mut reclaimer = FakeReclaimer {
-        disk: &disk,
-        frees: BTreeMap::new(),
-        kept: Vec::new(),
-        taken: Vec::new(),
-        stops_after,
-        waits: false,
-        held: 0,
-    };
-    pass(
-        &mut Shared(&disk),
-        &mut reclaimer,
-        &temps(4, GIB),
-        &thresholds(),
-        Band::Healthy,
-        Goal::Upkeep,
-        &mut Learned::default(),
-    )
+    let over = temps(4, GIB);
+    passed(disk, &over, Goal::Upkeep, stops_after, BTreeMap::new()).report
 }
 
 // On 11 December a healthy laptop's pass took one 682 MB install in 568

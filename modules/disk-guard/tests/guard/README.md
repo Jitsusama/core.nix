@@ -18,7 +18,8 @@ the machine's guard begins `counting` and what it stands down for,
 `counting_said.rs` what a count's notes and the guard say of one,
 `garbage_delete.rs`
 `garbage`'s deletes, `host_deletes.rs` how `host`'s reclaimer spaces
-them, `pass_lines.rs` what a pass says, `pass_skips.rs`
+them, `pass_lines.rs` what a pass says, `pass_settles.rs` when one
+settles to measure, `pass_skips.rs`
 what a cut reach skips, `producers.rs` what `daemon`'s producers
 are heard and rested for, `survey_commands.rs` what `survey`
 offers of commands and why it says it offers one nothing and
