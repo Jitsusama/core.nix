@@ -1,10 +1,11 @@
 //! Cases of an asker whose connect is bounded: a listener that takes
-//! no connection is given up on, and a connect long in being taken
-//! leaves the ask only what it didn't spend.
+//! no connection is given up on, a connect long in being taken
+//! leaves the ask only what it didn't spend, and the answer of a far
+//! end that took it is still given up on.
 
-use std::io;
+use std::io::{self, BufRead, BufReader};
 use std::os::fd::OwnedFd;
-use std::os::unix::net::UnixStream;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -12,6 +13,7 @@ use std::time::Duration;
 use rustix::net::{AddressFamily, SocketAddrUnix, SocketType};
 
 use crate::client::{Bounds, Client};
+use crate::wire::Request;
 
 /// How long a case waits on what must end.
 const ENDS_WITHIN: Duration = Duration::from_secs(10);
@@ -116,4 +118,45 @@ fn a_connect_long_in_being_taken_leaves_the_ask_what_it_didnt_spend() {
         "and gives up on a long answer and on a whole one late, as any such asker"
     );
     drop(taking.join());
+}
+
+/// A far end at a socket under `dir` that takes one asker, reads
+/// the line it asks and answers nothing, holding the connection for
+/// as long as what this gives with the socket is kept.
+fn answering_nothing(dir: &Path) -> (PathBuf, mpsc::Sender<()>) {
+    let socket = dir.join("node.sock");
+    let listening = UnixListener::bind(&socket).expect("it binds");
+    let (kept, until) = mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let (asker, _) = listening.accept().expect("an asker");
+        let mut line = String::new();
+        let _ = BufReader::new(&asker).read_line(&mut line);
+        let _ = until.recv();
+    });
+    (socket, kept)
+}
+
+// An asker whose connect is bounded is still one that a far end
+// which took its connection and its ask can't hold: the answer is
+// given up on within the bound.
+#[test]
+fn an_asker_past_its_connect_gives_up_on_an_answer_that_never_comes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, _kept) = answering_nothing(dir.path());
+    let (says, ended) = mpsc::channel();
+    std::thread::spawn(move || {
+        let answered = bounded(&socket, Duration::from_millis(200))
+            .and_then(|mut asker| asker.ask(&Request::Sessions));
+        let _ = says.send(answered.map(|_| ()).map_err(|error| error.kind()));
+    });
+
+    let ended = ended
+        .recv_timeout(ENDS_WITHIN)
+        .expect("the ask ends, though no answer comes");
+
+    let kind = ended.expect_err("nothing answered");
+    assert!(
+        matches!(kind, io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut),
+        "given up on as a wait that ran out: {kind:?}"
+    );
 }
