@@ -215,6 +215,53 @@ pub fn keys_refused(keys: &[String], realm: &str) -> Option<String> {
     ))
 }
 
+/// The socket a sprout is refused at before its asker's hold is
+/// read, as a line of the node's log names it ([`Self::said`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusedAt {
+    /// A worker socket, where a session in a hold asks.
+    Worker,
+    /// The node's own socket.
+    Node,
+}
+
+impl RefusedAt {
+    /// What a line says in place of a refusal that says back the cell
+    /// a sprout named as where its work comes from, which is none.
+    pub const NO_CELL: &str = "the cell it says its work comes from isn't a cell";
+
+    /// What a line says in place of a refusal that says back the
+    /// quest a sprout named, which is no quest's id.
+    pub const NO_QUEST: &str = "the quest it names isn't a quest's id";
+
+    /// The line the node's log says of a sprout refused here before
+    /// its asker's hold is read: that one was refused, at which
+    /// socket, and `why`, the words its asker hears or, where those
+    /// say a typed word back, the clause that stands for them
+    /// ([`Self::NO_CELL`], [`Self::NO_QUEST`]). No later line says a
+    /// sprout refused so early, so without it whoever keeps the
+    /// machine reads nothing of sprouts that are refused. It says no
+    /// key and no word the asker typed, and is said once an ask:
+    /// only the asker's own pace bounds how often.
+    #[must_use]
+    pub fn said(self, why: &str) -> String {
+        let at = match self {
+            Self::Worker => "a worker socket",
+            Self::Node => "the node's socket",
+        };
+        format!("a sprout is refused at {at}: {why}")
+    }
+
+    /// Writes to `log` the line [`Self::said`] says of `why`.
+    ///
+    /// # Errors
+    ///
+    /// Where `log` can't be written.
+    pub fn tell(self, why: &str, log: &mut (impl Write + ?Sized)) -> io::Result<()> {
+        line(&self.said(why), log)
+    }
+}
+
 /// Writes `said` to `log` as one line, escaped first, since a far
 /// node's words and a refusal's are in it and a log takes a newline as
 /// a line's end.

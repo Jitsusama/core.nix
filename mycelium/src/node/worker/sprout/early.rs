@@ -1,10 +1,11 @@
 //! What a worker socket holds a sprout to before it reads who asks:
 //! its words, the cell its work comes from, the quest it names and
 //! the taints it says its work tolerates. One refused here costs no
-//! reading of a hold.
+//! reading of a hold, and the node's log says a line of it, since no
+//! line after would.
 
 use super::asked::{Sprouting, a_quests_id};
-use crate::sprout::{keys_refused, origin_cell};
+use crate::sprout::{RefusedAt, keys_refused, origin_cell};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
@@ -23,26 +24,43 @@ type Said<'a> = (String, Option<&'a str>, Option<&'a str>);
 /// When it says no words, more than [`WORDS_MOST`] bytes of them, a
 /// cell that is none, a quest that is no id, or more taints or a
 /// longer one than a sprout may name ([`keys_refused`]): in the
-/// words its asker hears.
+/// words its asker hears, of which the log says its line
+/// ([`RefusedAt::said`]).
 pub(super) fn judged<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, String> {
+    read(asked, realm).map_err(|(why, in_its_place)| {
+        said!("{}", RefusedAt::Worker.said(in_its_place.unwrap_or(&why)));
+        why
+    })
+}
+
+/// A refusal as its asker hears it, beside the clause the log says
+/// in its place where it says a typed word back.
+type Refused = (String, Option<&'static str>);
+
+/// As [`judged`] reads it, or what refuses it.
+fn read<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, Refused> {
     let words = asked.words.join(" ");
     let words = words.trim();
     if words.is_empty() {
-        return Err("a sprout of no words starts nothing: say what the lane is for".to_owned());
+        let none = "a sprout of no words starts nothing: say what the lane is for";
+        return Err((none.to_owned(), None));
     }
     if words.len() > WORDS_MOST {
-        return Err(format!(
+        let long = format!(
             "a sprout's words may be {WORDS_MOST} bytes at most and these are {}, so nothing \
              was started: say what the lane is for in fewer, with `mycelium --realm {} sprout \
              -- WORDS`",
             words.len(),
             realm
-        ));
+        );
+        return Err((long, None));
     }
     // Told to the lane in a command it runs, so held to a cell's name.
-    let from = asked.from.as_deref().map(origin_cell).transpose()?;
+    let from = asked.from.as_deref().map(origin_cell).transpose();
+    let from = from.map_err(|why| (why, Some(RefusedAt::NO_CELL)))?;
     let quest = asked.quest.as_deref();
-    let quest = quest.map(|quest| a_quests_id(quest, realm)).transpose()?;
-    keys_refused(&asked.tolerates, realm).map_or(Ok(()), Err)?;
+    let quest = quest.map(|quest| a_quests_id(quest, realm)).transpose();
+    let quest = quest.map_err(|why| (why, Some(RefusedAt::NO_QUEST)))?;
+    keys_refused(&asked.tolerates, realm).map_or(Ok(()), |why| Err((why, None)))?;
     Ok((words.to_owned(), from, quest))
 }
