@@ -220,11 +220,11 @@ async fn a_shared_hold_elsewhere_is_said_so_to_no_cell_but_its_starter() {
     skiff.stops().await;
 }
 
-// VTE40Q's note of 13 December 2026: those words sent such a cell to
-// the hold's starter, who is refused too while more than one session
-// claims it. They say when its starter ends it, and say it of every
-// hold the book names another's alike: of one a single session claims
-// they are letter for letter what they are of a shared one, so a cell
+// Words that send such a cell to the hold's starter send it to one
+// who is refused too while more than one session claims the hold.
+// These say when its starter ends it, and say it of every hold the
+// book names another's alike: of one a single session claims they
+// are letter for letter what they are of a shared one, so a cell
 // that isn't its starter can't tell the two apart.
 #[tokio::test]
 async fn a_cell_the_book_doesnt_name_hears_the_same_of_a_hold_one_session_claims() {
