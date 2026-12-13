@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::config::{Config, Package};
 use crate::environment;
+use crate::follows::{self, Followed};
 use crate::hold::{self, Hold};
 use crate::version::{self, Place};
 use crate::{jiti, loaded, warm};
@@ -44,8 +45,16 @@ pub enum Wait {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Done {
     /// `current` already pointed at the commit asked for: the branch's
-    /// head, or the one an update named.
+    /// head, the one the ref it follows names, or the one an update
+    /// named.
     Current { commit: String },
+    /// `current` stayed where it was, since the ref the package follows
+    /// names a commit behind it, or none yet (follows.rs).
+    Stays {
+        commit: String,
+        /// The commit the ref names, when it names one.
+        names: Option<String>,
+    },
     /// `current` was moved, from the version it pointed at, if any.
     Moved { from: Option<String>, to: String },
     /// `current` stayed at the branch's head, but its version was built
@@ -209,6 +218,31 @@ fn chosen(
     Ok(named.to_owned())
 }
 
+/// What an update takes, by the name its version goes by: a commit, or
+/// what is installed where the ref the package follows names nothing
+/// past it, which is a version's name already. A commit named by hand
+/// is taken over the ref, which is for a fix somebody cleared before
+/// its gate said so.
+fn taken(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    head: String,
+    named: Option<&str>,
+    env: &[(String, String)],
+) -> Result<Followed, String> {
+    let commit = match (&package.follows, named) {
+        (Some(reference), None) => {
+            match follows::followed(config, package, reference, place, &head, env)? {
+                Followed::Takes(commit) => commit,
+                stays @ Followed::Stays { .. } => return Ok(stays),
+            }
+        }
+        _ => chosen(config, package, place, head, named, env)?,
+    };
+    version::named_by(config, package, place, &commit, env).map(Followed::Takes)
+}
+
 /// [`update_one`], to `named` in place of the branch's head when given.
 fn update_to(
     config: &Config,
@@ -228,8 +262,13 @@ fn update_to(
     };
     let env = environment::build_env(config);
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
-    let commit = chosen(config, package, &place, head, named, &env)?;
-    let commit = version::named_by(config, package, &place, &commit, &env)?;
+    let (commit, stays) = match taken(config, package, &place, head, named, &env)? {
+        Followed::Takes(commit) => (commit, None),
+        Followed::Stays {
+            installed,
+            names: told,
+        } => (installed, Some(told)),
+    };
     let from = place.current_commit();
     let mut unwarmed = Vec::new();
     let installed = from.as_deref() == Some(commit.as_str());
@@ -243,7 +282,13 @@ fn update_to(
     };
     let turned = version::laid_otherwise(package, &named);
     let done = if installed && !stale && !turned {
-        Done::Current { commit }
+        match stays {
+            Some(told) => Done::Stays {
+                commit,
+                names: told,
+            },
+            None => Done::Current { commit },
+        }
     } else if let (Some(_), Some(wait)) = (&from, wait) {
         match wait {
             Wait::Spacing(until) => Done::Held {

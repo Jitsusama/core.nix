@@ -39,6 +39,16 @@
 # version. It keeps the place its own name gives it, so a package whose
 # repository moved into another's folder is, to every pi following its
 # link, one more version.
+#
+# A package may follow a ref of its repository in place of its branch's
+# head (`follows`): it takes the commit the ref names, once that is on
+# the branch's own line and at or past what is installed, and stays
+# where it is while the ref names nothing past it (src/follows.rs). It
+# is for a repository whose gate moves a ref to the newest landing it
+# judged whole, so a machine that updates between switches, as a Mac
+# does, never takes a landing nothing judged. It is for the days until
+# the harness is in this repository: after that what a machine follows
+# is this repository's main, and no ref is kept here for it.
 {
   config,
   lib,
@@ -76,12 +86,19 @@ let
       url = urlOf (if held == null then source else "git:${held.repository}");
       key = lib.removePrefix "git:" source;
     }
-    // lib.optionalAttrs (held != null) { inherit (held) folder; };
+    // lib.optionalAttrs (held != null) { inherit (held) folder; }
+    // lib.optionalAttrs (cfg.follows ? ${source}) { follows = cfg.follows.${source}; };
   # The names in `folders` that are no git package of `sources`: each
   # would turn nothing, and its package go on being fetched whole from
   # where it was.
   strays = builtins.filter (source: !builtins.elem source gitPackages) (
     builtins.attrNames cfg.folders
+  );
+  # The names in `follows` that are no git package of `sources`: each
+  # would hold nothing to its ref, and its package go on taking its
+  # branch's head.
+  unfollowed = builtins.filter (source: !builtins.elem source gitPackages) (
+    builtins.attrNames cfg.follows
   );
   # What a name here must be for the program to take it, held to the one
   # list of spellings the program's own test reads (checks.nix,
@@ -98,6 +115,8 @@ let
       || !names.named held.folder
     ) cfg.folders
   );
+  # The names in `follows` whose ref the program would refuse.
+  misfollowed = builtins.attrNames (lib.filterAttrs (_: named: !names.followed named) cfg.follows);
   # The `git:` sources the program refuses: one that names no host and a
   # path under it, as `folders`' repositories are, or isn't names alone,
   # since a package is kept under its source as it is said (`installed`,
@@ -201,6 +220,30 @@ in
       );
       default = { };
     };
+    follows = lib.mkOption {
+      description = ''
+        The `git:` sources that follow a ref of their repository, each by
+        its name in `sources`, with the ref said whole. An update takes
+        the commit that ref names and not the branch's head: only one
+        the branch's own line stood at, and never one behind what is
+        installed, which stays until the ref names a commit at or past
+        it. A ref that names nothing yet moves nothing, and installs
+        nothing where the package has no version. A package not named
+        here follows its branch's head.
+
+        It is for a repository whose gate moves a ref to the newest
+        landing it judged whole, and for the days until the harness is
+        in this repository: after that what a machine follows is this
+        repository's main, and no ref is kept here for it. A package in
+        `folders` may be named here too, and follows the ref of the
+        repository that holds its folder.
+      '';
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = {
+        "git:example.org/someone/package" = "refs/judged/main";
+      };
+    };
     root = lib.mkOption {
       description = "Where each package's mirror, versions and current link are kept.";
       type = lib.types.str;
@@ -284,6 +327,15 @@ in
         # As above: one refused stops every package's update.
         assertion = misnamed == [ ];
         message = "jitsusama.pi-packages.folders gives ${lib.concatStringsSep ", " misnamed} a repository that isn't a host and path alone, or a folder that isn't names inside it.";
+      }
+      {
+        assertion = unfollowed == [ ];
+        message = "jitsusama.pi-packages.follows names ${lib.concatStringsSep ", " unfollowed}, which jitsusama.pi-packages.sources has no git: source of.";
+      }
+      {
+        # As above: one refused stops every package's update.
+        assertion = misfollowed == [ ];
+        message = "jitsusama.pi-packages.follows gives ${lib.concatStringsSep ", " misfollowed} a ref that isn't said whole: refs, then two names or more of letters, digits, -, _ and ., as refs/judged/main is.";
       }
     ];
 

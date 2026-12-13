@@ -17,6 +17,7 @@ use terminal_kit::{Context, Exit, Failure, Format, Help, Room, layout};
 
 use pi_packages::ask::{Asked, Named, asked, usage};
 use pi_packages::config::{Config, Package};
+use pi_packages::follows;
 use pi_packages::hold::{self, Hold};
 use pi_packages::run::{self, Done, Outcome, Pace};
 use pi_packages::version::Place;
@@ -249,10 +250,25 @@ fn minutes_until(now: SystemTime, until: SystemTime) -> u64 {
 }
 
 /// What an update did for one package, as a person reads it.
-fn outcome_lines(name: &str, outcome: &Outcome, now: SystemTime, named: bool) -> Vec<String> {
+fn outcome_lines(
+    package: &Package,
+    outcome: &Outcome,
+    now: SystemTime,
+    named: bool,
+) -> Vec<String> {
+    let name = name(package);
     let mut lines = vec![match &outcome.done {
         Done::Current { commit } if named => format!("{name}: at {}, as named", short(commit)),
-        Done::Current { commit } => format!("{name}: at {}, its branch's head", short(commit)),
+        Done::Current { commit } => match &package.follows {
+            Some(reference) => format!("{name}: at {}, which {reference} names", short(commit)),
+            None => format!("{name}: at {}, its branch's head", short(commit)),
+        },
+        Done::Stays { commit, names } => follows::stays(
+            &name,
+            short(commit),
+            package.follows.as_deref().unwrap_or("its ref"),
+            names.as_deref().map(short),
+        ),
         Done::Moved {
             from: Some(from),
             to,
@@ -305,9 +321,14 @@ fn outcome_lines(name: &str, outcome: &Outcome, now: SystemTime, named: bool) ->
 }
 
 /// What an update did for one package, as facts.
-fn outcome_fact(name: &str, outcome: &Outcome) -> Value {
+fn outcome_fact(package: &Package, outcome: &Outcome) -> Value {
+    let names = match &outcome.done {
+        Done::Stays { names, .. } => names.as_ref(),
+        _ => None,
+    };
     let (done, commit, from, why, waits_until, hold) = match &outcome.done {
         Done::Current { commit } => ("current", Some(commit), None, None, None, None),
+        Done::Stays { commit, .. } => ("stays", Some(commit), None, None, None, None),
         Done::Moved { from, to } => {
             let done = if from.is_some() { "moved" } else { "installed" };
             (done, Some(to), from.as_ref(), None, None, None)
@@ -336,9 +357,11 @@ fn outcome_fact(name: &str, outcome: &Outcome) -> Value {
         Done::Failed { commit, why } => ("failed", Some(commit), None, Some(why), None, None),
     };
     json!({
-        "package": name,
+        "package": name(package),
         "done": done,
         "commit": commit,
+        "follows": package.follows,
+        "names": names,
         "from": from,
         "why": why,
         "waits_until": waits_until,
@@ -375,11 +398,11 @@ fn update(
                 json!({ "package": name, "done": "not_updated", "why": why })
             }
             Ok(outcome) => {
-                text.extend(outcome_lines(&name, &outcome, now, at.is_some()));
+                text.extend(outcome_lines(&package, &outcome, now, at.is_some()));
                 if matches!(outcome.done, Done::Failed { .. }) {
                     failed.push(name.clone());
                 }
-                outcome_fact(&name, &outcome)
+                outcome_fact(&package, &outcome)
             }
         };
         lines.push(("package", fact));
@@ -479,11 +502,18 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
     for package in &config.packages {
         let name = name(package);
         let current = Place::of(config, package).current_commit();
-        text.push(match &current {
+        let at = match &current {
             Some(commit) => format!("{name}: current is {}", short(commit)),
             None => format!("{name}: nothing installed yet"),
+        };
+        text.push(match &package.follows {
+            Some(reference) => format!("{at}; it follows {reference}"),
+            None => at,
         });
-        lines.push(("package", json!({ "package": name, "current": current })));
+        lines.push((
+            "package",
+            json!({ "package": name, "current": current, "follows": package.follows }),
+        ));
     }
     let packages: Vec<Value> = lines
         .iter()

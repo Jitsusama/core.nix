@@ -20,6 +20,25 @@ pub struct Package {
     /// repository holds more than it: only that folder's files are
     /// installed, and only a commit that moves it is a new version.
     pub folder: Option<String>,
+    /// The ref whose commit is installed in place of the branch's head,
+    /// when the package follows one (follows.rs).
+    pub follows: Option<String>,
+}
+
+/// Whether `named` is a ref said whole: `refs`, then two names or more
+/// of letters, digits, `-`, `_` and `.`, so nothing in it is a mark git
+/// reads further than a name (`^`, `~`, `:`, `@{`) or an option.
+fn names_a_ref(named: &str) -> bool {
+    let parts: Vec<&str> = named.split('/').collect();
+    let plain = |part: &&str| {
+        !part.is_empty()
+            && *part != "."
+            && *part != ".."
+            && part
+                .chars()
+                .all(|mark| mark.is_ascii_alphanumeric() || matches!(mark, '-' | '_' | '.'))
+    };
+    parts.len() >= 3 && parts.first() == Some(&"refs") && parts.iter().all(plain)
 }
 
 /// The folders `path` names, when each is a name: none empty, `.` or
@@ -68,6 +87,7 @@ impl Package {
             branch: branch.to_owned(),
             key,
             folder: None,
+            follows: None,
         })
     }
 
@@ -97,6 +117,23 @@ impl Package {
         self.key = named_folders(key)
             .filter(|named| named.components().count() >= 2)
             .ok_or_else(|| format!("{key} names no host and path to keep {} under", self.url))?;
+        Ok(self)
+    }
+
+    /// The package following `named`, a ref of its repository: an update
+    /// takes the commit that ref names, not its branch's head.
+    ///
+    /// # Errors
+    ///
+    /// Says so when `named` is no ref said whole.
+    pub fn following(mut self, named: &str) -> Result<Self, String> {
+        if !names_a_ref(named) {
+            return Err(format!(
+                "{named:?} is no ref for {} to follow: say one whole, as refs/judged/main is",
+                self.url
+            ));
+        }
+        self.follows = Some(named.to_owned());
         Ok(self)
     }
 }
@@ -157,6 +194,9 @@ impl Config {
                 }
                 if let Some(key) = package["key"].as_str() {
                     found = found.kept_at(key)?;
+                }
+                if let Some(named) = package["follows"].as_str() {
+                    found = found.following(named)?;
                 }
                 Ok(found)
             })
