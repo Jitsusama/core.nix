@@ -5,6 +5,8 @@
  * follow it.
  */
 import {
+	type FSWatcher,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	renameSync,
@@ -20,6 +22,29 @@ import {
 	folderMirrors,
 	type MirroredFiles,
 } from "../../../../lib/internal/files/folder-mirror.ts";
+import { restMirrors } from "../../../../lib/internal/files/mirrors-running.ts";
+
+// Counted by folder, so a test sees whether a mirror still watches one.
+const watches = vi.hoisted(() => new Map<string, number>());
+vi.mock("node:fs", async (importOriginal) => {
+	const real = await importOriginal<typeof import("node:fs")>();
+	const watch = ((path: string, ...rest: unknown[]) => {
+		const made = (real.watch as (...all: unknown[]) => FSWatcher)(
+			path,
+			...rest,
+		);
+		const close = made.close.bind(made);
+		let open = true;
+		watches.set(path, (watches.get(path) ?? 0) + 1);
+		made.close = () => {
+			if (open) watches.set(path, (watches.get(path) ?? 0) - 1);
+			open = false;
+			close();
+		};
+		return made;
+	}) as typeof real.watch;
+	return { ...real, watch };
+});
 
 // Counted, so a test sees whether a fed mirror lists its folder.
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -415,35 +440,41 @@ describe("a mirror its kind's feed follows", () => {
 		expect(wordsOf(folder.files()), "the new feed's").toEqual(["fed again"]);
 	});
 
-	it("puts its feed, its watch and its poll down at once when told to rest, and takes them up when asked again", async () => {
+	it("is put down at once with every mirror in the process, feed, watch and clock, and takes them up when asked again", async () => {
 		const folder = fedMirror();
 		folder.files();
 		const fed = await feedAsked();
 		fed.events.ready();
-		folder.rest();
+		restMirrors();
 		expect(fed.closed, "its feed closed at once").toBe(true);
 		folder.files();
-		expect((await feedAsked(2)).closed, "asked for a feed again").toBe(false);
-		folder.rest();
-		// One nothing feeds watches and polls its folder itself.
-		follows = false;
-		const read = fedMirror();
-		put("a.txt", "here");
+		const again = await feedAsked(2);
+		expect(again.closed, "asked for a feed again").toBe(false);
+		// One nothing feeds, made by another map as another copy of the
+		// module would make it, watches its folder itself.
+		const beside = join(dir, "beside");
+		mkdirSync(beside);
+		const read = folderMirrors(FED, { pollMs: 20 })(beside);
+		read.files();
+		const watched = () => watches.get(beside) ?? 0;
+		await vi.waitFor(() => expect(watched(), "watched").toBe(1), {
+			timeout: 2000,
+		});
+		restMirrors();
+		expect([again.closed, watched()], "each put down at once").toEqual([
+			true,
+			0,
+		]);
+		// Many polls: a clock still running watches its folder again in one.
+		await new Promise((done) => setTimeout(done, 200));
+		expect(watched(), "its clock is down too").toBe(0);
+		writeFileSync(join(beside, "a.txt"), "here");
 		await vi.waitFor(() => expect(wordsOf(read.files())).toEqual(["here"]), {
 			timeout: 2000,
 		});
-		read.rest();
-		// Many polls: a read begun before the rest has landed by then.
-		await new Promise((done) => setTimeout(done, 100));
-		const before = listings() + offReads;
-		put("b.txt", "unheard");
-		// Many polls, and long enough for a watch to name the file.
-		await new Promise((done) => setTimeout(done, 200));
-		expect(listings() + offReads, "nothing read at rest").toBe(before);
-		await vi.waitFor(
-			() => expect(wordsOf(read.files()).sort()).toEqual(["here", "unheard"]),
-			{ timeout: 2000 },
-		);
+		await vi.waitFor(() => expect(watched(), "watched again").toBe(1), {
+			timeout: 2000,
+		});
 	});
 
 	it("lands no listing begun after the feed came ready, though it was asked for before", async () => {
