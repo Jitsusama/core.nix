@@ -186,11 +186,18 @@ set -euo pipefail
 # lines of a file's own tests module by its `tests_of`, and a patch for
 # the tests it adds by its `weighed`. That file is read before this goes
 # to the crate's folder, since bash is told this file by a path from
-# where it was asked; with no such file beside it, this says so and
-# judges nothing.
-if [[ ! -r $(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh ]]; then
-  echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file:" \
-    "lay the two in one folder, as scripts/ holds them, then run this again."
+# where it was asked. A shell of its own reads it first and says a word
+# once it holds the four: where no word comes, there being no script
+# there, or one that lacks any of the four or ends the shell that reads
+# it, this says so and judges nothing, since such a file read here ends
+# this in bash's words or with none, at once or part way through a
+# judgement.
+# shellcheck source=scripts/red-first-reads-rust.sh
+reader=$(source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh" > /dev/null 2>&1 &&
+  declare -F rust_reader words_of tests_of weighed > /dev/null && echo whole) || true
+if [[ ${reader} != whole ]]; then
+  echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file" \
+    "whole: lay the two in one folder, as scripts/ holds them, then run this again."
   exit 2
 fi
 # shellcheck source=scripts/red-first-reads-rust.sh

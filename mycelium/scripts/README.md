@@ -408,8 +408,8 @@ Programs run beside the repository rather than built into the command:
   and closes; and `weighed`, which reads a patch by it for the tests
   the patch adds. `red-first.sh` sources it from beside itself and
   opens each of its readers of Rust with it, so it has to lie beside
-  `red-first.sh` wherever that is laid; laid without it, that says so,
-  judges nothing and ends 2.
+  `red-first.sh` wherever that is laid; laid without it, or with one
+  that is not whole, that says so, judges nothing and ends 2.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
