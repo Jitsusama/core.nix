@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "quest", "unattended"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -6165,7 +6165,41 @@ orchestrator, as a finding`, at a worker socket as at the node's
 own; with `-o json` it prints that as `{"Err": WORDS}`. A node from
 before `"Sprout"` is asked the `"Start"` the command judged, as it
 is of any sprout, and that start's work tolerates the same keys,
-which every node reads. The person's sprout
+which every node reads. `once` is its asker's own name for the
+start, 1 to 64 bytes, as a `"Start"` carries one and for as long,
+and as a worker's sprout names one (The Worker Socket): asked again
+under it by the same asker, the session that began, landing or
+landed, is answered, by its hold and by the address a session of it
+is present as, and no second is begun. The ask again is judged as
+any sprout is before its name is read, so one the judging refuses
+is refused; past that the name alone is compared, with who the node
+judged asked and the cell the start counts toward, so an ask again
+that says other words, another folder or another machine is
+answered the first's start all the same, and nothing in the answer
+tells an earlier start from one just begun. A name is held in the
+node's memory for 3,600,000 ms from its start, the hour a start
+counts, 4,096 at the most, the oldest ended let go first. A sprout
+refused before it started, or whose start failed, lets its name go,
+so asking again tries afresh, but for one sent to another machine
+that answered nothing, which is asked there again under the same
+name for that hour, as a start's is. One that started and of which
+no session was present in time keeps its name for that hour, so its
+refusal ends `; its name stays held to that start for the hour it
+counts, so asking again under it begins nothing more, and a sprout
+under another name begins anew`. Asked again under it, the node
+answers the start it ended: it waits as long again for a session of
+it and refuses as before, but where the first said `so it was
+ended` it says ``so ending it failed: nothing is held as HELD;
+`mycelium holds` lists what is``. A node started again holds no
+name, and refuses one its book says landed within the hour as it
+does a start's, `it started already under that name, before this
+node last started: MACHINE holds it as HELD`. A name of no bytes or
+past 64 is refused `a start's name is 1 to 64 bytes, and this one is
+N` and nothing is begun. A node from before `once` at this socket
+refuses a sprout that says it, as any field it doesn't know, and
+begins nothing; no command sends this socket a name until every
+node reads one, and `mycelium sprout --once` asked of it is refused
+by the command itself. The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
 relayed to it as an agent's, and
