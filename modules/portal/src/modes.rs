@@ -448,6 +448,9 @@ pub enum Does {
     /// change again: over as many rows as that close took, or as the
     /// count before it says.
     Again(Option<u32>),
+    /// The window's next frame is drawn whole, over whatever else
+    /// wrote on his terminal, as his editor's Ctrl+L draws it.
+    Redraws,
     /// The window closes; the cell runs on.
     Leave,
     /// The window closes and the portal installed now is started in
@@ -1463,6 +1466,8 @@ impl Modes {
             // His editor's key for which file he is in: no bar need
             // name the cell for him to know it.
             (None, KeyCode::Char('g')) if controlled(key) => vec![Does::Names],
+            // His editor's key that draws its window again, whole.
+            (None, KeyCode::Char('l')) if controlled(key) => redrawn::again(self.selects.is_some()),
             // Every key of Vim's that begins typing on a line types
             // here, since a cell has one place to type (`types`).
             _ if self.types(first, key) => self.gives(key.code, now),

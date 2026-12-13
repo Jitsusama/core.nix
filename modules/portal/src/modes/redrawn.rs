@@ -3,12 +3,25 @@
 //! Here it said it wasn't here, so a window another program had
 //! written over had no key that drew it right again.
 
+use super::{Does, Seek};
+
+/// What Ctrl+L does in Normal: the window is drawn again whole, and
+/// a search's matches are lit no more, as after his editor's `:noh`
+/// (redrawn.neovim.txt, what Neovim 0.12.6 with no configuration did
+/// by it). While he selects it draws again and no more: the matches
+/// stay lit there, and what he selected stays his. A count before it
+/// changes nothing, and the cursor stays where it is.
+pub(super) fn again(selects: bool) -> Vec<Does> {
+    let unlit = (!selects).then_some(Does::Seek(Seek::Unlights));
+    unlit.into_iter().chain([Does::Redraws]).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use crossterm::event::KeyCode;
 
     use super::super::tests::{letter, normal, noted};
-    use super::super::{Does, Seek};
+    use super::*;
     use crate::pressed::{CONTROL, key, pressed};
 
     /// What Neovim 0.12.6 with no configuration did by each run of
@@ -34,12 +47,7 @@ mod tests {
             keys.push(key(KeyCode::Char('l'), CONTROL));
             let did = pressed(&mut modes, &keys);
             let unlights = Does::Seek(Seek::Unlights);
-            assert_eq!(
-                did.first(),
-                Some(&unlights),
-                "{counted}Ctrl+L lit them still"
-            );
-            assert_eq!(did.len(), 2, "{counted}Ctrl+L did {did:?}");
+            assert_eq!(did, [unlights, Does::Redraws], "what {counted}Ctrl+L did");
             let said = noted(&modes);
             assert!(said.is_empty(), "{counted}Ctrl+L said {said:?}");
         }
@@ -57,6 +65,8 @@ mod tests {
             let unlights = Does::Seek(Seek::Unlights);
             assert!(!did.contains(&unlights), "{began} Ctrl+L unlit the matches");
             assert_eq!(did.len(), 2, "{began} Ctrl+L did {did:?}");
+            let drew = did.last() == Some(&Does::Redraws);
+            assert!(drew, "{began} Ctrl+L drew nothing again: {did:?}");
             assert!(modes.selects().is_some(), "Ctrl+L ended the selection");
             let said = noted(&modes);
             assert!(said.is_empty(), "{began} Ctrl+L said {said:?}");

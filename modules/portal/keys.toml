@@ -937,6 +937,15 @@ chord = "Ctrl+G"
 does = "Say which cell this is, and how far down its lines"
 group = "cells"
 
+# Vim's own key that draws its window again, whole, over whatever
+# else wrote on his terminal. His editor lights a search's matches
+# no more by it, as by `:noh`, but while he selects. The key
+# language names no act for it, so the row names none.
+[[key]]
+chord = "Ctrl+L"
+does = "Draw the window again, whole, and light a search's matches no more"
+group = "cells"
+
 # Vim's own pair for the letter under its cursor: the letter, its
 # number as counted, in hex and in octal, and the two keys his editor
 # types it by where it has them. The key language names no act for
