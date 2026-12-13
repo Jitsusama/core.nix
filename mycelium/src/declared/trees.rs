@@ -1,6 +1,7 @@
-//! How a machine's starts cut trees of their own, as it declares it:
-//! the programs it names, each read by itself beside the cut, so one
-//! a build can't run spoils no other.
+//! How a machine's starts cut trees of their own and how one is
+//! taken down, as it declares it: the programs it names, each read
+//! by itself beside the cut, so one a build can't run spoils no
+//! other.
 
 use std::path::PathBuf;
 
@@ -32,6 +33,22 @@ pub struct Trees {
         deserialize_with = "whole_or_none"
     )]
     pub own: Option<PathBuf>,
+    /// The program that takes down a tree `cut` made, a whole path:
+    /// run as `FELL NAME` as the session's account, within its
+    /// launcher, with nothing on its terminal, it takes down the tree
+    /// called `NAME` that this machine's `cut` made and prints
+    /// nothing; or ends non-zero, saying why, and the tree is left.
+    /// It refuses, itself, a tree a session holds and one that holds
+    /// work its repository doesn't, since it alone can see the tree.
+    /// A node of this build reads it and says it again, and runs it
+    /// nowhere: a tree is left, as where none is declared. One that
+    /// is no whole path is left out, and spoils nothing else.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "whole_or_none"
+    )]
+    pub fell: Option<PathBuf>,
 }
 
 #[cfg(test)]
@@ -42,6 +59,7 @@ impl Trees {
         Self {
             cut: cut.into(),
             own: None,
+            fell: None,
         }
     }
 }
@@ -49,7 +67,8 @@ impl Trees {
 /// How a start cuts a tree here as declared, or none where it isn't in
 /// the shape this build reads, or its program isn't a whole path, which
 /// spoils only it; with it the program that makes a sprout's own
-/// folder, left out alone where it is no whole path.
+/// folder and the one that takes a tree down, each left out alone
+/// where it is no whole path.
 pub(super) fn trees_or_none<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<Trees>, D::Error> {
