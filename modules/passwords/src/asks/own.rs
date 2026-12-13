@@ -152,7 +152,8 @@ fn places<'a>(
     rows: &'a [String],
     written: &Written,
 ) -> Result<Vec<Place<'a>>, String> {
-    // The caches first, so a row under both is said as one no ask mends.
+    // A folder that is both a cache and the ask's tree is said as the
+    // cache it is, whichever is met first (`always.contains` below).
     let folders: Vec<&PathBuf> = written.always.iter().chain(&written.asked).collect();
     let mut places = Vec::new();
     for row in rows {

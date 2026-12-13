@@ -10,10 +10,29 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use super::{
-    LISTED, answer, beside, found, holds, put_up, put_up_in, release_in, released, saying,
-    stored_bash,
+    LISTED, answer, beside, found, holds, put_up, put_up_in, release_in, released, row_of, saying,
+    stored_bash, yes,
 };
-use crate::common::{Running, until};
+use crate::common::{Manager, Running, until};
+
+/// A manager that, asked to release, first leads the row `.own-later`
+/// into a cache, as a command run meanwhile could, and then releases:
+/// what stands between a yes and its command, with no clock in it.
+const LEADING: &str = r#"
+log=$1
+home=${log%/*}/home
+echo '{"state":"answering"}'
+while read -r line; do
+  printf '%s\n' "$line" >> "$log"
+  [[ $line =~ \"id\":([0-9]+) ]] && id=${BASH_REMATCH[1]}
+  case $line in
+    *'"ask":"release"'*)
+      ln -s "$home/.cache/tool" "$home/.own-later"
+      printf '{"id":%s,"value":"%s"}\n' "$id" "$RELEASED_VALUE" ;;
+    *) printf '{"id":%s,"error":{"code":"refused","message":"no"}}\n' "$id" ;;
+  esac
+done
+"#;
 
 /// How every refusal over a row of the machine's own opens: the row as
 /// written and the setting it came from.
@@ -82,6 +101,80 @@ fn a_row_under_a_cache_every_command_writes_refuses_every_ask_unseen() {
 }
 
 #[test]
+fn a_row_led_into_a_cache_once_its_ask_is_drawn_has_its_yes_refused() {
+    // The yes may come minutes after the ask was judged, and a place can
+    // be led elsewhere between: the ask is judged again at the yes, and
+    // the manager is asked for nothing.
+    let row = ".own-later/token";
+    let running = Running::releasing_hiding("asks-steered-later", &[LISTED], &[row]);
+    let home = running.folder.join("home");
+    std::fs::create_dir_all(home.join(".cache/tool")).unwrap();
+    let id = "8a23456789abcdef0123456789abcdef";
+    let argv = saying(&stored_bash());
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    put_up_in(&running, &beside(&running), id, LISTED, &argv);
+    let mut client = running.client();
+    let drawn = row_of(&mut client, id);
+    symlink(home.join(".cache/tool"), home.join(".own-later")).unwrap();
+    let said = client.ask(&yes(&drawn, 812));
+    assert_eq!(
+        said["error"]["code"], "refused",
+        "a yes to an ask whose row was led into a cache since it was drawn: {said}"
+    );
+    assert!(!released(&running), "the manager was asked to release");
+    assert_eq!(
+        running.bwrapped(),
+        "",
+        "a command was made for an ask whose row was led into a cache"
+    );
+}
+
+#[test]
+fn a_row_led_into_a_cache_once_the_yes_is_said_runs_no_command() {
+    // The value is read between the yes and the command, which a slow
+    // manager makes long, so the rows are judged once more as the
+    // command is made. Judged no more there, the command ran with the
+    // place whole (a hand fault, 2026-12-13).
+    let row = ".own-later/token";
+    let leading = Manager::Script(LEADING);
+    let running = Running::releasing_hiding_of("asks-steered-made", &[LISTED], &leading, &[row]);
+    let home = running.folder.join("home");
+    std::fs::create_dir_all(home.join(".cache/tool")).unwrap();
+    let id = "8d23456789abcdef0123456789abcdef";
+    let argv = saying(&stored_bash());
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    put_up_in(&running, &beside(&running), id, LISTED, &argv);
+    let mut client = running.client();
+    let drawn = row_of(&mut client, id);
+    let said = client.ask(&yes(&drawn, 812));
+    assert!(said["error"].is_null(), "the yes was refused: {said}");
+    let answered = answer(&running, id);
+    let cache = std::fs::canonicalize(home.join(".cache")).unwrap();
+    assert_eq!(
+        (answered["state"].as_str(), answered["why"].as_str()),
+        (
+            Some("failed"),
+            Some(
+                format!(
+                    "{} lies under {}, which a released command writes, so one could move it \
+                     from under its name and it can't be kept hidden there; no ask mends it, \
+                     so tell your orchestrator, as a finding",
+                    of_row(row),
+                    cache.display()
+                )
+                .as_str()
+            )
+        ),
+        "the answer over a row led into a cache once the yes was said: {answered}"
+    );
+    assert_eq!(
+        running.bwrapped(),
+        "",
+        "a command was made for an ask whose row was led into a cache"
+    );
+}
+
+#[test]
 fn the_daemon_says_at_its_start_that_a_row_under_a_cache_refuses_every_ask() {
     // Such a row would first be met at an ask, by an agent, so the
     // journal says as the daemon starts what every ask will be told.
@@ -131,6 +224,20 @@ fn a_row_in_the_tree_an_ask_is_made_from_refuses_that_ask_alone() {
         (within["state"].as_str(), within["why"].as_str()),
         (Some("refused"), Some(refusal(&home.join(".work")).as_str())),
         "the answer to an ask made from the tree the row is in: {within}"
+    );
+    // A tree named through a link is written where it really is, which
+    // is where a row is walked: held as it was named, the row was hidden
+    // by name and the ask drawn (a hand fault, 2026-12-13).
+    symlink(home.join(".work"), running.folder.join("work-link")).unwrap();
+    let linked = asked_from(
+        &running,
+        &running.folder.join("work-link"),
+        "8b23456789abcdef0123456789abcdef",
+    );
+    assert_eq!(
+        (linked["state"].as_str(), linked["why"].as_str()),
+        (Some("refused"), Some(refusal(&home.join(".work")).as_str())),
+        "the answer to an ask made from a link to the tree the row is in: {linked}"
     );
     let command = saying(&stored_bash());
     let command: Vec<&str> = command.iter().map(String::as_str).collect();
@@ -240,14 +347,50 @@ fn a_row_that_cant_be_read_to_its_end_refuses_every_ask() {
         "the answer over a row whose links never end: {answered}"
     );
     assert!(!released(&running), "the manager was asked to release");
+    // A folder on the way that may not be searched is another such
+    // failure, and read as nothing there it ran the command with the
+    // place whole (a hand fault, 2026-12-13). The build's account is not
+    // root, which searches any folder.
+    let row = ".own-shut/token";
+    let running = Running::releasing_hiding("asks-steered-shut", &[LISTED], &[row]);
+    let shut = running.folder.join("home/.own-shut");
+    std::fs::create_dir_all(&shut).unwrap();
+    std::fs::write(shut.join("token"), "a token").unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode;
+    std::fs::set_permissions(&shut, mode(0o000)).unwrap();
+    let answered = asked_from(
+        &running,
+        &beside(&running),
+        "8c23456789abcdef0123456789abcdef",
+    );
+    std::fs::set_permissions(&shut, mode(0o755)).unwrap();
+    assert_eq!(
+        (answered["state"].as_str(), answered["why"].as_str()),
+        (
+            Some("refused"),
+            Some(
+                format!(
+                    "{} can't be read to its end (Permission denied (os error 13)), so \
+                     nothing says what it would hide, and no ask mends it; tell your \
+                     orchestrator, as a finding",
+                    of_row(row)
+                )
+                .as_str()
+            )
+        ),
+        "the answer over a row in a folder that may not be searched: {answered}"
+    );
+    assert!(!released(&running), "the manager was asked to release");
 }
 
 #[test]
 fn a_row_that_is_a_link_is_hidden_where_it_leads() {
     // bubblewrap won't mount on a link, and the link would still lead to
-    // the place: a row that is a link to a folder outside the home, one
-    // to a file there, and one whose target isn't there, which names
-    // nothing and is said so.
+    // the place: a row that is a link to a folder outside the home, said
+    // from the link's own folder with a step up, one to a file there,
+    // and one whose target isn't there, which names nothing and is said
+    // so. With a step up passed by, the first led nowhere and hid
+    // nothing (a hand fault, 2026-12-13).
     let running = Running::releasing_hiding(
         "asks-steered-links",
         &[LISTED],
@@ -256,7 +399,7 @@ fn a_row_that_is_a_link_is_hidden_where_it_leads() {
     let home = running.folder.join("home");
     let outside = running.folder.join("outside-folder");
     std::fs::create_dir_all(&outside).unwrap();
-    symlink(&outside, home.join(".own-linked")).unwrap();
+    symlink("../outside-folder", home.join(".own-linked")).unwrap();
     symlink(
         running.folder.join("outside-secret"),
         home.join(".own-linked-file"),

@@ -317,6 +317,17 @@ impl Running {
         Running::releasing_through(test, releases, true, manager, &[])
     }
 
+    /// A daemon releasing as `releasing_of` does, on a machine that hides
+    /// these rows of its own.
+    pub fn releasing_hiding_of(
+        test: &str,
+        releases: &[&str],
+        manager: &Manager,
+        own: &[&str],
+    ) -> Running {
+        Running::releasing_through(test, releases, true, manager, own)
+    }
+
     fn releasing_through(
         test: &str,
         releases: &[&str],
