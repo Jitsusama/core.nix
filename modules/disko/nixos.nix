@@ -212,8 +212,9 @@ in
             about to start, read again after a wait for someone or a step
             run, it stops at chunks 40% full, since the fuller a chunk, the
             more is written to hand back what it holds empty. A reading
-            after a step that finds less than a night wants before it packs
-            sends the night to the data chunks, as one after a wait does.
+            after a step, made until a fuller step has begun, that finds
+            less than a night wants before it packs sends the night to the
+            data chunks, as one after a wait does.
             Null packs up to 70% full whatever is in no chunk. 0 never
             packs the fuller chunks, and neither does a room no larger than
             a night wants in no chunk before it packs at all: a tenth of

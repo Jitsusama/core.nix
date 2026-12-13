@@ -566,6 +566,17 @@ expect "0 " 0 "packing that waited goes on only with enough still in no chunk"
 expect_said "0 GiB of / is in no chunk, short of 50, so data chunks are balanced" \
   "a wait that left too little in no chunk says data chunks are balanced"
 
+# Left over the floor and under what packing wants, once they have
+# gone: the wait's own lines say why packing was left, and no step
+# is said to have left it so.
+disk 950 50 "m10 21" "0 20"
+metadata 48 22
+someone 2
+echo $((30 * gib)) >"$work/takes"
+give
+expect "0 " 0 "packing that waited goes to the data chunks with too little past the floor too"
+expect_unsaid "packing gives way" "a wait that left too little in no chunk is said as no step's"
+
 disk 950 50 "m10 21"
 metadata 48 22
 someone 100000

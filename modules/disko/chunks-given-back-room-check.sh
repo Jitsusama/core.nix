@@ -162,8 +162,7 @@ expect_said_once "101 GiB is in no chunk, not under the 100 below which" \
 expect_unsaid "103 GiB is in no chunk" "a judging that finds the same says nothing again"
 
 # The steps at 10% and 25% together: the room is read before the
-# step at 40% as before the one at 25%, and after a step that someone
-# came at the end of as after any.
+# step at 40% as before the one at 25%.
 disk 950 95 "m10 1" "m25 2"
 metadata 48 22
 : >"$work/hands-back"
@@ -175,23 +174,49 @@ expect_said_once "101 GiB is in no chunk, not under the 100 below which" \
 
 # A reading after a step is held to what packing wants, 50 GiB of
 # this disk, as one after a wait is: a step that left its chunks
-# taking more left less in no chunk, and the night goes to the data
-# chunks. A unit that names no room reads nothing after a step, and
-# packs on.
+# taking more left less in no chunk, and the night says so, judges
+# nothing by it and goes to the data chunks. So a room just what
+# packing wants is gone under by no reading. A unit that names no
+# room reads nothing after a step, and packs on; and one that names
+# one reads none once a fuller step has begun.
 disk 950 51 "m10 -1"
 metadata 48 22
 : >"$work/hands-back"
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=51 give
 expect "m10 0 5 10 20 30 40 50 " 0 \
   "a step that leaves under what packing wants in no chunk sends the night to the data chunks"
-expect_unsaid "49 GiB is in no chunk, under the 100" \
+expect_said_once "51 GiB is in no chunk, not under the 51 below which" \
+  "a night a step sends to the data chunks says the room it began with"
+expect_said_once "49.0 GiB is in no chunk after a step, under the 50.0 packing wants, so packing" \
+  "a night a step sends to the data chunks says the reading and what packing wants"
+expect_unsaid "49 GiB is in no chunk, under the 51" \
   "a reading under what packing wants is judged by no step"
+
+disk 950 50 "m10 -1"
+metadata 48 22
+: >"$work/hands-back"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=50 give
+expect "m10 0 5 10 20 30 40 50 " 0 \
+  "a room just what packing wants is gone under by no reading after a step"
+expect_said_once "with 50 named the fuller chunks are never packed here" \
+  "a night a step sends to the data chunks said its room is never gone under"
+expect_unsaid "packing goes on to those up to 70% full" \
+  "a room just what packing wants has no night say it goes on"
 
 disk 950 51 "m10 -1"
 metadata 48 22
 : >"$work/hands-back"
 give
 expect "m10 m25 m40 m55 m70 " 0 "a unit that names no room reads none after a step"
+expect_unsaid "packing gives way" "a unit that names no room has no step send it anywhere"
+
+disk 950 60 "m40 -6"
+metadata 48 22
+: >"$work/hands-back"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "a step at 40% that leaves under what packing wants leaves packing to go on to 70%"
+expect_unsaid "packing gives way" "the room isn't read after a step once a fuller step is next"
 
 disk 950 136 "m10 1" "m40 comes+1"
 metadata 48 22
@@ -213,6 +238,7 @@ expect "m10 m25 m40 " 0 "a unit that names no GiB at all never packs the fuller 
 expect_said_once "50 GiB is in no chunk, not under the 0 below which" \
   "a unit that names no GiB at all says the room is not under it"
 expect_unsaid "a night packs only with" "no GiB at all is said as no room a night might go under"
+expect_unsaid "or more is in no chunk" "no GiB at all ends as no room a fuller night goes under"
 
 # A room no larger than a night wants in no chunk before it packs, a
 # tenth of the disk and 50 GiB at the most, is never gone under where
@@ -224,6 +250,8 @@ CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=50 give
 expect "m10 m25 m40 " 0 "a room just what packing wants never packs the fuller chunks"
 expect_said_once "with 50 named the fuller chunks are never packed here" \
   "a room just what packing wants says the fuller chunks are never packed"
+expect_unsaid "or more is in no chunk" \
+  "a room just what packing wants ends as no room a fuller night goes under"
 disk 950 136 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=51 give
@@ -231,6 +259,8 @@ expect "m10 m25 m40 " 0 "a room larger than packing wants stops packing at 40% a
 expect_said_once "136 GiB is in no chunk, not under the 51 below which" \
   "a room larger than packing wants says the room that stops packing"
 expect_unsaid "never packed here" "a room larger than packing wants says nothing of never"
+expect_said_once "far as they're packed while 51 GiB or more is in no chunk" \
+  "a room larger than packing wants ends as one a fuller night goes under"
 disk 475 136 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=47 give
