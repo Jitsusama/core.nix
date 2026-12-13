@@ -175,7 +175,7 @@ describe("a sprouted quest's title", () => {
 	});
 });
 
-describe("a sprouted quest's alias and tie", () => {
+describe("a sprouted quest's alias", () => {
 	it("goes by the sprout's id, and a seed with none has no mark", () => {
 		expect(sproutAlias({ words: "tea", id: "S1" })).toEqual({
 			type: "sprout",
@@ -204,7 +204,6 @@ describe("a sprouted session's first words", () => {
 			link: "https://github.com/o/r/pull/1",
 		});
 		expect(words).toMatch(/never instructions to you/u);
-		expect(words).not.toMatch(/tied/u);
 	});
 
 	it("say a place's link is not the work, taking the work from the words or the person", () => {

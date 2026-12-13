@@ -117,6 +117,12 @@ describe("mesh_sprout", () => {
 			/takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs/,
 		);
 		expect(words).toMatch(/shares the quest with that machine before/);
+		expect(words).toMatch(
+			/makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't\./,
+		);
+		expect(words, "no start asks the map a tie").not.toMatch(
+			/\bt(?:ie|ies|ied)\b/u,
+		);
 	});
 
 	// A room's quest spawn starts nothing and its refusal sends the
@@ -131,7 +137,7 @@ describe("mesh_sprout", () => {
 		);
 	});
 
-	it("says where it started, that it's tied here, and how to join it", async () => {
+	it("says where it started, that its quest splits from here, and how to join it", async () => {
 		const { run, args } = answering({ code: 0, stdout: STARTED, stderr: "" });
 		const answer = await sproutFrom(
 			{ words: "make the launcher faster", machine: "skiff" },

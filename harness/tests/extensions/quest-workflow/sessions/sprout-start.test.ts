@@ -636,9 +636,8 @@ describe("a sprouted session's start, sharing the quest it made", () => {
 		expect(body).toContain(
 			` ${SHARED} ${REPORT} The seed says where the work happens:`,
 		);
-		expect(body.indexOf("Cell ABC123 asked for it.")).toBeLessThan(
-			body.indexOf(SHARED),
-		);
+		const asker = body.indexOf("Cell ABC123 asked for it.");
+		expect([asker >= 0, asker < body.indexOf(SHARED)]).toEqual([true, true]);
 	});
 
 	it("asks once its mark is written", async () => {
@@ -849,7 +848,7 @@ describe("a sprouted session's start", () => {
 	});
 
 	it("says its quest is there as its start's when a throw comes after the make", async () => {
-		// The host's log is the one write past the make that nothing guards.
+		// The host's log is written last, so a throw from it costs only itself.
 		failing.serves = true;
 		stderrWrites.mockImplementation(() => {
 			throw new Error("no pipe");
@@ -861,7 +860,9 @@ describe("a sprouted session's start", () => {
 			);
 			expect(threw).toBeInstanceOf(Error);
 			expect(state.questId).toMatch(/^QEST-/);
-			expect(startsWords(words)).toMatch(/is made and loaded for it/u);
+			expect(startsWords(words)).toMatch(
+				/is made and loaded for it.* no log holds what it missed: the need it serves isn't recorded on the quest/u,
+			);
 		} finally {
 			failing.serves = false;
 		}
@@ -1511,6 +1512,7 @@ describe("a sprouted session's start", () => {
 			);
 
 			expect(state.questId, "the quest still stands").toMatch(/^QEST-/u);
+			expect(words).toContain(" Cell TERN02 asked for it.");
 			expect(words, "and its words say the need went unrecorded").toContain(
 				"no log holds what it missed: the need it serves isn't recorded on the quest",
 			);
