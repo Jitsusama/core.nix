@@ -8,8 +8,9 @@ use crate::band::Thresholds;
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
+use crate::giving_way::{Elsewhere, beside};
 use crate::holders::Taken;
-use crate::host::{Elsewhere, FRESH, Scan};
+use crate::host::{FRESH, Scan};
 use crate::journal::Line;
 use crate::pass::{Acted, End, Goal, Outcome, Report};
 use crate::plan::Class;
@@ -478,20 +479,18 @@ impl Guard {
     }
 
     /// The watched filesystems but `device`'s, as their last measure left
-    /// them, for a pass there to give way to.
+    /// them and with whether a writer stands frozen for each, for a pass
+    /// there to give way to.
     pub(super) fn elsewhere(&self, device: u64) -> Vec<Elsewhere> {
-        self.watched
+        let others = self
+            .watched
             .iter()
             .filter(|&(&other, _)| other != device)
             .filter_map(|(_, watched)| {
-                let space = watched.space?;
-                Some(Elsewhere {
-                    path: watched.path.clone(),
-                    thresholds: Thresholds::new(&self.config.bands, space.total),
-                    band: watched.band,
-                })
-            })
-            .collect()
+                let bands = Thresholds::new(&self.config.bands, watched.space?.total);
+                Some((watched.path.clone(), bands, watched.band))
+            });
+        beside(others, &self.memory.frozen)
     }
 
     /// Whether a pass, with the system daemon unheard, kept something only

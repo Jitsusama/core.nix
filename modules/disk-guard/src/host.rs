@@ -3,9 +3,10 @@
 
 use crate::activity::{self, Process, Use};
 use crate::anchor::Dir;
-use crate::band::{Band, DELETE_PAYS, Thresholds};
+use crate::band::{Band, DELETE_PAYS};
 use crate::collected::{Collected, Deletes};
 use crate::commands::{self, Job, Output, Ran};
+use crate::giving_way::GivingWay;
 use crate::pace::{Pacer, Stopped};
 use crate::pass::{Outcome, Reclaimer};
 use crate::plan::Candidate;
@@ -14,7 +15,7 @@ use crate::replaced::Uses;
 use crate::survey::{Action, Offer};
 use crate::vouch::{self, Answer};
 use crate::{garbage, socket, workspaces};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -286,11 +287,8 @@ pub struct Reclaim<'a> {
     system_waits: bool,
     band: Band,
     pacer: Option<Rc<RefCell<Pacer>>>,
-    /// The other filesystems the guard watches, which this pass gives way
-    /// to once one grows short of room.
-    elsewhere: Vec<Elsewhere>,
-    /// When `elsewhere` was last measured.
-    looked: Cell<Option<Instant>>,
+    /// What this pass gives way to, which its pacer is handed too.
+    giving: Option<Rc<GivingWay>>,
     /// What the guard heard opened, read again before a live quest's
     /// scratch entry goes, when it hears.
     hearing: Option<Arc<Mutex<Uses>>>,
@@ -317,19 +315,6 @@ struct DeleteSpacing {
     /// little.
     little: bool,
 }
-
-/// Another filesystem the guard watches, as it was when a pass began.
-/// Passes run one after another, and on 14 November two on the system
-/// disk took 11 minutes each while a cargo build image beside it filled to
-/// its last 16 KiB, unmeasured until they ended.
-pub struct Elsewhere {
-    pub path: PathBuf,
-    pub thresholds: Thresholds,
-    pub band: Band,
-}
-
-/// How often a pass measures the other filesystems it gives way to.
-const LOOK_ELSEWHERE: Duration = Duration::from_secs(5);
 
 /// How long the system daemon may take over the garbage a user daemon asks
 /// it to collect: a pass of many batches, each measured, and a delete that
@@ -360,8 +345,7 @@ impl<'a> Reclaim<'a> {
             system_waits: false,
             band: Band::Healthy,
             pacer: None,
-            elsewhere: Vec::new(),
-            looked: Cell::new(None),
+            giving: None,
             hearing: None,
         }
     }
@@ -388,35 +372,22 @@ impl<'a> Reclaim<'a> {
         opened.is_some_and(|opened| opened > written)
     }
 
-    /// Gives way, ending the pass before its next candidate, once one of
-    /// `elsewhere` reads a worse band than it did as the pass began and
-    /// than this pass's own, so the next step passes there first.
+    /// Gives way, ending the pass before its next candidate, once
+    /// `giving` finds what shouldn't wait on it, so the next step
+    /// answers that first. Its pacer looks for the same at each look of
+    /// a rest, whichever of the two the pass is given first.
     #[must_use]
-    pub fn giving_way(mut self, elsewhere: Vec<Elsewhere>) -> Self {
-        self.elsewhere = elsewhere;
+    pub fn giving_way(mut self, giving: GivingWay) -> Self {
+        self.giving = Some(Rc::new(giving));
+        self.share_giving();
         self
     }
 
-    /// The filesystem of `elsewhere` grown short of room, measured at most
-    /// every [`LOOK_ELSEWHERE`].
-    fn worse_elsewhere(&self) -> Option<&Path> {
-        if self
-            .looked
-            .get()
-            .is_some_and(|at| at.elapsed() < LOOK_ELSEWHERE)
-        {
-            return None;
+    /// Hands the pacer what the pass gives way to, once it has both.
+    fn share_giving(&self) {
+        if let (Some(pacer), Some(giving)) = (&self.pacer, &self.giving) {
+            pacer.borrow_mut().gives_way(Rc::clone(giving));
         }
-        self.looked.set(Some(Instant::now()));
-        self.elsewhere
-            .iter()
-            .find(|other| {
-                crate::sys::space(&other.path).is_ok_and(|space| {
-                    let now = other.thresholds.band(&space, other.band);
-                    now > other.band && now > self.band
-                })
-            })
-            .map(|other| other.path.as_path())
     }
 
     /// Tells `pacer` of every entry a removal unlinks, so it can rest
@@ -424,6 +395,7 @@ impl<'a> Reclaim<'a> {
     #[must_use]
     pub fn paced(mut self, pacer: Rc<RefCell<Pacer>>) -> Self {
         self.pacer = Some(pacer);
+        self.share_giving();
         self
     }
 
@@ -631,13 +603,10 @@ impl Reclaimer for Reclaim<'_> {
         if commands::stop_waiting() {
             return true;
         }
-        let Some(path) = self.worse_elsewhere() else {
+        let Some(way) = self.giving.as_ref().and_then(|giving| giving.glances()) else {
             return false;
         };
-        say!(
-            "disk-guard: {} grew short of room, so this pass gives way to it",
-            path.display()
-        );
+        say!("disk-guard: {}", way.said());
         true
     }
 

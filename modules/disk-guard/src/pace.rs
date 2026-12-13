@@ -18,7 +18,9 @@
 //! never ends for the guard's waiting.
 
 use crate::config::Pacing;
+use crate::giving_way::GivingWay;
 use std::collections::VecDeque;
+use std::rc::Rc;
 use std::time::Duration;
 
 /// How often a resting pacer probes the disk and beats.
@@ -168,6 +170,8 @@ pub struct Pacer {
     beat: Box<dyn FnMut()>,
     /// Whether the disk is nearly full.
     pressed: Box<dyn FnMut() -> bool>,
+    /// What its pass gives way to, looked for at each look of a rest.
+    giving: Option<Rc<GivingWay>>,
     beaten: f64,
     /// What it has done so far, but for its probe's syncs.
     done: Paced,
@@ -196,6 +200,7 @@ impl Pacer {
             probe,
             beat,
             pressed,
+            giving: None,
             beaten,
             done: Paced::default(),
             synced: Vec::new(),
@@ -208,6 +213,12 @@ impl Pacer {
         let mut pacer = Pacer::paced(Pacing::default(), clock, None, beat, Box::new(|| true));
         pacer.hurried = true;
         pacer
+    }
+
+    /// Has the pacer rest no more once `giving` finds what its pass
+    /// gives way to.
+    pub fn gives_way(&mut self, giving: Rc<GivingWay>) {
+        self.giving = Some(giving);
     }
 
     /// A new item begins, with its own time to wait on strain.
@@ -228,8 +239,9 @@ impl Pacer {
 
     /// Rests after a batch: for the pacing's rest, then for as long as
     /// the disk is strained, until the item has waited `STRAIN_PER_ITEM` on
-    /// strain, unless the disk becomes nearly full or a stop
-    /// comes meanwhile, after which the pacer never rests again. A stop
+    /// strain, unless the disk becomes nearly full, the pass gives way
+    /// or a stop comes meanwhile, after which the pacer never rests
+    /// again. A stop
     /// waits, blocked, for the guard to take it once the pass ends, and
     /// systemd kills a guard that keeps it waiting past its stop timeout:
     /// a rest on a disk a repack strained kept one resting until it did.
@@ -251,7 +263,8 @@ impl Pacer {
                 self.strained_for += waited;
                 break;
             }
-            if (self.pressed)() || crate::commands::stop_waiting() {
+            let gives_way = (self.giving.as_ref()).is_some_and(|giving| giving.looks().is_some());
+            if gives_way || (self.pressed)() || crate::commands::stop_waiting() {
                 self.hurried = true;
                 break;
             }

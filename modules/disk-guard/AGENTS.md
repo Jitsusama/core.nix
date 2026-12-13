@@ -583,7 +583,17 @@ or launchd, and [`home.nix`][2] the account's.
   by itself never joins them, so it stalls or teaches by its own
   measure, and a batch after them ends where they reach a gigabyte
   together, which it can pass by under a take, counted no stall. A
-  disk becoming nearly full ends the resting. Passes on a nearly or critically full disk never
+  disk becoming nearly full ends the resting. So does what a pass
+  gives way to, since a guard's passes run one after another and its
+  step does nothing else while one goes: another watched disk grown
+  shorter of room than it was as the pass began and than the pass's
+  own, or, for a pass short of nearly full, a writer frozen for a disk
+  that was nearly full as the pass began and has room again, whose
+  thaw a step's end makes. A pass looks for either at each look of a
+  rest and before each thing it takes; once found it rests no more,
+  finishes the thing at hand as a stop would, and ends `stopped`
+  before the next, so the step after answers the other disk first.
+  `src/giving_way.rs` holds it. Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited
   for, a command, a Nix deletion or the system daemon's answer, runs on a
@@ -2901,6 +2911,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/band.rs`, `decide.rs` | bands, the forecast and the moment                      |
 | `src/plan.rs`, `pass.rs`  | the order, the windows, and a pass that measures as it goes |
 | `src/pace.rs`             | resting between batches, by the disk's own feel          |
+| `src/giving_way.rs`       | what a pass ends its rests and itself for                |
 | `src/survey.rs`           | each source's candidates                                 |
 | `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |

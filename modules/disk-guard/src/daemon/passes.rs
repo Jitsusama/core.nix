@@ -13,6 +13,7 @@ use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
+use crate::giving_way::GivingWay;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Beside, Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe};
@@ -490,8 +491,8 @@ impl Guard {
             if let Some(watched) = self.watched.get_mut(&device) {
                 let unvouched = unheard && !watched.rest.is_some_and(|rest| rest.unvouched);
                 // A pass that gave way to a disk shorter of room, to a
-                // stop or to its own length fell short of nothing; its disk
-                // is due again.
+                // thaw, to a stop or to its own length fell short of
+                // nothing; its disk is due again.
                 let fell_short = !matches!(end, End::Reached | End::Stopped | End::Unfinished);
                 // One that couldn't ask the system daemon found nothing
                 // left only for want of its word, which comes back in a
@@ -637,7 +638,7 @@ impl Guard {
             .during(band)
             .spacing_deletes(spaced, resting, little)
             .paced(Rc::clone(&pacer))
-            .giving_way(self.elsewhere(device))
+            .giving_way(GivingWay::new(band, self.elsewhere(device)))
             .hearing(Arc::clone(&self.uses));
         let reclaimer = if gentle {
             reclaimer.gently()
