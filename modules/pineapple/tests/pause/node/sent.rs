@@ -618,7 +618,10 @@ fn a_keep_sent_before_the_copy_a_node_holds_is_refused_alone_and_asked_again_eac
     );
     let again = look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
     assert_eq!(
-        (again.as_slice(), carrier.again_in("room", Gift::Stop, NAME)),
+        (
+            again.as_slice(),
+            carrier.again_in(("room", None), Gift::Stop, NAME)
+        ),
         (&[refused(5_000 + AGAIN_MS)][..], Some(AGAIN_MS)),
         "a minute on, the clock still short of what the node holds, it is asked again, \
          refused again and due in a minute more"

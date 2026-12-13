@@ -336,7 +336,7 @@ fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
          reaches it in the same look"
     );
     assert_eq!(
-        carrier.again_in("mac", Gift::Stop, C1),
+        carrier.again_in(("mac", None), Gift::Stop, C1),
         Some(AGAIN_MS),
         "the journal says it's tried again in a minute"
     );
@@ -421,7 +421,7 @@ fn a_stop_that_cant_start_here_leaves_the_wait_a_machine_out_of_reach_had_grown(
         "a minute on, a stop heard since can't start here, the resume still waiting"
     );
     assert_eq!(
-        carrier.again_at("mac", Gift::Resume, C1),
+        carrier.again_at(("mac", None), Gift::Resume, C1),
         Some(failed_at + AGAIN_MOST_MS),
         "nothing was sent, so nothing is learnt of the machine: its resume waits out \
          the hour as it did"
@@ -450,8 +450,8 @@ fn a_resume_that_cant_start_after_its_hour_is_told_and_tried_again_in_a_minute()
     );
     assert_eq!(
         (
-            carrier.again_at("mac", Gift::Resume, C1),
-            carrier.again_in("mac", Gift::Resume, C1)
+            carrier.again_at(("mac", None), Gift::Resume, C1),
+            carrier.again_in(("mac", None), Gift::Resume, C1)
         ),
         (Some(due + AGAIN_MS), Some(AGAIN_MS)),
         "it's tried again a minute on, and the journal says so, not the hour it waited"

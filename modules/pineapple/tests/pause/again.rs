@@ -95,7 +95,7 @@ pub(super) fn asleep_an_hour(state: &Path, carrier: &mut Carrier, here: &mut Mac
     for _ in 0..8 {
         carry(carrier, state, at, here);
         at = carrier
-            .again_at("mac", Gift::Resume, C1)
+            .again_at(("mac", None), Gift::Resume, C1)
             .expect("it waits to be tried again");
     }
     at - AGAIN_MOST_MS
@@ -117,10 +117,10 @@ fn a_resume_a_machine_never_runs_waits_twice_as_long_each_time_up_to_an_hour() {
         let tried = carry(&mut carrier, &state, at, &mut here);
         assert_eq!(tried.len(), 1, "it's tried once a look: {tried:?}");
         let until = carrier
-            .again_at("mac", Gift::Resume, C1)
+            .again_at(("mac", None), Gift::Resume, C1)
             .expect("it waits to be tried again");
         assert_eq!(
-            carrier.again_in("mac", Gift::Resume, C1),
+            carrier.again_in(("mac", None), Gift::Resume, C1),
             Some(until - at),
             "the journal says the wait from its failure"
         );
@@ -155,7 +155,7 @@ fn a_resume_a_machine_never_runs_waits_twice_as_long_each_time_up_to_an_hour() {
         "back in reach, it's given the resume at its next try"
     );
     assert_eq!(
-        carrier.again_at("mac", Gift::Resume, C1),
+        carrier.again_at(("mac", None), Gift::Resume, C1),
         None,
         "and waits on nothing once it takes it"
     );
@@ -196,7 +196,7 @@ fn a_gone_machine_owed_many_resumes_costs_a_run_an_hour_for_them_all() {
     here.unreached = None;
     let due = 10 + 245 * AGAIN_MS;
     assert_eq!(
-        [C1, C2, C3].map(|name| carrier.again_at("mac", Gift::Resume, name)),
+        [C1, C2, C3].map(|name| carrier.again_at(("mac", None), Gift::Resume, name)),
         [Some(due); 3],
         "every resume it failed waits for the same hour"
     );
@@ -221,7 +221,7 @@ fn a_restart_takes_up_each_machines_wait_where_it_stood() {
 
     let mut restarted = Carrier::kept(&state, failed + 5_000).expect("the waits are read");
     assert_eq!(
-        restarted.again_at("mac", Gift::Resume, C1),
+        restarted.again_at(("mac", None), Gift::Resume, C1),
         due,
         "a restart waits out the hour the machine stood at, not a minute"
     );
@@ -234,7 +234,7 @@ fn a_restart_takes_up_each_machines_wait_where_it_stood() {
 
     let mut stepped_back = Carrier::kept(&state, failed - 1).expect("the waits are read");
     assert_eq!(
-        stepped_back.again_at("mac", Gift::Resume, C1),
+        stepped_back.again_at(("mac", None), Gift::Resume, C1),
         Some(failed - 1 + AGAIN_MOST_MS),
         "a wait kept from later than the clock reads now, as after it stepped back, counts \
          from now and keeps its hour"
@@ -243,7 +243,7 @@ fn a_restart_takes_up_each_machines_wait_where_it_stood() {
     assert_eq!(
         Carrier::kept(&state, failed + 5_000)
             .expect("the waits are read")
-            .again_at("mac", Gift::Resume, C1),
+            .again_at(("mac", None), Gift::Resume, C1),
         Some(failed - 1 + AGAIN_MOST_MS),
         "and is kept as read, so a second restart takes it up where it stood rather than \
          beginning the hour again"
@@ -258,7 +258,7 @@ fn a_restart_takes_up_each_machines_wait_where_it_stood() {
     assert_eq!(
         Carrier::kept(&scratch("carry-no-waits"), failed)
             .expect("none kept is none waiting")
-            .again_at("mac", Gift::Resume, C1),
+            .again_at(("mac", None), Gift::Resume, C1),
         None,
         "with nothing kept, nothing waits"
     );
@@ -291,7 +291,7 @@ fn a_resume_said_now_goes_at_the_minute_though_an_older_one_waits_its_hour() {
     )
     .expect("resumed");
     assert_eq!(
-        carrier.again_at("mac", Gift::Resume, C2),
+        carrier.again_at(("mac", None), Gift::Resume, C2),
         Some(failed + AGAIN_MS),
         "the new resume waits only the minute after the machine's last failure"
     );
@@ -324,12 +324,12 @@ fn a_run_killed_late_in_a_look_holds_what_follows_a_minute_from_its_answer() {
     let tried = carry(&mut carrier, &state, 10, &mut here);
     assert_eq!(tried.len(), 1, "the stop is tried and fails: {tried:?}");
     assert_eq!(
-        carrier.again_at("mac", Gift::Stop, C1),
+        carrier.again_at(("mac", None), Gift::Stop, C1),
         Some(10 + 2 * AGAIN_MS),
         "its minute counts from when its run answered, not from the look's start"
     );
     assert_eq!(
-        carrier.again_in("mac", Gift::Stop, C1),
+        carrier.again_in(("mac", None), Gift::Stop, C1),
         Some(AGAIN_MS),
         "and the journal says a minute"
     );
@@ -390,7 +390,7 @@ fn a_stop_a_machine_cant_take_leaves_a_grown_resume_wait_as_it_was() {
     for _ in 0..4 {
         carry(&mut carrier, &state, at, &mut here);
         at = carrier
-            .again_at("mac", Gift::Resume, C1)
+            .again_at(("mac", None), Gift::Resume, C1)
             .expect("it waits to be tried again");
     }
     let due = at;
@@ -409,7 +409,7 @@ fn a_stop_a_machine_cant_take_leaves_a_grown_resume_wait_as_it_was() {
             "the stop is tried each minute: {tried:?}"
         );
         assert_eq!(
-            carrier.again_at("mac", Gift::Resume, C1),
+            carrier.again_at(("mac", None), Gift::Resume, C1),
             Some(due),
             "and leaves the resume's eight minutes as they were, neither grown nor cut"
         );
@@ -437,8 +437,8 @@ fn a_stop_a_machine_cant_take_leaves_a_grown_resume_wait_as_it_was() {
     );
     assert_eq!(
         (
-            carrier.again_at("mac", Gift::Resume, C2),
-            carrier.again_at("mac", Gift::Resume, C1)
+            carrier.again_at(("mac", None), Gift::Resume, C2),
+            carrier.again_at(("mac", None), Gift::Resume, C1)
         ),
         (Some(stopped + 9 * AGAIN_MS), Some(stopped + 9 * AGAIN_MS)),
         "and, never run, joins the machine's one wait, which keeps its eight minutes and \
@@ -465,7 +465,10 @@ fn a_machine_that_failed_while_the_clock_ran_ahead_is_given_a_stop_a_minute_on()
     let asked = runs_on_mac(&here);
     carry(&mut carrier, &state, 5_000, &mut here);
     assert_eq!(
-        (runs_on_mac(&here), carrier.again_at("mac", Gift::Stop, C1)),
+        (
+            runs_on_mac(&here),
+            carrier.again_at(("mac", None), Gift::Stop, C1)
+        ),
         (asked, Some(5_000 + AGAIN_MS)),
         "its failure is read as failing at the look after, so it waits the minute from then"
     );
@@ -499,7 +502,7 @@ fn a_machine_that_fails_as_the_clock_steps_back_in_a_look_is_given_nothing_more_
         "the Mac fails the first stop, and isn't tried with the second: {tried:?}"
     );
     assert_eq!(
-        carrier.again_at("mac", Gift::Stop, C2),
+        carrier.again_at(("mac", None), Gift::Stop, C2),
         Some(at + AGAIN_MS),
         "its failure is stamped no earlier than the look, so the minute holds within it"
     );
@@ -520,7 +523,7 @@ fn an_end_killed_late_holds_what_follows_a_minute_from_its_answer() {
     let tried = carry(&mut carrier, &state, 10, &mut here);
     assert_eq!(tried.len(), 1, "its end is tried and fails: {tried:?}");
     assert_eq!(
-        carrier.again_at("mac", Gift::Removal, C1),
+        carrier.again_at(("mac", None), Gift::Removal, C1),
         Some(10 + 2 * AGAIN_MS),
         "its minute counts from when its run answered, not from the look's start"
     );
@@ -533,7 +536,7 @@ fn an_end_killed_late_holds_what_follows_a_minute_from_its_answer() {
     let again = carry(&mut carrier, &state, 10 + 2 * AGAIN_MS, &mut here);
     assert_eq!(again.len(), 1, "it's tried again and fails: {again:?}");
     assert_eq!(
-        carrier.again_at("mac", Gift::Removal, C1),
+        carrier.again_at(("mac", None), Gift::Removal, C1),
         Some(10 + 4 * AGAIN_MS),
         "a clock read earlier than the look moves no wait back, and the doubled one \
          counts from the look it was tried in"
@@ -551,14 +554,14 @@ fn a_stop_said_again_under_a_name_whose_resume_waits_goes_at_the_minute() {
         carry(&mut carrier, &state, at, &mut here);
     }
     assert_eq!(
-        carrier.again_at("mac", Gift::Resume, C1),
+        carrier.again_at(("mac", None), Gift::Resume, C1),
         Some(10 + 7 * AGAIN_MS),
         "its resume waits four minutes"
     );
 
     keep(&state, C1, &heard("slack:C1:1.000000"));
     assert_eq!(
-        carrier.again_at("mac", Gift::Stop, C1),
+        carrier.again_at(("mac", None), Gift::Stop, C1),
         Some(10 + 4 * AGAIN_MS),
         "said again, the stop waits only the minute"
     );
@@ -626,12 +629,12 @@ fn a_standing_stop_a_machine_cant_take_goes_first_and_grows_no_resumes_wait() {
             "each minute its one try goes to the standing stop, not the resume"
         );
         assert_eq!(
-            carrier.again_at("mac", Gift::Stop, C2),
+            carrier.again_at(("mac", None), Gift::Stop, C2),
             Some(at + AGAIN_MS),
             "the stop is due a minute after its own last failure"
         );
         assert_eq!(
-            carrier.again_in("mac", Gift::Stop, C2),
+            carrier.again_in(("mac", None), Gift::Stop, C2),
             Some(AGAIN_MS),
             "as the journal says"
         );
@@ -645,7 +648,7 @@ fn a_standing_stop_a_machine_cant_take_goes_first_and_grows_no_resumes_wait() {
     }
     let failed = 10 + 6 * AGAIN_MS;
     assert_eq!(
-        carrier.again_at("mac", Gift::Resume, C1),
+        carrier.again_at(("mac", None), Gift::Resume, C1),
         Some(failed + AGAIN_MS),
         "a stop's failures a minute apart don't double the wait for a resume, which \
          is held only to the minute after the last of them"
@@ -699,7 +702,7 @@ fn an_end_a_machine_never_runs_waits_twice_as_long_each_time() {
     assert!(early.is_empty(), "it isn't tried a minute later: {early:?}");
     assert_eq!(runs_on_mac(&here), asked, "nor asked: {:?}", here.asked);
     assert_eq!(
-        carrier.again_at("mac", Gift::Removal, name),
+        carrier.again_at(("mac", None), Gift::Removal, name),
         Some(10 + 3 * AGAIN_MS),
         "it waits twice as long after its second failure, as a resume does"
     );
@@ -729,7 +732,7 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
         for _ in 0..3 {
             carry(&mut carrier, &state, at, &mut here);
             let until = carrier
-                .again_at("mac", Gift::Resume, C1)
+                .again_at(("mac", None), Gift::Resume, C1)
                 .expect("it waits to be tried again");
             waits.push(until - at);
             at = until;
@@ -749,7 +752,7 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
             assert_eq!(tried.len(), 1, "it's tried each minute: {tried:?}");
             assert!(tried[0].failed.is_some(), "and fails: {tried:?}");
             let until = carrier
-                .again_at("mac", Gift::Resume, C1)
+                .again_at(("mac", None), Gift::Resume, C1)
                 .expect("it waits to be tried again");
             assert_eq!(
                 until - at,

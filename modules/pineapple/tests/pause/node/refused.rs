@@ -49,7 +49,7 @@ impl Grown {
             failed_at = due;
             look(&mut carrier, &named, &state, failed_at, &mut here);
             due = carrier
-                .again_at("room", Gift::Resume, NAME)
+                .again_at(("room", None), Gift::Resume, NAME)
                 .expect("it waits to be tried again");
         }
         assert_eq!(
@@ -128,7 +128,7 @@ fn a_refusal_shows_a_room_in_reach_so_a_resume_it_is_owed_waits_out_no_grown_wai
          asked, and refused"
     );
     assert_eq!(
-        grown.carrier.again_at("room", Gift::Resume, NAME),
+        grown.carrier.again_at(("room", None), Gift::Resume, NAME),
         Some(soon),
         "the room's node answered, so the wait is cut back to the minute, which is out"
     );

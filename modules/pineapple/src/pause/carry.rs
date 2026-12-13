@@ -32,14 +32,19 @@
 //! then on, until a run there fails or this daemon starts again. A
 //! machine that couldn't take what it was given is tried again after a
 //! minute, never sooner, for every stop at once; where the failure was
-//! one stop's alone, as below, only that stop waits.
+//! one stop's alone, as below, only that stop waits. Each wait is a
+//! name's in the realm it was asked in, none for mycelium's default
+//! (`waits.rs`): a name asked in two realms may be two machines, so it
+//! waits in each by itself, and what it takes in one ends no wait in
+//! the other.
 //!
 //! A resume or an end it couldn't take because the run never ran there,
 //! or the act asked of its node never reached it (`node.rs`),
 //! waits twice as long each time it fails so again, up to an hour, until
 //! the machine takes something: so a machine out of reach costs a run an
-//! hour, however many resumes and ends it is owed, not a run a minute
-//! forever. The resumes and ends it has failed share that one wait: when
+//! hour in each realm it is asked in, however many resumes and ends it
+//! is owed, not a run a minute forever. The resumes and ends it has
+//! failed in a realm share that one wait: when
 //! it ends, the resumes are tried before the ends, each in name order,
 //! and once one lands the rest follow in the same look. One it has never
 //! failed waits only the minute, once, so a resume Joel says now reaches
@@ -170,8 +175,8 @@ use node::Act;
 pub use node::copy;
 use note::Note;
 pub use passed::PassedOver;
-pub use waits::WAITS;
 use waits::Waiting;
+pub use waits::{Place, WAITS};
 
 /// Each machine that lacks the stop kept under `name` beneath `state`,
 /// by name, so Joel's row can say his agents there may not have
@@ -257,17 +262,18 @@ pub struct Carried {
 #[derive(Debug, Default)]
 pub struct Carrier {
     /// When each machine that couldn't take what it was given last
-    /// failed, and how long it waits for a resume or an end, by its name.
-    again: BTreeMap<String, Waiting>,
+    /// failed, and how long it waits for a resume or an end, by its
+    /// name in its realm, as every wait here is kept (`waits.rs`).
+    again: BTreeMap<waits::Key, Waiting>,
     /// The waits as the state folder last kept them, so an unchanged one
     /// isn't written again at each look.
-    on_disk: BTreeMap<String, Waiting>,
+    on_disk: BTreeMap<waits::Key, Waiting>,
     /// When each stop, by machine and name, last couldn't start here for
     /// that machine or was refused by its node, in milliseconds: it
     /// alone is held back from that machine for the minute after. Kept
     /// in memory only, since a restart
     /// trying each once more costs a run a machine.
-    alone: BTreeMap<(String, String), u64>,
+    alone: BTreeMap<(waits::Key, String), u64>,
     /// What is noted of each stop whose note couldn't be written, by
     /// the stop's name, as it would have been noted: no machine for
     /// one that couldn't be forgotten. It stands for the note until the
@@ -299,7 +305,7 @@ pub struct Carrier {
     /// to ask it again (`every.rs`). Kept in memory only, since a
     /// restart asking each a minute apart again costs a run a machine
     /// for a few minutes.
-    slow: BTreeMap<(String, String), every::Slow>,
+    slow: BTreeMap<(waits::Key, String), every::Slow>,
     /// Each stop on everything that look after look leaves alone, the
     /// pause folder's lock being held (`passed.rs`).
     passed: passed::Passed,
@@ -373,8 +379,8 @@ impl Carrier {
             at,
         };
         // The stops that stand go first, so where a failure holds a
-        // machine back from the rest of a look, its one try goes to the
-        // gift whose lateness leaves agents running.
+        // machine back in a realm from the rest of a look, its one try
+        // there goes to the gift whose lateness leaves agents running.
         let mut stops = stops;
         stops.sort_by_key(|(_, record)| !stands(record));
         self.read_as_now(at);
@@ -491,7 +497,7 @@ impl Carrier {
             .into_iter()
             .filter(|target| {
                 note.holds(&target.machine) != Some(record)
-                    && !self.waits(&target.machine, here.at, gift, name)
+                    && !self.waits(target.place(), here.at, gift, name)
             })
             .collect();
         // Those of them a give that can't have landed leaves lacking
@@ -505,7 +511,7 @@ impl Carrier {
             .collect();
         let asked = note::asking();
         for target in one_each(&targets) {
-            if !self.waits(&target.machine, here.at, gift, name) {
+            if !self.waits(target.place(), here.at, gift, name) {
                 continue;
             }
             // A machine waiting to be tried again after another stop
@@ -545,7 +551,7 @@ impl Carrier {
                 }
                 Err(failed) => Some(failed),
             };
-            self.took(&target.machine, answered, gift, name, failed.as_ref());
+            self.took(target.place(), answered, gift, name, failed.as_ref());
             // One that answered it couldn't may still have written it, so it
             // is noted as holding something no record equals, given again
             // and given whatever follows (`note::after_failing`); but for
@@ -605,7 +611,7 @@ impl Carrier {
             .machines
             .iter()
             .cloned()
-            .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
+            .partition(|(target, _)| self.waits(target.place(), here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
         // Until its end answers, each is noted as asked, holding the
         // stop or its end: the same record kept here again is then
@@ -636,7 +642,7 @@ impl Carrier {
                 Err(failed) => Some(failed),
             };
             self.took(
-                &target.machine,
+                target.place(),
                 answered,
                 Gift::Removal,
                 name,
