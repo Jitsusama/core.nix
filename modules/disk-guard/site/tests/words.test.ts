@@ -210,7 +210,7 @@ it("a line passed says since when, as far as the days kept say", () => {
   const { budget } = day();
   assert.equal(
     budget && sinceSaid(budget),
-    "Past it on each of the 30 days its use is kept for, the oldest 11 Nov.",
+    "Past it on each of the 30 days the disk's use is kept for, the oldest 11 Nov.",
     "a line past on every day kept says how many those are",
   );
   const within = (theDay()["budgets"] as { on: string }[]).map((held) =>
@@ -229,6 +229,16 @@ it("a line passed says since when, as far as the days kept say", () => {
     last && sinceSaid(last),
     "Last within it on 2 Dec, and past it on each of the 7 days kept since.",
     "a line last kept says the day, and the days kept since",
+  );
+  assert.equal(
+    last && sinceSaid(last, "the guard's budget"),
+    "Last within the guard's budget on 2 Dec, and past it on each of the 7 days kept since.",
+    "a line said apart from its row is named, and only once",
+  );
+  assert.equal(
+    budget && sinceSaid(budget, "the guard's budget"),
+    "Past the guard's budget on each of the 30 days the disk's use is kept for, the oldest 11 Nov.",
+    "a line named and past on every day kept is named where «it» stood",
   );
 });
 

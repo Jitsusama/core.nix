@@ -202,7 +202,7 @@ function holdFacts(account: Account, now: number): readonly Pair[] {
  * and, on the one open deepest, the way out to the machines.
  */
 function holdInside(account: Account, deepest: boolean, context: Context): string {
-  const { pool, line } = account;
+  const { pool, line, budget } = account;
   const counts =
     pool === null
       ? ""
@@ -213,6 +213,9 @@ function holdInside(account: Account, deepest: boolean, context: Context): strin
           figure: size(Math.max(0, pool.devices - pool.unallocated)),
         });
   const since = line !== null && line.over > 0 ? escaped(sinceSaid(line)) : "";
+  // The budget's days stand under the facts that state it, so the sentence names it.
+  const budgeted =
+    budget !== null && budget.over > 0 ? escaped(sinceSaid(budget, "the guard's budget")) : "";
   const ways = deepest
     ? '<p class="ways"><i>open in</i> <a href="../system/" data-way="m">your machines <kbd>m</kbd></a></p>'
     : "";
@@ -229,6 +232,7 @@ function holdInside(account: Account, deepest: boolean, context: Context): strin
     goneRow(account),
     facts(holdFacts(account, context.now)),
     fact(since),
+    fact(budgeted),
     fact(notesSaid(account)),
     ways,
   ].join("");

@@ -22,8 +22,9 @@ terminal says the same account.
   what is open, how far the disk is from your line, how Btrfs itself
   counts it, when the disk was read and its classes counted, the disk's
   whole size, the guard's own budget and how far the disk is past it, the
-  disk's own lines, and the way to your machines. The
-  classes are as last counted and the disk as read now, so once more is
+  disk's own lines, since when it has been past your line and since when
+  past the budget, each as far as the days kept say, and the way to your
+  machines. The classes are as last counted and the disk as read now, so once more is
   cleared than written after a count the hold says what has gone since,
   and draws its crates only as far as the water. Once the count has
   missed a night, a sentence under the outline says how many nights old

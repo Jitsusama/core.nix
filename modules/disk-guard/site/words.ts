@@ -198,8 +198,11 @@ function standingSaid(row: Cargo, unjudged = false): string {
   return atLine(row.holds, row.may) ? "at its line" : `${margin(row.may - row.holds)} to spare`;
 }
 
-/** Since when the disk's use has been past `mark`, as far as the days kept say. */
-function sinceSaid(mark: Mark): string {
+/**
+ * Since when the disk's use has been past `mark`, as far as the days kept say. `what` names
+ * the line where the sentence doesn't stand under it, as the guard's budget's doesn't.
+ */
+function sinceSaid(mark: Mark, what = "it"): string {
   const { since } = mark;
   if (since === null) {
     return "";
@@ -209,11 +212,11 @@ function sinceSaid(mark: Mark): string {
       since.after === 0
         ? ""
         : `, and past it on ${since.after === 1 ? "the one day" : `each of the ${since.after} days`} kept since`;
-    return `Last within it on ${dayOf(since.within)}${after}.`;
+    return `Last within ${what} on ${dayOf(since.within)}${after}.`;
   }
   return since.days === 1
-    ? `Past it on ${dayOf(since.oldest)}, the one day its use is kept for.`
-    : `Past it on each of the ${since.days} days its use is kept for, the oldest ${dayOf(since.oldest)}.`;
+    ? `Past ${what} on ${dayOf(since.oldest)}, the one day the disk's use is kept for.`
+    : `Past ${what} on each of the ${since.days} days the disk's use is kept for, the oldest ${dayOf(since.oldest)}.`;
 }
 
 /** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
