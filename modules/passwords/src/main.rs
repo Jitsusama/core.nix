@@ -264,6 +264,10 @@ fn command_line(
 /// with its managers: it returns, rather than ending the process itself,
 /// so the kit ends it with the exit a failure names.
 fn daemon(managers: &str, words: Option<&str>) -> Result<(), Failure> {
+    // The engine of secret asks runs inside this daemon, and what
+    // either leaves unsaid is counted as one: the count is this
+    // daemon's to say.
+    secret_asks::aside::name("passwords");
     if !harden()? {
         // The shell went before it was told to end with it.
         return Ok(());
@@ -345,6 +349,11 @@ fn daemon(managers: &str, words: Option<&str>) -> Result<(), Failure> {
     if let Some(sign) = &sign {
         let _ = std::fs::remove_file(sign);
     }
+    // No later line will bring the count of what went unsaid with
+    // it, so the journal is told it now, where it takes it. A daemon
+    // that is killed says nothing on its way, and its count goes
+    // with it.
+    secret_asks::aside::standard_error().owed(&lock(&shared).journal);
     Ok(())
 }
 
