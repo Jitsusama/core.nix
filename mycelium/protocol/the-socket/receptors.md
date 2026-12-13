@@ -914,11 +914,12 @@ so a look's silence is no word to a cell that read it, and at the
 node's next count, told as it was, where it did not, since a cell
 that read on meanwhile, by another of its senses, goes on from the
 highest count it was shown and would never read a record that stood
-again under it. Where a unit beneath it moved meanwhile, as one
-another cell's sense holds does, the sense is newly taken, and each
-unit it was told of is told with the fields it is shown that differ
-from what it was told then, so the move it waited through is told as
-one. One that waits is woken to look, as by a node's
+again under it. Where a unit beneath it moved meanwhile, as a unit
+that another cell's sense holds may, the sense is newly taken, and
+each unit it was told of is told with the fields it is shown that
+differ from what it was told then, so the move it waited through is
+told as one; where its cell hadn't read what it was told, the fields
+marked then are marked too. One that waits is woken to look, as by a node's
 start. A cell whose senses come to be kept under another session from
 one gathering to the next, as where two presences name its session
 and their order turns, or its session is named anew, with its address,
