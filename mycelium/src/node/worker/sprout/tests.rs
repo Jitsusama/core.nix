@@ -516,7 +516,11 @@ pub(in crate::node::worker) mod named;
 mod no_repository;
 mod nobody_attends;
 mod own_runtime;
+#[cfg(target_os = "linux")]
+mod refused;
 mod shown;
+#[cfg(target_os = "linux")]
+mod started_again;
 mod tolerated;
 mod typed;
 mod what_works;

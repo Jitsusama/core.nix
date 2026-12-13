@@ -36,6 +36,11 @@
 //! package whose repository moved into such a folder keeps its mirror,
 //! its versions and the `current` every pi follows (config.rs).
 //!
+//! A package may follow a ref of its repository in place of its
+//! branch's head: a repository whose gate says which landings it judged
+//! moves such a ref, and the package takes the commit it names, held to
+//! the branch's own line and never a step back (follows.rs).
+//!
 //! A dependency that names another package installed here is pointed at
 //! that package's `current` once pnpm has installed, so a package that
 //! pins the harness loads the harness every session already has, not a
@@ -76,6 +81,7 @@ pub mod ask;
 pub mod check;
 pub mod config;
 pub mod environment;
+pub mod follows;
 pub mod hold;
 pub mod inuse;
 pub mod jiti;

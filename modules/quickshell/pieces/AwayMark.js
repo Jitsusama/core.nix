@@ -1,11 +1,11 @@
 // What the Marked Away piece says of its mark (MarkedAway.qml), worked
-// out here, where a case reaches it (tests/piece-drawers.qml).
+// out here, where a case reaches it (tests/away-mark.qml).
 .pragma library
 .import "../When.js" as When
 
 // How far ahead of now a mark's time may read and still be one: a
 // minute. The piece reads its line against its clock's minute or the time
-// as the line is made, whichever is later (MarkedAway.qml), so a mark is
+// as the line is made, whichever is later (`reading` below), so a mark is
 // ahead only by two clocks read a moment apart, and the minute is slack
 // over that. Past it the time is a wrong clock's, and "since tomorrow" is
 // true of nothing.
@@ -15,7 +15,12 @@ const AHEAD = 60000;
 // mark holds among them, since a vocabulary a machine sets whole, written
 // before a word was, left the row saying nothing of it (a council,
 // 2026-12-12). `outside` is what a walk from outside is told of the
-// press it may not make (the mark's `tells`).
+// press it may not make (the press's `said`), and the last four are the
+// drawer's sentences (the mark's `tells`): with none of its own the
+// drawer of a mark whose node hadn't answered said nothing of that, and
+// so vouched for a mark that may have come off (a later council, that
+// day). Each is the shipped vocabulary's word, letter for letter, which a
+// case holds (tests/marked-away.qml).
 const OWN = {
     on: "on",
     since: "since {when}",
@@ -28,23 +33,56 @@ const OWN = {
     refused: "still on: the press didn't take it off",
     outside: "the launcher says you're back only at your own Return on Say You're Back \u00b7 "
         + "nothing asked from outside does: a session takes the mark off when you tell it "
-        + "you're back"
+        + "you're back",
+    unheard: "This machine's node hasn't answered, so the mark is as it was last read and "
+        + "may have come off since.",
+    off: "The usual way to take the mark off is to tell a session on this machine you're "
+        + "back.",
+    press: "Say You're Back takes the mark off for every session on this machine.",
+    fault: "The press went wrong by the launcher's own fault, which its journal names."
 };
 
 // What a press became, by what the door exited with (the harness's
-// scripts/pi-here.ts): 0 marked him back, 1 marked nothing and said why,
-// and 3 is a machine that keeps no mark, which is offered no press again.
-// Anything else is a fault of ours: 2 is the door asked wrongly, 64
-// say-back asked wrongly, and the rest a program that couldn't run.
-const KINDS = { 0: "back", 1: "refused", 3: "never" };
+// scripts/pi-here.ts): 0 marked him back, 20 marked nothing and said
+// why, and 21 is a machine that keeps no mark, which is offered no press
+// again. say-back's own 69 is a press that found no door to ask, said
+// with its line as a refusal is. Anything else is a fault of ours: 2 is
+// the door asked wrongly, 64 say-back asked wrongly, and the rest a
+// program that couldn't run.
+const KINDS = { 0: "back", 20: "refused", 21: "never", 69: "refused" };
+
+// What an older door exited with for those two, before they had numbers
+// of their own: 1 and 3. Node itself ends 1 where the door never ran (a
+// parse error, a throw, a file that isn't there), so a crash read as the
+// door's refusal, its last line said in the drawer as why (a council,
+// 2026-12-12). They are the door's only under its name: each of its
+// refusals writes stderr one line that opens so and nothing after, and
+// the door catches no error it didn't expect, so a throw is node's own,
+// its version line last (XL4N3E read the door at both and ran it,
+// 2026-12-13). They go once no machine keeps a door from before the
+// harness's 81b3f8f9, the first that ends 20 and 21.
+const OLDER = { 1: "refused", 3: "never" };
+const DOORS = /^pi-here: /;
+
+// What say-back ends with where it found no door to ask.
+const NO_DOOR = 69;
 
 // The word the row's note says for what a press became: a press that
 // took nothing off says so whatever stopped it, and the drawer says why.
 const NOTED = { back: "told", refused: "refused", never: "refused", fault: "refused" };
 
 // The most of a door's line that is kept. The door's longest, a refusal
-// naming a path, runs to some 330 characters.
+// naming a path, runs to some 330 characters. And the most of what a
+// fault left, which is every line: a stack of node's runs to some twenty
+// lines of eighty. The door reads no credential and is handed none, so
+// what a throw of its leaves is a path, a line of its source and a
+// stack (XL4N3E, 2026-12-13).
 const LINE_AT_MOST = 480;
+const FAULT_AT_MOST = 2000;
+
+// What the journal says of a fault beside what its program left.
+const SILENT = "it left nothing on stderr or stdout";
+const SIGNALLED = "a signal ended it";
 
 // The name a program opens its line with: the door's, and say-back's.
 const NAMED = /^(pi-here|say-back): /;
@@ -66,23 +104,118 @@ function words(said) {
     return { on: own(said, "on"), since: own(said, "since"), yesterday: own(said, "yesterday") };
 }
 
-// What a press on the row became: its kind, read from the door's exit
-// alone (`code`), and the door's line, the last it or say-back said
-// (`said`, everything either wrote), without the program's name, held to
-// one line of plain characters and cut, since it is said in the drawer
-// and written in the journal. An exit that names a member every object
-// has, as "constructor" does, is a fault like any other unknown.
-function pressed(code, said) {
-    const kind = KINDS[String(code)];
-    const lines = String(said ?? "").split("\n").map(one => one.trim())
-        .filter(one => one !== "");
-    const last = lines.length > 0 ? lines[lines.length - 1] : "";
-    const plain = Array.from(last.replace(NAMED, ""),
-        each => each.charCodeAt(0) < 32 || each.charCodeAt(0) === 127 ? " " : each).join("");
+// The sentences the drawer says (`given`, the mark's `tells` in
+// launcher/words/on.json), and the piece's own for each it leaves out.
+function tells(given) {
     return {
-        kind: typeof kind === "string" ? kind : "fault",
-        line: plain.trim().slice(0, LINE_AT_MOST)
+        unheard: own(given, "unheard"),
+        off: own(given, "off"),
+        press: own(given, "press"),
+        fault: own(given, "fault")
     };
+}
+
+// The time a mark is read against: the clock's minute (`clockAt`) or
+// the time as the line is made (`madeAt`), whichever is later, and the
+// second alone where the clock gave no time. A mark said before a late
+// tick, or in the minute after the machine wakes, was further ahead of
+// the clock's old reading than a mark may be, and said only "on"; and
+// the later of a time and none is none, so a clock with no time to give
+// threw away the one in hand and was then blamed in the journal (two
+// councils, 2026-12-12).
+function reading(clockAt, madeAt) {
+    return Number.isFinite(clockAt) ? Math.max(clockAt, madeAt) : madeAt;
+}
+
+// The lines a stream bore that say anything, each trimmed.
+function lines(stream) {
+    return String(stream ?? "").split("\n").map(one => one.trim()).filter(one => one !== "");
+}
+
+// Whether a character (`code`) is none a line says as written: a
+// control of either set, a separator that breaks a line where no newline
+// is, a mark that turns the way text reads, which can make a line seem
+// to say what it doesn't, or one of no width (a council and HBZALA,
+// 2026-12-13).
+function unplain(code) {
+    return code < 32 || (code >= 127 && code <= 159) || (code >= 0x200b && code <= 0x200f)
+        || (code >= 0x2028 && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069)
+        || code === 0xfeff;
+}
+
+// A line in plain characters, each other said as a space.
+function plain(text) {
+    return Array.from(text, each => unplain(each.charCodeAt(0)) ? " " : each).join("").trim();
+}
+
+// The kind of what a press became, by its exit (`code`) and the last
+// line stderr bore (`last`). An exit that names a member every object
+// has, as "constructor" does, is a fault like any other unknown.
+function kindOf(code, last) {
+    const named = KINDS[String(code)];
+    if (typeof named === "string") {
+        return named;
+    }
+    const older = DOORS.test(last) ? OLDER[String(code)] : undefined;
+    return typeof older === "string" ? older : "fault";
+}
+
+// What a fault left, for the journal alone: every line of the stream
+// (`left`), as the program wrote each, its name kept, and cut with the
+// whole length said; that it left nothing, where it did, since a line
+// that ended at its colon told nobody so; and first that a signal ended
+// it (`signalled`), which tells no exit of the program's. The last line
+// of a crash of node's is its version. Only what is kept is made plain:
+// a program that wrote without end before it failed had every character
+// walked for the two thousand kept (a council, 2026-12-13).
+function faulted(left, signalled) {
+    const length = left.reduce((sum, one) => sum + one.length, 3 * Math.max(0, left.length - 1));
+    const kept = [];
+    let room = FAULT_AT_MOST;
+    for (const one of left) {
+        if (room <= 0) {
+            break;
+        }
+        kept.push(plain(one.slice(0, room)));
+        room -= one.length + 3;
+    }
+    let said = kept.join(" | ");
+    if (left.length === 0) {
+        said = SILENT;
+    } else if (length > FAULT_AT_MOST) {
+        said = `${said.slice(0, FAULT_AT_MOST)} (cut, of ${length} characters)`;
+    }
+    return signalled ? `${SIGNALLED}; ${said}` : said;
+}
+
+// Whether a press found no door to ask, by its exit (`code`).
+function doorless(code) {
+    return code === NO_DOOR;
+}
+
+// What a press on the row became: its kind, read from the door's exit
+// (`code`), and its line. For a press the door answered that is the last
+// line the door or say-back said, on stdout (`out`) where it marked him
+// back and on stderr (`err`) where it didn't, and on the other stream
+// where that one bore none, without the program's name, held to one line
+// of plain characters and cut, since it is said in the drawer and
+// written in the journal. For a fault it is all stderr bore, or all
+// stdout did where stderr bore nothing, which only the journal says. A
+// program a signal ended (`signalled`) is a fault whatever else is told
+// of it: it exited with nothing of its own.
+function pressed(code, out, err, signalled) {
+    const said = lines(out);
+    const failed = lines(err);
+    const ended = signalled === true;
+    const closing = failed.length > 0 ? failed[failed.length - 1] : "";
+    const kind = ended ? "fault" : kindOf(code, closing);
+    if (kind === "fault") {
+        return { kind, line: faulted(failed.length > 0 ? failed : said, ended) };
+    }
+    const first = kind === "back" ? said : failed;
+    const from = first.length > 0 ? first : said.concat(failed);
+    const last = from.length > 0 ? from[from.length - 1] : "";
+    return { kind, line: plain(last.replace(NAMED, "").slice(0, LINE_AT_MOST)) };
 }
 
 // The row's note through a press (`press`, whether one is being asked
@@ -110,7 +243,9 @@ function stamped(time) {
 // says only that the mark is on): for the journal, since "on" alone looks
 // the same whatever left it so and each has its own cure (a council,
 // 2026-12-12). A mark that bears no time is one the node sent none for,
-// or one the shell refused (SessionLines.js's markedSince).
+// or one the shell refused (SessionLines.js's markedSince). The piece
+// reads against a time that is always one (`reading` above), so the
+// first reason is said only to a caller that gives none.
 function undated(since, now) {
     if (!Number.isFinite(now)) {
         return "this shell's clock gave no time to read the mark's against";
@@ -133,11 +268,15 @@ function undated(since, now) {
 // A time inside the minute's allowance is said as now, so one a moment
 // ahead across midnight isn't read as tomorrow's weekday. A time that is
 // none, one further ahead, or any read against a now that is no number,
-// says only that the mark is on. `said` gives `on`, `since`, "since
-// {when}", and what When.js's day takes (`words` above, with a `date`).
+// says only that the mark is on, and why goes beside it (`undated`): the
+// two were once worked out apart, each from a reading of its own, so a
+// row could say "on" with no reason written (a council, 2026-12-12).
+// `said` gives `on`, `since`, "since {when}", and what When.js's day
+// takes (`words` above, with a `date`).
 function line(since, now, said) {
-    if (!(since > 0 && since <= now + AHEAD)) {
-        return { value: said.on, whole: "" };
+    const why = undated(since, now);
+    if (why !== "") {
+        return { value: said.on, whole: "", undated: why };
     }
     const stood = Math.min(since, now);
     const at = new Date(stood);
@@ -147,6 +286,7 @@ function line(since, now, said) {
         // Filled by a function, so a word with a pattern's marks in it,
         // "$&", is said as it is.
         value: String(said.since).replace("{when}", () => When.moment(stood, now, said)),
-        whole: `${said.date(at, day)}, ${When.clock(stood)}`
+        whole: `${said.date(at, day)}, ${When.clock(stood)}`,
+        undated: ""
     };
 }

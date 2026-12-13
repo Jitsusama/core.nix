@@ -22,6 +22,7 @@ set -euo pipefail
 
 usage="red-first-names-test.sh RED_FIRST"
 check=$(realpath "${1:?Name the check: ${usage}}")
+words_cases=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/red-first-words-cases.sh
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 # A crate under a folder of its repository is asked of where
@@ -678,6 +679,7 @@ counted=$(LC_ALL=C.UTF-8 awk 'BEGIN { print length("\303\251") }' 2> /dev/null) 
 if [[ ${counted} == 1 ]]; then
   wide=C.UTF-8
 fi
+echo "red-first-names-test: asked again where awk counts characters: ${wide:-nowhere here}"
 # Both asked of BASE..BRANCH: that `holds` is red first, and that
 # the reader kept its place, where awk counts bytes whatever locale
 # this shell was given; then both again as `wide` has it.
@@ -2209,10 +2211,10 @@ expect 0 main stood-pin-said "says it pins and adds no test this can name" \
 expect 0 main stood-pin-said "stood, changed, passes on main's code: still" \
   "beside the test that stood, run"
 
-# A case that only changed file: a test cut from one file that
-# arrives in another in the same words, every blank out, is no
-# test added. It is said as moved and counted on the line a run
-# ends on, and nothing is built for it.
+# A case that only changed file: a test cut from one file that arrives
+# in another in the same words, read as Rust reads them, is no test
+# added. It is said as moved and counted on the line a run ends on, and
+# nothing is built for it.
 git checkout -q -b from-here main
 printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ =' \
   '            vec![1, 2,];' '    }' \
@@ -2331,52 +2333,6 @@ unsaid from-here to-bare "Cases that only changed file" \
   "and it is no case moved"
 unsaid from-here to-there "left its file" \
   "a case that only changed file is not said to have left"
-# A blank a string holds is the test's own: a case that arrives
-# with one fewer between two quotes arrives in other words. One
-# whose string is as it was, the line around it laid again, moved.
-git checkout -q -b from-said main
-printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        assert_eq!(' \
-  '            said(), "no such cell",' '        );' '    }' '}' > tests/from.rs
-echo 'plain weak calm still spare upper twin' > src/lib.rs
-commit 'feat(tests): one stands that reads a string'
-git checkout -q -b to-unspaced from-said
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no suchcell");' '}' > tests/to.rs
-commit 'refactor(tests): move a case and close up its string'
-judged from-said to-unspaced "prove nothing of HEAD's change: upper" \
-  "a case whose string lost a blank as it moved is a test added"
-git checkout -q -b to-spaced from-said
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' '    assert_eq!(said(), "no such cell");' '}' > tests/to.rs
-commit 'refactor(tests): move a case that reads a string'
-expect 0 from-said to-spaced "Cases that only changed file: 1." \
-  "a case whose string kept its blanks, the line laid again, is moved"
-# A string a backslash carries over a line's end is the test's less
-# the blanks the next line opens with, as Rust reads it: a case
-# whose carried string is set in less as it moves is moved, and one
-# that lost a blank before the backslash arrives in other words. So
-# does one whose string is raw, which holds those blanks as its own.
-for raw in '' r; do
-  git checkout -q -b "from-carried${raw}" main
-  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "        let _ = ${raw}\"no such \\" \
-    '            cell";' '    }' '}' > tests/from.rs
-  echo 'plain weak calm still spare upper twin' > src/lib.rs
-  commit 'feat(tests): one stands that reads a carried string'
-  git checkout -q -b "to-carried${raw}" "from-carried${raw}"
-  printf '%s\n' 'mod a {' '}' > tests/from.rs
-  printf '%s\n' '#[test]' 'fn upper() {' "    let _ = ${raw}\"no such \\" '      cell";' '}' > tests/to.rs
-  commit 'refactor(tests): move a case that reads a carried string'
-done
-expect 0 from-carried to-carried "Cases that only changed file: 1." \
-  "a case whose carried string is set in less as it moves is moved"
-judged from-carriedr to-carriedr "prove nothing of HEAD's change: upper" \
-  "a case whose raw string holds a backslash at a line's end and is set in less is a test added"
-git checkout -q -b to-uncarried from-carried
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' $'    let _ = "no such\\' '      cell";' '}' > tests/to.rs
-commit 'refactor(tests): move a case and close up its carried string'
-judged from-carried to-uncarried "prove nothing of HEAD's change: upper" \
-  "a case whose carried string lost a blank as it moved is a test added"
 # Two of one name that leave two files, one of them taken by a
 # third in its words: one moved and one left.
 git checkout -q -b from-two from-here
@@ -2706,53 +2662,10 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let it = 1; // why' '    assert!(it 
 commit 'refactor(tests): move a case that says why on a line'
 expect 0 from-why to-why "Cases that only changed file: 1." \
   "a case that keeps the end of its comment's line as it moves is moved"
-# The byte a kept line end is told as is one a file can hold, and so are
-# the two a string's line end and its tab are told as: a file that holds
-# one is read less surely and moves none, so a line joined onto a
-# comment across the first reads as no line's end, and a string that
-# holds one of the others as no string that held the end or the tab.
-across() {
-  local branch=$1 held=$2 laid=$3 why=$4
-  git checkout -q -b "from-${branch}" main
-  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "${held}" '    }' '}' > tests/from.rs
-  echo 'plain weak calm still spare upper twin' > src/lib.rs
-  commit 'feat(tests): one stands whose words a byte could stand in'
-  git checkout -q -b "to-${branch}" "from-${branch}"
-  printf '%s\n' 'mod a {' '}' > tests/from.rs
-  printf '%s\n' '#[test]' 'fn upper() {' "${laid}" '}' > tests/to.rs
-  commit 'refactor(tests): move a case and lay a byte in it'
-  judged "from-${branch}" "to-${branch}" "prove nothing of HEAD's change: upper" "${why}"
-  unsaid "from-${branch}" "to-${branch}" "moved, the same words in another file" \
-    "and it is not said as moved"
-}
-across ended $'        let it = 1; // why\n        assert!(it > 0); // sure' \
-  $'    let it = 1; // why\036assert!(it > 0); // sure' \
-  "a line joined onto a comment across the byte a line end is told as is lost"
-across tabbed $'        let it = "a\tb";' $'    let it = "a\035b";' \
-  "a string whose tab became the byte a tab is told as is another string"
-across strung $'        let it = "a \\\nb";' $'    let it = "a \\\034b";' \
-  "a string whose line end became the byte one is told as is another string"
-# A carried string keeps its backslash and its line's end: one that
-# lost the backslash as it moved is another string to Rust, its
-# line's end and blanks now its own, and reads as one. A raw string
-# under a hash is kept as written, as one under an `r` is, and a
-# carrying line that holds `//` keeps the blanks under it. One that
-# lost its line's end and kept the backslash is another string too, and
-# a carried string that blanks part from an `r` never reads as the raw
-# string it would be without them. A string written over lines with no
-# backslash never reads as one that holds a blank where its line ended.
-across unbacked $'        let it = "a\\\n            b";' $'    let it = "a\n      b";' \
-  "a string that lost the backslash that carried it as it moved is another string"
-across hashed $'        let it = r#"a \\\n            b"#;' $'    let it = r#"a \\\n      b"#;' \
-  "a raw string under a hash that is set in less under its backslash is another string"
-across marked $'        let it = "//a \\\n            b";' $'    let it = "//a \\\n      b";' \
-  "a carried string set in less under a line that holds the comment's mark is another string"
-across unended $'        let it = "a\\\n            n";' $'    let it = "a\\n";' \
-  "a carried string whose line end is lost and whose backslash stays is another string"
-across parted $'        let it = m!(r"a \\\nb");' $'    let it = m!(r "a \\\n      b");' \
-  "a carried string that blanks part from an r is not the raw string it would be without them"
-across blanked $'        let it = "user\n".contains("z");' $'    let it = "user ".contains("z");' \
-  "a string whose line end became a blank as it moved is another string"
+# A case that only changed file is told by its words as Rust reads
+# them: those cases, each a test laid again as it moves.
+# shellcheck source=scripts/red-first-words-cases.sh
+source "${words_cases}"
 # A name is moved as often as it arrives in its own words, and no
 # oftener: one more test of that name, added in a file that held
 # the name already and so tells nothing of it, is a test added.

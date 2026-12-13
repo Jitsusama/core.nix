@@ -125,16 +125,39 @@ to an area, each a module of `tests.rs` that shares its helpers:
   sprouted below its own hold, and none sprouted from another. An
   end asked under a name that is a path takes away nothing beside
   the held sessions, at that call and at the two below it.
+- `refused.rs`: what a hosted session's sprout keeps of its asking
+  once its node refused a join of its conversation. The view
+  refused may stand and tells nothing more, so the node keeps the
+  conversation as untold and never says none stands on it; one
+  refused before any host said it is kept until one has. Past 256
+  kept so, or named in more than 512 bytes, every conversation
+  hosted here is untold, in the file too, the log saying so once.
+  A join refused an agent leaves its conversation counted, and one
+  that names no one conversation besides is told it is an agent's.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
   listed and whatever its flag says.
+- `started_again.rs`: what a hosted session's sprout keeps of its
+  asking where its node can't count every join of its conversation.
+  A node that owes a join told the node before it counts a join
+  that stands and never says none does, the log saying once what it
+  owes; it counts the conversation as any once the process owed
+  told it; one kept in another boot is owed nothing. The first node
+  to keep the joins told it takes a conversation held before it for
+  untold and keeps it so, the log saying once why; a file it can't
+  read is taken as none. A join is kept by its process as it is
+  answered and let go as it leaves; what can't be counted of a
+  conversation that ended is let go; and a node that can't keep the
+  file says so once. Held to Linux.
 - `tolerated.rs`: what a sprout says it tolerates of the machine its
   lane begins on. A machine beside that takes only work tolerating a
   key refuses the sprout that says none, in words that end on the
   flag, asked nothing; it takes the one that says the key, asked a
   start whose work tolerates it; and a sprout that says every key no
   toleration lifts is refused in the words of one that says none.
+  The log's line of each says the keys it said, taken or refused,
+  and no word of that for one that said none.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the

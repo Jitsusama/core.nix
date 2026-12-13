@@ -188,6 +188,7 @@ mod turns;
 mod typed_said;
 mod unattended;
 mod unbegun;
+mod uncounted;
 mod weighed;
 use weighed::{Ask, Owing};
 mod worker;
@@ -7201,9 +7202,9 @@ struct Shared<S> {
     /// couldn't be, by their ids: a look starts no second end of one.
     letting_go: Arc<Mutex<HashSet<String>>>,
     /// The carries this run of the node kept as failed, or told of as
-    /// one an earlier run left untold, by their ids: a look tells of
-    /// none of them ([`Self::tell_failed_untold`]).
-    kept_failed: Arc<Mutex<HashSet<String>>>,
+    /// one an earlier run left untold, of which a look tells none, and
+    /// the minute of each paced again ([`Self::tell_failed_untold`]).
+    kept_failed: Arc<Mutex<carried::OwnFailed>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
     /// The read of them this node began as it started, which most
@@ -7709,11 +7710,12 @@ enum Relays {
 /// Fields of a session that change while it lives, as hello names them
 /// to a reader that keeps a record by its lasting words. What its
 /// node's book names of it, its title among them, comes once its
-/// start's line is kept and goes with the line, and what its holder
-/// counts of the terminals joined to it moves as they join and leave.
+/// start's line is kept and goes with the line, what its holder
+/// counts of the terminals joined to it moves as they join and leave,
+/// and its mission is judged anew each time its presence states one.
 /// It is no whole list: what else follows a hold joined later (`held`,
 /// `window`, `attach`) and `since` move too and aren't among them yet.
-const SESSION_LIVE: [&str; 19] = [
+const SESSION_LIVE: [&str; 20] = [
     "state",
     "step",
     "title",
@@ -7733,6 +7735,7 @@ const SESSION_LIVE: [&str; 19] = [
     "standing",
     "told",
     "fence_shown",
+    "mission",
 ];
 
 /// The node in the daemon interface: the realm's sessions, wherever they
@@ -10746,6 +10749,7 @@ impl<S: Store> Shared<S> {
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner {
             kits: placement::Kits::at(runs.journal.with_file_name("kits.tsv")),
+            joins: joins::Standing::beside(&carries, &hello.realm, &store),
             ..Inner::after(&flows, &hello.realm)
         }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
@@ -24712,14 +24716,14 @@ impl<S: Store> Shared<S> {
         let (By::Agent(_), Some(far)) = (by, far) else {
             return Ok((run::Folder::At(folder), None));
         };
-        let (trees, shares, asker) = (self.runs.trees.clone(), self.shares.clone(), far.to_owned());
-        let footing = tokio::task::spawn_blocking(move || {
-            spares::ground(&folder, &asker, &trees, shares.as_deref())
-        })
-        .await
-        .map_err(|error| format!("its folder wasn't judged: {error}"))?
-        // Refused here as well as there, so this machine keeps a trace.
-        .inspect_err(|why| refused(why))?;
+        let (trees, shares) = (self.runs.trees.clone(), self.shares.clone());
+        let (asker, here) = (far.to_owned(), self.machine.clone());
+        let judged = move || spares::ground(&here, &folder, &asker, &trees, shares.as_deref());
+        let footing = tokio::task::spawn_blocking(judged)
+            .await
+            .map_err(|error| format!("its folder wasn't judged: {error}"))?
+            // Refused here as well as there, so this machine keeps a trace.
+            .inspect_err(|why| refused(why))?;
         let (folder, ground) = footing.entered();
         Ok((folder, Some(ground)))
     }
@@ -26184,7 +26188,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         }) = request
         {
             let joins = joins::Joins::named(held, host, conversation);
-            be_joined(&shared, (on, joins, window), lines, writing).await;
+            joins::be_joined(&shared, (on, joins, window), lines, writing).await;
             return;
         }
         if let Ok(Request::Turn { session }) = request {
@@ -27726,49 +27730,6 @@ async fn be_present<S: Store>(
     shared.gone(pid, connection);
 }
 
-/// Keeps the window a join here says it runs in, of the session it joins
-/// on another machine or through a pi host here, until the join hangs up,
-/// judging the sessions again as it comes and as it goes. Only a process judged
-/// the person's own here says one: a link key's command is, whoever ran it on the far machine.
-async fn be_joined<S: Store>(
-    shared: &Shared<S>,
-    (on, joins, window): (String, Result<joins::Joins, String>, crate::record::Window),
-    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
-    mut writing: tokio::net::unix::OwnedWriteHalf,
-) {
-    let (client, processes) = (shared.client, shared.processes.clone());
-    let asked = tokio::task::spawn_blocking(move || {
-        asker::persons_own(client, &processes, "say which window a join is in")
-    });
-    let judged = match asked.await {
-        Ok(judged) => judged.and(joins),
-        Err(error) => Err(format!("who asks couldn't be told: {error}")),
-    };
-    let judged = judged.and_then(|joins| joins::bounded(&on, &joins, &window).map(|()| joins));
-    let key = judged
-        .and_then(|joins| (shared.lock().joins).join(on, joins, window, jiff::Timestamp::now()));
-    let key = match key {
-        Ok(key) => key,
-        Err(refused) => {
-            // A join that hung up already hears nothing either way.
-            let _ = write(&mut writing, &Reply::Err(refused)).await;
-            return;
-        }
-    };
-    shared.judge_sessions_apart();
-    if write(&mut writing, &Reply::Ok(Response::Joined))
-        .await
-        .is_ok()
-    {
-        // A join says nothing more; its hanging up is its end. What it
-        // says anyway is read as bytes and dropped, as a present
-        // process's is.
-        let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
-    }
-    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
-    shared.judge_sessions_apart();
-}
-
 /// Whether `request` only reads what the node keeps and is answered
 /// whole in [`Shared::answer`], so its answer is made apart from the
 /// node's thread ([`Shared::line_apart`]): the asks a person's view and
@@ -28022,6 +27983,8 @@ mod tests {
     mod fares_listed;
     // And whether the person is at the machine that made this one.
     mod here_mark;
+    // And what hello names among what changes while a record lives.
+    mod hello_live;
     // And a review asked elsewhere than GitHub, fed as GitHub's is.
     mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
@@ -32458,48 +32421,6 @@ esac
             (&json!(4), &json!("not-an-ask")),
             "a field that isn't a path is refused: {refused}"
         );
-    }
-
-    #[tokio::test]
-    async fn hello_names_what_a_nodes_book_says_among_what_changes_while_a_record_lives() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let (_stop, _node) = alone(&store, "skiff", &socket);
-        let (_client, hello) = Speaking::hello(&socket).await;
-        // A start's line is kept once its holder answers, which may be
-        // after its session is first judged, and is let go later, so
-        // what the book names comes to a living record and leaves one.
-        let named = |kind: &str, fields: &[&str]| {
-            let live = hello["kinds"][kind]["live"].as_array();
-            live.is_some_and(|live| fields.iter().all(|field| live.contains(&json!(field))))
-        };
-        assert!(
-            named("cell", &["started_by", "started_by_from", "made_by"])
-                && named("session", &["started_by", "owner", "starter_quest"])
-                && named("session", &["made_by", "asked_by"])
-                && named("cell", &["asked_by"]),
-            "in a cell's record and in its session's: {hello}"
-        );
-    }
-
-    // What a holder counts of the terminals joined to it moves as
-    // windows join and leave, so a reader keys nothing lasting on it.
-    #[tokio::test]
-    async fn hello_names_what_a_holder_counts_joined_among_what_changes_while_a_record_lives() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let (_stop, _node) = alone(&store, "skiff", &socket);
-        let (_client, hello) = Speaking::hello(&socket).await;
-        for kind in ["cell", "session"] {
-            let live = hello["kinds"][kind]["live"].as_array();
-            let live = live.expect("its live fields");
-            assert!(
-                ["joined", "unjoined_since"].map(|field| live.contains(&json!(field))) == [true; 2],
-                "in a {kind}'s record: {hello}"
-            );
-        }
     }
 
     #[tokio::test]

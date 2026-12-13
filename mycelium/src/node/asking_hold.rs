@@ -34,6 +34,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::asker::{Claim, charged};
+use super::uncounted::Hosted;
 use super::worker::{asker_record, still_the_asker};
 use super::{Processes, Shared};
 use crate::hold::Held;
@@ -57,21 +58,26 @@ pub(super) struct Among {
 impl<S: Store> Shared<S> {
     /// What this node reads now of the sessions standing here, for
     /// the reading of how a sprout's asker stood ([`of_client`]).
+    /// What it can't count of a conversation no presence here says
+    /// a host holds any longer is let go first
+    /// ([`super::joins::Standing::ended`]).
     pub(super) fn asked_among(&self) -> Among {
         let standing = self.standing();
         let claims = (standing.iter())
             .filter_map(|presence| Claim::of(&presence.session, &presence.body))
             .collect();
-        let kept = self.lock();
+        let mut kept = self.lock();
+        if kept.joins.owes() {
+            let held = Hosted::among(&self.store.presences());
+            kept.joins.ended(&self.machine, &held);
+        }
         let cells = (kept.state.sessions().into_iter())
             .filter(|session| crate::forage::is_address(&session.address))
             .map(|session| (session.id, session.address))
             .collect();
         let counted = |presence: &crate::store::Presence| {
-            let said = presence.body.get("hosted")?;
-            let host = said.get("host")?.as_str()?;
-            let conversation = said.get("conversation")?.as_str()?;
-            let (joined, left) = kept.joins.hosted(&self.machine, host, conversation)?;
+            let Hosted { host, conversation } = Hosted::said_by(&presence.body)?;
+            let (joined, left) = kept.joins.hosted(&self.machine, &host, &conversation)?;
             Some((presence.session.clone(), joined, left))
         };
         let hosted = standing.iter().filter_map(counted).collect();

@@ -1445,12 +1445,12 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
         Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
         Ok(Ended::Again) => (Weight::Said, "he started it again".to_owned()),
         Ok(Ended::Renewed { front, .. }) => {
-            let away = if *front {
+            let left = if *front {
                 "nothing of his in fifteen minutes"
             } else {
-                "he away"
+                "its terminal out of focus five minutes"
             };
-            let how = format!("it started again by itself, a newer one installed and {away}");
+            let how = format!("it started again by itself, a newer one installed and {left}");
             (Weight::Said, how)
         }
         Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
@@ -1654,8 +1654,8 @@ impl Frames {
 
     /// Hears what the window is told next and what follows it close
     /// behind, keeping `shown` the address of the cell it shows, and
-    /// draws a frame of it where the terminal has taken the last. It
-    /// says how the window ended, where that ended it.
+    /// draws a frame where the terminal took the last and no record's
+    /// page is still coming. It says how the window ended, if it did.
     fn turn<Out: Write>(
         &mut self,
         window: &mut Window<Out>,
@@ -1694,7 +1694,7 @@ impl Frames {
                 .recv_timeout(PACE.saturating_sub(self.drawn.elapsed()))
                 .ok();
         }
-        if self.owed && !self.untaken {
+        if self.owed && !self.untaken && window.record_comes(Instant::now()).is_none() {
             window.draw()?;
             (self.owed, self.untaken) = (false, true);
             self.drawn = Instant::now();

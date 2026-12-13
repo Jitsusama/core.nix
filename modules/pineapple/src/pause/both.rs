@@ -44,7 +44,8 @@ pub(super) enum Unsure {
     /// What the press paused, kept at this path, isn't there,
     /// whatever the stop's own record reads as. As a look begins
     /// that is a stop pressed on another machine, or one whose press
-    /// kept none, so nothing here asks by it. Once a machine was
+    /// kept none and that no look has kept afresh yet
+    /// (src/pause/afresh.rs), so nothing here asks by it. Once a machine was
     /// named in it as asked, no resume has that machine to undo: a
     /// resume marks the stop's record first and undoes by the pause
     /// after (`settle`), so a stop that reads as resumed doesn't say

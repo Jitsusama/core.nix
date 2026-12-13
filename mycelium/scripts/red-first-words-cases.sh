@@ -1,0 +1,303 @@
+# shellcheck shell=bash
+# The red-first check's cases of a test's words: a test that arrives in
+# another file is the same test where Rust reads the same words there,
+# and another where it does not. Sourced by red-first-names-test.sh once
+# its repository stands, and laid through its `commit`.
+
+: "${check:?Source red-first-words-cases.sh from red-first-names-test.sh}" "${failed:?}"
+
+# A case moved out of a module to the top of another file, `held` there
+# and `laid` here, under `#[test]` or the lines given in its place.
+moves() {
+  local branch=$1 held=$2 laid=$3
+  git checkout -q -b "from-${branch}" main
+  printf '%s\n' 'mod a {' "${4:-    #[test]}" '    fn upper() {' "${held}" '    }' '}' \
+    > tests/from.rs
+  echo 'plain weak calm still spare upper twin' > src/lib.rs
+  commit 'feat(tests): one stands'
+  git checkout -q -b "to-${branch}" "from-${branch}"
+  printf '%s\n' 'mod a {' '}' > tests/from.rs
+  printf '%s\n' "${5:-#[test]}" 'fn upper() {' "${laid}" '}' > tests/to.rs
+  commit 'refactor(tests): move a case and lay it again'
+}
+# What the check makes of the move, asked once where awk counts bytes
+# and, of words that hold a character outside ASCII, once more where it
+# counts characters, as `wide` names a locale for: `same` wants the
+# case said as moved, and anything else wants it judged as a test
+# added and not said as moved. A file read less surely gives the second
+# too, so a case that wants it stands beside one of its shape that
+# wants the first.
+asked() {
+  local branch=$1 same=$2 why=$3 words=$4 ways=C way said got
+  if [[ -n ${wide} ]] && LC_ALL=C grep -q '[^ -~]' <<< "${words//[$'\t\n\f']/}"; then
+    ways+=" ${wide}"
+  fi
+  for way in ${ways}; do
+    got=0
+    said=$(LC_ALL=${way} bash "${check}" "from-${branch}" "to-${branch}" 2>&1) || got=$?
+    if [[ -n ${same} ]]; then
+      ((got == 0)) && [[ ${said} == *"Cases that only changed file: 1."* ]] && continue
+    elif ((got != 0)) && [[ ${said} == *"prove nothing of HEAD's change: upper"* &&
+      ${said} != *"only takes back what"* &&
+      ${said} != *"moved, the same words in another file"* ]]; then
+      continue
+    fi
+    echo "FAIL ${why}, asked as ${way}: it exited ${got}, saying: ${said}" >&2
+    failed=1
+  done
+}
+across() {
+  moves "${1}" "${2}" "${3}" "${5:-}" "${6:-}"
+  asked "${1}" "" "${4}" "${2}${3}${5:-}${6:-}"
+}
+along() {
+  moves "${1}" "${2}" "${3}" "${5:-}" "${6:-}"
+  asked "${1}" same "${4}" "${2}${3}${5:-}${6:-}"
+}
+# The byte a kept line end is told as is one a file can hold, and so are
+# the two a string's line end and its tab are told as and the one a raw
+# string is kept behind and a name's tests end by: a file that holds one
+# is read less surely and moves none, so a line joined onto a comment
+# across the first reads as no line's end, a string that holds the
+# second or third as no string that held the end or the tab, and a test
+# the fourth stands in as no test read whole.
+across ended $'        let it = 1; // why\n        assert!(it > 0); // sure' \
+  $'    let it = 1; // why\036assert!(it > 0); // sure' \
+  "a line joined onto a comment across the byte a line end is told as is lost"
+across tabbed $'        let it = "a\tb";' $'    let it = "a\035b";' \
+  "a string whose tab became the byte a tab is told as is another string"
+across strung $'        let it = "a\nb";' $'    let it = "a\034b";' \
+  "a string whose line end became the byte one is told as is another string"
+across pieced $'        let it = m!(a\037b);' $'    let it = m!(a\037b);' \
+  "a test that holds the byte a name's tests end by is no test read whole"
+# A test's words are read as Rust reads them: a string, a raw string, a
+# character and a comment each found as Rust finds it, a carried string
+# told by its value, and code by its tokens. Each case says which.
+across unspaced $'        assert_eq!(\n            said(), "no such cell",\n        );' \
+  '    assert_eq!(said(), "no suchcell");' \
+  "a string that lost a blank as it moved is another string"
+along spaced $'        assert_eq!(\n            said(), "no such cell",\n        );' \
+  '    assert_eq!(said(), "no such cell");' \
+  "a string that kept its blanks, its line laid again, moved"
+across columned $'        let it = "a\tb\tc  d";' $'    let it = "a\tb\tc d";' \
+  "a string that lost a blank past its two tabs is another string"
+along carried $'        let it = "no such \\\n            cell";' \
+  $'    let it = "no such \\\n      cell";' \
+  "a carried string set in less as it moves is the same string"
+along wrapped $'        let it = "a \\\n\t\tb \\\n\t\tc";' $'    let it = "a b \\\n      c";' \
+  "a string carried over three lines under tabs, wrapped anew, is the same string"
+along marked $'        let it = "//a \\\n            b";' $'    let it = "//a \\\n      b";' \
+  "a carried string that holds the comment's mark, set in less, is the same string"
+along stringed $'        let it = "a//b";\n        let so = 1;' '    let it = "a//b"; let so = 1;' \
+  "a line joined onto one whose string holds the comment's mark is the same code"
+across uncarried $'        let it = "no such \\\n            cell";' \
+  $'    let it = "no such\\\n      cell";' \
+  "a carried string that lost the blank before its backslash is another string"
+across unbacked $'        let it = "a\\\n            b";' $'    let it = "a\n      b";' \
+  "a string that lost the backslash that carried it as it moved is another string"
+across set-in $'        let it = "a\n            b";' $'    let it = "a\n      b";' \
+  "a string written over lines with no backslash, set in anew, is another string"
+across unended $'        let it = "a\\\n            n";' $'    let it = "a\\n";' \
+  "a carried string whose line end is lost and whose backslash stays is another string"
+across fed $'        let it = "a \\\n\fb";' $'    let it = "a \\\nb";' \
+  "a carried string that lost the form feed under its backslash is another string"
+across rawed $'        let it = r"a \\\n            b";' $'    let it = r"a \\\n      b";' \
+  "a raw string that is set in less under its backslash is another string"
+along raw-lined $'        let it = r"a\n  b";' $'    let it = r"a\n  b";' \
+  "a raw string over lines that keeps how far each is set in moved"
+across hashed $'        let it = r#"a \\\n            b"#;' $'    let it = r#"a \\\n      b"#;' \
+  "a raw string under a hash that is set in less under its backslash is another string"
+across cornered $'        let it = r#"a" "b \\\n            c"#;' \
+  $'    let it = r#"a" "b \\\n      c"#;' \
+  "a raw string that holds a quote, set in less under a later backslash, is another string"
+across parted '        let it = m!(r "a");' '    let it = m!(r"a");' \
+  "an r a blank parts from a quote is a name before a string, and no raw string"
+across raw-bytes '        let it = m!(br #"a"#);' '    let it = m!(br#"a"#);' \
+  "a blank between a byte string's r and its hash is the test's own"
+across sided '        let it = m!("x" r"a");' '    let it = m!("x"r"a");' \
+  "a raw string a blank parts from a string is no r that ends that string before a plain one"
+across blanked $'        let it = "user\n".contains("z");' $'    let it = "user ".contains("z");' \
+  "a string whose line end became a blank as it moved is another string"
+across lined $'        let it = "a\n\nc";' $'    let it = "a\nc";' \
+  "a string that lost its empty line is another"
+across slashed $'        let it = "a\n// b\nc";' $'    let it = "a\nc";' \
+  "a string that lost its line that opens with the comment's mark is another"
+one='        let it = 1;'
+across armed "${one}" "${one}" "an attribute's string that lost its empty line is another" \
+  $'    #[test]\n    #[should_panic(expected = "a\n\nb")]' \
+  $'#[test]\n#[should_panic(expected = "a\nb")]'
+along armed-whole "${one}" "${one}" "an attribute's string that kept its empty line moved" \
+  $'    #[test]\n    #[should_panic(expected = "a\n\nb")]' \
+  $'#[test]\n#[should_panic(expected = "a\n\nb")]'
+across slanted "${one}" "${one}" "and one that lost its line that opens with the comment's mark" \
+  $'    #[test]\n    #[should_panic(expected = "a\n// x\nb")]' \
+  $'#[test]\n#[should_panic(expected = "a\nb")]'
+across led "${one}" "${one}" "a string over a test's attribute that lost its empty line is new" \
+  $'    #[cfg_attr(a, doc = "a\n\nb")]\n    #[test]' $'#[cfg_attr(a, doc = "a\nb")]\n#[test]'
+along led-whole "${one}" "${one}" "one over a test's attribute that kept its empty line moves" \
+  $'    #[cfg_attr(a, doc = "a\n\nb")]\n    #[test]' $'#[cfg_attr(a, doc = "a\n\nb")]\n#[test]'
+along aligned '        let it = m!(r#"a"b"#,   x, "c");' '    let it = m!(r#"a"b"#, x, "c");' \
+  "code after a raw string that holds a quote is code, its blanks laid again"
+along chared $'        let it = [\'"\',   1, \'"\'];' $'    let it = [\'"\', 1, \'"\'];' \
+  "code between two characters that hold a quote is code, its blanks laid again"
+across worded '        let it = a as u8;' '    let it = aas u8;' \
+  "a blank between two names is the test's own"
+across digited '        let it = m!(x 1);' '    let it = m!(x1);' \
+  "a blank between a name and a digit is the test's own"
+across figured '        let it = m!(1 2);' '    let it = m!(12);' \
+  "a blank between two digits is the test's own"
+across scored '        let it = m!(a _b);' '    let it = m!(a_b);' \
+  "a blank between a name and an underscore is the test's own"
+# A blank that parts what Rust would read as one without it, the blank
+# where the `~` stands: two marks that are one joined, a mark and the
+# `=` that ends one, and the edges of the rules for an `r` and a number.
+glue=0
+for glued in 'm!(a =~= b)' 'm!(a &~& b)' 'm!(a |~| b)' 'm!(a <~< b)' 'm!(a -~> b)' 'm!(a =~> b)' \
+  'm!(a >~> b)' 'm!(a :~: b)' 'm!(a .~. b)' 'm!(a <~- b)' 'm!(a /~/ b // c' 'm!(a /~* b */ b)' \
+  'm!(a /* b *~/ c */ b)' '1; /*~* a */' '1; /*~! a */' '1; /**~*/' '1; //~! a' 'm!(a, 1~.0)' \
+  'm!(-1~.0)' 'm!(1~.-2)' 'm!(..1~.0)' 'm!(1_.~x)' 'm!(1.~r"a")' 'm!(a, r~#b)' \
+  $'m!(\342\200\216r~#a)' $'m!(\342\200\2161~.0)'; do
+  across "glued$((glue += 1))" "        let it = ${glued/\~/ };" "    let it = ${glued/\~/};" \
+    "a blank that parts what Rust could read as one is the test's own: ${glued/\~/ }"
+done
+for left in - ! '<' '>' + '*' / % ^ '&' '|' ..; do
+  across "ended$((glue += 1))" "        let it = m!(a ${left} = b);" \
+    "    let it = m!(a ${left}= b);" \
+    "a blank before the = that ends a mark is the test's own: ${left} ="
+done
+across dot-ended '        let it = m!(a . = b);' '    let it = m!(a .= b);' \
+  "a blank between a dot and an = is the test's own, the two being part of a mark"
+along chained $'        let it = a()?\n            .b();' '    let it = a()?.b();' \
+  "a chain joined at its question mark as it moves is the same code"
+along fielded $'        let it = a1\n            .0\n            .b();' '    let it = a1.0.b();' \
+  "a chain joined at a field's number as it moves is the same code"
+along stepped $'        let it = a.0\n            .1;' '    let it = a.0.1;' \
+  "a chain joined between two fields' numbers reads as the same code, which Rust lexes apart"
+along summed $'        let it = 1\n            .max(2);' '    let it = 1.max(2);' \
+  "a chain joined at a number a name's dot follows as it moves is the same code"
+across pointed '        let it = m!(1 .0);' '    let it = m!(1.0);' \
+  "a blank between a number and a dot no name follows is the test's own"
+along spread '        let it = m!(1 . , 2 . );' '    let it = m!(1 ., 2 .);' \
+  "a blank after the dot a blank parts from its number is out, the code the same"
+across dotted '        let it = m!(1. e5);' '    let it = m!(1.e5);' \
+  "a blank after a number's dot is the test's own"
+across lifed "        let it = m!('a 'b);" "    let it = m!('a'b);" \
+  "a blank between two lifetimes is the test's own"
+along bounded "        let it = m!('a,   x, 'b);" "    let it = m!('a, x, 'b);" \
+  "code between two lifetimes is code, its blanks laid again"
+across accented $'        let it = m!(\303\251 \303\251);' $'    let it = m!(\303\251\303\251);' \
+  "a blank between two names outside ASCII is the test's own"
+along widely $'        let it = m!(a,\342\200\250  b);' '    let it = m!(a, b);' \
+  "one of Rust's blanks outside ASCII is a blank, and laid again the code is the same"
+across prefixed '        let it = m!(b "a");' '    let it = m!(b"a");' \
+  "a blank between a name and a string is the test's own"
+across suffixed '        let it = m!("a" b);' '    let it = m!("a"b);' \
+  "a blank between a string and a name is the test's own"
+across hatched '        let it = m!(r #a);' '    let it = m!(r#a);' \
+  "a blank between an r and its hash is the test's own"
+across hooked '        let it = m!(r# a);' '    let it = m!(r#a);' \
+  "a blank between a raw name's hash and its letters is the test's own"
+# A test a line of its string, of its raw string or of its comment cut
+# short, the line reading as its closing one, moves as none, though each
+# side reads the same words as far as the cut.
+across cut $'        let it = "a \\\n    }\n        ";' $'    let it = "a \\\n}\n    ";' \
+  "a test a carried string's line cut short is told as no other test"
+across cut-raw $'        let it = r"a\n    }\n        ";' $'    let it = r"a\n}\n    ";' \
+  "a test a raw string's line cut short is told as no other test"
+across cut-noted $'        let it = 1; /* a\n    }\n        */' $'    let it = 1; /* a\n}\n    */' \
+  "a test a comment's line cut short is told as no other test"
+# A raw string is kept as written, the blanks its lines open with among
+# them, so a test one cuts short reads the same in two files only where
+# both hold it as far in: such a one is told as no other test too.
+twice=('    #[test]' '    fn upper() {' '        let it = r"a' '    }' '        ";' '    }')
+git checkout -q -b from-cut-alike main
+printf '%s\n' 'mod a {' "${twice[@]}" '}' > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands'
+git checkout -q -b to-cut-alike from-cut-alike
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' 'mod b {' "${twice[@]}" '}' > tests/to.rs
+commit 'refactor(tests): move a case a raw string cuts short'
+asked cut-alike "" \
+  "a test a raw string's line cut short the same way in both files is no test moved" ""
+# Two tests of one name in a file are each read by itself, so the
+# second's quote shuts no string the first left open: laid again with
+# the second in a comment, which adds no name, the two would else read
+# as one case moved.
+git checkout -q -b from-cut-twice main
+printf '%s\n' 'mod a {' "${twice[@]}" '}' 'mod b {' "${twice[@]}" '}' > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): two of a name stand'
+git checkout -q -b to-cut-twice from-cut-twice
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' 'mod a {' "${twice[@]}" '}' '/*' 'mod b {' "${twice[@]}" '}' '*/' > tests/to.rs
+commit 'refactor(tests): move two of a name a raw string cuts short'
+asked cut-twice "" "two tests of a name a raw string cuts short are each told as no other test" ""
+# And two of a name that nothing cuts short, the second in a comment in
+# both files, read the same in each: the case moved.
+unbroken=('    #[test]' '    fn upper() {' '        let it = 1;' '    }')
+git checkout -q -b from-twice-whole main
+printf '%s\n' 'mod a {' "${unbroken[@]}" '}' '/*' 'mod b {' "${unbroken[@]}" '}' '*/' \
+  > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands over its copy in a comment'
+git checkout -q -b to-twice-whole from-twice-whole
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' 'mod a {' "${unbroken[@]}" '}' '/*' 'mod b {' "${unbroken[@]}" '}' '*/' \
+  > tests/to.rs
+commit 'refactor(tests): move a case and its copy in a comment'
+asked twice-whole same "a case moved with its copy in a comment is the same two tests moved" ""
+across unshut $'        let it = m!(r#"a \\\n            b");' \
+  $'    let it = m!(r#"a \\\n      b");' \
+  "a test whose raw opening nothing shuts is told as no other test"
+across unquoted $'        let it = "\\\n\\";' $'    let it = "\\\\\\\n";' \
+  "a quote nothing shuts is not the string its words would make"
+along tailed $'        let it = m!("a"r"b \\\n            c");' \
+  $'    let it = m!("a"r"b \\\n      c");' \
+  "a string after a name that ends a string is no raw one, and set in less is the same string"
+along tailed-bytes $'        let it = m!("a"br"b \\\n            c");' \
+  $'    let it = m!("a"br"b \\\n      c");' \
+  "nor is one after such a name that ends in b and r"
+along noted '        let it = (/* /* */ " */ 1,   2 /* " */);' \
+  '    let it = (/* /* */ " */ 1, 2 /* " */);' \
+  "code between two comments that hold a quote, one of them a comment too, is code laid again"
+along documented '        let it = 1; /** a  b */' '    let it = 1; /** a b */' \
+  "a comment that documents, its words laid again, reads the same, which Rust tells apart"
+along thinned $'        let it = 1;\n        // why\n\n        assert!(it > 0);' \
+  $'    let it = 1;\n    assert!(it > 0);' \
+  "a case that lost a comment's line and an empty line of its code moved"
+along remarked $'        let it = 1; // a "b\n        let so = (c,   d, "e");' \
+  $'    let it = 1; // a "b\n    let so = (c, d, "e");' \
+  "a quote in a comment after code opens no string"
+across escaped $'        let it = "a\\"b  c";' $'    let it = "a\\"b c";' \
+  "a string that lost a blank past its escaped quote is another string"
+across backed $'        let it = "a\\\\\n            b";' $'    let it = "a\\\\\n      b";' \
+  "a string whose escaped backslash ends a line is not carried, and set in less is another string"
+across inked $'        let it = (\'\\"\', "a  b");' $'    let it = (\'\\"\', "a b");' \
+  "a string after a character that holds an escaped quote is a string"
+across coded $'        let it = m!(\'\\x41\'"\'", "a  b");' \
+  $'    let it = m!(\'\\x41\'"\'", "a b");' \
+  "a string after a character told by its code is a string"
+across lettered $'        let it = m!(\'\303\251\'"\'", "a  b");' \
+  $'    let it = m!(\'\303\251\'"\'", "a b");' \
+  "a string after a character outside ASCII is a string"
+across broken $'        let it = m!(\'\n\' r);' $'    let it = m!(\'\n\'r);' \
+  "a blank after a character that holds a line's end is the test's own"
+across byted $'        let it = (br"\\", "a  b");' $'    let it = (br"\\", "a b");' \
+  "a string after a raw string of bytes that ends in a backslash is a string"
+across named $'        let it = m!(r#r"a\\"b,  c");' $'    let it = m!(r#r"a\\"b, c");' \
+  "a string after a raw name is no raw string, and one that lost a blank is another"
+across lived $'        let it = m!(\'r"a\\"b,  c");' $'    let it = m!(\'r"a\\"b, c");' \
+  "a string after a lifetime is no raw string, and one that lost a blank is another"
+across wided $'        let it = m!("a"\303\251r"a\\"b,  c");' \
+  $'    let it = m!("a"\303\251r"a\\"b, c");' \
+  "a string after a letter outside ASCII is no raw string, and one that lost a blank is another"
+# Code laid again after each of those is the same code: none of them
+# is told as a test added for being read less surely.
+whole=0
+for shape in $'("a\\"b  c"' $'(\'\\"\', "a  b"' $'m!(\'\\x41\'"\'", "a  b"' \
+  $'m!(\'\303\251\'"\'", "a  b"' $'(br"\\", "a  b"' $'m!(r#r"a\\"b,  c"' $'m!(\'r"a\\"b,  c"' \
+  $'m!("a"\303\251r"a\\"b,  c"'; do
+  along "whole$((whole += 1))" "        let it = ${shape},   1);" "    let it = ${shape}, 1);" \
+    "code laid again after such a string is the same code: ${shape}"
+done

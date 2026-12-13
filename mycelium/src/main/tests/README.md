@@ -11,6 +11,11 @@ pair of lines.
 `its_own_node/` holds cases of what the command asks of its own
 node.
 
+`share_flags.rs` holds the cases of the flag by which a share gives
+a machine its quest for a session there: its new word and its old
+ask the same share, are taken only where a machine is named, are
+refused beside the same flags, and help shows the new alone.
+
 `run_taken.rs` holds the cases of a run asked until a machine takes
 it: one a machine's queue turned away asked of another, the runs
 asked once, what a first refusal for cores or memory busy now ends

@@ -24,14 +24,17 @@ fn a_fed_run() -> Run {
     crate::run::fed::asked(a_run().work, None, vec!["cat".to_owned()], 3)
 }
 
+/// What the asker of a run hears of it once its link answered.
+type Asking = tokio::task::JoinHandle<Result<mpsc::Receiver<Ran>, String>>;
+
 /// Asks tern to run [`a_fed_run`] through `asks`, fed `pieces`, and
-/// answers the number the node handed it to `link` under, once the
-/// link said it runs, and what it says.
-async fn fed_running(
+/// answers the number the node handed it to `link` under, which the
+/// link hasn't answered, and its asker waiting on that answer.
+async fn fed_handed(
     asks: &Asks,
     link: &mut Link,
     pieces: crate::run::fed::Pieces,
-) -> (u64, mpsc::Receiver<Ran>) {
+) -> (u64, Asking) {
     let asking = tokio::spawn({
         let asks = asks.clone();
         async move { asks.run_fed("tern", a_fed_run(), Some(pieces)).await }
@@ -53,14 +56,37 @@ async fn fed_running(
         Some((vec!["cat".to_owned()], 3)),
         "the run crosses saying what it is fed: {crossed}"
     );
+    (ask, asking)
+}
+
+/// The link answers the run the node handed it as `ask` that tern
+/// runs it, and what the run says is what `asking` hears.
+async fn answered_running(link: &mut Link, ask: u64, asking: Asking) -> mpsc::Receiver<Ran> {
     let machine = "tern".to_owned();
     let reply = Ok(Response::Running { machine });
     link.say(&FromLink::Answered(Answered { ask, reply })).await;
-    let said = asking
+    asking
         .await
         .expect("the asker runs")
-        .expect("the link runs it");
-    (ask, said)
+        .expect("the link runs it")
+}
+
+/// Asks tern to run [`a_fed_run`] through `asks`, fed `pieces`, and
+/// answers the number the node handed it to `link` under, once the
+/// link said it runs, and what it says.
+async fn fed_running(
+    asks: &Asks,
+    link: &mut Link,
+    pieces: crate::run::fed::Pieces,
+) -> (u64, mpsc::Receiver<Ran>) {
+    let (ask, asking) = fed_handed(asks, link, pieces).await;
+    (ask, answered_running(link, ask, asking).await)
+}
+
+/// The line that `piece`, a piece of a run's input as base64,
+/// crosses to a link on for the run handed it as `ask`.
+fn a_piece_of(ask: u64, piece: &str) -> String {
+    format!(r#"{{"feed":{ask},"piece":{{"Piece":"{piece}"}}}}"#)
 }
 
 /// Has a plain run asked of tern through `asks` twice over, each
@@ -109,7 +135,10 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
         .map(drop);
     assert_eq!(
         refused,
-        Err("the link that machine dialled was made by a build older than --input".to_owned()),
+        Err(
+            "the link that machine dialled was made before this build fed a run over such a link"
+                .to_owned()
+        ),
         "the node's end of the link answers it, in the words its node reads"
     );
     let (handed, _said) = running(&asks, &mut link).await;
@@ -208,12 +237,12 @@ async fn a_piece_asked_for_just_before_its_run_ended_crosses_to_no_link() {
 // A link's process that dies under a run that is fed, having asked
 // for a piece its node hasn't said yet, ends the node's end of its
 // connection. The run's asker is told it was let go. What fed the
-// link waits on its asker's next piece by then, and today holds
-// where the input came until that piece comes or its asker lets
-// go. The case holds no more than that the input is let go by the
-// next piece: one let go sooner, as its link drops, passes too.
+// link waits on its asker's next piece by then, and goes with the
+// link all the same: where the input came is let go though its
+// asker says no piece more, so nothing reads on for a run that is
+// gone.
 #[tokio::test]
-async fn a_link_that_drops_under_a_fed_run_lets_its_asker_go_and_its_input_by_the_next_piece() {
+async fn a_link_that_drops_under_a_fed_run_lets_its_asker_and_its_input_go_with_no_piece_more() {
     let asks = Asks::default();
     let mut link = Link::carrying(&asks, feeding()).await;
     let (feeder, pieces) = crate::run::fed::pieces();
@@ -225,12 +254,74 @@ async fn a_link_that_drops_under_a_fed_run_lets_its_asker_go_and_its_input_by_th
         [Ran::let_go("tern")],
         "its asker is told the run was let go, and nothing else of it"
     );
-    // Its asker may have nowhere left to put it.
-    let _ = feeder.send(Some(b"abc".to_vec())).await;
     assert_eq!(
         tokio::time::timeout(PATIENCE, feeder.closed()).await,
         Ok(()),
-        "where its asker's input came is let go by the next piece it says"
+        "where its asker's input came is let go as the link drops, with no piece said"
+    );
+}
+
+// A link says it takes a piece once, and again only as that piece
+// leaves it. One that says so twice over, with no piece said it
+// between, is said one piece: what feeds it had taken the first
+// word and waited on its asker, and the second buys nothing, so no
+// more than one piece is ever ahead of the word that takes it.
+#[tokio::test]
+async fn a_link_that_says_twice_it_takes_a_piece_with_none_between_is_said_one() {
+    let asks = Asks::default();
+    let mut link = Link::carrying(&asks, feeding()).await;
+    let (feeder, pieces) = crate::run::fed::pieces();
+    let (ask, _said) = fed_running(&asks, &mut link, pieces).await;
+    link.say(&FromLink::Fed { fed: ask }).await;
+    // The node has read the first word by the time it hands these.
+    let _first = nothing_crosses_before_two_runs(&asks, &mut link, ask).await;
+    link.say(&FromLink::Fed { fed: ask }).await;
+    let _second = nothing_crosses_before_two_runs(&asks, &mut link, ask + 2).await;
+    feeder
+        .send(Some(b"abc".to_vec()))
+        .await
+        .expect("the node keeps its asker's piece");
+    assert_eq!(
+        link.heard().await,
+        a_piece_of(ask, "YWJj"),
+        "the first piece crosses against the link's word"
+    );
+    feeder
+        .send(Some(b"def".to_vec()))
+        .await
+        .expect("the node keeps its asker's next piece");
+    let _third = nothing_crosses_before_two_runs(&asks, &mut link, ask + 4).await;
+    link.say(&FromLink::Fed { fed: ask }).await;
+    assert_eq!(
+        link.heard().await,
+        a_piece_of(ask, "ZGVm"),
+        "the next piece crosses only against the word said after the first went"
+    );
+}
+
+// A run the link's end refuses has none of its input leave its
+// node, and the node holds that itself: a link that says it takes
+// a piece of a run it hasn't answered is said none, then or once
+// it answers, until it says so again.
+#[tokio::test]
+async fn a_link_that_says_it_takes_a_piece_of_a_run_it_hasnt_answered_is_said_none() {
+    let asks = Asks::default();
+    let mut link = Link::carrying(&asks, feeding()).await;
+    let (feeder, pieces) = crate::run::fed::pieces();
+    feeder
+        .send(Some(b"abc".to_vec()))
+        .await
+        .expect("its asker's piece waits for the run");
+    let (ask, asking) = fed_handed(&asks, &mut link, pieces).await;
+    link.say(&FromLink::Fed { fed: ask }).await;
+    let _first = nothing_crosses_before_two_runs(&asks, &mut link, ask).await;
+    let _said = answered_running(&mut link, ask, asking).await;
+    let _second = nothing_crosses_before_two_runs(&asks, &mut link, ask + 2).await;
+    link.say(&FromLink::Fed { fed: ask }).await;
+    assert_eq!(
+        link.heard().await,
+        a_piece_of(ask, "YWJj"),
+        "the piece crosses against the word the link says once it answered"
     );
 }
 
@@ -603,8 +694,8 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
     assert_eq!(
         why,
         format!(
-            "the run was stopped: a piece of its input came over the link before the one \
-             before it was taken: {}",
+            "the run was stopped: a piece of its input was sent before the one before it \
+             was taken: {}",
             crate::acts::TELLS
         ),
         "its asker reads why"

@@ -2,11 +2,13 @@
 //! of a version it doesn't know or unreadable, every ask is refused unseen,
 //! the answer saying whether it was there and the journal why; and the
 //! files it empties named only at version 2, so a daemon from before them
-//! refuses rather than ignoring them.
+//! refuses rather than ignoring them. And the rows a machine hides of its
+//! own beside the list's: hidden as the list's are, and every ask refused
+//! where one is no path under home.
 
 use std::path::Path;
 
-use super::{LISTED, answer, holds, put_up, released, released_with, saying, stored_bash};
+use super::{LISTED, answer, found, holds, put_up, released, released_with, saying, stored_bash};
 use crate::common::{FENCE_LIST, Running};
 
 #[test]
@@ -148,4 +150,115 @@ fn a_list_naming_emptied_files_by_the_wrong_version_is_refused() {
         );
     }
     assert!(!released(&running), "the manager was asked to release");
+}
+
+#[test]
+fn a_released_command_is_kept_from_the_machines_own_rows_beside_the_lists() {
+    // What only one machine holds can't be named in a list published for
+    // every machine, so the machine names it in its own settings: here a
+    // folder, a file, one the list names too and one that isn't there.
+    let running = Running::releasing_hiding(
+        "asks-own-rows",
+        &[LISTED],
+        &[".own-folder/", ".own-file", ".secret-file", ".own-absent/"],
+    );
+    let home = running.folder.join("home");
+    std::fs::create_dir_all(home.join(".own-folder")).unwrap();
+    std::fs::write(home.join(".own-folder/inside"), "a key").unwrap();
+    std::fs::write(home.join(".own-file"), "a token").unwrap();
+    let args = released_with(&running, "5223456789abcdef0123456789abcdef");
+    let home = std::fs::canonicalize(home).unwrap();
+    let (tmpfs, again) = (Path::new("--tmpfs"), Path::new("--remount-ro"));
+    let folder = home.join(".own-folder");
+    holds(&args, &[tmpfs, &folder, again, &folder]);
+    let null = Path::new("/dev/null");
+    holds(
+        &args,
+        &[Path::new("--ro-bind"), null, &home.join(".own-file")],
+    );
+    // What the list names is hidden as before, the row both name among
+    // it, and a row whose place isn't there is passed by, the journal
+    // saying so of that row alone.
+    let logged = running.logged();
+    assert!(
+        logged.contains(&format!(
+            "{SETTING}'s row \".own-absent/\" names nothing that is there"
+        )) && !logged.contains("row \".own-file\" names nothing"),
+        "the journal on a row whose place isn't there: {logged}"
+    );
+    let listed = home.join(".secret-folder");
+    holds(&args, &[tmpfs, &listed, again, &listed]);
+    holds(
+        &args,
+        &[Path::new("--ro-bind"), null, &home.join(".secret-file")],
+    );
+    assert!(
+        found(&args, &[&home.join(".own-absent")]).is_none(),
+        "bubblewrap was given a row whose place isn't there: {args:?}"
+    );
+}
+
+/// Why an ask is refused while a row the machine hides of its own is no
+/// path under home, to its end: the settings are the machine's, so no
+/// ask mends one, and it names who hears of it.
+const MISHIDDEN: &str = "a row this machine hides of its own is no path under home: this \
+     daemon's journal names it, and no ask mends it; tell your orchestrator, as a finding";
+
+/// The setting a machine's own rows come from, which the journal names.
+const SETTING: &str = "jitsusama.passwords.alsoHidden";
+
+#[test]
+fn a_row_of_the_machines_own_that_is_no_path_under_home_refuses_every_ask() {
+    // Joined to home, such a row hides another place than the one meant,
+    // or none, and the command would run with the place meant whole: an
+    // absolute path takes home's place, `..` climbs out of it, a folder
+    // with no name is home itself, `~` and `$` are read as home by a
+    // shell alone, and a `.` or a doubled stroke was more likely mistyped
+    // than meant. The journal names every such row as the daemon starts,
+    // by the setting it came from, the one after the first among them.
+    let bash = stored_bash();
+    let argv = saying(&bash);
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let cases = [
+        ("asks-own-absolute", "/etc/passwd"),
+        ("asks-own-climbing", ".local/../../outside/"),
+        ("asks-own-home", "/"),
+        ("asks-own-unnamed", ""),
+        ("asks-own-dotted", "./.own-file"),
+        ("asks-own-tilde", "~/.own-file"),
+        ("asks-own-dollar", "$HOME/.own-file"),
+        ("asks-own-dot-last", ".own-folder/."),
+        ("asks-own-dot-within", ".own/./file"),
+        ("asks-own-doubled", ".own//file"),
+    ];
+    for (test, row) in cases {
+        let running = Running::releasing_hiding(test, &[LISTED], &[".own-file", row, "/another"]);
+        let id = "6223456789abcdef0123456789abcdef";
+        put_up(&running, id, LISTED, &argv);
+        let answered = answer(&running, id);
+        assert_eq!(
+            answered["state"], "refused",
+            "the answer over {row:?}: {answered}"
+        );
+        assert_eq!(
+            answered["why"], MISHIDDEN,
+            "the answer over {row:?}: {answered}"
+        );
+        let logged = running.logged();
+        for row in [row, "/another"] {
+            let said = format!("{SETTING}'s row {row:?} is no path under home");
+            assert!(
+                logged.contains(&said),
+                "the journal doesn't name the row {row:?} by its setting: {logged}"
+            );
+        }
+        assert!(
+            !logged.contains("row \".own-file\" is no path"),
+            "the journal names a row that is a path under home: {logged}"
+        );
+        assert!(
+            !released(&running),
+            "the manager was asked to release over {row:?}"
+        );
+    }
 }

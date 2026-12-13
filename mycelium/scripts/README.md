@@ -175,30 +175,64 @@ Programs run beside the repository rather than built into the command:
   attribute that stands straight over its test attribute to its
   end, an attribute a `/* */` comment stands before on its line
   among them and each as far as its own brackets run, a string's
-  or a comment's bracket ending none, with every blank out, and a
-  comma before
-  what closes a bracket out too, since rustfmt lays lines again
-  where the margin moves; what stands between two double quotes
-  on a line is kept as written, less the blanks that open a line a
-  `\` carries a plain string onto from a line that holds no `//`, and
-  a line that holds `//` keeps its end, since what follows a comment
-  on its line is the comment's. It is said on a line of its own,
-  asked of no run and counted last on those lines, `Cases that
-  only changed file: N.`, where there is one. A name that arrives in
-  other words, or more often than it left, or that the head adds
-  oftener than it arrives in its own words, is a test added and is
-  judged as one; a pin whose name left another file in other words
-  is refused, since nothing shows what it asked before. A test
-  that left its file and arrives in none under its name, as one
-  cut whole or one that lost its attribute as it moved, is said
-  and counted there too, `Tests that left: N.`, and nothing is
-  refused for it. Not read: what stands over a case where it
-  arrives, as a module the build leaves out or a file no `mod`
-  names, which `writers-gate.sh` looks for where the tests ran;
-  a line that is no test's, as a helper beside the cases; and a
-  file whose tests are read less surely, which moves none, as one
-  that holds a byte a test's words are told with here, octal 034,
-  035 or 036. A run that ends 1 or 2
+  or a comment's bracket ending none, read by Rust's tokens, since
+  rustfmt lays lines again where the margin moves: a comma before what
+  closes a bracket is out, and every blank but one that parts two
+  letters, a letter from a `'` or a string, an `r` and its hashes from
+  what they would open, a number's dot from a letter or a raw string,
+  a number no lone dot stands before from a dot that neither a dot nor
+  a letter other than a digit follows, or two marks that joined are
+  one of Rust's or a comment's, or part of one, a letter being here a
+  digit and `_` too, and every character outside ASCII but Rust's five
+  blanks there; a `//` comment on a line of its own is out, `///` and
+  `//!` among them; a string a `\` carries over a line feed is told by
+  its value there, no other escape valued, and one carried over a
+  carriage return and a line feed is kept as written; a raw string, a
+  character and any other string are kept as written, so one written
+  over lines with no `\` and set in anew is another string, and a
+  quote in a raw string, a character or a `/* */` comment opens no
+  string; a test keeps a string's empty lines and its lines that open
+  `//`; and a `//` comment after code keeps its line's end, since a
+  line joined onto it is lost, and is read as code is, a quote in it
+  opening no string. So two kinds of pair read as one case moved,
+  each, where both are Rust's, one value to Rust: a carried string and
+  the same string wrapped at another word, carried once more or laid
+  on one line, a line of it holding `//` or not; and code or a comment
+  laid again between two quotes that open no string to Rust: after a
+  raw string or a character that holds a quote, or in a comment.
+  Things Rust tells apart that read as one here: `(a,)` and `(a)`, the
+  comma before a closing bracket being out; `x.0 .1` and `x.0.1`, as
+  `a.1 .` and `a.1.`, a blank between a number a lone dot stands
+  before and the next dot being out; a test with a `///` or `//!` line
+  of its own and the same test without it; and a comment that
+  documents, as `/** */` or a `///` after code, and the same with its
+  words laid again. Three more are not read rightly, and each can make
+  a test that changed read as one moved: an attribute written with a
+  blank after its `#`, as `# [ignore]`, is read as none; a lone `]` on
+  a line of an attribute's string drops the attributes above it; and a
+  test laid whole inside a `/* */` comment is read as a test where a
+  case arrives. What a macro is told beyond a value is not read:
+  whether two other marks stood joined, and how a carried string was
+  written, which `stringify!` keeps. A test whose words end inside a
+  string or a `/* */` comment as read here, as one that a line read as
+  its closing line cut short, moves as none and is judged as a test
+  added, each test of a name a file holds twice read by itself. A case
+  that only changed file is said on a line of its own, asked of no run
+  and counted last on those lines, `Cases that only changed file: N.`,
+  where there is one. A name that arrives in other words, or more
+  often than it left, or that the head adds oftener than it arrives in
+  its own words, is a test added and is judged as one; a pin whose
+  name left another file in other words is refused, since nothing
+  shows what it asked before. A test that left its file and arrives in
+  none under its name, as one cut whole or one that lost its attribute
+  as it moved, is said and counted there too, `Tests that left: N.`,
+  and nothing is refused for it. Not read: what stands over a case
+  where it arrives, as a module the build leaves out or a file no
+  `mod` names, which `writers-gate.sh` looks for where the tests ran;
+  a line that is no test's, as a helper beside the cases; and a file
+  whose tests are read less surely, which moves none, as one that
+  holds a byte a test's words are told with here, octal 034, 035, 036
+  or 037. A run that ends 1 or 2
   says no count of them in its last line, nor does a head that only
   takes main back or an ask of what is read. Each is said on a line
   of its own above: one a `test` commit changed as failing, passing
@@ -336,6 +370,14 @@ Programs run beside the repository rather than built into the command:
   change that adds no pin never reaches the reader, so
   `merge-gate-fits-the-tree` asks it of the whole tree, under each
   awk.
+  Asked as `red-first.sh --pins BASE HEAD` it builds nothing: it reads
+  as the whole run does as far as its first build and ends as that run
+  would wherever it ends before one. Where a commit that says it pins
+  has a test judged as any test is, it ends 1, since such a test has
+  to fail on main's code and a pin passes there, so the run that
+  builds refuses it unless it fails there in truth, and then its
+  commit is not to say it pins; else it ends 0. `writers-gate.sh` asks
+  it before any step.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
@@ -343,8 +385,11 @@ Programs run beside the repository rather than built into the command:
   200 commits that are not merges bear: a head that doesn't, one
   with a commit that bears none, or a main the run can't tell an
   address by, ends the run in a line that opens `ADDRESS IS RED`,
-  says no address and names the call that does. Then, beside one
-  another and each at the head:
+  says no address and names the call that does. Then, where the
+  head's `red-first.sh` has the word, `red-first.sh --pins`: a no ends
+  the run, nothing built, in a line that opens `AHEAD IS RED`, with
+  red-first's words above it. Then, beside one another and each at
+  the head:
   `red-first.sh`, the library's tests, and the rest of the tests with
   the doc tests after them. The lints, clippy, the type-check for a
   Mac and every build in nix are checks of the flake at the
@@ -425,11 +470,17 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
   says nothing, with a stand-in cargo that stays, or says a line a
   second and then nothing for less than the bound, run beside them
+- `writers-gate-pins-test.sh`: its cases of what a head's red-first
+  reads ahead of a build, the head's own red-first a stand-in that
+  says and ends as a case orders, run beside them
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-names-test.sh`: its cases of a test whose function's line
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
+- `red-first-words-cases.sh`: those of them that ask how a test's
+  words are read, a test laid again as it moves to another file,
+  sourced by that suite once its repository stands
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
@@ -452,8 +503,9 @@ Programs run beside the repository rather than built into the command:
   own as the cases take it, and the way into a repository it makes
 - `protocol-pages.sh`: the protocol by subject. As `cut PAGE FOLDER`
   it cuts the protocol as one page into a `PROTOCOL.md` that lists its
-  pages and a page for each subject under `protocol/`, each link
-  written to reach what it reached; as `join FOLDER` it says the one
+  pages and a page for each subject under `protocol/`, The Socket's
+  parts and Coming Next's each a page under a folder of its own, each
+  link written to reach what it reached; as `join FOLDER` it says the one
   page those make again, byte for byte; as `links FOLDER` it says each
   link of theirs that reaches nothing, and each page laid but not
   listed or listed but not laid. A writer cuts again, after joining,

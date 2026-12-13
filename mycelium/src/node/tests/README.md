@@ -108,6 +108,10 @@ areas sharing one would hide one from a reader:
   where it reads no maker for itself. And what a node told the file
   says as it changes: each link it keeps says the word at once, a file
   that flaps seldom, and one written again as it was not at all.
+- `hello_live.rs`: what hello names among the fields that change
+  while a record lives: what a node's book says of a session, what
+  its holder counts joined, and its mission, in a cell's record and
+  in its session's.
 - `held_off.rs`: a machine that holds this one off for a while. Its
   word, said in its way in's output, is noted as each dial ends, apart
   from any refusal, and it reads stopped on that word to whoever asks
@@ -688,8 +692,11 @@ areas sharing one would hide one from a reader:
   with the whole minute the limits said there is room; a look
   before then asks nothing and tells nobody; the look at it brings
   the session back and asks it to go on; and one paced again as it
-  is asked is kept owed again and told to nobody twice, as is one
-  the person's stop refuses as it is asked. What whoever ordered
+  is asked is owed again from the minute the limits say then, with
+  no line more in its record, and told to nobody twice, so a node
+  started since asks at its first look; one the person's stop
+  refuses as it is asked is kept owed and told to nobody too. What
+  whoever ordered
   the carry is told of a return the limits paced, of one the stop
   held, and of one held while whether the stop stands can't be
   told, is held whole, as is what the node's log says of one
@@ -760,8 +767,11 @@ areas sharing one would hide one from a reader:
   by the sprout's id. Where its start went, then what its seed left
   out, then that a session of it is present, each line beginning
   with the first; a start refused, said as begun nowhere with the
-  refusal's words; and a sprout no session of which was present in
-  time, said with the words its asker was answered.
+  refusal's words; a sprout no session of which was present in
+  time, said with the words its asker was answered; and one that
+  says a taint it tolerates, said with each key, a line's end in one
+  escaped, before its start is asked, so the line stands where that
+  start is refused.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

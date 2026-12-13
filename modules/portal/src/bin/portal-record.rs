@@ -15,7 +15,9 @@
 //! though typed in a terminal it writes the same page there, until
 //! it's interrupted.
 //!
-//! A session whose log is on this machine is read from it. One with
+//! A session whose log is on this machine is read from it: for a
+//! terminal the end of a long log first, which is the page at once,
+//! and then all of it, written in that page's place. One with
 //! none here is asked of the node at the socket named, which says
 //! the entries of a session on any machine it can read them from
 //! (`portal::record::Far`). While the node hasn't said a word of it
@@ -61,6 +63,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
+use crossterm::{execute, queue};
 use portal::record::{Far, Inks, Log, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
@@ -157,6 +161,9 @@ struct Screen<'context> {
     inks: Inks,
     out: io::StdoutLock<'static>,
     context: &'context Context,
+    /// Whether it was written nothing yet: what it is written next
+    /// is under whatever stood there, and clears none of it.
+    blank: bool,
     /// Set once the terminal's size has changed.
     resized: Arc<AtomicBool>,
     /// Whether it took no more, which is the window letting it go.
@@ -189,16 +196,38 @@ impl Screen<'_> {
     }
 
     /// Writes what `page` gained, at the width the terminal has now.
+    /// A page that is the first thing a terminal is written is one
+    /// update of it, as a page written over what stood, the words
+    /// that the node is asked too, is already (`Shown::write`): the
+    /// window draws a screen as it is written, so a long record came
+    /// down it from its first row to its last before he could read
+    /// where the talk is (Joel, 2026-12-13: "Things still scroll
+    /// from the top of the screen and scroll down when I go into
+    /// :Record"). Into a pipe nothing draws, and nothing is added.
     fn write(&mut self, page: &Page) -> io::Result<()> {
         self.turned();
         self.refused = None;
-        let written = self.shown.write(page, &self.inks, &mut self.out);
+        let at_once = std::mem::take(&mut self.blank) && self.wide().is_some();
+        let written = self.written(page, at_once);
         self.gone |= written.is_err();
         written
     }
 
+    /// Writes what `page` gained, as one update where `at_once`.
+    fn written(&mut self, page: &Page, at_once: bool) -> io::Result<()> {
+        if at_once {
+            queue!(self.out, BeginSynchronizedUpdate)?;
+        }
+        self.shown.write(page, &self.inks, &mut self.out)?;
+        if at_once {
+            execute!(self.out, EndSynchronizedUpdate)?;
+        }
+        Ok(())
+    }
+
     /// Says that the node is asked, until the page takes its place.
     fn asking(&mut self) -> io::Result<()> {
+        self.blank = false;
         let written = self.shown.waits(&[ASKING], &self.inks, &mut self.out);
         self.gone |= written.is_err();
         written
@@ -263,6 +292,14 @@ impl Source {
     /// `screen` as the node says it. None where the terminal took
     /// no more before the node had said it all.
     ///
+    /// A terminal is written the newest entries of a log here
+    /// before the log is read whole, as it is a record the node
+    /// says: the page made of all of it takes their place the
+    /// once, and he reads where the talk is meanwhile (Joel,
+    /// 2026-12-11: "more recent first is what I would want"). A
+    /// pipe is written the whole alone: nothing there is taken
+    /// back.
+    ///
     /// A node that gives none has said why, or why it couldn't be
     /// asked is said for it, in one sentence. A terminal is written
     /// it whole as the page, which stays while the node is asked
@@ -275,6 +312,10 @@ impl Source {
         socket: Option<&Path>,
         screen: &mut Screen,
     ) -> Result<Option<Self>, Failure> {
+        let newest = screen.wide().and_then(|_| Log::newest(folder, session));
+        if newest.is_some_and(|newest| screen.write(&newest).is_err()) {
+            return Ok(None);
+        }
         let unread = match (Log::of(folder, session), socket) {
             (Ok(log), _) => return Ok(Some(Self::Here(log))),
             (Err(why), Some(socket)) if why.kind() == io::ErrorKind::NotFound => {
@@ -454,6 +495,7 @@ fn shows(context: &Context) -> Result<(), Failure> {
         inks: Inks::of(&theme),
         out: io::stdout().lock(),
         context,
+        blank: true,
         resized,
         gone: false,
         refused: None,

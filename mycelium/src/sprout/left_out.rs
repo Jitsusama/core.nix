@@ -68,6 +68,20 @@ impl LeftOut {
         }
     }
 
+    /// What is said of the taints `keys` it said its work tolerates,
+    /// by its id, each key as it said it; and nothing of one that
+    /// said none. A machine tainted to keep work off it takes a
+    /// sprout that names the taint, so whoever keeps the machine
+    /// reads here which sprout named which.
+    #[must_use]
+    pub fn tolerating(&self, keys: &[String]) -> Option<String> {
+        let keys = (!keys.is_empty()).then(|| keys.join(", "))?;
+        Some(format!(
+            "sprout {} is asked as work tolerating {keys}",
+            self.id
+        ))
+    }
+
     /// What is said as the proof of `started`'s session ends, whichever
     /// way it ends, under the words its start's line said
     /// ([`Self::began`]): that a session of it is present, or why none
@@ -96,6 +110,21 @@ impl LeftOut {
             line(&said, log)?;
         }
         Ok(())
+    }
+
+    /// Writes to `log` what it said its work tolerates
+    /// ([`Self::tolerating`]), where it said anything.
+    ///
+    /// # Errors
+    ///
+    /// Where `log` can't be written.
+    pub fn tell_tolerating(
+        &self,
+        keys: &[String],
+        log: &mut (impl Write + ?Sized),
+    ) -> io::Result<()> {
+        self.tolerating(keys)
+            .map_or(Ok(()), |said| line(&said, log))
     }
 
     /// Writes to `log` where its start went ([`Self::began`]) and,

@@ -472,10 +472,11 @@ of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
 input, and to one that doesn't the node answers a run that is fed
 itself, which its asker reads as `the link <machine> dialled to
-<here> was made by a build older than --input, so nothing was started
-and none of its input was sent: no call of mycelium's feeds a run on
-<machine> until that link is made again by a newer build:` and who
-to tell. To one that does, the node hands a fed run as any other,
+<here> was made before <here>'s build fed a run over a link another
+machine dialled, so nothing was started and none of its input was
+sent: <machine> dialling <here> again mends it, which is for whoever
+keeps <machine> to bring about; no call of mycelium's does:` and
+who to tell. To one that does, the node hands a fed run as any other,
 its `"fed"` as it came, and its input after it: the link writes
 `{"fed": ask}` each time it takes one more piece, first once its
 end took the run to ask, its `reply` an `Ok`, and again as each
@@ -487,9 +488,13 @@ other machine's word that it takes one; where that machine's node
 refuses the run, that piece reached the link's process and none
 crossed the link. A `feed` written with no `fed` before it has the
 link let the run go, its asker told that a piece came out of turn,
-and one for a run that ended or was let go is dropped. No clock
+and one for a run that ended or was let go is dropped. A `fed`
+written of a run the link hasn't answered is paid no piece, and one
+written twice with no piece between is paid one. No clock
 bounds the wait for a `fed`: the run's end, its asker's hang-up or
-the connection's ends it. A node from before the word hands a link
+the connection's ends it, and the node then lets go where the input
+came, whether or not its asker says a piece more. A node from before
+the word hands a link
 no fed run, so no link writes it a `fed`. A link says
 `takes` as it connects too, since one older can't read a `Take`,
 and to one that doesn't the node answers a take itself as
@@ -5019,9 +5024,69 @@ said at that socket (`Joined`): `joined` how many stand, and
 `unjoined_since` when the last left where none does, as that node's
 clock read it; neither where it keeps no such leaving, none having
 been told it since it began or 256 other conversations' last joins
-having left since. A join the node refused a place, past the 256 it
-keeps, is counted by none, so a conversation so viewed may read
-`joined` 0. A node from before a link key's join said its own
+having left since. Neither key means the node can't tell, never
+that nobody is there. From 13 December 2026 a node keeps each join
+of such a conversation told it in a file of its own beside
+`carries.jsonl` (`joins-<realm>.json`), by the number of the
+process that told it, written before the join is answered and again
+as it leaves. A node started again in the same boot owes each join
+kept there to its process, which tells it again only after its own
+wait: until every join owed of a conversation was told again by its
+process, or no presence of that machine says a host holds that
+conversation any longer, which the node looks for as it reads a
+hosted session's sprout, it says `joined` of that conversation only
+while a join told to itself stands, and otherwise neither key,
+never `joined` 0. A process that left while no node ran tells
+nothing again, so its conversation reads so until it ends. A node
+owes 256 joins at the most: where the file names more, it owes none
+and reads each conversation they name so until it ends. A node
+that finds no such file, or one it can't read, as the first to keep
+one does, reads every conversation a host there holds as it begins
+the same way until each ends: a view begun under a build from
+before joins said their own says nothing for as long as it runs,
+and it can only be of one of those. That costs each machine once,
+at its first start under such a build, any count of the
+conversations standing then. What was kept in another boot says
+nothing, no join outlasting its machine's start; a machine that
+can't tell its boots apart reads it as kept in this one. Where the
+file can't be written it is taken away, the node's log saying so
+once until it is written again, from the first join or conversation
+it would name, so the node after it reads every conversation
+standing as it begins so; where it can't be taken away either, that
+log says so and the node after reads it as it stood.
+A machine switched back to a build from before joins were kept so
+and forward again owes no join told in between, and counts no view
+begun in between under a build from before joins said their own,
+nothing recording that an older build ran; no switch goes back by
+itself, so that is a hand's doing. A join the node refused is
+counted by none, and the view that asked it may stand as long as
+it likes and tells nothing more. So from 13 December 2026 a join of
+a conversation hosted on the node's own machine that it refuses
+leaves that conversation read the same way, kept in the same file,
+until no presence of that machine says a host holds it any longer;
+one named before any presence said so is kept until one has and
+then none does. A join refused because what asked was
+told an agent's leaves nothing, an agent's view being nobody's, and
+so does one whose words name no one conversation. Any other process
+of that machine that reaches the node's socket can so stop a
+conversation there reading as viewed by nobody, by one refused join
+that names it. A node keeps 256 conversations so at the most, each
+by a host's key and an id of 512 bytes at the most: a join refused
+past either leaves every conversation hosted there read so until
+the machine starts again, which the file keeps and the node's log
+says once. That takes such a process 257 refused joins at the most,
+naming conversations no host there has held, or one naming one in
+more bytes; on a machine that can't tell its boots apart it stands until
+the file is taken away. A view taken from another machine stands in
+its host's count for as long as the command its link key ran there
+holds its connection to that node. Where the far machine or the
+road to it dies without a word, that is until the host's sshd gives
+its peer up: 60 seconds where it is set as this repository's
+`openssh` module sets it (`ClientAliveInterval 15`,
+`ClientAliveCountMax 4`), and where neither is set, until the
+kernel's own keepalive does, 7875 seconds by Linux's defaults (7200
+idle, then 9 probes 75 apart). So `joined` may count a view that
+long gone. A node from before a link key's join said its own
 (`Joined`) counts no view taken from another machine, so its
 `joined` 0 of such a conversation may be of one viewed from there,
 and nothing in the line marks it.
@@ -8878,8 +8943,13 @@ starts in the folder opened, not by its path again, so a link
 swapped since leads it nowhere else, and the record of runs keeps
 that folder as `entered` and the quests as a list, `spared`. Any
 other agent's run from another machine starting in a work tree, or
-in a folder the node can't open, is refused, saying why there and in
-the node's log, and runs nothing. A run another machine says the
+in a folder the node can't open or its account may not enter, is
+refused, saying why there and in the node's log, and runs nothing.
+The folder is opened by its path alone, which asks nothing of the folder
+itself, and once open it is asked whether the node's account may enter
+it, as a worker machine's node may enter its worker's home and may not
+read it; a Mac's node opens it to read, running as the person, in whose
+home a run naming no folder begins. A run another machine says the
 person asked goes as the person, in no fence, so no tree is judged
 for it. A run a client here says another machine asked is refused,
 and logged, where the client is an agent's, as for `by`, since only

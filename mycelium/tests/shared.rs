@@ -452,10 +452,10 @@ fn a_share_seats_a_machine_and_says_the_gift_as_it_stands() {
             .stdin(Stdio::null())
             .output()
             .expect("mycelium runs");
-        let said = String::from_utf8_lossy(&ran.stderr);
+        let (said, quiet) = (String::from_utf8_lossy(&ran.stderr), ran.stdout.is_empty());
         assert!(
-            ran.status.code() == Some(64) && said.contains("--seat") && ran.stdout.is_empty(),
-            "--seat beside {other:?} is refused as it is asked: {said}"
+            ran.status.code() == Some(64) && said.contains("--for-a-session") && quiet,
+            "--seat beside {other:?} is refused, by the word help shows: {said}"
         );
         assert_eq!(mark(), b"", "and nothing is given by it");
     }

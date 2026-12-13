@@ -50,7 +50,6 @@ fn newest_booked(far: &Path) -> Value {
 /// while it runs: the claim's file open and locked whole, under a
 /// state folder in `far` that the node is made to say it keeps.
 fn ends_link_with(room: &mut Shared<Memory>, far: &Path, machine: &str) {
-    use std::os::unix::fs::MetadataExt;
     let state = far.join("state");
     let mut keeps = (*room.keeps).clone().expect("it says its folders");
     keeps.state.clone_from(&state);
@@ -59,20 +58,7 @@ fn ends_link_with(room: &mut Shared<Memory>, far: &Path, machine: &str) {
     fs::create_dir_all(&claims).expect("the claims' folder is made");
     let claim = claims.join(format!("{machine}.lock"));
     fs::write(&claim, "").expect("the claim's file is made");
-    let process = far.join("proc").join("31");
-    for folder in ["fd", "fdinfo"] {
-        fs::create_dir_all(process.join(folder)).expect("its folder is made");
-    }
-    let numbered = fs::metadata(&claim).expect("the claim is read").ino();
-    std::os::unix::fs::symlink(&claim, process.join("fd").join(machine)).expect("it is open");
-    fs::write(
-        process.join("fdinfo").join(machine),
-        format!(
-            "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
-             lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
-        ),
-    )
-    .expect("its lock is written");
+    crate::stand_in::holds_locked(&far.join("proc").join("31"), machine, &claim);
 }
 
 /// What the room in `far`, whose shared hour others spent, answers

@@ -92,21 +92,22 @@ $asked
 mark: fresh
 pi-here: marked here" "$door"
 
-SAYS="nothing was marked" EXITS=1 holds "a door that refuses is passed on, its line and its exit" \
-  "exit 1
+SAYS="nothing was marked" EXITS=20 holds "a door that refuses is passed on, its line and its exit" \
+  "exit 20
 $asked
 mark: fresh
 pi-here: nothing was marked" "$door"
 
-SAYS="a cloud machine" EXITS=3 holds "a door on a machine that keeps no mark is passed on too" \
-  "exit 3
+SAYS="a cloud machine" EXITS=21 holds "a door on a machine that keeps no mark is passed on too" \
+  "exit 21
 $asked
 mark: fresh
 pi-here: a cloud machine" "$door"
 
 touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
-holds "a door that isn't there is never run, marks nothing and says the way that works" \
-  "exit 1
+holds "a door that isn't there is never run, marks nothing, says the way that works and ends \
+by the exit for what it needs not being there, not as a program that failed" \
+  "exit 69
 $absent" "$work/none"
 holds "--there says a door that is there and runs nothing" "exit 0" --there "$door"
 holds "--there says a door that isn't by its exit alone, since it is asked each minute" \
@@ -139,8 +140,23 @@ $asked
 mark: none
 pi-here: marked here" "$door"
 
-if ! bash "$say_back" --help | grep -q '^say-back  '; then
+bash "$say_back" --help > "$work/help"
+if ! grep -q '^say-back  ' "$work/help"; then
   echo "FAIL --help didn't open with the command's name and what it does" >&2
+  failed=1
+fi
+# The help's exits once drifted from the script's, one number held by
+# nothing (a council, 2026-12-13): each exit a case above saw has its
+# row, and node's own, which pass through with no row, are said.
+for code in 0 1 20 21 64 69; do
+  if ! grep -q -E "^  $code  +[^ ]" "$work/help"; then
+    echo "FAIL --help's EXIT has no row for $code, which a case here saw say-back end with" >&2
+    failed=1
+  fi
+done
+if ! grep -q -F 'node itself ends 1 or 9' "$work/help"; then
+  echo "FAIL --help doesn't say that node's own 1 and 9 pass through where it couldn't" \
+    "run the door" >&2
   failed=1
 fi
 

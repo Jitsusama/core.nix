@@ -2,6 +2,7 @@
 //! telling of one an earlier run of the node kept untold.
 
 use super::super::{FailedHere, NO_TASK, Shared, TOLD_STOPPED_EACH};
+use super::OwnFailed;
 use crate::carry::{easing, kept, ordered, settle};
 use crate::record::Session;
 use crate::store::Store;
@@ -66,11 +67,25 @@ impl<S: Store> Shared<S> {
     /// Marks the failed carry `id` as this run's own to tell of, and
     /// answers whether it wasn't so marked before.
     pub(in crate::node) fn own_failed(&self, id: &str) -> bool {
-        let mut own = self
-            .kept_failed
+        self.failed_held().mark(id)
+    }
+
+    /// What this run holds in memory of failed carries, as it stands
+    /// though a task that held it panicked.
+    fn failed_held(&self) -> std::sync::MutexGuard<'_, OwnFailed> {
+        self.kept_failed
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        own.insert(id.to_owned())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Holds, in this run's memory and in no line, that the limits
+    /// pacing agents refused again, until `room`, the start the
+    /// failed carry `id` is owed here, and lets go of it as this
+    /// run's own: its record says already that it is owed a start
+    /// they paced, and a look from `room` on asks it. What it gives:
+    /// a carry paced over and over grows no record.
+    pub(in crate::node) fn pace_again(&self, id: &str, room: jiff::Timestamp) {
+        self.failed_held().pace_again(id, room);
     }
 
     /// Keeps, beside the line of each of `carries`, which this node
@@ -134,10 +149,7 @@ impl<S: Store> Shared<S> {
                 );
                 continue;
             }
-            self.kept_failed
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .remove(id);
+            self.failed_held().let_go(id);
         }
     }
 
@@ -167,11 +179,20 @@ impl<S: Store> Shared<S> {
     /// so at the first look after. One kept as owed a start the
     /// limits pacing agents refused is among them the same, and is
     /// passed over until the minute they said there is room, and
-    /// while the stop stands.
+    /// while the stop stands. One they pace again as it is asked
+    /// gains no line: this run holds the minute they say then
+    /// ([`Self::pace_again`]), and a node started since asks at its
+    /// first look.
     /// At most [`TOLD_STOPPED_EACH`] are told of at a look, the rest
     /// at later ones, so a record nobody trimmed can't flood a cell.
     pub(in crate::node) fn tell_failed_untold(&self) {
         self.failed_untold_at(jiff::Timestamp::now());
+    }
+
+    /// Whether the limits paced the start `one` is owed again, since
+    /// its line was kept, until a time after `now`.
+    fn paced_past(&self, one: &kept::Untold, now: jiff::Timestamp) -> bool {
+        self.failed_held().paced_past(&one.carry.id, now)
     }
 
     /// [`Self::tell_failed_untold`], as a look at `now`: the time is
@@ -188,7 +209,10 @@ impl<S: Store> Shared<S> {
         let stopped = (untold.into_iter())
             .filter(|one| one.carry.said("from") == self.machine)
             .filter(|one| !((one.held || one.paced.is_some()) && stands))
-            .filter(|one| one.paced.is_none_or(|room| room <= now))
+            .filter(|one| {
+                one.paced
+                    .is_none_or(|room| room <= now && !self.paced_past(one, now))
+            })
             .filter(|one| self.own_failed(&one.carry.id))
             .take(TOLD_STOPPED_EACH);
         let mut back = Vec::new();

@@ -2662,9 +2662,15 @@ start that failed between them left room, the refusal stood with
 no minute, and the session was told that its node asks no more
 and was kept as owed nothing: closed for good, though the limits
 would have let it at once.
-One the stop or the limits refuse again as
-it is asked is kept as owed again, until the stop is let go or
-with the minute the limits say then, and told to nobody twice.
+One the stop refuses as it is asked is kept as owed again, until
+the stop is let go, and one the limits refuse again is owed from
+the minute they say then; neither is told to anybody twice. That
+newer minute is kept in no line: the node holds it in memory, and
+one started since reads the minute its record keeps, which is
+past by then, asks once at its first look, and holds what the
+limits say then. Until 13 December 2026 each such refusal kept a
+line, one a minute at the closest for the week a carry is looked
+for, in a record every look reads whole.
 Until 12 December 2026 a bring-back the limits paced was told as
 not brought back and nothing asked it again.
 One whose carry failed at its start is
