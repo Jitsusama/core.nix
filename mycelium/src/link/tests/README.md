@@ -101,7 +101,8 @@ grow no further. An area of more than one file is a folder, and
   newest, as a worker's refusal and a cell's finder read them.
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
-  tests and in those of the files beside `../mod.rs`.
+  tests and in those of the files beside `../mod.rs`, and the record
+  that tern made the machine a case keeps.
 - `nobody_attends.rs`: a start that says nobody attends its session,
   asked over a link. It crosses, saying so, only to an end whose
   hello says its node keeps the word; the asker of any other is
