@@ -5341,6 +5341,33 @@ Three seams shape a link:
   presences move, so it lands once that word is let go, and the log
   is told nothing of its wait. One refused outright after it waited,
   its session come to be held under a third machine, is said once.
+  One word held gives way to a stub: where the end that tells the
+  stub made this machine, by a record laid as the machine was
+  made, this node has seen the machine whose word is held out of
+  reach for ten minutes, counted as a name's ten are, and no link
+  of this machine's with it stands or was let in within those
+  minutes, that word is let go, which the log says, and the stub
+  put again. A session that moved is said ended by the machine it
+  left, and one released since says nothing more, so its word
+  would stand for good. The ten minutes are of time this machine's
+  node saw the other gone; while the node is stopped a link that
+  outlives it counts them from the drop, by the clock. The maker's
+  stub leaves the word of a machine in reach, linked again, let in
+  within the ten minutes though its link dropped since, bearing no
+  mark here of when it was last linked, or seen out of reach a
+  shorter while, as a link that drops and is made again leaves
+  one. It is refused, which is said once a link, and waits, to be
+  put again as presences move and at each minute's keep. A letting
+  go that ends in an error is said once while the stub waits,
+  whether or not the word went before the error; where it went,
+  the session's leases may stand under the old machine's name. A
+  stub whose put fails once the word has gone waits for the next
+  put. No other end's stub takes any word, nor that of an end kept
+  as the maker on its own first word, which a record kept so
+  before that was marked does not show, or that the record, read
+  as the stub is put, names no more. A machine's own word of a
+  session come to live on it is not helped by this, and is refused
+  as before while the old word stands.
   A worker that speaks for a session a stub names as living on its
   machine takes no other session's name by it, the stub being a
   node's word of that very session; nor does a word of the worker's
