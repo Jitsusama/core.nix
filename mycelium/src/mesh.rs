@@ -871,6 +871,7 @@ mod tests {
     use super::*;
     use crate::record::EventKind;
 
+    mod ended;
     mod mission;
 
     #[test]
