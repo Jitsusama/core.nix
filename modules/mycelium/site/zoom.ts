@@ -79,10 +79,19 @@ function held({ view, frame, span }: Ground): View {
   };
 }
 
-/** The view of `on` gone `by` times closer about the point `at` on screen, which stays put. */
+/**
+ * The view of `on` gone `by` times closer about the point `at` on screen,
+ * which stays put. One as close as it goes already, or the whole web asked
+ * to go further out, is the view it was, to its last place: worked out
+ * again about a point it came back a rounding's worth elsewhere, which set
+ * the map gliding nowhere.
+ */
 function about(on: Ground, at: Place, by: number): View {
   const { view } = on;
   const z = Math.min(CLOSEST, Math.max(1, view.z * by));
+  if (z === view.z) {
+    return held(on);
+  }
   const scale = z / view.z;
   return held({
     ...on,
@@ -112,8 +121,9 @@ function turned(delta: number, mode: number, pinch: boolean): number {
  * past it; nothing at the whole web, which was laid out clear of them. At
  * a desk whose head's ink is measured, that is the corner its title and
  * sentence take, as far as their ink and the room the head keeps round
- * it, and the mark's line across the window's top, with a soft edge's
- * room under it so no mark shows through its words: the rest of the
+ * it, and the mark's line across the window's top, each with a soft
+ * edge's room past it, since a clearing is only half cleared at its edge
+ * and a line showed through the sentence's last words: the rest of the
  * head's band is open ground, which the web may be seen in.
  */
 function clearedAt(frame: Frame, view: View): Box[] {
@@ -127,7 +137,7 @@ function clearedAt(frame: Frame, view: View): Box[] {
   return frame.phone || inked === undefined
     ? [head]
     : [
-        { ...head, x1: inked + keep.x1 - right },
+        { ...head, x1: inked + keep.x1 - right + SOFT, y1: keep.y1 + SOFT },
         { ...head, x1: across, y1: groundOf(frame).y0 + SOFT },
       ];
 }

@@ -16,6 +16,8 @@ What proves the map, each in the cheapest tier that can show it.
 | `layout.test.ts`           | places: the same for the same marks, kept, none touching   | `mycelium-site-holds`      |
 | `view.test.ts`             | going in to a cell, where its outline hangs, what is seen  | `mycelium-site-holds`      |
 | `zoom.test.ts`             | a view gone closer about a point, moved, held in bounds    | `mycelium-site-holds`      |
+| `follow.test.ts`           | a view moved to hold the keys' mark, steps past its edge   | `mycelium-site-holds`      |
+| `presses.test.ts`          | a press, a drag, a pinch and a double press told apart     | `mycelium-site-holds`      |
 | `scene.test.ts`            | what is drawn as the web stands, and what the keys walk    | `mycelium-site-holds`      |
 | `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
 | `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
@@ -43,9 +45,10 @@ What proves the map, each in the cheapest tier that can show it.
 | `tell-fleet.ts`            | that fleet said as JSON, for the live test's stand-in node | `mycelium-site-reads-live` |
 | `node.json`                | the stand-in node's small realm, three forages in it       | `mycelium-site-reads-live` |
 
-Many entries because each module of the map has a test file of its own
-name, which the site's build finds as `tests/*.test.ts`, and the two live
-tests, what they stand on and the realms both tiers read are beside them,
+Many entries because a module of the map that is tried alone has a test
+file of its own name, which the site's build finds as `tests/*.test.ts`;
+what only hears the page or writes it is held by the live tests. The two
+live tests, what they stand on and the realms both tiers read are beside them,
 so a module's test is found by its name with no folder to guess.
 
 The node tests run in Node's own runner, with no browser, as the site
