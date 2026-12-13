@@ -105,9 +105,11 @@
  * of the home folder's `.config`, or on through a second link: the
  * fence keeps that entry and not where a link in it leads, so a
  * command could rewrite the rows there, or the link between
- * (`../../core/work/node-frees-config.ts` holds its switch to the
- * same). Each such refusal ends by what mends it. A home whose
- * settings are a link, with no config where it
+ * (`../../core/work/node-frees-config.ts` holds its switch to a link
+ * out, by where it ends). A config past such a link is refused
+ * unopened: it may be any file a command laid there, one that never
+ * ends among them. Each such refusal ends by what mends it. A home
+ * whose settings are a link, with no config where it
  * leads, names no rows as any home with none does: a Mac's seatbelt
  * closes its secrets where such a link leads, and no rows are there
  * for a command to take away. A row is laid by its
@@ -275,7 +277,7 @@ const LINK_OR_PLACE =
 const SETTINGS = ".config";
 
 /** What mends a link the rows can't be trusted through. */
-const PLAIN_OR_GONE = `Make the config a plain file in plain folders under the home folder's own ${SETTINGS}, or take the config away from where the link leads.`;
+const PLAIN_OR_GONE = `Make the config a plain file in plain folders under the home folder's own ${SETTINGS}, reading it first since a command may have written it, or take the config away from where the link leads.`;
 
 /**
  * What mends a row the disk contradicts: the row is the likelier slip,
@@ -341,8 +343,25 @@ interface Strayed {
 	readonly does: string;
 	/** What mends it. */
 	readonly mend: string;
-	/** Whether a config is there to read past it, its rows untrusted. */
-	readonly reads: boolean;
+}
+
+/**
+ * Whether a link's target, as written, climbs back with `..` out of a
+ * folder it names. Such a target reads as the place its steps cancel
+ * to, but leads wherever that folder does, and the folder may be a
+ * link. A climb from where the link itself lies names no folder, so
+ * it is as it reads.
+ */
+function climbsBack(to: string): boolean {
+	let named = false;
+	for (const step of to.split(sep)) {
+		if (step === "..") {
+			if (named) return true;
+		} else if (step !== "" && step !== ".") {
+			named = true;
+		}
+	}
+	return false;
 }
 
 /** Whether `path` lies in the folder `folder`, the folder itself not counted. */
@@ -381,7 +400,10 @@ const LINKS_ON_DISK: LinkReader = {
  * judged by each step it takes, not by its end alone: one that
  * reaches the settings again by way of a second link rests on that
  * link, which may lie where a command writes, so only a link that
- * points straight at a place in the settings passes. Both are spelt
+ * points straight at a place in the settings passes, and one whose
+ * target climbs back out of a folder it names doesn't: its steps
+ * cancel as written, and not on a disk where that folder is a link.
+ * Both are spelt
  * as they resolve, so a home named with a closing stroke is walked as
  * any other, and a home that is the disk's top is walked too.
  */
@@ -414,7 +436,6 @@ function strayedLink(
 				at,
 				does: gone ? "leads nowhere" : "can't be followed",
 				mend: LINK_OR_PLACE,
-				reads: false,
 			};
 		}
 		if (!there) continue;
@@ -423,7 +444,13 @@ function strayedLink(
 				at,
 				does: `leads out of the home folder's ${SETTINGS}, where the fence keeps nothing from a command`,
 				mend: PLAIN_OR_GONE,
-				reads: true,
+			};
+		}
+		if (climbsBack(to)) {
+			return {
+				at,
+				does: 'climbs back with ".." out of a folder it names, which may be a link lying where the fence keeps nothing from a command',
+				mend: PLAIN_OR_GONE,
 			};
 		}
 		// A target written from the home as it is spelt names the same
@@ -437,7 +464,6 @@ function strayedLink(
 				at,
 				does: `reaches the home folder's ${SETTINGS} through a second link, which may lie where the fence keeps nothing from a command`,
 				mend: PLAIN_OR_GONE,
-				reads: true,
 			};
 		}
 	}
@@ -501,13 +527,15 @@ export function machineHidden(
 	const load = ask.load ?? loadPackageConfigSync;
 	const links = ask.links ?? LINKS_ON_DISK;
 	const own = packageConfigPath({}, home);
+	// Refused unopened: what lies past such a link may be any file a
+	// command laid there, and its rows a command's own.
 	const before = strayedLink(own, home, links);
-	if (before !== undefined && !before.reads) return linkRefused(before);
+	if (before !== undefined) return linkRefused(before);
 	const loaded = load(own);
 	const settled = settledHidden(loaded);
 	// Judged again once the file is read: a config made, or a link
 	// moved, while it was read is one the first look didn't judge.
-	const strayed = before ?? strayedLink(own, home, links);
+	const strayed = strayedLink(own, home, links);
 	if (strayed !== undefined) {
 		return linkRefused(
 			strayed,
@@ -555,8 +583,9 @@ export function machineHidden(
 
 /**
  * The refusal for a link the rows can't be trusted through, ending by
- * what mends it. `read` is the rows read past it, where a config was
- * there and settled some: they can only add to what is hidden.
+ * what mends it. `read` is the rows read before the link was found,
+ * where the links passed as the file was opened and it settled some:
+ * they can only add to what is hidden.
  */
 function linkRefused(
 	strayed: Strayed,
