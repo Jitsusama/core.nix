@@ -26,7 +26,7 @@ use crate::hold::unheld::Listed;
 /// ([`Listed::lost`]). Every other marker keeps its session: one
 /// that names any other file, as a host's, one not read as this
 /// account's own word ([`crate::wake::parked`]), and one whose
-/// folder of holds can't be listed. Each folder is listed once
+/// folder of holds can't be read. Each folder is listed once
 /// however many markers name it, and none where no marker lies.
 pub(super) fn marked(parked: &Path, held: &Path) -> HashSet<String> {
     let mut ids = crate::node::standing::parked(parked);
