@@ -217,8 +217,8 @@ pub fn keys_refused(keys: &[String], realm: &str) -> Option<String> {
     ))
 }
 
-/// The socket a sprout is refused at before its asker's hold is
-/// read, as a line of the node's log names it ([`Self::said`]).
+/// The socket a sprout is refused at before any start of it is
+/// asked, as a line of the node's log names it ([`Self::said`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefusedAt {
     /// A worker socket, where a session in a hold asks.
@@ -256,13 +256,17 @@ impl RefusedAt {
     }
 
     /// The line the node's log says of a sprout refused here before
-    /// its asker's hold is read: that one was refused, at which
-    /// socket, and `why`, the words its asker hears or, where those
-    /// say a typed word back, the clause that stands for them
-    /// ([`Self::NO_CELL`], [`Self::NO_QUEST`]). No later line says a
-    /// sprout refused so early, so without it whoever keeps the
-    /// machine reads nothing of sprouts that are refused. It says no
-    /// key and no word the asker typed, and is said once an ask, to
+    /// any start of it is asked, at a worker socket one refused
+    /// before its asker's hold is read: that one was refused, at
+    /// which socket, and `why`, the words its asker hears or, where
+    /// those say back what it named, the clause that stands for them
+    /// ([`Self::NO_CELL`], [`Self::NO_QUEST`], [`Self::coded`]). No
+    /// later line says a sprout refused so early, so without it
+    /// whoever keeps the machine reads nothing of it. It says no
+    /// key and no word the asker typed, save that a task of the
+    /// node's that fell is said in its own words as they came, which
+    /// its panic has written to the node's standard error already;
+    /// and it is said once an ask, to
     /// sixty in the hour from the first at each socket and then at
     /// most one a minute, counted apart ([`RefusalLine`]), where it
     /// is said ([`Self::say`]) or written ([`Self::tell`]).

@@ -76,10 +76,10 @@ impl<S: Store> Shared<S> {
         }
         let by = match self.judged().await {
             Ok((by, _)) => by,
-            Err(why) => return Answer::Err(why),
+            Err(why) => return self.refused_said(Answer::Err(why)),
         };
         let Some(home) = std::env::home_dir() else {
-            return Answer::Err("the node has no home folder".to_owned());
+            return self.refused_said(Answer::Err("the node has no home folder".to_owned()));
         };
         let here = self.machine.clone();
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
@@ -119,8 +119,11 @@ impl<S: Store> Shared<S> {
             (stood, dropped),
         ) = match judged {
             Ok((Ok(sprouted), stood)) => (sprouted, stood),
-            Ok((Err(refused), _)) => return refused,
-            Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
+            Ok((Err(refused), _)) => return self.refused_said(refused),
+            Err(error) => {
+                let why = format!("the sprout couldn't be judged: {error}");
+                return self.refused_said(Answer::Err(why));
+            }
         };
         // Said once the sprout is judged one that starts, so a sprout
         // refused says nothing of what it would have kept.
@@ -159,6 +162,23 @@ impl<S: Store> Shared<S> {
             other => other,
         }
         .into()
+    }
+
+    /// `refused`, what a sprout refused here once who asks is read is
+    /// answered, said first in one line of the node's log, within the
+    /// bound on such lines: its own words where it failed, a task of
+    /// the node's that fell saying what it fell by and the rest nothing
+    /// its asker named, and its code's clause where the judging refused
+    /// it ([`sprout::RefusedAt::coded`]), since those words say back a
+    /// folder, a place or a cell. One that refuses nothing says nothing.
+    fn refused_said(&self, refused: Answer) -> Answer {
+        let why = match &refused {
+            Answer::Refused(refusal) => sprout::RefusedAt::coded(refusal.code),
+            Answer::Err(why) => why,
+            Answer::Ok(_) => return refused,
+        };
+        self.logs(|log| sprout::RefusedAt::Node.tell(why, log));
+        refused
     }
 
     /// Has `write` write to the node's log. A log that can't be written
