@@ -198,19 +198,19 @@ impl Refusals {
         self.lock().last.insert(refusal, Instant::now()).is_none()
     }
 
-    /// Which room said past its own share within the hour `room`
+    /// Which room said past its own share within the hour `machine`
     /// is, counted from one, where the log is to say so: each room
     /// once a [`SAID_AGAIN_AFTER`], whatever another asks, so no
     /// room's asks leave another's unsaid, and [`MOST_NAMED`] rooms
     /// in one at most.
-    fn share(&self, room: &str) -> Option<usize> {
+    fn share(&self, machine: &str) -> Option<usize> {
         let now = Instant::now();
         let mut said = self.lock();
         let shares = &mut said.shares;
         shares.retain(|_, last| now.duration_since(*last) < SAID_AGAIN_AFTER);
-        let new = shares.len() < MOST_NAMED && !shares.contains_key(room);
+        let new = shares.len() < MOST_NAMED && !shares.contains_key(machine);
         new.then(|| {
-            shares.insert(room.to_owned(), now);
+            shares.insert(machine.to_owned(), now);
             shares.len()
         })
     }
@@ -342,7 +342,7 @@ impl Rooms {
         }
     }
 
-    /// Keeps `units` as what `room` asks of `source` from now, in
+    /// Keeps `units` as what `machine` asks of `source` from now, in
     /// place of what it asked of it last, having let go of what
     /// lapsed. The ask that comes last is the one kept, whichever
     /// was sent first: a node that holds no ask orders none.
@@ -353,9 +353,9 @@ impl Rooms {
     /// than [`MOST_OF_A_ROOM`], or every room's together more than
     /// [`MOST_KEPT`]. What the room asked of last then stands as it
     /// did, until it lapses: an ask refused renews nothing.
-    fn keep(&mut self, (room, source): (&str, &str), units: &[Unit]) -> Result<(), Past> {
+    fn keep(&mut self, (machine, source): (&str, &str), units: &[Unit]) -> Result<(), Past> {
         self.let_go();
-        let key = (room.to_owned(), source.to_owned());
+        let key = (machine.to_owned(), source.to_owned());
         // What stands beside this ask, which takes the place of the
         // room's last of the source: the room's own, and every room's.
         let stood = self.asked.get(&key).map_or(0, |asked| asked.units.len());
@@ -370,7 +370,7 @@ impl Rooms {
         let (mut own, mut all) = (units.len(), units.len());
         for ((asker, _), asked) in beside {
             all += asked.units.len();
-            if asker == room {
+            if asker == machine {
                 own += asked.units.len();
             }
         }
@@ -674,7 +674,7 @@ impl Tray {
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
-    /// What `room` asking of `units` of `source` after the count
+    /// What `machine` asking of `units` of `source` after the count
     /// `after` is told ([`Tray::told_a_machine`]), asked over this node's
     /// socket: only by this node's own process, as a link it keeps in
     /// that process asks, never by another client, which could name
@@ -691,7 +691,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// machine is told and kept nothing, with no name back.
     pub(in crate::node) fn room_senses(
         &self,
-        (room, source): (&str, &str),
+        (machine, source): (&str, &str),
         units: &[String],
         after: u64,
         fences: &BTreeMap<String, Kind>,
@@ -724,7 +724,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     .to_owned(),
             );
         }
-        if !self.asks.keeps(room) {
+        if !self.asks.keeps(machine) {
             return Err(
                 "this node keeps no link in its own process to the machine this ask names \
                  as its room, so it tells and keeps nothing for it"
@@ -734,7 +734,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let told = self
             .sensing
             .tray
-            .told_a_machine((room, source), units, after, fences);
+            .told_a_machine((machine, source), units, after, fences);
         if told.is_ok() {
             let now = jiff::Timestamp::now().as_millisecond();
             self.sensing.rooms_asked(now);
