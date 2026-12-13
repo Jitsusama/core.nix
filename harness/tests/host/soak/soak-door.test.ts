@@ -1,11 +1,12 @@
 /**
  * The soak through the real-model slice's door, the script's own model
- * standing in for the AI proxy, so every kind of request a real slice takes
- * goes through it at no cost.
+ * standing in for the upstream, so every kind of request a real slice
+ * takes goes through it at no cost.
  */
 import { describe, expect, it } from "vitest";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { soakProvider } from "./soak-provider.ts";
+import { STAND_IN_VARIABLE } from "./soak-upstream.ts";
 import { SOAK_CASE, soaked, soakOut, soakPackageDir } from "./soaked.ts";
 
 const packageDir = soakPackageDir();
@@ -18,7 +19,7 @@ describe.skipIf(!packageDir)(
 			"passes every request on, holds, steers and aborts through it, and compares by shape",
 			SOAK_CASE,
 			async () => {
-				// The script's own model stands in for the AI proxy, so every kind
+				// The script's own model stands in for the upstream, so every kind
 				// a real slice takes goes through its door at no cost.
 				const standIn = await soakProvider();
 				try {
@@ -26,10 +27,7 @@ describe.skipIf(!packageDir)(
 						out,
 						["--real", "stand-in"],
 						["6,6", "1"],
-						{
-							SHOPIFY_PI_PROXY_ORIGIN: standIn.endpoint,
-							SHOPIFY_PROXY_KEY: "stand-in-key",
-						},
+						{ [STAND_IN_VARIABLE]: standIn.endpoint },
 					);
 					expect(report, said).toMatchObject({
 						turns: 12,

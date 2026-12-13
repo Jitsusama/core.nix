@@ -12,7 +12,9 @@
  * a slice's records are compared by their shape: what each entry is, who
  * said it, how it stopped and which tools it called. The key comes from
  * the soak's own environment and goes only in the request's header to
- * the upstream, never to either side of the soak, a file or a log.
+ * the upstream, never to either side of the soak, a file or a log;
+ * where the upstream is and which variable holds the key are the
+ * machine's to say (`soak-upstream.ts`).
  */
 import type { IncomingHttpHeaders, ServerResponse } from "node:http";
 import { isRecord } from "../../../lib/internal/record.ts";
@@ -20,7 +22,7 @@ import { JOB } from "./soak-provider.ts";
 
 /** Where a slice's requests go on to, and as what. */
 export interface Upstream {
-	/** The Anthropic-messages base, such as `https://proxy.shopify.ai/apis/anthropic`. */
+	/** The Anthropic-messages base, such as `https://models.tideline.example/apis/anthropic`. */
 	readonly baseUrl: string;
 	/** The key the upstream takes, sent as `x-api-key`. */
 	readonly key: string;
@@ -36,32 +38,6 @@ export interface Refusal {
 	readonly status: number;
 	/** The start of what the upstream said, or the error that kept it from answering. */
 	readonly said: string;
-}
-
-/** The AI proxy a slice's requests go to when none is named. */
-const DEFAULT_PROXY = "https://proxy.shopify.ai";
-
-/**
- * The proxies the key may be sent to: `https://` and a host under
- * shopify.ai, or a port on this machine's loopback, where a test stands
- * the script's own model in for the proxy; nothing else.
- */
-const ALLOWED_PROXIES = [
-	/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+shopify\.ai$/,
-	/^http:\/\/127\.0\.0\.1:\d+$/,
-];
-
-/**
- * The Anthropic-messages base under the AI proxy at `origin`, as pi's
- * own managed provider routes it; an origin outside those allowed, unset
- * included, takes the default rather than carry the key elsewhere.
- */
-export function proxyBaseOf(origin: string | undefined): string {
-	const allowed =
-		origin !== undefined && ALLOWED_PROXIES.some((one) => one.test(origin))
-			? origin
-			: DEFAULT_PROXY;
-	return `${allowed}/apis/anthropic`;
 }
 
 /** How much of a refusal's words a report keeps. */

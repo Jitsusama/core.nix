@@ -97,6 +97,7 @@ import { PROSE_CLASSIFIER_ENV } from "../../../lib/classifier/jev.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { LOADED_MESSAGE } from "../../../lib/internal/reload/loaded.ts";
 import { askWake } from "../../../lib/internal/session/park.ts";
+import { ownConfig } from "../../../lib/internal/workplace/own-config.ts";
 import { type Folders, folders } from "../end-to-end/support/folders.ts";
 import {
 	hostPackageDir,
@@ -167,13 +168,8 @@ import {
 	soakProvider,
 	textOf,
 } from "./soak-provider.ts";
-import {
-	passOn,
-	proxyBaseOf,
-	type Refusal,
-	shapeOf,
-	usageOf,
-} from "./soak-real.ts";
+import { passOn, type Refusal, shapeOf, usageOf } from "./soak-real.ts";
+import { upstreamOf } from "./soak-upstream.ts";
 import {
 	acknowledged,
 	checkpointsOf,
@@ -682,18 +678,13 @@ function agentOf(
 
 /**
  * Under --real MODEL, where the provider passes each request: on to MODEL
- * at the AI proxy, with the key from the soak's own environment, each
- * refusal a fault. Without it, nowhere: the script answers.
+ * at the base this machine's own config names, with the key from the
+ * soak's own environment (`soak-upstream.ts`), each refusal a fault.
+ * Without it, nowhere: the script answers.
  */
 function passOnOf(model: string | undefined): PassOn | undefined {
 	if (model === undefined) return undefined;
-	const key = process.env.SHOPIFY_PROXY_KEY;
-	if (!key) throw new Error("usage: --real needs SHOPIFY_PROXY_KEY set");
-	const upstream = {
-		baseUrl: proxyBaseOf(process.env.SHOPIFY_PI_PROXY_ORIGIN),
-		key,
-		model,
-	};
+	const upstream = upstreamOf(model, process.env, ownConfig);
 	return async (body, headers, response, tag) => {
 		const refused = await passOn(body, headers, upstream, response, tag);
 		if (refused === undefined) return;

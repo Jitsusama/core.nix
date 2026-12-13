@@ -1,6 +1,6 @@
 /**
  * The real-model slice's pass-through, against a local server standing
- * in for the AI proxy: what goes on, what comes back, what counts as a
+ * in for the upstream: what goes on, what comes back, what counts as a
  * refusal, and how its records compare by shape. No key and no model.
  */
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
@@ -9,7 +9,6 @@ import { isRecord } from "../../../lib/internal/record.ts";
 import { firstAskOf, soakProvider } from "./soak-provider.ts";
 import {
 	passOn,
-	proxyBaseOf,
 	type Refusal,
 	SOAK_RULES,
 	shapeOf,
@@ -138,20 +137,6 @@ describe("a real-model request, as it goes on", () => {
 			"anthropic-version": "2023-06-01",
 			"anthropic-beta": "fine-grained-tool-streaming",
 		});
-	});
-
-	it("goes only to an AI proxy under shopify.ai, or a stand-in on this machine", () => {
-		const base = "https://proxy.shopify.ai/apis/anthropic";
-		expect(proxyBaseOf(undefined)).toBe(base);
-		expect(proxyBaseOf("https://staging.proxy.shopify.ai")).toBe(
-			"https://staging.proxy.shopify.ai/apis/anthropic",
-		);
-		expect(proxyBaseOf("https://shopify.ai.example.com")).toBe(base);
-		expect(proxyBaseOf("http://proxy.shopify.ai")).toBe(base);
-		expect(proxyBaseOf("http://127.0.0.1:4000")).toBe(
-			"http://127.0.0.1:4000/apis/anthropic",
-		);
-		expect(proxyBaseOf("http://127.0.0.1.example.com:4000")).toBe(base);
 	});
 });
 

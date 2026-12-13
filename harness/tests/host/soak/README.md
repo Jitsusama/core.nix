@@ -115,13 +115,21 @@ nix-offload there --never-ask --run --copy "$runtime" --longest 14400 -- \
 The script's model takes any conversation; a real API refuses one whose
 tool results don't follow their calls or whose signed thinking changed,
 which is how a host that carried, parked or restored a conversation
-wrongly shows. `--real MODEL` passes every request on to MODEL at the AI
-proxy (`SHOPIFY_PI_PROXY_ORIGIN`, or `https://proxy.shopify.ai`), with
-the soak's rules after pi's system prompt telling the model what each
-kind of turn asks of it, and thinking on at `low`. Each refusal is a
-fault. It takes the key from `SHOPIFY_PROXY_KEY` in its own environment
-and sends it only in each request's header to the proxy: neither side's
-sealed home has it. A lender has no key, so run it on this machine, in
+wrongly shows. `--real MODEL` passes every request on to MODEL at the
+Anthropic-messages base this machine's own config names,
+`sections.workplace.modelProxy` in
+`~/.config/pi/agentic-harness.pi/config.json`, written as
+`https://HOST` or `https://HOST/PATH`, with the soak's rules after pi's
+system prompt telling the model what each kind of turn asks of it, and
+thinking on at `low`. Each refusal is a fault. The package names no
+base of its own: a machine that names none, or one that can't be read,
+runs no slice and is told the setting and the file
+(`soak-upstream.ts`). It takes the key from its own environment, under
+the first set of the variables that config's host section names
+(`keyVariables`) and then `PI_PROXY_API_KEY`, and sends it only in each
+request's header to that base: neither side's sealed home has it. A
+test stands the script's own model in by naming a port on this machine
+in `PI_SOAK_STAND_IN`, which is sent a made-up key. A lender has no key, so run it on this machine, in
 sealed hosts of its own, under `systemd-run --user --scope`, and keep it
 small: claude-haiku-5-5 takes about a dime a million tokens read.
 
