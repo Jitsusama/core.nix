@@ -388,6 +388,9 @@ describe("laying the READMEs a carry brought", () => {
 
 		const mode = (path: string) => statSync(path).mode & 0o777;
 		expect(mode(join(workspaces, ".above"))).toBe(0o700);
+		// No mode is asked of this one today, which mkdtemp makes; it is
+		// held all the same, against its being made another way.
+		expect(mode(join(workspaces, ".above", SEAT))).toBe(0o700);
 		expect(mode(join(workspaces, ".above", SEAT, HUB))).toBe(0o700);
 	});
 

@@ -175,7 +175,7 @@ describe("a carry from a session that ran another harness than is in its place",
 		},
 	);
 
-	it("answers both where standard error is closed and it has no other way to say it", async () => {
+	it("answers both where a write to standard error throws and it has no other way to say it", async () => {
 		vi.spyOn(process.stderr, "write").mockImplementation(() => {
 			throw new Error("write EPIPE");
 		});

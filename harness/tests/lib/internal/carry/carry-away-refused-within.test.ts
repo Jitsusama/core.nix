@@ -3,21 +3,26 @@
  * for the one call that fails.
  *
  * A tree is weighed in steps: read as a tree, on a branch, with an
- * origin, bundled, then its changes taken. One refused at the bundle or
- * at its changes is refused with what that step said, and is named in
- * no done file. And a quest's own trees go together, so its carry asks
- * nothing of the trees after the one refused.
+ * origin, bundled, then its changes taken. One refused while it is
+ * bundled or at its changes is refused with what that step said, is
+ * named in no done file and leaves no file for the share. And a quest's
+ * own trees go together, so its carry asks nothing of the trees after
+ * the one refused.
  */
 
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	carryAway,
 	carryQuestTrees,
 } from "../../../../lib/internal/carry/carry-away.ts";
+import { readHandover } from "../../../../lib/internal/carry/handover.ts";
+import { git } from "../../../support/git-fixture.ts";
 import {
 	bareOrigin,
 	cloneAt,
+	commit,
 	exec,
 	folder,
 	removeAll,
@@ -29,19 +34,23 @@ afterEach(() => removeAll(made));
 const QUEST = "QEST-20261107-CARRY1";
 const BOOM = { code: 128, stdout: "", stderr: "fatal: boom\n" };
 
-/** A home with clones of one fresh origin at `~/src/app` and `~/src/lib`. */
-async function homeWithTrees() {
+/** A home with a clone of a fresh origin at `~/src/app`. */
+async function homeWithTree() {
 	const origin = await bareOrigin(made);
 	const home = folder(made, "home");
 	const tree = await cloneAt(origin, join(home, "src", "app"));
-	const beside = await cloneAt(origin, join(home, "src", "lib"));
 	const into = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
-	return { home, tree, beside, into };
+	return { origin, home, tree, into };
+}
+
+/** The bundles and patches lying in `into`, where the share reads. */
+function leftForShare(into: string): string[] {
+	return readdirSync(into).filter((name) => /\.(bundle|patch)$/.test(name));
 }
 
 describe("carrying away a tree refused part-way", () => {
-	it("refuses one git couldn't bundle with what the bundling said", async () => {
-		const { home, tree, into } = await homeWithTrees();
+	it("refuses one git couldn't read while bundling it, with what that step said", async () => {
+		const { home, tree, into } = await homeWithTree();
 
 		const carried = await carryAway({
 			exec: (command, args) =>
@@ -62,17 +71,27 @@ describe("carrying away a tree refused part-way", () => {
 				why: "git couldn't say what this tree holds: fatal: boom",
 			},
 		]);
-		expect(carried.handover.trees, "the done file names no tree").toEqual([]);
+		expect(
+			readHandover(carried.file)?.trees,
+			"the done file names no tree",
+		).toEqual([]);
 	});
 
+	// By its changes a tree with commits of its own has a bundle staged.
 	it("refuses one whose changes git couldn't take, rather than carrying it without them", async () => {
-		const { home, tree, into } = await homeWithTrees();
+		const { home, tree, into } = await homeWithTree();
+		await git(tree, "checkout", "-q", "-b", "topic");
+		await commit(tree, "work.txt", "unpushed\n");
+		writeFileSync(join(tree, "README.md"), "changed\n");
+		let bundled = 0;
 
 		const carried = await carryAway({
-			exec: (command, args) =>
-				command === "env" && args.includes("add")
+			exec: (command, args) => {
+				if (args.includes("bundle") && args.includes("create")) bundled += 1;
+				return command === "env" && args.includes("add")
 					? Promise.resolve(BOOM)
-					: exec(command, args),
+					: exec(command, args);
+			},
 			into,
 			home,
 			quest: QUEST,
@@ -87,16 +106,26 @@ describe("carrying away a tree refused part-way", () => {
 				why: "git couldn't take its changes: fatal: boom",
 			},
 		]);
-		expect(carried.handover.trees, "the done file names no tree").toEqual([]);
+		expect(bundled, "its bundle was made before its changes failed").toBe(1);
+		expect(
+			readHandover(carried.file)?.trees,
+			"the done file names no tree",
+		).toEqual([]);
+		expect(
+			leftForShare(into),
+			"neither its bundle nor a patch is left for the share",
+		).toEqual([]);
 	});
 
 	it("asks nothing of a quest's trees after the one refused", async () => {
-		const { home, tree, beside, into } = await homeWithTrees();
+		const { origin, home, tree, into } = await homeWithTree();
+		const beside = await cloneAt(origin, join(home, "src", "lib"));
 		const asked: string[][] = [];
 
 		const { trees } = await carryQuestTrees(
 			(command, args) => {
-				if (args.includes(beside)) asked.push([command, ...args]);
+				if (args.some((arg) => arg.includes(beside)))
+					asked.push([command, ...args]);
 				return args.includes("symbolic-ref") && args.includes(tree)
 					? Promise.resolve(BOOM)
 					: exec(command, args);
@@ -119,6 +148,6 @@ describe("carrying away a tree refused part-way", () => {
 				why: `held back, since ${tree} was refused and a quest's own trees go together; its earlier carry stays as it was`,
 			},
 		]);
-		expect(asked, "no git was asked of the tree after it").toEqual([]);
+		expect(asked, "no git named the tree after it").toEqual([]);
 	});
 });
