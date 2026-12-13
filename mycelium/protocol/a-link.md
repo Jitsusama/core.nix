@@ -2869,8 +2869,12 @@ The lines are:
     source: a later ask of that source
     takes its place, the one held answered that it was let go, and
     as an ask is let go or its link ends the end hangs up on its
-    node, which ends that wait. A node answers `RoomSenses` only to
-    its own process, where the end of a link it dialled runs, as its
+    node, which ends that wait. From 13 December 2026 a node reads this
+    ask as `MachineSenses` too, its `room` as `machine`, and an end
+    reads the answer as `MachineSensed`; each is written in the older
+    words, which every node reads, until every node reads the later. A
+    node answers `RoomSenses` only to its own process, where the end of
+    a link it dialled runs, as its
     link to a room it made does: the ask proves nothing of who sends
     it, so any other client of the socket is refused, the end of a
     link the other machine dialled among them, which runs in a
