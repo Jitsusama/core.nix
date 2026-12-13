@@ -11,10 +11,13 @@ UTC. A tree built before that keeps its pass where it was built, so main is
 red from the first merge built after a row's day until the lines go.
 
 The list only shrinks: never add a row, raise one's lines or move its day
-later. Nothing but a reader refuses a change that does, and a row holds a
-count, not the lines themselves, so one such line put in a listed file as
-another is taken out passes. Both are wrongs taken with the list, since the
-other way was to hold a tree out of core until its last such line had gone.
+later. No check of the tree refuses a change that does, so `merge-net ready`
+refuses a head whose rows here hold more lines together than they held where
+it left main, or that moves a day later
+(`tools/merge-net/src/ready/lists/rows.rs`). A row holds a count, not the lines
+themselves, so one such line put in a listed file as another is taken out
+passes: a wrong taken with the list, since the other way was to hold a tree
+out of core until its last such line had gone.
 
 Two days were moved later all the same, one wrong against that rule, said
 here so no reader takes it for leave to move another. On 12 December 2026 the

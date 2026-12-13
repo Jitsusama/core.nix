@@ -11,7 +11,8 @@
 //! (`handed.rs`), and after it, each VM test `needs` named
 //! passed at the head (`passes.rs`), the gate of its writers' own
 //! passed there where it moves mycelium's folder (`writers.rs`) or
-//! the harness's (`harness.rs`), each
+//! the harness's (`harness.rs`), the rows it changes in the lists
+//! that only shrink hold no more than they held (`lists/rows.rs`), each
 //! commit it brings bears main's own address (`address.rs`), and the
 //! checks that judge the whole tree pass at what the head lands as
 //! (`merged.rs`).

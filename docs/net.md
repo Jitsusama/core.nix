@@ -202,6 +202,18 @@ at the top named as the folder is but for case and a `node_modules` at the
 top in any case never land, and a `.gitattributes` at the top in any case,
 which neither gate judges, lands only by an owner's hand.
 
+A head that changes a row of the two lists that only shrink,
+`tests/repository/stands-alone-waiting/` and
+`tests/repository/stands-alone-dated-waiting/`, merges where the rows it
+changes in each hold no more lines together than they held where the head
+left main, and in the dated list no day moves later. The checks that read
+those lists fail a file that says more than its row, so until 13 December
+2026 a head that added such a line and raised its own row passed every
+program. A row that moves with its file goes by, as one row gone and one come
+that holds the same. A row written any other way than the lists write one is
+refused as unread, and a rise that is meant lands by the lists' keeper's hand
+alone (`tools/merge-net/src/ready/lists/rows.rs`).
+
 Each commit a head brings past main bears, as author and as committer, the
 address most of main's last 200 commits that are not merges bear, or `ready`
 refuses the head: this repository is public, GitHub merges a head's commits

@@ -4,10 +4,11 @@
 # day was a shared core with only the work's own in the work's layer, so
 # they leave: stands-alone-waiting/ keeps each file's count of such lines,
 # a file that says more or a new one fails, and one that says fewer fails
-# until its entry is lowered. Nothing but a reader refuses a change that
-# raises an entry with its file, so the list shrinks only as long as such a
-# change is turned back. The names are held in the spellings below, in any
-# case; the repository's bare name is too common a word to refuse. A word
+# until its entry is lowered. This check passes a change that raises an
+# entry with its file, so `merge-net ready` refuses a head whose entries
+# hold more lines together than they held where it left main
+# (tools/merge-net/src/ready/lists/rows.rs). The names are held in the
+# spellings below, in any case; the repository's bare name is too common a word to refuse. A word
 # joins stands-alone's list in checks.nix once no file says it.
 #
 # Two changes that each lower one file's entry by a line pass apart and
