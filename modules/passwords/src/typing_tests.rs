@@ -94,7 +94,13 @@ fn only_the_process_listening_at_kittys_address_holds_it() {
         .spawn()
         .expect("the kitty starts");
     let fake = format!("0: 2 0 10000 1 01 {inode} @{name}");
-    let _forging = (0..256)
+    // Where a name's row comes in the table is the kernel's to choose,
+    // by the name, so a forged row is ahead of the squatter's for some
+    // names and not others. With 256 names tried none was ahead once
+    // (2026-12-13), which failed this case by chance beside a change
+    // to another crate. Sixteen times as many are tried; how seldom
+    // all miss turns on the table's size, which nothing here reads.
+    let _forging = (0..4096)
         .find_map(|nth| {
             let forging = bound(&format!("f{nth}\n{fake}")).ok()?;
             let unix = std::fs::read_to_string("/proc/net/unix").ok()?;
