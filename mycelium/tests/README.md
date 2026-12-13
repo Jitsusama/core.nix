@@ -548,8 +548,13 @@ reader.
   the command ending on what would mend it and who is told, and
   printing the same as a failure with `-o json`; one from before a
   sprout was its own to judge asked the start judged here, whose
-  work tolerates the same keys; and any other refusal, the one that
-  names the flag among them, said as the node said it
+  work tolerates the same keys; any other refusal, the one that
+  names the flag among them, said as the node said it; and a sprout
+  naming more taints than one may, or a longer one, refused by the
+  command before either socket is asked, ending 64 in a node's words
+  whole, 32 keys of 64 characters asked whole, and the call the
+  refusal names run as written, sprouting a lane that tolerates its
+  key
 - `sprouted_waiting.rs`: what `mycelium sprout` from a worker's
   session says before it asks the worker socket, read off its error
   stream as the ask comes. Under a name, its asker's or one of its

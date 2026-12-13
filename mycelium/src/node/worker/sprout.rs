@@ -104,6 +104,8 @@ pub(super) async fn sprout<S: Store>(
     let quest = asked.quest.as_deref();
     let quest = quest.map(|quest| a_quests_id(quest, &shared.realm));
     let quest = quest.transpose()?;
+    // Held to what a sprout may name before its asker's hold is read.
+    crate::sprout::keys_refused(&asked.tolerates, &shared.realm).map_or(Ok(()), Err)?;
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();

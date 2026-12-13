@@ -6102,7 +6102,14 @@ without it, and the command says the same of it. Any other refusal
 of such a sprout is said as the node said it. `tolerates` is the
 taints of the machine it starts on that its work doesn't mind, each
 by its key, as a start's work says them (`mycelium sprout --tolerate
-KEY`, given again for each), and is left out where it says none. The
+KEY`, given again for each), and is left out where it says none. A
+sprout names 32 of them at most, each in 64 characters at most. One
+past either is refused before any start is asked and before a line
+of the log says a key of it, the count judged first, in words that
+end on the call that names a key: by the command before it asks a
+socket, ending 64, since a node from before the bound judges
+nothing; by the node's own socket; and by a worker socket. A start
+another node hands on is not judged so. The
 start the node makes of the sprout tolerates each, so a machine that
 takes only work tolerating a key, which refuses the sprout that
 names it ending `ask again with --tolerate KEY`, takes the one that
