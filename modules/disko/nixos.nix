@@ -201,6 +201,24 @@ in
       {
         over = room 1 50 8 "the chunks must hold empty, a copy, before a night packs them";
         to = room 0 25 4 "a night that packs the chunks packs them down to, a copy";
+        fullerUnder = lib.mkOption {
+          type = lib.types.nullOr (lib.types.ints.between 0 999999);
+          default = null;
+          example = 100;
+          description = ''
+            The GiB in no chunk under which a night that packs the root's
+            metadata chunks packs those over 40% full too, up to 70% full.
+            With that much or more in no chunk as a step up to 40% full is
+            about to start, read again after a wait for someone, it stops
+            at chunks 40% full, since the fuller a chunk, the more is
+            written to hand back what it holds empty. Null packs up to 70%
+            full whatever is in no chunk. 0 never packs the fuller chunks,
+            and neither does a room no larger than a night wants in no
+            chunk before it packs at all: a tenth of the disk, 50 GiB at
+            the most. A disk that stops at 40% may begin packing each
+            night and find little to move, which is how it rests.
+          '';
+        };
       };
     chunksShort = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
@@ -324,7 +342,11 @@ in
   # would sooner be written less packs over more, and one that would
   # sooner hold less empty packs down to less. Packing down to no less
   # than it begins over would pack a step every night for nothing, so
-  # it is refused here, as the script refuses it.
+  # it is refused here, as the script refuses it. The fuller a chunk,
+  # the more a night writes to hand back what it holds empty, so a
+  # machine may name the room in no chunk under which the chunks over
+  # 40% full are packed too (`metadataPacked.fullerUnder`); the unit
+  # of one that names none is given none, and packs as far as any.
   # Stopping it cancels the balance, as the kernel does for a balance
   # whose process is dying. A stop is given systemd's own time, a minute
   # and a half unless the machine says another, and then kills the
@@ -355,6 +377,9 @@ in
       CHUNKS_GIVEN_BACK_STATE = kept;
       CHUNKS_GIVEN_BACK_PACKED_OVER = "${toString packed.over.percent} ${toString packed.over.gib}";
       CHUNKS_GIVEN_BACK_PACKED_TO = "${toString packed.to.percent} ${toString packed.to.gib}";
+    }
+    // lib.optionalAttrs (packed.fullerUnder != null) {
+      CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER = toString packed.fullerUnder;
     };
     serviceConfig = {
       Type = "oneshot";

@@ -60,10 +60,11 @@ fn hosted(config: &str) -> Option<Hosted> {
     })
 }
 
-/// The first-parent logs of core's, the harness's and the machine
-/// repository's mains, newest first as `%H %ct %s` lines, for `cadence
-/// hour`, which counts what each landed; read side by side, as the axes
-/// read them, from the same mirrors and the same kept log. No journal is
+/// The first-parent logs of core's and the machine repository's mains,
+/// and between them the part of core's that moved the harness, its
+/// folder, newest first as `%H %ct %s` lines, for `cadence hour`, which
+/// counts what each landed; read side by side, as the axes read them,
+/// from the same mirrors and the same kept log. No journal is
 /// read, since no main comes from one: the ten days of update-to-main's
 /// journal, read twice at once, and of pi-packages's filled the hour's
 /// 512 MB with page cache in its first five seconds on 28 November.
@@ -71,7 +72,7 @@ pub fn mains(folder: &Path, now: i64) -> [String; 3] {
     let kept = super::readings::cache_home().join("cadence/repository.json");
     std::thread::scope(|s| {
         let core = s.spawn(|| landings::core_main(folder, now));
-        let harness = s.spawn(|| landings::harness_main(now));
+        let harness = s.spawn(|| landings::harness_of_core(folder, now));
         let machine = machine_main(now, &kept);
         [
             core.join().unwrap_or_default(),
@@ -128,6 +129,7 @@ pub fn gather(now: i64, kept: &Path) -> Sources {
     Sources {
         looks: looks(&log.main, &built, &times),
         main: log.main,
+        beside: BTreeSet::new(),
         reverts: log.reverts,
         bills: String::new(),
     }

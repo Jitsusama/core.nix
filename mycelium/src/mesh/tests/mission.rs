@@ -689,3 +689,45 @@ fn a_mission_lacking_a_key_is_refused_by_that_keys_words_whatever_another_holds(
         "and a key that is none of the five is said before one that is missing"
     );
 }
+
+// Where none of the five is missing, each key's value is judged in
+// the order of the five and the first that fails is the one said,
+// whatever a later key holds. So a mission said by a person whose
+// end holds no key is refused by its end's words, `end` standing
+// before `by`, and by those of its `by` once its end is in its
+// shape.
+#[test]
+fn of_two_keys_whose_values_fail_the_first_of_the_five_is_the_one_said() {
+    let mut both = with("by", json!("person"));
+    both["end"] = json!({});
+    is_refused("order-end-by", &both, "mission.end holds no key");
+    both["end"] = whole()["end"].clone();
+    is_refused("order-by", &both, "mission.by is neither starter nor cell");
+    // And so of each two of the five: the earlier one's words.
+    let failing = [
+        ("purpose", json!(""), "mission.purpose is empty"),
+        ("end", json!({}), "mission.end holds no key"),
+        (
+            "by",
+            json!("person"),
+            "mission.by is neither starter nor cell",
+        ),
+        (
+            "at",
+            json!("yesterday"),
+            "mission.at is not written as toISOString writes a time",
+        ),
+        (
+            "changes",
+            json!(-1),
+            "mission.changes is not a whole number from 0",
+        ),
+    ];
+    for (at, (first, fails, fault)) in failing.iter().enumerate() {
+        for (later, also, _) in &failing[at + 1..] {
+            let mut mission = with(first, fails.clone());
+            mission[*later] = also.clone();
+            is_refused(&format!("order-{first}-{later}"), &mission, fault);
+        }
+    }
+}

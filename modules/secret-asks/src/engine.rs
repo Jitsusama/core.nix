@@ -13,13 +13,13 @@
 //! no longer be served ends it there, its asker told why, where one
 //! refused for the screen or the line, or whose mark can't be left,
 //! leaves it waiting. The ask is read before the asks are held, and its
-//! asker writes the folder, so it could put another under its id in
-//! that while. Each ask held is counted as it's taken in: a yes that
-//! finds another count under its id than when it began touches
-//! nothing and is told the ask changed; one that finds the same takes
-//! what it read as how the ask stands now, and goes on only where that
-//! is the ask held and the line its digest is of (a council,
-//! 2026-12-13). Where grants are made
+//! asker writes the folder, so it could write another there in that
+//! while, seen by a look of the folder or not. So its file is read
+//! once more with the asks held: a yes that finds it other than it
+//! read touches nothing and is told the ask changed; one that finds
+//! it the same takes what it read as how the ask stands now, and goes
+//! on only where that is the ask held and the line its digest is of
+//! (two councils, 2026-12-13). Where grants are made
 //! ([`Engine::with_grants`]), a yes also lets the same ask from any tree
 //! of its repository run for a week (grant.rs), each released at once,
 //! without a row. A yes taken leaves a mark
@@ -36,6 +36,10 @@
 //! `failed`: answered `refused`, its session was told he saw nothing
 //! of an ask he had said yes to (a council, 2026-12-13).
 //!
+//! Each line it says to the journal goes through one door (told.rs),
+//! which holds it to one line, since a line names what an ask's file
+//! says and that is its asker's to write.
+//!
 //! An ask from another machine has no tree here, so no yes to it lasts
 //! and none standing covers it: each is put to Joel, and only by a
 //! releaser that runs it kept from this machine's home
@@ -50,7 +54,6 @@ use std::io::{Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -68,6 +71,7 @@ use crate::reading::{self, Outcome};
 // still so each daemon reaches it where it always has.
 pub use crate::releaser::{Releaser, Secret, Unread};
 use crate::row::{self, Held, STAYS_MS, State};
+use crate::told;
 use crate::tree::{self, Checkout, Tree};
 use crate::words::Words;
 
@@ -89,34 +93,45 @@ const TAGS_ONLY: &str =
 const NO_HISTORY: &str = "Commits: can't from here, nor tags, since its .git is a link or names \
      a worktree that doesn't name it back. Ask again from a worktree (pi's work tool).";
 
-/// The journal's line for a release of the ask `id` names that came to
-/// nothing, for whoever keeps the machine: his row's words are fixed and the answer is the
-/// session's, so a fault of the machine's own was said nowhere he
-/// reads. A command that couldn't be made or run is that fault, said
-/// with why at warning, each character that isn't a line's made a
-/// space, since a why may name a path, and a line break in one would
-/// begin a journal line of its own with no mark. A value that couldn't be
-/// read (`unread`) is an everyday end, as a manager's prompt left
-/// alone is, said at notice with no why: written whole at warning it
-/// put a manager's own words in the journal and counted against the
-/// machine's day (a council, 2026-12-13). A release a grant made
-/// (`granted`) had no yes of its own and is said so.
-#[must_use]
-pub fn journalled(id: &str, granted: bool, unread: bool, why: &Unread) -> String {
+/// How a release came to nothing, as the journal is told of it. A
+/// value unread carries no why, so its line can't say one: a
+/// releaser's why for it may be its manager's own words, which the
+/// manager keeps out of every log, since an answer of its may carry a
+/// secret.
+enum Came<'a> {
+    /// Its value wasn't read, for the fault of the machine's own its
+    /// releaser names in fixed words, where it names one.
+    Unread(Option<&'static str>),
+    /// Its command couldn't be made or run, with the releaser's why.
+    Unrun(&'a str),
+}
+
+/// The level and words of the journal's line for a release of the ask
+/// `id` names that came to nothing, for whoever keeps the machine: his
+/// row's words are fixed and the answer is the session's, so a fault
+/// of the machine's own was said nowhere he reads. A command that
+/// couldn't be made or run is that fault, said with why at warning,
+/// and so is a value unread for a fault its releaser names, as a
+/// manager that stopped is. A value unread for none is an everyday
+/// end, as a manager's prompt left alone is, said at notice with no
+/// why: written whole at warning it put a manager's own words in the
+/// journal and counted against the machine's day (a council,
+/// 2026-12-13). A release a grant made (`granted`) had no yes of its
+/// own and is said so.
+fn journalled(id: &str, granted: bool, came: &Came) -> (u8, String) {
     let after = if granted {
         "after a grant released it"
     } else {
         "after its yes"
     };
-    if unread {
-        return format!("<5>secret-asks: {id} failed {after}: {UNREAD}");
+    match came {
+        Came::Unread(None) => (5, format!("{id} failed {after}: {UNREAD}")),
+        Came::Unread(Some(fault)) => (
+            4,
+            format!("{id} failed {after}: its value wasn't read: {fault}"),
+        ),
+        Came::Unrun(why) => (4, format!("{id} failed {after}: {why}")),
     }
-    let said: String = why
-        .session
-        .chars()
-        .map(|one| if one.is_control() { ' ' } else { one })
-        .collect();
-    format!("<4>secret-asks: {id} failed {after}: {said}")
 }
 
 /// What an agent is told of what a release can't write of its history,
@@ -139,12 +154,12 @@ const WITHHELD: &str =
 /// What his row says of a yes whose command couldn't be made or run,
 /// the why left to the session's answer as a withheld ask's is.
 const UNRUN: &str = "its command couldn't be run, so nothing was released; the session is told why";
-/// What the journal says of a release whose value couldn't be read,
-/// in place of why: a releaser's why for that may be its manager's
-/// own words, which the manager keeps out of every log, since an
-/// answer of its may carry a secret.
-const UNREAD: &str =
-    "its value wasn't read; why is in the ask's answer and on its row, and kept from the journal";
+/// What the journal says of a release whose value couldn't be read
+/// for no fault its releaser names, in place of why. It names nowhere
+/// to read the why: the ask's answer and its row are gone in minutes,
+/// and neither is the machine's keeper's to read.
+const UNREAD: &str = "its value wasn't read, by no fault of the machine's that its releaser \
+     names; why is kept from the journal";
 /// What an agent is told of a release a grant made, with no row.
 const GRANTED: &str = "Released by a standing grant from Joel's yes to this same ask, without \
      asking him again; he can revoke it in Asks.";
@@ -243,13 +258,39 @@ pub struct Setting {
     pub gh: Option<PathBuf>,
 }
 
+/// What an ask's file held at one reading of it. Two readings alike
+/// say nothing was written there between them that reads otherwise.
+#[derive(PartialEq, Eq)]
+enum Seen {
+    /// Its bytes, to the most an ask may be and one more.
+    Bytes(Vec<u8>),
+    /// No file was there, in the system's words.
+    Gone(String),
+    /// It couldn't be read, in the system's words.
+    Unread(String),
+}
+
 /// Why a yes finds its ask can't be released, read as it stands now.
 enum Unserved {
     /// Its file was taken away, as an asker that wants no answer does.
     Gone,
     /// It may not be served any more, or its file is no ask, and why,
-    /// in the session's words.
-    Withheld(String),
+    /// in the session's words; with the ask its file reads as, where
+    /// it reads as one.
+    Withheld(Option<Box<Ask>>, String),
+}
+
+/// What the journal is told of an ask as it's taken in, in words: who
+/// asked, for what, to run what, and where.
+fn asked(ask: &Ask) -> String {
+    format!(
+        "{} asked by {} for {} to run {:?} {}",
+        ask.id,
+        ask.session,
+        ask.item,
+        ask.argv,
+        ask.place()
+    )
 }
 
 /// The asks held, by id, and what to tell when they change.
@@ -257,13 +298,6 @@ pub struct Engine {
     setting: Setting,
     releaser: Box<dyn Releaser>,
     asks: Mutex<BTreeMap<String, Held>>,
-    /// How many asks were taken in, which each ask held is told as its
-    /// own count ([`Held::put`]). An ask taken away and another put
-    /// under its id is held anew, under another count; one written over
-    /// where it stands keeps its own. Two asks read alike can't say
-    /// which is the newer, and a yes that read one while the other was
-    /// put there has to know (a council, 2026-12-13).
-    puts: AtomicU64,
     /// The grants Joel's yeses made, where this engine makes them; each
     /// lock of them is taken after the asks', never before.
     grants: Option<Mutex<Grants>>,
@@ -273,6 +307,14 @@ pub struct Engine {
     /// The time it goes by, in milliseconds since 1970: the system's
     /// own, unless a test hands it another ([`Engine::with_clock`]).
     clock: Box<dyn Fn() -> i64 + Send + Sync>,
+    /// Where its own lines for the journal go: its standard error,
+    /// which its unit's journal reads, unless a test listens
+    /// ([`Engine::with_teller`]).
+    told: Box<dyn Fn(&str) + Send + Sync>,
+    /// What happens as a yes has read its ask, before it holds the
+    /// asks: nothing, unless a test lays something there
+    /// ([`Engine::with_once_read`]).
+    once_read: Box<dyn Fn() + Send + Sync>,
 }
 
 impl Engine {
@@ -288,12 +330,36 @@ impl Engine {
             setting,
             releaser,
             asks: Mutex::new(BTreeMap::new()),
-            puts: AtomicU64::new(0),
             grants: None,
             forge,
             changed: Mutex::new(changed),
             clock: Box::new(now_ms),
+            told: Box::new(|line| eprintln!("{line}")),
+            once_read: Box::new(|| ()),
         }
+    }
+
+    /// The engine having `then` happen as each yes has read its ask,
+    /// before it holds the asks, so a test can lay there what an asker
+    /// does in that while without leaning on what else a yes does
+    /// then.
+    #[must_use]
+    pub fn with_once_read(mut self, then: impl Fn() + Send + Sync + 'static) -> Engine {
+        self.once_read = Box::new(then);
+        self
+    }
+
+    /// The engine saying its own lines for the journal to `told`
+    /// rather than on its standard error, so a test can read them.
+    #[must_use]
+    pub fn with_teller(mut self, told: impl Fn(&str) + Send + Sync + 'static) -> Engine {
+        self.told = Box::new(told);
+        self
+    }
+
+    /// Says a line of its own to the journal at `level`.
+    fn tell(&self, level: u8, said: &str) {
+        (self.told)(&told::line(level, said));
     }
 
     /// The engine going by `clock` rather than the system's, so a test
@@ -346,18 +412,25 @@ impl Engine {
     /// What a yes finds of the ask `id` names: the ask and its tree as
     /// they read now, or why it can't be released. A file that is there
     /// and no ask is withheld as one refused is, since a look reads no
-    /// ask it already holds and nothing else would end it.
-    fn stands(&self, id: &str) -> Result<(Ask, Tree), Unserved> {
-        let ask = match self.read(id) {
-            Ok(ask) => ask,
-            Err(_) if !self.ask_path(id).exists() => return Err(Unserved::Gone),
-            Err(why) => return Err(Unserved::Withheld(format!("not an ask: {why}"))),
+    /// ask it already holds and nothing else would end it. With what
+    /// its file held at that one reading, which alone says whether it
+    /// was gone: asked of the folder again, a file written there since
+    /// read as one that was there and no ask (a council, 2026-12-13).
+    fn stands(&self, id: &str) -> (Seen, Result<(Ask, Tree), Unserved>) {
+        let seen = self.seen(id);
+        let stands = match Self::ask_of(id, &seen) {
+            Err(_) if matches!(seen, Seen::Gone(_)) => Err(Unserved::Gone),
+            Err(why) => Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
+            Ok(ask) => {
+                if let Some(why) = self.refused(&ask) {
+                    Err(Unserved::Withheld(Some(Box::new(ask)), why))
+                } else {
+                    let tree = self.tree_of(&ask, self.now());
+                    Ok((ask, tree))
+                }
+            }
         };
-        if let Some(why) = self.refused(&ask) {
-            return Err(Unserved::Withheld(why));
-        }
-        let tree = self.tree_of(&ask, self.now());
-        Ok((ask, tree))
+        (seen, stands)
     }
 
     /// The tree `ask` runs in, as read now, and where this engine makes
@@ -468,7 +541,7 @@ impl Engine {
     /// it was left.
     fn mark(&self, id: &str) -> bool {
         std::fs::write(self.mark_path(id), "")
-            .inspect_err(|why| eprintln!("<3>secret-asks: can't mark {id} as releasing: {why}"))
+            .inspect_err(|why| self.tell(3, &format!("can't mark {id} as releasing: {why}")))
             .is_ok()
     }
 
@@ -481,7 +554,7 @@ impl Engine {
     /// Writes an ask's answer and takes its file and mark away.
     fn answer(&self, id: &str, said: &Value) {
         if let Err(why) = write_whole(&self.answer_path(id), said) {
-            eprintln!("<3>secret-asks: can't answer {id}: {why}");
+            self.tell(3, &format!("can't answer {id}: {why}"));
         }
         self.forget(id);
     }
@@ -496,25 +569,64 @@ impl Engine {
 
     /// Answers an ask that ended without running, saying why.
     fn answered(&self, id: &str, state: &str, why: &str) {
-        eprintln!("<6>secret-asks: {id} {state}: {why}");
+        self.tell(6, &format!("{id} {state}: {why}"));
         self.answer(
             id,
             &json!({"version": ask::VERSION, "id": id, "state": state, "why": why}),
         );
     }
 
+    /// What an ask's file holds as it stands now. An asker writes the
+    /// folder, so what stands at an ask's path may be no file of the
+    /// folder's own: a pipe, which holds whatever opens it as a file
+    /// until something writes to it, or a link to a file that is slow
+    /// to read. A yes reads here with the asks held, where either
+    /// held up every answer until the daemon started again. So the
+    /// path is opened without waiting and with no link followed, and
+    /// only a plain file is read (a review, 2026-12-13). That is of
+    /// an ask's own file alone: its mark and its answer are still
+    /// written as any file is.
+    fn seen(&self, id: &str) -> Seen {
+        let mut bytes = Vec::new();
+        let read = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
+            .open(self.ask_path(id))
+            .and_then(|file| {
+                if file.metadata()?.is_file() {
+                    file.take(MOST_ASK_BYTES + 1).read_to_end(&mut bytes)
+                } else {
+                    Err(std::io::Error::from_raw_os_error(libc::ELOOP))
+                }
+            });
+        match read {
+            Ok(_) => Seen::Bytes(bytes),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Seen::Gone(why.to_string()),
+            // What opening a link without following it fails with.
+            Err(why) if why.raw_os_error() == Some(libc::ELOOP) => {
+                Seen::Unread("its file is no plain file".to_owned())
+            }
+            Err(why) => Seen::Unread(why.to_string()),
+        }
+    }
+
+    /// The ask what was `seen` of a file reads as, or why it's none.
+    fn ask_of(id: &str, seen: &Seen) -> Result<Ask, String> {
+        match seen {
+            Seen::Gone(why) | Seen::Unread(why) => Err(why.clone()),
+            Seen::Bytes(bytes) if bytes.len() as u64 > MOST_ASK_BYTES => {
+                Err("its file is too big".to_owned())
+            }
+            Seen::Bytes(bytes) => {
+                let text = std::str::from_utf8(bytes).map_err(|why| why.to_string())?;
+                Ask::read(id, text)
+            }
+        }
+    }
+
     /// The ask a file holds as it stands now, or why it's none.
     fn read(&self, id: &str) -> Result<Ask, String> {
-        let mut text = String::new();
-        std::fs::File::open(self.ask_path(id))
-            .map_err(|why| why.to_string())?
-            .take(MOST_ASK_BYTES + 1)
-            .read_to_string(&mut text)
-            .map_err(|why| why.to_string())?;
-        if text.len() as u64 > MOST_ASK_BYTES {
-            return Err("its file is too big".to_owned());
-        }
-        Ask::read(id, &text)
+        Self::ask_of(id, &self.seen(id))
     }
 
     /// Takes in every ask file not yet held, releasing at once each a
@@ -527,6 +639,11 @@ impl Engine {
             .map(|entries| {
                 entries
                     .filter_map(Result::ok)
+                    // A folder is no ask's file and isn't taken away as
+                    // one, so its refusal's answer, written beside it,
+                    // woke the next look to refuse it again, without
+                    // end. It is passed over (a council, 2026-12-13).
+                    .filter(|entry| !entry.file_type().is_ok_and(|kind| kind.is_dir()))
                     .filter_map(|entry| {
                         ask::id_of(&entry.file_name().to_string_lossy()).map(str::to_owned)
                     })
@@ -564,18 +681,11 @@ impl Engine {
                 tree,
                 state: State::Waiting,
                 since_ms: now,
-                put: self.puts.fetch_add(1, Ordering::Relaxed),
             };
             if one.tree.landed == Some(true) && self.mark(&id) {
                 self.release_by_grant(&mut one, now);
             } else {
-                eprintln!(
-                    "<6>secret-asks: {id} asked by {} for {} to run {:?} {}",
-                    one.ask.session,
-                    one.ask.item,
-                    one.ask.argv,
-                    one.ask.place()
-                );
+                self.tell(6, &asked(&one.ask));
             }
             held.insert(id, one);
         }
@@ -586,13 +696,16 @@ impl Engine {
     /// the lock's say, since Joel's yes that made it was given unlocked.
     fn release_by_grant(self: &Arc<Self>, one: &mut Held, now: i64) {
         let ask = &one.ask;
-        eprintln!(
-            "<6>secret-asks: {} released by grant to {} for {} to run {:?} {}",
-            ask.id,
-            ask.session,
-            ask.item,
-            ask.argv,
-            ask.place()
+        self.tell(
+            6,
+            &format!(
+                "{} released by grant to {} for {} to run {:?} {}",
+                ask.id,
+                ask.session,
+                ask.item,
+                ask.argv,
+                ask.place()
+            ),
         );
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
@@ -700,14 +813,18 @@ impl Engine {
 
     /// Ends an ask a yes found may no longer be served, its row already
     /// said to have failed: the asker is answered `why`, the journal
-    /// told, and the yes refused with what his row says. The answer says
-    /// failed, as a yes whose command couldn't be made is answered: an
-    /// asker reads refused, where it isn't Joel's own no, as refused
-    /// before a line reached him, and told its session he saw nothing
-    /// of an ask he had said yes to (a council, 2026-12-13).
-    fn withheld(&self, ask: &Ask, why: &str, said: &Value) -> Value {
+    /// told, and the yes refused with what his row says. Where the
+    /// ask found is the one `drawn`, the answer says failed, as a yes
+    /// whose command couldn't be made is answered: an asker reads
+    /// refused, where it isn't Joel's own no, as refused before a line
+    /// reached him, and told its session he saw nothing of an ask he
+    /// had said yes to. Where its file was written over with what no
+    /// line of his showed, the answer says refused, as a look answers
+    /// such a file: told it failed, its asker read that he had said
+    /// yes to it (two councils, 2026-12-13).
+    fn withheld(&self, ask: &Ask, why: &str, drawn: bool, said: &Value) -> Value {
         self.reading(ask, Outcome::Withheld, said);
-        self.answered(&ask.id, "failed", why);
+        self.answered(&ask.id, if drawn { "failed" } else { "refused" }, why);
         self.changed();
         self.couldnt("refused", why, WITHHELD)
     }
@@ -725,16 +842,18 @@ impl Engine {
             return self.refusal("refused", "no such ask", "gone");
         };
         let id = id.to_owned();
+        // Only an ask held is read, so a key that names none has no
+        // file opened, releaser asked or forge reached for it.
+        if !self.held().contains_key(&id) {
+            return self.refusal("refused", "no such ask", "gone");
+        }
         // The ask as it stands, and its tree, are read before the asks
         // are held, since its forge may be asked, and a slow one would
-        // hold every other answer up. Which ask is held is noted first,
-        // so that one put under the id since is known by its count.
-        let Some(before) = self.held().get(&id).map(|one| one.put) else {
-            return self.refusal("refused", "no such ask", "gone");
-        };
-        let stands = self.stands(&id);
-        // The clock is read before the asks are held too, so that
-        // nothing it does is done under the hold.
+        // hold every other answer up. So are the lock, which asks the
+        // session's keeper with no limit on its answer, and the clock.
+        let (seen, stands) = self.stands(&id);
+        (self.once_read)();
+        let locked = self.releaser.locked();
         let now_ms = self.now();
         let mut held = self.held();
         let Some(one) = held.get_mut(&id) else {
@@ -742,6 +861,22 @@ impl Engine {
         };
         if one.state != State::Waiting {
             return self.refusal("refused", "it's already answered", "answered");
+        }
+        // Its asker may have written the file again since it was read,
+        // by a rename into place that no look of the folder sees as a
+        // file gone. So it's read once more now the asks are held, a
+        // few thousand bytes of this machine's own: where it isn't
+        // what was read, nothing read is of the ask as it stands, and
+        // the ask waits on, to be read whole by the next yes. Told by
+        // what was read alone, a file that was no ask ended a newer
+        // ask, one taken away had the yes told gone of a file that
+        // stood, and an ask written over ran on a yes while its
+        // answer took the newer's file away (two councils,
+        // 2026-12-13).
+        if self.seen(&id) != seen {
+            let ask = one.ask.clone();
+            drop(held);
+            return self.moved(&ask, said);
         }
         // An ask past its ten minutes is ended here, though tidy may not
         // have marked it yet: it runs when the daemon next wakes, on a
@@ -756,23 +891,11 @@ impl Engine {
             self.changed();
             return self.refusal("refused", "it ended unanswered", "ended");
         }
-        if self.releaser.locked() {
+        if locked {
             self.reading(&one.ask, Outcome::Locked, said);
             return self.refusal("refused", "the screen is locked", "locked");
         }
-        // The ask held was put under the id since the file was read, so
-        // nothing read is of it, whatever was read: it is the newer,
-        // and waits on, drawn again. Told by what was read alone, a
-        // file that was no ask ended it, one taken away had it told
-        // gone, and a stale digest wrote the older ask over it (a
-        // council, 2026-12-13).
-        if one.put != before {
-            let ask = one.ask.clone();
-            drop(held);
-            return self.moved(&ask, said);
-        }
-        // From here the ask held is the one held as the file was read,
-        // so what was read is how it stands now.
+        // What was read is how the file stands now.
         let (now, tree) = match stands {
             Ok(read) => read,
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
@@ -780,27 +903,39 @@ impl Engine {
             // its asker nothing until its ten minutes ended: so too an
             // ask written over, where it stands, with one that may not
             // be served.
-            Err(Unserved::Withheld(why)) => {
+            Err(Unserved::Withheld(read, why)) => {
                 one.state = State::Failed {
                     why: WITHHELD.to_owned(),
                 };
                 one.since_ms = now_ms;
+                let drawn = read.is_some_and(|read| *read == one.ask);
                 let ask = one.ask.clone();
                 drop(held);
-                return self.withheld(&ask, &why, said);
+                return self.withheld(&ask, &why, drawn, said);
             }
         };
         // The yes is for another line than the ask as it stands draws,
-        // or the ask drawn was written over since, where it stood, in
-        // what no line shows: released, it ran a command and read an
-        // item no line he read had named. What was read is the newer,
-        // so it is held from here and drawn again.
+        // or its digest is of the file and the ask held is another,
+        // as where the ask a line was drawn from is written back over
+        // one drawn since: released, it ran a command and read an item
+        // no line he read had named. The digest is of every field of
+        // an ask, so the second test can't be met by a field no line
+        // shows; it stands should an ask gain one. What was read is
+        // how the file stands, so it is held from here and drawn
+        // again. Where it is another ask than the one held, the
+        // journal is told of it in words as of any ask taken in: it
+        // named the first ask alone while the one written over it ran
+        // (a council, 2026-12-13).
         let digest = row::digest_lasting(&now, &tree, self.lasts(&now, &tree).as_deref());
         if Some(digest.as_str()) != said["digest"].as_str() || one.ask != now {
             let ask = one.ask.clone();
+            let taken = (ask != now).then(|| asked(&now));
             one.ask = now;
             one.tree = tree;
             drop(held);
+            if let Some(taken) = taken {
+                self.tell(6, &taken);
+            }
             return self.moved(&ask, said);
         }
         // A yes before the line could be read is no yes to what it said,
@@ -817,13 +952,13 @@ impl Engine {
             return self.couldnt("failed", why, why);
         }
         one.state = State::Releasing;
-        one.since_ms = self.now();
+        one.since_ms = now_ms;
         let ask = one.ask.clone();
         // An ask from another machine makes no grant: the grants refuse
         // one, and its tree pins none.
         let granted = match (self.releaser.program(&ask), self.grants()) {
             (Some(program), Some(mut grants)) => {
-                grants.grant(&ask, &tree, &program, self.now()).is_some()
+                grants.grant(&ask, &tree, &program, now_ms).is_some()
             }
             _ => false,
         };
@@ -846,11 +981,12 @@ impl Engine {
         // A command that couldn't be made or run is said to the session
         // as it failed, and to the person as what came of his yes.
         let value = self.releaser.read_value(ask);
-        let unread = value.is_err();
+        let unread = value.as_ref().err().map(|why| why.fault);
         let ran = value.and_then(|value| {
             self.ran(ask, &value).map_err(|session| Unread {
                 session,
                 person: UNRUN.to_owned(),
+                fault: None,
             })
         });
         let (state, mut said) = match ran {
@@ -858,7 +994,9 @@ impl Engine {
             // session can do about it, and the journal that it failed,
             // for whoever keeps the machine.
             Err(why) => {
-                eprintln!("{}", journalled(&ask.id, granted, unread, &why));
+                let came = unread.map_or(Came::Unrun(&why.session), Came::Unread);
+                let (level, said) = journalled(&ask.id, granted, &came);
+                self.tell(level, &said);
                 (
                     State::Failed { why: why.person },
                     json!({"state": "failed", "why": why.session}),
@@ -889,12 +1027,7 @@ impl Engine {
         said["id"] = json!(ask.id);
         said["started"] = json!(started);
         said["ended"] = json!(self.now());
-        eprintln!(
-            "<6>secret-asks: {} {} {}",
-            ask.id,
-            state.name(),
-            said["exit"]
-        );
+        self.tell(6, &format!("{} {} {}", ask.id, state.name(), said["exit"]));
         self.answer(&ask.id, &said);
         if let Some(one) = self.held().get_mut(&ask.id) {
             one.state = state;
@@ -993,7 +1126,7 @@ impl Engine {
         if !revoked {
             return self.refusal("refused", "no such grant", "grantGone");
         }
-        eprintln!("<6>secret-asks: grant {} revoked", id.unwrap_or_default());
+        self.tell(6, &format!("grant {} revoked", id.unwrap_or_default()));
         self.changed();
         json!({"revoked": true})
     }

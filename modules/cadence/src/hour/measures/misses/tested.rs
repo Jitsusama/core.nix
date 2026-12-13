@@ -16,6 +16,7 @@ use serde_json::Value;
 use super::super::{Class, Measure, count, first_owner, lines};
 use super::running::{RUN_HERE, running};
 use super::{main_of, named_as, repo_word};
+use crate::axes::landings::{IN_CORE, in_core_at};
 use crate::unasked;
 
 /// The measure's key, which its drag is filed under for each owner.
@@ -26,7 +27,7 @@ pub const UNTESTED: &str = "misses-untested";
 #[derive(Debug, PartialEq, Eq)]
 struct Test<'a> {
     repo: String,
-    path: &'a str,
+    path: std::borrow::Cow<'a, str>,
     name: &'a str,
 }
 
@@ -42,7 +43,11 @@ fn test_of(said: &str) -> Option<Test<'_>> {
     let path = parts.next()?;
     let name = parts.next()?.trim();
     let named = !repo.is_empty() && !path.is_empty() && !path.starts_with('-');
-    (named && !name.is_empty()).then_some(Test { repo, path, name })
+    (named && !name.is_empty()).then_some(Test {
+        repo,
+        path: path.into(),
+        name,
+    })
 }
 
 /// How the hour found a miss's test.
@@ -70,13 +75,45 @@ enum Look {
 pub fn untested(text: &str, folder: &Path, checkouts: &[String], switches: &str) -> Measure {
     let repos = super::checkouts_of(folder, checkouts);
     let revs = revisions(&repos, &running(switches, &repos));
-    judged(text, |test| {
-        match (repos.get(&test.repo), revs.get(&test.repo)) {
-            (Some(path), Some(Some(rev))) => found(path, rev, test),
-            (Some(_), _) => Look::Blind,
-            (None, _) => Look::Unknown,
-        }
-    })
+    judged(text, |test| looked(&repos, &revs, test))
+}
+
+/// How the hour finds `test` in its repository's checkout of `repos`, at
+/// its revision of `revs`. A test of the harness's is looked for from the
+/// harness's top at the revision installed, which is under core's folder
+/// once that revision is a commit of core's: asked of the revision read
+/// and not of the mirror's main, which turns to core's some minutes
+/// before the install does.
+fn looked(
+    repos: &super::Checkouts,
+    revs: &BTreeMap<String, Option<String>>,
+    test: &Test<'_>,
+) -> Look {
+    match (repos.get(&test.repo), revs.get(&test.repo)) {
+        (Some(path), Some(Some(rev))) if test.repo == "harness" => match in_core_at(path, rev) {
+            Some(core) => found(path, rev, &from_top(test, core)),
+            None => Look::Blind,
+        },
+        (Some(path), Some(Some(rev))) => found(path, rev, test),
+        (Some(_), _) => Look::Blind,
+        (None, _) => Look::Unknown,
+    }
+}
+
+/// A test of the harness's, its path named from the top of the
+/// harness's mirror: as its line names it, from the harness's own top,
+/// or under the harness's folder where the revision read is `core`'s.
+fn from_top<'a>(test: &Test<'a>, core: bool) -> Test<'a> {
+    let path = if core {
+        std::borrow::Cow::Owned(format!("{IN_CORE}/{}", test.path))
+    } else {
+        test.path.clone()
+    };
+    Test {
+        repo: test.repo.clone(),
+        path,
+        name: test.name,
+    }
 }
 
 /// Each of `repos`' revisions as it runs here, read once an hour, or none

@@ -29,7 +29,7 @@ back from it, a file for each part of it.
   what a machine is known for, read again each minute, and their
   keeping as a link ends. The rules a message is judged
   usable by are in `usable.rs` in the folder above the one above
-  until it moves in.
+  until it moves in. Its cases are in `held_back/tests.rs`.
 - `owed.rs`: the lines sent ahead of their sayer's presence, which
   are owed again once it is said. The remembering of one, what the
   sessions here answer to, and the saying again, a keep's worth at

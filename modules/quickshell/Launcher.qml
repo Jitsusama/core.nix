@@ -1816,8 +1816,7 @@ Scope {
             prompt.linked();
             return { done: false, said: `${leadless.what}: ${leadless.why}` };
         }
-        into("agents");
-        ask(talk.act);
+        into("agents", [], { row: talk.act });
         prompt.linked();
         return { done: true, said: `${talk.act.name} \u203a ${talk.act.chip}` };
     }
@@ -1846,8 +1845,7 @@ Scope {
         if (offer === null)
             return { error: "the link offered no plain words to start new work with" };
         const told = toldWhence(offer.said);
-        into("agents");
-        ask(offer.act, offer.words);
+        into("agents", [], { row: offer.act, offered: offer.words });
         prompt.linked(true);
         // The foot itself, to say again with its colours, and as words, to know it's said.
         offerHeld = { depth: held.length, foot: told, told: JSON.stringify(told) };
@@ -12694,7 +12692,31 @@ Scope {
     // place and every folder on the way were each searched and listed for
     // a frame showing only the last: 43 of a 108 ms opening went on the
     // place alone (2026-11-25, 23:04).
-    function into(name, way) {
+    //
+    // Given `asks`, a row that asks for words and the words a link offers
+    // for it, the place is passed through the same way and the row asked
+    // over it, inside the ask: the field and its talk are all that shows,
+    // none of the place's rows, so nothing of it is searched for a frame
+    // that draws none. Opened and then asked, a link's talk searched
+    // Agents first, 12 and 15 and 15 ms of the 91, 71 and 78 its three
+    // openings took to their frames (Joel's journal, 2026-12-12, 21:45 to
+    // 22:05). His way out of the ask, by - or Ctrl+O, searches the place
+    // then and stands on its first row, where it opened before: a step
+    // out of an ask is timed by no line (back), so that search is in none.
+    // The ask's own work is the opening's now, not its settling's, so its
+    // parts read against those of 12 December only by their totals. The
+    // place isn't kept by it, since it listed none: kept with the ask, its
+    // chord's first frame would draw the ask, his words and his Return
+    // then going to whoever the link named. Given a way too, the way is
+    // walked and nothing asked.
+    //
+    // Nothing searched, each way back reads what the shut card held. At
+    // rest that's home as kept. A shut card not put back yet, as while a
+    // copy's parting word shows, still holds what it closed on, and Ctrl+O
+    // out of the ask typed its words into the place's find, and - out of
+    // the place typed them at home (two councils, 2026-12-13). So the kept
+    // rows are put back first, as a viewer's line does (viewerCommandLine).
+    function into(name, way, asks) {
         // Gone into while the launcher is a viewer's, as by a chord pressed
         // over what its command line said, it shuts first, as :help on the
         // line does, so the place opens as it does from closed. What makes
@@ -12721,14 +12743,22 @@ Scope {
             askedToOpen();
         if (!open && !opening)
             openChord = name;
-        if ((way ?? []).length > 0) {
+        const walked = (way ?? []).length > 0;
+        if (walked) {
             const begun = stepBegun();
             intoWhole(name, true);
             walkInto(way, begun);
+        } else if (asks) {
+            if (!open && !opening && !homeHeld && homeKept.length > 0)
+                homePut(homeKept);
+            intoWhole(name, true);
+            openedHere();
+            ask(asks.row, asks.offered);
         } else {
             intoWhole(name);
         }
-        keepPlace(name);
+        if (walked || !asks)
+            keepPlace(name);
         if (asked)
             askDone();
     }

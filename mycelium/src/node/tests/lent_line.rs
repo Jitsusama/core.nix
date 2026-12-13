@@ -230,7 +230,7 @@ async fn a_room_for_agents_is_an_agent_askers_own_whatever_the_line_names() {
     assert_eq!(by.carried, Some(harbours_line()), "the line is read");
     tern_booked_anew_for(&shared, "QUAY");
     let socket = dir.path().join("skiff").join("work.sock");
-    fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+    fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
     let an_agents = Admits::Asker("DOCK".to_owned());
     for admits in [
         shared.admits_ahead(&start, &by, an_agents.clone()),
@@ -280,7 +280,7 @@ async fn a_room_the_lines_address_booked_is_still_an_agent_askers_own() {
     let (start, by) = harbours_arrival_weighed(&shared);
     assert_eq!(by.carried, Some(harbours_line()), "the line is read");
     let socket = dir.path().join("skiff").join("work.sock");
-    fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+    fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
     let an_agents = Admits::Asker("DOCK".to_owned());
     assert_eq!(
         shared.admits_ahead(&start, &by, an_agents.clone()),

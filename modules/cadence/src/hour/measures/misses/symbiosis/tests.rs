@@ -7,6 +7,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
+use super::super::running::{LASTING, NOT_FETCHED, NOT_TURNED, UNSEEN};
 use super::super::{Named, named_in};
 use super::*;
 
@@ -2070,12 +2071,26 @@ fn a_follow_up_beneath_a_fix_the_hour_cant_look_at_stays_folded() {
 fn a_hold_no_reading_mends_lasts_and_one_a_reading_mends_passes() {
     let held =
         |reason: &str| format!("ab12 from IKQ63G: y{HELD}core #6000{UNRUN}{reason} · OSPHT4");
-    let lasting = held("cadence can't tell what a pi host loads");
-    assert!(
-        held_for_good(&lasting) && held_unseen(&lasting),
-        "a hold no reading mends passed: {lasting}"
-    );
+    // The reasons as the judging gives them, not the list they are kept
+    // in: one dropped from the list would pass unseen by a test of it.
+    for lasting in ["cadence can't tell what a pi host loads", NOT_TURNED] {
+        let lasting = held(lasting);
+        assert!(
+            held_for_good(&lasting) && held_unseen(&lasting),
+            "a hold no reading mends passed: {lasting}"
+        );
+    }
+    // A hold that lasts closes its owner's ask, and only one said as
+    // the hour's own blindness is never put to them again, so one worded
+    // otherwise would be closed and filed anew every hour.
+    for lasting in LASTING {
+        assert!(
+            lasting.starts_with(UNSEEN),
+            "a hold that lasts isn't said as the hour's own: {lasting}"
+        );
+    }
     for passing in [
+        NOT_FETCHED,
         "cadence can't tell whether a pi host applied it",
         "cadence can't tell when the harness carrying it was installed",
         "cadence can't list the pi hosts",

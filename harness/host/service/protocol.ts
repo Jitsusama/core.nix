@@ -105,8 +105,10 @@ const request = z.discriminatedUnion("op", [
 		...geometry,
 		op: z.literal("attach"),
 		window: text.max(256).optional(),
-		// What the client can do, such as edit, suspend and DIRECT_ATTACH; a
-		// host passes over what it doesn't know, so a newer client still attaches.
+		// What the client can do, such as edit, suspend, DIRECT_ATTACH and
+		// drawing the session's one line itself (DRAWS_ITS_LINE in
+		// lib/core/session/host.ts); a host passes over what it doesn't
+		// know, so a newer client still attaches.
 		features: z.array(text.max(64)).max(16).optional(),
 	}),
 ]);

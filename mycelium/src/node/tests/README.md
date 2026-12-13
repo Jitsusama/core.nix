@@ -43,13 +43,15 @@ areas sharing one would hide one from a reader:
   line's most each stop the command, its asker told why. An asker
   that hangs up before the end stops it, the command reading no
   end, and so does one that hangs up while the command reads
-  nothing. An act, a second command, too many bytes, a run that
-  says it came from another machine and one placed on another
-  start nothing. One placed on a machine that dialled this node,
-  whose link here carries no input, is refused in words that name
-  which machine dialled which, and that link is handed nothing.
-  A piece that waits at the node, no far end having said it takes
-  one, is none of the count its record ends with.
+  nothing. An act, a second command and too many bytes start
+  nothing, and a run that says it came from another machine is fed
+  as any asked here. `run_fed/linked.rs` holds a fed run placed on
+  another machine: fed across a link this node dialled and kept by
+  both nodes, stopped there where its asker or the link goes before
+  its input ended, and refused, its link handed nothing, where that
+  machine dialled this node. A piece that waits at the node, no far
+  end having said it takes one, is none of the count its record
+  ends with.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -301,10 +303,12 @@ areas sharing one would hide one from a reader:
   claim is ended for no starter from here, as one held here is,
   since the book can't say which of them its starter started: the
   cell it names is refused in words that say so, a cell it doesn't
-  name hears no more than of any other's start, and nothing is
-  asked of the machine that holds it. The log says who asked and
-  which sessions claim it, since only the person ends it then, and
-  it ends for its starter again once one session claims it.
+  name hears no more than of any other's start, in words that say
+  when its starter ends it and are the same of a hold one session
+  claims, and nothing is asked of the machine that holds it. The
+  log says who asked and which sessions claim it, since only the
+  person ends it then, and it ends for its starter again once one
+  session claims it.
 - `moved_alone.rs`: a judgement of the sessions makes again and
   compares only those that moved. Each thing that shapes a session
   makes it again where it moves alone: its presence's body, whether
@@ -592,7 +596,8 @@ areas sharing one would hide one from a reader:
   failed, is booked naming the starter that carry's line kept, and
   as having left with no starter where that line kept none. So is
   an ordered carry's arrival whose line kept none, whose asker
-  then ends the hold no more through this node. And a carry's line
+  then ends the hold no more through this node, and is told that
+  the person alone does. And a carry's line
   keeps what its node judged over any word its caller hands it. An
   agent's start worded as the arrival of a session the node carried,
   and matching no carry it kept, names no starter, and is said in

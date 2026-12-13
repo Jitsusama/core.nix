@@ -134,7 +134,11 @@
   # neither, and a machine that would pack down to no less than it
   # begins over, in either number, is refused as it is evaluated, with
   # its numbers said; one that would pack over nothing, or by a number
-  # longer than the script reads, is no setting.
+  # longer than the script reads, is no setting. It names the room in
+  # no chunk under which the fuller metadata chunks are packed too only
+  # where the machine names one, since the script takes a unit that
+  # names none to pack as far as any; none at all is a room, and one
+  # longer than the script reads, or under nothing, is no setting.
   chunks-are-given-back-each-night =
     let
       packing =
@@ -185,6 +189,17 @@
       packsToNothing =
         (packing { to.percent = 0; })
         .config.systemd.services.chunks-given-back.environment.CHUNKS_GIVEN_BACK_PACKED_TO == "0 4";
+      # The room under which the fuller chunks are packed as it
+      # reaches the unit of a machine that names it, and whether the
+      # setting takes it at all.
+      fuller = "CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER";
+      fullerUnder =
+        gib:
+        let
+          packed = packing { fullerUnder = gib; };
+        in
+        packed.config.systemd.services.chunks-given-back.environment.${fuller};
+      takesFullerUnder = gib: (builtins.tryEval (fullerUnder gib)).success;
       unit = machine.config.systemd.services.chunks-given-back;
       service = unit.serviceConfig;
       timer = machine.config.systemd.timers.chunks-given-back;
@@ -255,7 +270,9 @@
         + " must make before the night runs, or no priority; or the room that begins and"
         + " ends its packing isn't the script's own, a machine's own doesn't reach it, or one"
         + " that packs down to no less than it begins over isn't refused with its numbers said,"
-        + " or one that packs over nothing is taken."
+        + " or one that packs over nothing is taken; or the room under which it packs the"
+        + " fuller chunks reaches a unit whose machine names none, doesn't reach one whose"
+        + " machine names it, or is taken longer than the script reads."
       )
       (
         lib.hasSuffix "/bin/chunks-given-back /" service.ExecStart
@@ -287,6 +304,12 @@
           gib = 999999;
         }
         && packsToNothing
+        && !(unit.environment ? ${fuller})
+        && fullerUnder 100 == "100"
+        && fullerUnder 0 == "0"
+        && fullerUnder 999999 == "999999"
+        && !takesFullerUnder 1000000
+        && !takesFullerUnder (-1)
         && !(service ? StateDirectory)
         && !(service ? SyslogLevelPrefix)
         && !(service ? StandardError)

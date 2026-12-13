@@ -137,8 +137,8 @@ async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
 // And the cell the work comes from: named, it was refused. Who asked
 // is still the kernel's word alone: the lane is counted toward the
 // cell in the asking hold and says that cell made it, and its first
-// words name both, so the lane ties its quest to the cell named and
-// knows which cell said so.
+// words name both, so the lane answers the cell named and knows
+// which cell said so.
 #[tokio::test]
 async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -156,8 +156,8 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
         "its asker, as the kernel names it: {told}"
     );
     assert!(
-        told.contains("tie <its id> OTHER1 --how sprouted-from"),
-        "tied to the cell it names: {told}"
+        !told.contains("mycelium web"),
+        "told no call that ties its quest, which no map reads: {told}"
     );
     // Our council 000136: drop the asker from who is answered and
     // the cell that began the lane never hears of it.
@@ -206,8 +206,10 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
     assert_eq!(starts.len(), 2, "tern is asked a second start");
     let told = starts[1].command.join(" ");
     assert!(
-        told.contains(&format!("tie <its id> {quest} --how sprouted-from")),
-        "tied to the quest it names: {told}"
+        told.contains(&format!(
+            "Answer {quest} on the mesh as the work moves, and 4UHC5Q, which asked for this lane."
+        )),
+        "it answers the quest it names and its asker too: {told}"
     );
     assert_eq!(
         starts[1].made_by,
@@ -230,12 +232,12 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
     let starts = tern.lock().expect("what tern was asked").clone();
     let told = starts.last().expect("a third start").command.join(" ");
     assert!(
-        told.contains("tie <its id> 4UHC5Q --how sprouted-from"),
-        "{told}"
+        told.contains("Answer 4UHC5Q on the mesh as the work moves."),
+        "it answers its own cell and names no other: {told}"
     );
 
-    // Its words go into a command the lane is told to run, where one
-    // that opens with a dash reads as a flag. Our council 000137: the
+    // Its words are told to the lane, which may name them in a
+    // command, where one that opens with a dash reads as a flag. The
     // rule was proved of the function both doors share and of neither
     // door, so a door judging by a check of its own went unseen.
     for from in ["A B", "X;rm", "", "--how", "-h"] {
@@ -252,8 +254,8 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
 
 // A cell that names itself as where its work comes from names no
 // other, in whatever case it says its letters: its lane is told what
-// one naming none is told, tied to its asker by the address the kernel
-// gives and answering that one cell.
+// one naming none is told, answering that one cell, its asker by the
+// address the kernel gives.
 #[tokio::test]
 async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -278,8 +280,8 @@ async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
         );
         let told = starts[nth + 1].command.join(" ");
         assert!(
-            told.contains("tie <its id> 4UHC5Q --how sprouted-from"),
-            "{from}: tied to its asker as the kernel names it: {told}"
+            told.contains("Answer 4UHC5Q on the mesh as the work moves."),
+            "{from}: it answers its asker as the kernel names it: {told}"
         );
         assert!(
             !told.contains("as the cell the work comes from")
@@ -343,21 +345,17 @@ fn opening(named: &str) -> String {
 // What a lane is told first was held by its pieces alone: a clause
 // that lingered, or one that left, passed every case. It is held
 // whole here, for a lane that names no quest, before a quest named
-// changes the middle of it.
+// changes the middle of it. It names no call that ties its quest on
+// the map, a tie no map reads.
 #[tokio::test]
-async fn a_lane_naming_no_quest_is_told_word_for_word_to_make_one_and_tie_it() {
+async fn a_lane_naming_no_quest_is_told_word_for_word_to_make_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_rooms(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
-    let makes = |tied: &str| {
-        format!(
-            "Make them a quest of its own now: call quest create with kind quest, priority \
-             driving, a title of your own drawn from them, and note set to their words as \
-             they said them. No quest is loaded here, so it is made at the top of the tree \
-             and loaded. Once it exists, tie it on the map to the cell it came from: \
-             mycelium web <its id> tie <its id> {tied} --how sprouted-from."
-        )
-    };
+    let makes = "Make them a quest of its own now: call quest create with kind quest, priority \
+                 driving, a title of your own drawn from them, and note set to their words as \
+                 they said them. No quest is loaded here, so it is made at the top of the tree \
+                 and loaded.";
     let plain = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, plain).await.expect("it sprouts on tern");
     let from = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": "OTHER1"});
@@ -369,22 +367,19 @@ async fn a_lane_naming_no_quest_is_told_word_for_word_to_make_one_and_tie_it() {
     assert_eq!(
         first_told(plain),
         format!(
-            "{} {} Answer 4UHC5Q on the mesh as the work moves.",
-            opening(""),
-            makes("4UHC5Q")
+            "{} {makes} Answer 4UHC5Q on the mesh as the work moves.",
+            opening("")
         ),
-        "a lane naming no quest and no other cell makes one, ties it to its asker and \
-         answers it"
+        "a lane naming no quest and no other cell makes one and answers its asker"
     );
     assert_eq!(
         first_told(from),
         format!(
-            "{} {} Answer OTHER1 on the mesh as the work moves, and 4UHC5Q, which asked for \
-             this lane.",
-            opening(", naming OTHER1 as the cell the work comes from,"),
-            makes("OTHER1")
+            "{} {makes} Answer OTHER1 on the mesh as the work moves, and 4UHC5Q, which asked \
+             for this lane.",
+            opening(", naming OTHER1 as the cell the work comes from,")
         ),
-        "one naming another cell ties its quest to that cell and answers both"
+        "one naming another cell makes one too and answers that cell and its asker"
     );
 }
 

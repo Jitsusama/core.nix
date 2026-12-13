@@ -10,7 +10,8 @@ The tests of a hold that named its next program, past those in
   relay; and neither once the hold named another program.
 - `its_own.rs`: which session a hold's own is, so a naming of it
   again leaves the hold told who asked its start. The one the hold's
-  command names, seated or not; and where that command names none,
+  command names, present yet or not, by its id or by its record's path,
+  which name one session; and where that command names none,
   the seat the node took first there, alone at its look and no
   conversation a host runs. A naming of any other marks the hold,
   which is told that nobody attends it still, where the book says so.

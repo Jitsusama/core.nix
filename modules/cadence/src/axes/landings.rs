@@ -11,9 +11,17 @@
 //! spend-watch's settled days only, which run a day or two behind.
 //!
 //! The harness's changes are counted the same way and apart: a pull
-//! request merged to its main reached him when pi-packages first moved
-//! his install to a commit holding it. The bill stays per core change,
-//! the figure its owner agreed, since the bill pays for both.
+//! request that moved the harness reached him when pi-packages first
+//! moved his install to a commit holding it, whether it merged to the
+//! harness's own main or, now the harness is a folder of core's, to
+//! core's (`mirror`). No update brings that folder to a session, so
+//! once his install is fetched from core, a core change that moved
+//! nothing else is no core change here, and one that moved the rest of
+//! core too is counted once, as a core change. The bill
+//! stays per core change, the figure its owner agreed, since the bill
+//! pays for both.
+
+pub(crate) mod mirror;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -28,6 +36,10 @@ use super::readings::count;
 use super::{Bar, Reading, shown};
 use crate::records::{self, Look};
 use crate::{DAY, command};
+pub use mirror::{
+    IN_CORE, commit_of, gather_harness, harness_mirror, harness_of_core, in_core, in_core_at,
+    installed_from, is_rev,
+};
 
 /// How many days back the changes and the bill are read: the newest
 /// settled day and the seven before it, with a day to spare for the bill's
@@ -39,6 +51,12 @@ const DAYS: i64 = 10;
 pub struct Sources {
     /// `git log --first-parent --format='%H %ct %s' main`, newest first.
     pub main: String,
+    /// The commits of `main` that are another source's changes, though a
+    /// look may name one as the commit it built: of core's merges, those
+    /// that moved the harness alone, once his install is fetched from
+    /// core, and of the harness's in core's mirror, those that moved the
+    /// rest of core too.
+    pub beside: BTreeSet<String>,
     /// The bodies of main's commits that say "This reverts commit".
     pub reverts: String,
     /// Every update's look at main, from update-to-main's journal.
@@ -76,8 +94,13 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
         all.extend_from_slice(args);
         command("git", &all).unwrap_or_default()
     };
-    let (main, reverts, journal) = side_by_side(
-        || core_main(folder, now),
+    let ((main, beside), reverts, journal) = side_by_side(
+        || {
+            let main = core_main(folder, now);
+            let first = || mirror::first_move(now);
+            let beside = mirror::by_install_alone(folder, &harness_mirror(), now, first);
+            (main, beside)
+        },
         || {
             git(&[
                 "log",
@@ -105,6 +128,7 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     );
     Sources {
         main,
+        beside,
         reverts,
         looks: records::parse_looks(&journal),
         bills: fs::read_to_string(runtime.join("spend-watch/collection.json")).unwrap_or_default(),
@@ -133,11 +157,19 @@ pub(super) fn side_by_side<A: Send, B: Send, C>(
 }
 
 /// Main's first parents in the repository at `dir` over the days read to
-/// `now`, newest first as `%H %ct %s` lines, or none where git can't say.
-fn main_of(dir: &Path, now: i64) -> String {
+/// `now`, newest first as `%H %ct %s` lines, or none where git can't say;
+/// only those that moved what `only` names, as git reads a path, where it
+/// names any.
+fn main_of(dir: &Path, now: i64, only: &[&str]) -> String {
+    main_read(dir, now, only).unwrap_or_default()
+}
+
+/// [`main_of`], telling a main git couldn't read, `None`, from one that
+/// holds no such merge, for a reader that takes one log from another.
+fn main_read(dir: &Path, now: i64, only: &[&str]) -> Option<String> {
     let dir = dir.to_string_lossy();
     let since = format!("--since=@{}", now - DAYS * DAY);
-    let args = [
+    let mut args = vec![
         "-C",
         &dir,
         "log",
@@ -146,102 +178,18 @@ fn main_of(dir: &Path, now: i64) -> String {
         "--format=%H %ct %s",
         "main",
     ];
-    command("git", &args).unwrap_or_default()
+    if !only.is_empty() {
+        args.push("--");
+        args.extend_from_slice(only);
+    }
+    command("git", &args).ok()
 }
 
 /// Core's main as [`gather`] reads it, its mirror alone, for the hour,
 /// which counts only what main landed and so reads no journal for it.
 #[must_use]
 pub fn core_main(folder: &Path, now: i64) -> String {
-    main_of(&folder.join("core.git"), now)
-}
-
-/// The harness's main as [`gather_harness`] reads it, its mirror alone,
-/// for the hour, as [`core_main`] is core's.
-#[must_use]
-pub fn harness_main(now: i64) -> String {
-    main_of(&harness_mirror(), now)
-}
-
-/// The harness's mirror, as pi-packages keeps it to install from.
-#[must_use]
-pub fn harness_mirror() -> std::path::PathBuf {
-    let data = std::env::var_os("XDG_DATA_HOME").map_or_else(
-        || {
-            std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-                .join(".local/share")
-        },
-        std::path::PathBuf::from,
-    );
-    data.join("pi-packages/github.com/Jitsusama/agentic-harness.pi/mirror.git")
-}
-
-/// The harness's changes, read the way core's are: its mirror as
-/// pi-packages last fetched it, and each move of his install from
-/// pi-packages's journal, as a look that built the commit it moved to.
-pub fn gather_harness(now: i64) -> Sources {
-    let mirror = harness_mirror();
-    let mirror = mirror.to_string_lossy();
-    let since = format!("--since=@{}", now - DAYS * DAY);
-    let git = |args: &[&str]| {
-        let mut all = vec!["-C", &mirror];
-        all.extend_from_slice(args);
-        command("git", &all).unwrap_or_default()
-    };
-    let (main, reverts, journal) = side_by_side(
-        || harness_main(now),
-        || {
-            git(&[
-                "log",
-                &since,
-                "--grep=This reverts commit",
-                "--format=%b",
-                "main",
-            ])
-        },
-        || {
-            command(
-                "journalctl",
-                &[
-                    "--user",
-                    "-t",
-                    "pi-packages",
-                    &since,
-                    "-o",
-                    "short-unix",
-                    "--no-pager",
-                    "--grep=agentic-harness.pi: moved from",
-                ],
-            )
-            .unwrap_or_default()
-        },
-    );
-    Sources {
-        main,
-        reverts,
-        looks: moves(&journal),
-        bills: String::new(),
-    }
-}
-
-/// pi-packages's moves of the harness install, "<at> ... moved from <sha>
-/// to <sha>", each as a look at the commit it moved to.
-fn moves(journal: &str) -> Vec<Look> {
-    journal
-        .lines()
-        .filter(|line| line.contains("agentic-harness.pi: moved from "))
-        .filter_map(|line| {
-            let at: f64 = line.split(' ').next()?.parse().ok()?;
-            let core = line.rsplit(" to ").next()?.trim().to_owned();
-            #[expect(clippy::cast_possible_truncation, reason = "a time in seconds")]
-            let at = at as i64;
-            Some(Look {
-                at,
-                core,
-                switched: true,
-            })
-        })
-        .collect()
+    main_of(&folder.join("core.git"), now, &[])
 }
 
 /// Each day's changes that reached the laptop, by the local day the first
@@ -290,7 +238,7 @@ pub fn reached(s: &Sources, tz: &TimeZone) -> BTreeMap<Date, Reached> {
             continue;
         };
         for (i, (sha, at, _)) in merges.iter().enumerate().take(upto + 1).skip(next) {
-            if *at < first || undoes.contains(&i) {
+            if *at < first || undoes.contains(&i) || s.beside.contains(*sha) {
                 continue;
             }
             let reached = days.entry(day).or_default();
@@ -628,6 +576,25 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_that_is_another_sources_change_is_built_and_not_counted() {
+        // The second and the fourth moved the harness alone, and the look
+        // that built the fourth must still bring the third.
+        let s = Sources {
+            main: main(&[PR; 4]),
+            beside: BTreeSet::from([sha(2), sha(4)]),
+            looks: vec![look(noon(8), 0), look(noon(10), 4)],
+            ..Sources::default()
+        };
+        let days = reached(&s, &tz());
+        assert_eq!(
+            days.get(&Date::new(2026, 11, 10).unwrap()).map(|r| r.kept),
+            Some(2),
+            "a core merge that moved the harness alone counted as a core change an update \
+             brought, or a look that built one brought nothing"
+        );
+    }
+
+    #[test]
     fn a_change_merged_before_the_first_look_is_left_out() {
         let s = Sources {
             main: main(&[PR, PR]),
@@ -735,21 +702,6 @@ mod tests {
             changes.now,
             Some(2.0),
             "core's count leaves the harness out"
-        );
-    }
-
-    #[test]
-    fn a_move_of_the_install_is_a_look_at_the_commit_it_moved_to() {
-        let journal = "1794478400.5 here pi-packages[7]: github.com/Jitsusama/agentic-harness.pi: \
-            moved from 6f867474 to 32301441\n\
-            1794478401.0 here pi-packages[7]: github.com/Jitsusama/neovim.pi: at d5b46091\n";
-        assert_eq!(
-            moves(journal),
-            vec![Look {
-                at: 1_794_478_400,
-                core: "32301441".to_owned(),
-                switched: true
-            }]
         );
     }
 

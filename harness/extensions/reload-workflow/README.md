@@ -284,9 +284,28 @@ loads the install and the install is `main`.
     tests run the program and a stand-in for the launcher's asking,
     and a room's first such start is watched by hand.
   - It goes at a moment that loses nothing: with no run under way, no
-    message waiting, no background job out, no prompt open, nothing
+    message waiting, no background job out that its quit can't
+    carry, no prompt open, nothing
     typed, no reload waiting and no carry or move of its work under
-    way. And not under its person's eyes: a key, a click or focus
+    way. A wait for word goes with it: its quit writes it in its
+    log and its start takes it up, reading its tray again a minute
+    on, up to five times, where its node answers nothing at first
+    (`lib/internal/session/restart-carries.ts`). A wait may stand
+    for days, so one that held the start would keep a session on
+    the code it runs for as long. A bash call still holds it, as a
+    review round, a fleet and an end not yet said do, and it says
+    which: a room's pi runs in a pid space of its own that ends
+    with it, so a call there can't be known to outlive its quit.
+    So does every job where the job workflow on its bus is from
+    before it carried. Known wrong: a session that keeps a command
+    out, laid again as each ends, still keeps the code it runs; no
+    pi was started again with a wait out on a real machine; a wait
+    still holds a park, and the park watch's own start again; and
+    a record that can't be written at the quit leaves a wait
+    stopped and unsaid, where a bash call's end would be said.
+    Unread: whether pi's shutdown can fail after the job workflow
+    let the wait go, which would leave the seat up with no wait.
+    And not under its person's eyes: a key, a click or focus
     arriving at its window holds it ten minutes, since a start blanks
     the window for half a minute (Joel, 13 December 2026, of one
     that went under a session he was shown). Known wrong: a window

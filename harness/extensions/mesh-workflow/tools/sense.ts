@@ -40,10 +40,12 @@
  * began it, and names its cell by the address it had then, so it
  * outlives a reload that replaces the session's peer. A move carries
  * it as the time it ends at, its cell and what was read, and the
- * process that takes the session up waits on from there. A park and a
- * host's restart carry only a bash call today, so a wait keeps its
- * session awake and is ended by a restart, as a watch of a change's
- * checks is; the node wakes no parked cell yet (J181AW, 5 December).
+ * process that takes the session up waits on from there, as does the
+ * pi a room's seat starts again as (restart-carries.ts). A park, the
+ * park watch's start again and a host's restart carry only a bash
+ * call today, so a wait keeps its session awake and is ended by a
+ * host's restart, as a watch of a change's checks is; the node wakes
+ * no parked cell yet (J181AW, 5 December).
  *
  * A cell's presence also holds the senses this harness says for its
  * own watches (lib/mesh/sense-watch.ts), each marked as a watch's:
@@ -57,7 +59,12 @@
 
 import type { CarriedWork, Job, JobCarry } from "../../../lib/jobs/index.ts";
 import type { Taking } from "../../../lib/jobs/take-up.ts";
-import { SENSES_MOST, type Sense, senseOf } from "../../../lib/mesh/sense.ts";
+import {
+	SENSE_WAIT_WORK,
+	SENSES_MOST,
+	type Sense,
+	senseOf,
+} from "../../../lib/mesh/sense.ts";
 import {
 	type HeldBackSaid,
 	hearingHeldBack,
@@ -78,7 +85,7 @@ import {
 } from "../../../lib/mesh/sensed.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { type Answer, answer, type Local } from "./local.ts";
-import { ownIn, type Seen, seenIn } from "./sense-carried.ts";
+import { ownIn, patientAtFirst, type Seen, seenIn } from "./sense-carried.ts";
 import {
 	CHANGE_UNITS,
 	judged,
@@ -148,10 +155,7 @@ export interface Sensing extends Waiting {
 	readonly judgedWithin?: number;
 }
 
-/** The kind a carried wait is written down as. */
-export const SENSE_WAIT_WORK = "mesh-sense-wait";
-
-/** A wait as a move writes it down. */
+/** A wait as a move, or a seat's start again, writes it down. */
 interface CarriedWait extends CarriedWork {
 	readonly kind: typeof SENSE_WAIT_WORK;
 	/** When it ends, or its hour does, in milliseconds since the epoch. */
@@ -766,7 +770,8 @@ export function takeUpWait(
 	return {
 		carry: carryOf(waiting, until, still, cell, () => armed),
 		start: (job) => {
-			armed = arm(waiting, job, until, still);
+			const tray = patientAtFirst(waiting);
+			armed = arm({ ...waiting, tray }, job, until, still);
 		},
 	};
 }

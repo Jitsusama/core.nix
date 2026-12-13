@@ -334,6 +334,11 @@ when a reopen replaced that pi a minute later.
   session's own on that log carries, however long after, since
   that exit starts it again all the same; a signal's quit records
   each call cut off, and any other quit stops its jobs as before.
+  A room's seat following the harness its node lays starts again
+  the same way, by the same ask and mark, and lets a wait for word
+  go where a bash call still holds it
+  ([reload-workflow](../reload-workflow/)); where it stays up after
+  all, it takes its mark back.
 
 ## Through a Host's Restart
 

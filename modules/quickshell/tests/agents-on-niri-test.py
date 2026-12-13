@@ -635,6 +635,135 @@ def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
     assert not shell.showing()["open"], shell.showing()
 
 
+def listed_afresh(shown: Json) -> bool:
+    """Say whether Agents is listed as it opens: nothing typed, the cursor on its first row."""
+    return (
+        not shown["asking"]
+        and shown["held"] == ["agents"]
+        and shown["typed"] == ""
+        and shown["rows"][:2] == ["Orchestrating Quest", "Closed"]
+        and (shown["selected"] or {}).get("name") == "Orchestrating Quest"
+    )
+
+
+def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shell) -> None:
+    """A link's talk, and its new work, open with none of Agents searched; his step out lists it.
+
+    An ask shows its field and its talk and none of the place's rows, so the place is passed
+    through, as a walk's steps are. Opened and then asked, each of Joel's three talks from a
+    link searched Agents for a frame that drew none of it, 12 to 15 ms of 71 to 91 to its
+    frame (2026-12-12). The ask's own search, of an empty field, is the one search left. His
+    way out, by Ctrl+O or -, lists the place then, on its first row with nothing typed, as it
+    opened before, and no jump leads further back, to a home the opening never showed.
+    """
+    # Warming done and home kept: each place warming keeps is a search, as is home found by
+    # an opening with none kept.
+    launcher_on_niri.warmed(shell)
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    before = launcher_on_niri.searched(shell)
+    did = followed(shell, "talkTo", "LISTEN")
+    assert did["done"], did
+    shell.launcher_until(
+        lambda shown: (
+            shown["keys"] and shown["asking"] and shown["held"] == ["agents", "Listening Quest"]
+        )
+    )
+    assert launcher_on_niri.searched(shell) == before + 1
+    shell.normal()
+    shell.send_key("ctrl-o")
+    shell.launcher_until(listed_afresh)
+    # No jump further back: a second Ctrl+O leaves him in Agents, where j moves.
+    shell.send_key("ctrl-o")
+    shell.normal()
+    shell.send_chars("j")
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents"]
+            and (shown["selected"] or {}).get("name") not in (None, "Orchestrating Quest")
+        )
+    )
+    shell.close_launcher()
+    before = launcher_on_niri.searched(shell)
+    asked = shell.ipc("newWork", shlex.quote("words:tidy the rows"), "from:LISTEN")
+    did = cast("Json", json.loads(shell.as_account(asked)))
+    assert did["done"], did
+    time.sleep(LINK_QUIET)
+    shell.launcher_until(
+        lambda shown: shown["keys"] and shown["asking"] and shown["typed"] == "tidy the rows"
+    )
+    assert launcher_on_niri.searched(shell) == before + 1
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(listed_afresh)
+    shell.close_launcher()
+
+
+def test_a_links_ask_is_never_kept_as_agents(shell: Shell) -> None:
+    """The chord into Agents after a link's talk draws its rows from what was kept, not the ask.
+
+    A link's talk passes through Agents and lists none of it, so it keeps nothing as the
+    place. Kept with the ask, the chord's first frame would draw the ask, and Joel's words and
+    Return then go to whoever the link named, until its fill lists the place (a council,
+    2026-12-13). What the launcher shows is reported a frame at a time, and that frame and
+    its fill can fall in one, so the opening's own record is read: what its first frame drew.
+    """
+
+    def openings() -> list[Json]:
+        return cast("list[Json]", json.loads(shell.as_account(shell.ipc("openings"))))
+
+    did = followed(shell, "talkTo", "LISTEN")
+    assert did["done"], did
+    shell.launcher_until(lambda shown: shown["keys"] and shown["asking"])
+    shell.close_launcher()
+    shell.launcher_until(lambda shown: shown.get("kept"))
+    asked = openings()[-1]["nth"]
+    opened(shell)
+    shell.launcher_until(lambda _: openings()[-1]["nth"] > asked)
+    drawn = openings()[-1]
+    assert drawn["kept"], f"Agents' chord drew nothing kept, so the case shows nothing: {drawn}"
+    shell.launcher_until(lambda _: "filled" in openings()[-1])
+    drawn = openings()[-1]
+    assert drawn["shown"]["keys"], drawn
+    assert drawn["shown"]["ask"] == drawn["filled"]["ask"], drawn
+    shell.close_launcher()
+
+
+def test_a_links_ask_over_a_card_not_put_back_takes_none_of_its_words(shell: Shell) -> None:
+    """A link's talk asked while a copy's parting word stands leaves the shut card's words.
+
+    A launcher shut by a copy stands as it was, its words typed, until its parting word fades
+    and home is put back. A link's ask then passes through Agents over that card, and the way
+    back from the ask, Ctrl+O, typed the card's words into Agents' find, and - out of Agents
+    typed them at home (two councils, 2026-12-13). The card is put back to home before the
+    place is passed through, so Ctrl+O lists Agents as it opens and - lists home with nothing
+    typed. The word is held (holdParting), so the link asks inside it however long the calls
+    take.
+    """
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    shell.answer("1000*1000")
+    shell.as_account(shell.ipc("holdParting", "true"))
+    try:
+        with shell.told("parted copied"):
+            shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        shut = shell.showing()
+        assert shut["typed"] == "1000*1000", f"the shut card holds no words to leave: {shut}"
+        did = followed(shell, "talkTo", "LISTEN")
+        assert did["done"], did
+    finally:
+        shell.as_account(shell.ipc("holdParting", "false"))
+    shell.launcher_until(lambda shown: shown["keys"] and shown["asking"])
+    shell.normal()
+    shell.send_key("ctrl-o")
+    shell.launcher_until(listed_afresh)
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(
+        lambda shown: shown["held"] == [] and shown["typed"] == "" and len(shown["rows"]) > 0
+    )
+    shell.close_launcher()
+
+
 def test_a_talks_words_come_back_after_the_shell_starts_again(shell: Shell) -> None:
     """What Joel was typing to a session is in its field again once a switch restarts the shell.
 

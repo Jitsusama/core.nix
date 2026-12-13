@@ -241,7 +241,7 @@ async fn a_look_before_there_is_room_asks_nothing_and_the_look_at_it_brings_it_b
 // minute, for the week a carry is looked for, would grow a record
 // that every look reads whole.
 #[tokio::test]
-async fn a_return_paced_again_as_it_is_asked_is_kept_owed_again_and_told_to_nobody() {
+async fn a_return_paced_again_as_it_is_asked_is_kept_owed_again_and_nobody_is_told_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, began) = Box::pin(return_paced(dir.path())).await;
     let room = room_kept(&skiff, began);
@@ -277,7 +277,7 @@ async fn a_return_paced_again_as_it_is_asked_is_kept_owed_again_and_told_to_nobo
 // took the failure would bring the session back and keep its mark,
 // so that none is held shows the look left it.
 #[tokio::test]
-async fn a_return_paced_again_is_kept_with_the_first_whole_minute_the_limits_have_room() {
+async fn a_return_paced_again_is_asked_at_the_first_whole_minute_the_limits_have_room_no_sooner() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, began) = Box::pin(return_paced(dir.path())).await;
     let room = room_kept(&skiff, began);
@@ -537,6 +537,8 @@ fn told_whole(skiff: &Shared<Memory>) -> String {
 // record. The minutes the refusal counts are from when it was
 // asked, between the two times read here, and its clock is laid in
 // the zone the refusal's maker lays it in, the system's.
+// Either of the tellings those two reads allow passes, since the
+// refusal reads its own clock and a minute may turn between them.
 #[tokio::test]
 async fn whoever_ordered_a_carry_is_told_whole_of_a_return_the_limits_paced() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -745,7 +747,7 @@ async fn whoever_ordered_a_carry_hears_on_which_machine_the_limits_paced_its_ret
 // turn, since a stop made between the look and its task's ask is a
 // race no case can lay.
 #[tokio::test]
-async fn a_paced_return_the_stop_refuses_as_it_is_asked_is_kept_owed_and_told_to_nobody() {
+async fn a_paced_return_the_stop_refuses_as_it_is_asked_is_kept_owed_and_nobody_is_told_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, began) = Box::pin(return_paced(dir.path())).await;
     let room = room_kept(&skiff, began);

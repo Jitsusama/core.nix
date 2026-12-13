@@ -38,6 +38,12 @@ pub struct Unread {
     pub session: String,
     /// What the person's row says.
     pub person: String,
+    /// The fault of the machine's own it went unread for, where it was
+    /// one, in words fixed as the releaser was built: the journal says
+    /// them at warning, and nothing else of why, so its type keeps a
+    /// manager's words out. None is an everyday end, as a prompt left
+    /// alone is, said at notice.
+    pub fault: Option<&'static str>,
 }
 
 /// One saying for both, as a releaser with nothing more to tell the
@@ -47,6 +53,7 @@ impl From<String> for Unread {
         Unread {
             session: why.clone(),
             person: why,
+            fault: None,
         }
     }
 }
@@ -57,8 +64,10 @@ pub trait Releaser: Send + Sync {
     /// Why an ask may not be served at all, where it may not, in words
     /// for its session. Asked as an ask is first read, where it's then
     /// answered refused, unseen, and again at each yes, where a why
-    /// ends the ask for good, answered failed: so one that would pass
-    /// by itself costs the asker its ask, not one yes.
+    /// ends the ask for good: answered failed where the ask is the
+    /// one a line showed, and refused where it was written over with
+    /// one no line showed. So one that would pass by itself costs the
+    /// asker its ask, not one yes.
     fn refused(&self, ask: &Ask) -> Option<String>;
     /// Whether the session in front is locked, when no yes is taken.
     fn locked(&self) -> bool;
@@ -67,14 +76,17 @@ pub trait Releaser: Send + Sync {
     /// # Errors
     ///
     /// Where it can't be read, saying why to the session and to the
-    /// person.
+    /// person, neither of which reaches the journal, and the fault of
+    /// the machine's own it was, where it was one, which does.
     fn read_value(&self, ask: &Ask) -> Result<Secret, Unread>;
     /// The command an ask runs, given the value; its standard input,
     /// output and error are the engine's to set.
     ///
     /// # Errors
     ///
-    /// Where it can't be made, saying why.
+    /// Where it can't be made, saying why to the session. The journal
+    /// is told the why whole, at warning, so it's worded without the
+    /// value and without a manager's own words.
     fn command(&self, ask: &Ask, value: &Secret) -> Result<Command, String>;
     /// The program an ask's command comes to, as this releaser resolves
     /// it, which a standing yes is to as much as the command's words;

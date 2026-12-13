@@ -125,14 +125,14 @@ fn a_make_under_that_name_whose_time_was_up_is_not_said_let_go_in_a_book_none_ca
 fn a_make_under_that_name_that_was_a_room_and_past_its_time_is_neither_as_the_node_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let book = book_of_wren_past_its_time(dir.path());
-    book.name_room("wren").expect("it is named a room");
+    book.name_agent_machine("wren").expect("it is named a room");
 
     started_over(&book);
 
     assert!(
-        book.agent_rooms().is_empty(),
+        book.agent_machines().is_empty(),
         "it is a room no longer: {:?}",
-        book.agent_rooms()
+        book.agent_machines()
     );
     assert!(
         book.standing().expect("the book reads").made.is_empty(),

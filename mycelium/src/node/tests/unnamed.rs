@@ -246,7 +246,7 @@ fn one_the_book_made_or_names_a_room_stays_listed() {
     }
     let made = made_by("/nowhere/lend", "tern", a_day_out());
     shared.book.made(&made).expect("the make is booked");
-    fs::write(dir.path().join(made::AGENT_ROOMS), "osprey\n").expect("named a room");
+    fs::write(dir.path().join(made::AGENTS), "osprey\n").expect("named a room");
     assert_eq!(
         listed(&shared),
         ["osprey", "tern"],

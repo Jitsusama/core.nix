@@ -2,13 +2,14 @@
 //! before the asks are held, since its tree may be slow to read, and
 //! its asker writes the folder: it can take the ask away and write
 //! another under its id in that while, or write over it where it
-//! stands. Each case lays one such order and says which ask is left
-//! held, and what came of the yes.
+//! stands, with a look of the folder between or none. Each case lays
+//! one such order and says which ask is left held, and what came of
+//! the yes.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
 
+use secret_asks::ask::WAITS_MS;
 use serde_json::{Value, json};
 
 use super::{Stood, TURNED, WITHHELD};
@@ -65,32 +66,32 @@ impl Stood {
             }));
     }
 
-    /// Has another ask put under this one's id as the next yes reads
-    /// the clock, which it does once it has read its ask, whatever that
-    /// read as: a file that is no ask, and one taken away, ask nothing
-    /// of the releaser.
-    fn swapped_at_the_clock(&self) {
-        *self
-            .at_clock
-            .lock()
-            .expect("what happens at the clock is held by a thread that failed") =
-            Some(Box::new(self.swap()));
+    /// Has another ask put under this one's id once the next yes has
+    /// read its ask, whatever that read as: a file that is no ask, and
+    /// one taken away, ask nothing of the releaser.
+    fn swapped_once_read(&self) {
+        self.once_read(self.swap());
     }
 
-    /// The ask's answer once one is written. The watches are told at
-    /// each change, the answer's among them; a minute bounds each
-    /// telling only so that an engine that writes no answer fails here
-    /// rather than never ends.
-    fn released(&self) -> Value {
-        loop {
-            let answered = self.answered();
-            if !answered.is_empty() {
-                return serde_json::from_str(&answered).expect("the ask's answer is JSON");
-            }
-            self.heard
-                .recv_timeout(Duration::from_secs(60))
-                .expect("the watches were told of no change with no answer written");
-        }
+    /// Has another ask written over this one's file once the next yes
+    /// has read it, with no look of the folder between: as an asker's
+    /// own program writes one, by a rename into place, which the
+    /// folder's watch never sees as a file gone.
+    fn written_over_once_read(&self) {
+        let file = self.file();
+        let second = self.second();
+        self.once_read(move || {
+            std::fs::write(&file, second).expect("another ask is written over it");
+        });
+    }
+
+    /// Has `then` happen once, as the next yes has read its ask.
+    fn once_read(&self, then: impl FnOnce() + Send + 'static) {
+        *self
+            .once_read
+            .lock()
+            .expect("what happens once the ask is read is held by a thread that failed") =
+            Some(Box::new(then));
     }
 
     /// Says the yes `yes`, read from the row drawn again, is taken, and
@@ -134,6 +135,145 @@ fn left_the_second(stood: &Stood, answer: &Value, laid: &str) -> String {
         "after a yes {laid}, an answer was written for an ask nobody said yes to"
     );
     told
+}
+
+/// Says a yes `laid` so was told the ask changed and touched nothing:
+/// the row still waits, the ask written over its file stands as
+/// written, no answer is written and no value was read.
+fn touched_nothing(stood: &Stood, answer: &Value, laid: &str) {
+    assert_eq!(
+        answer["error"]["code"], "changed",
+        "a yes {laid} wasn't told the ask changed: {answer}"
+    );
+    let row = stood.row();
+    assert_eq!(
+        row["state"], "waiting",
+        "after a yes {laid}, the ask's row doesn't wait: {row}"
+    );
+    let stands = std::fs::read_to_string(stood.file()).unwrap_or_default();
+    assert!(
+        stands.contains(OTHER),
+        "after a yes {laid}, the ask written over doesn't stand as written: {stands:?}"
+    );
+    stood.read_nothing();
+    assert_eq!(
+        stood.answered(),
+        "",
+        "after a yes {laid}, an answer was written for an ask nobody said yes to"
+    );
+}
+
+#[test]
+fn a_yes_releases_no_ask_whose_file_was_written_over_once_it_was_read() {
+    // An asker's own program writes an ask by a rename into place,
+    // which no look of the folder sees as a file gone, so an ask
+    // written over so is held as it was. A yes that had read the first
+    // was taken: the first ran, and the answer's writing took away the
+    // second's file, an ask nothing had read (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("over-read");
+    let stale = stood.yes();
+    stood.written_over_once_read();
+    let answer = stood.engine.release(&stale);
+    touched_nothing(&stood, &answer, "for an ask written over once it was read");
+
+    // The ask written there is what the next yes reads: held from
+    // then, drawn, and released on a yes read from its row.
+    let answer = stood.engine.release(&stale);
+    left_the_second(
+        &stood,
+        &answer,
+        "read from the row before its ask was written over",
+    );
+    stood.runs_once_on(&stood.yes());
+}
+
+#[test]
+fn a_yes_that_read_no_ask_ends_no_ask_written_over_it_since() {
+    // A file that is no ask ends the ask held. With an ask written
+    // over it once the yes had read that, and no look between, the yes
+    // ended the ask held all the same and took the newer's file away
+    // with its answer (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("over-unread");
+    let yes = stood.yes();
+    stood.written_over_once_read();
+    std::fs::write(stood.file(), "no ask").expect("the ask is written over");
+    let answer = stood.engine.release(&yes);
+    touched_nothing(
+        &stood,
+        &answer,
+        "that read a file that was no ask, with an ask written over it after",
+    );
+}
+
+#[test]
+fn a_yes_that_found_its_ask_gone_isnt_told_gone_of_one_written_there_since() {
+    // An ask taken away and written again inside one waking of the
+    // folder's watch is never seen gone. A yes that read in between
+    // was told the ask was gone while its file stood (a council,
+    // 2026-12-13).
+    let stood = Stood::with_an_ask("over-gone");
+    let yes = stood.yes();
+    stood.written_over_once_read();
+    std::fs::remove_file(stood.file()).expect("the ask is taken away");
+    let answer = stood.engine.release(&yes);
+    touched_nothing(
+        &stood,
+        &answer,
+        "that found its ask taken away, with one written there after",
+    );
+}
+
+#[test]
+fn a_yes_past_an_asks_ten_minutes_ends_no_ask_written_over_it_since() {
+    // An ask past its ten minutes is ended by the yes that finds it
+    // so. The file is read again before that: ended first, the ask
+    // held was answered, and the answer's writing took away the file
+    // of an ask written over it that nothing had read. That is a
+    // yes's order alone: the engine's tidy ends an ask past its time
+    // by the ask it holds, and reads no file again.
+    let stood = Stood::with_an_ask("over-late");
+    let yes = stood.yes();
+    let said: Value =
+        serde_json::from_str(&std::fs::read_to_string(stood.file()).expect("the ask reads"))
+            .expect("the ask is JSON");
+    let asked = said["asked_ms"].as_i64().expect("the ask says when");
+    stood.now.store(asked + WAITS_MS + 1, Ordering::SeqCst);
+    stood.written_over_once_read();
+    let answer = stood.engine.release(&yes);
+    touched_nothing(
+        &stood,
+        &answer,
+        "past its ask's ten minutes, with an ask written over it after",
+    );
+}
+
+#[test]
+fn a_yes_on_its_way_writes_no_older_ask_over_one_another_yes_took_in() {
+    // Two yeses for one line can be on their way at once, each on a
+    // thread of its own. One that had read the ask before it was
+    // written over, and came to the asks once another yes had taken
+    // the newer in, carried the digest of the ask it read: the older
+    // was held again over the newer, and the row drew an ask its file
+    // no longer said (a council, 2026-12-13). Laid on one thread: the
+    // other yes is said whole from where the first has read.
+    let stood = Stood::with_an_ask("two-yeses");
+    let yes = stood.yes();
+    let (file, second) = (stood.file(), stood.second());
+    let (engine, other) = (Arc::clone(&stood.engine), yes.clone());
+    stood.once_read(move || {
+        std::fs::write(&file, second).expect("another ask is written over it");
+        let answer = engine.release(&other);
+        assert_eq!(
+            answer["error"]["code"], "changed",
+            "the yes that read the ask written over the first: {answer}"
+        );
+    });
+    let answer = stood.engine.release(&yes);
+    left_the_second(
+        &stood,
+        &answer,
+        "that read its ask before it was written over, another yes having taken the newer in",
+    );
 }
 
 #[test]
@@ -200,7 +340,7 @@ fn a_yes_that_read_no_ask_ends_no_other_put_under_its_id_meanwhile() {
     // and its asker told it failed (a council, 2026-12-13).
     let stood = Stood::with_an_ask("swapped-unread");
     let yes = stood.yes();
-    stood.swapped_at_the_clock();
+    stood.swapped_once_read();
     std::fs::write(stood.file(), "no ask").expect("the ask is written over");
     let answer = stood.engine.release(&yes);
     left_the_second(
@@ -217,7 +357,7 @@ fn a_yes_that_found_its_ask_gone_is_told_of_another_put_under_its_id_meanwhile()
     // while a row for it waited (a council, 2026-12-13).
     let stood = Stood::with_an_ask("swapped-gone");
     let yes = stood.yes();
-    stood.swapped_at_the_clock();
+    stood.swapped_once_read();
     std::fs::remove_file(stood.file()).expect("the ask is taken away");
     let answer = stood.engine.release(&yes);
     left_the_second(
@@ -233,7 +373,10 @@ fn an_ask_written_over_with_one_no_longer_served_ends_at_its_first_yes() {
     // known, so a yes is what reads it. One no longer served was taken
     // for another put under the id, since it isn't the ask held: every
     // yes was told it changed, the row was drawn as before, and its
-    // asker heard nothing until its ten minutes ended (a council,
+    // asker heard nothing until its ten minutes ended. It is ended,
+    // and since no line of the ask written there reached him, its
+    // asker is told it was refused, unseen: told it failed, it read
+    // that he had said yes to an ask he never saw (two councils,
     // 2026-12-13).
     let stood = Stood::with_an_ask("rewritten-turned");
     let yes = stood.yes();
@@ -255,8 +398,8 @@ fn an_ask_written_over_with_one_no_longer_served_ends_at_its_first_yes() {
     let written: Value = serde_json::from_str(&answered).expect("the ask's answer is JSON");
     assert_eq!(
         (written["state"].as_str(), written["why"].as_str()),
-        (Some("failed"), Some(TURNED)),
-        "the asker isn't told its ask failed after his yes, or why: {answered}"
+        (Some("refused"), Some(TURNED)),
+        "the asker isn't told the ask it wrote over was refused, unseen, or why: {answered}"
     );
 }
 

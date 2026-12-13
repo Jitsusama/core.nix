@@ -554,6 +554,69 @@ async fn a_follow_ends_at_its_node_as_its_link_ends() {
         .expect("the node tells");
 }
 
+/// A follow of `session`'s entries, as a node asks one of a link.
+fn a_follow_of(session: &str) -> crate::wire::Entries {
+    serde_json::from_value(json!({"session": session, "follow": true})).expect("entries asked")
+}
+
+#[tokio::test]
+async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody() {
+    // An asker gives up on a link that takes too long to answer it,
+    // and what it asked waits on in the link's loop. Said to the
+    // other end all the same, it started a reader there that
+    // nobody read, which held a turn until its let-go crossed
+    // behind it.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, _far_writing, asks) =
+        skiff_asking_tern(dir.path(), realm("tern").hello()).await;
+    {
+        let mut left = Box::pin(asks.entries("tern", a_follow_of("left-1")));
+        let mut nobody = std::task::Context::from_waker(std::task::Waker::noop());
+        assert!(
+            left.as_mut().poll(&mut nobody).is_pending(),
+            "the ask is put to the link, whose answer it waits on"
+        );
+    }
+    let stays = tokio::time::timeout(PATIENCE, asks.entries("tern", a_follow_of("stays-1")))
+        .await
+        .expect("the link answers the asker that stays in time")
+        .expect("its follow is under way");
+    let mut heard = heard_until(
+        &mut lines,
+        |frame| matches!(frame, Frame::Entries { asked, .. } if asked.session == "stays-1"),
+    )
+    .await;
+    // The asker that stays lets go, and its let-go ends what is
+    // read: one said for the asker that left was said first, by a
+    // task begun before this one let go.
+    drop(stays);
+    let ended = |frame: &Frame| matches!(frame, Frame::Unentries { .. });
+    heard.extend(heard_until(&mut lines, ended).await);
+    let asked: Vec<(u64, &str)> = (heard.iter())
+        .filter_map(|frame| match frame {
+            Frame::Entries { ask, asked } => Some((*ask, asked.session.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        asked,
+        [(1, "stays-1")],
+        "only the follow whose asker stayed is asked of tern, under the number after \
+         the one the link's loop took for the asker that left: {heard:?}"
+    );
+    let let_go: Vec<u64> = (heard.iter())
+        .filter_map(|frame| match frame {
+            Frame::Unentries { ask } => Some(*ask),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        let_go,
+        [1],
+        "and that follow alone is let go, none that was never asked: {heard:?}"
+    );
+}
+
 #[tokio::test]
 async fn entries_are_read_for_no_end_a_key_didnt_prove_and_for_no_worker() {
     let unproved = "skiff says a session's entries only when asked over a link its key proved, \

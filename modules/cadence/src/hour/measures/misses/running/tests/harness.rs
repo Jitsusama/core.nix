@@ -344,3 +344,45 @@ fn the_program_is_followed_through_the_harness_as_git_holds_it() {
         "a program cadence can't follow read as loading nothing"
     );
 }
+
+#[test]
+fn the_program_is_followed_from_the_harnesss_folder_in_core() {
+    let (_scratch, repo) = scratch("core");
+    let write = |file: &str, text: &str| {
+        let at = repo.join(file);
+        std::fs::create_dir_all(at.parent().expect("a folder")).expect("a folder made");
+        std::fs::write(at, text).expect("written");
+    };
+    write(
+        "harness/scripts/pi-host.mjs",
+        "import { a } from \"../host/a.ts\";\n",
+    );
+    write("harness/host/a.ts", "export const a = 1;\n");
+    // Core's own scripts, beside the folder, are no part of the program,
+    // though one here is named as the program is.
+    write("scripts/pi-host.mjs", "import \"../tools/b.ts\";\n");
+    write("tools/b.ts", "export {};\n");
+    git(&repo, &["init", "-q", "-b", "main"]);
+    git(&repo, &["add", "."]);
+    git(
+        &repo,
+        &["commit", "-q", "-m", "core, the harness a folder of it"],
+    );
+    let path = repo.to_string_lossy();
+    let head = command("git", &["-C", &path, "rev-parse", "HEAD"]).expect("the head");
+    let top = format!("{}:harness", head.trim());
+    assert_eq!(
+        program::files(&path, &top),
+        Some(BTreeSet::from(
+            [
+                "scripts/pi-host.mjs",
+                "host/a.ts",
+                "package.json",
+                "pnpm-lock.yaml",
+            ]
+            .map(str::to_owned)
+        )),
+        "the program wasn't followed from the harness's top in core, each file named from \
+         there, or a script of core's own was taken for it"
+    );
+}

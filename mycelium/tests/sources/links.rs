@@ -223,17 +223,15 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
     );
 }
 
-/// The names of the functions the one `impl` of what an end takes
-/// each machine for gives, in its order: each line of it at a
-/// function's depth that opens one, whatever is written before its
-/// `fn`.
+/// The names of the functions each `impl` of what an end takes
+/// each machine for gives, under the link's code, its tests apart,
+/// in the order of their files and then their own: each line of
+/// one at a function's depth that opens one, whatever is written
+/// before its `fn`.
 fn homed_gives() -> Vec<String> {
-    let link = std::fs::read_to_string(src().join("link/mod.rs")).expect("the link");
-    let from = link
-        .find("\nimpl Homed {")
-        .expect("what an end takes each machine for");
-    let rest = &link[from..];
-    let to = rest.find("\n}\n").expect("it ends at the margin");
+    let mut found = Vec::new();
+    walk(&src().join("link"), &["tests", "tests.rs"], &mut found);
+    found.sort();
     let of_a_function = |line: &str| {
         let opens = line.strip_prefix("    ")?;
         if opens.starts_with([' ', '/']) {
@@ -242,7 +240,17 @@ fn homed_gives() -> Vec<String> {
         let (_, named) = opens.split_once("fn ")?;
         Some(named.split(['(', '<']).next()?.to_owned())
     };
-    rest[..to].lines().filter_map(of_a_function).collect()
+    let mut gives = Vec::new();
+    for path in &found {
+        let text = std::fs::read_to_string(path).expect("a source");
+        let code = before_its_tests(&text);
+        for (from, _) in code.match_indices("\nimpl Homed {") {
+            let rest = &code[from..];
+            let to = rest.find("\n}\n").unwrap_or(rest.len());
+            gives.extend(rest[..to].lines().filter_map(of_a_function));
+        }
+    }
+    gives
 }
 
 /// Each line under the link's code, its tests apart, that opens an
@@ -279,13 +287,13 @@ fn impls_of_homed() -> Vec<String> {
 // machine for or says a line, as listed here, or is asked there by
 // its name. So one added and left out of both fails here, and a
 // later arm that forgets a held machine can't land unasked: not by
-// a function written with a word before its `fn`, and not by a
-// second `impl` of the type, in that file or another of the link's
-// (our council 000018). What matches on the two machines outside
-// the type is held by each file's count, in the case below.
+// a function written with a word before its `fn`, and not by an
+// `impl` of the type this doesn't read, since each under the
+// link's code is read and listed. What matches on the two machines
+// outside the type is held by each file's count, in the case below.
 #[test]
 fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_one() {
-    const MOVES_OR_SAYS: [&str; 12] = [
+    const MOVES_OR_SAYS: [&str; 13] = [
         "new",
         "said",
         "kept",
@@ -298,6 +306,7 @@ fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_
         "apart_said",
         "moved_said",
         "began_said",
+        "told_few_as",
     ];
     let heard = std::fs::read_to_string(src().join("link/declared_heard.rs")).expect("its cases");
     let table = body_of(
@@ -321,13 +330,16 @@ fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_
     assert!(gone.is_empty(), "listed here and given no more: {gone:?}");
     assert_eq!(
         gives.len(),
-        30,
-        "thirty in all, eighteen of them asked: {gives:?}"
+        33,
+        "thirty-three in all, twenty of them asked: {gives:?}"
     );
     assert_eq!(
         impls_of_homed(),
-        ["link/mod.rs: impl Homed {"],
-        "and the type has the one `impl` read here"
+        [
+            "link/mod.rs: impl Homed {",
+            "link/told_few.rs: impl Homed {"
+        ],
+        "and the type has the two read here, each by the one way of naming it"
     );
 }
 
@@ -370,13 +382,14 @@ fn unsaid_and_held() -> Vec<(String, [usize; 4])> {
 // catch-up holds it.
 #[test]
 fn a_held_machine_is_written_where_one_yet_to_declare_is_and_its_words_wait_by_the_count() {
-    const WRITTEN: [(&str, [usize; 4]); 6] = [
+    const WRITTEN: [(&str, [usize; 4]); 7] = [
         ("link/asks/carries.rs", [1, 1, 0, 0]),
         ("link/asks/quests.rs", [1, 2, 0, 0]),
         ("link/beside.rs", [1, 1, 1, 1]),
         ("link/declared_heard.rs", [0, 1, 0, 1]),
         ("link/messages/sent/held_back.rs", [1, 1, 0, 1]),
         ("link/mod.rs", [14, 17, 5, 7]),
+        ("link/told_few.rs", [0, 0, 0, 4]),
     ];
     let written: Vec<(String, [usize; 4])> = WRITTEN
         .iter()
@@ -475,19 +488,19 @@ fn a_held_ends_refusal_of_a_carry_ordered_back_ends_by_what_it_waits_on_and_who_
 fn each_bound_on_a_held_ends_waits_is_written_where_its_case_or_its_line_is_listed() {
     const BOUNDS: [(&str, &str); 11] = [
         (
-            "link/messages/sent/held_back.rs",
+            "link/messages/sent/held_back/tests.rs",
             "fn no_more_words_that_wait_are_read_again_a_minute_than_the_most_and_the_rest_are_set_aside(",
         ),
         (
-            "link/messages/sent/held_back.rs",
+            "link/messages/sent/held_back/tests.rs",
             "fn what_was_set_aside_while_words_waited_is_kept_for_the_next_link_as_this_one_ends(",
         ),
         (
-            "link/messages/sent/held_back.rs",
+            "link/messages/sent/held_back/tests.rs",
             "fn a_links_end_keeps_for_the_next_no_more_words_that_waited_than_a_minute_reads_again(",
         ),
         (
-            "link/messages/sent/held_back.rs",
+            "link/messages/sent/held_back/tests.rs",
             "fn a_link_that_judged_all_again_or_opened_on_what_was_kept_ends_by_the_same_bound(",
         ),
         (
@@ -555,4 +568,133 @@ fn every_arm_of_a_tallys_kind_answers_the_name_of_the_kind_it_matches() {
             "the arm of {matched} answers its kind's own name"
         );
     }
+}
+
+// What only a worker beside is let asks whether the two machines
+// are siblings, which a machine held by its reach never is, and
+// what an end tells a machine beside it asks an answer of its own,
+// which a held machine is given. This holds each to its answer by
+// the line that asks it: the six places that open something to a
+// sibling ask whether the two are siblings and nothing the telling
+// asks, and the telling's own answer is asked at its two places
+// and no other.
+#[test]
+fn what_opens_to_a_worker_beside_asks_if_the_two_are_siblings_and_nothing_a_telling_asks() {
+    let read = |file: &str| std::fs::read_to_string(src().join(file)).expect("a source");
+    let (link, builds) = (read("link/mod.rs"), read("link/asks/builds.rs"));
+    let (starting, running) = (read("link/asks/starting.rs"), read("link/asks/running.rs"));
+    let opens = [
+        (
+            &link,
+            "    fn unproved_beside(&self, why: String) -> String {",
+        ),
+        (
+            &link,
+            "    const fn hears_a_proven_sibling(&self) -> bool {",
+        ),
+        (&builds, "    pub(in crate::link) fn build_refused("),
+        (
+            &starting,
+            "    pub(in crate::link) fn start_refused(&self, ask: u64) -> Refused {",
+        ),
+        (
+            &starting,
+            "    pub(in crate::link) fn asks_an_arrival(&self, start: &Start) -> bool {",
+        ),
+        (
+            &running,
+            "    pub(in crate::link) const fn asks_as_a_sibling(&self) -> bool {",
+        ),
+    ];
+    for (text, opening) in opens {
+        let body = uncommented(body_of(text, opening));
+        assert!(
+            body.contains("self.homed.siblings()"),
+            "{opening} no longer asks whether the two are siblings: {body}"
+        );
+        for telling in ["told_as_beside", "tells_few", "keeps_few"] {
+            assert!(
+                !body.contains(telling),
+                "{opening} asks {telling}, which a machine held by its reach is given: {body}"
+            );
+        }
+    }
+    let mut found = Vec::new();
+    walk(&src().join("link"), &["tests", "tests.rs"], &mut found);
+    let mut asked = Vec::new();
+    for path in &found {
+        let text = std::fs::read_to_string(path).expect("a source");
+        let code = uncommented(&before_its_tests(&text));
+        let file = path.strip_prefix(src()).expect("a file under src");
+        for line in code
+            .lines()
+            .filter(|line| line.contains(".told_as_beside()"))
+        {
+            asked.push(format!("{}: {}", file.display(), line.trim()));
+        }
+    }
+    asked.sort();
+    assert_eq!(
+        asked,
+        [
+            "link/mod.rs: let turned = !self.worker && self.judging.interest.is_some() != \
+             self.homed.told_as_beside();",
+            "link/mod.rs: } else if self.homed.told_as_beside() {",
+        ],
+        "what an end tells as a worker beside reads it is asked where it tells, and where it \
+         tells again once that turns"
+    );
+}
+
+// The link's case of a held end's refusals holds who to ask within
+// the letters a node keeps of a machine's why that says to ask
+// again, by a count of its own, since no case of the link's reads
+// the node's. This holds that count to the node's: the letters a
+// why is said in, less what stands for those cut.
+#[test]
+fn the_letters_a_links_case_takes_a_node_to_keep_of_a_why_are_those_the_node_keeps() {
+    let read = |file: &str| std::fs::read_to_string(src().join(file)).expect("a source");
+    let node = read("node/worker/hyphae/machines.rs");
+    let case = read("link/tests/guards_again/taken.rs");
+    let number = |text: &str, opens: &str| -> usize {
+        let from = text.find(opens).expect("the line is there") + opens.len();
+        let value = text[from..].split(';').next().expect("its value");
+        value.trim().parse().expect("a number")
+    };
+    let stands_for = "...; ask again";
+    assert!(
+        node.contains(&format!("\nconst CUT_AGAIN: &str = \"{stands_for}\";\n")),
+        "what stands for the letters a node cuts from a why that says to ask again"
+    );
+    assert_eq!(
+        number(&case, "\nconst A_NODE_KEEPS: usize ="),
+        number(&node, "\nconst WHY_SAID: usize =") - stands_for.len(),
+        "the link's case counts the letters a node keeps of such a why"
+    );
+    assert_eq!(
+        number(&case, "\nconst A_NODE_SAYS: usize ="),
+        number(&node, "\nconst WHY_SAID: usize ="),
+        "and those a node says one whole within"
+    );
+}
+
+// A word a link was handed is set aside by no keep until a catch-up
+// of that link has judged all it holds, and the cases of what an
+// end holds back say so by hand. What has a catch-up say it is a
+// whole end kept a minute, so the call is held here at the source:
+// once the catch-up has sent or held each word it judges, and not
+// where that sending failed.
+#[test]
+fn a_catch_up_that_judged_all_held_has_each_handed_word_read_as_any_from_then_on() {
+    let sent = src().join("link/messages/sent/catching_up.rs");
+    let catching_up = std::fs::read_to_string(sent).expect("the catch-up");
+    let opening = "    pub(in crate::link) async fn send_reached_or_held(";
+    let body = uncommented(body_of(&catching_up, opening));
+    assert!(
+        body.contains(
+            "self.send_messages(ids, writing, true).await?;\n        \
+             self.held_back.caught_up();\n"
+        ),
+        "a catch-up no longer says it judged all held, once it has: {body}"
+    );
 }

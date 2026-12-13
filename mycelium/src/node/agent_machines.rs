@@ -16,7 +16,7 @@ use crate::wire::{AgentMachines, AgentMachinesAct, AgentMachinesNamed, Reply, Re
 impl<S: Store> Shared<S> {
     /// Names `machine` one of the machines made for agents to share, or
     /// takes it out, or only says which machines are, as `act` asks,
-    /// for whoever asks, as [`Self::rooms_asked_by`] judges it:
+    /// for whoever asks, as [`Self::machines_asked_by`] judges it:
     /// answered by the earlier word.
     pub(super) async fn machines_asked(
         &self,
@@ -31,7 +31,7 @@ impl<S: Store> Shared<S> {
             let asker = self.asker_of_a_make().await;
             asker.granted.unwrap_or(asker.told)
         };
-        self.rooms_asked_by(act, machine, &who).await
+        self.machines_asked_by(act, machine, &who).await
     }
 
     /// As [`Self::machines_asked`], asked by the later word, and so

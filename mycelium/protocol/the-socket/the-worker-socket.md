@@ -64,14 +64,30 @@ and each minute, lets them go, though a look that can't read what is
 held ends nothing. No timer does. A presence that says its session
 `ended` is answered `{"Ok": "Present"}` and not written where the
 connection holds that session already and the hold its process
-runs below lives so and keeps a command that names that session
-by its whole id: a holder that starts its program again starts it as
+runs below lives so and starts with a command that names that
+session by its whole id. What a hold starts with is read as its
+holder chooses it once its program has gone: the command named for
+it from outside where one stands (`<id>.next`), else the one its
+own program named (`<id>.again`, which `AgainOwn` writes), else the
+one it is resumed by (`<id>.resume`), and only else the one it
+keeps; each is read as its holder reads it, as a plain file of 8 MiB
+at the most and through no link, and left there, and each before the
+record is, since a holder writes the command it chose into its record
+before it takes a naming away (see A Held Session): so a look that
+falls as a holder starts its program again finds what it starts with
+in the one or, that gone, in the other. Until 13 December 2026 only
+the kept
+command was read, so a session that named itself to begin again in
+a sprout's hold, whose command names none, was said as ended to
+every machine until it presented again. A holder that starts its
+program again starts it as
 that session, so the presence stands as it was last said, this
 machine's link says the session as living through the start, and
 the node keeps the end. It writes that end, as it was said, once
 nothing vouches for a start: at the look that finds the hold
-ended, parked, asked to end or its holder gone, or its command
-naming that session no more, or five minutes gone since the end
+ended, parked, asked to end or its holder gone, or starting with a
+command that names that session no more, or five minutes gone since
+the end
 was first said; as the connection closes and the presence stands
 for no hold; and as another session presents in the hold where it
 stands. The same session presenting there again, or saying on
@@ -484,16 +500,28 @@ since, so a command named for either could start within less than
 the hold's session runs in. And it is refused unless the command is
 pi reopening a session and nothing more: `pi`, named bare,
 `--session` and the session's bare id, of letters, digits, `-` and
-`_` and opening with no `-`, then any number of `--model`,
+`_` and opening with no `-`, or its record's whole path, a word
+that opens with `/`, ends `.jsonl` after a name, and is of letters,
+digits and `-_./` with neither `..` nor `//`, then any number of
+`--model`,
 `--models`, `--provider` and `--thinking`, each with one word: a
 name of letters, digits and `._-/:` that opens with none of `-`,
 `/` and `.` and holds neither `..` nor `//`, or after `--models`
 such names parted by `,`, each of which may hold `*`. What the
 hold starts within was chosen for pi, and the node can't hold the
 asker to the hold's own pi, so a named `sh -c`, an `env` before it,
-pi by a path, a session by its log's path, a prompt, `-e` and `-a`
+pi by a path, a prompt, `-e` and `-a`
 are each refused, whatever the hold's record says it runs: a
-sprout's or a harness's spawn opens with `sh` or `env`. Which
+sprout's or a harness's spawn opens with `sh` or `env`. A record's
+whole path is taken from 13 December 2026 for what pi does with one
+today, and by no promise of the node's: pi 1.5.2, given the id of a
+session whose record lies under another folder than the one it
+begins in, asks at its terminal whether to fork it there, which a
+hold nobody is at never answers, and given a path it asks nothing
+and opens that file. The node reads nothing at the path: neither
+that a file stands there, that it is a record, nor whose, so two
+programs may be begun on one record. Whether a pi so begun works in
+the record's folder or in the hold's is not read here. Which
 session and which model it names are its asker's choice: the node
 holds neither to the hold's own, though what is named decides
 whether the hold is marked (`StartedOwn`, below).
@@ -633,8 +661,15 @@ became of the naming after: refused as no command of pi's, written, or taken bac
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
 again and nothing more, word for word `pi`, `--session`, that
-session's bare id, then each of `--model`, `--models`, `--provider`
-and `--thinking` at most once, each with one word. It is what a
+session's bare id or its record's whole path, then each of
+`--model`, `--models`, `--provider`
+and `--thinking` at most once, each with one word. A path names the
+session its file's name ends in after its last `_`, as pi writes
+`<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
+the command a hold keeps is read so too: the hold's own session
+named by its id or by its record's path is one session, whichever
+the hold began by. Until 13 December 2026 a hold begun by a path
+had no session of its own to a naming by id. It is what a
 room's seat names as its harness starts it again, and until
 9 December 2026 it marked the hold as any naming did, so every seat
 started again so was told of no asker for good. A hold's own
@@ -1668,14 +1703,15 @@ only work tolerating a key takes the lane that says it, and a key
 said here lifts nothing that no toleration lifts. `mycelium sprout
 --tolerate` says each key to whichever socket it asks, and only
 where its asker said one. A cell named is told to the
-lane alone, which ties its quest to that cell and answers it and its
-asker: who asked is the kernel's word, never the request's, so the
+lane alone, which answers it and its asker and is told no call
+that ties its quest to either, since no map reads such a tie: who
+asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is
 named. It may name the `quest` its lane works, by that quest's id:
 the lane is then told `Work them in quest ID: load it now, with quest
 load ID, and make none. If that load is refused, say so to ASKER in
 the refusal's own words and do nothing more.` in place of the words
-that have it make a quest and tie it, and answers as it would have.
+that have it make a quest, and answers as it would have.
 That is all the key does. The node shares no quest and checks no
 share, so whether the lane may load the quest is the quest's own
 tool's to say, there, when the lane asks it; the node judges nothing

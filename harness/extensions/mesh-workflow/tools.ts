@@ -47,6 +47,7 @@ import {
 	proposedKey,
 } from "../../lib/mesh/looks/own-changes.ts";
 import { INTENTS } from "../../lib/mesh/message.ts";
+import { SENSE_WAIT_WORK } from "../../lib/mesh/sense.ts";
 import { findSenseWatcher } from "../../lib/mesh/sense-watch.ts";
 import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
@@ -94,7 +95,6 @@ import {
 } from "./tools/send.ts";
 import {
 	carriedCell,
-	SENSE_WAIT_WORK,
 	type SenseParams,
 	type SenseState,
 	sense,
@@ -654,8 +654,9 @@ export function registerTools(
 		},
 	});
 
-	// A wait a move carried into this session waits on here, for the cell
-	// it was written down with: the session may have no peer yet.
+	// A wait a move or a start again carried into this session waits on
+	// here, for the cell it was written down with: the session may have
+	// no peer yet.
 	takesUpCarried(pi.events, SENSE_WAIT_WORK, (work) => {
 		// Named now: the wait reads the tray long after this call, when no
 		// session is the one running.

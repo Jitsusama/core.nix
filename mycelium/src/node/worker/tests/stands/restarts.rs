@@ -21,7 +21,7 @@ use crate::store::memory::Memory;
 
 /// A presence of `session` that says it ended, as a harness says
 /// one before it hangs up.
-fn ended(session: &str, address: &str) -> Value {
+pub(super) fn ended(session: &str, address: &str) -> Value {
     let mut said = presence(session, address);
     said["ended"] = json!("2026-11-24T07:05:00Z");
     said
@@ -29,7 +29,7 @@ fn ended(session: &str, address: &str) -> Value {
 
 /// Whether `store` keeps a presence of `session` that says it
 /// ended.
-fn says_ended(store: &impl Store, session: &str) -> bool {
+pub(super) fn says_ended(store: &impl Store, session: &str) -> bool {
     let ended = |body: &Value| body.get("ended").is_some_and(|ended| !ended.is_null());
     (store.presences().iter()).any(|kept| kept.session == session && ended(&kept.body))
 }
@@ -37,7 +37,7 @@ fn says_ended(store: &impl Store, session: &str) -> bool {
 /// Whether a link here would say `session` as living, by what it
 /// reads of the presence `store` keeps: this machine's own, living,
 /// standing as a link reads it, and saying no end.
-fn lives_to_a_link(store: &impl Store, session: &str) -> bool {
+pub(super) fn lives_to_a_link(store: &impl Store, session: &str) -> bool {
     store.presences().iter().any(|kept| {
         kept.session == session
             && kept.elsewhere.is_none()
@@ -58,7 +58,7 @@ type Becomes<'a> = &'a dyn Fn(&Path);
 
 /// How many lines this thread's log holds that say the end of
 /// `session` was held, and that it was written since `why`.
-fn said_of(session: &str, why: &str) -> (usize, usize) {
+pub(super) fn said_of(session: &str, why: &str) -> (usize, usize) {
     let held = format!(
         "a worker's presence of {session} said it ended, and that end is held and not \
          written: the hold it ran in lives, and starts that session again"
@@ -474,7 +474,7 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
 /// A room in `dir` that shares a scratch, where its sessions hand
 /// over what a carry takes.
 fn carrying_room(dir: &Path) -> Shared<Memory> {
-    let mut shared = reads::room(dir, None);
+    let mut shared = machine(dir);
     shared.scratch = Some(dir.join("scratch"));
     shared
 }
@@ -624,5 +624,135 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
             0,
             "{session}: and the log says none let through"
         );
+    }
+}
+
+/// Has the hold whose record is at `hold` keep a sprout's command,
+/// which names no session, and be named `command` as what it
+/// starts with next, in the file `named` (`again`, its program's
+/// own word, or `next`, anyone's from outside).
+pub(super) fn named_for(hold: &Path, named: &str, command: &Value) {
+    let sprouts = crate::sprout::command("hello", None);
+    records(hold, "command", json!(sprouts));
+    fs::write(hold.with_extension(named), command.to_string()).expect("its start is named");
+}
+
+/// The node of a machine laid under `dir`, as each case here lays
+/// one.
+pub(super) fn machine(dir: &Path) -> Shared<Memory> {
+    reads::room(dir, None)
+}
+
+// A session that begins again in place names itself to its node as
+// what its hold starts with next, and quits, its harness saying its
+// end as it goes. The node read only the command the hold kept,
+// and a sprout's names no session, so that end was written: this
+// machine's link said the session ended, the machine that made it
+// carried the end out 20 s on, and the program that began again
+// presented some 25 s later, to be told as one that went and came
+// back, with a portal joined to it told it had ended. What is named
+// for a hold is what it starts with next, so the end of the
+// session it names is held: through the close, through its
+// holder's start of what was named, which takes the naming away
+// and keeps the command as the hold's own, and at the look after.
+#[tokio::test(start_paused = true)]
+async fn an_end_said_in_a_hold_named_a_start_of_its_session_reads_as_living() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = machine(dir.path());
+    let hold = shared.held.join("5e551011.json");
+    named_for(&hold, "again", &json!(["pi", "--session", "09h1"]));
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let answer = present.be(presence("09h1", "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    let answer = present.be(ended("09h1", "3WRKR5"));
+    assert!(matches!(answer, Ok(Said::Present)), "held: {answer:?}");
+    assert!(
+        lives_to_a_link(&shared.store, "09h1"),
+        "it reads as living while its connection is open"
+    );
+    present.leave();
+    holdings.let_go_ended(&shared);
+    assert!(
+        lives_to_a_link(&shared.store, "09h1"),
+        "and once its program has gone, its hold named a start of it"
+    );
+
+    names(&hold, "09h1");
+    fs::remove_file(hold.with_extension("again")).expect("its holder takes the naming");
+    tokio::time::advance(Duration::from_secs(30)).await;
+    holdings.let_go_ended(&shared);
+    assert!(
+        lives_to_a_link(&shared.store, "09h1"),
+        "and at a look thirty seconds on, what was named not present yet"
+    );
+    let again = connects(&shared, &holdings, Some(500));
+    let answer = again.be(presence("09h1", "3WRKR5"));
+    assert!(answer.is_ok(), "what was named is back as it: {answer:?}");
+    assert_eq!(
+        said_of("09h1", "the hold it ran in starts that session no more"),
+        (1, 0),
+        "the log says once that the end was held, and never that it was written"
+    );
+}
+
+// And an end so held is written once the naming is taken back, as
+// a session whose quit failed takes its own back: the hold then
+// starts what it kept, which names that session no more. So of
+// the command a hold is resumed by, which stands in for the one it
+// keeps.
+#[tokio::test(start_paused = true)]
+async fn an_end_held_by_a_start_named_is_written_once_the_naming_is_taken_back() {
+    for (named, session) in [("again", "09h2"), ("resume", "09h4")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = machine(dir.path());
+        let hold = shared.held.join("5e551011.json");
+        named_for(&hold, named, &json!(["pi", "--session", session]));
+        let holdings = Holdings::default();
+        let present = connects(&shared, &holdings, Some(500));
+        let answer = present.be(presence(session, "3WRKR5"));
+        assert!(answer.is_ok(), "{session} is present: {answer:?}");
+        let answer = present.be(ended(session, "3WRKR5"));
+        assert!(matches!(answer, Ok(Said::Present)), "{session}: {answer:?}");
+        fs::remove_file(hold.with_extension(named)).expect("the naming is taken back");
+        holdings.let_go_ended(&shared);
+        assert_eq!(
+            said_of(session, "the hold it ran in starts that session no more"),
+            (1, 1),
+            "{session}, named in {named}: the end was held, then written, and why"
+        );
+        assert!(says_ended(&shared.store, session), "and it says its end");
+    }
+}
+
+// What a start named holds is the end of the session it names and
+// no other's: one named for another session, by the hold's program
+// or from outside over the program's own word, starts the session
+// that says its end no more, so that end is written as it is said.
+#[tokio::test(start_paused = true)]
+async fn an_end_said_in_a_hold_named_a_start_of_another_session_is_written() {
+    let its_own = json!(["pi", "--session", "09h3"]);
+    let anothers = json!(["pi", "--session", "0another"]);
+    for outside in [false, true] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = machine(dir.path());
+        let hold = shared.held.join("5e551011.json");
+        if outside {
+            named_for(&hold, "again", &its_own);
+            named_for(&hold, "next", &anothers);
+        } else {
+            named_for(&hold, "again", &anothers);
+        }
+        let holdings = Holdings::default();
+        let present = connects(&shared, &holdings, Some(500));
+        let answer = present.be(presence("09h3", "3WRKR5"));
+        assert!(answer.is_ok(), "it is present: {answer:?}");
+        let answer = present.be(ended("09h3", "3WRKR5"));
+        assert!(answer.is_ok(), "its end is taken: {answer:?}");
+        assert!(
+            says_ended(&shared.store, "09h3"),
+            "written as said, named from outside: {outside}"
+        );
+        assert_eq!(said_of("09h3", "").0, 0, "and the log says none held");
     }
 }

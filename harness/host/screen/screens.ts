@@ -117,6 +117,8 @@ export interface HostScreens {
 	rests(sessionId: string): boolean;
 	/** Whether a window views this conversation now, its screen live, starting or parked. */
 	viewed(sessionId: string): boolean;
+	/** Whether every window viewing it now said `feature` as it attached; false with none. */
+	viewersSay(sessionId: string, feature: string): boolean;
 	/**
 	 * Contain what `sessionId`'s conversation threw where nothing caught it,
 	 * saying whether it has a screen to contain it in.
@@ -198,6 +200,9 @@ export function hostScreens(options: {
 	// Parked conversations' terminals, their viewers kept for the wake;
 	// apart from early, since a parked conversation is at rest.
 	const asleep = new Map<string, Early>();
+	// A conversation's screen, live, starting or parked.
+	const screenOf = (sessionId: string) =>
+		live.get(sessionId) ?? early.get(sessionId) ?? asleep.get(sessionId);
 	// Conversations whose screens closed, kept so a timer one left behind
 	// that throws later is still its conversation's, not a reason to stop
 	// the host; only their count, so no closed screen outlives its close.
@@ -210,8 +215,7 @@ export function hostScreens(options: {
 	}
 
 	function terminalOf(sessionId: string): ViewerTerminal {
-		const held =
-			live.get(sessionId) ?? early.get(sessionId) ?? asleep.get(sessionId);
+		const held = screenOf(sessionId);
 		if (!held) throw new Error(`Conversation has no screen: ${sessionId}`);
 		return held.terminal;
 	}
@@ -561,12 +565,9 @@ export function hostScreens(options: {
 			const screen = live.get(sessionId);
 			return screen === undefined || screenRests(screen);
 		},
-		viewed: (sessionId) =>
-			(
-				live.get(sessionId) ??
-				early.get(sessionId) ??
-				asleep.get(sessionId)
-			)?.terminal.isViewed() ?? false,
+		viewed: (sessionId) => screenOf(sessionId)?.terminal.isViewed() ?? false,
+		viewersSay: (sessionId, feature) =>
+			screenOf(sessionId)?.terminal.everyViewerSays(feature) ?? false,
 		faulted(sessionId, error) {
 			const screen = live.get(sessionId);
 			if (screen) contain(screen, error);

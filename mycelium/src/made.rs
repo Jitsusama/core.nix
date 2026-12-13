@@ -19,9 +19,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::OpenOptions;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -30,6 +30,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::offer::{Costs, Offer};
+
+mod agent_machines;
+pub use agent_machines::EARLIER as AGENTS;
+use agent_machines::machine_of;
 
 /// How long a program has to make a machine: a provider makes one in
 /// seconds, and a minute or two when it is busy.
@@ -281,14 +285,6 @@ pub async fn start_again(program: &str, place: &str, asker: &str) -> Result<(), 
 /// The file beside the book that holds the person's grants.
 pub const GRANTS: &str = "grants.json";
 
-/// The file beside the book that names the machines made for agents to
-/// share ([`Book::agent_rooms`]).
-pub const AGENT_ROOMS: &str = "agent-rooms";
-
-/// The file beside the rooms file held while it is written again, so two
-/// changes at once never lose one.
-const ROOMS_LOCK: &str = "agent-rooms.lock";
-
 /// The person's word that a session may have machines made and placed for
 /// it as though the person asked, until `until`: its makes are told to
 /// the provider as [`PERSON`] and booked for the person, so the person's
@@ -316,7 +312,9 @@ pub struct Book {
     realm: Option<String>,
     /// Why the rooms file last couldn't be read, if it couldn't, so the
     /// journal says so once each time that changes, not on every read.
-    rooms_unread: Arc<Mutex<Option<String>>>,
+    earlier_unread: Arc<Mutex<Option<String>>>,
+    /// The same of that file by the name it is to have.
+    later_unread: Arc<Mutex<Option<String>>>,
     /// The ends last read, with the file as it was then, so the book is
     /// read again only once it changes, and the journal says once each
     /// time that changes why the book can't say every end.
@@ -535,7 +533,7 @@ enum Torn {
 
 /// The most of the rooms file read, far past any list of machines, so a
 /// file grown without end costs a placement no more than this.
-const ROOMS_AT_MOST: u64 = 64 * 1024;
+const LIST_AT_MOST: u64 = 64 * 1024;
 
 /// The machines a book says are made and not yet released, and how many
 /// of its lines it couldn't read.
@@ -564,7 +562,8 @@ impl Book {
         Self {
             path,
             realm: None,
-            rooms_unread: Arc::default(),
+            earlier_unread: Arc::default(),
+            later_unread: Arc::default(),
             ends_read: Arc::default(),
         }
     }
@@ -597,45 +596,21 @@ impl Book {
     /// The machines made for agents to share, each already up and paid
     /// for by being so, which agents' work may go to though it names
     /// none of them: `agent-rooms` beside the book, a machine's name a
-    /// line, what follows a `#` and blank lines passed over. A machine it
-    /// doesn't name stays as booked, so the person's own are theirs. A
-    /// file that isn't there names none, and so does one that can't be
-    /// read or isn't a plain file, said in the node's journal once each
-    /// time that changes, since agents' work then goes back to the
-    /// machines it would leave. Only its first [`ROOMS_AT_MOST`] bytes
-    /// are read.
+    /// line, what follows a `#` and blank lines passed over, and
+    /// `agent-machines` beside it read the same, a machine either names
+    /// being one ([`agent_machines`]). A machine neither names stays as
+    /// booked, so the person's own are theirs. A file that isn't there
+    /// names none, and so does one that can't be read or isn't a plain
+    /// file, said in the node's journal once each time that changes,
+    /// since agents' work then goes back to the machines it would
+    /// leave. Only the first [`LIST_AT_MOST`] bytes of each are read.
     #[must_use]
-    pub fn agent_rooms(&self) -> BTreeSet<String> {
-        let path = self.path.with_file_name(AGENT_ROOMS);
-        let read = rooms_said(&path);
-        let unread = read
-            .as_ref()
-            .err()
-            .filter(|error| error.kind() != io::ErrorKind::NotFound)
-            .map(ToString::to_string);
-        let mut last = self
-            .rooms_unread
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        if *last != unread {
-            match (&unread, &read) {
-                (Some(why), _) => {
-                    said!(
-                        "{} names no rooms, as it can't be read: {why}",
-                        path.display()
-                    );
-                }
-                (None, Ok(_)) => said!("{} can be read again", path.display()),
-                (None, Err(_)) => said!("{} is gone, so it names no rooms", path.display()),
-            }
-            last.clone_from(&unread);
-        }
-        drop(last);
-        read.unwrap_or_default()
-            .lines()
-            .filter_map(room_of)
-            .map(str::to_owned)
-            .collect()
+    pub fn agent_machines(&self) -> BTreeSet<String> {
+        let earlier = self.path.with_file_name(AGENTS);
+        let later = self.path.with_file_name(agent_machines::LATER);
+        let mut machines = agent_machines::named_at(&earlier, &self.earlier_unread);
+        machines.extend(agent_machines::named_at(&later, &self.later_unread));
+        machines
     }
 
     /// Names `machine` a room in `agent-rooms`, keeping every other line
@@ -645,9 +620,9 @@ impl Book {
     /// # Errors
     ///
     /// When the file can't be read whole or written again.
-    pub fn name_room(&self, machine: &str) -> io::Result<bool> {
-        self.rewrite_rooms(|lines| {
-            if lines.iter().any(|line| room_of(line) == Some(machine)) {
+    pub fn name_agent_machine(&self, machine: &str) -> io::Result<bool> {
+        self.rewrite(AGENTS, |lines| {
+            if lines.iter().any(|line| machine_of(line) == Some(machine)) {
                 return false;
             }
             // A last line written by hand with no end of its own gets one,
@@ -662,45 +637,56 @@ impl Book {
         })
     }
 
-    /// Takes `machine` out of `agent-rooms`, keeping every other line as
-    /// it stands, and says whether it was one.
+    /// Takes `machine` out of `agent-rooms`, and out of `agent-machines`
+    /// where that is there, keeping every other line of each as it
+    /// stands, and says whether it was one. Each is tried though the
+    /// other couldn't be written.
     ///
     /// # Errors
     ///
-    /// When the file can't be read whole or written again.
-    pub fn unname_room(&self, machine: &str) -> io::Result<bool> {
-        self.rewrite_rooms(|lines| {
+    /// When either file can't be read whole or written again.
+    pub fn unname_agent_machine(&self, machine: &str) -> io::Result<bool> {
+        let take_out = |lines: &mut Vec<String>| {
             let before = lines.len();
-            lines.retain(|line| room_of(line) != Some(machine));
+            lines.retain(|line| machine_of(line) != Some(machine));
             lines.len() != before
-        })
+        };
+        let earlier = self.rewrite(AGENTS, take_out);
+        // Never made for a name to be taken out of, nor its lock.
+        let later = self.stands(agent_machines::LATER);
+        let later = later && self.rewrite(agent_machines::LATER, take_out)?;
+        Ok(earlier? | later)
     }
 
-    /// Writes `agent-rooms` again as `change` leaves its lines, each with
-    /// its own ending as it stood, where it says it changed them, holding
-    /// the lock beside it meanwhile, and putting the new file in place
-    /// whole and synced, so a placement never reads half of one. A file
-    /// of [`ROOMS_AT_MOST`] bytes or more is refused, read or to be
-    /// written, since what lay past it would be lost or cut, and so is a
-    /// link, which a rewrite would replace with a file. Each error names
-    /// the file.
-    fn rewrite_rooms(&self, change: impl FnOnce(&mut Vec<String>) -> bool) -> io::Result<bool> {
-        let path = self.path.with_file_name(AGENT_ROOMS);
-        rewrite_rooms_at(&path, change)
+    /// Writes the file `name` beside the book again as `change` leaves
+    /// its lines ([`agent_machines::rewrite_at`]). Each error names the
+    /// file.
+    fn rewrite(
+        &self,
+        name: &str,
+        change: impl FnOnce(&mut Vec<String>) -> bool,
+    ) -> io::Result<bool> {
+        let path = self.path.with_file_name(name);
+        agent_machines::rewrite_at(&path, change)
             .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", path.display())))
     }
 
-    /// Takes a released `machine` out of `agent-rooms`, where that is
-    /// there, so a name never outlives the make it was judged on: a
-    /// machine made later under the same name is a room only once it is
-    /// judged one too. Said in the journal where it can't be.
+    /// Whether the file `name` beside the book is there, whatever it is.
+    fn stands(&self, name: &str) -> bool {
+        std::fs::symlink_metadata(self.path.with_file_name(name)).is_ok()
+    }
+
+    /// Takes a released `machine` out of `agent-rooms` and of
+    /// `agent-machines`, where either is there, so a name never outlives
+    /// the make it was judged on: a machine made later under the same
+    /// name is a room only once it is judged one too. Said in the
+    /// journal where it can't be.
     fn unname_released(&self, machine: &str) {
-        let rooms = self.path.with_file_name(AGENT_ROOMS);
-        if std::fs::symlink_metadata(&rooms).is_err() {
+        if !self.stands(AGENTS) && !self.stands(agent_machines::LATER) {
             return;
         }
         let said = named(machine);
-        match self.unname_room(machine) {
+        match self.unname_agent_machine(machine) {
             Ok(true) => said!("{said} is a room no longer, since it was released"),
             Ok(false) => {}
             Err(error) => said!("{said} was released, but stays named a room: {error}"),
@@ -977,127 +963,16 @@ struct Released {
     place: String,
 }
 
-/// How long a rewrite of the rooms file waits for its lock, a try each
-/// [`ROOMS_LOCK_EVERY`], before it gives up: the node holds it only
-/// while it writes the file, so one held longer is held by something
-/// else, and a node waiting on it would answer nothing meanwhile.
-const ROOMS_LOCK_TRIES: u32 = 20;
-
-/// How long a rewrite waits between tries of the rooms file's lock.
-const ROOMS_LOCK_EVERY: Duration = Duration::from_millis(50);
-
-/// As [`Book::rewrite_rooms`], the rooms file at `path`.
-fn rewrite_rooms_at(
-    path: &Path,
-    change: impl FnOnce(&mut Vec<String>) -> bool,
-) -> io::Result<bool> {
-    use std::os::unix::fs::OpenOptionsExt as _;
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let lock = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(path.with_file_name(ROOMS_LOCK))?;
-    let mut tries = 0;
-    loop {
-        match rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
-            Ok(()) => break,
-            Err(rustix::io::Errno::WOULDBLOCK) if tries < ROOMS_LOCK_TRIES => {
-                tries += 1;
-                std::thread::sleep(ROOMS_LOCK_EVERY);
-            }
-            Err(rustix::io::Errno::WOULDBLOCK) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::WouldBlock,
-                    format!(
-                        "{ROOMS_LOCK} beside it is held by something else, so it isn't \
-                         written: ask again"
-                    ),
-                ));
-            }
-            Err(error) => return Err(error.into()),
-        }
-    }
-    let found = std::fs::symlink_metadata(path);
-    if found.is_ok_and(|found| found.is_symlink()) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "it is a link, so it isn't written again: change what it leads to by hand",
-        ));
-    }
-    let said = match rooms_said(path) {
-        Ok(said) => said,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(error),
-    };
-    if said.len() as u64 >= ROOMS_AT_MOST {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("it holds {ROOMS_AT_MOST} bytes or more, so it isn't written again"),
-        ));
-    }
-    let mut lines: Vec<String> = said.split_inclusive('\n').map(str::to_owned).collect();
-    if !change(&mut lines) {
-        return Ok(false);
-    }
-    let text = lines.concat();
-    if text.len() as u64 >= ROOMS_AT_MOST {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("it would hold {ROOMS_AT_MOST} bytes or more, past what is read"),
-        ));
-    }
-    let next = path.with_file_name(format!("{AGENT_ROOMS}.next"));
-    if let Err(error) = std::fs::remove_file(&next)
-        && error.kind() != io::ErrorKind::NotFound
-    {
-        return Err(error);
-    }
-    let mut file = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .mode(0o644)
-        .open(&next)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    std::fs::rename(&next, path)?;
-    Ok(true)
-}
-
-/// The machine a line of the rooms file names, if any: what precedes a
-/// `#`, trimmed.
-fn room_of(line: &str) -> Option<&str> {
-    line.split('#')
-        .next()
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-}
-
-/// What the rooms file at `path` says, read only where it is a plain
-/// file, so a pipe or a device left there never holds a placement, and
-/// only so far as [`ROOMS_AT_MOST`].
-fn rooms_said(path: &Path) -> io::Result<String> {
-    if !std::fs::metadata(path)?.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "it isn't a plain file",
-        ));
-    }
-    let mut said = String::new();
-    std::fs::File::open(path)?
-        .take(ROOMS_AT_MOST)
-        .read_to_string(&mut said)?;
-    Ok(said)
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::Path;
 
     use super::*;
     use crate::offer::Shape;
+
+    // The list of the machines made for agents, by either of its names.
+    mod agent_machines;
 
     /// A program at `dir`'s `provider` running `body`.
     fn provider(dir: &Path, body: &str) -> String {
@@ -1178,28 +1053,28 @@ mod tests {
     }
 
     #[test]
-    fn the_rooms_made_for_agents_are_named_a_line_each_beside_the_book() {
+    fn the_machines_made_for_agents_are_named_a_line_each_beside_the_book() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
-        assert!(book.agent_rooms().is_empty(), "no file names none");
+        assert!(book.agent_machines().is_empty(), "no file names none");
         fs::write(
-            dir.path().join(AGENT_ROOMS),
+            dir.path().join(AGENTS),
             "# rooms for agents\nwren # the big one\n\n  tern  \n",
         )
         .expect("written");
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             BTreeSet::from(["tern".to_owned(), "wren".to_owned()]),
             "each name a line, trimmed, past blanks and comments"
         );
-        fs::remove_file(dir.path().join(AGENT_ROOMS)).expect("removed");
-        fs::create_dir(dir.path().join(AGENT_ROOMS)).expect("a folder in its place");
+        fs::remove_file(dir.path().join(AGENTS)).expect("removed");
+        fs::create_dir(dir.path().join(AGENTS)).expect("a folder in its place");
         assert!(
-            book.agent_rooms().is_empty(),
+            book.agent_machines().is_empty(),
             "what isn't a file names none"
         );
         assert!(
-            book.rooms_unread
+            book.earlier_unread
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .is_some(),
@@ -1208,48 +1083,48 @@ mod tests {
     }
 
     #[test]
-    fn a_room_named_or_taken_out_leaves_every_other_line_as_it_stood() {
+    fn a_machine_named_or_taken_out_leaves_every_other_line_as_it_stood() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         assert!(
-            book.name_room("wren").expect("named"),
+            book.name_agent_machine("wren").expect("named"),
             "a file not there is made"
         );
         assert_eq!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS)).expect("read"),
+            fs::read_to_string(dir.path().join(AGENTS)).expect("read"),
             "wren\n",
             "holding the one name"
         );
         fs::write(
-            dir.path().join(AGENT_ROOMS),
+            dir.path().join(AGENTS),
             "# rooms for agents\nwren # the big one\n",
         )
         .expect("written");
         assert!(
-            !book.name_room("wren").expect("read"),
+            !book.name_agent_machine("wren").expect("read"),
             "a room already is one"
         );
-        assert!(book.name_room("tern").expect("named"), "is named");
+        assert!(book.name_agent_machine("tern").expect("named"), "is named");
         assert_eq!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS)).expect("read"),
+            fs::read_to_string(dir.path().join(AGENTS)).expect("read"),
             "# rooms for agents\nwren # the big one\ntern\n",
             "at the end, the rest as they stood"
         );
         assert!(
-            book.unname_room("wren").expect("taken out"),
+            book.unname_agent_machine("wren").expect("taken out"),
             "a room is taken out"
         );
         assert!(
-            !book.unname_room("skiff").expect("read"),
+            !book.unname_agent_machine("skiff").expect("read"),
             "what isn't one stays so"
         );
         assert_eq!(
-            book.agent_rooms(),
+            book.agent_machines(),
             BTreeSet::from(["tern".to_owned()]),
             "only the rest are rooms"
         );
         assert!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS))
+            fs::read_to_string(dir.path().join(AGENTS))
                 .expect("read")
                 .starts_with("# rooms for agents\n"),
             "and its comment stays"
@@ -1257,33 +1132,36 @@ mod tests {
     }
 
     #[test]
-    fn a_room_named_keeps_each_line_ending_as_written_by_hand() {
+    fn a_machine_named_keeps_each_line_ending_as_written_by_hand() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
-        let rooms = dir.path().join(AGENT_ROOMS);
-        fs::write(&rooms, "# rooms\r\nwren").expect("written");
-        assert!(book.name_room("tern").expect("named"), "is named");
+        let list = dir.path().join(AGENTS);
+        fs::write(&list, "# rooms\r\nwren").expect("written");
+        assert!(book.name_agent_machine("tern").expect("named"), "is named");
         assert_eq!(
-            fs::read_to_string(&rooms).expect("read"),
+            fs::read_to_string(&list).expect("read"),
             "# rooms\r\nwren\ntern\n",
             "a last line with no end is given one, and the rest stand"
         );
-        assert!(book.unname_room("wren").expect("taken out"), "is taken out");
+        assert!(
+            book.unname_agent_machine("wren").expect("taken out"),
+            "is taken out"
+        );
         assert_eq!(
-            fs::read_to_string(&rooms).expect("read"),
+            fs::read_to_string(&list).expect("read"),
             "# rooms\r\ntern\n",
             "and the rest stand still"
         );
     }
 
     #[test]
-    fn a_rooms_file_that_is_a_link_is_never_written() {
+    fn a_list_that_is_a_link_is_never_written() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
         let elsewhere = dir.path().join("elsewhere");
         fs::write(&elsewhere, "wren\n").expect("written");
-        std::os::unix::fs::symlink(&elsewhere, dir.path().join(AGENT_ROOMS)).expect("linked");
-        let refused = book.name_room("tern");
+        std::os::unix::fs::symlink(&elsewhere, dir.path().join(AGENTS)).expect("linked");
+        let refused = book.name_agent_machine("tern");
         assert!(
             refused
                 .as_ref()
@@ -1296,7 +1174,7 @@ mod tests {
             "what it leads to stands"
         );
         assert!(
-            fs::symlink_metadata(dir.path().join(AGENT_ROOMS))
+            fs::symlink_metadata(dir.path().join(AGENTS))
                 .expect("there")
                 .file_type()
                 .is_symlink(),
@@ -1305,18 +1183,18 @@ mod tests {
     }
 
     #[test]
-    fn a_rooms_list_too_long_to_read_whole_is_never_written_again() {
+    fn a_list_too_long_to_read_whole_is_never_written_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl"));
-        let times = usize::try_from(ROOMS_AT_MOST).expect("small");
+        let times = usize::try_from(LIST_AT_MOST).expect("small");
         let long = "tern\n".repeat(times);
-        fs::write(dir.path().join(AGENT_ROOMS), &long).expect("written");
+        fs::write(dir.path().join(AGENTS), &long).expect("written");
         assert!(
-            book.name_room("wren").is_err(),
+            book.name_agent_machine("wren").is_err(),
             "what lay past it would be lost"
         );
         assert_eq!(
-            fs::read_to_string(dir.path().join(AGENT_ROOMS)).expect("read"),
+            fs::read_to_string(dir.path().join(AGENTS)).expect("read"),
             long,
             "so it stands as it was"
         );

@@ -23,6 +23,23 @@ in
 {
   imports = [ ../identity/home.nix ];
 
+  options.jitsusama.git.emailByRemote = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    default = { };
+    example = {
+      "https://github.com/someone/**" = "someone@example.org";
+      "git@github.com:someone/**" = "someone@example.org";
+    };
+    description = ''
+      Emails Joel commits under in a repository whose remote's URL matches
+      the glob each is named by, in place of the identity's email, so work
+      on his own repositories is attributed to the address he keeps for
+      them on a machine that works under another. git matches each glob
+      against every remote's URL, as includeIf's hasconfig:remote.*.url
+      does.
+    '';
+  };
+
   options.jitsusama.git.programIncludes = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
@@ -78,6 +95,12 @@ in
         pull.rebase = true;
         push.autoSetupRemote = true;
       };
+      # Each comes after the identity's email in the file git reads last, so
+      # where a remote matches, its email is the one git takes.
+      includes = lib.mapAttrsToList (glob: email: {
+        condition = "hasconfig:remote.*.url:${glob}";
+        contents.user.email = email;
+      }) config.jitsusama.git.emailByRemote;
       ignores = [
         ".tool-version"
         ".vscode/"

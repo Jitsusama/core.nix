@@ -488,8 +488,14 @@ asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
 input; its process is the build that started it as the link was
-dialled, which may be older than the node's. To one that doesn't,
-the node answers a run that is fed itself, which its asker reads as
+dialled, which may be older than the node's: each minute the end
+looks at the `mycelium` its search path names, and where that is
+another build, and doesn't say that an end started then would run
+as this end's own, it ends for its dialler to start one anew
+([A Link](a-link.md#a-link)). So a link's end follows what that
+path leads to, and not what its node runs. To a link that doesn't
+say `feeds`, the node answers a run that is fed itself, which its
+asker reads as
 `the link <machine> dialled to <here> is run on <here> by a build
 from before one fed a run over a link another machine dialled, so
 nothing was started and none of its input was sent: what mends it is
@@ -723,7 +729,12 @@ only that it is longer than 240 bytes. A node keeps what it said of
 no other session's, saying so once, and again only after it has had
 room and filled again; a session among them is still said a way it
 has not failed in before, and one that went unsaid is said once a
-presence has gone and left it room. Each node that
+presence has gone and left it room. What a node said of a session
+goes, and leaves that room, only at a judgement of the sessions that
+read every presence there was to read and held that session's no
+more: one that came up short says nothing of the presences it left
+out, so it lets nothing go, and while judgements come up short a
+node that keeps 1,024 goes on saying no other session's. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
 no node's judging of them (A Link), and a stub of a session, which
@@ -4475,7 +4486,15 @@ fences habit as the booking does; a writer puts a new file beside it
 and renames it into place, so a placement never reads one half
 written. A file that isn't there names none, and so does one that
 can't be read or isn't a plain file, said in the node's journal once
-each time that changes; only its first 64 KiB is read. A start relayed
+each time that changes; only its first 64 KiB is read. That file is
+to be `agent-machines`, and the name moves readers first: a node
+reads the file by both names, a machine either names being one,
+each read and said of as above; it names a machine in `agent-rooms`,
+which every build before it and whatever else keeps the rooms reads;
+and it takes a machine out of each that is there, `agent-machines`
+under `agent-machines.lock`, making neither file for a name to be
+taken out of. It names a machine in `agent-machines` only once
+nothing runs that reads `agent-rooms` alone. A start relayed
 from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
@@ -5324,7 +5343,9 @@ attends, is attended from then.
 As a node keeps a carry of a session from its machine it keeps the
 word on the carry's line (`"unattended": true`), as its book says it
 of the hold that session runs in then, read as that line's `starter`
-is, and never as a caller's word: one handed in makes no session
+is, or, where the carry's proof of that hold failed and so keeps no
+starter, of the hold the session's presence names (A Held Session);
+it is never a caller's word: one handed in makes no session
 unattended and takes the word from none. It keeps the word so whoever
 asked the carry, the person among them: a move changes the machine a
 session runs on, never who answers it. The arrival that carry asks
@@ -5887,8 +5908,8 @@ in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the cell it comes from, by
 its address or its quest's id: one to forty letters, digits and
-dashes, opening with no dash, so it is never a flag in the command
-the session is told to tie its quest by; `on` the machine; `needs`,
+dashes, opening with no dash, so it is never a flag in a command
+that names it; `on` the machine; `needs`,
 a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
 a machine that costs money (`mycelium sprout --need cloud`), which
 it must meet; `model`, the model its session runs on
@@ -5997,8 +6018,8 @@ one and on its terms (The Worker Socket): the node shares no quest
 and judges nothing of whose it is. The session is told `Work them in
 quest ID: load it now, with quest load ID, and make none. If that
 load is refused, say so to FROM in the refusal's own words and do
-nothing more.` in place of the words that have it make a quest and
-tie it, and after it only how it speaks to the person; `FROM` is the
+nothing more.` in place of the words that have it make a quest,
+and after it only how it speaks to the person; `FROM` is the
 cell the sprout says it came from, and where it names none the
 session is told `say so in this session, in the refusal's own words,
 and do nothing more`. Of a link the work is `that link`. Both
@@ -6181,8 +6202,8 @@ any agent can start pi with one. Where `told` would run past 4000
 UTF-16 units, the seed is left out, as it is for words that long, and
 the first words, told it, stand.
 Where a seed is sent, a `from` that isn't an address is left
-out of it, so a harness making the quest from the seed leaves the
-quest untied to that cell. What was left out is said once the session
+out of it, so only the first words name that cell. What was left out
+is said once the session
 has started, naming the sprout by its id, the machine it started on
 and the session holding it, the `"Started"` answer's `held`, since a
 seed left out takes its id with it and the id then names nothing
@@ -6539,13 +6560,28 @@ worker's rules by its reach are: what a carry's ground takes a
 machine for; the quests above those shared with it, which a link's
 end withholds from it; what the end of a link refuses to be asked
 by an end that didn't make its machine and isn't known to be one
-of the person's lasting machines; and in placement its refusal of
-work that names no worker and the pin of work asked on it. Not yet
-held by it is what one worker tells another of its sessions and
-keeps of the other's: an end whose node gave it no answer tells a
-worker that didn't make its machine each session whole, and keeps
-each that worker says, as one of the person's own does, for as
-long as that node gives none. Given by its reach are: two machines
+of the person's lasting machines; what a worker's end tells a
+held machine of its own sessions, unless that machine made the
+worker: no more of them than it tells a worker, each as a worker
+beside it reads one, until an answer judges the machine, which is
+then told the rest, a session it was told before the hold ending
+there for no hold, and which saves what is said and guards
+nothing, a machine that says no reach being told whole; and in
+placement its refusal of work that names no worker and the pin of
+work asked on it. Not held by
+it is what a worker's end sends a held machine of its sessions'
+lines: each goes to it as it went before a reach held any
+machine, since a line kept from it would have to outlast its
+hour, its link and that end to cost it nothing once the hold
+lifts. Nor is what an end keeps of a machine that is itself held: each
+session that machine says is kept as told until an answer judges
+it, since nothing asks it again for one left out. Nor is what an
+end whose own machine is held tells and keeps: it tells every
+session whole and keeps every one it is told, a worker's among
+them, as an end yet to learn what its machine declares does, for
+as long as its node gives no answer, since no answer would bring
+back a session it left out, said ended or let go. Given by its
+reach are: two machines
 read as workers beside each other for a carry; a room told in the
 table of machines; a room that rests on the dial of a room beside
 it; the quests above that a wait for a shared quest to reach it
@@ -6560,7 +6596,8 @@ it answers what it answers of one yet to say what it declares, so
 nothing a worker's standing opens is opened by a missing answer,
 but for these: a held end refuses what a worker's end refuses to
 be asked, as above, one yet to say its machine among them, and
-keeps no word said back to it under a worker's label; and a
+keeps no word said back to it under a worker's label; a worker
+tells a held machine few, as above; and a
 lasting machine shares with a held one in a way of its own, so the
 link ends to begin again once an answer makes that machine a
 worker or one of the person's own. The end keeps a machine held

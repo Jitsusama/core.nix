@@ -22,6 +22,7 @@ mod docker;
 mod fence;
 mod grants;
 mod history;
+mod journal;
 mod managers;
 mod own;
 mod steered;

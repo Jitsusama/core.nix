@@ -33,7 +33,8 @@ module:
   node's reader says, no more than a window past what its asker took
   and two asks at once, with eight that follow apart from them. An
   end no key proved, a worker, and a node that answers amiss are each
-  refused or failed in this end's words.
+  refused or failed in this end's words. The asking end says no ask
+  whose asker left before its loop took it.
 - `fed_runs.rs`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
   one and none before, an end from before the word is asked nothing
@@ -219,7 +220,9 @@ module:
   more lines than go and a line left that went, each by its red's
   words; and that a catch-up leaves a line under an address one
   session long out of reach holds though another that answers to it
-  ended.
+  ended. And that a link which opens on the words the last link's
+  record names, ten thousand of them, and ends before a catch-up of
+  its own leaves that record whole and says none let go.
 - `catch_up_week.rs`: that a catch-up reads no line sent over a week
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link

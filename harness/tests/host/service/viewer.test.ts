@@ -56,6 +56,40 @@ describe("a bridge to a conversation's terminal", () => {
 	});
 });
 
+describe("what a conversation's windows said as they attached", () => {
+	const sink = {
+		write: () => {},
+		disconnect: () => {},
+		edit: () => {},
+		suspend: () => {},
+	};
+
+	it("is every window's only while each one on it said so", () => {
+		const terminal = new ViewerTerminal("s", () => {});
+		terminal.start(
+			() => {},
+			() => {},
+		);
+		const bridge = terminalBridge(() => terminal);
+		const says = () => terminal.everyViewerSays("status");
+
+		expect(says(), "with no window on it").toBe(false);
+		const framing = bridge.attach(
+			{ ...attach, features: ["edit", "status"] },
+			sink,
+		);
+		expect(says(), "its one window draws the line").toBe(true);
+		const plain = bridge.attach({ ...attach, window: "w2" }, sink);
+		expect(says(), "a window that said nothing joined").toBe(false);
+		plain.detach();
+		expect(says(), "that window left").toBe(true);
+		expect(terminal.everyViewerSays("suspend"), "another word").toBe(false);
+		framing.detach();
+		expect(says(), "its last window left").toBe(false);
+		terminal.dispose();
+	});
+});
+
 describe("a bridge noticing input", () => {
 	function bridged() {
 		const order: string[] = [];

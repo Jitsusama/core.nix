@@ -396,7 +396,7 @@ fn a_make_under_that_name_the_realm_lists_in_reach_is_let_go_in_the_book_at_its_
 
 #[tokio::test]
 async fn the_name_of_the_machine_that_keeps_copies_is_named_no_room() {
-    use crate::wire::RoomsAct;
+    use crate::wire::AgentMachinesAct;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[]);
     shared.store.tell_copies(Some("Tern"));
@@ -407,7 +407,7 @@ async fn the_name_of_the_machine_that_keeps_copies_is_named_no_room() {
 
     for who in ["ASKER1", made::PERSON] {
         let refused = shared
-            .rooms_asked_by(RoomsAct::Add, Some("tern".to_owned()), who)
+            .machines_asked_by(AgentMachinesAct::Add, Some("tern".to_owned()), who)
             .await;
         assert!(
             refused
@@ -417,7 +417,7 @@ async fn the_name_of_the_machine_that_keeps_copies_is_named_no_room() {
         );
     }
     assert!(
-        shared.book.agent_rooms().is_empty(),
+        shared.book.agent_machines().is_empty(),
         "so no agent's work is sent to that name"
     );
 }
@@ -493,7 +493,7 @@ fn a_make_under_that_name_that_was_a_room_is_one_no_longer_as_the_node_finds_it(
     for name in ["Wren", "tern"] {
         book.made(&made_by(LENDER, name, a_day_out()))
             .expect("the make is kept");
-        book.name_room(name).expect("it is named a room");
+        book.name_agent_machine(name).expect("it is named a room");
     }
     let store = told_wren_keeps_copies();
     let (to_dial, _dials) = mpsc::unbounded_channel();
@@ -504,7 +504,7 @@ fn a_make_under_that_name_that_was_a_room_is_one_no_longer_as_the_node_finds_it(
     }
 
     assert_eq!(
-        book.agent_rooms(),
+        book.agent_machines(),
         std::collections::BTreeSet::from(["tern".to_owned()]),
         "the make under that name is a room no longer, and one of another name stays one"
     );
@@ -525,18 +525,15 @@ fn a_make_under_that_name_that_cant_be_taken_out_of_the_rooms_is_said_to_stay_on
     book.made(&made_by(LENDER, "wren", a_day_out()))
         .expect("the make is kept");
     fs::write(dir.path().join("rooms-kept"), "wren\n").expect("the rooms are written");
-    std::os::unix::fs::symlink(
-        dir.path().join("rooms-kept"),
-        dir.path().join(made::AGENT_ROOMS),
-    )
-    .expect("the rooms file is a link");
+    std::os::unix::fs::symlink(dir.path().join("rooms-kept"), dir.path().join(made::AGENTS))
+        .expect("the rooms file is a link");
     let store = told_wren_keeps_copies();
     let (to_dial, _dials) = mpsc::unbounded_channel();
 
     redial_standing(&book, &[LENDER.to_owned()], &store, &to_dial);
 
     assert!(
-        book.agent_rooms().contains("wren"),
+        book.agent_machines().contains("wren"),
         "the name is read a room still"
     );
     let said = crate::lines::said();
@@ -643,7 +640,7 @@ fn a_make_under_that_name_is_said_let_go_in_the_book_only_once_the_book_says_so(
 
 #[tokio::test]
 async fn an_ask_to_name_that_name_a_room_is_said_in_the_log_as_any_refused() {
-    use crate::wire::RoomsAct;
+    use crate::wire::AgentMachinesAct;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[]);
     shared.store.tell_copies(Some("tern"));
@@ -653,7 +650,7 @@ async fn an_ask_to_name_that_name_a_room_is_said_in_the_log_as_any_refused() {
     shared.book.made(&tern).expect("the make is kept");
 
     let refused = shared
-        .rooms_asked_by(RoomsAct::Add, Some("tern".to_owned()), "ASKER1")
+        .machines_asked_by(AgentMachinesAct::Add, Some("tern".to_owned()), "ASKER1")
         .await;
 
     assert!(
@@ -676,16 +673,19 @@ async fn an_ask_to_name_that_name_a_room_is_said_in_the_log_as_any_refused() {
 // machines it would go to anyway, so that name is taken out as any.
 #[tokio::test]
 async fn that_name_is_taken_out_of_the_rooms_as_any_is() {
-    use crate::wire::RoomsAct;
+    use crate::wire::AgentMachinesAct;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[]);
     shared.store.tell_copies(Some("tern"));
     for name in ["tern", "wren"] {
-        shared.book.name_room(name).expect("it is named a room");
+        shared
+            .book
+            .name_agent_machine(name)
+            .expect("it is named a room");
     }
 
     let left = shared
-        .rooms_asked_by(RoomsAct::Remove, Some("tern".to_owned()), "ASKER1")
+        .machines_asked_by(AgentMachinesAct::Remove, Some("tern".to_owned()), "ASKER1")
         .await;
 
     assert!(
@@ -693,7 +693,7 @@ async fn that_name_is_taken_out_of_the_rooms_as_any_is() {
         "it is a room no longer, as asked: {left:?}"
     );
     assert_eq!(
-        shared.book.agent_rooms(),
+        shared.book.agent_machines(),
         std::collections::BTreeSet::from(["wren".to_owned()]),
         "and the file says so"
     );

@@ -65,9 +65,8 @@ pub(in crate::link) fn no_quest_beside(
 ) -> Option<String> {
     if held && matches!(stands, Beside::NotYet) {
         return Some(format!(
-            "{here} answers {other}, a machine beside it, once {here}'s node has answered what \
-             networks it guards, which {here}'s end asks of it at each keep of the link until \
-             an answer comes, and where none comes ask whoever started {here}'s node; ask again"
+            "{here} answers no machine beside it until its node says what it guards, and \
+             where none comes ask whoever started that node; ask again"
         ));
     }
     stands.refusal(here, other)
