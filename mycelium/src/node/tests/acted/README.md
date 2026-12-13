@@ -6,7 +6,8 @@ module of it that shares its helpers:
 - `refused.rs`: an act refused. An older node's refusal of the run an
   act is between nodes is heard as what it means, and any other
   failure as its machine said it; and each refusal a node makes of an
-  act leaves one line in its log.
+  act leaves one line in its log, in the words its asker heard: its
+  apostrophes and quotes as written, and what breaks a line escaped.
 - `held_apart.rs`: an act whose machine declares how far apart its
   runs are held (`apart_s`). A node just started refuses it for that
   long from its own start, and one asked again sooner after its last
