@@ -196,17 +196,17 @@ node links itself counts, by a `Machine` of its own that is not
 marks, only such a machine's way in is the node's own, and one unheard
 for minutes may have dropped each link it named; and only where the node
 keeps that machine's own link, for what is on it or as ground, since one
-whose link would rest takes its word with its link, so two empty ones
-that name only each other are both kept. One that declares its leaving
-names still, until it goes. What a worker machine names decides nothing
-but this: no session, readiness or fact of the machine named is read
-from the one that names it. `weighs` names what the node weighed, by the
-names of `keeps`: a quest shared with the machine keeps no link while
-nothing of it moves, since with no session or program there nothing
-reads its copy; a carry asked back of the machine, a lend that goes
-through it, a program its node holds parked and the machine's own load
-are not weighed yet, so no node is to be started letting links rest
-until they are. `says` is the whole in
+whose link would rest takes its word with its link, so two empty worker
+machines that name only each other are both kept. A worker machine that
+declares its leaving names still, until it goes. What a worker machine
+names decides nothing but this: no session, readiness or fact of the
+machine named is read from the one that names it. `weighs` names what
+the node weighed, by the names of `keeps`: a quest shared with the
+machine keeps no link while nothing of it moves, since with no session
+or program there nothing reads its copy; a carry asked back of the
+machine, a lend that goes through it, a program its node holds parked
+and the machine's own load are not weighed yet, so no node is to be
+started letting links rest until they are. `says` is the whole in
 one line, which names what is not weighed yet. The reply is made apart
 from the node's one thread. `mycelium rests` prints it, and fails,
 printing no machine, as `mycelium business` does: where the node
@@ -462,11 +462,11 @@ one that doesn't the node answers such an ask itself as
 `<machine>'s link here is too old to carry what a room senses`. The
 link a worker machine holds to the machine that made it is one that
 machine dialled, and its end there is whichever build the worker
-machine's way in runs. Where that is its image's build, it asks what it
-senses only from an image whose link says `senses`; where it is the
-build its node took, it asks from a take of one that
-does. That machine's own end is kept in its node, and takes one
-where it says `senses` in its hello. A link
+machine's way in runs. Where that is the machine's image's build, the
+machine asks what it senses only from an image whose link says `senses`;
+where it is the build the machine's node took, the machine asks from a
+take of one that does. That machine's own end is kept in its node, and
+takes one where it says `senses` in its hello. A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A link says `runs` as it connects too,
@@ -597,13 +597,13 @@ doesn't say it holds it. It runs the build this machine's way in started
 it as when <machine> dialled, and is renewed as <machine> dials again
 once that way in starts a newer build`, and hands it every other take as
 before. So a worker machine whose node is this build or newer asks a
-build by name of one beside it, and is handed one to ask, only where the
-machine that was dialled started its end as a build that says both words
-(see below, of a worker machine whose link here is older than a carried
-take). A node from between `beside` and `brakes` holds to neither (A
-Link), so the mark of a worker machine whose end is older than `brakes`
-is safe from a take by name only once no machine beside it runs such a
-node. The link that is
+build by name of a machine beside it, and is handed one to ask, only
+where the machine that was dialled started its end as a build that says
+both words (see below, of a worker machine whose link here is older than
+a carried take). A node from between `beside` and `brakes` holds to
+neither (A Link), so the mark of a worker machine whose end is older
+than `brakes` is safe from a take by name only once no machine beside it
+runs such a node. The link that is
 too old runs on the machine that says so, where the named machine's
 dial started it, so this machine is the one to renew, not the one
 named. A take's
@@ -1849,7 +1849,7 @@ shows where a run a full machine turned away went, and that view says it
 only of a machine a link reaches now, since one out of reach or stopped
 keeps what it last said; one put back in reach over a new link says none
 of it until its node says the machine again. A machine that reads it of
-another bounds it: one with none going, one not named as a
+another bounds it: a worker machine with none going, one not named as a
 machine is (letters, digits, `-`, `_` and `@`, 64 bytes at most)
 and any past sixteen are left out, and one that doesn't read
 is taken as absent, never as a frame that can't be read. It is
