@@ -102,7 +102,7 @@ async fn told_once_named(room: &Shared<Memory>, session: &str) -> Value {
 #[tokio::test]
 async fn a_session_seated_after_its_holds_first_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let seat = started_by(dir.path(), None);
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
     looked(&seat, &[(&its, false)], first);
@@ -602,5 +602,69 @@ async fn each_session_a_holds_command_names_is_that_holds_own() {
         records(&seat.held.join("5e551011.json"), "command", command.clone());
         let after = told_once_named(&seat, named).await;
         still_told(&seat, &after, named);
+    }
+}
+
+/// The path pi writes the record of the session `id` at, under a
+/// folder it names for where that session began.
+fn record_of(id: &str) -> String {
+    format!("/home/kite/.pi/agent/sessions/--s-t--/2026-12-09T00-00-00-000Z_{id}.jsonl")
+}
+
+/// The node [`unseated`] lays under `dir`, its hold 5e551011
+/// keeping `command` where one is given, as the hold of a start by
+/// that command does.
+fn started_by(dir: &std::path::Path, command: Option<Value>) -> Shared<Memory> {
+    let skiff = unseated(dir);
+    if let Some(command) = command {
+        records(&skiff.held.join("5e551011.json"), "command", command);
+    }
+    skiff
+}
+
+// A session whose record lies under another folder than its hold
+// begins in is named again by that record's whole path, and a path
+// was named for no hold at all. It is weighed as the id its file's
+// name ends in: the hold's own session named so marks nothing,
+// whether the hold's command names it by its id, by that path, or
+// names none and the node took it first there. A hold begun by the
+// path owns the bare id too, so a session started again once by its
+// path and then by its id keeps its asker.
+#[tokio::test]
+async fn a_holds_own_session_named_by_its_records_path_marks_nothing() {
+    let by_id = json!(["pi", "--session-id", "01a1"]);
+    let by_path = json!(["pi", "--session", record_of("01a1")]);
+    for (command, named) in [
+        (by_id.clone(), record_of("01a1")),
+        (by_id, "/s/01a1.jsonl".to_owned()),
+        (by_path.clone(), record_of("01a1")),
+        (by_path, "01a1".to_owned()),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = started_by(dir.path(), Some(command.clone()));
+        let after = told_once_named(&skiff, &named).await;
+        let which = format!("started by {command}, named {named}");
+        still_told(&skiff, &after, &which);
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = started_by(dir.path(), None);
+    let (first, _) = two_looks();
+    let its = minted(first, 1);
+    looked(&skiff, &[(&its, false)], first);
+    let after = told_once_named(&skiff, &record_of(&its)).await;
+    still_told(&skiff, &after, "the session the node took first there");
+}
+
+// And a path is no way round the mark: one whose name ends in
+// another session's id, or in the letters of the hold's own with no
+// `_` before them, or opens with them, is the record of no session
+// of the hold's, so its naming marks the hold as any other's does.
+#[tokio::test]
+async fn a_records_path_of_no_session_of_the_holds_marks_it() {
+    for named in [&*record_of("01a2"), "/s/x01a1.jsonl", "/s/01a1_x.jsonl"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let command = json!(["pi", "--session-id", "01a1"]);
+        let skiff = started_by(dir.path(), Some(command));
+        assert!(marks_its_hold(&skiff, named).await, "{named}");
     }
 }
