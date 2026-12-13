@@ -20,11 +20,13 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ sprout -- _` | `a_sprout_below_naming_its_words_alone_asks_the_worker_socket_once_for_a_lane_in_no_folder` | Said by the worker socket to a session below its own hold, which asks it as that case does. |
 | `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it` | Said by a room's mark, and by the room to an asker at its own socket, for the machine that made it. |
 | `--realm _ stays _ --lift` | `stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it` | As the row above. |
+| `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `starts` and `forge push` so refused. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
 | `attach _ --on _` | `a_join_tells_the_node_here_its_window_for_as_long_as_it_joins` | |
 | `balance --follow` | unrun DU4LUY | No case runs it. |
 | `carry _ --to _` | unrun VTE40Q | Said to the person's own login; its one case runs it from a room's session. |
+| `carry _ --to _ --itself --why _` | `a_session_with_no_node_socket_asks_its_own_carry_of_the_worker_socket` | Said to a session whose node is another account's; its case runs it told a worker socket of the tests' own account. |
 | `cells` | `cells_refused_the_realm_are_read_of_this_machine_alone` | |
 | `holds` | `a_rooms_seat_lists_the_hold_it_runs_in` | |
 | `holds _ end` | `a_seats_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside` | Run from a cell's seat; said to the person's login too. |
@@ -34,6 +36,8 @@ row of a call no source names, a case no test declares, and a count of
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `places` | `a_sprout_into_a_place_nothing_names_says_the_call_that_lists_them_and_it_does` | Said by the command to the person, of a place nothing names on their machine; the case runs it as that person, naming no socket, and a stand-in at the realm's own socket answers it. |
+| `run --need machine=MACHINE -- _` | `a_session_with_no_node_socket_asks_its_run_of_the_worker_socket` | As the carry of itself above. |
+| `said` | `the_persons_words_are_refused_saying_where_they_are_read` | The command refused, said back; no call that reads them is named, since none does there. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |

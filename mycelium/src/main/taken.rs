@@ -1,0 +1,296 @@
+//! What a worker socket takes of the command's acts, and the words
+//! that refuse one it doesn't.
+//!
+//! On a machine whose node runs as another account a session has no
+//! node socket: it asks through the worker socket its node named to
+//! it, which takes some acts whole, some in one shape alone and most
+//! not at all. An act that socket doesn't take was asked of a node's
+//! socket the session was never to have, and failed on no node
+//! answering there, which told it nothing of what to do. So it is
+//! refused before anything is asked, in words that say whose the node
+//! is and what works from where the asker stands.
+//!
+//! Every act is said here by a `match` that names each arm, down to
+//! the acts below one where they differ, so one added later doesn't
+//! build until it is said too.
+
+use std::io;
+use std::path::Path;
+
+use clap::CommandFactory as _;
+use mycelium::place;
+
+use super::{
+    Action, Attaching, Command, ForgeAct, Holds, LendAct, ReceptorAct, ReceptorsAsked, Tree,
+    holder_of, holds_asked,
+};
+
+/// The one share a worker socket takes, in its backticks, so that
+/// the table of calls the sources name reads it as one.
+const SHARE: &str = "`mycelium share QUEST`";
+
+/// The one carry a worker socket takes, written as [`SHARE`] is.
+const CARRY: &str = "`mycelium carry QUEST --to MACHINE --itself --why WHY`";
+
+/// The one run a worker socket takes, written as [`SHARE`] is.
+const RUN: &str = "`mycelium run --need machine=MACHINE -- COMMAND`";
+
+/// What becomes of an act where the socket a process was told is a
+/// worker socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Taken {
+    /// A read the worker socket answers, asked of it where the
+    /// process is held in the realm it asks of.
+    Read,
+    /// Asked of the worker socket whatever stands where the node's
+    /// socket would: what a session begins through it, and the reads
+    /// of cells and of the networks drawn of them.
+    Begun,
+    /// Of the holds: asked of the worker socket by the arms `run`
+    /// reads a tree by, or refused there in words of its own.
+    Held,
+    /// Taken in one shape alone, the call this names whole, in its
+    /// backticks.
+    Only(&'static str),
+    /// A node's alone, asked by the account that runs the node.
+    Nodes,
+    /// The person's words, kept by the node they spoke through.
+    Said,
+    /// Asks no node, or does its work where none answers.
+    Apart,
+}
+
+/// What becomes of `action` at a worker socket.
+pub(super) fn of(action: &Action) -> Taken {
+    match action {
+        Action::Sessions(_)
+        | Action::Balance(_)
+        | Action::Place { .. }
+        | Action::Sensed(_)
+        | Action::Machines { .. }
+        | Action::Machine { name: Some(_) }
+        | Action::Stood { .. }
+        | Action::Stands { .. }
+        | Action::Health { .. }
+        | Action::Hyphae(_)
+        | Action::Messages { .. }
+        | Action::Unanswered(_)
+        | Action::Forage(_) => Taken::Read,
+        Action::Receptors(ReceptorsAsked { act }) => match act {
+            ReceptorAct::Wants(_) | ReceptorAct::Found(_) => Taken::Read,
+            // Written to a file of the account's own.
+            ReceptorAct::Say(_) => Taken::Apart,
+        },
+        Action::Sprout(_) | Action::Cells(_) | Action::Networks(_) => Taken::Begun,
+        Action::Share(sharing) => match sharing.to {
+            None => Taken::Begun,
+            Some(_) => Taken::Only(SHARE),
+        },
+        Action::Carry { itself, why, .. } => match (itself, why) {
+            (true, Some(_)) => Taken::Begun,
+            (true, None) | (false, Some(_) | None) => Taken::Only(CARRY),
+        },
+        Action::Run(asked) => match super::seats_room(asked) {
+            Some(_) => Taken::Begun,
+            None => Taken::Only(RUN),
+        },
+        Action::Held => Taken::Held,
+        Action::Holds(holds) => of_holds(holds),
+        Action::Attach(asked) => of_attach(asked),
+        Action::Lend { act } => match act {
+            LendAct::Serve { .. } => Taken::Nodes,
+            // Each marks a file of the account's own.
+            LendAct::Cut(_) | LendAct::Uncut(_) => Taken::Apart,
+        },
+        Action::Forge { act } => match act {
+            // It borrows of the node before it pushes.
+            ForgeAct::Push { .. } => Taken::Nodes,
+            ForgeAct::Serve { .. } => Taken::Apart,
+        },
+        Action::Said(_) => Taken::Said,
+        Action::Machine { name: None }
+        | Action::Link { .. }
+        | Action::Shown(_)
+        | Action::Business(_)
+        | Action::Rests(_)
+        | Action::Swarm { .. }
+        | Action::HoldOff { .. }
+        | Action::Placements(_)
+        | Action::Offers(_)
+        | Action::Update { .. }
+        | Action::Stays { .. }
+        | Action::Stops { .. }
+        | Action::Take { .. }
+        | Action::Follow { .. }
+        | Action::Starts { .. }
+        | Action::Rooms { .. }
+        | Action::Send(_)
+        | Action::Flows(_)
+        | Action::Start(_)
+        | Action::Fork(_)
+        | Action::Places { .. }
+        | Action::Act(_)
+        | Action::Entries { .. }
+        | Action::Steer { .. }
+        | Action::Orchestrates { .. }
+        | Action::Watch { .. } => Taken::Nodes,
+        // A holder is what `holds add` starts below the session that
+        // typed it, the worker socket's name in its environment: it
+        // holds with no node, so refused it would add no hold there.
+        // The next start of a hold is named in the account's own
+        // folder. The rest ask no node's socket.
+        Action::Holder { .. }
+        | Action::Again { .. }
+        | Action::Node(_)
+        | Action::Ssh { .. }
+        | Action::Unshare(_)
+        | Action::Timings(_)
+        | Action::Web(_)
+        | Action::Claims { .. }
+        | Action::Records { .. }
+        | Action::KeptPath { .. } => Taken::Apart,
+    }
+}
+
+/// What becomes of what the words after `holds` ask.
+fn of_holds(holds: &Holds) -> Taken {
+    match holds_asked(holds) {
+        Ok(asked) => match asked {
+            Tree::Holds
+            | Tree::Held(_)
+            | Tree::HoldsKept
+            | Tree::End(..)
+            | Tree::EndOwn
+            | Tree::AgainOwn { .. }
+            | Tree::ParkOwn
+            | Tree::StoodOwn => Taken::Held,
+            // A hold is added, joined and named its next start in
+            // the account's own folder, with no node asked.
+            Tree::Hold { .. } | Tree::Attach(_) | Tree::Again { .. } => Taken::Apart,
+            // No words after `holds` ask these, which are said as
+            // the acts that do ask them are.
+            Tree::Machines(_) | Tree::Machine(..) => Taken::Read,
+            Tree::ThisMachine | Tree::AttachNext => Taken::Nodes,
+        },
+        // Words that don't fit are told as such, whatever socket
+        // they would have asked.
+        Err(_) => Taken::Apart,
+    }
+}
+
+/// What becomes of an attach. One through a machine the node's link
+/// reaches is the node's to open, and so is the cell that has needed
+/// its person longest, which the node alone can name. One of a hold
+/// by its id, of a conversation a pi host here holds, or on another
+/// machine joins at a socket of the account's own or over SSH, the
+/// node only told of it: a held window's own program is such an
+/// attach, so refused it would leave that window with nothing to
+/// run.
+fn of_attach(asked: &Attaching) -> Taken {
+    let Attaching {
+        id,
+        host,
+        on,
+        through,
+        through_here,
+        ..
+    } = asked;
+    let through = through.is_some() || *through_here;
+    let joins = on.is_some() || host.is_some() || !id.is_empty();
+    match (through, joins) {
+        (true, true | false) | (false, false) => Taken::Nodes,
+        (false, true) => Taken::Apart,
+    }
+}
+
+/// Whether `action` is one that asks the worker socket this process
+/// was told, where it asks one: a read of the realm or of what cells
+/// sense, a machine's cells or the networks drawn of them, a sprout
+/// below its own hold, a run on a machine beside its own, a session's
+/// carry of itself, or its share of a quest to no machine by name.
+pub(super) fn asks_worker(action: &Action) -> bool {
+    match of(action) {
+        Taken::Read | Taken::Begun => true,
+        Taken::Held | Taken::Only(_) | Taken::Nodes | Taken::Said | Taken::Apart => false,
+    }
+}
+
+/// Whether `action` is one asked of a worker socket where the process
+/// is held in the realm it asks of, and of a node's own socket where
+/// it isn't.
+pub(super) fn read_where_held(action: &Action) -> bool {
+    of(action) == Taken::Read
+}
+
+/// Why `action` is refused where no socket stands at its realm's
+/// place and none was named, so the worker socket told at `worker`
+/// is all the process has to ask; or none, where it is asked as
+/// before. Nothing is refused unless another account than the
+/// asker's holds that socket: where it is the asker's own, the node
+/// is its own too and only stopped, and that no node answers is what
+/// is true there.
+///
+/// # Errors
+///
+/// When this machine's name can't be read.
+pub(super) fn refused(action: &Action, worker: &Path) -> io::Result<Option<String>> {
+    let me = rustix::process::geteuid().as_raw();
+    if holder_of(worker).is_none_or(|holder| holder == me) {
+        return Ok(None);
+    }
+    let taken = of(action);
+    if words(taken, "", "", worker).is_none() {
+        return Ok(None);
+    }
+    let machine = place::machine(None, &place::state())?;
+    // Read again, and only here: `run` is handed what the words
+    // asked and not the words, which a refusal alone says back.
+    let typed = Command::command()
+        .try_get_matches()
+        .map(|typed| word(&typed))
+        .unwrap_or_default();
+    Ok(words(taken, &typed, &machine, worker))
+}
+
+/// The command's words down to its last sub-command, each as clap
+/// names it, with no flag and no value: a command typed by another
+/// of its names reads here by its own.
+fn word(typed: &clap::ArgMatches) -> String {
+    let mut words = Vec::new();
+    let mut at = typed;
+    while let Some((name, below)) = at.subcommand() {
+        words.push(name);
+        at = below;
+    }
+    words.join(" ")
+}
+
+/// What refuses an act that is `taken` so, typed as `word` on
+/// `machine`, where the worker socket told is `worker`; none for an
+/// act that is asked.
+fn words(taken: Taken, word: &str, machine: &str, worker: &Path) -> Option<String> {
+    let whose = format!(
+        "`mycelium {word}` is asked of a node by the account that runs it, and no node on \
+         {machine} runs as the account that asked: its node is another account's, and a \
+         session there asks it through the worker socket at {}, which takes no such ask.",
+        worker.display()
+    );
+    match taken {
+        Taken::Nodes => Some(format!(
+            "{whose} No call of a session's on {machine} does this; it is asked where the \
+             node is the asker's own, as on the person's machine, or by whoever keeps \
+             {machine}'s node."
+        )),
+        Taken::Only(call) => Some(format!(
+            "{whose} Of this the worker socket takes only: {call}."
+        )),
+        Taken::Said => Some(format!(
+            "`mycelium said` is answered by the node the person spoke through, which keeps \
+             their words on its own machine and sends them over no link: {machine}'s node \
+             holds none said to its sessions from elsewhere, and its worker socket answers \
+             no such ask. No call of a cell's on {machine} reads them; they are read on the \
+             person's own machine."
+        )),
+        Taken::Read | Taken::Begun | Taken::Held | Taken::Apart => None,
+    }
+}
