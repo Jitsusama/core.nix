@@ -182,6 +182,27 @@ describe("a real-model answer, as it comes back", () => {
 		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
 	});
 
+	// The key goes where the machine named and nowhere the upstream
+	// points: a request followed there would carry it on.
+	it("counts a redirect as a refusal, sending nothing where it points", async () => {
+		const elsewhere = await proxy(200, "event: message_stop\ndata: {}\n\n");
+		const pointing = await listening((_request, response) => {
+			response.writeHead(307, { location: `${elsewhere.base}/v1/messages` });
+			response.end();
+		});
+		const side = await soakSide({
+			baseUrl: pointing,
+			key: "the-key",
+			model: "haiku",
+		});
+
+		const answer = await asked(side.base);
+
+		expect(answer.status).toBe(502);
+		expect(side.refusals).toMatchObject([{ tag: "c0-t1", status: 0 }]);
+		expect(elsewhere.seen, "nothing may reach where it pointed").toEqual([]);
+	});
+
 	it("lets the upstream go when pi aborts, counting nothing", async () => {
 		let upstreamGone = () => {};
 		const gone = new Promise<void>((done) => {

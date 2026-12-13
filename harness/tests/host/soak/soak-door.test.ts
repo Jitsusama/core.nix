@@ -33,7 +33,11 @@ describe.skipIf(!packageDir)(
 						turns: 12,
 						faults: [],
 						kinds: { read: 1, bash: 1, steer: 2, job: 1, abort: 1 },
-						real: { model: "stand-in", refusals: [] },
+						real: {
+							model: "stand-in",
+							base: standIn.endpoint,
+							refusals: [],
+						},
 					});
 					expect(
 						standIn.answered(),

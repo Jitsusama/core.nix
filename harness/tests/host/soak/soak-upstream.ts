@@ -13,17 +13,27 @@
  * one that can't be read, runs no slice, and is told the setting and
  * the file.
  *
- * The key is the one the machine's host hands its conversations: the
- * first set of the variables the same config's host section names
- * (`keyVariables`), then the harness's own. It comes from the slice's
- * own environment and is never written anywhere.
+ * The key is the one the machine's host takes for its own requests,
+ * read by the host's own reader (`host/service/gateway-key.ts`): the
+ * harness's own variable, then a bearer in the header variable it
+ * renews, then those the same config's host section names
+ * (`keyVariables`), a value that is a command for a key never taken
+ * as one. It comes from the slice's own environment and is never
+ * written anywhere, and a request the base answers by pointing
+ * elsewhere is refused, not sent on with it (`soak-real.ts`).
  *
  * A test stands the script's own model in for the upstream by naming a
  * port on this machine's loopback in {@link STAND_IN_VARIABLE}. A
  * stand-in is sent a made-up key, never the environment's, and asks
- * nothing of the machine's config.
+ * nothing of the machine's config. The slice's own script takes none
+ * (`real-ready.mts`), so a run it records as real reached the base the
+ * machine named.
  */
-import { keyVariablesOf } from "../../../host/engine/budget-keys.ts";
+import {
+	AUTH_HEADER_VARIABLE,
+	OWN_KEY_VARIABLE,
+} from "../../../host/engine/budget-keys.ts";
+import { inheritedKey } from "../../../host/service/gateway-key.ts";
 import {
 	HOST_SECTION,
 	readHostSection,
@@ -68,6 +78,9 @@ const MODEL_PROXY_RULE =
 function isModelProxy(value: unknown): value is string {
 	if (typeof value !== "string" || value.length > MOST_CHARACTERS) return false;
 	if (!value.startsWith("https://") || value.endsWith("/")) return false;
+	// A closing ? or # parses as no query and no fragment, and would
+	// be sent on as written, before the path each request adds.
+	if (/[?#]/u.test(value)) return false;
 	let url: URL;
 	try {
 		url = new URL(value);
@@ -115,19 +128,33 @@ function baseOf(loaded: ConfigLoadResult): string {
 	throw usage(`--real can't tell where to send its requests: ${why}`);
 }
 
-/** The key `env` holds for the machine `loaded` describes, or the refusal naming where it looked. */
+/**
+ * The key `env` holds for the machine `loaded` describes, as its host
+ * reads one, or the refusal naming where it looked and any variable the
+ * host section named that the host won't take.
+ */
 function keyOf(
 	env: Readonly<Record<string, string | undefined>>,
 	loaded: ConfigLoadResult,
 ): string {
 	const section = loaded.ok ? loaded.config.sections[HOST_SECTION] : undefined;
-	const names = keyVariablesOf(readHostSection(section).settings.keyVariables);
-	for (const name of names) {
-		const key = env[name];
-		if (key) return key;
-	}
+	const { settings, refused } = readHostSection(section);
+	const key = inheritedKey(env, settings.keyVariables);
+	if (key !== undefined) return key;
+	const names = [
+		OWN_KEY_VARIABLE,
+		`a bearer in ${AUTH_HEADER_VARIABLE}`,
+		...settings.keyVariables,
+	].join(" or ");
+	const unread = refused
+		.filter((why) => why.includes("keyVariables"))
+		.map(
+			(why) =>
+				` The ${HOST_SECTION} section of ${loaded.path} ${why}, so it isn't looked in: mend it there.`,
+		)
+		.join("");
 	throw usage(
-		`--real needs the key its requests carry, in ${names.join(" or ")}: release it to this command, never to a file`,
+		`--real needs the key its requests carry, in ${names}, as the key itself and not a command for one: release it to this command, never to a file.${unread}`,
 	);
 }
 

@@ -43,11 +43,13 @@ MOST_LOOKS=60
 
 # The harness's own folder, which holds this script's: the soak's files
 # are named from it, whatever repository the harness lies in.
-root=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")
+here=$(readlink -f "${BASH_SOURCE[0]}")
+root=${here%/*/*}
 cd "$root"
 # Asked before the wait below: whether this machine names where the slice
 # sends its requests and holds the key, which the soak would refuse for
-# only once the wait was over.
+# only once the wait was over, and that no stand-in is named, which the
+# soak would take and this script record as real.
 node --no-warnings tests/host/soak/real-ready.mts || exit 2
 state=${XDG_STATE_HOME:-$HOME/.local/state}
 runtime=$(readlink -f "${PI_HOST_RUNTIME:-$state/pi-host/runtime}")

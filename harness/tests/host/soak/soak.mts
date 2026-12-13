@@ -168,7 +168,13 @@ import {
 	soakProvider,
 	textOf,
 } from "./soak-provider.ts";
-import { passOn, type Refusal, shapeOf, usageOf } from "./soak-real.ts";
+import {
+	passOn,
+	type Refusal,
+	shapeOf,
+	type Upstream,
+	usageOf,
+} from "./soak-real.ts";
 import { upstreamOf } from "./soak-upstream.ts";
 import {
 	acknowledged,
@@ -410,7 +416,14 @@ const turnMs =
 const staggerMs = medianTurnMs(pace);
 /** What the real model refused, under --real. */
 const refusals: Refusal[] = [];
-const provider = await soakProvider(pace, passOnOf(values.real));
+/** Where a real slice's requests go on to, under --real. */
+const upstream =
+	values.real === undefined
+		? undefined
+		: upstreamOf(values.real, process.env, ownConfig);
+// Said first, so a slice that reached nothing says where it was sent.
+if (upstream) say(`real slice: each request goes on to ${upstream.baseUrl}`);
+const provider = await soakProvider(pace, passOnOf(upstream));
 const agent = agentOf(provider, values.real !== undefined);
 const also = readdirSync(join(HARNESS, "extensions"), { withFileTypes: true })
 	.filter((entry) => entry.isDirectory() && !FIXTURE_LOADS.has(entry.name))
@@ -557,6 +570,7 @@ const report = {
 		? {
 				real: {
 					model: values.real,
+					base: upstream?.baseUrl,
 					refusals,
 					usage: {
 						hosted: usageOf(hosted.logs),
@@ -678,13 +692,12 @@ function agentOf(
 
 /**
  * Under --real MODEL, where the provider passes each request: on to MODEL
- * at the base this machine's own config names, with the key from the
- * soak's own environment (`soak-upstream.ts`), each refusal a fault.
- * Without it, nowhere: the script answers.
+ * at `upstream`, the base this machine's own config names with the key
+ * from the soak's own environment (`soak-upstream.ts`), each refusal a
+ * fault. Without it, nowhere: the script answers.
  */
-function passOnOf(model: string | undefined): PassOn | undefined {
-	if (model === undefined) return undefined;
-	const upstream = upstreamOf(model, process.env, ownConfig);
+function passOnOf(upstream: Upstream | undefined): PassOn | undefined {
+	if (upstream === undefined) return undefined;
 	return async (body, headers, response, tag) => {
 		const refused = await passOn(body, headers, upstream, response, tag);
 		if (refused === undefined) return;

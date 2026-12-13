@@ -114,6 +114,9 @@ export async function passOn(
 			headers: throughHeaders(incoming, upstream.key),
 			body: JSON.stringify(throughBody(body, upstream.model)),
 			signal: gone.signal,
+			// A request sent again where the upstream points would carry
+			// the key there, to a place the machine never named.
+			redirect: "error",
 		});
 	} catch (error) {
 		if (gone.signal.aborted) return undefined;

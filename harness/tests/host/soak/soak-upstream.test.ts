@@ -11,6 +11,9 @@ import { STAND_IN_VARIABLE, upstreamOf } from "./soak-upstream.ts";
 /** Where the made-up config says it lies. */
 const PATH = "/home/tern/.config/pi/agentic-harness.pi/config.json";
 
+/** That place as a pattern holds it, each dot its own. */
+const PATH_HELD = PATH.replaceAll(".", "\\.");
+
 /** A config that loaded, holding `sections` and `beside` them. */
 function loaded(
 	sections: Record<string, unknown>,
@@ -61,9 +64,18 @@ describe("where a real-model slice sends its requests", () => {
 	it.each([
 		["over plain http", "http://models.tideline.example"],
 		["with a port", "https://models.tideline.example:8443"],
-		["with a user", "https://osprey@models.tideline.example"],
+		// Each of the next three reads back letter for letter, so only
+		// the rule that names it refuses it.
+		["with a port and a path", "https://models.tideline.example:8443/apis"],
+		["with a user", "https://osprey@models.tideline.example/apis"],
+		["with a user's key", "https://osprey:skiff@models.tideline.example/apis"],
 		["with a query", "https://models.tideline.example/apis?to=shoal"],
 		["with a fragment", "https://models.tideline.example/apis#shoal"],
+		// A closing ? or # parses as none at all, and would be sent on
+		// before the path each request adds.
+		["with an empty query", "https://models.tideline.example/apis?"],
+		["with an empty fragment", "https://models.tideline.example/apis#"],
+		["with an empty query and no path", "https://models.tideline.example?"],
 		["with a closing slash", "https://models.tideline.example/apis/"],
 		["with a closing slash and no path", "https://models.tideline.example/"],
 		["with its host in capitals", "https://Models.Tideline.Example"],
@@ -120,42 +132,80 @@ describe("where a real-model slice sends its requests", () => {
 				error: "Unexpected token s in JSON: sk-osprey",
 			})),
 		).toThrow(
-			/^usage: --real can't tell where to send its requests: .*couldn't be read\. Mend it there, then run again\.$/u,
+			new RegExp(
+				`^usage: --real can't tell where to send its requests: ${PATH_HELD} couldn't be read\\. Mend it there, then run again\\.$`,
+				"u",
+			),
 		);
 	});
 });
 
 describe("the key a real-model slice sends", () => {
-	it("is the first set of the variables the host section names, then the harness's own", () => {
-		const own = naming(BASE, { keyVariables: ["SHOAL_KEY", "SKIFF_KEY"] });
+	const own = naming(BASE, { keyVariables: ["SHOAL_KEY", "SKIFF_KEY"] });
+
+	/** The key a slice with `env` sends on the machine `config` describes. */
+	const keyOf = (env: Record<string, string>, config = own) =>
+		upstreamOf("kestrel", env, config).key;
+
+	// The host renews its own and a launcher's may have gone stale, so
+	// a slice that took the launcher's first would send a key the host
+	// under test never would.
+	it("is the harness's own where that is set, as the machine's host takes it", () => {
 		expect(
-			upstreamOf(
-				"kestrel",
-				{ SKIFF_KEY: "skiff", PI_PROXY_API_KEY: "own" },
-				own,
-			).key,
-		).toBe("skiff");
-		expect(
-			upstreamOf(
-				"kestrel",
-				{ SHOAL_KEY: "", SKIFF_KEY: "", PI_PROXY_API_KEY: "own" },
-				own,
-			).key,
+			keyOf({
+				SHOAL_KEY: "shoal",
+				SKIFF_KEY: "skiff",
+				PI_PROXY_API_KEY: "own",
+			}),
 		).toBe("own");
 	});
 
-	it("refuses, naming each variable it looked in, where none holds a key", () => {
-		expect(() =>
-			upstreamOf("kestrel", {}, naming(BASE, { keyVariables: ["SHOAL_KEY"] })),
-		).toThrow(
-			"usage: --real needs the key its requests carry, in SHOAL_KEY or PI_PROXY_API_KEY: release it to this command, never to a file",
+	it("is then the bearer in the header the host renews, ahead of a launcher's", () => {
+		expect(
+			keyOf({ PI_PROXY_AUTH_HEADER: "Bearer tern", SHOAL_KEY: "shoal" }),
+		).toBe("tern");
+	});
+
+	it("is then the first set of the variables the host section names, in their order", () => {
+		expect(keyOf({ SHOAL_KEY: "shoal", SKIFF_KEY: "skiff" })).toBe("shoal");
+		expect(keyOf({ SHOAL_KEY: "", SKIFF_KEY: " skiff " })).toBe("skiff");
+	});
+
+	// pi takes a value opening with ! as a command to run for a key:
+	// sent on as the key, a person's command line would leave the
+	// machine.
+	it("is never a command for a key", () => {
+		expect(
+			keyOf({ PI_PROXY_API_KEY: "!osprey --print-key", SKIFF_KEY: "skiff" }),
+		).toBe("skiff");
+		expect(() => keyOf({ PI_PROXY_API_KEY: "!osprey --print-key" })).toThrow(
+			"as the key itself and not a command for one",
 		);
 	});
 
-	it("looks in the harness's own variable alone where the host section names none", () => {
+	it("refuses, naming each place it looked in, where none holds a key", () => {
+		expect(() => keyOf({})).toThrow(
+			"usage: --real needs the key its requests carry, in PI_PROXY_API_KEY or a bearer in PI_PROXY_AUTH_HEADER or SHOAL_KEY or SKIFF_KEY, as the key itself and not a command for one: release it to this command, never to a file.",
+		);
+	});
+
+	it("looks in none of a launcher's variables where the host section names none", () => {
+		expect(() => keyOf({ SHOAL_KEY: "x" }, naming(BASE))).toThrow(
+			"in PI_PROXY_API_KEY or a bearer in PI_PROXY_AUTH_HEADER, as the key itself",
+		);
+	});
+
+	// A slip in the host section would otherwise read as a machine that
+	// named no variable, and send its reader to release a key it holds.
+	it("says a variable the host section names that the host won't take", () => {
 		expect(() =>
-			upstreamOf("kestrel", { SHOAL_KEY: "x" }, naming(BASE)),
-		).toThrow("in PI_PROXY_API_KEY: release it");
+			keyOf({ SHOAL: "shoal" }, naming(BASE, { keyVariables: ["SHOAL"] })),
+		).toThrow(
+			new RegExp(
+				`never to a file\\. The host section of ${PATH_HELD} names "SHOAL" in keyVariables, which doesn't say by its name that it holds a credential.*, so it isn't looked in: mend it there\\.$`,
+				"u",
+			),
+		);
 	});
 });
 
