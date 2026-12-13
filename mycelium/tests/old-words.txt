@@ -113,7 +113,7 @@ src/node/hub.rs 3
 src/node/kept_told.rs 12
 src/node/line_kept.rs 31
 src/node/maker_reads.rs 1
-src/node/mod.rs 890
+src/node/mod.rs 886
 src/node/nowhere/mod.rs 8
 src/node/once.rs 2
 src/node/placed/chosen.rs 4
@@ -348,6 +348,7 @@ src/share/exchange.rs 191
 src/share/exchange/seat_shared.rs 3
 src/share/reached.rs 6
 src/sprout.rs 4
+src/starts_of.rs 2
 src/steer.rs 1
 src/stop_kept.rs 3
 src/store/folders.rs 29
@@ -374,7 +375,7 @@ src/take/tests/swapping.rs 2
 src/take/tests/telling.rs 5
 src/take/vouched.rs 2
 src/take/word.rs 14
-src/wire.rs 25
+src/wire.rs 23
 tests/claims.rs 10
 tests/claims_node/mod.rs 1
 tests/dialled.rs 49

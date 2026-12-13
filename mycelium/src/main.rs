@@ -830,15 +830,15 @@ enum Action {
     ///
     /// Stopping holds till resumed, through a restart. It stops this
     /// machine's node and goes on to each machine a link here reaches,
-    /// waiting on none: the answer names each as `rooms`, with
+    /// waiting on none: the answer names each as `machines`, with
     /// each this machine made that no link reaches, and agents may
     /// start sessions still on one that reads `untold` or `asking`
     /// there, or `by-name` where the word said of it by name was a
-    /// resume. Where `rooms_short` is beside them, this machine may
-    /// have made more machines than those named: its book of makes was
-    /// `book-unread`, `book-slow` or `book-torn`. Only the person
-    /// may list, stop or resume, and their own starts are never
-    /// stopped.
+    /// resume. Where `machines_short` is beside them, this machine
+    /// may have made more machines than those named: its book of
+    /// makes was `book-unread`, `book-slow` or `book-torn`. Only the
+    /// person may list, stop or resume, and their own starts are
+    /// never stopped.
     ///
     /// With a machine made here named after it, that machine's node is
     /// asked instead, over the link that reaches it now. It prints

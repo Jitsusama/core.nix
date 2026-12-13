@@ -19967,12 +19967,11 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|start| serde_json::to_value(start).ok())
             .collect();
-        let (rooms, rooms_short) = self.rooms_listed().await;
+        let named = self.rooms_listed().await.into();
         Ok(Response::Starts {
             stopped: self.starts.stopped(),
             newest,
-            rooms,
-            rooms_short,
+            named,
         })
     }
 
