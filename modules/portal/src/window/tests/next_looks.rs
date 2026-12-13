@@ -293,7 +293,8 @@ fn every_road_he_goes_to_a_cell_by_tells_its_look_he_saw_it_once() {
 fn a_buffer_shown_where_a_session_ended_asks_nothing_of_its_look() {
     let mut opened = on_rooms_that_end_with(0);
     let _ = opened.gathers();
-    opened.window.joined.write(b"\n".to_vec());
+    let ended = super::naming::its_join_ends_for_good(&mut opened);
+    assert_eq!(ended, None, "a session's end ended the window");
     opened.until("opening Gate on a Room");
     opened.hears_joined("GATE01", "echo the gate again; sleep 30");
     opened.until("the gate again");
