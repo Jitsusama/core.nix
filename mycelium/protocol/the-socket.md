@@ -5517,21 +5517,33 @@ whose presence lists what it `waits` on. Leases and notes are read on
 the node's own machine only. The notes lie beside the sessions'
 steer inboxes, or, where the node is told the folder its sessions'
 harness keeps its state in, under that folder, and are then sought
-nowhere else. Under a folder told they are another account's to
-write, a fenced session of it among them: by a note that account
-keeps a session counted as at work for as long as the note stays,
-by a notes' folder that can't be opened it keeps every lane of the
-machine so, and by how many notes it lays there it sets what each
-read costs, which nothing bounds. No link is followed at a note's
-own name; the folders above it are followed by name. A note that
+nowhere else. The node lists no folder: it seeks one note for each
+session its book holds on its own machine, at that session's id,
+and opens no other file there, so what a read costs is the node's
+own count, 1 MiB a note at most, whatever the account that writes
+the notes lays there. Under a folder told they are another
+account's to write, a fenced session of it among them: by a note
+that account keeps a session counted as at work for as long as the
+note stays, and by shutting a folder above the notes it keeps every
+session of the machine so. No link is followed at a note's own
+name; the folders above it are followed by name. A note that isn't
+there is no job out, as is a folder that isn't. A note there that
 can't be read counts its
 session as waiting on a job, whatever pi wrote it and for as long as
-it stays: one that can't be opened, isn't JSON, is a link or no plain
-file, or holds over a mebibyte; and while the notes' folder is there
-but can't be opened, no lane is told. The node's log names each such
-note, and such a folder, as a read first finds it so and not again
-while it stays so: eight notes a read, the rest counted and named at
-the reads after; a note gone since the folder listed it is not named.
+it stays: one that can't be opened or looked at, isn't JSON, is a
+link or no plain file, or holds over a mebibyte; and so does a
+session whose id is no plain name (letters, digits, `-` and `_`, 96
+bytes at most), for which no note is sought. The node's log names
+each such note by its whole path as a read first finds it so and
+not again while it stays so, `the job note "PATH" WHY, so its
+session counts as waiting on a job`, WHY holding the system's own
+words where it gave any and whose the fault is: `can't be looked at
+(ERROR), the fault being of a folder above it`, or `is there and
+can't be opened (ERROR), the fault being its own`. Such a session
+is said once as `the session "ID" has an id that is no plain name,
+so no job note is sought for it and it counts as waiting on a job`.
+Eight are named a read, the rest counted and named at the reads
+after.
 Where two reads overlap as a note changes, it may be named once more.
 A lane's cells are
 its `started_by` and its `owner`, each where it reads as an address.
