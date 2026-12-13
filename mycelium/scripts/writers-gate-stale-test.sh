@@ -45,10 +45,6 @@ git checkout -q main
 # is how it ended, `log` its log, `steps` each step's end in it,
 # `ended` what its rc file says and `stale` each line of the log that
 # says a build built nothing.
-code=0
-log=
-steps=
-ended=
 stale=
 ran() {
   rm -rf "${work}/run" "${work}/out"
@@ -64,15 +60,6 @@ ran() {
   ended="no rc file"
   [[ ! -f ${work}/out/rc ]] || ended=$(< "${work}/out/rc")
   stale=$(grep '^STALE IS RED: ' <<< "${log}") || stale=
-}
-# Whether the last run ended as meant, by its end and its rc file
-# alike, with the steps named.
-ends() {
-  local meant=$1 stepped=$2 why=$3
-  if [[ "${code} ${ended}" != "${meant} rc=${meant}" || ${steps} != "${stepped}" ]]; then
-    echo "FAIL ${why}: it ended ${code} and ${ended}, its steps ${steps}, and its log: ${log}" >&2
-    failed=1
-  fi
 }
 # The line the log holds of a half's build that built nothing, whole.
 line_of() {
