@@ -665,13 +665,17 @@ impl State {
         let kind = finding["kind"].as_str().unwrap_or_default();
         let findings = self.root.join("findings");
         let named = format!("{}-{}-{check}", now(), short(commit));
-        let mut path = findings.join(format!("{named}.json"));
+        let path = findings.join(format!("{named}.json"));
         // Two kinds for one test at one commit in one second, as a hold
         // cleared for a test that then fails in quarantine, would write
-        // over each other, so the second is named for its kind too.
-        if path.exists() {
-            path = findings.join(format!("{named}-{kind}.json"));
+        // over each other, so the second is named for its kind too. The
+        // first takes the name in one step (`whole::write_new`): a round
+        // settling a folder's gate and its settler telling who broke the
+        // same check write at once, each on a thread of its own.
+        if crate::whole::write_new(&path, &json_text(finding)?)? {
+            return Ok(path);
         }
+        let path = findings.join(format!("{named}-{kind}.json"));
         write_json(&path, finding)?;
         Ok(path)
     }
@@ -1042,8 +1046,13 @@ fn read_json(path: &Path) -> Option<Value> {
 
 /// Write a file whole, so a reader never sees half of it.
 fn write_json(path: &Path, value: &Value) -> Result<(), String> {
+    crate::whole::write(path, &json_text(value)?)
+}
+
+/// A value as the text of a file of its own.
+fn json_text(value: &Value) -> Result<String, String> {
     let text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
-    crate::whole::write(path, &(text + "\n"))
+    Ok(text + "\n")
 }
 
 fn append(path: &Path, value: &Value) -> Result<(), String> {
