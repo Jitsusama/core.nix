@@ -1,11 +1,17 @@
 # core.nix knows nothing about what builds on it: no file names a machine, a
 # machine repository or an employer, so the repositories that use core name
-# it and never the other way round. Every file is read but this one, which
-# has to name the words, the checks.nix files, passed over since one of
-# them named the words until this file took them, and the lock file, which
-# only names pins. The work's own projects, people and places are on the
-# list too, so a study of a site Joel is proud of keeps to its design
-# lessons here and leaves its subject where it was built.
+# it and never the other way round. Every file's lines are read but
+# those of three, each by its whole path: this one, which has to name
+# the words, mycelium's nix/checks.nix, which names eight of them for
+# its own crate's check, and modules/code-health/checks.nix, where one
+# comment says one, until its owner rewords the line. A file of one of
+# their names in another folder is read. Until 13 December 2026 every
+# checks.nix and every flake.lock was read past, in any folder, 229
+# checks.nix files and the one lock, which names no word. What a file is
+# called and where a link points are not read. The work's own projects,
+# people and places are on the list too, so a study of a site Joel is
+# proud of keeps to its design lessons here and leaves its subject where
+# it was built.
 #
 # A file taken into core while it still names one of those words is on a
 # dated list, stands-alone-dated-waiting/, which stands-alone reads past:
@@ -146,9 +152,9 @@ let
         ${pkgs.writeText "stands-alone-patterns" (lib.concatLines asked)} \
         ${lib.escapeShellArgs (
           [
-            "!checks.nix"
             "!/tests/repository/stands-alone.nix"
-            "!flake.lock"
+            "!/mycelium/nix/checks.nix"
+            "!/modules/code-health/checks.nix"
           ]
           ++ readPast listed
         )}
@@ -213,6 +219,31 @@ let
     "other.txt" = [ "a line of nobody's" ];
     "senses.txt" = saying (lib.attrNames otherSenses);
   };
+  # A tree whose one file naming such a word is one its own ignore file
+  # tells a search to pass by.
+  ignored = treeOf "planted-ignored" {
+    ".ignore" = [ "passed-by.txt" ];
+    "passed-by.txt" = [ "a line of ${lib.head outside}'s" ];
+  };
+  # A tree whose one file naming such a word is hidden, in a hidden folder.
+  hidden = treeOf "planted-hidden" {
+    ".kept/.named.txt" = [ "a line of ${lib.head outside}'s" ];
+  };
+  # A tree whose one file names such a word on its third line, after a
+  # NUL, where a search stops reading a file it takes for no text. The
+  # word is one of letters alone, so the shell that writes it reads none
+  # of it as a mark.
+  binary = pkgs.runCommandLocal "planted-binary" { } ''
+    mkdir $out
+    printf 'a line of nobody'"'"'s\n\0\na line of %s\n' ${lib.escapeShellArg (lib.head outside)} \
+      > $out/after-a-nul.bin
+  '';
+  # A tree whose lock file and checks.nix, each in a folder, name such a
+  # word: neither is read past for its name.
+  namedAlike = treeOf "planted-named-alike" {
+    "deep/flake.lock" = [ "a line of ${lib.head outside}'s" ];
+    "deep/checks.nix" = [ "a line of ${lib.head outside}'s" ];
+  };
   # A tree of one file, each line saying a word outside its other senses.
   besideLines = sayingAWord outside (lib.attrNames otherSenses);
   beside = treeOf "planted-beside" { "beside.txt" = besideLines; };
@@ -250,6 +281,10 @@ let
     pkgs.testers.testBuildFailure (standsAlone name asked src listed);
   readPastIt = standsAlone "planted-file-is-read-past" patterns planted [ "deep/listed.txt" ];
   notItsNamesake = refused "planted-namesake-is-read" patterns planted [ "listed.txt" ];
+  ignoredIsRead = refused "planted-ignored-file-is-read" patterns ignored [ ];
+  hiddenIsRead = refused "planted-hidden-file-is-read" patterns hidden [ ];
+  binaryIsRead = refused "planted-binary-file-is-read" patterns binary [ ];
+  namedAlikeIsRead = refused "planted-files-named-alike-are-read" patterns namedAlike [ ];
   besideItsSense = refused "planted-word-beside-its-other-sense-is-read" patterns beside [ ];
   madeUpReadPast = standsAlone "planted-made-up-senses-are-read-past" madeUpPatterns madeUpSaid [ ];
   madeUpRefused = refused "planted-made-up-words-are-read" madeUpPatterns madeUpBeside [ ];
@@ -261,7 +296,9 @@ let
     datedOver "planted-senses-are-counted-as-none" planted "senses.txt" 1
   );
   # What the planted trees show: a listed file read past, its namesake
-  # refused, each other sense read past and each word refused beside it
+  # refused, as are a file an ignore file names, a hidden one, one that names a word
+  # after a NUL, and a lock file and a checks.nix in a folder, each other
+  # sense read past and each word refused beside it
   # and inside a name longer still, by both checks, and a search ripgrep
   # couldn't make refused.
   shown =
@@ -272,10 +309,17 @@ let
       pkgs.runCommandLocal
       "stands-alone-reads-past-and-refuses"
       { }
+      # Kept in Nix because each line but the last names a planted tree or
+      # what a build over one left, by store paths only Nix knows.
       ''
         test -e ${readPastIt} -a -e ${madeUpReadPast} -a -e ${datedCountsBeside}
         refuses() { ${lib.getExe pkgs.bash} ${./stands-alone-refuses.sh} "$@"; }
         refuses ${notItsNamesake} ${planted} deep/listed.txt 1
+        refuses ${ignoredIsRead} ${ignored} passed-by.txt 1
+        refuses ${hiddenIsRead} ${hidden} .kept/.named.txt 1
+        refuses ${namedAlikeIsRead} ${namedAlike} deep/flake.lock 1
+        refuses ${namedAlikeIsRead} ${namedAlike} deep/checks.nix 1
+        grep --quiet --fixed-strings "after-a-nul.bin:3:" ${binaryIsRead}/testBuildFailure.log
         refuses ${besideItsSense} ${beside} beside.txt ${toString (lib.length besideLines)}
         refuses ${madeUpRefused} ${madeUpBeside} beside.txt ${toString (lib.length madeUpLines)}
         grep --quiet --fixed-strings "ripgrep couldn't search" ${unsearched}/testBuildFailure.log
