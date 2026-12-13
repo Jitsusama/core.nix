@@ -282,10 +282,13 @@ async fn a_tree_that_cant_be_kept_starts_its_hold_all_the_same_and_the_log_says_
         zone: Some(PathBuf::from(ZONE)),
         ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], None)
     };
-    let started = skiff.relayed("tern", asked).await;
+    let started = match skiff.relayed("tern", asked).await {
+        Ok(Response::Started(started)) => started,
+        other => panic!("the start goes on: {other:?}"),
+    };
     assert!(
-        matches!(started, Ok(Response::Started(_))),
-        "the start goes on: {started:?}"
+        started.launched && started.tree.is_none(),
+        "answered as one a launcher began, in no tree, as its line keeps none: {started:?}"
     );
     let given = fs::read_to_string(dir.path().join("given")).expect("the holder was given it");
     let given: Vec<String> = given.lines().map(str::to_owned).collect();
@@ -471,5 +474,138 @@ async fn a_session_that_ran_since_it_was_begun_again_is_neither_marked_nor_said(
     assert!(
         looks_and_begins_none(&skiff, dir.path()).await,
         "so nothing begins it again"
+    );
+}
+
+/// The person's start of pi on skiff, carrying a zone.
+fn carrying_a_zone() -> Start {
+    Start {
+        zone: Some(PathBuf::from(ZONE)),
+        ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], None)
+    }
+}
+
+// A start a launcher began as another account was answered the
+// folder that launcher was asked to begin it in and nothing more,
+// so a sprout's line named a folder its session never stood in. The
+// answer says that a launcher began it, and the tree the lines of
+// this node's holds keep of it, by the name its cut was given.
+#[tokio::test]
+async fn a_start_whose_tree_is_cut_answers_the_tree_its_line_keeps_and_who_began_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, theirs) = skiff_apart(dir.path(), false);
+    declares_agent_fence(&skiff.declared, |_| {});
+    let cut = cuts_trees(&skiff, dir.path());
+    skiff.holds_kept = Some(dir.path().join("comes-back"));
+
+    let started = match skiff.relayed("tern", carrying_a_zone()).await {
+        Ok(Response::Started(started)) => started,
+        other => panic!("a start carrying a zone starts: {other:?}"),
+    };
+
+    let kept = format!("{}.tree", started.held);
+    let kept = fs::read_to_string(dir.path().join("comes-back").join(kept))
+        .expect("the node keeps the tree with its lines");
+    let said = serde_json::to_value(&started.tree).expect("JSON");
+    assert_eq!(
+        said,
+        serde_json::from_str::<Value>(&kept).expect("it is JSON"),
+        "the tree its line keeps, by name and zone"
+    );
+    let given = fs::read_to_string(dir.path().join("given")).expect("the holder was given it");
+    let given: Vec<String> = given.lines().map(str::to_owned).collect();
+    let within = within(&given);
+    let at = within
+        .iter()
+        .position(|word| *word == cut.display().to_string())
+        .unwrap_or_else(|| panic!("its start cuts its tree: {given:?}"));
+    assert_eq!(
+        (&said["name"], &said["zone"]),
+        (&json!(within[at + 1]), &json!(ZONE)),
+        "which is the one its cut was given: {within:?}"
+    );
+    assert!(
+        started.launched,
+        "and that a launcher began it as another account: {started:?}"
+    );
+    assert_eq!(
+        started.folder, theirs,
+        "in the folder that launcher was asked to begin it in"
+    );
+}
+
+// Where sessions run as the node's own account the node reads the
+// folder a start begins in, so its answer says no launcher began it
+// as another; one that goes within a launcher there has its tree
+// cut all the same and says it, and one within none says neither
+// word, as a node from before them.
+#[tokio::test]
+async fn a_start_the_nodes_own_account_runs_says_its_tree_and_no_launcher() {
+    for (fence, cut) in [(Some(crate::declared::Kind::Fence), true), (None, false)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, _) = skiff_apart(dir.path(), true);
+        declares_agent_fence(&skiff.declared, |_| {});
+        cuts_trees(&skiff, dir.path());
+        skiff.holds_kept = Some(dir.path().join("comes-back"));
+        skiff.starts_apart = false;
+        skiff.launches_as = None;
+        skiff.launches_home = None;
+
+        let placed = (skiff.machine.clone(), carrying_a_zone(), (fence, PATIENCE));
+        let started = match skiff.start_on(placed.0, placed.1, placed.2).await {
+            Ok(Response::Started(started)) => started,
+            other => panic!("one placed here in {fence:?} starts: {other:?}"),
+        };
+
+        assert!(
+            !started.launched,
+            "no launcher began one in {fence:?} as another account: {started:?}"
+        );
+        assert_eq!(
+            started.tree.as_ref().map(|tree| tree.zone.as_path()),
+            cut.then_some(Path::new(ZONE)),
+            "and one in {fence:?} says the tree cut for it, where one is: {started:?}"
+        );
+    }
+}
+
+// A cut that fails leaves the person's start to begin where its
+// launcher stood, and its hold is marked as begun with no tree. A
+// sprout is answered once its session is present, which is after
+// its cut ran: where the hold is marked it says no tree, since its
+// session stands in none, and the launcher's word stands.
+#[tokio::test]
+async fn a_sprout_whose_hold_began_with_no_tree_answers_none_once_its_session_is_present() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = forking_skiff(dir.path(), &[], By::Person);
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), "5e55");
+    let_go.0.extend([holder, program]);
+    present_running(&skiff, ("s-rows", "ROWS01"), program);
+    let came = || Started {
+        folder: dir.path().to_owned(),
+        launched: true,
+        tree: Some(crate::wire::CutTree {
+            name: NAME.to_owned(),
+            zone: PathBuf::from(ZONE),
+        }),
+        ..Started::held_on(skiff.machine.clone(), "5e55".to_owned(), Vec::new())
+    };
+    let proved = |came: Started| async {
+        match tokio::time::timeout(PATIENCE, skiff.proved(came, PATIENCE)).await {
+            Ok(Ok(Response::Started(started))) => started,
+            other => panic!("a session of it is present: {other:?}"),
+        }
+    };
+
+    let entered = proved(came()).await;
+    assert_eq!(entered.tree, came().tree, "a hold not marked says its tree");
+
+    let mark = hold::stood::stood(&skiff.held, "5e55");
+    hold::stood::mark(&mark).expect("its hold is marked as begun with no tree");
+    let stood = proved(came()).await;
+    assert!(
+        stood.tree.is_none() && stood.launched,
+        "one marked says no tree, and that a launcher began it: {stood:?}"
     );
 }
