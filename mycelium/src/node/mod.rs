@@ -27938,6 +27938,8 @@ mod tests {
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
     mod makers;
+    // And the machines made for agents, asked of by either word.
+    mod agent_machines;
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;

@@ -406,6 +406,22 @@ fn the_help_of_a_sprout_and_of_a_nodes_flags_calls_a_machine_a_machine() {
     );
 }
 
+/// The command that lists, names and takes out the machines made for
+/// agents to share is to take a second word. Until every program out
+/// types that one, help lists the word they type and no other.
+#[test]
+fn help_lists_the_machines_made_for_agents_under_the_word_programs_type() {
+    let help = help_of(&["--help"]);
+    assert!(
+        help.contains(" rooms "),
+        "the word every program out types is listed: {help}"
+    );
+    assert!(
+        !help.contains("agent-machines"),
+        "and the word the command is to have is not, yet: {help}"
+    );
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {
