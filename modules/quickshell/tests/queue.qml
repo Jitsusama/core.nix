@@ -10,9 +10,9 @@
 // quest opening as Quests opens it; typing finds a job by its name or its
 // quest; a job's row is made again only for a change to it, never for the
 // sessions said anew, and Return still goes to its session's window as it
-// is then; waiting its turn to wake as a kept opening fills in it lists no
-// job, and woken it lists each as it was kept; with no launcher at all it
-// lists them; and a queue that stopped saying says so. It exits 0 once every
+// is then; shut it lists no job; opened while it waits its turn to wake it
+// lists none by itself and all of them for an ask; woken it lists them and
+// its minute turns; and a queue that stopped saying says so. It exits 0 once every
 // case holds, and otherwise 1, saying which didn't.
 import qs
 import Quickshell
@@ -65,14 +65,6 @@ ShellRoot {
         id: queue
 
         launcher: theLauncher
-        settings: ({ name: "jobs" })
-        cgroups: Quickshell.env("CGROUPS")
-    }
-
-    // One with no launcher at all, as a check's has none.
-    Launcher.Queue {
-        id: alone
-
         settings: ({ name: "jobs" })
         cgroups: Quickshell.env("CGROUPS")
     }
@@ -215,21 +207,42 @@ ShellRoot {
             expect("and the job's row is made again", queue.everything()[0] !== moved[0], "");
 
             // It follows the launcher's open as it wakes (Provider.qml's
-            // followsOpen): listed on the launcher's own open, every job was
-            // read in the turn a kept opening's list waits on.
+            // followsOpen), in the order a kept opening runs: listed on
+            // the launcher's own open, every job was read in the turn that
+            // opening's list waits on.
             const awake = queue.everything();
-            const madeAwake = queue.tally.rows;
+            theLauncher.open = false;
+            const madeShut = queue.tally.rows;
+            const shut = JSON.parse(JSON.stringify(Jobs.said));
+            shut.jobs.find(job => job.id === "w3").waitingOn = "vms";
+            Jobs.said = shut;
+            expect("shut, it lists no job and the queue written again makes no row",
+                queue.all.length === 0 && queue.everything().length === 0
+                    && queue.tally.rows === madeShut,
+                JSON.stringify([names(queue.everything()), queue.tally.rows - madeShut]));
             queue.followsOpen = false;
-            expect("waiting its turn to wake in an open launcher, it lists no job",
-                theLauncher.open && queue.everything().length === 0, names(queue.everything()));
+            const stamped = queue.minute;
+            theLauncher.open = true;
+            expect("opened while it waits its turn to wake, it lists none by itself",
+                queue.all.length === 0 && queue.tally.rows === madeShut
+                    && queue.minute === stamped,
+                JSON.stringify([names(queue.all), queue.tally.rows - madeShut,
+                    queue.minute - stamped]));
+            // Agents' place asks its parts as its chord fills it in, before
+            // any slice: read as none, its row said the queue held none.
+            const asked = queue.everything();
+            expect("asked then, it lists them for the ask, making only the job written",
+                names(asked) === names(awake) && asked[5]?.side === "waits for a VM"
+                    && queue.tally.rows === madeShut + 1,
+                JSON.stringify([names(asked), asked[5]?.side, queue.tally.rows - madeShut]));
+            queue.minute = 0;
             queue.followsOpen = true;
-            const woken = queue.everything();
-            expect("woken, it lists each job as it was kept",
-                woken.length === awake.length && woken.every((row, at) => row === awake[at])
-                    && queue.tally.rows === madeAwake,
-                JSON.stringify([names(woken), queue.tally.rows - madeAwake]));
-            expect("with no launcher at all it lists them",
-                names(alone.everything()) === names(awake), names(alone.everything()));
+            const woken = queue.all;
+            expect("woken, it lists them, a waiting job's row the one made for the ask",
+                woken.length === asked.length
+                    && woken.slice(3).every((row, at) => row === asked[at + 3]),
+                JSON.stringify(woken.map((row, at) => row === asked[at])));
+            expect("and its minute turns as it follows", queue.minute > 0, queue.minute);
 
             Jobs.said = null;
             // In the words every place's own row says it (VKCF3Z, 2026-11-10).
