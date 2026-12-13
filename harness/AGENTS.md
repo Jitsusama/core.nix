@@ -230,9 +230,9 @@ history.
 No new line names a real machine, an employer, a machine repository
 or the work's own projects: a test's machine is kestrel, osprey,
 skiff or tern, and code that behaves on such a name takes it from a
-setting. `tests/package/code/names-stay-out.test.ts` has the words
-and why, and the merge gate refuses a file that says one more often
-than `tests/package/code/names-waiting.txt` allows.
+setting. core.nix's `stands-alone` check has the words and why, and
+refuses a line of this folder that says one, past the dated rows that
+wait beside that check.
 
 ## Bindings
 
