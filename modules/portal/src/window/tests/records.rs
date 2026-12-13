@@ -528,3 +528,48 @@ fn another_cell_opened_over_a_record_takes_its_place() {
     runs(&mut opened, "Record");
     opened.until("all of s2");
 }
+
+#[test]
+fn no_frame_is_drawn_of_a_record_s_page_until_its_screen_has_said_no_more() {
+    let record = "echo all said in $1; sleep 30";
+    let mut opened = recorded_by("echo the gate; sleep 30", record);
+    records(&mut opened);
+    // A quiet, and a most, that no machine is slow enough to see
+    // the end of: a read of the record's screen puts the frame off
+    // that long, and the window asks to be woken then.
+    let long = Duration::from_secs(20);
+    let pours = &mut opened.window.recorded.pours;
+    (pours.quiet, pours.most) = (long, long);
+    let before = Instant::now();
+    let read = Told::Cell(u64::MAX, Said::Wakeup);
+    assert_eq!(opened.window.hear(read).expect("it hears"), None, "ended");
+    let comes = opened.window.record_comes(before);
+    assert!(
+        comes.is_some_and(|at| at >= before + long),
+        "the read put no frame off: {comes:?}"
+    );
+    opened.window.named = None;
+    assert_eq!(opened.window.wakes(), comes, "when it is woken");
+    // A key heard meanwhile is taken, and no frame drawn of it.
+    let mut frames = Frames::first(&mut opened.window).expect("it draws");
+    let first = opened.window.out.len();
+    strikes(&opened, KeyCode::Char(':'), KeyModifiers::NONE);
+    takes(&opened);
+    assert_eq!(turns(&mut frames, &mut opened), None, "a key ended it");
+    let typed = opened.rows().iter().any(|row| row == ":");
+    assert!(typed, "a key wasn't heard: {:?}", opened.rows());
+    let drawn = opened.window.out.len();
+    assert_eq!(drawn, first, "a frame of a page still coming");
+    // Once its screen has been quiet, one frame shows it all.
+    opened.window.recorded.pours.quiet = Duration::ZERO;
+    takes(&opened);
+    assert_eq!(turns(&mut frames, &mut opened), None, "the frame ended it");
+    assert!(opened.window.out.len() > first, "the page was never drawn");
+    // A cell's own frames wait on no record that has gone.
+    opened.window.recorded.pours.quiet = long;
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(&mut opened, "q");
+    back_at_the_gate(&mut opened, ":q");
+    let waits = opened.window.record_comes(Instant::now());
+    assert_eq!(waits, None, "a frame waits on a record gone");
+}

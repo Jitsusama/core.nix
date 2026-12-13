@@ -1654,8 +1654,8 @@ impl Frames {
 
     /// Hears what the window is told next and what follows it close
     /// behind, keeping `shown` the address of the cell it shows, and
-    /// draws a frame of it where the terminal has taken the last. It
-    /// says how the window ended, where that ended it.
+    /// draws a frame where the terminal took the last and no record's
+    /// page is still coming. It says how the window ended, if it did.
     fn turn<Out: Write>(
         &mut self,
         window: &mut Window<Out>,
@@ -1694,7 +1694,7 @@ impl Frames {
                 .recv_timeout(PACE.saturating_sub(self.drawn.elapsed()))
                 .ok();
         }
-        if self.owed && !self.untaken {
+        if self.owed && !self.untaken && window.record_comes(Instant::now()).is_none() {
             window.draw()?;
             (self.owed, self.untaken) = (false, true);
             self.drawn = Instant::now();

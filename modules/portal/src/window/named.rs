@@ -107,10 +107,12 @@ impl<Out: Write> Window<Out> {
     /// When the window is to be woken with nothing else heard: for
     /// what it counts on, or to look at whether a newer portal is to
     /// take its place while he is away from it (focus.rs), which a
-    /// window always has a time for.
+    /// window always has a time for, or to draw a record's page
+    /// once it has come (recording/pouring.rs).
     pub fn wakes(&self) -> Option<Instant> {
         let looks = Some(self.focus.looks());
-        self.counts_on().into_iter().chain(looks).min()
+        let comes = self.record_comes(Instant::now());
+        self.counts_on().into_iter().chain(looks).chain(comes).min()
     }
 
     /// When the window next does something of its own that he'd
