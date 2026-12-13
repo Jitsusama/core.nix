@@ -60,7 +60,7 @@ reader finds the file before reading any.
 - `viewed.rs`: a join of a pi host's conversation told to its node.
 - `carry/`: a quest and its sessions carried to another machine.
 - `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
-- `steer.rs`, `words.rs`: what the person says to a session.
+- `steer.rs`, `steer/`, `words.rs`: what the person says to a session.
 - `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
   stops on a room.
 - `claims.rs`: which trees cut for sessions are still claimed.

@@ -6583,7 +6583,8 @@ ordered carry's `why` and `by` (as A Carry an Orchestrator Orders says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
 it answers, with a choice's `value` or, for a want, the person's words
-as `other`, `at`, `from` and a talk's `id`), into the
+as `other`, and which showing of it as `raised`, `at`, `from` and a
+talk's `id`), into the
 steer inbox of the session going by `address` on the machine it runs on:
 `~/.local/state/pi/agentic-harness.pi/steer/<ADDRESS>/`, or the folder
 `--steer` names, under a temporary name renamed to end in `.json`. A
@@ -6605,7 +6606,17 @@ before, saying `only an ordered carry says who ordered it and why`,
 which is what a node from before this word (11 December 2026) answers
 a machine's `by` too, a link's far end as the node first asked: the
 whole steer is refused and nothing of it written, so a program asks
-without `by` of a node not yet at this word. The
+without `by` of a node not yet at this word. An answer's `raised` is
+which showing of its ask or its look it answers, the count the
+session's presence says of it, and is written with the rest where it
+is a whole number from 1 to 9007199254740991, the most the harness
+reads as a count. One of any other shape, and one beside any act but
+`answer`, is passed over as a field of no name is and refuses
+nothing: the answer is written without it, and its session then
+refuses it in its own words where its ask or its look says a showing.
+A node from before this word (13 December 2026) passes every `raised`
+over so, at a link's far end as where the steer was first asked, so
+nothing is refused for it and no order of nodes is owed. The
 session going by `address` is one listed by it, or where none
 is, the one that says it and whose own address it is, the last eight
 characters of its id with the dashes aside; what is said lies in the
